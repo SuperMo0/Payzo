@@ -20,9 +20,12 @@ internal sealed class OneTimeNotes(
     private IDatabase Store => redis.GetDatabase();
 
     /// <summary>Takes the place of an earlier note with this name.</summary>
-    public async Task KeepAsync(string name, string text)
+    /// <param name="securityStamp">
+    /// From before anything was checked. If the PIN changes while a request is on its way, its note is over too.
+    /// </param>
+    public async Task KeepAsync(string name, string text, string securityStamp)
     {
-        var note = new Note(text, await customers.GetSecurityStampAsync(customer.Id), time.GetUtcNow() + Lifetime);
+        var note = new Note(text, securityStamp, time.GetUtcNow() + Lifetime);
         await Store.StringSetAsync(KeyOf(name), encryption.Encrypt(JsonSerializer.Serialize(note), KeyOf(name)).Value, Lifetime);
     }
 

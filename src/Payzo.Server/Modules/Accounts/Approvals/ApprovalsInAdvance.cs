@@ -2,6 +2,7 @@ using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
 using Payzo.Server.Modules.Accounts.Contracts;
+using Payzo.Server.Modules.Accounts.Customers;
 
 namespace Payzo.Server.Modules.Accounts.Approvals;
 
@@ -29,15 +30,21 @@ internal sealed class ApprovalsInAdvance(OneTimeNotes notes)
 {
     public const string Header = "Payzo-Approval";
 
-    /// <summary>Call it only right after a proof was checked, or when somebody has just chosen their PIN.</summary>
+    /// <param name="approval">What came of checking the proof.</param>
     /// <param name="session">The phone it counts for.</param>
     /// <returns>What the app has to send back.</returns>
-    public async Task<string> KeepAsync(ApprovalInAdvance what, Guid session)
+    public Task<string> KeepAsync(Approval approval, ApprovalInAdvance what, Guid session)
     {
-        var secret = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
-        await notes.KeepAsync(NameOf(secret), TextFor(what, session));
-        return secret;
+        approval.MustBeFor(SubjectOf(what));
+        return KeepAsync(what, session, approval.SecurityStamp);
     }
+
+    /// <summary>
+    /// Whoever has just signed up typed their PIN twice a moment ago. So they can turn Face ID on without a proof, and
+    /// nothing else.
+    /// </summary>
+    public Task<string> KeepForNewAsync(Customer customer, Guid session) =>
+        KeepAsync(ApprovalInAdvance.AddPasskey, session, customer.SecurityStamp!);
 
     /// <summary>
     /// Whether there is an approval, without using it up. Ask this before anything that costs something or says something.
@@ -58,6 +65,13 @@ internal sealed class ApprovalsInAdvance(OneTimeNotes notes)
         ApprovalInAdvance.RemovePasskey => ApprovalSubject.RemovePasskey,
         _ => throw new ArgumentOutOfRangeException(nameof(what)),
     };
+
+    private async Task<string> KeepAsync(ApprovalInAdvance what, Guid session, string securityStamp)
+    {
+        var secret = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
+        await notes.KeepAsync(NameOf(secret), TextFor(what, session), securityStamp);
+        return secret;
+    }
 
     private static string TextFor(ApprovalInAdvance what, Guid session) => $"{SubjectOf(what)} on {session}";
 

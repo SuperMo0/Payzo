@@ -43,8 +43,8 @@ internal static class Approve
                 CancellationToken cancellationToken) =>
             {
                 var check = await approvals.CheckAsync(request, ApprovalsInAdvance.SubjectOf(request.For), context, cancellationToken);
-                return check.IsApproved(out _, out var refusal)
-                    ? Results.Ok(new ApprovalResponse(await kept.KeepAsync(request.For, session.Id)))
+                return check.IsApproved(out var approval, out var refusal)
+                    ? Results.Ok(new ApprovalResponse(await kept.KeepAsync(approval, request.For, session.Id)))
                     : refusal;
             })
             .Produces<ApprovalResponse>()

@@ -16,6 +16,8 @@ internal sealed class Proofs(
     public async Task<ApprovalCheck> CheckAsync(
         Proof proof, ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken)
     {
+        // Read before the check. If the PIN changes in between, the approval belongs to the old one, and counts for nothing.
+        var securityStamp = await customers.GetSecurityStampAsync(customer.Id);
         var refusal = proof.Pin is { } pin
             ? await CheckPinAsync(customer.Id, await customers.GetPhoneAsync(customer.Id, cancellationToken), pin, context, cancellationToken)
             : await passkeys.CheckAsync(proof.Passkey!.Value, subject, context, cancellationToken) switch
@@ -30,7 +32,7 @@ internal sealed class Proofs(
         }
 
         log.Approved(customer.Id, subject);
-        return new(new Approval(subject, await customers.GetSecurityStampAsync(customer.Id)));
+        return new(new Approval(subject, securityStamp));
     }
 
     /// <summary>Checks the PIN of the current customer, who has proven that this number is theirs.</summary>

@@ -39,7 +39,7 @@ internal sealed class PasskeyCeremonies(
     /// <summary>Asks this phone to use its passkey. Answers null if Face ID is turned off for it.</summary>
     /// <param name="subject">What the answer will be good for, and for nothing else.</param>
     public async Task<JsonElement?> AskAsync(ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken) =>
-        session.HasPasskey ? await AskForAnyAsync($"{subject}", context, cancellationToken) : null;
+        session.HasPasskey ? await AskForAnyAsync($"{subject}", approval: null, context, cancellationToken) : null;
 
     /// <summary>
     /// Checks what the phone signed after <see cref="AskAsync"/>. If Face ID was turned off in between, that is over, also
@@ -68,8 +68,8 @@ internal sealed class PasskeyCeremonies(
             hasSome = await database.Passkeys.AnyAsync(cancellationToken);
         }
 
-        await notes.KeepAsync(ChallengeFor(New), asked.AttestationState!);
-        return (JsonElement.Parse(asked.CreationOptionsJson), hasSome ? await AskForAnyAsync(Existing, context, cancellationToken) : null);
+        await notes.KeepAsync(ChallengeFor(New), asked.AttestationState!, approval.SecurityStamp);
+        return (JsonElement.Parse(asked.CreationOptionsJson), hasSome ? await AskForAnyAsync(Existing, approval, context, cancellationToken) : null);
     }
 
     /// <summary>Turns Face ID on for this phone, with the passkey it has just made.</summary>
@@ -132,15 +132,18 @@ internal sealed class PasskeyCeremonies(
         await transaction.CommitAsync(cancellationToken);
     }
 
-    private async Task<JsonElement> AskForAnyAsync(string purpose, HttpContext context, CancellationToken cancellationToken)
+    /// <param name="approval">What allowed it, if it needs one.</param>
+    private async Task<JsonElement> AskForAnyAsync(
+        string purpose, Approval? approval, HttpContext context, CancellationToken cancellationToken)
     {
+        var securityStamp = approval?.SecurityStamp ?? await customers.GetSecurityStampAsync(me.Id);
         PasskeyRequestOptionsResult asked;
         await using (await database.Database.BeginTransactionAsync(cancellationToken))
         {
             asked = await passkeys.MakeRequestOptionsAsync(await identity.FindByIdAsync(me.Id.ToString()), context);
         }
 
-        await notes.KeepAsync(ChallengeFor(purpose), asked.AssertionState!);
+        await notes.KeepAsync(ChallengeFor(purpose), asked.AssertionState!, securityStamp);
         return JsonElement.Parse(asked.RequestOptionsJson);
     }
 

@@ -73,8 +73,7 @@ internal static class SignUp
                 }
 
                 await context.SignInAsync(SessionStore.Person(id, attempt.SessionId));
-                // They typed their PIN twice a moment ago. So the app can offer Face ID now without asking for it again.
-                var approval = await approvals.KeepAsync(ApprovalInAdvance.AddPasskey, attempt.SessionId);
+                var approval = await approvals.KeepForNewAsync(customer, attempt.SessionId);
                 await attempts.FinishAsync(context, attempt);
                 log.SignedUp(id);
                 return Results.Ok(new ApprovalResponse(approval));
