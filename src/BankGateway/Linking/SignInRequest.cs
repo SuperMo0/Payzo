@@ -19,6 +19,12 @@ public sealed record SignInRequest(string Bank, string? PhoneNumber)
     /// </summary>
     public const string LinkClaim = "link";
 
+    /// <summary>
+    /// The claim for a customer who doesn't want to go on, or can't. Its value doesn't matter. The gateway then sends them
+    /// back to the partner, which reads that they didn't agree.
+    /// </summary>
+    public const string DeclinedClaim = "declined";
+
     private const string Parameter = "bank-gateway.sign-in";
 
     public static SignInRequest? From(AuthenticationProperties properties) => properties.GetParameter<SignInRequest>(Parameter);

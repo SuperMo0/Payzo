@@ -18,6 +18,7 @@ const NEXT: Record<Refusal, LinkProps["to"]> = {
   "other-phone": "/link",
   "too-young": "/",
   "already-on-payzo": "/me",
+  "another-person": "/link",
   "bank-silent": "/link",
 }
 

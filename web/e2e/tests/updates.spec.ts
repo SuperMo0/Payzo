@@ -208,7 +208,8 @@ test("a tab that still waits for its data gets the offer too", async ({
   server,
 }) => {
   await openAndKeep(page, server.url)
-  // Not all of the API: Chrome looks for a new release only once a page waits for no more than two answers.
+  // Two answers and not all: while a page waits for three or more, Chrome puts off looking for a new release. So with three
+  // slow answers the offer comes later, and still comes.
   server.held = (path) => /\/(welcome|session)$/.test(path)
   await page.reload()
   await expect(tab(page, RELEASES.first)).toBeVisible()

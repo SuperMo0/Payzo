@@ -31,6 +31,29 @@ public sealed class CoreSystemTests(PayzoServer server)
         Assert.Null(await AskAsync(core => core.FindPersonAsync(link, Cancelled)));
     }
 
+    /// <summary>For example one that was made before somebody closed the page, and that nobody has ever ended.</summary>
+    [Fact]
+    public async Task A_link_older_than_a_year_opens_nothing_any_more()
+    {
+        var account = await OpenAsync();
+        var link = await LinkAsync(account);
+        await server.AskAsync($"update core.links set made_at = now() - interval '1 year' where id = '{link}'", "test_bank_core");
+        Assert.NotNull(await AskAsync(core => core.FindPersonAsync(link, Cancelled)));
+
+        await server.AskAsync($"update core.links set made_at = now() - interval '1 year 2 days' where id = '{link}'", "test_bank_core");
+
+        Assert.Null(await AskAsync(core => core.FindPersonAsync(link, Cancelled)));
+        await using var connection = new NpgsqlConnection(server.BankDatabase("test_bank_gateway", "test_bank_core"));
+        await connection.OpenAsync(Cancelled);
+        await using var look = new NpgsqlCommand($"select (select count(*) from core.links where id = '{link}') + (select count(*) from core.accounts where number = '{account.Number}')", connection);
+        Assert.Equal(0L, await look.ExecuteScalarAsync(Cancelled));
+
+        // A new link opens the account again, and not the old one with it.
+        var another = await LinkAsync(account);
+        Assert.NotNull(await AskAsync(core => core.FindPersonAsync(another, Cancelled)));
+        Assert.Null(await AskAsync(core => core.FindPersonAsync(link, Cancelled)));
+    }
+
     /// <summary>Whoever takes over the gateway has its user in the core system's database, and can write their own SQL.</summary>
     [Fact]
     public async Task The_database_itself_keeps_the_gateway_to_linked_accounts()
@@ -108,6 +131,13 @@ public sealed class CoreSystemTests(PayzoServer server)
         Assert.Equal(2, many.Count(answer => answer.Outcome == BookingOutcome.Booked));
         Assert.Equal(3, many.Count(answer => answer.Outcome == BookingOutcome.NotEnoughMoney));
         Assert.Equal(48_749.50m, await BalanceAsync(from));
+
+        // Payzo can ask again after the link has ended. The money has moved, so "unknown account" would be a lie.
+        await AskAsync(async core => { await core.EndLinkAsync(from, Cancelled); return true; });
+        var repeated = await AskAsync(core => core.BookAsync(order, Cancelled));
+        Assert.Equal((BookingOutcome.Booked, answers[0].Booking!.LineReference), (repeated.Outcome, repeated.Booking!.LineReference));
+        Assert.Equal(BookingOutcome.ReferenceTaken, (await AskAsync(core => core.BookAsync(order with { Amount = 1 }, Cancelled))).Outcome);
+        Assert.Equal(BookingOutcome.UnknownAccount, (await AskAsync(core => core.BookAsync(order with { Reference = "c" }, Cancelled))).Outcome);
     }
 
     [Fact]

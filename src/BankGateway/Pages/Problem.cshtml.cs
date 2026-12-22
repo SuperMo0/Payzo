@@ -28,7 +28,9 @@ internal sealed class ProblemModel(IOptions<GatewaySettings> settings) : PageMod
     {
         var original = QueryHelpers.ParseQuery(HttpContext.Features.Get<IStatusCodeReExecuteFeature>()?.OriginalQueryString);
         var id = Request.HasFormContentType ? Request.Form[Parameters.ClientId] : original.GetValueOrDefault(Parameters.ClientId);
-        Partner = settings.Value.Partners.SingleOrDefault(partner => partner.Id == id);
+        var partners = settings.Value.Partners;
+        // After the browser's own way back, the address names nobody. With one partner, there is no question who it was.
+        Partner = partners.SingleOrDefault(partner => partner.Id == id) ?? (partners is [var only] ? only : null);
         if (Response.StatusCode == StatusCodes.Status200OK)
         {
             Response.StatusCode = StatusCodes.Status404NotFound; // somebody opened this address itself

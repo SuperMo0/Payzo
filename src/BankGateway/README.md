@@ -3,7 +3,7 @@
 A program that a bank runs beside its own system, so that its customers can use their accounts in apps they trust. The app is called a **partner** here. The gateway speaks open standards with it: OpenID Connect with the FAPI 2.0 Security Profile, certificates on both sides, and ISO 20022 messages in signed JWTs. The bank writes two small parts, and this page is all it needs for them.
 
 ```text
-customer ──▶ the bank's own page ──▶ core system      notes a link: "this account, for this partner"
+customer ──▶ the bank's own page ──▶ core system      notes a link to the chosen account
     │                                    ▲
     └──────▶ gateway: "I agree" ─────────┘            can use a link and end it, never make one
                   ▲
@@ -26,9 +26,11 @@ partner ──────────┘                                   asks
 
 Amounts are decimals with two places, with their currency.
 
-**2. A page where the customer signs in and chooses an account.** It is an ordinary ASP.NET Core authentication scheme. When the gateway asks it to sign somebody in, it gets a `SignInRequest` with the bank and the phone number that the partner knows. When the customer has chosen an account, the page tells the core system to note a link under a random reference, and signs in with that reference in the claim `link`.
+**2. A page where the customer signs in and chooses an account.** It is an ordinary ASP.NET Core authentication scheme. When the gateway asks it to sign somebody in, it gets a `SignInRequest` with the bank and the phone number that the partner knows. When the customer has chosen an account, the page tells the core system to note a link under a random reference, and signs in with that reference in the claim `link`. A customer who doesn't want to, or can't, is signed in with the claim `declined` instead. The gateway then sends them back to the partner, which reads that they didn't agree.
 
-The whole program is then:
+The page notes the link before the customer reads what the partner will be able to do, and agrees. If they cancel there, the gateway ends the link. If they just close the page, nobody does, so the core system should forget links that are older than a year: that is how long an agreement counts.
+
+The whole program is then as follows. Here the page is a part of it, which is good for trying things out. For real accounts, the page is a program of its own (below), and the scheme is one that asks another program, such as OpenID Connect.
 
 ```csharp
 builder.AddBankGateway(signInScheme: "our-page");
@@ -42,11 +44,11 @@ Before the first start, after every new version and after changing a partner, ru
 
 ## Why the core system doesn't trust the gateway
 
-The gateway can be reached from outside, so think of the day when somebody breaks into it. Three things keep the rest of the bank safe, and all three are in the core system, where the gateway can't change them:
+The gateway can be reached from outside, so think of the day when somebody breaks into it. Three things keep the rest of the bank safe, and the gateway can't change any of them:
 
 - **Only linked accounts.** Give the gateway a user of its own that sees nothing else. In the test bank, PostgreSQL does this with row-level security: `Core/Migrations` shows how.
-- **A daily limit** for each account and for all together. `BookAsync` answers `OverLimit`.
-- **The bank's page runs apart from the gateway,** with a user of its own. Whoever takes over the one doesn't have the other. In the test bank both are one program, because its money isn't real.
+- **A daily limit** for each account and for all together. `BookAsync` answers `OverLimit`. The test bank doesn't have it yet.
+- **The bank's page runs apart from the gateway,** with a user of its own. Whoever takes over the one doesn't have the other. In the test bank both are one program for now, because its money isn't real.
 
 ## Settings
 

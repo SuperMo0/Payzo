@@ -39,11 +39,26 @@ export function MyAccounts() {
   )
 }
 
+/** How the link ended that the person has just come from. */
+function News() {
+  const { t } = useTranslation()
+  const [news] = useState(takeNews)
+  return news ? (
+    <p
+      role="status"
+      className={`mb-4 ${news === "linked" ? "text-success" : "text-muted"}`}
+    >
+      {t(`home.news.${news}`)}
+    </p>
+  ) : null
+}
+
 /** The one next step for somebody without a bank. */
 function LinkFirst() {
   const { t } = useTranslation()
   return (
     <Card>
+      <News />
       <h2 className="text-lg">{t("home.link.title")}</h2>
       <p className="mt-1 text-muted">{t("home.link.text")}</p>
       <Link to="/link" className={`${buttonStyle({ wide: true })} mt-6`}>
@@ -57,15 +72,10 @@ function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
   const { t } = useTranslation()
   const look = useLook()
   const isHidden = look.balance === "hidden"
-  const [isNew] = useState(takeNews)
   const name = useGetMe().data?.name
   return (
     <Card>
-      {isNew ? (
-        <p role="status" className="mb-4 text-success">
-          {t("home.accounts.linked")}
-        </p>
-      ) : null}
+      <News />
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg">{name ?? t("home.accounts.title")}</h2>
         {accounts.some(({ showsBalance }) => showsBalance) ? (

@@ -10,12 +10,19 @@ namespace Payzo.Server.Modules.Banks.Linking;
 /// <summary>An account of the current customer that can be used.</summary>
 internal sealed record UsableAccount(Guid Id, Bank Bank, string Number, string Access, DateTimeOffset LinkedAt);
 
-/// <param name="IsLinked">
-/// False if this person at the bank already has another Payzo account, or if this Payzo account belongs to somebody else
-/// at the bank.
-/// </param>
+internal enum LinkOutcome
+{
+    Linked,
+
+    /// <summary>This person at the bank already has another Payzo account.</summary>
+    PersonHasAnotherAccount,
+
+    /// <summary>This Payzo account already belongs to somebody else at the bank.</summary>
+    AccountHasAnotherPerson,
+}
+
 /// <param name="OldAccess">What the account was used with until now, if it was linked before. Nobody needs it any more.</param>
-internal sealed record LinkResult(bool IsLinked, string? OldAccess = null);
+internal sealed record LinkResult(LinkOutcome Outcome, string? OldAccess = null);
 
 /// <summary>
 /// Keeps the accounts that customers have linked. The number and the access of each are encrypted for exactly one customer,
@@ -33,16 +40,18 @@ internal sealed partial class LinkedAccounts(
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
 
         // Row-level security hides the rows of other customers, but the keys of the table still count them. So two people
-        // who try at the same moment can't both get in, and whoever doesn't find their own row afterwards was second.
+        // who try at the same moment can't both get in. Afterwards, the customer finds their own row with this person, or
+        // with somebody else, or none, because the person is with another customer.
         await database.Database.ExecuteSqlAsync(
             $"""
             insert into banks.bank_customers (person_lookup, customer_id, bank) values ({person}, {customer.Id}, {linked.Bank.Id})
             on conflict do nothing
             """,
             cancellationToken);
-        if (!await database.BankCustomers.AnyAsync(row => row.PersonLookup == person, cancellationToken))
+        var mine = await database.BankCustomers.AsNoTracking().SingleOrDefaultAsync(row => row.Bank == linked.Bank.Id, cancellationToken);
+        if (mine?.PersonLookup != person)
         {
-            return new(IsLinked: false);
+            return new(mine is null ? LinkOutcome.PersonHasAnotherAccount : LinkOutcome.AccountHasAnotherPerson);
         }
 
         var account = hash.Of("bank-account-lookup", $"{linked.Bank.Id}/{linked.AccountNumber}");
@@ -59,7 +68,7 @@ internal sealed partial class LinkedAccounts(
             """,
             cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return new(IsLinked: true, before is not null && TryOpen(before, out var usable) ? usable.Access : null);
+        return new(LinkOutcome.Linked, before is not null && TryOpen(before, out var usable) ? usable.Access : null);
     }
 
     /// <summary>The current customer's accounts, the oldest first. One that doesn't really belong to them is left out.</summary>

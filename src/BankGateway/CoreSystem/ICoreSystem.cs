@@ -27,8 +27,8 @@ public interface ICoreSystem
     Task<string?> FindNameAsync(string accountNumber, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Moves money once. The same reference with the same content again moves nothing, and gets the first booking. The
-    /// bank's system stores the reference in the same step as the booking, and checks its own limits there.
+    /// Moves money once. The same reference with the same content again moves nothing, and gets the first booking, also
+    /// after the link has ended. The bank's system stores the reference in the same step as the booking, and checks its own limits there.
     /// </summary>
     Task<BookingAnswer> BookAsync(BookingOrder order, CancellationToken cancellationToken);
 

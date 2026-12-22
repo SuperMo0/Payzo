@@ -12,6 +12,8 @@ const title = (page: Page) => page.getByRole("heading", { level: 1 })
 const ANSWER = "**/api/v1/bank-links/answer"
 const BACK = "/bank-link/test-banks?code=a-code&state=a-state&iss=a-bank"
 
+const UNSURE = "لم نعرف كيف انتهى الربط."
+
 /** Every reason the server gives, and what the button then offers. */
 const REFUSALS = {
   "link-cancelled": ["لم تربط حسابك", "اختر البنك", "/link"],
@@ -20,7 +22,9 @@ const REFUSALS = {
   "other-phone": ["رقم هاتفك مختلف في البنك", "اختر بنكاً آخر", "/link"],
   "too-young": ["بايزو لمن بلغوا 18 سنة", "إلى الرئيسية", "/"],
   "already-on-payzo": ["لديك حساب آخر في بايزو", "إلى ملفي", "/me"],
+  "another-person": ["الحساب مربوط بشخص آخر", "اختر البنك", "/link"],
   "bank-silent": ["البنك لا يجيب الآن", "حاول مرة أخرى", "/link"],
+  "unknown-bank": ["انتهى هذا الربط", "ابدأ من جديد", "/link"],
 } as const
 
 const refuse = (page: Page, address: string, type: string) =>
@@ -229,6 +233,42 @@ test("when the answer can't reach Payzo, the person can try again", async ({
   await expect(page.getByRole("main").getByRole("listitem")).toHaveText([
     /^بنك الياسمين/,
   ])
+  await expect(page.getByText(UNSURE)).toBeVisible()
+})
+
+test("when nobody knows how a link ended, and there is none, Home says so once", async ({
+  page,
+}) => {
+  await page.route(
+    ANSWER,
+    (route) => route.fulfill({ status: 500, json: { status: 500 } }),
+    { times: 1 },
+  )
+  await page.goto(BACK)
+  await refuse(page, ANSWER, "link-over")
+  await page.getByRole("button", { name: "حاول مرة أخرى" }).tap()
+
+  await expect(page).toHaveURL("/")
+  await expect(page.getByText(UNSURE)).toBeVisible()
+  await expect(page.getByRole("link", { name: "اربط حسابي" })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole("link", { name: "اربط حسابي" })).toBeVisible()
+  await expect(page.getByText(UNSURE)).toBeHidden()
+})
+
+test("somebody with all their test accounts at another bank reads it, and finds the way back", async ({
+  page,
+}) => {
+  await page.goto("/")
+  for (let i = 0; i < 4; i++) await linkOnScreen(page)
+
+  await page.goto("/link")
+  await page.getByRole("button", { name: "بنك الغيمة التجريبي" }).tap()
+  await expect(page.getByText("كلها في بنوك أخرى")).toBeVisible()
+  await expectAccessible(page)
+  await page.getByRole("button", { name: "إلغاء" }).tap()
+
+  await expect(title(page)).toHaveText("لم تربط حسابك")
 })
 
 test("a bank that doesn't answer, or too many tries, is said beside the banks", async ({
@@ -295,7 +335,7 @@ for (const { language, theme } of LOOKS) {
     await page.goto("/")
     await page.getByRole("link", { name: /^(اربط حسابي|Link my bank)$/ }).tap()
     await page.getByRole("main").getByRole("listitem").first().tap()
-    await page.getByRole("button").last().tap()
+    await page.getByRole("button").first().tap()
     await page.getByRole("button").first().tap()
     await page.getByRole("status").filter({ hasText: /./ }).waitFor()
     await expectAccessible(page)

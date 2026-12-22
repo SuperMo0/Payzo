@@ -19,6 +19,7 @@
     }
     else
     {
-        <p class="muted">@Words["Enough", Model.Accounts.Most]</p>
+        <p class="muted">@Words[Model.Opened.Count == 0 ? "EnoughElsewhere" : "Enough", Model.Accounts.Most]</p>
     }
+    <button class="@(Model.Opened.Count == 0 && !Model.CanOpen ? "main" : null)" asp-page-handler="Cancel">@Words["Cancel"]</button>
 </form>

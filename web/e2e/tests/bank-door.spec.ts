@@ -50,6 +50,27 @@ test("only what people need is behind the door for people, also for whoever writ
     )
 })
 
+test("a certificate that somebody writes into a header doesn't arrive behind the door for people", () => {
+  // The same door, with a program behind it that repeats what it was given.
+  const behind = `:9999
+respond "came: {header.X-Client-Certificate}, language: {header.Accept-Language}"`
+  const said = compose(
+    ...["run", "--rm", "--no-deps", "-T", "-e", "GATEWAY=127.0.0.1:9999"],
+    ...["--entrypoint", "sh", "test-bank", "-c"],
+    `
+      printf '%s' '${behind}' > /tmp/behind
+      caddy run --config /tmp/behind --adapter caddyfile 2>/dev/null &
+      caddy run --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null &
+      for i in 1 2 3 4 5 6 7 8 9 10; do
+        wget -qO- --header 'X-Client-Certificate: forged' --header 'Accept-Language: ar' http://127.0.0.1:8090/authorize && exit
+        sleep 1
+      done
+    `,
+  )
+
+  expect(said).toBe("came: , language: ar")
+})
+
 test("nobody gets in through the door for servers without a certificate", () => {
   const answer = ask(
     "https://test-bank:8443/.well-known/openid-configuration",

@@ -21,9 +21,6 @@ internal sealed record FinishLinkRequest(
 
 internal static class FinishLink
 {
-    /// <summary>For telling the bank that its permission isn't used. It is no reason to let the person wait for long.</summary>
-    private static readonly TimeSpan GivingBackTakes = TimeSpan.FromSeconds(2);
-
     public static void MapFinishLink(this IEndpointRouteBuilder api) =>
         api.MapPost("/bank-links/answer", async (
                 FinishLinkRequest request, HttpContext context, BankConnections banks, LinkedAccounts accounts, ICustomerProfile profile,
@@ -57,16 +54,26 @@ internal static class FinishLink
                     : !linked.PhoneMatches ? LinkProblems.OtherPhone
                     : null;
                 // From here on, nothing looks at the cancellation token: the bank has done its part, so Payzo does too.
-                var result = problem is null ? await accounts.LinkAsync(linked, CancellationToken.None) : new(IsLinked: false);
-                if (!result.IsLinked)
+                string? unused = linked.Access;
+                if (problem is null)
                 {
-                    await GiveBackAsync(connection, linked.Bank, linked.Access, logger);
-                    return problem ?? LinkProblems.AlreadyOnPayzo;
+                    var result = await accounts.LinkAsync(linked, CancellationToken.None);
+                    (problem, unused) = result.Outcome switch
+                    {
+                        LinkOutcome.PersonHasAnotherAccount => (LinkProblems.AlreadyOnPayzo, unused),
+                        LinkOutcome.AccountHasAnotherPerson => (LinkProblems.AnotherPerson, unused),
+                        _ => (null, result.OldAccess),
+                    };
                 }
 
-                if (result.OldAccess is { } old)
+                if (unused is not null)
                 {
-                    await GiveBackAsync(connection, linked.Bank, old, logger);
+                    await connection.TryGiveBackAsync(unused, logger);
+                }
+
+                if (problem is not null)
+                {
+                    return problem;
                 }
 
                 await profile.SetNameFromBankAsync(linked.Name, CancellationToken.None);
@@ -80,17 +87,4 @@ internal static class FinishLink
             .WithName("finishLink")
             .WithTags("Banks")
             .WithSummary("Links the account, once the person has agreed at the bank and come back.");
-
-    private static async Task GiveBackAsync(IBankConnection connection, Bank bank, string access, ILogger logger)
-    {
-        using var limit = new CancellationTokenSource(GivingBackTakes);
-        try
-        {
-            await connection.GiveBackAsync(access, limit.Token);
-        }
-        catch (Exception error) when (error is BankConnectionException or OperationCanceledException)
-        {
-            logger.NotGivenBack(bank.Id, error.Message);
-        }
-    }
 }
