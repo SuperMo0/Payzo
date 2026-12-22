@@ -24,7 +24,7 @@ public sealed class PhoneNumberTests(PayzoServer server)
         var answer = await _browser.AskForCodeAsync(string.Format(null, typed, digits[..3], digits[3..]));
 
         Assert.Equal(("code", number), (answer.Step, answer.Body.GetProperty("phone").GetString()));
-        Assert.Single(await _browser.CodesOfAsync(number));
+        Assert.Single(Browser.CodesOf(number));
     }
 
     [Theory]
@@ -74,12 +74,12 @@ public sealed class PhoneNumberTests(PayzoServer server)
 
         var otherPhone = new Browser(server.Http);
         await otherPhone.AskForCodeAsync($"0{number[4..]}");
-        Assert.Equal("verifyPin", (await otherPhone.CheckCodeAsync((await otherPhone.CodesOfAsync(number))[0])).Step);
+        Assert.Equal("verifyPin", (await otherPhone.CheckCodeAsync(Browser.CodesOf(number)[0])).Step);
     }
 
     [Fact]
     public async Task A_request_without_a_number_is_a_mistake_of_the_caller()
     {
-        Assert.Equal(HttpStatusCode.BadRequest, (await _browser.PostAsync("/sign-in/code", new { })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _browser.PostAsync("/sign-in/code", new { botCheck = "unread" })).Status);
     }
 }

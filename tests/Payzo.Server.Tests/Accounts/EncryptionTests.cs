@@ -171,7 +171,7 @@ public sealed class EncryptionTests(PayzoServer server)
         (string, string)[] certificates =
         [
             ("Keys:DataProtection:0", KeysTests.NewCertificate()),
-            ("Keys:DataProtection:1", KeysTests.ForDevelopment["DataProtection:0"]!),
+            ("Keys:DataProtection:1", PayzoServer.Certificate),
         ];
         await using var after = server.Start(settings: [server.SecondDatabase, .. certificates]);
 

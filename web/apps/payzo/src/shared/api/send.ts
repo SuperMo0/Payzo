@@ -7,6 +7,9 @@ import { ProblemDetails } from "./generated/model"
 /** How long to wait for the whole answer. */
 const TIMEOUT_MS = 10_000
 
+/** How the `type` of every problem begins that Payzo itself names. The server's half is in `Problems.cs`. */
+export const PROBLEMS = "/problems/"
+
 /** The gateway in front of the servers answers with these when no server does. */
 const NO_SERVER = [502, 503, 504]
 
@@ -53,16 +56,14 @@ export async function send<T>(
   { schema, ...init }: RequestOptions,
 ): Promise<T> {
   const { status, ok, retryAfter, text } = await exchange(url, init)
-  if (NO_SERVER.includes(status))
-    throw new UnreachableError({ timedOut: false })
-
   const body = parseJson(text)
-  if (!ok)
-    throw new ServerError(
-      status,
-      ProblemDetails.safeParse(body).data,
-      Number(retryAfter) || undefined,
-    )
+  if (!ok) {
+    const problem = ProblemDetails.safeParse(body).data
+    // Payzo itself says it with a name of its own, such as when Telegram is down.
+    if (NO_SERVER.includes(status) && !problem?.type?.startsWith(PROBLEMS))
+      throw new UnreachableError({ timedOut: false })
+    throw new ServerError(status, problem, Number(retryAfter) || undefined)
+  }
   if (!schema) return undefined as T
 
   const checked = schema.safeParse(body)

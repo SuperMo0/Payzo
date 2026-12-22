@@ -2,31 +2,40 @@ import { ErrorState } from "@payzo/ui/error-state"
 import { Loading, Skeleton } from "@payzo/ui/loading"
 import { Wordmark } from "@payzo/ui/logo"
 import type { ReactNode } from "react"
+import { useGetLinkedAccounts } from "@/shared/api/generated/linked-accounts"
 import { useGetWelcome } from "@/shared/api/generated/welcome"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
 import { usePageTitle } from "@/shared/page-title"
 import { Welcome } from "./welcome"
 
-/** `children` come after the message, once it is there. */
-export function WelcomeScreen({ children }: { children?: ReactNode }) {
+type WelcomeProps = {
+  /** The person's bank accounts. */
+  accounts: ReactNode
+  /** What comes last, once the message is there. */
+  children?: ReactNode
+}
+
+export function WelcomeScreen(props: WelcomeProps) {
   usePageTitle()
   return (
     <>
       <Wordmark className="h-8 self-start text-brand" />
-      <WelcomeContent>{children}</WelcomeContent>
+      <WelcomeContent {...props} />
     </>
   )
 }
 
-function WelcomeContent({ children }: { children?: ReactNode }) {
+function WelcomeContent({ accounts, children }: WelcomeProps) {
   const welcome = useGetWelcome()
   const error = useLastError(welcome)
+  // Both come at once, and are shown at once, so nothing moves under a finger.
+  const { isPending } = useGetLinkedAccounts()
 
-  if (welcome.data) {
+  if (welcome.data && !isPending) {
     return (
       <>
-        <Welcome message={welcome.data.message} />
+        <Welcome message={welcome.data.message}>{accounts}</Welcome>
         {children}
       </>
     )

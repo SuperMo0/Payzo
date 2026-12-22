@@ -1,4 +1,5 @@
 import { Tab, TabBar } from "@payzo/ui/tab-bar"
+import { TestMoney } from "@payzo/ui/test-money"
 import type { QueryClient } from "@tanstack/react-query"
 import {
   createRootRouteWithContext,
@@ -11,6 +12,7 @@ import { useTranslation } from "react-i18next"
 import { useLock } from "@/shared/api/session"
 import { OfflineNotice } from "@/shared/connection/offline-notice"
 import { LockNotice } from "@/shared/lock-notice"
+import { useMoney } from "@/shared/money"
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   { component: Root },
@@ -26,6 +28,7 @@ const TABS = [
 
 function Root() {
   const { t } = useTranslation()
+  const isTest = useMoney(({ isTest }) => isTest)
   const signedIn = useMatch({
     from: "/_signed-in",
     shouldThrow: false,
@@ -34,6 +37,11 @@ function Root() {
   const locked = useLock(({ locked }) => locked)
   return (
     <div className="flex min-h-dvh flex-col">
+      {isTest ? (
+        <header>
+          <TestMoney />
+        </header>
+      ) : null}
       <main
         tabIndex={-1}
         className="mx-auto flex w-full max-w-md grow flex-col p-6 outline-none"

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="Approve.Title" xml:space="preserve">
+    <value>هل تسمح لتطبيق {0}؟</value>
+  </data>
+  <data name="Approve.Account" xml:space="preserve">
+    <value>الحساب</value>
+  </data>
+  <data name="Approve.Permissions" xml:space="preserve">
+    <value>ما الذي سيقدر عليه {0}:</value>
+  </data>
+  <data name="Permission.account" xml:space="preserve">
+    <value>رؤية اسمك ورقم هذا الحساب ورصيده</value>
+  </data>
+  <data name="Permission.payments" xml:space="preserve">
+    <value>إرسال الدفعات التي توافق عليها من هذا الحساب</value>
+  </data>
+  <data name="Permission.fees" xml:space="preserve">
+    <value>تحصيل أجور الخدمة المتفق عليها من هذا الحساب</value>
+  </data>
+  <data name="Approve.Never" xml:space="preserve">
+    <value>لا يرى {0} كلمة السر ولا بيانات بطاقتك.</value>
+  </data>
+  <data name="Approve.Agree" xml:space="preserve">
+    <value>أوافق</value>
+  </data>
+  <data name="Approve.Cancel" xml:space="preserve">
+    <value>إلغاء</value>
+  </data>
+  <data name="Problem.Title" xml:space="preserve">
+    <value>لم يكتمل الربط</value>
+  </data>
+  <data name="Problem.Text" xml:space="preserve">
+    <value>ربما انتهى وقت هذه الصفحة. لم يتغير شيء في حسابك. ارجع إلى التطبيق وابدأ من جديد.</value>
+  </data>
+  <data name="Problem.Back" xml:space="preserve">
+    <value>العودة إلى {0}</value>
+  </data>
+</root>

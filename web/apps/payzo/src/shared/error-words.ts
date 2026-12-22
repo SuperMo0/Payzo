@@ -7,7 +7,14 @@ import { ServerError } from "./api/send"
 /** The server's refusals that a person can do something about. */
 const EXPLAINED = [
   "invalid-phone",
+  "number-without-telegram",
   "too-many-codes",
+  "too-many-wrong-codes",
+  "too-many-codes-from-here",
+  "wrong-received-code",
+  "code-not-sent",
+  "sign-up-paused",
+  "bot-check-failed",
   "wrong-code",
   "unusable-code",
   "obvious-pin",

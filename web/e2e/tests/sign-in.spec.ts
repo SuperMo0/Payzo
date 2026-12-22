@@ -3,8 +3,10 @@ import {
   codeFor,
   newNumber,
   PIN,
+  refuse,
   signUp,
   tapPin,
+  useUpCodes,
   wrongCode,
 } from "../customer.ts"
 
@@ -219,22 +221,13 @@ test("the fifth wrong code says at once that it takes a new one", async ({
 
 test("when a number got too many codes, the app says so and never that one was sent", async ({
   page,
-  browser,
 }) => {
   test.slow() // a new code can be asked for after half a minute
   const phone = newNumber()
   await askForCode(page, phone)
   const another = page.getByRole("button", { name: "أرسل رمزاً جديداً" })
   await another.waitFor({ timeout: 40_000 })
-  // Other browsers ask for codes for the same number, until there are no more this hour.
-  await expect(async () => {
-    const other = await browser.newPage()
-    const answer = await other.request.post("/api/v1/sign-in/code", {
-      data: { phone },
-    })
-    await other.close()
-    expect(answer.status()).toBe(429)
-  }).toPass({ intervals: [0] })
+  await useUpCodes(page, phone)
 
   await another.tap()
   for (let tap = 0; tap < 2; tap++) {
@@ -248,6 +241,245 @@ test("when a number got too many codes, the app says so and never that one was s
   // The code they have still works.
   await code(page).fill(await codeFor(page.request, phone, { first: true }))
   await expect(title(page)).toHaveText(AGE)
+})
+
+test("whoever holds the phone gets a code, however many strangers asked for", async ({
+  page,
+}) => {
+  const phone = newNumber()
+  await useUpCodes(page, phone)
+  await page.goto("/")
+  await number(page).fill(phone)
+  await send(page).tap()
+  await expect(page.getByRole("alert")).toHaveText(
+    /^أرسلنا رموزاً كثيرة إلى هذا الرقم\. حاول مرة أخرى بعد .+\.$/,
+  )
+
+  const received = page.getByLabel("آخر رمز وصلك")
+  const last = await codeFor(page.request, phone)
+  await received.fill(wrongCode(last))
+  await expect(page.getByText("لم نرسل هذا الرمز إلى رقمك")).toBeVisible()
+  await expect(received).toHaveValue("")
+  await expect(received).toBeFocused()
+
+  await received.fill(last)
+  await expect(title(page)).toHaveText(CODE)
+  await code(page).fill(await codeFor(page.request, phone))
+  await expect(title(page)).toHaveText(AGE)
+})
+
+test("also on the screen for the code, a received code brings a new one", async ({
+  page,
+}) => {
+  test.slow() // a new code can be asked for after half a minute
+  const phone = newNumber()
+  await askForCode(page, phone)
+  const another = page.getByRole("button", { name: "أرسل رمزاً جديداً" })
+  await another.waitFor({ timeout: 40_000 })
+  await useUpCodes(page, phone)
+  await another.tap()
+
+  await page.getByLabel("آخر رمز وصلك").fill(await codeFor(page.request, phone))
+  await expect(status(page)).toHaveText(/^أرسلنا رمزاً جديداً\./)
+  await expect(page.getByRole("alert")).toBeHidden()
+  await expect(page.getByLabel("آخر رمز وصلك")).toBeHidden()
+  await expect(code(page)).toBeFocused()
+  await code(page).fill(await codeFor(page.request, phone))
+  await expect(title(page)).toHaveText(AGE)
+})
+
+test("another number has nothing to do with the limit of the first", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await page.route(
+    "**/api/v1/sign-in/code",
+    (route) => refuse(route, 429, "too-many-wrong-codes", 1800),
+    { times: 1 },
+  )
+  await number(page).fill(newNumber())
+  await send(page).tap()
+  await expect(page.getByRole("alert")).toHaveText(
+    /^كُتبت رموز خاطئة كثيرة لهذا الرقم\. حاول مرة أخرى بعد \D?30\D? دقيقة\.$/,
+  )
+  await expect(page.getByLabel("آخر رمز وصلك")).toBeVisible()
+
+  await number(page).fill(newNumber())
+  await expect(page.getByRole("alert")).toBeHidden()
+  await expect(page.getByLabel("آخر رمز وصلك")).toBeHidden()
+  await send(page).tap()
+  await expect(title(page)).toHaveText(CODE)
+})
+
+test("somebody without Telegram is told that codes only come that way for now", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await expect(page.getByRole("main")).toContainText(
+    "سنرسل إليه رمزاً في تيليغرام",
+  )
+  await page.route(
+    "**/api/v1/sign-in/code",
+    (route) => refuse(route, 400, "number-without-telegram"),
+    { times: 1 },
+  )
+  await number(page).fill(newNumber())
+  await send(page).tap()
+
+  await expect(
+    page.getByText(
+      "هذا الرقم غير مسجّل في تيليغرام، والرموز لا تصل حالياً إلا عبره.",
+    ),
+  ).toBeVisible()
+  await expect(number(page)).toBeFocused()
+  await expect(number(page)).toHaveAttribute("aria-invalid", "true")
+  await number(page).fill(newNumber())
+  await send(page).tap()
+  await expect(title(page)).toHaveText(CODE)
+})
+
+for (const [problem, wait, words] of [
+  ["code-not-sent", undefined, /^تعذّر إرسال الرمز الآن\. انتظر قليلاً/],
+  [
+    "sign-up-paused",
+    5 * 3600,
+    /^توقف إرسال الرموز لهذا اليوم\. حاول مرة أخرى بعد \D?5\D? ساعات\.$/,
+  ],
+] as const)
+  test(`when no code can be sent (${problem}), the app says so and it can be tried again`, async ({
+    page,
+  }) => {
+    test.slow() // a new code can be asked for after half a minute
+    const phone = newNumber()
+    await page.goto("/")
+    await page.route(
+      "**/api/v1/sign-in/{code,new-code}",
+      (route) => refuse(route, 503, problem, wait),
+      { times: 1 },
+    )
+    await number(page).fill(phone)
+    await send(page).tap()
+    await expect(page.getByRole("alert")).toHaveText(words)
+    // Nothing is wrong with the number.
+    await expect(number(page)).not.toHaveAttribute("aria-invalid")
+    await send(page).tap()
+    await expect(title(page)).toHaveText(CODE)
+
+    await page.route(
+      "**/api/v1/sign-in/{code,new-code}",
+      (route) => refuse(route, 503, problem, wait),
+      { times: 1 },
+    )
+    const another = page.getByRole("button", { name: "أرسل رمزاً جديداً" })
+    await another.tap({ timeout: 40_000 })
+    await expect(page.getByRole("alert")).toHaveText(words)
+    await expect(status(page)).toBeEmpty()
+    await another.tap()
+    await expect(status(page)).toHaveText(/^أرسلنا رمزاً جديداً\./)
+  })
+
+test("the screen for the code says where it is, and never to pass it on", async ({
+  page,
+}) => {
+  await askForCode(page, newNumber())
+
+  await expect(page.getByRole("main")).toContainText(
+    "ستجده في تيليغرام، في محادثة Verification Codes.",
+  )
+  // The address in the settings, and not the one that is open: here that has a port.
+  await expect(code(page)).toHaveAccessibleDescription(
+    /اكتبه في \W?localhost\W? فقط\. لا تعطه لأحد، حتى لو قال إنه من بايزو\.$/,
+  )
+})
+
+test("the phone solves its sum while somebody types, and nobody notices", async ({
+  page,
+}) => {
+  const solved: string[] = []
+  page.on("request", (request) => {
+    if (request.url().endsWith("/bot-check")) solved.push("asked")
+    if (request.url().endsWith("/sign-in/code")) solved.push("sent")
+  })
+  await page.goto("/")
+  await expect(title(page)).toHaveText(NUMBER)
+  expect(solved).toEqual([]) // nobody typed yet, so the phone does nothing
+
+  await number(page).fill(newNumber())
+  await expect.poll(() => solved).toEqual(["asked"])
+  // Somebody took so long that the solution is too old. The app solves another one by itself.
+  await page.route(
+    "**/api/v1/sign-in/code",
+    (route) => refuse(route, 400, "bot-check-failed"),
+    { times: 1 },
+  )
+  await send(page).tap()
+
+  await expect(title(page)).toHaveText(CODE)
+  expect(solved).toEqual(["asked", "sent", "asked", "sent"])
+})
+
+test("a phone without background workers solves it too", async ({ page }) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, "Worker")
+  })
+  await askForCode(page, newNumber())
+})
+
+test("a sum that failed while somebody typed is solved again when they send", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await expect(title(page)).toHaveText(NUMBER)
+  await page.context().setOffline(true)
+  const failed = page.waitForEvent("requestfailed", (request) =>
+    request.url().endsWith("/bot-check"),
+  )
+  await number(page).fill(newNumber())
+  await failed
+  await page.context().setOffline(false)
+
+  await send(page).tap()
+
+  await expect(title(page)).toHaveText(CODE)
+})
+
+test("when our own server fails, the app doesn't blame the phone", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await page.route("**/api/v1/sign-in/bot-check", (route) =>
+    route.fulfill({ status: 500, json: { status: 500 } }),
+  )
+  await number(page).fill(newNumber())
+  await send(page).tap()
+
+  await expect(page.getByRole("alert")).toContainText("حدث خطأ من جهتنا")
+  await expect(page.getByText("حدّث متصفحك")).toBeHidden()
+  await page.unrouteAll()
+  await send(page).tap()
+  await expect(title(page)).toHaveText(CODE)
+})
+
+test("a phone that can't solve the sum hears what to do", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("newer browser"))
+      Object.defineProperty(crypto, "subtle", { value: undefined })
+  })
+  await page.goto("/")
+  await number(page).fill(newNumber())
+  await send(page).tap()
+
+  await expect(page.getByRole("alert")).toHaveText(
+    "تعذّر التحقق من هذا الهاتف. أعد تحميل الصفحة، ثم حاول مرة أخرى. إن تكرر ذلك، فحدّث متصفحك.",
+  )
+  await expect(send(page)).toBeEnabled()
+  await page.evaluate(() => {
+    sessionStorage.setItem("newer browser", "yes")
+  })
+  await page.reload()
+  await number(page).fill(newNumber())
+  await send(page).tap()
+  await expect(title(page)).toHaveText(CODE)
 })
 
 test("part of a code isn't sent", async ({ page }) => {

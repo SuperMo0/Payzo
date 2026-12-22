@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Tests;
+using Payzo.Server.Tests.Banks;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
 
@@ -26,13 +27,48 @@ public sealed class PayzoServer : IAsyncLifetime
         .WithResourceMapping(FilePath.Of("postgres/init.sql"), DirectoryPath.Of("/docker-entrypoint-initdb.d/"))
         .Build();
 
-    private readonly RedisContainer _redis = new RedisBuilder("redis:8").Build();
+    // By itself it has 16 databases, and RedisOfItsOwn needs more.
+    private readonly RedisContainer _redis = new RedisBuilder("redis:8").WithCommand("redis-server", "--databases", "500").Build();
+
+    /// <summary>
+    /// What the server needs outside a developer's own computer. The secrets are made anew each time, and Telegram and the
+    /// bank are pretend ones.
+    /// </summary>
+    private (string Name, string Value)[] Settings =>
+    [
+        ("Keys:DataProtection:0", Certificate),
+        ("Keys:Hashing", Hashing),
+        ("Keys:BankConnection", BankConnection),
+        ("SignIn:CodeSender", "Telegram"),
+        ("SignIn:PublicAddress", "https://payzo.example"),
+        ("Passkeys:Domain", "payzo.example"),
+        ("SignIn:Telegram:Token", PretendTelegram.Token),
+        ("SignIn:Telegram:Address", PretendTelegram.Shared.Address),
+        // Enough for all tests of a day together. CodeBudgetTests has a small one.
+        ("SignIn:DailyBudgetUsd", "1000"),
+        // A sum that takes no time. BotCheckTests has the real one.
+        ("SignIn:BotCheck:Tries", "2"),
+        ("SignIn:BotCheck:Rounds", "1"),
+        .. Bank.Settings,
+    ];
+
+    /// <summary>The certificate that opens the keys in the database.</summary>
+    public static string Certificate { get; } = KeysTests.NewCertificate();
+
+    /// <summary>The certificate that shows banks that it is Payzo.</summary>
+    public static string BankConnection { get; } = KeysTests.NewCertificate(subject: "CN=payzo");
+
+    private static readonly string Hashing = KeysTests.NewHashingKey();
 
     private RunningServer? _server;
+    private TestBankServer? _bank;
     private int _redisDatabases;
 
     /// <summary>Calls the server.</summary>
     public HttpClient Http => _server!.Http;
+
+    /// <summary>The test bank that the server links accounts at.</summary>
+    internal TestBankServer Bank => _bank!;
 
     /// <summary>What the server is built from, for the tests of its structure.</summary>
     public IServiceProvider Services => _server!.Services;
@@ -65,12 +101,19 @@ public sealed class PayzoServer : IAsyncLifetime
         return SettingFor(name);
     }
 
+    /// <summary>
+    /// A copy as it runs on a developer's own computer, where the codes wait in an inbox. Its keys are those of the
+    /// others, because it shares their database.
+    /// </summary>
+    public RunningServer StartForDeveloper() =>
+        Start(settings: [(WebHostDefaults.EnvironmentKey, "Development"), ("SignIn:CodeSender", "DeveloperInbox"), RedisOfItsOwn]);
+
     /// <summary>For a test that holds something in such a database while others want it.</summary>
     public string ConnectionOfOwner(string name) => In(name, Database("payzo_owner", "local-only-owner"));
 
     /// <summary>A second copy of the server, with the same database and Redis, and its own settings or clock.</summary>
     public RunningServer Start(TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
-        new(AppDatabase, Redis, clock, settings);
+        new(AppDatabase, Redis, clock, [.. Settings, .. settings]);
 
     /// <summary>A server with the rights of <c>migrate</c>, for a step that only a release does, such as adding a key.</summary>
     public RunningServer StartAsRelease(string name, params (string Name, string Value)[] settings) =>
@@ -78,20 +121,23 @@ public sealed class PayzoServer : IAsyncLifetime
 
     /// <summary>A second server whose database does not answer.</summary>
     public RunningServer StartWithoutDatabase() =>
-        new("Host=127.0.0.1;Port=1;Database=payzo;Username=payzo_app", Redis);
+        new("Host=127.0.0.1;Port=1;Database=payzo;Username=payzo_app", Redis, clock: null, Settings);
 
     /// <summary>A second server whose Redis does not answer.</summary>
-    public RunningServer StartWithoutRedis() => new(AppDatabase, "127.0.0.1:1,connectTimeout=200");
+    public RunningServer StartWithoutRedis() => new(AppDatabase, "127.0.0.1:1,connectTimeout=200", clock: null, Settings);
 
     /// <summary>
-    /// Tries to run the server as its own program with these settings, outside a developer's computer, and
-    /// returns what it printed when it gave up.
+    /// Tries to run the server as its own program with these settings and no others, and returns what it printed when it
+    /// gave up.
     /// </summary>
     public Task<string> RefusesToStartInProductionAsync(params (string Name, string Value)[] settings) =>
-        RefusesToStartAsync([("ASPNETCORE_ENVIRONMENT", "Production"), .. settings]);
+        GivesUpAsync(settings);
 
-    /// <summary>The same, on a developer's computer.</summary>
-    public async Task<string> RefusesToStartAsync(params (string Name, string Value)[] settings)
+    /// <summary>The same, with these settings on top of the good ones.</summary>
+    public Task<string> RefusesToStartAsync(params (string Name, string Value)[] settings) =>
+        GivesUpAsync([.. Settings, .. settings]);
+
+    private async Task<string> GivesUpAsync((string Name, string Value)[] settings)
     {
         using var program = Run([], AppDatabase, [("ASPNETCORE_URLS", "http://127.0.0.1:0"), .. settings]);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
@@ -125,7 +171,7 @@ public sealed class PayzoServer : IAsyncLifetime
     /// <summary>Runs the server as its own program while something happens, and returns everything it printed.</summary>
     public async Task<string> PrintedWhileAsync(Func<HttpClient, Task> happens, params (string Name, string Value)[] settings)
     {
-        using var program = Run([], AppDatabase, [("ASPNETCORE_URLS", "http://127.0.0.1:0"), .. settings]);
+        using var program = Run([], AppDatabase, [("ASPNETCORE_URLS", "http://127.0.0.1:0"), .. Settings, .. settings]);
         var printed = new StringBuilder();
         try
         {
@@ -138,15 +184,30 @@ public sealed class PayzoServer : IAsyncLifetime
                 listening = line.Split("Now listening on: ") is [_, var url] ? new Uri(url) : null;
             }
 
+            // Somebody has to read meanwhile. Once 64 kB wait to be read, the server can't print anything more.
+            var rest = program.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
             using var http = new HttpClient { BaseAddress = listening };
             await happens(http);
+            await AskToStopAsync(program);
+            return printed.Append(await rest).ToString();
         }
         finally
         {
             program.Kill();
         }
+    }
 
-        return printed.Append(await program.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken)).ToString();
+    /// <summary>So that it prints its last lines before it stops.</summary>
+    private static async Task AskToStopAsync(Process program)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            program.Kill();
+            return;
+        }
+
+        using var kill = Process.Start("kill", ["-TERM", $"{program.Id}"]);
+        await kill.WaitForExitAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>Asks the database one question, as somebody who may see everything.</summary>
@@ -169,11 +230,12 @@ public sealed class PayzoServer : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
+        await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), PretendTelegram.StartAsync());
+        _bank = await TestBankServer.StartAsync(BankDatabase);
         await MigrateAsync("payzo");
         await AskAsync($"create database {Second} template payzo", database: "postgres");
         await AskAsync($"create database {Untouched} template payzo", database: "postgres");
-        _server = new RunningServer(AppDatabase, Redis);
+        _server = Start();
     }
 
     public async ValueTask DisposeAsync()
@@ -183,8 +245,14 @@ public sealed class PayzoServer : IAsyncLifetime
             await _server.DisposeAsync();
         }
 
+        if (_bank is not null)
+        {
+            await _bank.DisposeAsync();
+        }
+
         await _postgres.DisposeAsync();
         await _redis.DisposeAsync();
+        await PretendTelegram.Shared.DisposeAsync();
     }
 
     /// <summary>
@@ -206,13 +274,16 @@ public sealed class PayzoServer : IAsyncLifetime
     /// With as few connections for each server as in compose.yaml. By itself one server takes up to 100, which is all that
     /// PostgreSQL has, and then a test with many requests at once makes others fail.
     /// </summary>
-    private string Database(string user, string password) =>
-        $"Host={_postgres.Hostname};Port={_postgres.GetMappedPublicPort()};Database=payzo;Username={user};Password={password};Maximum Pool Size=10";
+    private string Database(string user, string password, string name = "payzo") =>
+        $"Host={_postgres.Hostname};Port={_postgres.GetMappedPublicPort()};Database={name};Username={user};Password={password};Maximum Pool Size=10";
+
+    /// <summary>The databases of the test bank, each as one of its two users.</summary>
+    internal string BankDatabase(string user, string name) => Database(user, $"local-only-{user["test_bank_".Length..]}", name);
 
     /// <summary>Runs the server's own <c>migrate</c> command, as the local stack and every release do.</summary>
     public async Task MigrateAsync(string database)
     {
-        using var migrate = Run(["migrate"], ConnectionOfOwner(database), []);
+        using var migrate = Run(["migrate"], ConnectionOfOwner(database), Settings);
         var printed = await migrate.StandardOutput.ReadToEndAsync();
         await migrate.WaitForExitAsync();
         Assert.True(migrate.ExitCode == 0, printed);
@@ -224,17 +295,17 @@ public sealed class PayzoServer : IAsyncLifetime
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            WorkingDirectory = AppContext.BaseDirectory, // where the settings for development are
+            WorkingDirectory = AppContext.BaseDirectory,
             Environment =
             {
-                ["ASPNETCORE_ENVIRONMENT"] = "Development",
+                ["ASPNETCORE_ENVIRONMENT"] = "Production",
                 ["ConnectionStrings__Payzo"] = database,
                 ["ConnectionStrings__Redis"] = Redis,
             },
         };
         foreach (var (name, value) in settings)
         {
-            command.Environment[name] = value;
+            command.Environment[name.Replace(":", "__", StringComparison.Ordinal)] = value;
         }
 
         return Process.Start(command)!;
@@ -264,8 +335,7 @@ public sealed class PayzoServer : IAsyncLifetime
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            // With throwaway keys, and an inbox for the codes.
-            builder.UseEnvironment("Development");
+            builder.UseEnvironment("Production");
             builder.UseSetting("ConnectionStrings:Payzo", _database);
             builder.UseSetting("ConnectionStrings:Redis", _redis);
             builder.UseSetting("Logging:LogLevel:Default", "Warning");

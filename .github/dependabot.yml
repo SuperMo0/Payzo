@@ -43,7 +43,7 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
-    directories: [/src/Payzo.Server, /web]
+    directories: [/src/Payzo.Server, /src/TestBank, /web]
     schedule:
       interval: weekly
     cooldown:

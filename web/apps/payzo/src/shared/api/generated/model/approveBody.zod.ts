@@ -9,7 +9,7 @@ import * as zod from 'zod/mini';
 export const approveBodyPinRegExp = new RegExp('^[0-9]{6}$');
 
 export const ApproveBody = /*#__PURE__*/ zod.object({
-  "for": /*#__PURE__*/ zod.enum(['changePin', 'addPasskey', 'removePasskey']),
+  "for": /*#__PURE__*/ zod.enum(['changePin', 'addPasskey', 'removePasskey', 'linkAccount']),
   "pin": /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.regex(approveBodyPinRegExp))),
   "passkey": /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.union([/*#__PURE__*/ zod.null(),/*#__PURE__*/ zod.unknown()]))
 })

@@ -1,0 +1,11 @@
+@page "/link-problem"
+@model ProblemModel
+@{
+    ViewData["Title"] = Words["Problem.Title"];
+}
+<h1>@ViewData["Title"]</h1>
+<p>@Words["Problem.Text"]</p>
+@if (Model.Partner is { } partner)
+{
+    <a class="main" href="@partner.ReturnAddresses[0]">@Words["Problem.Back", partner.Name]</a>
+}

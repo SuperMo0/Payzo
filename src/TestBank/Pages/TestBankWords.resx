@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>حسابات للتجربة</value>
+  </data>
+  <data name="For" xml:space="preserve">
+    <value>لرقمك الذي ينتهي بـ {0}</value>
+  </data>
+  <data name="Open" xml:space="preserve">
+    <value>افتح حساباً تجريبياً</value>
+  </data>
+  <data name="OpenAnother" xml:space="preserve">
+    <value>افتح حساباً تجريبياً آخر</value>
+  </data>
+  <data name="OpenText" xml:space="preserve">
+    <value>بلمسة واحدة، وفيه {0} ليرة تجريبية. لا تحتاج إلى أي أوراق.</value>
+  </data>
+  <data name="Choose" xml:space="preserve">
+    <value>المتابعة بحساب {0}</value>
+  </data>
+  <data name="Enough" xml:space="preserve">
+    <value>فتحت {0} حسابات تجريبية، وهذا هو الحد. اختر أحدها.</value>
+  </data>
+  <data name="EnoughElsewhere" xml:space="preserve">
+    <value>فتحت {0} حسابات تجريبية، كلها في بنوك أخرى، وهذا هو الحد. ارجع واختر أحد تلك البنوك.</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>إلغاء</value>
+  </data>
+</root>

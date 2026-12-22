@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Payzo.Server.Modules.Accounts.Codes;
 
 namespace Payzo.Server.Modules.Accounts.SignIn;
 
@@ -8,16 +9,25 @@ internal static class CheckCode
 {
     public static void MapCheckCode(this IEndpointRouteBuilder api) =>
         api.MapPost("/sign-in/code/check", async (
-                CheckCodeRequest request, HttpContext context, SignInAttempts attempts, SignInState state,
+                CheckCodeRequest request, HttpContext context, SignInAttempts attempts, Devices devices, SignInState state,
                 CancellationToken cancellationToken) =>
-                await attempts.FindAsync(context.Request) is not { IsProven: false } attempt
-                    ? SignInProblems.WrongStep
-                    : await attempts.CheckCodeAsync(attempt, request.Code) switch
-                    {
-                        CodeCheck.Right => Results.Ok(await state.OfAsync(attempt with { IsProven = true }, cancellationToken)),
-                        CodeCheck.Wrong => SignInProblems.WrongCode,
-                        _ => SignInProblems.UnusableCode,
-                    })
+            {
+                if (await attempts.FindAsync(context.Request) is not { IsProven: false } attempt)
+                {
+                    return SignInProblems.WrongStep;
+                }
+
+                switch (await attempts.CheckCodeAsync(attempt, request.Code))
+                {
+                    case CodeCheck.Right:
+                        devices.Remember(context, Devices.Of(context), attempt.Phone);
+                        return Results.Ok(await state.OfAsync(attempt with { IsProven = true }, cancellationToken));
+                    case CodeCheck.Wrong:
+                        return SignInProblems.WrongCode;
+                    default:
+                        return SignInProblems.UnusableCode;
+                }
+            })
             .Produces<SignInResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict)

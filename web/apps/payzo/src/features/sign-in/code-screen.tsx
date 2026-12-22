@@ -1,7 +1,7 @@
 import { Button } from "@payzo/ui/button"
 import { CodeField } from "@payzo/ui/code-field"
 import { Form } from "@payzo/ui/form"
-import { formatPhone, inDigits } from "@payzo/ui/lib/format"
+import { addressText, formatPhone, inDigits } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
 import { useQuery } from "@tanstack/react-query"
 import { useId, useRef, useState } from "react"
@@ -31,6 +31,7 @@ export function CodeScreen() {
   /** Has nothing to do with the code, so the same one can be sent again. */
   const [problem, setProblem] = useState<string>()
   const textId = useId()
+  const warningId = useId()
 
   const type = (code: string) => {
     setCode(code)
@@ -65,6 +66,13 @@ export function CodeScreen() {
         {t("signIn.code.sentTo", {
           length: inDigits("6", look),
           phone: formatPhone(signIn?.phone ?? "", look),
+        })}{" "}
+        {t(`signIn.code.where.${signIn?.channel ?? "telegram"}`)}
+      </p>
+      {/* Telegram writes its message itself, so this is the only place to say it. */}
+      <p id={warningId} className="mt-2 text-sm">
+        {t("signIn.code.warning", {
+          address: addressText(signIn?.address ?? ""),
         })}
       </p>
       <Form
@@ -74,7 +82,7 @@ export function CodeScreen() {
       >
         <CodeField
           autoFocus
-          aria-describedby={textId}
+          aria-describedby={`${textId} ${warningId}`}
           label={t("signIn.code.label")}
           error={wrong.code}
           readOnly={sending}

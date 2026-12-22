@@ -15,6 +15,8 @@ Chosen so far:
 - **The lock and its refusal:** ASP.NET Core's authorization, with one requirement in the default policy.
 - **Encryption of personal data:** ASP.NET Core Data Protection. **Keyed hashes:** HMAC-SHA-256, with a key for each purpose from HKDF (RFC 5869).
 - **Work at fixed times:** Quartz.NET. A payment that waits for a bank keeps its state in PostgreSQL, so no workflow engine such as Temporal is needed.
+- **Codes for sign-up:** Telegram Gateway, and Infobip for SMS, which is off. **Bot check:** ALTCHA, with its libraries for .NET and the browser. ADR 0009 has the comparison.
+- **Calls to others:** `Microsoft.Extensions.Http.Resilience`, on Polly.
 - **Installing the app and opening it offline:** Workbox, through `vite-plugin-pwa`. The icons come from our own `pnpm brand` and not from `@vite-pwa/assets-generator`: that one needs `sharp`, which brings a library under the LGPL, a licence that isn't on our list. It also can't make our SVG files or the pictures of the brand guide.
 - **Limits for the app's downloads:** `size-limit`. **Compressed copies of its files:** `vite-plugin-compression2`.
 - **Components:** shadcn/ui on Base UI.
@@ -35,6 +37,7 @@ The two drafts aren't RFCs yet, so they can still change. When a new version com
 
 - **Customers:** a session on the server and a cookie, without OAuth, as RFC 10017 describes in section 7.1 for an app that talks only to its own server. `docs/adr/0003-signing-in.md` has the reasons.
 - **Cookies:** RFC 6265, with the settings of RFC 10017, section 6.1.3.2, and its protection from other sites in section 6.1.3.3.
+- **Codes by SMS:** the last line follows [origin-bound one-time codes](https://wicg.github.io/sms-one-time-codes/), so a phone fills the code in only at our address.
 - **PINs:** Argon2id, RFC 9106, and the hash encrypted as NIST SP 800-63B-4 advises.
 - **OAuth 2.0,** only where Payzo talks to banks and to Keycloak: the security advice in RFC 9700. The flow is authorization code with PKCE (RFC 7636), and tokens that are JWTs follow RFC 8725.
 - **Face ID and fingerprint:** passkeys, the W3C's [Web Authentication](https://www.w3.org/TR/webauthn-3/).
@@ -46,7 +49,7 @@ This is what Payzo and our gateway speak (ADR 0004). A bank's own interface may 
 
 - **Messages:** ISO 20022.
 - **Signatures on messages:** each message travels in a signed JWT (RFC 7519, RFC 7515, ES256), and public keys come as a key set (RFC 7517) or are handed over in person, with their fingerprint (RFC 7638).
-- **Linking an account:** the [FAPI 2.0 Security Profile](https://openid.net/specs/fapi-security-profile-2_0-final.html), with OpenIddict in the gateway.
+- **Linking an account:** the [FAPI 2.0 Security Profile](https://openid.net/specs/fapi-security-profile-2_0-final.html), with OpenIddict on both sides: its server in the gateway, and its client in Payzo.
 - **References:** the payment's id as `EndToEndId`, and a `UETR`, which is a UUID of version 4 (RFC 9562).
 
 ## Notifications and email

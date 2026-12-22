@@ -13,11 +13,12 @@
     "about": "Payzo sends and receives lira from your own bank account. It’s for people of {{age}} or older.",
     "phone": {
       "title": "What’s your phone number?",
-      "text": "We’ll send it a code, whether you already have a Payzo account or not.",
+      "text": "We’ll send it a code in Telegram, whether you already have a Payzo account or not.",
       "label": "Phone number",
       "hint": "A Syrian number that starts with {{start}}",
       "missing": "Type your phone number.",
-      "send": "Send the code"
+      "send": "Send the code",
+      "textWithSms": "We’ll send it a code in Telegram, or by SMS if the number isn’t on Telegram, whether you already have a Payzo account or not."
     },
     "notice": {
       "startAgain": "This step took too long. Start again.",
@@ -25,13 +26,18 @@
     },
     "code": {
       "title": "Type the code",
-      "sentTo": "We sent a code of {{length}} digits to {{phone}}",
+      "sentTo": "We sent a code of {{length}} digits to {{phone}}.",
       "label": "Code",
       "incomplete": "Type all the digits of the code.",
       "check": "Continue",
       "newIn": "You can ask for a new code in {{time}}",
       "new": "Send a new code",
-      "newSent": "We sent a new code. The old one no longer works."
+      "newSent": "We sent a new code. The old one no longer works.",
+      "where": {
+        "telegram": "You’ll find it in Telegram, in the chat Verification Codes.",
+        "sms": "You’ll find it in an SMS."
+      },
+      "warning": "Type it only at {{address}}. Never give it to anyone, even if they say they’re from Payzo."
     },
     "age": {
       "title": "Are you {{age}} or older?",
@@ -53,11 +59,24 @@
     "pin": {
       "title": "Type your PIN",
       "hint": "The {{length}} digits you chose when you opened your account"
+    },
+    "received": {
+      "title": "Did you get codes from Payzo today?",
+      "text": "Somebody else may have asked for them with your number. Type the last one, and we’ll send you a new code now.",
+      "label": "The last one you got",
+      "send": "Confirm"
     }
   },
   "refused": {
     "invalid-phone": "Check the number. We need a complete Syrian mobile number.",
+    "number-without-telegram": "This number isn’t on Telegram, and for now codes only arrive there. Sign the number up with Telegram, then try again.",
     "too-many-codes": "This number got too many codes. Try again in {{wait}}.",
+    "too-many-wrong-codes": "Too many wrong codes were typed for this number. Try again in {{wait}}.",
+    "too-many-codes-from-here": "This phone or its network asked for too many codes. Try again in {{wait}}.",
+    "wrong-received-code": "We didn’t send this code to your number today, or it was used before. Check the last one you got.",
+    "code-not-sent": "The code couldn’t be sent just now. Wait a moment, then try again.",
+    "sign-up-paused": "No more codes are sent today. Try again in {{wait}}.",
+    "bot-check-failed": "We couldn’t check this phone. Load the page again, then try once more. If it keeps happening, update your browser.",
     "wrong-code": "That code isn’t right. Check it, then type it again.",
     "unusable-code": "This code no longer works. Ask for a new one.",
     "obvious-pin": "That PIN is easy to guess. Choose another one.",
@@ -90,9 +109,78 @@
       "title": "Your money stays in your bank",
       "text": "Payzo never holds it. Every payment goes straight from your account to the other person’s."
     },
-    "bankAccount": {
-      "title": "Your bank balance",
-      "text": "You can’t link your bank account to Payzo yet. Once it’s linked, your balance shows up here."
+    "link": {
+      "title": "Link your bank account",
+      "text": "You agree once on your bank’s own page. After that you pay and get paid straight from your account.",
+      "button": "Link my bank"
+    },
+    "accounts": {
+      "title": "Your bank accounts",
+      "ending": "Account ending in {{digits}}",
+      "another": "Link another account"
+    },
+    "news": {
+      "linked": "Your account is linked.",
+      "unsure": "We don’t know how the link ended. If you don’t see your account here, link it again."
+    }
+  },
+  "link": {
+    "choose": {
+      "title": "Choose your bank",
+      "text": "We take you to the bank’s own page to agree there. Payzo never sees your password or your card.",
+      "opening": "Opening the bank’s page…",
+      "silent": "The bank isn’t answering right now. Wait a moment and try again, or choose another bank.",
+      "refused": "The bank didn’t accept the request. Try again, or choose another bank.",
+      "tooMany": "You started linking too many times. Try again in {{wait}}."
+    },
+    "finishing": "Finishing your link",
+    "finishingText": "We’re asking the bank. This takes a few seconds at most.",
+    "refused": {
+      "elsewhere": {
+        "title": "Continue where you started",
+        "text": "You started somewhere else, such as the Payzo app on your home screen, or your sign-in here ended before you came back from the bank. Start again in the place where you use Payzo.",
+        "next": "Sign in here"
+      },
+      "link-cancelled": {
+        "title": "Your account isn’t linked",
+        "text": "You chose Cancel on the bank’s page. You can start again whenever you like.",
+        "next": "Choose a bank"
+      },
+      "link-over": {
+        "title": "This link has ended",
+        "text": "It took too long, or it began somewhere else, such as the Payzo app on your Home Screen. Start again and finish in the same place.",
+        "next": "Start again"
+      },
+      "link-refused": {
+        "title": "The bank didn’t accept the link",
+        "text": "Try again. If it keeps happening, ask your bank.",
+        "next": "Try again"
+      },
+      "other-phone": {
+        "title": "Your bank has another phone number",
+        "text": "The bank knows you by a different number from the one you use here. Ask the bank to update it, then link your account again.",
+        "next": "Choose another bank"
+      },
+      "too-young": {
+        "title": "Payzo is for people aged {{age}} or over",
+        "text": "The bank says that you aren’t {{age}} yet. Link your account once you are.",
+        "next": "Go to Home"
+      },
+      "already-on-payzo": {
+        "title": "You have another Payzo account",
+        "text": "Each person has one Payzo account, and your bank account is linked to the other one. Sign out here, then sign in with your other phone number.",
+        "next": "Go to Me"
+      },
+      "another-person": {
+        "title": "This belongs to somebody else",
+        "text": "Each Payzo account belongs to one person, and yours is linked to somebody else at this bank. Choose an account in their name, or another bank.",
+        "next": "Choose a bank"
+      },
+      "bank-silent": {
+        "title": "The bank isn’t answering",
+        "text": "Your account isn’t linked. Wait a moment, then try again.",
+        "next": "Try again"
+      }
     }
   },
   "pay": {

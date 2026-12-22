@@ -22,7 +22,8 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
     /// </summary>
     private static readonly string[] HoldNothingOfCustomers =
     [
-        "accounts.welcome_messages", "accounts.__ef_migrations_history",
+        "accounts.welcome_messages", "accounts.__ef_migrations_history", "banks.__ef_migrations_history",
+        "accounts.sent_messages", // what became of each code, with a masked number and no customer
         "security.data_protection_keys", "security.__ef_migrations_history",
     ];
 

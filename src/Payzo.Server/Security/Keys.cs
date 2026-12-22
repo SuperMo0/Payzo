@@ -21,6 +21,11 @@ internal sealed class Keys
     /// </summary>
     public string Hashing { get; init; } = "";
 
+    /// <summary>
+    /// Shows banks that it is Payzo that connects: a certificate in PEM with its private RSA key, signed by itself. Only <c>IBankingKeys</c> may use it. docs/adr/0004-bank-connection.md says why.
+    /// </summary>
+    public string BankConnection { get; init; } = "";
+
     /// <summary>What NIST asks for at least (SP 800-57, table 2).</summary>
     private const int ShortestKey = 2048;
 
@@ -49,6 +54,7 @@ internal sealed class Keys
             [
                 .. options.DataProtection.DefaultIfEmpty("").Select((pem, i) => ($"{nameof(DataProtection)}:{i}", WhatIsWrongWithCertificate(pem))),
                 (nameof(Hashing), WhatIsWrongWithKey(options.Hashing)),
+                (nameof(BankConnection), WhatIsWrongWithCertificate(options.BankConnection)),
             ];
             string[] failures = [.. from one in found where one.Wrong is not null select $"Keys:{one.Setting} {one.Wrong}"];
             return failures is [] ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
