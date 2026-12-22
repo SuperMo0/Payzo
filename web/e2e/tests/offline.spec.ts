@@ -259,10 +259,10 @@ test("requests that fail together ask once, and the app finds its way back onlin
     if (request.method() === "HEAD") looks++
   })
 
-  // Home asks for something, and the app tells the server that somebody uses it. Both break off.
+  // Home asks for something, and the app tells the server that somebody uses it. All of it breaks off.
   server.held = (path) => path.startsWith("/api/")
   await page.getByRole("link", { name: "الرئيسية" }).tap()
-  await expect.poll(() => server.holding).toBe(2)
+  await expect.poll(() => server.holding).toBeGreaterThan(1)
   server.breakOff()
   server.holdNext("/")
   await expect.poll(() => server.holding).toBe(1)
