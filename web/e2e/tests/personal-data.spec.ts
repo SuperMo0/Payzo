@@ -1,0 +1,133 @@
+import { randomBytes } from "node:crypto"
+import { type APIRequestContext, expect, test } from "@playwright/test"
+import { compose } from "../stack.ts"
+
+// Everything the collector receives here must reach the store without the personal data in it.
+// tests/Payzo.Server.Tests/PersonalDataTests.cs has every way to write a phone number.
+
+const PERSONAL = /944.{0,3}123|94 412|٩٤٤|سارة|48151623|73917391/
+
+const text = (stringValue: string) => ({ stringValue })
+const attributes = [
+  { key: "note", value: text("called +963 94 412 3456 today") },
+  { key: "url.full", value: text("/people?phone=%2B963%20944%20123%20456") },
+  { key: "arabic", value: text("رقم ٠٩٤٤١٢٣٤٥٦") },
+  { key: "number", value: { intValue: "944123456" } },
+  {
+    key: "list",
+    value: {
+      arrayValue: { values: [text("944123456"), text("kept in list")] },
+    },
+  },
+  { key: "customer.name", value: text("سارة") },
+  { key: "bank_account", value: text("48151623") },
+  { key: "SmsCode", value: { intValue: "48151623" } },
+  { key: "pin", value: { intValue: "73917391" } },
+  { key: "access_token", value: text("48151623") },
+  { key: "phone", value: text("unknown 73917391") },
+  { key: "http.response.status_code", value: { intValue: "418" } },
+]
+const KEPT = ["called", "/people?phone", "رقم", "kept in list", "418"]
+
+const now = () => `${Date.now()}000000`
+const resource = (name: string) => ({
+  attributes: [{ key: "service.name", value: text(name) }],
+})
+
+/** Sends to the collector the way the server does: from inside the stack. */
+function send(kind: "traces" | "logs" | "metrics", data: unknown) {
+  const address = `http://collector:4318/v1/${kind}`
+  const json = ["--header", "Content-Type: application/json"]
+  const body = ["--post-data", JSON.stringify(data)]
+  compose("exec", "-T", "web", "wget", "-qO-", ...json, ...body, address)
+}
+
+/** What a store of the local trace viewer returns, once it has something. */
+async function stored(request: APIRequestContext, store: string, has: string) {
+  let found = ""
+  await expect(async () => {
+    const address = `${process.env.PAYZO_TRACES_URL}/api/datasources/proxy/uid/${store}`
+    const response = await request.get(address, {
+      headers: { accept: "application/json" },
+    })
+    found = await response.text()
+    expect(found).toContain(has)
+  }).toPass({ timeout: 30_000 })
+  return found
+}
+
+function expectOnlyPersonalDataGone(found: string) {
+  for (const kept of KEPT) expect(found).toContain(kept)
+  expect(found).not.toMatch(PERSONAL)
+}
+
+test("a trace is stored without personal data", async ({ request }) => {
+  const traceId = randomBytes(16).toString("hex")
+  const span = {
+    traceId,
+    spanId: randomBytes(8).toString("hex"),
+    name: "GET /people/0944123456/payments",
+    status: { code: 2, message: "no customer 963944123456" },
+    kind: 1,
+    startTimeUnixNano: now(),
+    endTimeUnixNano: now(),
+    attributes,
+    events: [{ name: "exception", timeUnixNano: now(), attributes }],
+  }
+  send("traces", {
+    resourceSpans: [
+      { resource: resource("test"), scopeSpans: [{ spans: [span] }] },
+    ],
+  })
+
+  const found = await stored(request, `tempo/api/traces/${traceId}`, "GET /peo")
+  expectOnlyPersonalDataGone(found)
+  expect(found).toContain("GET /people/****/payments")
+  expect(found).toContain("no customer ****")
+})
+
+test("a log is stored without personal data", async ({ request }) => {
+  const service = `test-${randomBytes(8).toString("hex")}`
+  const logRecord = {
+    timeUnixNano: now(),
+    severityNumber: 9,
+    body: text("Sent a code to 0944123456"),
+    attributes,
+  }
+  send("logs", {
+    resourceLogs: [
+      {
+        resource: resource(service),
+        scopeLogs: [{ logRecords: [logRecord] }],
+      },
+    ],
+  })
+
+  const query = encodeURIComponent(`{service_name="${service}"}`)
+  const found = await stored(
+    request,
+    `loki/loki/api/v1/query_range?query=${query}`,
+    "Sent a code to",
+  )
+  expectOnlyPersonalDataGone(found)
+})
+
+test("a metric is stored without personal data", async ({ request }) => {
+  const name = `test_${randomBytes(8).toString("hex")}`
+  const dataPoints = [{ timeUnixNano: now(), asInt: "1", attributes }]
+  send("metrics", {
+    resourceMetrics: [
+      {
+        resource: resource("test"),
+        scopeMetrics: [{ metrics: [{ name, gauge: { dataPoints } }] }],
+      },
+    ],
+  })
+
+  const found = await stored(
+    request,
+    `prometheus/api/v1/query?query=${name}`,
+    "http_response_status_code",
+  )
+  expectOnlyPersonalDataGone(found)
+})

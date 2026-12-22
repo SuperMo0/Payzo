@@ -1,0 +1,64 @@
+# One web address for the app and its API, so there are no cross-site requests. It also shares the
+# API's work between the copies of the server listed in API_SERVERS.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy {$API_SERVERS} {
+			lb_policy round_robin
+			# When a copy doesn't answer, try the other one. Caddy repeats a request that was already
+			# sent only if it is a GET, so nobody pays twice because of this.
+			lb_retries 2
+			health_uri /health/live
+			health_interval 2s
+			transport http {
+				dial_timeout 2s
+			}
+		}
+	}
+
+	# The app sends its traces here.
+	@traces {
+		method POST
+		path /telemetry/v1/traces
+	}
+	handle @traces {
+		request_body {
+			max_size 1MB
+		}
+		uri strip_prefix /telemetry
+		reverse_proxy {$TELEMETRY_SERVER}
+	}
+
+	root * /srv
+
+	# These file names change with their content, so the files can be kept for good. One that is
+	# missing belongs to another version of the app. Nobody may keep that answer.
+	handle /assets/* {
+		@missing not file
+		header @missing Cache-Control "no-store"
+		@found file
+		header @found Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Every other address is a screen of the app.
+	handle {
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+
+	# No server answered. The API's errors have one format (RFC 9457), and this one does too.
+	handle_errors 502 503 504 {
+		@api path /api/*
+		header @api Content-Type application/problem+json
+		respond @api `{"type":"https://tools.ietf.org/html/rfc9110#section-15.6.4","title":"Service Unavailable","status":503}` 503
+	}
+}

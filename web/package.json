@@ -1,0 +1,29 @@
+{
+  "name": "payzo-web",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @payzo/app dev",
+    "build": "pnpm --filter @payzo/app build",
+    "typecheck": "pnpm --recursive typecheck",
+    "lint": "eslint --max-warnings 0 .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:browser": "pnpm --filter @payzo/e2e test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.77.0"
+  }
+}

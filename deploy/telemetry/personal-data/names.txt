@@ -1,0 +1,1 @@
+(?i)phone|mobile|iban|password|secret|token|^(name|code|account)$|(^|[._-])(pin|otp)|(pin|otp)$|(customer|person|payer|payee|sender|recipient|holder|owner|first|last|full|display|user)[._-]?name|(bank|linked|receiving)[._-]?account|account[._-]?(number|holder|name)|(sms|telegram|verification|sign[._-]?(in|up))[._-]?code
