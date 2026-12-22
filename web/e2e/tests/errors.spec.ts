@@ -53,12 +53,19 @@ test("when the connection stalls halfway through an answer, the app says it can'
 
 /** What the app sends to telemetry about an error. */
 async function recordedError(page: Page) {
-  const sent = await page.waitForRequest(
-    (request) =>
-      request.url().endsWith("/telemetry/v1/traces") &&
-      !!request.postData()?.includes("error.type"),
-  )
-  return sent.postData()!
+  let recorded = ""
+  await page.waitForRequest((request) => {
+    if (!request.url().endsWith("/telemetry/v1/traces")) return false
+    const { resourceSpans } = request.postDataJSON() as {
+      resourceSpans: { scopeSpans: { spans: { name: string }[] }[] }[]
+    }
+    const error = resourceSpans
+      .flatMap(({ scopeSpans }) => scopeSpans.flatMap(({ spans }) => spans))
+      .find(({ name }) => name === "error")
+    recorded = JSON.stringify(error ?? "")
+    return !!error
+  })
+  return recorded
 }
 
 test("an answer the app can't read is recorded, without what was in it", async ({
@@ -76,6 +83,7 @@ test("an answer the app can't read is recorded, without what was in it", async (
   ).toBeVisible()
   expect(await recorded).toContain("ZodError")
   expect(await recorded).toContain("message: invalid_type")
+  expect(await recorded).toContain("/api/v1/welcome")
   expect(await recorded).not.toMatch(/944123456|سارة/)
 })
 

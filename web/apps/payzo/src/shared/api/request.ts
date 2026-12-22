@@ -53,7 +53,7 @@ export async function request<T>(
 
   const checked = schema.safeParse(body)
   if (checked.success) return checked.data
-  recordError(checked.error)
+  recordError(checked.error, url.split("?")[0])
   throw checked.error
 }
 

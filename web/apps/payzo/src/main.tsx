@@ -31,8 +31,12 @@ declare module "@tanstack/react-router" {
 }
 
 createRoot(document.getElementById("root")!, {
-  onCaughtError: recordError,
-  onUncaughtError: recordError,
+  onCaughtError: (error) => {
+    recordError(error)
+  },
+  onUncaughtError: (error) => {
+    recordError(error)
+  },
 }).render(
   <StrictMode>
     <DirectionProvider direction="rtl">
