@@ -46,7 +46,7 @@ Putting a backup back turns time back, and the banks don't turn with it. In this
 3. **Check the staff.** Everybody is signed out. The owner compares the list of staff, roles and cashiers with who should be on it, because a removed one may be back. Only then can staff sign in.
 4. **Close again** every account on the list of closed ones. That is how deleted customers stay deleted. After 30 days no copy of them is left, and the privacy page says so.
 5. **Fetch the banks' reports** since the backup, also for today (ADR 0004). A payment that the database doesn't know becomes a case, and two staff members add it back from the report.
-6. **Ask about every open payment.** None is sent again: its 5 minutes are long over (ADR 0005).
+6. **Ask about every open payment.** None is sent again: the time for that is long over (ADR 0005).
 7. **Limit everybody to 5,000 lira for 24 hours.** Freezes, new PINs and removed phones since the backup are forgotten, so a thief could be back in.
 8. **Send the kept events again, and open.** Tell people that payments from the lost minutes may be missing, and that they should look at their bank before paying again.
 
@@ -64,4 +64,3 @@ Before the launch, and then every three months: restore the newest copy from the
 - **`pg_dump` to a bucket.** It needs a role that sees every customer's rows (ADR 0001). Google's backups don't, so we don't make that role.
 - **Google's key service (KMS) instead of Data Protection's certificate.** No certificate would be left to copy, so every new key would need a way into the offline copy. Not now: look at it again before real money.
 - **Keeping backups for a year.** Deleted customers would stay in them for a year.
-- **Trusting Kafka's copy of an event.** With one server there is none.

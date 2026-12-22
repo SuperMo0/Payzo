@@ -39,8 +39,6 @@ A year is enough, because the newest checkpoint vouches for every record before 
 
 It names the first position that is wrong. The operator is told at once (#56).
 
-Tests do as the tables' owner what a cheating administrator would: change a record, delete an entry together with its record, work out the whole chain again, and cut off the newest records and start a new chain. The check has to find each one.
-
 ## A new chain after a backup
 
 After a backup was put back, the checkpoints know more than the database. So the chain starts again under a new number, and its first record names the backup and the last checkpoint before it (ADR 0007).
@@ -50,7 +48,7 @@ An administrator could use that to hide the newest records. So the owner confirm
 ## What it doesn't catch
 
 - **The last minutes.** A record changed before its checkpoint is signed leaves no trace: up to 5 minutes and a few seconds.
-- **A lie written down properly.** Whoever controls our server or the database can add a false entry together with its record, and the worker signs it. The chain proves that records weren't changed, not that they are true. If the lie is about money that moved, the banks' statements give it away that night (#55).
+- **A lie written down properly.** Whoever controls our server or the database can add a false entry together with its record, and the worker signs it. The chain proves that records weren't changed, not that they are true. If the entry says that money moved and it didn't, the banks' reports give it away that night (#55). A planted payment that nobody approved isn't sent, because it has no seal (ADR 0005).
 - **Reading.** An administrator who only looks changes nothing. The threat model says what is done about that.
 
 ## Considered

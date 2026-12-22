@@ -36,7 +36,7 @@ These stay open for now. The owner accepts each of them, or not, in #60:
 - **WEB-3 (S) A stolen phone whose code the thief knows. NOT STOPPED.** Where Face ID fails, a phone asks for its own code, and the passkey accepts that. Limits, freezing from another phone and the bank's own block keep the damage small. → #37, #44
 - **WEB-4 (S) A number that got a new owner. NOT STOPPED.** The PIN and the bank keep the new owner out of the old account. But they can't open one of their own, and money sent to the number still goes to the old owner. #43 has to decide what happens. Until then the masked name is the only warning.
 - **WEB-5 (T) Changing the amount or recipient after the person saw them.** The approval counts for exactly one saved intent, once, for 2 minutes. → #34, #35
-- **WEB-6 (T) Paying twice** by a double tap or a retry: the intent and the `Idempotency-Key`. By an instruction that is sent again: the bank knows its reference, and Payzo sends only in the first 5 minutes. → #34, #36
+- **WEB-6 (T) Paying twice** by a double tap or a retry: the intent and the `Idempotency-Key`. By an instruction that is sent again: the bank knows its reference, and Payzo sends only for a few minutes. By a bank that says "I never had it" too early: that counts only when no instruction can still be on its way (ADR 0005). → #34, #36, #59
 - **WEB-7 (T) Another website sends requests** with the person's cookie. The cookie stays with our own pages (`SameSite=Strict`), and the server refuses requests that come from elsewhere. Only a `GET` gets through, so no `GET` may change anything, and a test holds that. → #29
 - **WEB-8 (T, E) A foreign script in our page. PARTLY.** The browser ignores scripts that aren't ours, and Trusted Types will close one more door. If one still gets in, it could show one amount and have another approved. → done in #26, Trusted Types in #58
 - **WEB-9 (T) A poisoned package.** Versions are locked, licences and weaknesses are checked, and each image carries its list of parts and a signature. → done in #26
@@ -90,7 +90,7 @@ How it works is in ADR 0004 and ADR 0005.
 - **STAFF-8 (S) Somebody talks support into letting them in.** Support has no button for it: only the person's own code, PIN and bank do that. → #43, #46
 - **STAFF-9 (E) Using rights of another role, or after leaving.** The server checks the role each time, and removing somebody works at once. → #46
 - **STAFF-10 (E) Keycloak's own administration page** can't be reached from the internet. → #58
-- **STAFF-11 (T) Staff end a stuck payment falsely.** Two people have to do it, from a document of the bank that the record names, and the nightly check compares it with the bank's report. → #48, #55
+- **STAFF-11 (T) Staff end a stuck payment falsely.** Two people have to do it, from a document of the bank that says it is the end and that the record names, and the nightly check compares it with the bank's report. → #48, #55
 
 ## The test bank
 
@@ -112,6 +112,7 @@ How it works is in ADR 0004 and ADR 0005.
 - **CLOUD-9 (D) Our single Kafka server loses events it already took.** The outbox keeps what was sent for 7 days, so it can be sent again (ADR 0007). A managed Kafka comes before real money. → #39
 - **CLOUD-10 (D) Google's region is down.** Up to 24 hours offline, and up to 6 hours of data lost. Accepted for test money (ADR 0007). → the backup ticket
 - **CLOUD-11 (S) An administrator of the database signs in as a customer. PARTLY.** A session is encrypted and tied to its row, and so is a passkey, so a changed or planted row counts for nothing. The keys in the database count only with a keyed hash that needs `Keys:Hashing`. A number has to be the one that was proven. But whoever can write there can bring back what was there before, such as a deleted session: a phone that signed out is then signed in again until its 30 or 90 days end. They can also read and change everything that isn't encrypted (ADR 0002). → #29, #31, #58
+- **CLOUD-13 (T) An administrator of the database pays from somebody's account without signing in. PARTLY.** A planted or changed payment has no good seal, so it isn't sent. A linked account is tied to its customer or shop, so nobody can move it to themselves, or put their own in somebody's place. What stays: they can point a Payzo name or a QR code at another account. Then only the name that the app shows before paying gives it away. → #32, #34, #50
 - **CLOUD-12 (E) An administrator of the database makes themselves staff. PARTLY.** Keycloak keeps its roles in the same PostgreSQL, under a database user of its own, and Payzo's users have no way to its tables. So a hole in our server doesn't open them. The administrator can still change them, also twice, and be their own second person. pgAudit records it outside the database, which shows it afterwards. → #45, #58
 
 ## People who cheat people
