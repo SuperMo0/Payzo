@@ -61,17 +61,29 @@ internal static class GatewayExtensions
         foreach (var gateway in builder.Configuration.GetSection($"{BanksSettings.Section}:{nameof(BanksSettings.Gateways)}").Get<GatewaySettings[]>() ?? [])
         {
             services.AddScoped<IBankConnection>(provider => ActivatorUtilities.CreateInstance<GatewayConnection>(provider, gateway));
-            services.AddHttpClient(GatewayConnection.HttpClientFor(gateway.Id)).ConfigurePrimaryHttpMessageHandler(provider => new SocketsHttpHandler
-            {
-                AllowAutoRedirect = false, // a token goes only to the address in the settings
-                SslOptions =
+            services.AddHttpClient(GatewayConnection.HttpClientFor(gateway.Id), client => client.MaxResponseContentBufferSize = LargestAnswer)
+                .ConfigurePrimaryHttpMessageHandler(provider => new SocketsHttpHandler
                 {
-                    ClientCertificates = [provider.GetRequiredService<IBankingKeys>().Connection],
-                    CertificateChainPolicy = PolicyFor(gateway.Certificate),
-                },
-            });
+                    AllowAutoRedirect = false, // a token goes only to the address in the settings
+                    SslOptions =
+                    {
+                        ClientCertificates = [provider.GetRequiredService<IBankingKeys>().Connection],
+                        CertificateChainPolicy = PolicyFor(gateway.Certificate),
+                    },
+                })
+                .AddStandardResilienceHandler(options =>
+                {
+                    // A person is waiting (BanksSettings.Patience). By itself, this takes up to 30 seconds.
+                    options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(3);
+                    options.Retry.MaxRetryAttempts = 1;
+                    options.Retry.Delay = TimeSpan.FromMilliseconds(200);
+                    options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(7);
+                });
         }
     }
+
+    /// <summary>In bytes. A bank that answers with more is broken, or wants us to run out of memory.</summary>
+    private const int LargestAnswer = 256 * 1024;
 
     private static OpenIddictClientRegistration Register(GatewaySettings gateway, IBankingKeys keys) => new()
     {

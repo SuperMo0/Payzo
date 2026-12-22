@@ -14,6 +14,7 @@ public sealed class AccessTests(PayzoServer server)
     /// <summary>What everybody may call. Think twice before adding a line.</summary>
     private static readonly string[] OpenToEverybody =
     [
+        "GET /api/v1/bank-keys", // the public halves of the keys that sign Payzo's messages
         "GET /api/v1/developer/inbox", // only on a developer's own computer
         "GET /api/v1/session", // says only whether this phone is signed in
         "GET /api/v1/sign-in",

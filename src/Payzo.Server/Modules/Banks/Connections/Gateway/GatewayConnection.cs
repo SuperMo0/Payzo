@@ -1,12 +1,16 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using BankMessages;
 using Microsoft.AspNetCore.Authentication;
 using OpenIddict.Abstractions;
 using OpenIddict.Client;
 using OpenIddict.Client.AspNetCore;
+using Payzo.Server.Modules.Banks.Keys;
 using Payzo.Server.Operations;
+using Polly;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 using static OpenIddict.Client.OpenIddictClientEvents;
 
@@ -18,7 +22,7 @@ namespace Payzo.Server.Modules.Banks.Connections.Gateway;
 /// </summary>
 internal sealed class GatewayConnection(
     GatewaySettings gateway, IOpenIddictClientFactory transactions, IOpenIddictClientDispatcher dispatcher, OpenIddictClientService client,
-    IHttpClientFactory http) : IBankConnection
+    IHttpClientFactory http, IBankingKeys keys, PublishedKeys bankKeys, SignedMessages messages, TimeProvider time) : IBankConnection
 {
     /// <summary>The permission to see the account and to read its balance.</summary>
     public const string AccountPermission = "account";
@@ -33,7 +37,10 @@ internal sealed class GatewayConnection(
 
     public IReadOnlyList<Bank> Banks { get; } = [.. gateway.Banks.Select(bank => new Bank(bank.Id, bank.ArabicName, bank.EnglishName, bank.Abilities))];
 
-    /// <summary>For questions that aren't part of OAuth: the client with Payzo's certificate.</summary>
+    /// <summary>
+    /// For questions that aren't part of OAuth: the client with Payzo's certificate. It asks again by itself, so never move
+    /// money with it.
+    /// </summary>
     public static string HttpClientFor(string gateway) => $"bank-gateway:{gateway}";
 
     public async Task<Uri> StartLinkAsync(LinkStart link, HttpContext browser, CancellationToken cancellationToken)
@@ -98,6 +105,23 @@ internal sealed class GatewayConnection(
         return new(bank, reference, name, isAdult, await PhoneMatchesAsync(token, phoneNumber, cancellationToken), number, access);
     }
 
+    public async Task<long> ReadBalanceAsync(string access, string accountNumber, CancellationToken cancellationToken)
+    {
+        var token = await TokenForAsync(access, cancellationToken);
+        var id = Guid.NewGuid().ToString("N"); // ISO has room for 35 characters
+        try
+        {
+            var answer = await AskAsync(
+                "balance", token, id, IsoMessages.BalanceQuestion, BalanceMessages.Ask(id, accountNumber, time.GetUtcNow()), IsoMessages.BalanceAnswer,
+                cancellationToken);
+            return BalanceMessages.Read(answer, id, accountNumber);
+        }
+        catch (BadMessageException error)
+        {
+            throw new BankConnectionException(BankProblem.Refused, $"Its answer about a balance doesn't count. {error.Message}", error);
+        }
+    }
+
     public async Task GiveBackAsync(string access, CancellationToken cancellationToken)
     {
         try
@@ -128,9 +152,67 @@ internal sealed class GatewayConnection(
             return (await response.Content.ReadFromJsonAsync<PhoneAnswer>(cancellationToken))?.Matches
                 ?? throw new BankConnectionException(BankProblem.Refused, "It didn't say whether the phone number matches.");
         }
-        catch (Exception error) when (error is HttpRequestException or JsonException)
+        catch (Exception error) when (error is HttpRequestException or ExecutionRejectedException or JsonException)
         {
             throw new BankConnectionException(BankProblem.NoAnswer, "It didn't answer whether the phone number matches.", error);
+        }
+    }
+
+    /// <summary>What a link gives lasts long. Each time it is used, it is swapped for something that lasts for minutes.</summary>
+    private async Task<string> TokenForAsync(string access, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var token = await client.AuthenticateWithRefreshTokenAsync(new()
+            {
+                RegistrationId = gateway.Id,
+                RefreshToken = access,
+                DisableUserInfo = true, // who it is, we know already
+                CancellationToken = cancellationToken,
+            });
+            return token.AccessToken;
+        }
+        catch (OpenIddictExceptions.ProtocolException error)
+        {
+            throw error.Error == Errors.InvalidGrant
+                ? new BankConnectionException(BankProblem.LinkEnded, $"{error.Error}: {error.ErrorDescription}", error)
+                : Explain(error.Error, error.ErrorDescription);
+        }
+    }
+
+    /// <summary>Sends a signed question, and opens the signed answer to it.</summary>
+    /// <returns>The ISO message in the answer.</returns>
+    private async Task<string> AskAsync(
+        string address, string token, string id, string questionKind, string question, string answerKind, CancellationToken cancellationToken)
+    {
+        var bank = gateway.Issuer!.AbsoluteUri;
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(gateway.ServerAddress!, address));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Content = new StringContent(
+            messages.Sign(new(questionKind, id, Sender: gateway.ClientId, Receiver: bank), question, keys.Messages), mediaType: new("application/jwt"));
+        try
+        {
+            var bankClient = http.CreateClient(HttpClientFor(gateway.Id));
+            using var response = await bankClient.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new BankConnectionException(
+                    response.StatusCode switch
+                    {
+                        HttpStatusCode.Forbidden => BankProblem.LinkEnded, // somebody ended it in the bank's own system
+                        >= HttpStatusCode.InternalServerError => BankProblem.NoAnswer,
+                        _ => BankProblem.Refused,
+                    },
+                    $"It answered {(int)response.StatusCode} at {address}.");
+            }
+
+            var signed = await response.Content.ReadAsStringAsync(cancellationToken);
+            var theirKeys = await bankKeys.OfAsync(new Uri(gateway.ServerAddress!, ".well-known/jwks"), SignedMessages.KeyIdOf(signed), bankClient, cancellationToken);
+            return (await messages.OpenAnswerAsync(signed, id, answerKind, sender: bank, receiver: gateway.ClientId, theirKeys)).Text;
+        }
+        catch (Exception error) when (error is HttpRequestException or ExecutionRejectedException)
+        {
+            throw new BankConnectionException(BankProblem.NoAnswer, $"It didn't answer at {address}.", error);
         }
     }
 

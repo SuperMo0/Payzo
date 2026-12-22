@@ -1,5 +1,5 @@
 /*
- * The language, digits and theme a person chose, remembered on this phone. Read by first-paint.ts
+ * The language, digits and theme a person chose, and whether they hide their balance, remembered on this phone. Read by first-paint.ts
  * before anything is drawn, so this file stays small: no React, and no Zod, which every phone would
  * download a second time inside of it.
  */
@@ -10,6 +10,7 @@ export type Preferences = {
   language: "ar" | "en"
   digits: "western" | "arabic"
   theme: "system" | "light" | "dark"
+  balance: "shown" | "hidden"
 }
 
 /** The first choice is the default. */
@@ -36,6 +37,7 @@ export function readPreferences(): Preferences {
     language: oneOf(["ar", "en"], stored?.language),
     digits: oneOf(["western", "arabic"], stored?.digits),
     theme: oneOf(["system", "light", "dark"], stored?.theme),
+    balance: oneOf(["shown", "hidden"], stored?.balance),
   }
 }
 

@@ -22,12 +22,23 @@ internal sealed class Keys
     public string Hashing { get; init; } = "";
 
     /// <summary>
-    /// Shows banks that it is Payzo that connects: a certificate in PEM with its private RSA key, signed by itself. Only <c>IBankingKeys</c> may use it. docs/adr/0004-bank-connection.md says why.
+    /// Shows banks that it is Payzo that connects: a certificate in PEM with its private RSA key, signed by itself. Only
+    /// <c>IBankingKeys</c> may use it, and docs/adr/0004-bank-connection.md says why.
     /// </summary>
     public string BankConnection { get; init; } = "";
 
+    /// <summary>
+    /// Sign Payzo's messages to banks: certificates in PEM, each with its private elliptic key (P-256). The first one
+    /// signs. Banks learn the public half of every one, so a new key stands here as the second for a day before it moves up,
+    /// and the old one stays for a week behind it. Only <c>IBankingKeys</c> may use them.
+    /// </summary>
+    public string[] BankMessages { get; init; } = [];
+
     /// <summary>What NIST asks for at least (SP 800-57, table 2).</summary>
     private const int ShortestKey = 2048;
+
+    /// <summary>What ES256 signs with.</summary>
+    private const int EllipticKey = 256;
 
     /// <summary>Reads a certificate with its private key. Answers null if it isn't one, or if the key is too short.</summary>
     public static X509Certificate2? ReadCertificate(string pem)
@@ -35,7 +46,7 @@ internal sealed class Keys
         try
         {
             var certificate = X509Certificate2.CreateFromPem(pem, pem);
-            return certificate.GetRSAPrivateKey() is { KeySize: >= ShortestKey } ? certificate : null;
+            return certificate.GetRSAPrivateKey() is { KeySize: >= ShortestKey } || certificate.GetECDsaPrivateKey() is { KeySize: EllipticKey } ? certificate : null;
         }
         catch (CryptographicException)
         {
@@ -55,12 +66,13 @@ internal sealed class Keys
                 .. options.DataProtection.DefaultIfEmpty("").Select((pem, i) => ($"{nameof(DataProtection)}:{i}", WhatIsWrongWithCertificate(pem))),
                 (nameof(Hashing), WhatIsWrongWithKey(options.Hashing)),
                 (nameof(BankConnection), WhatIsWrongWithCertificate(options.BankConnection)),
+                .. options.BankMessages.DefaultIfEmpty("").Select((pem, i) => ($"{nameof(BankMessages)}:{i}", WhatIsWrongWithCertificate(pem, isElliptic: true))),
             ];
             string[] failures = [.. from one in found where one.Wrong is not null select $"Keys:{one.Setting} {one.Wrong}"];
             return failures is [] ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
         }
 
-        private string? WhatIsWrongWithCertificate(string pem)
+        private string? WhatIsWrongWithCertificate(string pem, bool isElliptic = false)
         {
             if (pem.Length == 0)
             {
@@ -68,7 +80,8 @@ internal sealed class Keys
             }
 
             using var certificate = ReadCertificate(pem);
-            return certificate is null ? $"is not a certificate in PEM with its private RSA key of {ShortestKey} bits or more"
+            return certificate is null || (certificate.GetECDsaPrivateKey() is not null) != isElliptic
+                    ? $"is not a certificate in PEM with its private {(isElliptic ? "elliptic key (P-256)" : $"RSA key of {ShortestKey} bits or more")}"
                 : IsPublic(certificate.Subject.Contains("local-only", StringComparison.Ordinal)) ? Public
                 : null;
         }

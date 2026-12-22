@@ -20,6 +20,8 @@
     <PackageVersion Include="Sodium.Core" Version="1.4.1" />
   </ItemGroup>
   <ItemGroup Label="Banks">
+    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.1.0" />
+    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.23.0" />
     <PackageVersion Include="OpenIddict.Client.AspNetCore" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.Client.DataProtection" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.Client.SystemNetHttp" Version="7.10.1" />
@@ -32,6 +34,9 @@
   </ItemGroup>
   <ItemGroup Label="Newer than what other packages bring along, because theirs has a known weakness">
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+  </ItemGroup>
+  <ItemGroup Label="Newer than what other packages bring along, because two versions of it don't go together">
+    <PackageVersion Include="Polly" Version="8.7.0" />
   </ItemGroup>
   <ItemGroup Label="Operations">
     <PackageVersion Include="AspNetCore.HealthChecks.NpgSql" Version="9.0.0" />

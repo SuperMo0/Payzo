@@ -22,6 +22,10 @@ internal sealed class BanksSettings
     [Range(1, 1000)]
     public int MostLinksAnHour { get; init; } = 10;
 
+    /// <summary>How often one customer can look at their balances in an hour. It protects the banks.</summary>
+    [Range(1, 10_000)]
+    public int MostBalancesAnHour { get; init; } = 300;
+
     /// <summary>
     /// How long a bank has to answer everything that one tap of a person needs. The app itself waits ten seconds, and
     /// Payzo needs a little of that too.

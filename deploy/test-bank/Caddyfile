@@ -6,6 +6,8 @@
 	persist_config off
 }
 
+import local-only/*.caddy
+
 # People, with their browser. In the cloud, the load balancer in front handles HTTPS.
 :8090 {
 	encode zstd gzip
@@ -33,7 +35,7 @@ https://:8443 {
 			trust_pool file {$PARTNER_CERTIFICATES}
 		}
 	}
-	@api path /.well-known/openid-configuration /.well-known/jwks /par /token /userinfo /revoke /phone-match
+	@api path /.well-known/openid-configuration /.well-known/jwks /par /token /userinfo /revoke /phone-match /balance
 	handle @api {
 		request_body {
 			max_size 64KiB

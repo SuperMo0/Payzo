@@ -4,9 +4,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /repo
 COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY src/BankMessages/BankMessages.csproj src/BankMessages/packages.lock.json src/BankMessages/
 COPY src/BankGateway/BankGateway.csproj src/BankGateway/packages.lock.json src/BankGateway/
 COPY src/TestBank/TestBank.csproj src/TestBank/packages.lock.json src/TestBank/
 RUN dotnet restore src/TestBank --locked-mode
+COPY src/BankMessages/ src/BankMessages/
 COPY src/BankGateway/ src/BankGateway/
 COPY src/TestBank/ src/TestBank/
 RUN dotnet publish src/TestBank --no-restore --output /app

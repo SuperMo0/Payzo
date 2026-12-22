@@ -28,6 +28,16 @@ internal interface IBankConnection
     /// <exception cref="BankConnectionException">The person didn't agree, the answer doesn't count, or the bank didn't answer.</exception>
     Task<LinkedAtBank> FinishLinkAsync(LinkReturn answer, string phoneNumber, HttpContext browser, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Asks what can be spent now from an account. Only a bank with <see cref="BankAbility.LiveBalance"/> can say it.
+    /// Nobody may store, cache or log the answer.
+    /// </summary>
+    /// <param name="access">What <see cref="FinishLinkAsync"/> gave for this account.</param>
+    /// <param name="accountNumber">The answer counts only if it is about this one.</param>
+    /// <returns>Hundredths of a lira. Below zero if the account is overdrawn.</returns>
+    /// <exception cref="BankConnectionException">The bank didn't answer, the link has ended, or the answer makes no sense.</exception>
+    Task<long> ReadBalanceAsync(string access, string accountNumber, CancellationToken cancellationToken);
+
     /// <summary>Tells the bank that Payzo doesn't use its permission, so that the bank forgets it.</summary>
     Task GiveBackAsync(string access, CancellationToken cancellationToken);
 }
@@ -58,6 +68,9 @@ internal enum BankProblem
 
     /// <summary>What came back belongs to another person, another browser or another bank, or was used before, or is too old.</summary>
     NotThisLink,
+
+    /// <summary>What the bank gave for this account doesn't count any more. The person can link it again.</summary>
+    LinkEnded,
 
     /// <summary>The bank refused, or said something that makes no sense.</summary>
     Refused,

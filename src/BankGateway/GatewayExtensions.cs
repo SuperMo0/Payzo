@@ -2,7 +2,9 @@ using System.Security.Cryptography.X509Certificates;
 using BankGateway.CoreSystem;
 using BankGateway.Database;
 using BankGateway.Linking;
+using BankGateway.Messages;
 using BankGateway.Settings;
+using BankMessages;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -41,6 +43,7 @@ public static class GatewayExtensions
         services.AddOptions<GatewaySettings>().BindConfiguration(GatewaySettings.Section).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<IValidateOptions<GatewaySettings>, GatewaySettings.Validator>();
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<GatewayKeys>();
         services.AddSingleton(new SignInScheme(signInScheme));
         services.AddScoped<LinkRequests>();
 
@@ -59,6 +62,7 @@ public static class GatewayExtensions
         builder.Logging.AddFilter("OpenIddict", LogLevel.Warning);
 
         AddLinking(services, isDevelopment: builder.Environment.IsDevelopment());
+        AddMessages(services);
         services.AddLocalization();
         services.AddRazorPages();
         services.AddHealthChecks();
@@ -68,13 +72,11 @@ public static class GatewayExtensions
     /// <summary>OpenID Connect with the rules of the FAPI 2.0 Security Profile. OpenIddict does all of it.</summary>
     private static void AddLinking(IServiceCollection services, bool isDevelopment)
     {
-        // What has ended is deleted every hour or so, once it is a day old. A request that a partner pushed is among it.
-        services.AddQuartz();
-        services.AddQuartzHostedService();
         services.AddOpenIddict()
             .AddCore(core =>
             {
                 core.UseEntityFrameworkCore().UseDbContext<GatewayDbContext>().ReplaceDefaultEntities<Guid>();
+                // What has ended is deleted every hour or so, once it is a day old. A request that a partner pushed is among it.
                 core.UseQuartz().SetMinimumTokenLifespan(TimeSpan.FromDays(1)).SetMinimumAuthorizationLifespan(TimeSpan.FromDays(1));
             })
             .AddServer(server =>
@@ -130,7 +132,7 @@ public static class GatewayExtensions
                 validation.AddAudiences(Audience);
             });
 
-        services.AddOptions<OpenIddictServerOptions>().Configure<IOptions<GatewaySettings>>((options, settings) =>
+        services.AddOptions<OpenIddictServerOptions>().Configure<IOptions<GatewaySettings>, GatewayKeys>((options, settings, keys) =>
         {
             var (people, servers) = (settings.Value.PublicAddress!, settings.Value.ServerAddress!);
             options.Issuer = people;
@@ -141,12 +143,27 @@ public static class GatewayExtensions
             options.MtlsUserInfoEndpointAliasUri = new Uri(servers, "userinfo");
             options.MtlsRevocationEndpointAliasUri = new Uri(servers, "revoke");
 
-            var signing = KeySettings.Read(settings.Value.Keys.Signing)!;
-            options.SigningCredentials.Add(new SigningCredentials(
-                new ECDsaSecurityKey(signing.GetECDsaPrivateKey()!) { KeyId = signing.Thumbprint }, SecurityAlgorithms.EcdsaSha256));
+            options.SigningCredentials.AddRange(keys.Signing.Select(key => new SigningCredentials(key, SecurityAlgorithms.EcdsaSha256)));
             options.EncryptionCredentials.Add(new EncryptingCredentials(
-                new X509SecurityKey(KeySettings.Read(settings.Value.Keys.Encryption)!), SecurityAlgorithms.RsaOAEP, SecurityAlgorithms.Aes256CbcHmacSha512));
+                new X509SecurityKey(keys.Encryption), SecurityAlgorithms.RsaOAEP, SecurityAlgorithms.Aes256CbcHmacSha512));
         });
+    }
+
+    /// <summary>ISO 20022 in signed envelopes, for everything after the link.</summary>
+    private static void AddMessages(IServiceCollection services)
+    {
+        services.AddSingleton<SignedMessages>();
+        services.AddSingleton<PublishedKeys>();
+        services.AddScoped<GivenAnswers>();
+        services.AddScoped<PartnerMessages>();
+        services.AddHttpClient(PartnerMessages.KeysClient, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(2); // a person is waiting for the partner's app
+            client.MaxResponseContentBufferSize = 64 * 1024;
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false }); // only to the address in the settings
+        services.AddQuartz(quartz => quartz.ScheduleJob<ForgetAnswers>(trigger => trigger
+            .StartNow().WithSimpleSchedule(schedule => schedule.WithInterval(ForgetAnswers.Every).RepeatForever())));
+        services.AddQuartzHostedService();
     }
 
     /// <summary>Takes a partner's certificate from the connection, or from the program in front that checked it.</summary>
@@ -211,6 +228,7 @@ public static class GatewayExtensions
         app.MapStaticAssets();
         app.MapRazorPages().WithStaticAssets();
         app.MapLinkedPerson();
+        app.MapBalance();
         app.MapHealthChecks("/health");
     }
 

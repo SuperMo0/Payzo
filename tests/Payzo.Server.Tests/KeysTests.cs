@@ -18,6 +18,7 @@ public sealed class KeysTests(PayzoServer server)
     private const string Certificate = "Keys__DataProtection__0";
     private const string Hashing = "Keys__Hashing";
     private const string BankConnection = "Keys__BankConnection";
+    private const string BankMessages = "Keys__BankMessages__0";
     private const string CountKeys = "select count(*) from security.data_protection_keys";
 
     [Fact]
@@ -28,16 +29,20 @@ public sealed class KeysTests(PayzoServer server)
         Assert.Contains("Keys:DataProtection:0 is missing", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:Hashing is missing", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:BankConnection is missing", printed, StringComparison.Ordinal);
+        Assert.Contains("Keys:BankMessages:0 is missing", printed, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task With_the_public_ones_for_development_it_does_not_start()
     {
-        var printed = await server.RefusesToStartInProductionAsync((Certificate, ForDevelopment["DataProtection:0"]!), (Hashing, ForDevelopment["Hashing"]!), (BankConnection, ForDevelopment["BankConnection"]!));
+        var printed = await server.RefusesToStartInProductionAsync(
+            (Certificate, ForDevelopment["DataProtection:0"]!), (Hashing, ForDevelopment["Hashing"]!),
+            (BankConnection, ForDevelopment["BankConnection"]!), (BankMessages, ForDevelopment["BankMessages:0"]!));
 
         Assert.Contains("Keys:DataProtection:0 is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:Hashing is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:BankConnection is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
+        Assert.Contains("Keys:BankMessages:0 is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
         Assert.DoesNotContain(ForDevelopment["Hashing"]!, printed, StringComparison.Ordinal);
     }
 
@@ -82,10 +87,20 @@ public sealed class KeysTests(PayzoServer server)
     public async Task With_good_secrets_it_still_needs_a_real_way_to_send_codes(string? sender, string reason)
     {
         var printed = await server.RefusesToStartInProductionAsync(
-            (Certificate, NewCertificate()), (Hashing, NewHashingKey()), (BankConnection, NewCertificate()), ("SignIn__CodeSender", sender ?? ""));
+            (Certificate, NewCertificate()), (Hashing, NewHashingKey()), (BankConnection, NewCertificate()), (BankMessages, NewEllipticCertificate()),
+            ("SignIn__CodeSender", sender ?? ""));
 
         Assert.Contains(reason, printed, StringComparison.Ordinal);
         Assert.DoesNotContain("Keys:", printed, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task With_the_two_kinds_of_keys_for_banks_mixed_up_it_does_not_start()
+    {
+        var printed = await server.RefusesToStartInProductionAsync((BankConnection, NewEllipticCertificate()), (BankMessages, NewCertificate()));
+
+        Assert.Contains("Keys:BankConnection is not a certificate in PEM with its private RSA key", printed, StringComparison.Ordinal);
+        Assert.Contains("Keys:BankMessages:0 is not a certificate in PEM with its private elliptic key (P-256)", printed, StringComparison.Ordinal);
     }
 
     /// <summary>All accounts would be unreadable, and new keys would only hide it.</summary>
@@ -239,6 +254,14 @@ public sealed class KeysTests(PayzoServer server)
         request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, critical: true));
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.2")], critical: false)); // a client's
         using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddYears(1));
+        return $"{certificate.ExportCertificatePem()}\n{key.ExportPkcs8PrivateKeyPem()}\n";
+    }
+
+    /// <summary>The same with an elliptic key, which signs messages.</summary>
+    public static string NewEllipticCertificate()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var certificate = new CertificateRequest("CN=test", key, HashAlgorithmName.SHA256).CreateSelfSigned(DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddYears(1));
         return $"{certificate.ExportCertificatePem()}\n{key.ExportPkcs8PrivateKeyPem()}\n";
     }
 

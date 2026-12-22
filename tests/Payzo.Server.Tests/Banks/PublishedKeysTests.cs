@@ -1,0 +1,107 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text.Json;
+using BankMessages;
+using Microsoft.Extensions.Time.Testing;
+using Microsoft.IdentityModel.Tokens;
+
+namespace Payzo.Server.Tests.Banks;
+
+/// <summary>How long the keys of the other side count, and how often we ask for them.</summary>
+public sealed class PublishedKeysTests : IDisposable
+{
+    private static readonly Uri Address = new("https://bank.example/keys");
+
+    private readonly FakeTimeProvider _clock = new(new(2026, 12, 22, 12, 0, 0, TimeSpan.Zero));
+    private readonly OtherSide _bank = new();
+    private readonly HttpClient _http;
+    private readonly PublishedKeys _keys;
+
+    public PublishedKeysTests() => (_http, _keys) = (new(_bank), new(_clock));
+
+    public void Dispose() => _http.Dispose();
+
+    [Fact]
+    public async Task They_are_asked_for_every_fifteen_minutes()
+    {
+        var (first, second) = (_bank.Publish(), NewKey());
+
+        Assert.Equal([first], await KnownAsync(first));
+        _clock.Advance(TimeSpan.FromMinutes(14));
+        Assert.Equal([first], await KnownAsync(first));
+        Assert.Equal(1, _bank.Asked);
+
+        // A stolen key is taken out. A quarter of an hour later it counts nowhere.
+        _bank.Publish(second);
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal([second.KeyId], await KnownAsync(first));
+        Assert.Equal(2, _bank.Asked);
+    }
+
+    [Fact]
+    public async Task A_new_key_is_asked_for_at_once_but_nobody_can_make_us_ask_all_the_time()
+    {
+        var (first, second) = (NewKey(), NewKey());
+        _bank.Publish(first);
+        await KnownAsync(first.KeyId);
+        _bank.Publish(first, second);
+
+        for (var i = 0; i < 10; i++)
+        {
+            Assert.Equal([first.KeyId], await KnownAsync($"invented-{i}"));
+        }
+
+        Assert.Equal(1, _bank.Asked);
+        _clock.Advance(TimeSpan.FromMinutes(6));
+        Assert.Equal([first.KeyId, second.KeyId], await KnownAsync(second.KeyId));
+        Assert.Equal(2, _bank.Asked);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "")]
+    [InlineData(HttpStatusCode.OK, "nonsense")]
+    public async Task While_the_other_side_is_down_its_keys_count_for_an_hour_and_no_longer(HttpStatusCode status, string says)
+    {
+        var key = _bank.Publish();
+        await KnownAsync(key);
+        (_bank.Status, _bank.Says) = (status, says);
+
+        _clock.Advance(TimeSpan.FromMinutes(58));
+        Assert.Equal([key], await KnownAsync(key));
+        Assert.Equal([key], await KnownAsync(key));
+        Assert.Equal(2, _bank.Asked); // and it isn't asked again each time
+
+        _clock.Advance(TimeSpan.FromMinutes(3));
+        await Assert.ThrowsAsync<HttpRequestException>(() => KnownAsync(key));
+    }
+
+    private static ECDsaSecurityKey NewKey() => MessageKeys.Of(ECDsa.Create(ECCurve.NamedCurves.nistP256));
+
+    private async Task<IEnumerable<string>> KnownAsync(string wanted) =>
+        (await _keys.OfAsync(Address, wanted, _http, TestContext.Current.CancellationToken)).Select(key => key.KeyId);
+
+    private sealed class OtherSide : HttpMessageHandler
+    {
+        public int Asked { get; private set; }
+
+        public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
+
+        public string Says { get; set; } = "";
+
+        public string Publish()
+        {
+            var key = NewKey();
+            Publish(key);
+            return key.KeyId;
+        }
+
+        public void Publish(params ECDsaSecurityKey[] keys) => Says = JsonSerializer.Serialize(MessageKeys.Publish(keys));
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal(Address, request.RequestUri);
+            Asked++;
+            return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent(Says) });
+        }
+    }
+}

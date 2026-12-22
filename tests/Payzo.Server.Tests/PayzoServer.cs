@@ -75,7 +75,7 @@ public sealed class PayzoServer : IAsyncLifetime
 
     /// <summary>A second copy of the server, with the same database and Redis, and its own settings or clock.</summary>
     public RunningServer Start(TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
-        new(AppDatabase, Redis, clock, [.. Bank.Settings, .. settings]);
+        new(AppDatabase, Redis, clock, settings: [.. Bank.Settings, .. settings]);
 
     /// <summary>A server with the rights of <c>migrate</c>, for a step that only a release does, such as adding a key.</summary>
     public RunningServer StartAsRelease(string name, params (string Name, string Value)[] settings) =>
@@ -178,8 +178,10 @@ public sealed class PayzoServer : IAsyncLifetime
         await MigrateAsync("payzo");
         await AskAsync($"create database {Second} template payzo", database: "postgres");
         await AskAsync($"create database {Untouched} template payzo", database: "postgres");
-        _bank = await TestBankServer.StartAsync(BankDatabase);
-        _server = Start();
+        // The two have to find each other, so the server's port is chosen before the bank starts.
+        var port = TestBankServer.FreePort();
+        _bank = await TestBankServer.StartAsync(BankDatabase, keysOfPayzo: new Uri($"http://localhost:{port}/api/v1/bank-keys"));
+        _server = new(AppDatabase, Redis, port: port, settings: Bank.Settings);
     }
 
     public async ValueTask DisposeAsync()
@@ -262,13 +264,13 @@ public sealed class PayzoServer : IAsyncLifetime
         private readonly (string Name, string Value)[] _settings;
 
         public RunningServer(
-            string database, string redis, TimeProvider? clock = null, params (string Name, string Value)[] settings)
+            string database, string redis, TimeProvider? clock = null, int port = 0, params (string Name, string Value)[] settings)
         {
             _database = database;
             _redis = redis;
             _clock = clock;
             _settings = settings;
-            UseKestrel(0);
+            UseKestrel(port);
             // The tests keep cookies themselves (see Browser), and share this client.
             ClientOptions.HandleCookies = false;
             Http = CreateClient();

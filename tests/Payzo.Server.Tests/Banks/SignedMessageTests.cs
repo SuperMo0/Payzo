@@ -1,0 +1,107 @@
+using System.Security.Cryptography;
+using BankMessages;
+using Microsoft.Extensions.Time.Testing;
+using Microsoft.IdentityModel.Tokens;
+
+namespace Payzo.Server.Tests.Banks;
+
+/// <summary>Which answers of a bank count. <see cref="SignedQuestionTests"/> has the questions, over the network.</summary>
+public sealed class SignedMessageTests
+{
+    private const string Bank = "https://bank.example/";
+    private const string Us = "payzo";
+    private const string Kind = "camt.052.001.08";
+    private const string Question = "the-question";
+
+    private static readonly DateTimeOffset Now = new(2026, 12, 22, 12, 0, 0, TimeSpan.Zero);
+
+    private readonly FakeTimeProvider _clock = new(Now);
+    private readonly ECDsaSecurityKey _key = MessageKeys.Of(ECDsa.Create(ECCurve.NamedCurves.nistP256));
+
+    [Fact]
+    public async Task The_answer_to_our_question_counts() => Assert.Equal("<xml/>", (await OpenAsync(Answer())).Text);
+
+    [Theory]
+    [InlineData("in_reply_to", "another-question")]
+    [InlineData("in_reply_to", null)] // a question, sent back to us as if it were an answer
+    [InlineData("iss", "https://another-bank.example/")]
+    [InlineData("aud", "another-app")]
+    [InlineData("jti", "")]
+    [InlineData("message", null)]
+    public async Task Any_other_answer_does_not(string claim, string? value) =>
+        await Assert.ThrowsAsync<BadMessageException>(() => OpenAsync(Answer((claim, value))));
+
+    [Fact]
+    public async Task An_answer_of_somebody_else_does_not_count_whatever_it_says_about_itself()
+    {
+        using var stranger = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+        await Assert.ThrowsAsync<BadMessageException>(() => OpenAsync(Jws.Sign(Header(), Payload(), stranger)));
+        await Assert.ThrowsAsync<BadMessageException>(() => OpenAsync(Jws.Unsigned(Header("none"), Payload())));
+        await Assert.ThrowsAsync<BadMessageException>(() => OpenAsync(Jws.SignWithText(Header("HS256"), Payload(), _key.ECDsa.ExportSubjectPublicKeyInfo())));
+        await Assert.ThrowsAsync<BadMessageException>(() => OpenAsync(Jws.Sign(Header(kind: "camt.054.001.08"), Payload(), _key.ECDsa)));
+    }
+
+    [Theory]
+    [InlineData(-9, true)] // our clock is a little behind
+    [InlineData(-11, false)]
+    [InlineData(0, true)]
+    [InlineData(309, true)]
+    [InlineData(311, false)]
+    public async Task An_answer_counts_for_five_minutes(int secondsLater, bool counts)
+    {
+        var answer = Answer();
+        var clock = new FakeTimeProvider(Now.AddSeconds(secondsLater));
+
+        Assert.Equal(counts, await Record.ExceptionAsync(() => OpenAsync(answer, clock)) is null);
+    }
+
+    [Fact]
+    public async Task What_the_error_says_has_nothing_of_the_message_in_it()
+    {
+        var error = await Assert.ThrowsAsync<BadMessageException>(() => OpenAsync(Answer(("aud", "a-secret"))));
+
+        Assert.DoesNotContain("a-secret", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task What_we_sign_can_be_checked_by_hand()
+    {
+        var signed = new SignedMessages(_clock).Sign(new("camt.060.001.05", "a-number", Us, Bank), "<xml/>", _key);
+
+        var keys = System.Text.Json.JsonSerializer.SerializeToElement(MessageKeys.Publish([_key]));
+        var (header, payload) = Jws.Open(signed, keys);
+        Assert.Equal(("ES256", "camt.060.001.05+jwt"), (header.GetProperty("alg").GetString(), header.GetProperty("typ").GetString()));
+        Assert.Equal(
+            $$"""{"iss":"payzo","aud":"{{Bank}}","iat":{{Now.ToUnixTimeSeconds()}},"exp":{{Now.ToUnixTimeSeconds() + 300}},"jti":"a-number","message":"<xml/>"}""",
+            $$"""{"iss":"{{payload.GetProperty("iss")}}","aud":"{{payload.GetProperty("aud")}}","iat":{{payload.GetProperty("iat")}},"exp":{{payload.GetProperty("exp")}},"jti":"{{payload.GetProperty("jti")}}","message":"{{payload.GetProperty("message")}}"}""");
+        await Assert.ThrowsAsync<BadMessageException>(() => OpenAsync(signed));
+    }
+
+    private Task<OpenedMessage> OpenAsync(string jwt, TimeProvider? clock = null) =>
+        new SignedMessages(clock ?? _clock).OpenAnswerAsync(jwt, Question, Kind, sender: Bank, receiver: Us, [_key]);
+
+    private string Answer(params (string Claim, object? Value)[] changed) => Jws.Sign(Header(), Payload(changed), _key.ECDsa);
+
+    private object Header(string algorithm = "ES256", string kind = Kind) => new { alg = algorithm, typ = $"{kind}+jwt", kid = _key.KeyId };
+
+    private static Dictionary<string, object> Payload(params (string Claim, object? Value)[] changed)
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["iss"] = Bank,
+            ["aud"] = Us,
+            ["iat"] = Now.ToUnixTimeSeconds(),
+            ["exp"] = Now.ToUnixTimeSeconds() + 300,
+            ["jti"] = "the-answer",
+            ["in_reply_to"] = Question,
+            ["message"] = "<xml/>",
+        };
+        foreach (var (claim, value) in changed)
+        {
+            payload[claim] = value;
+        }
+
+        return payload.Where(claim => claim.Value is not null).ToDictionary(claim => claim.Key, claim => claim.Value!);
+    }
+}

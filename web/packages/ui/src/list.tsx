@@ -18,6 +18,8 @@ type ListRowProps = Omit<useRender.ComponentProps<"div">, "title"> & {
   endDetail?: ReactNode
   /** The arrow that says there is more behind this row. */
   arrow?: boolean
+  /** What belongs to this row and needs its whole width. It isn't part of what somebody taps. */
+  below?: ReactNode
 }
 
 /**
@@ -31,6 +33,7 @@ export function ListRow({
   end,
   endDetail,
   arrow = false,
+  below,
   render,
   ...props
 }: ListRowProps) {
@@ -75,7 +78,12 @@ export function ListRow({
       props,
     ),
   })
-  return <li>{row}</li>
+  return (
+    <li>
+      {row}
+      {below ? <div className="px-2 pb-2">{below}</div> : null}
+    </li>
+  )
 }
 
 /** The circle at the start of a row: an icon, or the first letter of a name. */
