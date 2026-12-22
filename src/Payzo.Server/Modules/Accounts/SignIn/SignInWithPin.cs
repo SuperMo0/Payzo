@@ -46,6 +46,8 @@ internal static class SignInWithPin
                 NewSessionToken token;
                 await using (var transaction = await database.Database.BeginTransactionAsync(cancellationToken))
                 {
+                    // Of two requests at the same moment, the second waits here, and finds the session of the first.
+                    await customers.LockAsync(id, cancellationToken);
                     customer.PinWasRight();
                     token = await sessions.OpenAsync(attempt.SessionId, cancellationToken);
                     await transaction.CommitAsync(cancellationToken);

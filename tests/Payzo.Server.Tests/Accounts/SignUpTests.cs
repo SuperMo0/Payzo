@@ -85,6 +85,23 @@ public sealed class SignUpTests(PayzoServer server)
     }
 
     [Fact]
+    public async Task Signing_in_twice_at_the_same_moment_signs_the_phone_in()
+    {
+        var number = await _browser.SignUpWithNewNumberAsync();
+        for (var round = 0; round < 4; round++)
+        {
+            var phone = new Browser(server.Http);
+            await phone.ProveAsync(number);
+            Browser[] requests = [phone.Copy(), phone.Copy(), phone.Copy()];
+
+            var answers = await Task.WhenAll(requests.Select(request => request.SignInAsync()));
+
+            Assert.All(answers, answer => Assert.Equal(HttpStatusCode.OK, answer.Status));
+            Assert.All(await Task.WhenAll(requests.Select(request => request.RenewAsync())), answer => Assert.Equal(HttpStatusCode.OK, answer.Status));
+        }
+    }
+
+    [Fact]
     public async Task When_the_answer_got_lost_the_same_PIN_works_again_without_a_new_code()
     {
         var number = Browser.NewNumber();
