@@ -16,13 +16,13 @@ Payzo isn't a bank, so it uses the messages between a customer and a bank (`pain
 | Hear that money came back | `camt.054` |
 | Ask for a recall, and get the answer | `camt.055`, then `camt.029` |
 | Read a balance | `camt.060`, then `camt.052` |
-| Find the masked name for an account number | `acmt.023`, then `acmt.024` |
+| Find the name for an account number | `acmt.023`, then `acmt.024` |
 | Compare with the bank's books | `camt.053` for a finished day, `camt.052` for today |
 
 - **Asking how a payment stands.** We found no ISO message for a customer who asks that (`pacs.028` is between banks). So our question is a signed JWT with the payment's two references. The bank's signed answer has the status now and the lines it booked for this payment, or says that it doesn't know the reference. It names the question's `jti`, and counts only as the reply to that question.
 - **The bank's books** come as one report for each bank, with only the lines of Payzo's payments, never a customer's whole statement.
 - A message about a payment we don't know opens a case.
-- The bank masks the name before it sends it.
+- The bank sends the full name, because the payer sees it before approving. Payzo doesn't store it, except with a payment. A bank may send only a part of it, and then the app shows that.
 - Messages are checked against ISO's schemas, with DTDs and external entities off. Each bank's versions are settings.
 - Only the connection turns ISO's decimal amounts into our hundredths and back.
 - **The new lira has the same code as the old one,** `SYP`, and is worth 100 of them. So the shared checks (#59) send a known amount and read it back, to find a bank that still counts in the old one.
