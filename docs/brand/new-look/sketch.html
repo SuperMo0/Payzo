@@ -187,8 +187,6 @@ body{margin:0;overscroll-behavior-y:none;background:#D3DEFF;color:#141B4D}body,b
 <div class="det">
 <h1>Payzo</h1>
 <p class="lead">Tap through it like an app, or press a button below the phone to jump to a moment.</p>
-<h2>First screen: two versions</h2>
-<div class="pick"><button data-m="open"><b>1. Money</b><span>Coins and a note.</span></button><button data-m="life"><b>2. Daily life</b><span>A coffee, a minibus, a shopping bag, a gift, and one coin.</span></button></div>
 <h2>What is new</h2>
 <ul>
 <li><b>Calmer.</b> Light blue leads. Orange marks one thing on each screen. Only the page after sending is orange.</li>
@@ -703,7 +701,7 @@ const run = m => { if (/^(open|life)$/.test(m)) $$('.pick button').forEach(b => 
   if (m === 'tour') return A.tour ? stop() : tour(); if (LOOK[m]) { LOOK[m](); A.paint(); if (!A.busy) A.redraw(); return label(); }
   stop(); A.busy = false; $('.note', A.el)?.remove(); $$('.drop,.flood,.fly', A.el).forEach(x => x.remove()); if (!/home|refresh/.test(m)) A.reset(); return MOM[m](play);
 };
-const CH = [['tour', PLAY + '<span>Watch it</span>'], ['theme', 'Dark'], ['lang', 'English'], ['open', 'First screen: money'], ['life', 'First screen: daily life'], ['home', 'Home'], ['who', 'Send to whom?'], ['phone', 'Phone number'], ['invite', 'Not on Payzo yet'], ['number', 'Wrong number'], ['name', 'Payzo name'], ['noname', 'No such name'], ['bank', 'Bank account'], ['blind', 'Bank hides the name'], ['amount', 'Amount'], ['wrong', 'Wrong PIN'], ['sent', 'Sent'], ['receive', 'Receive'], ['money', 'Money arrives'], ['note', 'Small message'], ['land', 'Arrives on Home'], ['refresh', 'Refresh']];
+const CH = [['tour', PLAY + '<span>Watch it</span>'], ['theme', 'Dark'], ['lang', 'English'], ['open', 'First screen'], ['home', 'Home'], ['who', 'Send to whom?'], ['phone', 'Phone number'], ['invite', 'Not on Payzo yet'], ['number', 'Wrong number'], ['name', 'Payzo name'], ['noname', 'No such name'], ['bank', 'Bank account'], ['blind', 'Bank hides the name'], ['amount', 'Amount'], ['wrong', 'Wrong PIN'], ['sent', 'Sent'], ['receive', 'Receive'], ['money', 'Money arrives'], ['note', 'Small message'], ['land', 'Arrives on Home'], ['refresh', 'Refresh']];
 $('.mo').innerHTML = CH.map(([k, t]) => `<button data-m="${k}"${k === 'tour' ? ' class="pl"' : ''}>${t}</button>`).join('');
 $('.mv').innerHTML = [['open', 'First screen', 'The dot drops into the logo, and the things around it fall into place.'], ['home', 'Start', 'Everything flies into the ball. The ball shrinks and becomes Scan.', 1], ['who', 'To whom?', 'The card you tap becomes the next panel.'], ['sent', 'Sent', 'The six dots of your PIN become one ball: the money. Orange spreads from there.'], ['money', 'Money arrives', 'The same backwards: the ball takes its seat, six dots jump out, and each one makes the number grow.'], ['land', 'Back on Home', 'The payment lands in the list and your balance changes.'], ['wrong', 'Wrong PIN', 'The dots jump out and fall.'], ['refresh', 'Pull to refresh', 'The dot of the logo flies up and bounces back.']].map(([m, t, d, s]) => `<button data-m="${m}"${s ? ' data-s="1"' : ''}>${PLAY}<span><b>${t}</b><span>${d}</span></span></button>`).join('');
 addEventListener('click', async e => { const m = e.target.closest('[data-m]'); if (!m) return; if (m.closest('.mv')) scrollTo({ top: 0, behavior: 'smooth' }); if (m.dataset.s) { await run('open'); const id = play; await rest(500); if (id === play) A.act('start'); } else run(m.dataset.m); });

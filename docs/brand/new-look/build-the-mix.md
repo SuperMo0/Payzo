@@ -1,6 +1,6 @@
 # Build the new look of Payzo
 
-This page is for whoever builds the new look into the repository. You don't need to know the talks before it. The owner has chosen this version. One choice is still open: which of two pictures the first screen gets (section 6).
+This page is for whoever builds the new look into the repository. You don't need to know the talks before it. The owner has chosen this version, with coins and a note on the first screen.
 
 **What to look at**
 
@@ -124,22 +124,17 @@ A light blue ball sits in a giant seat, and the logo stands on it as a 3D object
 
 **The first screen is the bar, five times as large.** When somebody presses Start, it shrinks until it is the bar, and the ball becomes Scan (section 7).
 
-Around the ball are five small things. **Build only the version that the owner chooses:**
-
-| Version | Things | Size (AVIF) |
-| --- | --- | --- |
-| 1. Money | Note, orange coin, light blue coin, light coin (far), night blue coin | **18.6 kB** |
-| 2. Daily life | Cup of coffee, minibus, shopping bag, gift (far), small orange coin | **17.8 kB** |
+Around the ball are five small things: a note and four coins, together **18.6 kB** as AVIF.
 
 Places as parts of the ball's size `B`, from its middle (x to the right, y down), and the width:
 
-| Money | x, y, width | Daily life | x, y, width |
-| --- | --- | --- | --- |
-| `note`, turned −4° | −.45, −.44, .46 | `cup` | −.46, −.42, .44 |
-| `coin-orange` | .47, .33, .35 | `van` | .47, .34, .42 |
-| `coin-sky`, turned 6° | .54, −.40, .27 | `bag`, turned 8° | .54, −.40, .25 |
-| `coin-light`, −8°, blurred 1.2 px, behind the ball | .14, −.77, .16 | `gift`, −8°, blurred 1.2 px, behind the ball | .13, −.79, .19 |
-| `coin-night`, turned 8° | −.60, −.02, .17 | `coin-orange-small` | −.58, 0, .15 |
+| Picture | x, y, width |
+| --- | --- |
+| `note`, turned −4° | −.45, −.44, .46 |
+| `coin-orange` | .47, .33, .35 |
+| `coin-sky`, turned 6° | .54, −.40, .27 |
+| `coin-light`, −8°, blurred 1.2 px, behind the ball | .14, −.77, .16 |
+| `coin-night`, turned 8° | −.60, −.02, .17 |
 
 - They are decoration: `alt=""`, `pointer-events: none`, never behind words, never under a button.
 - The far one is hidden when the screen is lower than 760 px (830 px in English, because the title has two lines). Below 640 px, the others move 10% closer to the middle.
