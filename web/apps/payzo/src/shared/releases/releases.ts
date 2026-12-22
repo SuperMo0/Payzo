@@ -1,3 +1,4 @@
+import { registerSW } from "virtual:pwa-register"
 import { create } from "zustand"
 import { recordError } from "@/shared/telemetry/record-error"
 
@@ -25,44 +26,55 @@ const CHECK_EVERY_MS = 15 * 60_000
 let registration: ServiceWorkerRegistration | undefined
 let lastCheck = 0
 
-/** The release this page belongs to. vite/service-worker.ts writes it there. */
-const RELEASE =
-  document.querySelector<HTMLMetaElement>("meta[name=release]")?.content
+/** The script that the page starts with. It names all other files, so every release has its own. */
+const MAIN_FILE = document.querySelector<HTMLScriptElement>(
+  "script[type=module]",
+)!.src
 
-// `pnpm dev` has no service worker, and neither has, for example, the browser inside another app.
-const canKeepFiles = RELEASE !== undefined && "serviceWorker" in navigator
-
-if (canKeepFiles) {
-  // The service worker says which release it has kept, as soon as it has all of it.
-  navigator.serviceWorker.addEventListener("message", ({ data }) => {
-    useNewRelease.setState({ ready: data !== RELEASE, later: false })
+if ("serviceWorker" in navigator) {
+  // A release has arrived. It can be the one of this page, which came straight from the server.
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    void compareReleases()
   })
-  // While this page is open, it leaves the files of this release on the phone.
+  // While this page is open, the service worker leaves the files of its release on the phone.
   void navigator.locks.request(
-    RELEASE,
+    MAIN_FILE,
     { mode: "shared" },
     () => new Promise(() => undefined),
   )
+}
+
+async function compareReleases() {
+  const { messageSW } = await import("workbox-window")
+  const isOurs = (await messageSW(navigator.serviceWorker.controller!, {
+    type: "IS_YOURS",
+    file: MAIN_FILE,
+  })) as boolean
+  useNewRelease.setState({ ready: !isOurs, later: false })
 }
 
 /**
  * Lets the service worker keep the app's files. Call it once, when the first screen is done, because
  * on a slow connection nothing may get in its way.
  */
-export async function startServiceWorker() {
-  if (!canKeepFiles) return
-  try {
-    registration = await navigator.serviceWorker.register("/sw.js", {
-      updateViaCache: "none",
-    })
-  } catch (error) {
-    recordError(error) // the app works without it, but only online
-    return
-  }
+export function startServiceWorker() {
+  registerSW({
+    onRegisteredSW: (_, found) => {
+      if (found) follow(found)
+    },
+    // The app works without it, but only online.
+    onRegisterError: recordError,
+    // Otherwise the page would load again by itself as soon as a new release arrives.
+    onNeedReload: () => undefined,
+  })
+}
+
+function follow(found: ServiceWorkerRegistration) {
+  registration = found
   lastCheck = Date.now()
-  recordFailure(registration)
-  registration.addEventListener("updatefound", () => {
-    recordFailure(registration!)
+  recordFailure(found)
+  found.addEventListener("updatefound", () => {
+    recordFailure(found)
   })
   document.addEventListener("visibilitychange", () => {
     if (

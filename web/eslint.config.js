@@ -124,7 +124,7 @@ export default defineConfig([
     ignores: [
       "packages/ui/src/lib/preferences.ts",
       "apps/payzo/src/features/install/install.ts",
-      "apps/payzo/src/service-worker/service-worker.ts",
+      "apps/payzo/src/service-worker/sw.ts",
     ],
     rules: {
       "no-restricted-globals": [

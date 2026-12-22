@@ -23,6 +23,7 @@ test("every file of the logo is made from its one drawing", async ({
   const inFolders = [
     "docs/brand",
     "docs/brand/guide",
+    "web/apps/payzo/public",
     "web/apps/payzo/src/icons",
   ].flatMap((folder) =>
     readdirSync(resolve(root, folder)).map((it) => `${folder}/${it}`),

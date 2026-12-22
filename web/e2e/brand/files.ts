@@ -32,17 +32,17 @@ function appIcon(units: number, corner: number) {
   )
 }
 
-/** Each picture that needs pixels: its size, and the drawing it is made from. */
+/** Each picture that needs pixels: its place, its size, and the drawing it is made from. */
 const PIXELS = {
   // Android and desktop computers. The corners are ours.
-  "icon-192.png": [192, appIcon(48, 11)],
-  "icon-512.png": [512, appIcon(48, 11)],
+  "public/icon-192.png": [192, appIcon(48, 11)],
+  "public/icon-512.png": [512, appIcon(48, 11)],
   // Android cuts this one into its own shape. It may cut away everything outside a circle of 80%.
-  "icon-maskable-512.png": [512, appIcon(54, 0)],
+  "public/icon-maskable-512.png": [512, appIcon(54, 0)],
   // iPhones round the corners themselves.
-  "apple-touch-icon.png": [180, appIcon(48, 0)],
+  "src/icons/apple-touch-icon.png": [180, appIcon(48, 0)],
   // For browsers that can't show an SVG in a tab.
-  "favicon-32.png": [32, alone(mark, orange.light)],
+  "src/icons/favicon-32.png": [32, alone(mark, orange.light)],
 } as const
 
 /** Every file, by its place in the repository. */
@@ -68,11 +68,7 @@ export async function brandFiles(browser: Browser) {
   // One pixel for each point, also in the tests, whose browser is a phone.
   const page = await browser.newPage({ deviceScaleFactor: 1, isMobile: false })
   for (const [name, [size, picture]] of Object.entries(PIXELS))
-    files[`web/apps/payzo/src/icons/${name}`] = await pixels(
-      page,
-      size,
-      picture,
-    )
+    files[`web/apps/payzo/${name}`] = await pixels(page, size, picture)
   await page.close()
   return files
 }

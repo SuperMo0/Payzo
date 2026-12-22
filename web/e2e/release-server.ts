@@ -153,14 +153,14 @@ const renamed = (text: string, release: keyof typeof RELEASES) =>
     ? text
     : text
         .replaceAll(/([\w-]+-[\w-]{8})\.(js|css|woff2)\b/g, `$1-${release}.$2`)
-        .replace(/(name="release" content="|"id":")\w+/, `$&-${release}`)
+        .replace(/\w+(?=","url":"index\.html")/, `$&-${release}`)
         .replaceAll(RELEASES.first, RELEASES[release])
 
 /** The service worker knows its page by its fingerprint. */
 const withPage = (worker: string, page: string) =>
   worker.replace(
-    /"page":"[^"]+"/,
-    `"page":"sha256-${createHash("sha256").update(page).digest("base64")}"`,
+    /"integrity":"[^"]+"/,
+    `"integrity":"sha256-${createHash("sha256").update(page).digest("base64")}"`,
   )
 
 /** Tests with a server of their own, whose app starts with nothing on the phone. */

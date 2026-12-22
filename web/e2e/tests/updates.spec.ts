@@ -29,7 +29,12 @@ async function comeBackLater(page: Page) {
 /** The releases on the phone, or nothing while another one is arriving. */
 const keptReleases = async (page: Page) => {
   const names = await page.evaluate(async () => {
-    const kept = await caches.keys()
+    const kept: string[] = []
+    for (const name of await caches.keys()) {
+      const files = await (await caches.open(name)).keys()
+      // Without its page, a release can't be opened.
+      if (files.some(({ url }) => url.includes("/index.html"))) kept.push(name)
+    }
     const { installing, waiting, active } =
       (await navigator.serviceWorker.getRegistration())!
     const isArriving = installing ?? waiting ?? active?.state !== "activated"

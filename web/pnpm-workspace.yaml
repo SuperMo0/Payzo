@@ -3,3 +3,7 @@ packages:
   - packages/*
   - gallery
   - e2e
+
+# Workbox still asks for glob 11, which has three known weaknesses. Remove this when it asks for 14.
+overrides:
+  workbox-build>glob: ^14.0.9
