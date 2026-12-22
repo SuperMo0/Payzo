@@ -1,3 +1,5 @@
+using Payzo.Server.Operations;
+
 namespace Payzo.Server.Tests.Accounts;
 
 /// <summary>
@@ -104,7 +106,8 @@ public sealed class SignInLogTests(PayzoServer server)
                 "The time of last use of session ",
             ])
         {
-            Assert.Contains(line, printed, StringComparison.Ordinal);
+            // One id in a hundred has digits like a phone number in it, and those are masked too.
+            Assert.Contains(PersonalData.Mask(line, []), printed, StringComparison.Ordinal);
         }
 
         foreach (var secret in (string[])[number[4..], flooded[4..], broken[4..], changed[4..], PretendTelegram.Token, Browser.Pin, "730264", "999111", .. codes])
