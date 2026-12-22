@@ -4,14 +4,14 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod';
+import * as zod from 'zod/mini';
 
-export const ProblemDetails = zod.object({
-  "type": zod.string().nullish(),
-  "title": zod.string().nullish(),
-  "status": zod.int().nullish(),
-  "detail": zod.string().nullish(),
-  "instance": zod.string().nullish()
+export const ProblemDetails = /*#__PURE__*/ zod.object({
+  "type": /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
+  "title": /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
+  "status": /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.int()),
+  "detail": /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
+  "instance": /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string())
 })
 
 export type ProblemDetails = zod.input<typeof ProblemDetails>;

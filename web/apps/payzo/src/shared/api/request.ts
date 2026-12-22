@@ -1,4 +1,4 @@
-import type { ZodType } from "zod"
+import type { ZodMiniType } from "zod/mini"
 import { recordError } from "@/shared/telemetry/record-error"
 import { ProblemDetails } from "./generated/model"
 
@@ -41,7 +41,7 @@ export type ErrorType<_Problem> = Error
  */
 export async function request<T>(
   url: string,
-  { schema, ...init }: RequestInit & { schema?: ZodType<T> },
+  { schema, ...init }: RequestInit & { schema?: ZodMiniType<T> },
 ): Promise<T> {
   const { status, ok, text } = await send(url, init)
   if (NO_SERVER.includes(status))

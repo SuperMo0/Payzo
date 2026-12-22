@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "pnpm --filter @payzo/app dev",
     "build": "pnpm --filter @payzo/app build",
+    "size": "pnpm --filter @payzo/app size",
     "typecheck": "pnpm --recursive typecheck",
     "lint": "eslint --max-warnings 0 .",
     "format": "prettier --write .",

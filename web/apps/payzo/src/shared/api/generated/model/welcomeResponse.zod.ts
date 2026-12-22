@@ -4,10 +4,10 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod';
+import * as zod from 'zod/mini';
 
-export const WelcomeResponse = zod.object({
-  "message": zod.string()
+export const WelcomeResponse = /*#__PURE__*/ zod.object({
+  "message": /*#__PURE__*/ zod.string()
 })
 
 export type WelcomeResponse = zod.input<typeof WelcomeResponse>;

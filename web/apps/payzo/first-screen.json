@@ -1,0 +1,51 @@
+{
+  "limits": {
+    "code": 170000,
+    "fonts": 30000
+  },
+  "code": {
+    "react-dom": 54791,
+    "@tanstack/router-core": 16592,
+    "i18next": 14810,
+    "cn": 9285,
+    "@tanstack/query-core": 8238,
+    "@opentelemetry/sdk-trace": 5502,
+    "index.css": 5285,
+    "zod": 5119,
+    "first-paint.js": 4557,
+    "@tanstack/react-router": 4464,
+    "@opentelemetry/sdk-logs": 4049,
+    "@opentelemetry/api": 3719,
+    "@opentelemetry/core": 3466,
+    "@opentelemetry/browser-instrumentation": 3405,
+    "@opentelemetry/otlp-exporter-base": 3188,
+    "packages/ui": 2769,
+    "react": 2706,
+    "the bundler": 2453,
+    "src": 2424,
+    "lucide-react": 2260,
+    "react-i18next": 2216,
+    "@base-ui/react": 2041,
+    "@opentelemetry/browser-sdk": 1817,
+    "@tanstack/history": 1669,
+    "@opentelemetry/otlp-transformer": 1496,
+    "@tanstack/store": 1384,
+    "scheduler": 1330,
+    "@opentelemetry/browser-api": 1070,
+    "@opentelemetry/resources": 910,
+    "@tanstack/react-query": 868,
+    "@base-ui/utils": 811,
+    "index.html": 599,
+    "use-sync-external-store": 588,
+    "zustand": 305,
+    "@floating-ui/utils": 158,
+    "@tanstack/react-store": 151,
+    "@opentelemetry/semantic-conventions": 145,
+    "@opentelemetry/exporter-logs-otlp-http": 134,
+    "@opentelemetry/exporter-trace-otlp-http": 126
+  },
+  "fonts": {
+    "text-arabic-400.woff2": 18784,
+    "heading-arabic-600.woff2": 10540
+  }
+}

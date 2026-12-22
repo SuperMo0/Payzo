@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "size": "node vite/first-screen.ts",
     "typecheck": "tsc -b",
     "api-client": "orval"
   },
