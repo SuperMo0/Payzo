@@ -2,6 +2,7 @@ import { ErrorState } from "@payzo/ui/error-state"
 import { Loading, Skeleton } from "@payzo/ui/loading"
 import { Wordmark } from "@payzo/ui/logo"
 import type { ReactNode } from "react"
+import { useGetLinkedAccounts } from "@/shared/api/generated/linked-accounts"
 import { useGetWelcome } from "@/shared/api/generated/welcome"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
@@ -28,8 +29,10 @@ export function WelcomeScreen(props: WelcomeProps) {
 function WelcomeContent({ accounts, children }: WelcomeProps) {
   const welcome = useGetWelcome()
   const error = useLastError(welcome)
+  // Both come at once, and are shown at once, so nothing moves under a finger.
+  const { isPending } = useGetLinkedAccounts()
 
-  if (welcome.data) {
+  if (welcome.data && !isPending) {
     return (
       <>
         <Welcome message={welcome.data.message}>{accounts}</Welcome>

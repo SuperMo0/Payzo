@@ -36,12 +36,14 @@ let triedBefore = false
  * isn't. An error means that nobody knows, and that another try can help.
  */
 export async function finish(queryClient: QueryClient): Promise<Refusal> {
-  // On an iPhone, an app on the home screen and Safari don't know each other's sign-in. The link can end only
-  // where it began.
-  if ((await whoIsSignedIn()) !== "customer") return "elsewhere"
-
+  const isHere = (await whoIsSignedIn()) === "customer"
   const answer = takeAnswer()
-  if (!answer) return last ?? "link-over"
+  // On an iPhone, an app on the home screen and Safari don't know each other's sign-in. A link can end only
+  // where it began.
+  if (answer && !isHere) last = "elsewhere"
+  if (last) return last
+  if (!isHere) throw toHome() // where the sign-in takes its place
+  if (!answer) return "link-over"
   try {
     await finishLink(answer)
   } catch (error) {
@@ -53,7 +55,6 @@ export async function finish(queryClient: QueryClient): Promise<Refusal> {
     triedBefore = true
     throw error
   }
-  last = undefined
   await Promise.all(
     [getGetLinkedAccountsQueryKey(), getGetMeQueryKey()].map((queryKey) =>
       queryClient.invalidateQueries({ queryKey }),

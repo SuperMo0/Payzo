@@ -16,7 +16,7 @@
     <value>Accounts to try</value>
   </data>
   <data name="For" xml:space="preserve">
-    <value>The number ending in {0}</value>
+    <value>For your number ending in {0}</value>
   </data>
   <data name="Open" xml:space="preserve">
     <value>Open a test account</value>

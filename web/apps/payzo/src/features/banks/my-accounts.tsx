@@ -4,7 +4,6 @@ import { ErrorState } from "@payzo/ui/error-state"
 import { inDigits } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
 import { Avatar, List, ListRow } from "@payzo/ui/list"
-import { Loading, Skeleton } from "@payzo/ui/loading"
 import { Link, useLocation } from "@tanstack/react-router"
 import { Landmark } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -28,12 +27,7 @@ export function MyAccounts() {
         />
       </Card>
     )
-  if (!accounts.data)
-    return (
-      <Loading>
-        <Skeleton className="h-40 rounded-lg" />
-      </Loading>
-    )
+  if (!accounts.data) return null // Home shows nothing before they are here
   return accounts.data.length > 0 ? (
     <Accounts accounts={accounts.data} />
   ) : (

@@ -16,7 +16,7 @@
     <value>حسابات للتجربة</value>
   </data>
   <data name="For" xml:space="preserve">
-    <value>الرقم الذي ينتهي بـ {0}</value>
+    <value>لرقمك الذي ينتهي بـ {0}</value>
   </data>
   <data name="Open" xml:space="preserve">
     <value>افتح حساباً تجريبياً</value>

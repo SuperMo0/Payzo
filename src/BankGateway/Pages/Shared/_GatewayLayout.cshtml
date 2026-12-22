@@ -3,7 +3,8 @@
 @using BankGateway.Settings
 @{
     var bank = (BankSettings?)ViewData["Bank"];
-    var language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    // Not its TwoLetterISOLanguageName: a container without data about languages doesn't know that.
+    var language = CultureInfo.CurrentUICulture.Name;
 }
 <!DOCTYPE html>
 <html lang="@language" dir="@(language == "ar" ? "rtl" : "ltr")">

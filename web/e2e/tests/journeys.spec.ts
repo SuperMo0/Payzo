@@ -1,5 +1,12 @@
 import { expect, type Page, test } from "@playwright/test"
-import { codeFor, newNumber, PIN, tapPin } from "../customer.ts"
+import {
+  codeFor,
+  linkOnScreen,
+  newNumber,
+  PIN,
+  signUp,
+  tapPin,
+} from "../customer.ts"
 
 // The journeys that matter most. They also run in the engine of Safari, which every iPhone uses.
 
@@ -58,4 +65,28 @@ test("a new person signs up, signs out, and signs in again", async ({
   )
   await tapPin(page, PIN)
   await expect(title(page)).toHaveText("أهلاً بك في بايزو")
+})
+
+test("a person links a test account at two banks, and sees their name from the bank", async ({
+  page,
+}) => {
+  await signUp(page)
+  await page.goto("/")
+  await expect(page.getByRole("listitem")).toHaveCount(5) // only the tabs
+
+  await linkOnScreen(page)
+  await expect(page).toHaveURL("/")
+  const accounts = page.getByRole("main").getByRole("listitem")
+  await expect(accounts).toHaveText([/^بنك الياسمين التجريبي.*ينتهي بـ \d{4}$/])
+  const name = await page
+    .getByRole("heading", { level: 2 })
+    .first()
+    .textContent()
+  expect(name).toMatch(/^\S+ (الغيمة|القمر|النجمة|الوردة|النهر|الجبل) \S+$/)
+
+  await linkOnScreen(page, "بنك الغيمة التجريبي")
+  await expect(accounts).toHaveText([/^بنك الياسمين/, /^بنك الغيمة/])
+  await page.reload()
+  await expect(accounts).toHaveCount(2)
+  await expect(page.getByText("تم ربط حسابك.")).toBeHidden()
 })

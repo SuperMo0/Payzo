@@ -87,12 +87,12 @@ public sealed class GatewaySettings
         private string? WhatIsWrongForPartner(string pem)
         {
             using var certificate = KeySettings.Read(pem);
-            return WhatIsWrong(pem)
-                ?? (certificate!.GetRSAPublicKey() is null ? "has to have an RSA key"
+            return certificate is null || WhatIsWrong(pem) is not null ? WhatIsWrong(pem)
+                : certificate.GetRSAPublicKey() is null ? "has to have an RSA key"
                 : !certificate.SubjectName.RawData.AsSpan().SequenceEqual(certificate.IssuerName.RawData) ? "has to be signed by itself"
-                : !certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().Any(use => use.EnhancedKeyUsages.Cast<Oid>().Any(oid => oid.Value == ClientAuthentication))
+                : !certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().SelectMany(use => use.EnhancedKeyUsages.Cast<Oid>()).Any(use => use.Value == ClientAuthentication)
                     ? "isn't for signing in as a client (extendedKeyUsage=clientAuth)"
-                : null);
+                : null;
         }
 
         private string? WhatIsWrong(string pem, Func<X509Certificate2, AsymmetricAlgorithm?>? privateKeyOf = null, string kind = "")
@@ -152,7 +152,7 @@ public sealed class NameSettings
     public string En { get; init; } = "";
 
     /// <summary>In the language of the page that is being made.</summary>
-    public override string ToString() => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en" ? En : Ar;
+    public override string ToString() => CultureInfo.CurrentUICulture.Name == "en" ? En : Ar;
 }
 
 /// <summary>The gateway's own secrets: certificates in PEM, each with its private key.</summary>
