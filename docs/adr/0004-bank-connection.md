@@ -74,7 +74,7 @@ Three permissions are asked for separately: reading the account, sending payment
 
 ## Signatures
 
-Every message, in both directions, travels inside a signed JWT (RFC 7519, signed as in RFC 7515 with ES256). It says who sent it (`iss`), for whom (`aud`), when (`iat`), until when it counts (`exp`, 5 minutes later), its own number (`jti`) and what it is (`typ`, RFC 8725), and it carries the ISO message as text. An answer also names the `jti` of its question (`in_reply_to`), and counts for no other one. The receiver refuses what doesn't fit or ran out. A `jti` it has seen gets the first answer again, and never with other content.
+Every message, in both directions, travels inside a signed JWT (RFC 7519, signed as in RFC 7515 with ES256). It says who sent it (`iss`), for whom (`aud`), when (`iat`), until when it counts (`exp`, 5 minutes later), its own number (`jti`, up to 64 characters) and what it is (`typ`, RFC 8725), and it carries the ISO message as text. An answer also names the `jti` of its question (`in_reply_to`), and counts for no other one. The receiver refuses what doesn't fit or ran out. A `jti` it has seen gets the first answer again, and never with other content.
 
 **Both sides use the same small library for this,** `src/BankMessages`, which knows neither of them. It has the envelopes, the keys of the other side and ISO's schemas. What a message says about money, each side writes and reads for itself. The tests put envelopes together by hand, so that a mistake in the library can't hide on both sides.
 

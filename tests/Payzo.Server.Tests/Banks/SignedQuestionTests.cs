@@ -92,6 +92,8 @@ public sealed class SignedQuestionTests(PayzoServer server)
     [InlineData("iat", 60L)] // from the future
     [InlineData("iat", null)]
     [InlineData("jti", null)]
+    [InlineData("jti", "a-number-with-65-characters-is-one-longer-than-we-want-to-keep-it")]
+    [InlineData("jti", "a\0b")] // PostgreSQL can't store that
     [InlineData("message", null)]
     [InlineData("message", "<Document/>")]
     [InlineData("in_reply_to", "a-question")]
@@ -124,6 +126,7 @@ public sealed class SignedQuestionTests(PayzoServer server)
             Jws.Sign(Header(kid, type: "JWT"), payload, OurKey),
             Jws.Sign(Header(kid, type: "camt.052.001.08+jwt"), payload, OurKey),
             "nonsense",
+            "only.looks.right",
             ""])
         {
             Assert.Equal(HttpStatusCode.BadRequest, (await AskAsync(client, token, forged)).Status);

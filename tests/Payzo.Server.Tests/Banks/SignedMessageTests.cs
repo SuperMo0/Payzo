@@ -43,6 +43,18 @@ public sealed class SignedMessageTests
         await Assert.ThrowsAsync<BadMessageException>(() => OpenAsync(Jws.Sign(Header(kind: "camt.054.001.08"), Payload(), _key.ECDsa)));
     }
 
+    /// <summary>The name of the key is read before anything is checked, so whatever a bank sends has to be good enough for that.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("nonsense")]
+    [InlineData("only.looks.right")]
+    [InlineData("W10.e30.aaaa")] // a list in the place of the header
+    public async Task What_is_no_message_names_no_key_and_does_not_count(string answer)
+    {
+        Assert.Null(SignedMessages.KeyIdOf(answer));
+        await Assert.ThrowsAsync<BadMessageException>(() => OpenAsync(answer));
+    }
+
     [Theory]
     [InlineData(-9, true)] // our clock is a little behind
     [InlineData(-11, false)]

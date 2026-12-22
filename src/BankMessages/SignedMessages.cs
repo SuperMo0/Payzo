@@ -27,13 +27,27 @@ public sealed class SignedMessages(TimeProvider time)
     /// <summary>Two computers never have exactly the same time.</summary>
     public static readonly TimeSpan ClocksDiffer = TimeSpan.FromSeconds(10);
 
+    /// <summary>In characters. The receiver keeps the number for a while.</summary>
+    private const int LongestId = 64;
+
     private const string TextClaim = "message";
     private const string AnswerToClaim = "in_reply_to";
 
     private static readonly JsonWebTokenHandler Handler = new() { SetDefaultTimesOnTokenCreation = false, MapInboundClaims = false };
 
     /// <summary>Which key a message says it is signed with. Nothing about it is checked yet.</summary>
-    public static string? KeyIdOf(string jwt) => Handler.CanReadToken(jwt) ? Handler.ReadJsonWebToken(jwt).Kid : null;
+    /// <returns>Null if it names none, or isn't a JWT at all. Opening it then says so.</returns>
+    public static string? KeyIdOf(string jwt)
+    {
+        try
+        {
+            return Handler.CanReadToken(jwt) ? Handler.ReadJsonWebToken(jwt).Kid : null;
+        }
+        catch (ArgumentException) // CanReadToken looks only at the dots and letters
+        {
+            return null;
+        }
+    }
 
     public string Sign(Envelope envelope, string text, SecurityKey key)
     {
@@ -102,9 +116,9 @@ public sealed class SignedMessages(TimeProvider time)
         }
 
         var opened = (JsonWebToken)token.SecurityToken;
-        return opened.Id.Length > 0 && opened.TryGetPayloadValue<string>(TextClaim, out var text)
+        return opened.Id.Length is > 0 and <= LongestId && !opened.Id.Any(char.IsControl) && opened.TryGetPayloadValue<string>(TextClaim, out var text)
             ? (new(opened.Id, text, opened.ValidTo), opened.TryGetPayloadValue<string>(AnswerToClaim, out var question) ? question : null)
-            : throw new BadMessageException("It has no number, or nothing in it.");
+            : throw new BadMessageException("It has no number that counts, or nothing in it.");
     }
 
     private bool IsCurrent(DateTime issuedAt, DateTime? expires)
