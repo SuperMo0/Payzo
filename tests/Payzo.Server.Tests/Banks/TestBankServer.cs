@@ -122,6 +122,7 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
             ("TestBank:CoreDatabase", _database("test_bank_core", "test_bank_core")),
             ("TestBank:CoreDatabaseForGateway", _database("test_bank_gateway", "test_bank_core")),
             ("Logging:LogLevel:Default", "Warning"),
+            ("Logging:LogLevel:OpenIddict.Server.OpenIddictServerDispatcher", "Information"),
             .. _settings,
         ];
         foreach (var (name, value) in settings)

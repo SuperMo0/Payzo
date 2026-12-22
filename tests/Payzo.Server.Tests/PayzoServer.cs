@@ -283,6 +283,7 @@ public sealed class PayzoServer : IAsyncLifetime
             builder.UseSetting("ConnectionStrings:Payzo", _database);
             builder.UseSetting("ConnectionStrings:Redis", _redis);
             builder.UseSetting("Logging:LogLevel:Default", "Warning");
+            builder.UseSetting("Logging:LogLevel:OpenIddict.Client.OpenIddictClientDispatcher", "Information");
             foreach (var (name, value) in _settings)
             {
                 builder.UseSetting(name, value);
