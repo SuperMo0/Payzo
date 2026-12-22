@@ -108,8 +108,8 @@ internal sealed class CustomerDirectory(
         // somebody with a copy of its cookie. It has to sign in again. Whoever signs in has just shown that they hold the number.
         await SaveAsync(
             id, session,
-            !isRight ? place.AfterWrongPin(now) : session is not null && place.UsedUpAt is not null ? place : place with { WrongPins = 0, PausedUntil = null });
-        if (signingInHelpedToLock)
+            !isRight ? place.AfterWrongPin(now) : session is not null && place.UsedUpAt is not null && place.WrongPins > 99 ? place : place with { WrongPins = 0, PausedUntil = null });
+        if (signingInHelpedToLock && session is null)
         {
             // One wrong PIN while signing in, and four on a phone whose owner then types the right one: without this, somebody
             // who can do both could lock payments five times. It costs the owner nothing.
@@ -192,7 +192,7 @@ internal sealed class CustomerDirectory(
             one => one.SetProperty(it => it.WrongPins, it => it.PinsUsedUpAt == null ? 0 : it.WrongPins).SetProperty(it => it.PinPausedUntil, (DateTimeOffset?)null),
             cancellationToken);
         await database.Customers.Where(one => one.Id == id)
-            .ExecuteUpdateAsync(one => one.SetProperty(it => it.SignInPinPausedUntil, (DateTimeOffset?)null), cancellationToken);
+            .ExecuteUpdateAsync(one => one.SetProperty(it => it.SignInPinPausedUntil, (DateTimeOffset?)null).SetProperty(it => it.SignInPinsUsedUpAt, (DateTimeOffset?)null), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
     }
