@@ -17,7 +17,7 @@
 - **Time** comes from `TimeProvider`. **Settings** are typed options, checked when the server starts.
 - **Changing tables.** While a new version goes out, the old one still works on the same tables. So first expand: add the new column or table, and let the new version write both. Contract, which means removing the old one, waits for a later release, when neither the running version nor the one we would go back to uses it. A migration never renames, removes or tightens something in one go.
 - **Logs** are written with `[LoggerMessage]` methods (source-generated), whose parameters are named after what they hold.
-- **Personal data** stays out of logs, traces and URLs. As a second line of defence, the server's console and the collector mask Syrian mobile numbers, and values whose name says they are personal, such as `phone` or `pin`. Both lists are in `deploy/telemetry/personal-data`.
+- **Personal data** stays out of logs, traces and URLs. As a second line of defence, the server's console and the collector mask Syrian mobile numbers, and values whose name says they are personal, such as `phone` or `pin`. The patterns for that are in `deploy/telemetry/personal-data`. Our own ids stay whole, so somebody can be found in the log by their id.
 
 ## Customers and their data
 
