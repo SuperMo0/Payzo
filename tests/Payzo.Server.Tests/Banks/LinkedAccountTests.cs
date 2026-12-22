@@ -90,7 +90,7 @@ public sealed class LinkedAccountTests(PayzoServer server)
     }
 
     [Fact]
-    public async Task The_server_can_neither_move_nor_delete_a_link()
+    public async Task The_server_can_neither_move_a_link_nor_forget_who_somebody_is_at_a_bank()
     {
         var (_, id) = await NewCustomerWithAccountAsync();
         await using var connection = new Npgsql.NpgsqlConnection(server.AppDatabase);
@@ -99,7 +99,6 @@ public sealed class LinkedAccountTests(PayzoServer server)
         foreach (var change in (string[])[
             $"update banks.linked_accounts set customer_id = '{id}'",
             "update banks.linked_accounts set account_number = 'x'",
-            "delete from banks.linked_accounts",
             $"update banks.bank_customers set customer_id = '{id}'",
             "delete from banks.bank_customers"])
         {
@@ -107,6 +106,10 @@ public sealed class LinkedAccountTests(PayzoServer server)
             var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
             Assert.Equal(Npgsql.PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
         }
+
+        // It can delete one, and only of the customer that a request is for. Here is none.
+        await using var delete = new Npgsql.NpgsqlCommand("delete from banks.linked_accounts", connection);
+        Assert.Equal(0, await delete.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
     }
 
     private async Task<(Browser Browser, Guid Id)> NewCustomerWithAccountAsync()

@@ -4,6 +4,9 @@ using Payzo.Server.Tests.Accounts;
 
 namespace Payzo.Server.Tests.Banks;
 
+/// <summary>One of a person's accounts, as the app gets it.</summary>
+internal sealed record ShownAccount(string Id, string Bank, string Ending, bool Receives);
+
 /// <summary>What a person does to link an account, with the app on one side and the bank's pages on the other.</summary>
 internal static class Linking
 {
@@ -54,4 +57,42 @@ internal static class Linking
         Assert.Equal(HttpStatusCode.OK, accounts.Status);
         return [.. from account in accounts.Body.EnumerateArray() select $"{account.GetProperty("bank").GetString()} {account.GetProperty("ending").GetString()}"];
     }
+
+    /// <summary>The same with everything that the app gets about each, the oldest first.</summary>
+    public static async Task<ShownAccount[]> ShownAccountsAsync(this Browser browser)
+    {
+        var accounts = await browser.GetAsync("/linked-accounts");
+        Assert.Equal(HttpStatusCode.OK, accounts.Status);
+        return
+        [
+            .. from account in accounts.Body.EnumerateArray()
+               select new ShownAccount(
+                   account.GetProperty("id").GetString()!, account.GetProperty("bank").GetString()!, account.GetProperty("ending").GetString()!,
+                   account.GetProperty("receives").GetBoolean()),
+        ];
+    }
+
+    /// <summary>Opens and links a new account at each of these banks, and answers all that the person has then.</summary>
+    public static async Task<ShownAccount[]> LinkAtAsync(this Browser browser, TestBankServer bank, params string[] ids)
+    {
+        foreach (var id in ids)
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await browser.LinkAsync(bank, id)).Status);
+        }
+
+        return await browser.ShownAccountsAsync();
+    }
+
+    /// <summary>Approves with the PIN that money arrives in this account from now on.</summary>
+    public static Task<Answer> ReceiveAtAsync(this Browser browser, string account, string pin = Browser.Pin) =>
+        browser.SendAsync(HttpMethod.Put, "/receiving-account", new { account, pin });
+
+    /// <summary>Approves with the PIN that an account goes, and where money arrives instead.</summary>
+    public static Task<Answer> RemoveAsync(this Browser browser, string account, string? receiveAt = null, string pin = Browser.Pin) =>
+        browser.PostAsync("/account-removals", new { account, receiveAt, pin });
+
+    /// <summary>How many permissions for Payzo the bank has in its books, for the person with this number.</summary>
+    public static Task<string> LinksAtTheBankAsync(this PayzoServer server, string number) => server.AskAsync(
+        $"select count(*) from core.links join core.accounts on number = account_number join core.people on people.id = person_id where phone_number = '{number}'",
+        "test_bank_core");
 }
