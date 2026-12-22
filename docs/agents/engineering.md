@@ -20,7 +20,10 @@
 - **Containers and components.** A container fetches data and handles actions. A presentational component takes typed props and renders them.
 - **Server data** lives in TanStack Query, through the generated hooks in `src/shared/api/generated`. A small Zustand store holds real client state, such as theme or a hidden balance.
 - **Forms** use React Hook Form with a Zod schema.
-- **Zod at every boundary:** API answers (generated already), forms, search params, QR codes and stored settings.
+- **Zod at every boundary:** API answers (generated already), forms, search params, QR codes and stored settings. Import it from `zod/mini`: the whole of `zod` adds 63 kB to the first download.
+- **The first download** has a limit in `web/apps/payzo/first-screen.json`. `pnpm size` checks it and names what grew. Load what only some people need after they ask for it, as `features/install` does with its guide.
+- **Without internet.** `src/service-worker` keeps the app's own files on the phone. Never let it keep an answer of the API. `useConnection` says whether there is a connection: `navigator.onLine` can be wrong, and slow isn't offline.
+- **New releases** wait until the person wants them, or closes the app (`src/shared/releases`). When the server can say that a version is too old, call `checkForNewRelease()`: the offer appears once the new files have arrived, and `loadNewRelease()` starts using them. After a rebuild, your own browser shows the old app with the same offer.
 - **Every screen** has a loading, error and success state. `ErrorState` words the error and offers a retry; `useLastError` keeps it on screen while the retry runs. `welcome-screen.tsx` shows the pattern.
 - **Error boundaries** catch a screen that breaks: every route has one, and risky parts such as the camera get their own. They show `ErrorState`, and `recordError` sends the error to telemetry without its message, which can hold personal data.
 - **Words** come from `src/shared/i18n`, Arabic first, and those of the shared components from `web/packages/ui/src/words`. Every change is made in both languages.
@@ -30,6 +33,7 @@
 
 Every app gets its look from `web/packages/ui` (`@payzo/ui`), and `web/gallery` shows each component there in both languages and themes. "Brand and design" in issue #22 has the reasons.
 
+- **The logo** is drawn in `src/logo/drawing.ts`, and `pnpm brand` makes every icon and picture from it. `docs/brand` shows how to use it. On a screen, use `Wordmark`.
 - **Named values.** Colours, text sizes, corners, shadows and motion are in `src/tokens.css`. In classes, also after `@apply`, lint refuses any other, spaces outside our seven steps, lengths in `px` or `rem`, and the `style` attribute. It can't judge widths and heights in steps (`size-11`) or plain declarations in CSS files: take those from the tokens too.
 - **Classes to choose from** go in a list named `VARIANTS` (or `TONES`, for a meaning such as danger), because lint only reads lists with those names.
 - **A new colour** fails `tests/contrast.test.ts` until its pairs are listed there. An exception needs its reason beside it.
@@ -48,4 +52,5 @@ Every app gets its look from `web/packages/ui` (`@payzo/ui`), and `web/gallery` 
 
 - **Two places to test:** the running server called over HTTP (`tests/Payzo.Server.Tests`), and the real app in a phone-sized browser (`web/e2e`). Only pure calculations get unit tests. The shared components are tested in the gallery, in the same browser.
 - Tests do what a person or a bank could do, and check what they would see. Expected amounts are worked out by hand.
+- `web/e2e/release-server.ts` plays a lost connection, a slow one and a new release. Playwright can't hold back a file that the service worker has kept, so a test that does so sets `serviceWorkers: "block"`.
 - PostgreSQL, Redis and the rest are real and run in containers.

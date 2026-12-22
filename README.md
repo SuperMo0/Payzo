@@ -15,5 +15,6 @@ Then open the app at <http://localhost:8080>, and its traces at <http://localhos
 ## Read more
 
 - [What each finished ticket does, in plain words](docs/learn/)
+- [The logo and the colours, and how to use them](docs/brand/README.md)
 - [How we work in this repository](AGENTS.md)
 - [How to report a security problem](SECURITY.md)
