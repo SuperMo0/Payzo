@@ -10,6 +10,7 @@ import { useGetBalance } from "@/shared/api/generated/linked-accounts"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { refusalOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
+import "./account-words"
 
 /** What is in an account, as far as the bank says it and the person wants to see it. */
 export function Balance({ account }: { account: LinkedAccountResponse }) {

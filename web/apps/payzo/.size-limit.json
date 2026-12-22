@@ -20,7 +20,7 @@
       "dist/assets/{first-paint,index,packages,rolldown-runtime,session,record-error,logo}-*.js",
       "dist/assets/{_signed-in,update-offer}-*.js",
       "dist/assets/{route,lock-screen,proof-pad,pin-pad,format,useMutation,problem-of,error-words}-*.js",
-      "dist/assets/{landmark,me,news,scan-face,use-last-error}-*.js",
+      "dist/assets/{account-words,landmark,me,news,scan-face,use-last-error}-*.js",
       "dist/assets/{button,error-state,focus,loading,missing-file,notice}-*.js"
     ],
     "limit": "170 kB"

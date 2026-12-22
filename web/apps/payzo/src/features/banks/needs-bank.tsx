@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next"
 import { useGetLinkedAccounts } from "@/shared/api/generated/linked-accounts"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
+import "./account-words"
 
 /** Around a screen that is of no use without a bank account. Without one, it leads to linking it. */
 export function NeedsBank({ children }: { children: ReactNode }) {

@@ -15,6 +15,7 @@ import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
 import { Balance } from "./balance"
 import { takeNews } from "./news"
+import "./account-words"
 
 /** On Home: the bank accounts a person has linked, or the way to link the first one. */
 export function MyAccounts() {
