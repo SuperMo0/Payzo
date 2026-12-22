@@ -16,11 +16,11 @@ What this costs:
 
 ## How long
 
-A phone that didn't open Payzo for 30 days is signed out, and every phone after 90 days. Both are settings. NIST's advice for this level (SP 800-63B-4, AAL2) is an hour and a day. We depart from it because few people would type a code from a message every day, and because #31 locks the app itself after five minutes and asks for the PIN or a fingerprint before a payment. Until #31 is there, whoever holds an unlocked phone is in.
+A phone that didn't open Payzo for 30 days is signed out, and every phone after 90 days. Both are settings. NIST's advice for this level (SP 800-63B-4, AAL2) is to sign in again after an hour without use, and after a day in any case. We depart from it because few people would type a code from a message every day. Instead, #31 locks the app after five minutes, and every payment will need its own approval (#24). Until #31 is there, whoever holds an unlocked phone is in.
 
 ## Considered
 
 - **Keeping the tokens in the browser's storage.** Every script on the page could read them.
 - **Sessions in Redis.** It keeps only what may be lost, and a restart would sign everybody out.
-- **Only a cookie, without an access token.** Simpler, and just as safe with these cookies. But the ticket asks for short access, and the shops' and the bank's own programs will need a token that isn't in a browser.
+- **Only a cookie, without an access token.** Simpler, and about as safe with these cookies. But the spec (#24) asks for access that lasts five minutes and is kept in memory only.
 - **Making each tab wait for its turn.** It helps with tabs, not with lost answers.
