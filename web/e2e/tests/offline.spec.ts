@@ -19,6 +19,30 @@ const expectBackOnline = (page: Page) =>
     await expect(notice(page)).toBeHidden({ timeout: 1_000 })
   }).toPass()
 
+/** The app asks for the connection, and gets an answer. */
+const answeredLook = (page: Page, timeout = 5_000) =>
+  page.waitForResponse((response) => response.request().method() === "HEAD", {
+    timeout,
+  })
+
+/** Lets time pass, and says whether the app looked meanwhile and got an answer. */
+async function looksWithin(page: Page, time: string) {
+  const looked = answeredLook(page, 1_000).then(
+    () => true,
+    () => false,
+  )
+  await page.clock.runFor(time)
+  return looked
+}
+
+/** What the phone says about its connection. The connection itself stays as it is. */
+const phoneSays = (page: Page, word: "online" | "offline") =>
+  page.evaluate((word) => {
+    const value = word === "online"
+    Object.defineProperty(navigator, "onLine", { configurable: true, value })
+    dispatchEvent(new Event(word))
+  }, word)
+
 test("without internet, the app opens, says so, and carries on when it is back", async ({
   page,
   context,
@@ -212,6 +236,97 @@ test("a connection that comes and goes is noticed every time", async ({
   await expect(notice(page)).toBeHidden()
   await context.setOffline(true)
   await expect(notice(page)).toBeVisible()
+})
+
+test("an answer that still slips through doesn't hide that the connection is gone", async ({
+  page,
+  server,
+}) => {
+  await openAndKeep(page, `${server.url}/activity`)
+
+  const slippedThrough = answeredLook(page)
+  await phoneSays(page, "offline")
+  expect((await slippedThrough).ok()).toBe(true)
+  server.reachable = false
+
+  await expect(notice(page)).toBeVisible()
+})
+
+test("a phone that wrongly says offline isn't believed, and the app asks less and less often", async ({
+  page,
+  server,
+}) => {
+  await page.clock.install()
+  await openAndKeep(page, `${server.url}/activity`)
+  const first = answeredLook(page)
+  await phoneSays(page, "offline")
+  await first
+  for (const pause of ["00:01", "00:02", "00:04", "00:08", "00:16"])
+    await expect.poll(() => looksWithin(page, pause)).toBe(true)
+  // From now on it looks only every 30 seconds.
+  expect(await looksWithin(page, "00:20")).toBe(false)
+  await expect(notice(page)).toBeHidden()
+
+  // A connection that is really lost is noticed before the 30 seconds are over.
+  server.reachable = false
+  await page.getByRole("link", { name: "الرئيسية" }).tap()
+  await expect(notice(page)).toBeVisible()
+  server.reachable = true
+  await expectBackOnline(page)
+
+  // Once the phone agrees, there is nothing left to ask.
+  await phoneSays(page, "online")
+  await expect.poll(() => looksWithin(page, "01:00")).toBe(false)
+  await expect(notice(page)).toBeHidden()
+})
+
+test("requests that fail together ask once, and the app finds its way back online", async ({
+  page,
+  server,
+}) => {
+  await openAndKeep(page, `${server.url}/activity`)
+  let looks = 0
+  page.on("request", (request) => {
+    if (request.method() === "HEAD") looks++
+  })
+
+  // Home asks for something, and the app tells the server that somebody uses it. All of it breaks off.
+  server.held = (path) => path.startsWith("/api/")
+  await page.getByRole("link", { name: "الرئيسية" }).tap()
+  await expect.poll(() => server.holding).toBeGreaterThan(1)
+  server.breakOff()
+  server.holdNext("/")
+  await expect.poll(() => server.holding).toBe(1)
+  await expect(welcome(page)).toBeVisible()
+  const together = looks
+
+  const askedAgain = answeredLook(page)
+  server.breakOff()
+  await askedAgain
+  await expect(notice(page)).toBeHidden()
+  expect(together).toBe(1)
+})
+
+test("a question that fails late doesn't leave the app offline", async ({
+  page,
+  server,
+}) => {
+  await openAndKeep(page, `${server.url}/activity`)
+  server.reachable = false
+  await phoneSays(page, "offline")
+  await expect(notice(page)).toBeVisible()
+
+  // The phone finds another network while the app still waits for an answer from the old one.
+  server.holdNext("/")
+  server.reachable = true
+  await expect.poll(() => server.holding).toBe(1)
+  await phoneSays(page, "online")
+  await expect(notice(page)).toBeHidden()
+
+  const askedAgain = answeredLook(page)
+  server.breakOff()
+  await askedAgain
+  await expect(notice(page)).toBeHidden()
 })
 
 test("on a slow connection the app opens as it was kept, and isn't called offline", async ({

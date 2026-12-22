@@ -31,23 +31,35 @@ export async function askForConnection() {
   return onlineManager.isOnline()
 }
 
+/** The question that is still open. */
+let asking: Promise<boolean> | undefined
 const untilOnline = new QueryClient()
 untilOnline.mount() // then it notices when somebody looks at the app again
 onlineManager.subscribe((online) => {
-  // Otherwise the next lost connection would wait for the end of this one's last pause.
-  if (online) void untilOnline.cancelQueries()
+  // Whatever took the app offline, such as an old question that failed late, somebody goes on asking.
+  if (!online) checkConnection()
+  else if (navigator.onLine) void untilOnline.cancelQueries() // nothing left to ask
 })
 
 /**
- * Finds out whether the phone is offline. While it is, the app goes on asking by itself: less and less
- * often, and not while nobody looks at it.
+ * Finds out whether the phone is offline. While it is, or says so, the app goes on asking by itself:
+ * less and less often, and not while nobody looks at it.
  */
 export function checkConnection() {
+  // The app can be online and still ask, because the phone says otherwise. Then a new sign of trouble
+  // doesn't wait for the end of the last pause.
+  if (onlineManager.isOnline()) void untilOnline.cancelQueries()
   untilOnline
     .query({
       queryKey: ["connection"],
       queryFn: async () => {
-        if (!(await askForConnection())) throw new Error("No connection")
+        // Requests that fail together share one question.
+        asking ??= askForConnection().finally(() => {
+          asking = undefined
+        })
+        const online = await asking
+        // One answer doesn't prove the phone wrong: it can slip through while the connection breaks.
+        if (!online || !navigator.onLine) throw new Error("No connection")
         return true
       },
       networkMode: "always",
