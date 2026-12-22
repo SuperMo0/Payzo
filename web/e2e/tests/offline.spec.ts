@@ -1,4 +1,4 @@
-import { devices, expect, type Page, type Request } from "@playwright/test"
+import { devices, expect, type Page } from "@playwright/test"
 import { SCREENS } from "../accessibility.ts"
 import { openAndKeep, test } from "../release-server.ts"
 
@@ -19,23 +19,11 @@ const expectBackOnline = (page: Page) =>
     await expect(notice(page)).toBeHidden({ timeout: 1_000 })
   }).toPass()
 
-/** The question with which the app finds out whether there is a connection. */
-const isLook = (request: Request) => request.method() === "HEAD"
+/** The app asks for the connection, and gets an answer. */
 const answeredLook = (page: Page) =>
-  page.waitForResponse((response) => isLook(response.request()), {
+  page.waitForResponse((response) => response.request().method() === "HEAD", {
     timeout: 1_000,
   })
-
-/** After eight looks that settle nothing, the app looks only every 30 seconds. */
-async function eightLooks(page: Page, look: () => Promise<unknown>) {
-  for (let looks = 0; looks < 8; looks++) {
-    await expect(async () => {
-      const looked = look()
-      await page.clock.runFor("00:30")
-      await looked
-    }).toPass()
-  }
-}
 
 /** Lets time pass, and says whether the app looked meanwhile and got an answer. */
 async function looksWithin(page: Page, time: string) {
@@ -200,9 +188,17 @@ test("a connection that comes and goes is noticed every time", async ({
   await openAndKeep(page, `${server.url}/activity`)
   await context.setOffline(true)
   await expect(notice(page)).toBeVisible()
-  await eightLooks(page, () =>
-    page.waitForEvent("requestfailed", { predicate: isLook, timeout: 1_000 }),
-  )
+  // After eight looks in vain, the app looks only every 30 seconds.
+  for (let looks = 0; looks < 8; looks++) {
+    await expect(async () => {
+      const look = page.waitForEvent("requestfailed", {
+        predicate: (request) => request.method() === "HEAD",
+        timeout: 1_000,
+      })
+      await page.clock.runFor("00:30")
+      await look
+    }).toPass()
+  }
 
   // Each of these gets less time than that.
   await context.setOffline(false)
@@ -231,10 +227,14 @@ test("a phone that wrongly says offline isn't believed, and the app asks less an
 }) => {
   await page.clock.install()
   await openAndKeep(page, `${server.url}/activity`)
+  const first = answeredLook(page)
   await phoneSays(page, "offline")
-  await eightLooks(page, () => answeredLook(page))
-  await expect(notice(page)).toBeHidden()
+  await first
+  for (const pause of ["00:01", "00:02", "00:04", "00:08", "00:16"])
+    await expect.poll(() => looksWithin(page, pause)).toBe(true)
+  // From now on it looks only every 30 seconds.
   expect(await looksWithin(page, "00:20")).toBe(false)
+  await expect(notice(page)).toBeHidden()
 
   // A connection that is really lost is noticed before the 30 seconds are over.
   server.reachable = false
@@ -245,7 +245,7 @@ test("a phone that wrongly says offline isn't believed, and the app asks less an
 
   // Once the phone agrees, there is nothing left to ask.
   await phoneSays(page, "online")
-  await expect.poll(() => looksWithin(page, "00:30")).toBe(false)
+  await expect.poll(() => looksWithin(page, "01:00")).toBe(false)
   await expect(notice(page)).toBeHidden()
 })
 
