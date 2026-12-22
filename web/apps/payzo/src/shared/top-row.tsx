@@ -22,7 +22,7 @@ export function TopRow({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="mb-3 flex min-h-11.5 flex-wrap items-center gap-3 px-1">
+    <header className="mb-3 flex min-h-11.5 flex-wrap items-center gap-3 px-1">
       {back ? (
         <Link to={back} aria-label={t("back")} className={iconButtonStyle()}>
           <ArrowLeft aria-hidden className="size-5.5" />
@@ -30,6 +30,6 @@ export function TopRow({
       ) : null}
       {children}
       <div className="ms-auto">{end ?? <TestMoneyNote />}</div>
-    </div>
+    </header>
   )
 }

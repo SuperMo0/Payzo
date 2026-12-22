@@ -25,6 +25,7 @@ test("every screen says that the money is only for trying things out", async ({
 
 test("so do the screens for when something goes wrong", async ({ page }) => {
   const says = page.getByText("أموال تجريبية، وليست حقيقية")
+  await page.goto("/")
   await page.evaluate(() => {
     localStorage.clear() // so the app has to ask who is signed in
   })

@@ -21,7 +21,7 @@ export const Flat = ({
   <svg
     role={name ? "img" : undefined}
     aria-label={name}
-    aria-hidden={!name}
+    aria-hidden={name ? undefined : true}
     viewBox={`0 0 ${width} ${height}`}
     fillRule="evenodd"
     className={cn("w-auto fill-current", className)}

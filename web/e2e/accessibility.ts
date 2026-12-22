@@ -29,10 +29,19 @@ export const SCREENS = [
 /** Checks what is on screen now against WCAG 2.2, levels A and AA, as far as a program can. */
 export async function expectAccessible(page: Page) {
   // The tabs lie over the end of a long screen, and axe can't judge the words under them. So here the
-  // phone is as high as the screen.
+  // phone is as high as the screen. Some of it, such as the logo, grows with the phone, up to a limit.
   const { width, height } = page.viewportSize()!
-  const whole = await page.evaluate("document.documentElement.scrollHeight")
-  await page.setViewportSize({ width, height: Math.max(height, Number(whole)) })
+  const lengthOfScreen = () =>
+    page.evaluate(() => document.documentElement.scrollHeight)
+  let phone = height
+  for (
+    let screen = await lengthOfScreen();
+    screen > phone;
+    screen = await lengthOfScreen()
+  ) {
+    phone = screen
+    await page.setViewportSize({ width, height: phone })
+  }
   await expectNoViolations(page)
   await page.setViewportSize({ width, height })
 }
