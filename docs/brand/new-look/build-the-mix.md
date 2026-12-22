@@ -497,3 +497,21 @@ The money goes on from where it was: on the PIN, the six dots become one ball at
 - **Section 8, icons:** the signs of 12.4, and `Pencil`, `Lock`, `WifiOff`. `Undo2` turns around in Arabic, so it goes into the list in `styles.css`.
 - **Section 9:** all of this is drawn with styles and needs no picture. In the sketch it is about 10 kB of code and 2.7 kB of styles (gzip). Load it with the page of a payment, not with the first screen.
 - **Section 10:** take out what is drawn here. Still missing are limits for higher amounts (#47), asking for money back (#40), an approval that took longer than two minutes, search and filters (#42), sign-up, Scan and Me.
+
+### 12.12 What the server knows today, and what comes later
+
+A screen says only what the server knows. Until the ticket named here is done, build it like this:
+
+| In the drawing | Until then | Comes with |
+| --- | --- | --- |
+| `lama@payzo` below a name | Only the full name. There are no Payzo names yet | #38 |
+| "You can send 50,000 SYP today", and what is left of Payzo's limit | Leave it out. Only the bank's limit counts, and it speaks through `refused` | #37 |
+| "Our team is looking into it too", after 15 minutes of `checking` | **لا تدفع مرة أخرى.** يستغرق الأمر أطول من المعتاد. ستجد الجواب في الحركات. / **Don't pay again.** It's taking longer than usual. You'll find the answer in Activity. | #48 |
+| `stopped` | Don't build it yet. Nobody can set it | #48 |
+| The key for Face ID on the PIN page of a payment | Leave the place empty | #35 |
+| "Usually by 14:00" | Only if the bank has a time in its settings. The test banks have none | – |
+
+**Two sentences change for good:**
+
+- **`returned`:** Payzo knows that all of it came back, not why. So the bold sentence is **أعادها البنك الآخر.** / **The other bank sent it back.** The rest stays.
+- **The same amount again, when the first payment is `settled` and older than today:** the sheet says when instead of "a moment ago": **دفعت هذا المبلغ يوم الأحد 20 كانون الأول** / **You paid this on Sunday, 20 December**.
