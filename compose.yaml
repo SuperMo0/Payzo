@@ -109,5 +109,20 @@ services:
       timeout: 5s
       retries: 60
 
+  # Looks for security mistakes in the running app, by visiting it and never attacking it:
+  #
+  #   docker compose run --rm zap
+  #
+  # Accepted findings are in deploy/zap/rules.tsv, each with its reason. The report is deploy/zap/report.html.
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:2.17.1
+    profiles: [security]
+    command: zap-baseline.py -t http://web:8080 -j -m 1 -c rules.tsv -J report.json -r report.html
+    volumes:
+      - ./deploy/zap:/zap/wrk
+    depends_on:
+      web:
+        condition: service_healthy
+
 volumes:
   postgres-data:

@@ -1,0 +1,73 @@
+# Once a week, one pull request per group with the new versions that are at least a week old: a bad
+# release is usually found within days. A repair of a known vulnerability doesn't wait for any of this.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      server-packages:
+        update-types: [minor, patch]
+      # These often need work, so they don't hold up the small ones.
+      server-packages-major:
+        update-types: [major]
+
+  - package-ecosystem: npm # and pnpm
+    directory: /web
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      app-packages:
+        update-types: [minor, patch]
+      app-packages-major:
+        update-types: [major]
+
+  - package-ecosystem: docker
+    directories: [/src/Payzo.Server, /web]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      images-we-build-on:
+        patterns: ["*"]
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      images-we-run:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      actions:
+        patterns: ["*"]

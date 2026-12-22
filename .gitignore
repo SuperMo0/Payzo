@@ -17,3 +17,7 @@ test-results/
 .idea/
 .vscode/
 .DS_Store
+
+# What ZAP writes. Only its rules are kept.
+deploy/zap/*
+!deploy/zap/rules.tsv
