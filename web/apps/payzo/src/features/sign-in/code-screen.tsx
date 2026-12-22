@@ -30,7 +30,6 @@ export function CodeScreen() {
   const [wrong, setWrong] = useState<{ code?: string }>({})
   /** Has nothing to do with the code, so the same one can be sent again. */
   const [problem, setProblem] = useState<string>()
-  const titleId = useId()
   const textId = useId()
   const warningId = useId()
 
@@ -62,9 +61,7 @@ export function CodeScreen() {
   return (
     <>
       <BackLink to="/sign-in" />
-      <h1 id={titleId} className="text-xl">
-        {t("signIn.code.title")}
-      </h1>
+      <h1 className="text-xl">{t("signIn.code.title")}</h1>
       <p id={textId} className="mt-2 text-muted">
         {t("signIn.code.sentTo", {
           length: inDigits("6", look),
@@ -78,7 +75,6 @@ export function CodeScreen() {
       </p>
       <Form
         className="mt-6"
-        aria-labelledby={titleId}
         errors={wrong}
         onFormSubmit={() => void send(code)}
       >

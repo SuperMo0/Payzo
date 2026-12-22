@@ -81,7 +81,6 @@ export function PhoneScreen() {
     }
   }
 
-  const titleId = useId()
   const noticeId = useId()
   const textId = useId()
 
@@ -100,9 +99,7 @@ export function PhoneScreen() {
           {t(`signIn.notice.${notice}`)}
         </p>
       ) : null}
-      <h1 id={titleId} className="mt-8 text-xl">
-        {t("signIn.phone.title")}
-      </h1>
+      <h1 className="mt-8 text-xl">{t("signIn.phone.title")}</h1>
       <p id={textId} className="mt-2 text-muted">
         {t(
           signIn?.channels.includes("sms")
@@ -112,7 +109,6 @@ export function PhoneScreen() {
       </p>
       <Form
         className="mt-6"
-        aria-labelledby={titleId}
         errors={wrong}
         onFormSubmit={(typed) => void send(typed)}
       >

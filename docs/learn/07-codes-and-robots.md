@@ -1,4 +1,4 @@
-# 6. Real codes, and keeping robots away
+# 7. Real codes, and keeping robots away
 
 Ticket [#30](https://github.com/SuperMo0/Payzo/issues/30)
 
