@@ -297,6 +297,7 @@ public sealed class CodeTests(PayzoServer server)
                 {
                     RedisType.Hash => await store.HashValuesAsync(key),
                     RedisType.String => [await store.StringGetAsync(key)],
+                    RedisType.None => [], // it ended since it was listed: PINs are counted for only a minute
                     var other => throw new NotSupportedException($"{key} is a {other}, and nobody looks into it yet."),
                 };
                 kept.AddRange([key.ToString(), .. values.Select(value => value.ToString())]);
