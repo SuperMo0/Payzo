@@ -30,6 +30,7 @@ import { useLastError } from "@/shared/api/use-last-error"
 import { BackLink } from "@/shared/back-link"
 import { usePageTitle } from "@/shared/page-title"
 import { ProofPad } from "@/shared/proof/proof-pad"
+import { AccountDetail } from "./account-detail"
 import "./account-words"
 import "./manage-words"
 
@@ -275,7 +276,6 @@ function ChooseReceiving({
   onChoose: (account: Account) => void
 }) {
   const { t } = useTranslation()
-  const wordsOf = useWordsOf()
   const screen = useRef<HTMLDivElement>(null)
   useFocusOnContentAfter(screen)
   return (
@@ -296,7 +296,7 @@ function ChooseReceiving({
             }
             start={<Avatar icon={Landmark} />}
             title={account.bank}
-            detail={t("home.accounts.ending", wordsOf(account))}
+            detail={<AccountDetail account={account} isOnly={false} />}
             arrow
           />
         ))}

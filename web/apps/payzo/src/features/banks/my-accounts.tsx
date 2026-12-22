@@ -19,8 +19,11 @@ import "./account-words"
 
 /** On Home: the bank accounts a person has linked, or the way to link the first one. */
 export function MyAccounts() {
-  // Home has just asked, and shows nothing before the answer.
-  const accounts = useGetLinkedAccounts({ query: { refetchOnMount: false } })
+  // Home has just asked, and shows this only after the answer. So this never asks by itself, not even after an error:
+  // whoever looks at it taps the button, or comes back to Home.
+  const accounts = useGetLinkedAccounts({
+    query: { refetchOnMount: false, retryOnMount: false },
+  })
   const error = useLastError(accounts)
   if (error)
     return (

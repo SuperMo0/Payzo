@@ -173,6 +173,40 @@ test("after removing an account, the list from before is never seen again", asyn
   await expect(link(page, "اربط حسابي")).toBeVisible()
 })
 
+test("when only the accounts can't be fetched, Home says so, and asks again only after a tap", async ({
+  page,
+}) => {
+  await page.clock.install()
+  await page.goto("/")
+  await linkOnScreen(page)
+  let asked = 0
+  let answer = () => {}
+  let wait = Promise.resolve()
+  await page.route(ACCOUNTS, async (route) => {
+    asked++
+    await wait
+    await refuse(route, 500, "not-one-we-know")
+  })
+  await page.reload()
+
+  const problem = page.getByRole("alert")
+  await expect(problem).toContainText("حدث خطأ من جهتنا")
+  await page.clock.runFor(20_000)
+  await expect(problem).toBeVisible()
+  expect(asked).toBe(2) // the app has tried once more by itself
+
+  // The error stays in its place while somebody tries again.
+  wait = new Promise((resolve) => (answer = resolve))
+  await problem.getByRole("button").tap()
+  await expect(problem.getByRole("button")).toHaveAttribute("aria-busy", "true")
+  expect(asked).toBe(3)
+  await page.unroute(ACCOUNTS)
+  answer()
+  await page.clock.runFor(2_000)
+  await expect(rows(page)).toHaveText([/^بنك الياسمين/])
+  await expect(problem).toBeHidden()
+})
+
 test("a bank that lets people wait holds up no other balance", async ({
   page,
 }) => {
@@ -247,6 +281,15 @@ for (const look of LOOKS)
       )
       expect(places.length).toBeGreaterThan(3) // the others are below, such as the PIN
       expect(places).not.toContain(false)
+
+      // Also with large text, the digits tell two accounts at one bank apart.
+      const whole = await page.getByText("0739").evaluateAll((endings) => {
+        document.documentElement.style.fontSize = "200%"
+        const fits = endings.map((it) => it.scrollWidth <= it.clientWidth + 1)
+        document.documentElement.style.fontSize = ""
+        return fits
+      })
+      expect(whole).toEqual([true, true, true])
       await page.setViewportSize({ width: 360, height: 640 })
     })
     await test.step("an account in which money doesn't arrive", async () => {
