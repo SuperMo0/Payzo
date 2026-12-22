@@ -65,7 +65,7 @@
     },
     "safari": {
       "title": "Open Payzo in Safari first",
-      "text": "You’re browsing inside another app, and Payzo can’t be added from here. Copy the link, paste it in Safari, then add Payzo from there.",
+      "text": "It looks like you’re inside another app, and Payzo can’t be added from here. Copy the link, paste it in Safari, then add Payzo from there.",
       "copy": "Copy the link",
       "copied": "Link copied.",
       "copyFailed": "The link couldn’t be copied. Type this address in Safari."

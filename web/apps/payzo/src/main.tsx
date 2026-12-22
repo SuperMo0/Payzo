@@ -65,7 +65,7 @@ void startWords().then(() => {
   )
 })
 
-/** The first screen has been drawn, and has its data, its fonts and its pictures. */
+/** The first screen has been drawn, with its data and its fonts, or with an error. */
 async function firstScreenIsDone() {
   await new Promise<void>((drawn) => {
     const stop = router.subscribe("onRendered", () => {

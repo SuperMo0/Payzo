@@ -35,7 +35,8 @@ let lastCheck = 0
  * on a slow connection nothing may get in its way.
  */
 export async function startServiceWorker() {
-  if (!("serviceWorker" in navigator)) return // for example in the browser inside another app
+  // `pnpm dev` has none, and neither has, for example, the browser inside another app.
+  if (import.meta.env.DEV || !("serviceWorker" in navigator)) return
   const { serviceWorker } = navigator
   let wasInUse = serviceWorker.controller !== null
   serviceWorker.addEventListener("controllerchange", () => {

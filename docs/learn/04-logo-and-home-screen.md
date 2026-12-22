@@ -4,7 +4,7 @@ Ticket [#28](https://github.com/SuperMo0/Payzo/issues/28)
 
 ## What it does
 
-Payzo has a logo now: a rounded **p** with two arcs in it, like a signal that leaves your phone. You can put the app on your home screen, where it opens full screen like any other app. Android and computers ask you themselves after a tap. An iPhone can't ask, so a short guide shows which buttons to press.
+Payzo has a logo now: a rounded **p** with two arcs in it, like a signal that leaves your phone. You can put the app on your home screen, where it opens full screen like any other app. Chrome, on Android and on computers, asks you itself after a tap. An iPhone can't ask, so a short guide shows which buttons to press.
 
 Without internet the app still opens and says that you are offline. When the connection is back, it carries on by itself. And when a new version is out, the app offers it and waits for your answer.
 
