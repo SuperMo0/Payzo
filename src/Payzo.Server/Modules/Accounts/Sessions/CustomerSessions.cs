@@ -19,7 +19,7 @@ internal sealed record NewSessionToken(Guid SessionId, string Cookie, TimeSpan L
 /// <summary>
 /// Keeps people signed in with a longer-lived token in a cookie, which changes on every use. If one is used
 /// after a newer one was, two people have it, and one of them stole it: that session ends. An honest phone
-/// whose answer got lost, or with two tabs, isn't signed out by that. docs/adr/0003-sessions.md has the rule
+/// whose answer got lost, or with two tabs, isn't signed out by that. docs/adr/0003-signing-in.md has the rule
 /// and what it costs.
 /// </summary>
 internal sealed partial class CustomerSessions(

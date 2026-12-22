@@ -19,7 +19,7 @@ internal sealed class DeveloperInbox(IConnectionMultiplexer redis, TimeProvider 
     private const int MostMessages = 500;
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
-    public async Task SendAsync(PhoneNumber phone, string code, CancellationToken cancellationToken)
+    public async Task SendAsync(PhoneNumber phone, string code)
     {
         var message = JsonSerializer.Serialize(new InboxMessage(phone.International, code, time.GetUtcNow()));
         var inbox = redis.GetDatabase();

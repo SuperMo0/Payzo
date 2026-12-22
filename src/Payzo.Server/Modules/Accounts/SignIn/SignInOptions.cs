@@ -15,6 +15,7 @@ internal sealed class SignInOptions
 
     /// <summary>What sends the codes. There is no default: without a way to send codes, nobody could sign in.</summary>
     [Required]
+    [EnumDataType(typeof(CodeSender))]
     public CodeSender? CodeSender { get; init; }
 
     /// <summary>How many codes one phone number can get in an hour.</summary>

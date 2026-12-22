@@ -13,11 +13,16 @@ export const PIN = "481516"
 export const newNumber = () =>
   `9${randomInt(3, 5)}${String(randomInt(10_000_000)).padStart(7, "0")}`
 
-/** The last code that was sent to a number. For now, codes go to the developer's inbox. */
-export async function codeFor(request: APIRequestContext, number: string) {
+/** The last code that was sent to a number, or the first. For now, codes go to the developer's inbox. */
+export async function codeFor(
+  request: APIRequestContext,
+  number: string,
+  { first = false } = {},
+) {
   const answer = await request.get("/api/v1/developer/inbox")
   const inbox = (await answer.json()) as { phone: string; code: string }[]
-  return inbox.find(({ phone }) => phone === `+963${number}`)!.code
+  const sent = inbox.filter(({ phone }) => phone === `+963${number}`)
+  return sent.at(first ? -1 : 0)!.code
 }
 
 /** Any other code. */

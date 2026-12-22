@@ -169,12 +169,20 @@ test("a wrong code can be typed again, and a new one replaces it", async ({
   await expect(code(page)).toHaveValue("")
   await expect(code(page)).toBeFocused()
 
+  // While they type it again, nothing is wrong yet.
+  await code(page).pressSequentially("12")
+  await expect(code(page)).not.toHaveAttribute("aria-invalid")
+  await expect(page.getByText("اكتب أرقام الرمز كلها.")).toBeHidden()
+
   // The wait can be seen, second by second.
   const wait = page.getByText("يمكنك طلب رمز جديد بعد")
   await expect(wait).toContainText(/0:[0-2]\d/)
   await expect(wait).not.toHaveText(await wait.innerText())
   const another = page.getByRole("button", { name: "أرسل رمزاً جديداً" })
   await expect(another).toBeHidden()
+  // A screen reader only speaks about words that change in a place it already knows.
+  await expect(page.getByRole("status")).toBeAttached()
+  await expect(page.getByRole("status")).toBeEmpty()
   await another.tap({ timeout: 40_000 })
   await expect(page.getByRole("status")).toHaveText(
     "أرسلنا رمزاً جديداً. الرمز السابق لم يعد صالحاً.",
@@ -188,24 +196,56 @@ test("a wrong code can be typed again, and a new one replaces it", async ({
   await expect(title(page)).toHaveText(AGE)
 })
 
-test("after five wrong tries, the app asks for a new code", async ({
+test("the fifth wrong code says at once that it takes a new one", async ({
   page,
 }) => {
   const phone = newNumber()
   await askForCode(page, phone)
   const right = await codeFor(page.request, phone)
   for (let tries = 0; tries < 5; tries++) {
+    await expect(page.getByText("اطلب رمزاً جديداً.")).toBeHidden()
     const answer = page.waitForResponse("**/sign-in/code/check")
     await code(page).fill(wrongCode(right))
     await answer
     await expect(code(page)).toHaveValue("")
   }
 
-  await code(page).fill(right)
-
   await expect(
     page.getByText("لم يعد هذا الرمز صالحاً. اطلب رمزاً جديداً."),
   ).toBeVisible()
+})
+
+test("when a number got too many codes, the app says so and never that one was sent", async ({
+  page,
+  browser,
+}) => {
+  test.slow() // a new code can be asked for after half a minute
+  const phone = newNumber()
+  await askForCode(page, phone)
+  const another = page.getByRole("button", { name: "أرسل رمزاً جديداً" })
+  await another.waitFor({ timeout: 40_000 })
+  // Other browsers ask for codes for the same number, until there are no more this hour.
+  await expect(async () => {
+    const other = await browser.newPage()
+    const answer = await other.request.post("/api/v1/sign-in/code", {
+      data: { phone },
+    })
+    await other.close()
+    expect(answer.status()).toBe(429)
+  }).toPass({ intervals: [0] })
+
+  await another.tap()
+  for (let tap = 0; tap < 2; tap++) {
+    await expect(page.getByRole("alert")).toHaveText(
+      /^أرسلنا رموزاً كثيرة إلى هذا الرقم\. حاول مرة أخرى بعد .+\.$/,
+    )
+    await expect(page.getByRole("status")).toBeEmpty()
+    await another.tap()
+  }
+
+  // The code they have still works.
+  await code(page).fill(await codeFor(page.request, phone, { first: true }))
+  await expect(title(page)).toHaveText(AGE)
 })
 
 test("part of a code isn't sent", async ({ page }) => {
@@ -287,7 +327,7 @@ test("a PIN that was typed differently, or is easy to guess, is chosen again", a
   await expect(title(page)).toHaveText(HOME)
 })
 
-test("after five wrong PINs, the app says how long to wait", async ({
+test("after five wrong PINs, the app says how long to wait, and that it takes a new code", async ({
   page,
   browser,
 }) => {
@@ -304,7 +344,7 @@ test("after five wrong PINs, the app says how long to wait", async ({
   }
 
   await expect(alert).toHaveText(
-    /^كتبت رقماً سرياً خاطئاً مرات كثيرة\. حاول مرة أخرى بعد \D?15\D? دقيقة\.$/,
+    /^كتبت رقماً سرياً خاطئاً مرات كثيرة\. ابدأ من جديد بعد \D?15\D? دقيقة، برمز جديد\.$/,
   )
 })
 
@@ -396,6 +436,16 @@ test("a second tab follows the first", async ({ page, context }) => {
   await choosePin(page, PIN)
   await expect(title(page)).toHaveText(HOME)
   await expect(title(second)).toHaveText(HOME)
+})
+
+test("the first screen says what Payzo is and who it is for", async ({
+  page,
+}) => {
+  await page.goto("/")
+
+  await expect(page.getByRole("main")).toContainText(
+    /بايزو تطبيق لإرسال المال واستلامه بالليرة من حسابك في البنك، لمن بلغوا \D?18\D? سنة\./,
+  )
 })
 
 test("on the first screen, the language can be changed", async ({ page }) => {

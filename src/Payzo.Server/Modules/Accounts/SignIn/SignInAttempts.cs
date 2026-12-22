@@ -1,5 +1,4 @@
 using System.Buffers.Text;
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
@@ -32,7 +31,7 @@ internal enum CodeCheck
 /// their own, and can neither use up the owner's nor replace them.
 /// </summary>
 internal sealed class SignInAttempts(
-    IConnectionMultiplexer redis, PersonalDataEncryption encryption, IOptions<Keys> keys, TimeProvider time)
+    IConnectionMultiplexer redis, PersonalDataEncryption encryption, IOptions<Keys> keys, TimeProvider time, SignInLog log)
 {
     public const string Cookie = "__Host-payzo-sign-in";
     private static readonly TimeSpan ResendAfter = TimeSpan.FromSeconds(30);
@@ -61,8 +60,9 @@ internal sealed class SignInAttempts(
         """
         local code, expires = unpack(redis.call('HMGET', KEYS[1], 'code', 'code_expires'))
         if not code or tonumber(expires) <= tonumber(ARGV[1]) then return false end
-        if redis.call('HINCRBY', KEYS[1], 'tries_left', -1) < 0 then return false end
-        return code
+        local tries_left = redis.call('HINCRBY', KEYS[1], 'tries_left', -1)
+        if tries_left < 0 then return false end
+        return { code, tries_left }
         """;
 
     private const string UseCode =
@@ -77,8 +77,6 @@ internal sealed class SignInAttempts(
     private readonly byte[] _codeKey = Convert.FromBase64String(keys.Value.Codes);
 
     private IDatabase Store => redis.GetDatabase();
-
-    public static string NewCode() => RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture);
 
     /// <summary>The sign-in this browser is in the middle of, if any.</summary>
     public async Task<SignInAttempt?> FindAsync(HttpRequest request)
@@ -132,21 +130,41 @@ internal sealed class SignInAttempts(
             [now.ToUnixTimeMilliseconds(), (now + ResendAfter).ToUnixTimeMilliseconds()]);
     }
 
+    /// <summary>No code was sent after all, so the person can ask again at once.</summary>
+    public async Task GiveResendBackAsync(SignInAttempt attempt)
+    {
+        var transaction = Store.CreateTransaction();
+        transaction.AddCondition(Condition.KeyExists(KeyOf(attempt.Id)));
+        _ = transaction.HashSetAsync(KeyOf(attempt.Id), "resend_at", attempt.ResendAt.ToUnixTimeMilliseconds());
+        await transaction.ExecuteAsync();
+    }
+
     /// <summary>Puts a new code in the place of the last one.</summary>
     public Task<SignInAttempt> ReplaceCodeAsync(SignInAttempt attempt, string code) => SaveCodeAsync(attempt, code);
 
-    /// <summary>Each call uses up one try, before anything is compared. A right code works for one caller, once.</summary>
+    /// <summary>
+    /// Each call uses up one try, before anything is compared. A right code works for one caller, once. The last
+    /// wrong try says at once that the code is of no use any more.
+    /// </summary>
     public async Task<CodeCheck> CheckCodeAsync(SignInAttempt attempt, string code)
     {
-        var expected = (byte[]?)await Store.ScriptEvaluateAsync(
+        var taken = await Store.ScriptEvaluateAsync(
             TakeTry, [KeyOf(attempt.Id)], [time.GetUtcNow().ToUnixTimeMilliseconds()]);
-        if (expected is null)
+        if (taken.IsNull)
         {
             return CodeCheck.Unusable;
         }
 
+        var expected = (byte[])taken[0]!;
         if (!CryptographicOperations.FixedTimeEquals(expected, HashOf(attempt.Id, code)))
         {
+            if ((int)taken[1] == 0)
+            {
+                log.CodeUsedUp();
+                return CodeCheck.Unusable;
+            }
+
+            log.WrongCode();
             return CodeCheck.Wrong;
         }
 

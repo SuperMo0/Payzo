@@ -1,5 +1,7 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Payzo.Server.Database;
@@ -133,21 +135,28 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
     public async Task Every_table_with_rows_of_customers_is_protected()
     {
         await using var connection = await OpenAsync(server.OwnerOfEverything);
+        await using var transaction = await connection.BeginTransactionAsync(Cancelled);
+        await RunAsync(connection, ProtectedLikeAllOthers(Example));
 
         Assert.Equal(HoldNothingOfCustomers.Order(), (await UnprotectedAsync(connection)).Order());
 
-        // This check does notice a table that a migration forgot, one that its owner could read, and a view.
-        await using var transaction = await connection.BeginTransactionAsync(Cancelled);
+        // This check does notice a table that a migration forgot, one that its owner could read, one that takes rows
+        // for anybody, one that shows everything as long as nobody is signed in, and a view.
         await RunAsync(connection,
-            """
+            $"""
             create table accounts.forgotten (customer_id uuid);
-            create table accounts.half_done (customer_id uuid);
-            alter table accounts.half_done enable row level security;
-            create policy own_rows on accounts.half_done using (customer_id = current_setting('payzo.customer_id')::uuid);
+            {ProtectedLikeAllOthers("accounts.half_done")}
+            alter table accounts.half_done no force row level security;
+            {ProtectedLikeAllOthers("accounts.takes_anything")}
+            alter policy own_rows on accounts.takes_anything with check (true);
+            {ProtectedLikeAllOthers("accounts.usually_open")}
+            alter policy own_rows on accounts.usually_open using (
+              customer_id = (select nullif(current_setting('payzo.customer_id', true), '')::uuid)
+              or nullif(current_setting('payzo.customer_id', true), '') is null);
             create view accounts.way_around as select * from accounts.customers;
             """);
         Assert.Equal(
-            ["accounts.forgotten", "accounts.half_done", "accounts.way_around"],
+            ["accounts.forgotten", "accounts.half_done", "accounts.takes_anything", "accounts.usually_open", "accounts.way_around"],
             (await UnprotectedAsync(connection)).Except(HoldNothingOfCustomers));
     }
 
@@ -191,21 +200,38 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
             """));
     }
 
+    /// <summary>A table that a migration protects as it should. Its policy is what those of all others have to be.</summary>
+    private const string Example = "accounts.example";
+
+    /// <summary>Makes a table the way a migration does.</summary>
+    private static string ProtectedLikeAllOthers(string table)
+    {
+        var migration = new MigrationBuilder(activeProvider: null);
+        migration.ShowRowsOnlyToTheirCustomer(table);
+        return $"create table {table} (customer_id uuid); {Assert.IsType<SqlOperation>(Assert.Single(migration.Operations)).Sql}";
+    }
+
     /// <summary>
-    /// What shows rows without asking whose they are: a table whose own policy is missing or doesn't hold for its
-    /// owner, a view that looks with the rights of its owner, and a materialized view, which can't have a policy.
+    /// What shows rows without asking whose they are: a table whose own policy is missing, isn't exactly the one of
+    /// <see cref="Example"/> or doesn't hold for its owner, a view that looks with the rights of its owner, and a
+    /// materialized view, which can't have a policy. A customer's own row is the only one that is found by its id.
     /// </summary>
     private static async Task<string[]> UnprotectedAsync(NpgsqlConnection connection) =>
         (await AskAsync(connection,
-            """
+            $"""
             select string_agg(n.nspname || '.' || c.relname, ';' order by n.nspname, c.relname)
             from pg_class c join pg_namespace n on n.oid = c.relnamespace
             where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg_toast%'
               and case
                 when c.relkind in ('r', 'p') then not (c.relrowsecurity and c.relforcerowsecurity and exists (
-                  select from pg_policy p
-                  where p.polrelid = c.oid and p.polname = 'own_rows'
-                    and pg_get_expr(p.polqual, p.polrelid) like '%payzo.customer_id%'))
+                  select from pg_policy p, pg_policy example
+                  where p.polrelid = c.oid and p.polname = 'own_rows' and example.polrelid = '{Example}'::regclass
+                    and (p.polcmd, p.polpermissive, p.polroles) = (example.polcmd, example.polpermissive, example.polroles)
+                    and p.polwithcheck is null
+                    and case when c.oid = 'accounts.customers'::regclass
+                      then replace(pg_get_expr(p.polqual, p.polrelid), '(id = ', '(customer_id = ')
+                      else pg_get_expr(p.polqual, p.polrelid)
+                    end = pg_get_expr(example.polqual, example.polrelid)))
                 when c.relkind = 'v' then not coalesce('security_invoker=true' = any (c.reloptions), false)
                 else c.relkind = 'm'
               end

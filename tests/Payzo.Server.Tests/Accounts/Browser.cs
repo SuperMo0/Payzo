@@ -15,7 +15,7 @@ public sealed record Answer(HttpStatusCode Status, JsonElement Body, HttpHeaders
     public string? RetryAfter => Headers.TryGetValues("Retry-After", out var values) ? values.Single() : null;
 
     /// <summary>What went wrong, without the part that is the same for every problem of Payzo.</summary>
-    public string? Problem => (int)Status >= 400 ? Body.GetProperty("type").GetString()!.Replace("urn:payzo:problem:", "", StringComparison.Ordinal) : null;
+    public string? Problem => (int)Status >= 400 ? Body.GetProperty("type").GetString()!.Replace("/problems/", "", StringComparison.Ordinal) : null;
 }
 
 /// <summary>

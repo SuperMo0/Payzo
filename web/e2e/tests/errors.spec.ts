@@ -30,6 +30,18 @@ test("when the server fails, the app doesn't blame the person's internet", async
   ).toBeVisible()
 })
 
+test("a huge request is refused before it reaches a server, in the format of every error", async ({
+  page,
+}) => {
+  const answer = await page.request.post("/api/v1/sign-in/code", {
+    data: { phone: "0".repeat(1_000_000) },
+  })
+
+  expect(answer.status()).toBe(413)
+  expect(answer.headers()["content-type"]).toBe("application/problem+json")
+  expect(await answer.json()).toMatchObject({ status: 413 })
+})
+
 test("when the connection stalls halfway through an answer, the app says it can't reach Payzo", async ({
   page,
 }) => {

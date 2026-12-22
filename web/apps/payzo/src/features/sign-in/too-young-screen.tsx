@@ -6,10 +6,11 @@ import { Link } from "@tanstack/react-router"
 import { CalendarHeart } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { usePageTitle } from "@/shared/page-title"
+import { ADULT } from "./steps"
 
 export function TooYoungScreen() {
   const { t } = useTranslation()
-  const age = inDigits("18", useLook())
+  const age = inDigits(ADULT, useLook())
   usePageTitle(t("signIn.tooYoung.title", { age }))
   return (
     <EmptyState

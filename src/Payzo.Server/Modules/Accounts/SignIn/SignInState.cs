@@ -23,7 +23,10 @@ internal enum SignInStep
 /// <param name="Step">What the person has to do next.</param>
 /// <param name="Phone">The number they typed, in its international form.</param>
 /// <param name="ResendInSeconds">How long until they can ask for another code.</param>
-internal sealed record SignInResponse(SignInStep Step, string? Phone, int ResendInSeconds);
+/// <param name="CodeWasSent">
+/// Whether this request sent a code. It didn't if the last one is only a moment old, or if it asked for something else.
+/// </param>
+internal sealed record SignInResponse(SignInStep Step, string? Phone, int ResendInSeconds, bool CodeWasSent);
 
 /// <summary>
 /// Says where a sign-in stands. Only a person who proved that the number is theirs learns whether it has an
@@ -31,21 +34,22 @@ internal sealed record SignInResponse(SignInStep Step, string? Phone, int Resend
 /// </summary>
 internal sealed class SignInState(CustomerDirectory customers, TimeProvider time)
 {
-    public async Task<SignInResponse> OfAsync(SignInAttempt? attempt, CancellationToken cancellationToken)
+    public async Task<SignInResponse> OfAsync(
+        SignInAttempt? attempt, CancellationToken cancellationToken, bool codeWasSent = false)
     {
         if (attempt is null)
         {
-            return new(SignInStep.Phone, Phone: null, ResendInSeconds: 0);
+            return new(SignInStep.Phone, Phone: null, ResendInSeconds: 0, CodeWasSent: false);
         }
 
         if (!attempt.IsProven)
         {
             var wait = Math.Ceiling((attempt.ResendAt - time.GetUtcNow()).TotalSeconds);
-            return new(SignInStep.Code, attempt.Phone.International, Math.Max(0, (int)wait));
+            return new(SignInStep.Code, attempt.Phone.International, Math.Max(0, (int)wait), codeWasSent);
         }
 
         var hasAccount = await customers.FindIdAsync(attempt.Phone, cancellationToken) is not null;
-        return new(hasAccount ? SignInStep.VerifyPin : SignInStep.ChoosePin, attempt.Phone.International, ResendInSeconds: 0);
+        return new(hasAccount ? SignInStep.VerifyPin : SignInStep.ChoosePin, attempt.Phone.International, ResendInSeconds: 0, CodeWasSent: false);
     }
 }
 

@@ -5,7 +5,7 @@ import { send, ServerError } from "./send"
 /*
  * Who is signed in on this phone. The access token is kept in this file's memory and nowhere else, so
  * nothing that can read the phone's storage finds it. It lasts five minutes. The cookie that asks for
- * the next one is out of reach for every script, this one too. docs/adr/0003-sessions.md has the
+ * the next one is out of reach for every script, this one too. docs/adr/0003-signing-in.md has the
  * reasons.
  */
 

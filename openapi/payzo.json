@@ -566,7 +566,8 @@
           "phone": {
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "CheckCodeRequest": {
         "required": [
@@ -578,7 +579,8 @@
             "pattern": "^[0-9]{6}$",
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "MeResponse": {
         "required": [
@@ -671,13 +673,15 @@
             "pattern": "^[0-9]{6}$",
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "SignInResponse": {
         "required": [
           "step",
           "phone",
-          "resendInSeconds"
+          "resendInSeconds",
+          "codeWasSent"
         ],
         "type": "object",
         "properties": {
@@ -693,6 +697,9 @@
           "resendInSeconds": {
             "type": "integer",
             "format": "int32"
+          },
+          "codeWasSent": {
+            "type": "boolean"
           }
         }
       },
@@ -718,7 +725,8 @@
             "pattern": "^[0-9]{6}$",
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "WelcomeResponse": {
         "required": [

@@ -13,6 +13,7 @@ namespace Payzo.Server.Tests.Accounts;
 public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
 {
     private string _withAccount = null!;
+    private PayzoServer.RunningServer _stoppedClock = null!;
     private readonly string _withoutAccount = Browser.NewNumber();
 
     public async ValueTask InitializeAsync()
@@ -20,9 +21,11 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
         // Signed up long ago, so the code for that doesn't count towards the limit any more.
         await using var copy = server.Start(new FakeTimeProvider(DateTimeOffset.UtcNow - TimeSpan.FromHours(2)));
         _withAccount = await new Browser(copy.Http).SignUpWithNewNumberAsync();
+        // No second goes by between two answers, so every wait has to be the same too.
+        _stoppedClock = server.Start(new FakeTimeProvider(DateTimeOffset.UtcNow));
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync() => _stoppedClock.DisposeAsync();
 
     [Fact]
     public async Task Every_answer_and_every_message_is_the_same()
@@ -99,7 +102,7 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
     /// <summary>Everything somebody can try who types a number that isn't theirs.</summary>
     private async Task<(string[] Seen, int Queries)> WhatAStrangerSeesAsync(string number)
     {
-        var stranger = new Browser(server.Http);
+        var stranger = new Browser(_stoppedClock.Http);
         var seen = new List<string>();
         var before = (await stranger.CodesOfAsync(number)).Length;
         var queries = await QueriesOfAsync(async () =>
@@ -121,7 +124,7 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
             await See(() => stranger.PostAsync("/session"));
             for (var i = 0; i < 5; i++)
             {
-                await See(() => new Browser(server.Http).AskForCodeAsync(number));
+                await See(() => new Browser(_stoppedClock.Http).AskForCodeAsync(number));
             }
         });
         return ([.. seen], queries);
@@ -132,13 +135,12 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
             var headers = answer.Headers.Where(header => header.Key != "Date").Select(header => $"{header.Key}: {string.Join(", ", header.Value)}");
             var text = $"{(int)answer.Status} {string.Join(" | ", headers)} {answer.Text}";
 
-            // What differs between any two requests: the number itself, random secrets of a fixed length, trace ids,
-            // and the seconds that went by.
+            // What differs between any two requests: the number itself, random secrets of a fixed length, and trace ids.
             seen.Add(Changing.Replace(text.Replace(number, "NUMBER", StringComparison.Ordinal), match => new string('.', match.Length)));
         }
     }
 
-    [GeneratedRegex("(?<=payzo-sign-in=)[^;]+|(?<=traceId\":\")[^\"]+|(?<=InSeconds\":)[0-9]+|(?<=Retry-After: )[0-9]+")]
+    [GeneratedRegex("(?<=payzo-sign-in=)[^;]+|(?<=traceId\":\")[^\"]+")]
     private static partial Regex Changing { get; }
 
     /// <summary>How many questions the database got from the requests that this makes.</summary>

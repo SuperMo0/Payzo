@@ -46,11 +46,13 @@ public sealed class CodeTests(PayzoServer server)
         await _browser.AskForCodeAsync(_number);
         var code = (await _browser.CodesOfAsync(_number))[0];
 
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 4; i++)
         {
             Assert.Equal("wrong-code", (await _browser.CheckCodeAsync(Wrong(code, i))).Problem);
         }
 
+        // Typing it again would be no use any more, so the fifth says at once that it takes a new code.
+        Assert.Equal("unusable-code", (await _browser.CheckCodeAsync(Wrong(code, 4))).Problem);
         Assert.Equal("unusable-code", (await _browser.CheckCodeAsync(code)).Problem);
     }
 
@@ -76,8 +78,9 @@ public sealed class CodeTests(PayzoServer server)
 
         var guesses = await Task.WhenAll(Enumerable.Range(0, 40).Select(i => _browser.Copy().CheckCodeAsync(Wrong(code, i))));
 
-        Assert.Equal(5, guesses.Count(guess => guess.Problem == "wrong-code"));
-        Assert.Equal(35, guesses.Count(guess => guess.Problem == "unusable-code"));
+        // The fifth try used the code up, and all others came too late.
+        Assert.Equal(4, guesses.Count(guess => guess.Problem == "wrong-code"));
+        Assert.Equal(36, guesses.Count(guess => guess.Problem == "unusable-code"));
     }
 
     [Fact]
@@ -135,6 +138,22 @@ public sealed class CodeTests(PayzoServer server)
     }
 
     [Fact]
+    public async Task A_new_code_lasts_five_minutes_too()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var copy = server.Start(clock);
+        var browser = new Browser(copy.Http);
+        await browser.AskForCodeAsync(_number);
+        clock.Advance(TimeSpan.FromSeconds(30));
+        await browser.PostAsync("/sign-in/new-code");
+        var code = (await browser.CodesOfAsync(_number))[0];
+
+        clock.Advance(TimeSpan.FromMinutes(5));
+
+        Assert.Equal("unusable-code", (await browser.CheckCodeAsync(code)).Problem);
+    }
+
+    [Fact]
     public async Task Another_code_can_be_sent_after_half_a_minute()
     {
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
@@ -142,22 +161,77 @@ public sealed class CodeTests(PayzoServer server)
         var browser = new Browser(copy.Http);
         Assert.Equal(30, (await browser.AskForCodeAsync(_number)).Body.GetProperty("resendInSeconds").GetInt32());
 
-        // Too early, in both ways to ask: the answer says how long to wait, and nothing is sent.
+        // Too early, in both ways to ask: the answer says so and how long to wait, and nothing is sent.
         clock.Advance(TimeSpan.FromSeconds(29));
-        Assert.Equal(1, (await browser.PostAsync("/sign-in/new-code")).Body.GetProperty("resendInSeconds").GetInt32());
-        Assert.Equal(1, (await browser.AskForCodeAsync(_number)).Body.GetProperty("resendInSeconds").GetInt32());
+        foreach (var early in (Answer[])[await browser.PostAsync("/sign-in/new-code"), await browser.AskForCodeAsync(_number)])
+        {
+            Assert.Equal(1, early.Body.GetProperty("resendInSeconds").GetInt32());
+            Assert.False(SaysItWasSent(early));
+        }
+
         Assert.Single(await browser.CodesOfAsync(_number));
 
         // Then once, also for somebody who taps many times.
         clock.Advance(TimeSpan.FromSeconds(1));
-        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => browser.Copy().PostAsync("/sign-in/new-code")));
+        var taps = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => browser.Copy().PostAsync("/sign-in/new-code")));
+        Assert.Single(taps, SaysItWasSent);
         Assert.Equal(2, (await browser.CodesOfAsync(_number)).Length);
+    }
+
+    [Fact]
+    public async Task After_the_last_code_of_the_hour_no_answer_says_that_one_was_sent()
+    {
+        var clock = new FakeTimeProvider(StartOfAnHour);
+        await using var copy = server.Start(clock, ("SignIn:CodesPerHour", "1"));
+        var browser = new Browser(copy.Http);
+        Assert.True(SaysItWasSent(await browser.AskForCodeAsync(_number)));
+        clock.Advance(TimeSpan.FromSeconds(30));
+
+        for (var tap = 0; tap < 3; tap++)
+        {
+            var refused = await browser.PostAsync("/sign-in/new-code");
+            Assert.Equal((HttpStatusCode.TooManyRequests, "too-many-codes", "3570"), (refused.Status, refused.Problem, refused.RetryAfter));
+        }
+
+        // The one they have still works.
+        Assert.Equal("choosePin", (await browser.CheckCodeAsync(Assert.Single(await browser.CodesOfAsync(_number)))).Step);
+    }
+
+    [Fact]
+    public async Task A_code_that_could_not_be_sent_does_not_count_and_can_be_asked_for_again_at_once()
+    {
+        var clock = new FakeTimeProvider(StartOfAnHour);
+        await using var copy = server.Start(
+            clock, ("SignIn:CodesPerHour", "2"), server.RedisOfItsOwn);
+        var redis = copy.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase();
+        var browser = new Browser(copy.Http);
+
+        await BreakInboxAsync();
+        Assert.Equal(HttpStatusCode.InternalServerError, (await browser.AskForCodeAsync(_number)).Status);
+        Assert.Equal(HttpStatusCode.InternalServerError, (await browser.AskForCodeAsync(_number)).Status);
+        await RepairInboxAsync();
+        Assert.True(SaysItWasSent(await browser.AskForCodeAsync(_number)));
+        var first = Assert.Single(await browser.CodesOfAsync(_number));
+
+        clock.Advance(TimeSpan.FromSeconds(30));
+        await BreakInboxAsync();
+        Assert.Equal(HttpStatusCode.InternalServerError, (await browser.PostAsync("/sign-in/new-code")).Status);
+        Assert.Equal("wrong-code", (await browser.CheckCodeAsync(Wrong(first, 0))).Problem); // so the first one is still there
+        await RepairInboxAsync();
+        Assert.True(SaysItWasSent(await browser.PostAsync("/sign-in/new-code")));
+
+        clock.Advance(TimeSpan.FromSeconds(30));
+        Assert.Equal("too-many-codes", (await browser.PostAsync("/sign-in/new-code")).Problem);
+
+        // The inbox is a list, and nothing can be added to a text.
+        Task BreakInboxAsync() => redis.StringSetAsync("developer-inbox", "broken");
+        Task RepairInboxAsync() => redis.KeyDeleteAsync("developer-inbox");
     }
 
     [Fact]
     public async Task A_number_gets_five_codes_an_hour()
     {
-        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(StartOfAnHour);
         await using var copy = server.Start(clock);
         var strangers = Enumerable.Range(0, 20).Select(_ => new Browser(copy.Http));
 
@@ -230,6 +304,12 @@ public sealed class CodeTests(PayzoServer server)
         Assert.DoesNotContain(kept, value => value.Contains(_number[4..], StringComparison.Ordinal));
         Assert.DoesNotContain(kept, value => value == code);
     }
+
+    private static bool SaysItWasSent(Answer answer) =>
+        answer.Status == HttpStatusCode.OK && answer.Body.GetProperty("codeWasSent").GetBoolean();
+
+    /// <summary>Codes are counted for each hour of the clock.</summary>
+    private static DateTimeOffset StartOfAnHour => new(DateTimeOffset.UtcNow.Ticks / TimeSpan.TicksPerHour * TimeSpan.TicksPerHour, TimeSpan.Zero);
 
     /// <summary>A code that is certainly wrong.</summary>
     private static string Wrong(string code, int number) => $"{(int.Parse(code, CultureInfo.InvariantCulture) + 1 + number) % 1_000_000:D6}";

@@ -27,6 +27,7 @@ public sealed class PayzoServer : IAsyncLifetime
     private readonly RedisContainer _redis = new RedisBuilder("redis:8").Build();
 
     private RunningServer? _server;
+    private int _redisDatabases;
 
     /// <summary>Calls the server.</summary>
     public HttpClient Http => _server!.Http;
@@ -39,6 +40,9 @@ public sealed class PayzoServer : IAsyncLifetime
 
     /// <summary>The database as the server signs in to it.</summary>
     public string AppDatabase => Database("payzo_app", "local-only-app");
+
+    /// <summary>For a copy of the server whose Redis data no other test sees or changes.</summary>
+    public (string Name, string Value) RedisOfItsOwn => ("ConnectionStrings:Redis", $"{Redis},defaultDatabase={Interlocked.Increment(ref _redisDatabases)}");
 
     /// <summary>A second copy of the server, with the same database and Redis, and its own settings or clock.</summary>
     public RunningServer Start(TimeProvider? clock = null, params (string Name, string Value)[] settings) =>

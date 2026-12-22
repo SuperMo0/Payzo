@@ -27,7 +27,8 @@ export function NewCode({ onSent }: { onSent: () => void }) {
     try {
       const signIn = await askForNewCode.mutateAsync()
       queryClient.setQueryData(signInQuery.queryKey, signIn)
-      onSent()
+      // Nothing was sent if another tab had just asked. The screen then shows how long to wait.
+      if (signIn.codeWasSent) onSent()
     } catch (error) {
       setError(await explain(error))
     }
@@ -48,8 +49,9 @@ export function NewCode({ onSent }: { onSent: () => void }) {
           {t("signIn.code.new")}
         </Button>
       )}
-      <p role="status" className="empty:hidden">
-        {askForNewCode.isSuccess ? t("signIn.code.newSent") : null}
+      {/* Always there, because a screen reader only notices words that change. */}
+      <p role="status">
+        {askForNewCode.data?.codeWasSent ? t("signIn.code.newSent") : null}
       </p>
       {error ? (
         <p role="alert" className="text-danger">

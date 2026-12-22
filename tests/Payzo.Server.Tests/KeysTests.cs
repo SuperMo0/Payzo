@@ -59,6 +59,7 @@ public sealed class KeysTests(PayzoServer server)
 
     [Theory]
     [InlineData(null, "The CodeSender field is required")]
+    [InlineData("7", "The field CodeSender is invalid")]
     [InlineData("DeveloperInbox", "SignIn:CodeSender can't be the developer inbox outside a developer's own computer")]
     public async Task With_good_keys_it_still_needs_a_real_way_to_send_codes(string? sender, string reason)
     {

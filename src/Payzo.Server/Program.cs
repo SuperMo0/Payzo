@@ -34,6 +34,8 @@ public sealed class Program
         ];
 
         var builder = WebApplication.CreateBuilder(args);
+        // The largest request is a small form. web/Caddyfile has the same limit.
+        builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 64 * 1024);
 
         builder.Services.AddOptions<ConnectionStrings>()
             .BindConfiguration(nameof(ConnectionStrings))
@@ -43,6 +45,7 @@ public sealed class Program
         builder.Services.AddSingleton<IValidateOptions<Keys>, Keys.Validator>();
         builder.Services.AddSingleton<PersonalDataEncryption>();
         builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<RateLimits>();
         builder.Services.AddSingleton<IConnectionMultiplexer>(services =>
         {
             var redis = ConfigurationOptions.Parse(services.GetRequiredService<IOptions<ConnectionStrings>>().Value.Redis);
@@ -53,15 +56,26 @@ public sealed class Program
         builder.AddTelemetry();
         builder.AddHealth();
         builder.Services.AddProblemDetails();
-        builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
+        builder.Services.AddOpenApi(options =>
         {
-            document.Info.Title = "Payzo API";
-            return Task.CompletedTask;
-        }));
+            options.AddDocumentTransformer((document, _, _) =>
+            {
+                document.Info.Title = "Payzo API";
+                return Task.CompletedTask;
+            });
+            // Only requests refuse fields they don't know. An answer can get new ones, and older apps ignore them.
+            options.AddSchemaTransformer((schema, context, _) =>
+            {
+                schema.AdditionalPropertiesAllowed |= context.ParameterDescription is null;
+                return Task.CompletedTask;
+            });
+        });
         builder.Services.ConfigureHttpJsonOptions(options =>
         {
             // Numbers are JSON numbers. The default also reads "12" as 12, which is too loose for amounts of money.
             options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+            // A field that no endpoint asked for is a mistake, or somebody trying their luck.
+            options.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
             options.SerializerOptions.Converters.Add(
                 new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
         });

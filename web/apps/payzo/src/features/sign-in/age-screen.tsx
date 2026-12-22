@@ -5,8 +5,7 @@ import { Link, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { BackLink } from "@/shared/back-link"
 import { usePageTitle } from "@/shared/page-title"
-
-const ADULT = "18"
+import { ADULT } from "./steps"
 
 /** Only somebody new sees this. Their answer goes to the server together with their PIN. */
 export function AgeScreen() {

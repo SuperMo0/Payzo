@@ -14,7 +14,7 @@ internal static class SignInWithPin
         api.MapPost("/sign-in", async (
                 SignInRequest request, HttpContext context, SignInAttempts attempts, CustomerDirectory customers,
                 CurrentCustomer currentCustomer, AccountsDbContext database, Pins pins, CustomerSessions sessions,
-                TimeProvider time, CancellationToken cancellationToken) =>
+                TimeProvider time, SignInLog log, CancellationToken cancellationToken) =>
             {
                 if (await attempts.FindAsync(context.Request) is not { IsProven: true } attempt
                     || await customers.FindIdAsync(attempt.Phone, cancellationToken) is not { } id)
@@ -31,6 +31,7 @@ internal static class SignInWithPin
                     customer = await customers.LockAsync(id, cancellationToken);
                     if (customer.TakePinTry(time.GetUtcNow()) is { } wait)
                     {
+                        log.TooManyPins(id);
                         return SignInProblems.TooManyPins(context, wait);
                     }
 
@@ -40,6 +41,7 @@ internal static class SignInWithPin
 
                 if (!pins.IsRight(request.Pin, customer.PinHash, id))
                 {
+                    log.WrongPin(id);
                     return SignInProblems.WrongPin;
                 }
 
@@ -53,6 +55,7 @@ internal static class SignInWithPin
                     await transaction.CommitAsync(cancellationToken);
                 }
 
+                log.SignedIn(id);
                 await attempts.FinishAsync(context, attempt);
                 return Results.Ok(sessions.Answer(context.Response, token));
             })

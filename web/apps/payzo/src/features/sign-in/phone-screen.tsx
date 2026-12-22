@@ -12,7 +12,7 @@ import * as z from "zod/mini"
 import { useAskForCode } from "@/shared/api/generated/payzo"
 import { usePageTitle } from "@/shared/page-title"
 import { useLanguage } from "@/shared/use-language"
-import { signInQuery } from "./steps"
+import { ADULT, signInQuery } from "./steps"
 import { useSteps } from "./use-steps"
 
 /** Which numbers are fine is a setting of the server, so it alone decides. */
@@ -53,6 +53,9 @@ export function PhoneScreen() {
   return (
     <>
       <BrandRow />
+      <p className="mt-2 text-sm text-muted">
+        {t("signIn.about", { age: inDigits(ADULT, look) })}
+      </p>
       {notice ? (
         <p
           id={noticeId}

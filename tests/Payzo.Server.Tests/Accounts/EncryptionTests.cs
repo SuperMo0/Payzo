@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -21,26 +22,28 @@ public sealed class EncryptionTests(PayzoServer server)
     {
         var number = await _browser.SignUpWithNewNumberAsync();
 
-        // Everything the module keeps, with binary values as hexadecimal text.
-        var stolen = new StringBuilder();
-        foreach (var table in (string[])["customers", "sessions", "session_tokens"])
+        // Everything that is kept about this person, byte for byte.
+        var stolen = new List<byte[]>();
+        foreach (var (table, column) in ((string, string)[])[("customers", "id"), ("sessions", "customer_id"), ("session_tokens", "customer_id")])
         {
-            var rows = await AskAsync($"select coalesce(string_agg(t::text, ' '), '') from accounts.{table} t");
-            Assert.NotEmpty(rows);
-            stolen.Append(rows);
+            using var row = JsonDocument.Parse(await AskAsync($"select to_jsonb(t) from accounts.{table} t where {column} = '{IdOf(_browser)}'"));
+            stolen.AddRange(row.RootElement.EnumerateObject().Select(value => BytesOf(value.Value.ToString())));
         }
 
         foreach (var form in (string[])[number, number[1..], number[4..], Browser.Pin, "$argon2id$", _browser.Cookies[Browser.SessionCookie].Split('.')[2]])
         {
             var bytes = Encoding.UTF8.GetBytes(form);
-            Assert.DoesNotContain(form, stolen.ToString(), StringComparison.Ordinal);
-            Assert.DoesNotContain(Convert.ToHexStringLower(bytes), stolen.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain(stolen, kept => kept.AsSpan().IndexOf(bytes) >= 0);
             // A hash without a key is no protection for a number: there are only some million to try.
             if (form.Length < 20)
             {
-                Assert.DoesNotContain(Convert.ToHexStringLower(SHA256.HashData(bytes)), stolen.ToString(), StringComparison.Ordinal);
+                Assert.DoesNotContain(stolen, kept => kept.AsSpan().IndexOf(SHA256.HashData(bytes)) >= 0);
             }
         }
+
+        // PostgreSQL writes binary values as \x and hexadecimal digits.
+        static byte[] BytesOf(string value) =>
+            value.StartsWith("\\x", StringComparison.Ordinal) ? Convert.FromHexString(value.AsSpan(2)) : Encoding.UTF8.GetBytes(value);
     }
 
     [Theory]

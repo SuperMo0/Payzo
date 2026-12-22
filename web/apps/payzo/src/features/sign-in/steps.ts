@@ -12,6 +12,9 @@ declare module "@tanstack/react-router" {
   }
 }
 
+/** How old somebody has to be. */
+export const ADULT = "18"
+
 /** The server knows how far a sign-in is, and here is the screen for it. */
 export const STEPS = {
   phone: "/sign-in",

@@ -29,7 +29,8 @@ internal sealed class AccountsModule : IModule
 
         builder.Services.AddSingleton<Phones>();
         builder.Services.AddSingleton<Pins>();
-        builder.Services.AddSingleton<CodeLimits>();
+        builder.Services.AddSingleton<SignInLog>();
+        builder.Services.AddSingleton<SignInCodes>();
         builder.Services.AddSingleton<DeveloperInbox>();
         builder.Services.AddSingleton<ICodeSender>(services =>
             services.GetRequiredService<IOptions<SignInOptions>>().Value.CodeSender switch

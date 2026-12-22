@@ -11,8 +11,11 @@ export function recordProblem(error: unknown) {
   return problemOf(error)
 }
 
+/** How the `type` of every problem begins that Payzo itself names. The server's half is in `Problems.cs`. */
+const TYPES = "/problems/"
+
 /** The server's name for what it refused, such as "wrong-code": the end of the problem's `type`. */
-export const refusalOf = (error: unknown) =>
-  error instanceof ServerError
-    ? /^urn:payzo:problem:(.+)$/.exec(error.problem?.type ?? "")?.[1]
-    : undefined
+export function refusalOf(error: unknown) {
+  const type = error instanceof ServerError ? error.problem?.type : undefined
+  return type?.startsWith(TYPES) ? type.slice(TYPES.length) : undefined
+}

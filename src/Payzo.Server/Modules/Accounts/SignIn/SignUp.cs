@@ -18,7 +18,7 @@ internal static class SignUp
         api.MapPost("/sign-up", async (
                 SignUpRequest request, HttpContext context, SignInAttempts attempts, CustomerDirectory customers,
                 CurrentCustomer currentCustomer, AccountsDbContext database, Phones phones, Pins pins,
-                PersonalDataEncryption encryption, CustomerSessions sessions, TimeProvider time,
+                PersonalDataEncryption encryption, CustomerSessions sessions, TimeProvider time, SignInLog log,
                 CancellationToken cancellationToken) =>
             {
                 if (await attempts.FindAsync(context.Request) is not { IsProven: true } attempt
@@ -63,6 +63,7 @@ internal static class SignUp
                     return SignInProblems.WrongStep;
                 }
 
+                log.SignedUp(id);
                 await attempts.FinishAsync(context, attempt);
                 return Results.Ok(sessions.Answer(context.Response, token));
             })

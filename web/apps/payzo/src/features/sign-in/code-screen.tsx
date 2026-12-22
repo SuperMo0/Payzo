@@ -25,10 +25,13 @@ export function CodeScreen() {
   const { data: signIn } = useQuery(signInQuery)
   const { goTo, explain } = useSteps()
   const checkCode = useCheckCode()
-  const { control, handleSubmit, setError, setFocus, resetField } = useForm({
-    resolver: zodResolver(Form),
-    defaultValues: { code: "" },
-  })
+  const { control, handleSubmit, setError, clearErrors, setFocus, resetField } =
+    useForm({
+      resolver: zodResolver(Form),
+      // Not while somebody is still typing.
+      reValidateMode: "onSubmit",
+      defaultValues: { code: "" },
+    })
   const {
     field: { ref, value, onChange },
     fieldState: { error },
@@ -75,7 +78,10 @@ export function CodeScreen() {
           readOnly={checkCode.isPending}
           ref={ref}
           value={value}
-          onValueChange={onChange}
+          onValueChange={(code) => {
+            clearErrors("code")
+            onChange(code)
+          }}
           onComplete={() => void submit()}
         />
         <Button type="submit" wide busy={checkCode.isPending}>
