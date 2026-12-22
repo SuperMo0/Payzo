@@ -7,6 +7,7 @@ using Payzo.Server.Modules.Banks.Connections.Gateway;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Banks.Keys;
 using Payzo.Server.Modules.Banks.Linking;
+using Payzo.Server.Modules.Banks.Paying;
 
 namespace Payzo.Server.Modules.Banks;
 
@@ -26,6 +27,7 @@ internal sealed class BanksModule : IModule
         builder.AddGateways();
         builder.Services.AddScoped<BankConnections>();
         builder.Services.AddScoped<LinkedAccounts>();
+        builder.Services.AddScoped<IPaymentAccounts, PaymentAccounts>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)
