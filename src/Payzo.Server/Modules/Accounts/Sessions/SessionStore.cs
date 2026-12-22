@@ -61,10 +61,11 @@ internal sealed class SessionStore(IOptions<SessionLifetimes> lifetimes, TimePro
     /// <summary>Finds out whose key this is. From here on, the request is for that customer.</summary>
     public async Task<AuthenticationTicket?> RetrieveAsync(string key, HttpContext httpContext, CancellationToken cancellationToken)
     {
-        // Only an endpoint for signed-in people asks who it is. So signing in never takes over the session of the cookie
-        // that came along: an app on an iPhone's home screen starts with a copy of Safari's.
+        // An endpoint that is open to everybody doesn't ask who it is, unless it says so. So signing in never takes over
+        // the session of the cookie that came along: an app on an iPhone's home screen starts with a copy of Safari's.
         var endpoint = httpContext.GetEndpoint()?.Metadata;
-        if (endpoint?.GetMetadata<IAuthorizeData>() is null || endpoint.GetMetadata<IAllowAnonymous>() is not null)
+        if (endpoint?.GetMetadata<IAuthorizeData>() is null
+            || (endpoint.GetMetadata<IAllowAnonymous>() is not null && endpoint.GetMetadata<AsksWhoIsSignedIn>() is null))
         {
             return null;
         }

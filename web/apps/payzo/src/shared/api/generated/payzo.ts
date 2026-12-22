@@ -25,6 +25,7 @@ import type {
 
 import {
   MeResponse,
+  SessionResponse,
   SignInResponse,
   WelcomeResponse
 } from './model';
@@ -273,6 +274,109 @@ export function useGetWelcome<TData = Awaited<ReturnType<typeof getWelcome>>, TE
   const queryOptions = getGetWelcomeQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWelcome>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetSessionUrl = () => {
+
+
+
+
+  return `/api/v1/session`
+}
+
+/**
+ * @summary Says whether somebody is signed in on this phone.
+ */
+export const getSession = async ( options?: Parameters<typeof request>[1]): Promise<SessionResponse> => {
+
+  return request<SessionResponse>(getGetSessionUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+    ,
+    schema: SessionResponse
+  }
+);}
+
+
+
+
+
+export const getGetSessionQueryKey = () => {
+    const queryKey = [
+    `/api/v1/session`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getSession>>, ErrorType<ProblemDetails>>;
+    }
+
+
+export const getGetSessionQueryOptions = <TData = Awaited<ReturnType<typeof getSession>>, TError = ErrorType<ProblemDetails>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>>, request?: SecondParameter<typeof request>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSessionQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSession>>> = ({ signal }) => getSession({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError> }
+}
+
+export type GetSessionQueryResult = NonNullable<Awaited<ReturnType<typeof getSession>>>
+export type GetSessionQueryError = ErrorType<ProblemDetails>
+
+
+/** @summary Says whether somebody is signed in on this phone. */
+export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TError = ErrorType<ProblemDetails>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSession>>,
+          TError,
+          Awaited<ReturnType<typeof getSession>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError> }
+/** @summary Says whether somebody is signed in on this phone. */
+export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSession>>,
+          TError,
+          Awaited<ReturnType<typeof getSession>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError> }
+/** @summary Says whether somebody is signed in on this phone. */
+export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError> }
+/** @summary Says whether somebody is signed in on this phone. */
+export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError> } {
+
+  const queryOptions = getGetSessionQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

@@ -7,7 +7,7 @@ import {
 import { SCREENS } from "../accessibility.ts"
 import { signUpOnScreen, test } from "../customer.ts"
 
-const ME = "**/api/v1/me"
+const SESSION = "**/api/v1/session"
 const title = (page: Page) => page.getByRole("heading", { level: 1 })
 const myNumber = (page: Page) => page.getByRole("img", { name: "رقم ينتهي" })
 const HOME = "أهلاً بك في بايزو"
@@ -97,7 +97,7 @@ test("a person whose connection breaks while the app opens stays signed in", asy
   page,
 }) => {
   await page.route(
-    ME,
+    SESSION,
     async (route) => {
       await route.fetch()
       await route.abort()
@@ -248,10 +248,9 @@ test("a tab never shows one customer's data to another", async ({
 
   const phone = await signUpOnScreen(second)
   await page.bringToFront()
-  await expect(title(page)).toHaveText(HOME)
   let answer = () => {}
   const wait = new Promise<void>((resolve) => (answer = resolve))
-  await page.route(ME, async (route) => {
+  await page.route("**/api/v1/me", async (route) => {
     await wait
     await route.continue()
   })
@@ -269,16 +268,14 @@ test("a tab never shows one customer's data to another", async ({
 test("when the number can't be fetched, the rest of Me still works", async ({
   page,
 }) => {
-  await page.goto("/")
-  await expect(title(page)).toHaveText(HOME)
-  await page.route(ME, (route) => route.abort())
-  await toMe(page)
+  await page.route("**/api/v1/me", (route) => route.abort())
+  await page.goto("/me")
   await expect(
     page.getByRole("heading", { name: "تعذّر الاتصال ببايزو الآن" }),
   ).toBeVisible()
   await expect(page.getByLabel("English")).toBeEnabled()
 
-  await page.unroute(ME)
+  await page.unroute("**/api/v1/me")
   await page.getByRole("button", { name: "حاول مرة أخرى" }).tap()
   await expect(myNumber(page)).toBeVisible()
 })

@@ -19,7 +19,7 @@
 
 `docs/adr/` has the reasons. `Modules/Accounts` shows all of this in use.
 
-- **Every endpoint needs a signed-in customer** unless it says `AllowAnonymous()`. `CurrentCustomer.Id` is who that is. Never take a customer's id from the request.
+- **Every endpoint needs a signed-in customer** unless it says `AllowAnonymous()`. `CurrentCustomer.Id` is who that is. Never take a customer's id from the request. An endpoint with `AllowAnonymous()` doesn't learn who is signed in.
 - **A new table with rows of customers** has a `customer_id` with an index, and in its migration `migrationBuilder.ShowRowsOnlyToTheirCustomer("payments.payments")` beside the grants. `RowLevelSecurityTests` fails without it. A table that holds nothing of customers goes into the list there.
 - **Every query on such a module's `DbContext` runs in a transaction**, also one that only reads: `await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);`. It tells PostgreSQL who the customer is, so a query outside one is refused. EF Core's `EnableRetryOnFailure` can't be combined with this: it refuses transactions that the code starts itself.
 - **Work for more than one customer** needs a policy of its own, as narrow as `sign_in` on `accounts.customers` or `session_key` on `accounts.sessions`. The same test lists them all.

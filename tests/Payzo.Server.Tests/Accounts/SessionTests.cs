@@ -53,6 +53,27 @@ public sealed class SessionTests(PayzoServer server) : IAsyncLifetime
         Assert.False(await CanUseAsync(copiedElsewhere));
     }
 
+    /// <summary>The app asks this whenever it opens, so having no session is a normal answer and not an error.</summary>
+    [Fact]
+    public async Task Anybody_can_ask_whether_they_are_signed_in()
+    {
+        var copied = _phone.Copy();
+        Assert.False(await IsSignedInAsync(new Browser(_copy.Http)));
+        Assert.True(await IsSignedInAsync(_phone));
+
+        await _phone.SignOutAsync();
+
+        Assert.False(await IsSignedInAsync(_phone));
+        Assert.False(await IsSignedInAsync(copied));
+
+        static async Task<bool> IsSignedInAsync(Browser phone)
+        {
+            var answer = await phone.GetAsync("/session");
+            Assert.Equal(HttpStatusCode.OK, answer.Status);
+            return answer.Body.GetProperty("isSignedIn").GetBoolean();
+        }
+    }
+
     [Fact]
     public async Task Signing_out_ends_only_this_phones_session()
     {
@@ -171,6 +192,7 @@ public sealed class SessionTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, answer.Status);
         Assert.Equal("Cookie", Assert.Single(answer.Headers.GetValues("WWW-Authenticate")));
         Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.SignOutAsync()).Status);
+        Assert.False((await stranger.GetAsync("/session")).Body.GetProperty("isSignedIn").GetBoolean());
     }
 
     private static async Task<bool> CanUseAsync(Browser phone) => (await phone.GetAsync("/me")).Status == HttpStatusCode.OK;

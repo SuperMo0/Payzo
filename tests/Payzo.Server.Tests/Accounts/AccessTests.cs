@@ -15,6 +15,7 @@ public sealed class AccessTests(PayzoServer server)
     private static readonly string[] OpenToEverybody =
     [
         "GET /api/v1/developer/inbox", // only on a developer's own computer
+        "GET /api/v1/session", // says only whether this phone is signed in
         "GET /api/v1/sign-in",
         "GET /api/v1/welcome",
         "POST /api/v1/sign-in",

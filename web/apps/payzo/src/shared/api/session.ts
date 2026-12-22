@@ -1,10 +1,13 @@
 import { isInstalled } from "@/shared/is-installed"
+import { SessionResponse } from "./generated/model"
 import { send, ServerError } from "./send"
 
 /*
  * Who is signed in on this phone. The session is a cookie that no script can read, this one neither,
  * so the app asks the server. docs/adr/0003-signing-in.md has the reasons.
  */
+
+const SESSION = "/api/v1/session"
 
 /** "ended" means that somebody was signed in here, until the server signed this phone out. */
 type Who = "customer" | "nobody" | "ended"
@@ -53,9 +56,10 @@ export function sessionWasRefused() {
 
 export async function signOut() {
   try {
-    await send("/api/v1/session", { method: "DELETE" })
+    await send(SESSION, { method: "DELETE" })
   } catch (error) {
-    if (!isSignedOut(error)) throw error // the session was over already
+    const wasOver = error instanceof ServerError && error.status === 401
+    if (!wasOver) throw error
   }
   who = "nobody"
   wasHere.forget()
@@ -74,19 +78,16 @@ async function ask(): Promise<Who> {
   // cookies, and with nothing else that Safari keeps. The app leaves that session to Safari: people
   // sign in there once, and can sign out of one without the other.
   if (isInstalled() && !signedInBefore) return "nobody"
-  try {
-    await send("/api/v1/me", {})
-  } catch (error) {
-    if (!isSignedOut(error)) throw error // without an answer, nobody is signed out
-    wasHere.forget()
-    return signedInBefore ? "ended" : "nobody"
+  const { isSignedIn } = await send<SessionResponse>(SESSION, {
+    schema: SessionResponse,
+  })
+  if (isSignedIn) {
+    wasHere.remember()
+    return "customer"
   }
-  wasHere.remember()
-  return "customer"
+  wasHere.forget()
+  return signedInBefore ? "ended" : "nobody"
 }
-
-const isSignedOut = (error: unknown) =>
-  error instanceof ServerError && error.status === 401
 
 const NAME = "payzo.signed-in-here"
 

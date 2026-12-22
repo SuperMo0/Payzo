@@ -59,6 +59,7 @@ internal sealed class AccountsModule : IModule
         api.MapGetMe();
         api.MapGetWelcome();
 
+        api.MapGetSession();
         api.MapSignOut();
 
         var beforeSignIn = api.MapGroup("").AllowAnonymous();

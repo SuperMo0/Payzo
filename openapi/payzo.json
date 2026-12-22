@@ -98,6 +98,45 @@
       }
     },
     "/api/v1/session": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Says whether somebody is signed in on this phone.",
+        "operationId": "getSession",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "tags": [
           "Accounts"
@@ -593,6 +632,17 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "SessionResponse": {
+        "required": [
+          "isSignedIn"
+        ],
+        "type": "object",
+        "properties": {
+          "isSignedIn": {
+            "type": "boolean"
           }
         }
       },
