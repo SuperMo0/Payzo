@@ -62,6 +62,10 @@ Payzo is an OAuth client that keeps to the [FAPI 2.0 Security Profile](https://o
 
 Three permissions are asked for separately: reading the account, sending payments, and collecting the shop fee. The bank's tokens and the account numbers are encrypted as in ADR 0002, and tied to their customer or shop. A linked account that somebody moves to another customer in the database is useless there.
 
+**Removing an account** takes the permission back at the bank (RFC 7009) and deletes the token. The person doesn't wait for a bank that is silent: the account is gone for them at once, and in the same step the token moves to a table of its own, encrypted for its new place, without a word about whose it was. Payzo tries again after a minute, and then waits as long again as it has waited already, at most an hour. Once the bank has heard it, the token is deleted. If a bank stays silent for a year, the permission has ended by itself, and the token is deleted then. Which person of the bank the customer is, Payzo still remembers, so that nobody else can link their account in their place.
+
+**Exactly one account receives money,** and the database holds that with keys, so that no mistake in our code can leave somebody with two or none (the migration `AddReceivingAccounts`). An administrator can still change which one, but only to another account of the same person.
+
 **Approving again at the bank** (forgotten PIN, lifting a freeze) is a new request with `max_age=0`. `auth_time` can't be earlier than the moment Payzo started the request (10 seconds for clocks that differ), and `sub` has to be the same person. So an old approval proves nothing.
 
 **The gateway's side is OpenIddict** 7.10.1, so we don't write an OAuth server. Four of its defaults don't fit FAPI 2.0: a code lasts 5 minutes (set 60 seconds), a pushed request an hour (set 9 minutes, because FAPI wants less than 10 and a person may have to look for a password), refresh tokens change on every use (switch it off), and PKCE also takes the secret itself, which it calls `plain` (switch it off). And a refresh token lasts 14 days, and longer with each use. An unused link would die before the monthly fee, and one in use would never end. So it is a year from the day the person agreed, and then they link again.
@@ -100,6 +104,7 @@ Payzo keeps every message as it came, encrypted, with the public key that checke
 - **Google's load balancer** for mutual TLS. It [can check certificates](https://docs.cloud.google.com/load-balancing/docs/mtls), but its rule alone [costs](https://cloud.google.com/load-balancing/pricing) about $18 a month.
 - **DPoP** (RFC 9449) instead of mutual TLS. FAPI allows both, OpenIddict has only the second.
 - **Keycloak in the gateway.** Its own pages would be Java inside Keycloak.
+- **Refusing to remove an account while its bank is silent,** or letting the person wait. Whoever wants Payzo out of their account would have to come back for it.
 - **Direct debit** (`pain.008`) for the shop fee. A second kind of payment, for one bill a month.
 
 ## Consequences

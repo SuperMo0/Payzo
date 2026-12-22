@@ -49,7 +49,7 @@ Putting a backup back turns time back, and the banks don't turn with it. In this
 4. **Close again** every account on the list of closed ones. That is how deleted customers stay deleted. After 30 days no copy of them is left, and the privacy page says so.
 5. **Fetch the banks' reports** since the backup, also for today (ADR 0004). A payment that the database doesn't know becomes a case, and two staff members add it back from the report.
 6. **Ask about every open payment.** Nothing from before the backup is sent.
-7. **Limit everybody to 5,000 lira for 24 hours.** Freezes, new PINs and removed phones since the backup are forgotten, so a thief could be back in.
+7. **Limit everybody to 5,000 lira for 24 hours.** Freezes, new PINs and removed phones since the backup are forgotten, so a thief could be back in. So is where money arrives, and a bank account that was removed since is there again, although its bank has ended the permission.
 8. **Send the kept events again, and open.** Tell people that payments from the lost minutes may be missing, and that they should look at their bank before paying again.
 
 ## Events

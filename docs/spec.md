@@ -191,7 +191,7 @@ People read "lira" and "your bank balance", never words that suggest Payzo holds
 - Browsers can show the amount in a window of their own (Secure Payment Confirmation), but [Safari can't](https://caniuse.com/wf-secure-payment-confirmation). So our own screen shows it.
 - The PIN always works instead, and the app never requires Face ID.
 
-**What needs a fresh approval,** with Face ID, a fingerprint or the PIN: every payment and refund, changing the PIN, and adding or removing a passkey, phone or bank account. Lifting a freeze needs more (see "Staff and control").
+**What needs a fresh approval,** with Face ID, a fingerprint or the PIN: every payment and refund, changing the PIN, adding or removing a passkey, phone or bank account, and choosing the account where money arrives. Lifting a freeze needs more (see "Staff and control").
 
 **Wrong PINs.** Five wrong tries lock payments until the PIN is reset. Signing in pauses too (ADR 0003).
 
