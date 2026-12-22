@@ -18,13 +18,17 @@ An encrypted number can't be searched for, because Data Protection never gives t
 |---|---|
 | `Keys:DataProtection:0`, `:1` … | Certificates with their private keys, in PEM. The first one locks new keys, and all of them open older ones |
 | `Keys:Hashing` | 32 random bytes in base64, the secret behind all keyed hashes |
+| `Keys:BankConnection` | A certificate with its private RSA key, in PEM, signed by itself. It shows banks that it is Payzo that connects (ADR 0004) |
 
 The server doesn't start when one is missing or broken, or public because it is for a developer's own computer. It also stops when it can use none of the keys in the database, because then every account is unreadable. To make the secrets:
 
 ```sh
 openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=payzo data protection" -keyout - -out -
 openssl rand -base64 32
+openssl req -x509 -newkey rsa:3072 -nodes -days 730 -subj "/CN=payzo to banks" -addext "keyUsage=critical,digitalSignature" -addext "extendedKeyUsage=clientAuth" -keyout - -out -
 ```
+
+Banks get the certificate from the last line, without its private key. A bank's gateway takes two at a time, so the next one is there before the old one ends.
 
 ## Consequences
 

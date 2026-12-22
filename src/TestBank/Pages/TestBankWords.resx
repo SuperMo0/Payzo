@@ -33,4 +33,10 @@
   <data name="Enough" xml:space="preserve">
     <value>فتحت {0} حسابات تجريبية، وهذا هو الحد. اختر أحدها.</value>
   </data>
+  <data name="EnoughElsewhere" xml:space="preserve">
+    <value>فتحت {0} حسابات تجريبية، كلها في بنوك أخرى، وهذا هو الحد. ارجع واختر أحد تلك البنوك.</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>إلغاء</value>
+  </data>
 </root>

@@ -172,6 +172,11 @@ public partial class _20261222111708_AddBooks : Migration
         grant select on core.accounts, core.people to test_bank_gateway;
         grant select, insert on core.bookings to test_bank_gateway;
 
+        -- What somebody agreed to counts for a year, and they agree a few minutes after they chose the account. So an older
+        -- link is of no use to anybody but a thief.
+        alter table core.links enable row level security;
+        create policy not_too_old on core.links to test_bank_gateway using (made_at > now() - interval '1 year 1 day');
+
         alter table core.accounts enable row level security;
         create policy linked on core.accounts for select to test_bank_gateway using (
           exists (select from core.links link where link.bank = accounts.bank and link.account_number = accounts.number));

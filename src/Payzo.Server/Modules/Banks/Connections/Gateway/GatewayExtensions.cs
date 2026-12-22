@@ -61,6 +61,7 @@ internal static class GatewayExtensions
         foreach (var gateway in builder.Configuration.GetSection($"{BanksSettings.Section}:{nameof(BanksSettings.Gateways)}").Get<GatewaySettings[]>() ?? [])
         {
             services.AddScoped<IBankConnection>(provider => ActivatorUtilities.CreateInstance<GatewayConnection>(provider, gateway));
+            // It doesn't try again by itself, for the same reason as OpenIddict's client above: a person is waiting.
             services.AddHttpClient(GatewayConnection.HttpClientFor(gateway.Id)).ConfigurePrimaryHttpMessageHandler(provider => new SocketsHttpHandler
             {
                 AllowAutoRedirect = false, // a token goes only to the address in the settings

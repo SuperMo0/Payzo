@@ -16,9 +16,14 @@ namespace Payzo.Server.Modules.Banks.Connections.Gateway;
 /// Reaches a bank, or a network of banks, through a gateway that speaks FAPI 2.0. OpenIddict does the protocol: pushed
 /// requests, PKCE, the state, checking <c>iss</c> and the tokens, and showing Payzo's certificate.
 /// </summary>
+/// <remarks>
+/// ASP.NET Core's <c>ChallengeAsync</c> and <c>AuthenticateAsync</c> would start OpenIddict too. But they answer with
+/// redirects, and read what came back from the address of the request itself. Our app speaks JSON and has a page of its own
+/// for the way back, so this gives OpenIddict's steps what they need.
+/// </remarks>
 internal sealed class GatewayConnection(
     GatewaySettings gateway, IOpenIddictClientFactory transactions, IOpenIddictClientDispatcher dispatcher, OpenIddictClientService client,
-    IHttpClientFactory http) : IBankConnection
+    IHttpClientFactory http, ILogger<GatewayConnection> logger) : IBankConnection
 {
     /// <summary>The permission to see the account and to read its balance.</summary>
     public const string AccountPermission = "account";
@@ -80,8 +85,21 @@ internal sealed class GatewayConnection(
         transaction.Request.SetParameter(Parameters.Iss, answer.Issuer);
         transaction.Request.SetParameter(Parameters.Error, answer.Error);
         var link = new ProcessAuthenticationContext(transaction) { CancellationToken = cancellationToken };
-        await DispatchAsync(link);
+        try
+        {
+            await DispatchAsync(link);
+            return await ReadPersonAsync(link, phoneNumber, cancellationToken);
+        }
+        catch (Exception) when (link.TokenResponse?.RefreshToken is not null)
+        {
+            // The person has agreed, and the bank has noted it. But nobody will use it now.
+            await this.TryGiveBackAsync(link.TokenResponse.RefreshToken, logger);
+            throw;
+        }
+    }
 
+    private async Task<LinkedAtBank> ReadPersonAsync(ProcessAuthenticationContext link, string phoneNumber, CancellationToken cancellationToken)
+    {
         var person = link.MergedPrincipal!;
         var asked = link.Properties.GetValueOrDefault(BankName);
         if (link is not { BackchannelAccessToken: { } token, RefreshToken: { } access }

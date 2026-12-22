@@ -33,4 +33,10 @@
   <data name="Enough" xml:space="preserve">
     <value>You have opened {0} test accounts, which is the most. Choose one of them.</value>
   </data>
+  <data name="EnoughElsewhere" xml:space="preserve">
+    <value>You've opened {0} test accounts, all at other banks, and that is the most. Go back and choose one of those banks.</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
 </root>

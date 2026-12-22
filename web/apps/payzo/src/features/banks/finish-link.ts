@@ -6,7 +6,7 @@ import { getGetMeQueryKey } from "@/shared/api/generated/me"
 import { refusalOf } from "@/shared/api/problem-of"
 import { whoIsSignedIn } from "@/shared/api/session"
 import { keepAnswer, takeAnswer } from "./answer"
-import { tellLinked } from "./news"
+import { tellHome } from "./news"
 
 /** Why a link didn't work, each with its own words. All but the first are the server's names. */
 export const REFUSALS = [
@@ -17,6 +17,7 @@ export const REFUSALS = [
   "other-phone",
   "too-young",
   "already-on-payzo",
+  "another-person",
   "bank-silent",
 ] as const
 export type Refusal = (typeof REFUSALS)[number]
@@ -41,8 +42,13 @@ export async function finish(queryClient: QueryClient): Promise<Refusal> {
   try {
     await finishLink(answer)
   } catch (error) {
-    const refusal = refusalOf(error)
-    if (refusal === "link-over" && triedBefore) throw toHome() // the first try may have worked, and Home knows
+    let refusal = refusalOf(error)
+    if (refusal === "link-over" && triedBefore) {
+      // The first try may have worked, or not. Home shows which accounts there are.
+      tellHome("unsure")
+      throw toHome()
+    }
+    if (refusal === "unknown-bank") refusal = "link-over" // Payzo doesn't reach it any more
     last = REFUSALS.find((name) => name === refusal)
     if (last) return last
     keepAnswer(answer)
@@ -54,7 +60,7 @@ export async function finish(queryClient: QueryClient): Promise<Refusal> {
       queryClient.invalidateQueries({ queryKey }),
     ),
   )
-  tellLinked()
+  tellHome("linked")
   throw toHome()
 }
 

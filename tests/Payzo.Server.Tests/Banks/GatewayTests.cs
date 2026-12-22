@@ -11,7 +11,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using OpenIddict.Quartz;
 using Payzo.Server.Tests.Accounts;
+using Quartz;
 
 namespace Payzo.Server.Tests.Banks;
 
@@ -148,6 +150,7 @@ public sealed class GatewayTests(PayzoServer server)
         clock.Advance(TimeSpan.FromDays(364));
         Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(client, HttpMethod.Get, "userinfo", token.Access)); // that one was for minutes
         var (_, later) = await AskForTokenAsync(client, refreshToken: token.Refresh);
+        clock.Advance(TimeSpan.FromMinutes(1)); // OpenIddict takes a used one for 30 seconds more, even where each use brings a new one
         var (_, again) = await AskForTokenAsync(client, refreshToken: token.Refresh); // the answer before could have got lost
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, HttpMethod.Get, "userinfo", later.Access));
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, HttpMethod.Get, "userinfo", again.Access));
@@ -191,6 +194,62 @@ public sealed class GatewayTests(PayzoServer server)
             using var answer = await client.SendAsync(question, TestContext.Current.CancellationToken);
             return await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         }
+    }
+
+    [Fact]
+    public async Task Whoever_may_only_pay_learns_nothing_about_the_person()
+    {
+        using var client = server.Bank.NewClient(Ours);
+        var (_, token) = await AskForTokenAsync(client, await GetCodeAsync(server.Bank, client, ("scope", "openid offline_access payments")));
+
+        Assert.NotNull(token.Access);
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(client, HttpMethod.Get, "userinfo", token.Access));
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(client, HttpMethod.Post, "phone-match", token.Access));
+    }
+
+    /// <summary>What a partner pushes has the phone number in it.</summary>
+    [Fact]
+    public async Task What_a_partner_asked_for_is_unreadable_in_the_database_and_gone_after_a_day()
+    {
+        var number = Browser.NewNumber();
+        foreach (var hoursAgo in (int[])[25, 23])
+        {
+            await using var earlier = server.Bank.Another(new FakeTimeProvider(DateTimeOffset.UtcNow.AddHours(-hoursAgo)));
+            using var client = earlier.NewClient(Ours);
+            using var pushed = await PushAsync(client, ("login_hint", number));
+            Assert.Equal(HttpStatusCode.Created, pushed.StatusCode);
+            Assert.DoesNotContain(number[4..], await pushed.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+            Assert.Equal("1", await CountAsync(hoursAgo));
+        }
+
+        Assert.Equal("0", await server.AskAsync($"""select count(*) from gateway."OpenIddictTokens" t where t::text like '%{number[4..]}%'""", "test_bank_gateway"));
+
+        // It runs by itself every hour. This doesn't wait for that.
+        var scheduler = await server.Bank.Services.GetRequiredService<ISchedulerFactory>().GetScheduler(TestContext.Current.CancellationToken);
+        await scheduler.TriggerJob(OpenIddictQuartzJob.Identity, TestContext.Current.CancellationToken);
+
+        while (await CountAsync(hoursAgo: 25) != "0")
+        {
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal("1", await CountAsync(hoursAgo: 23));
+
+        Task<string> CountAsync(int hoursAgo) => server.AskAsync(
+            $"""
+            select count(*) from gateway."OpenIddictTokens"
+            where creation_date between now() - interval '{hoursAgo} hours 10 minutes' and now() - interval '{hoursAgo - 1} hours 50 minutes'
+            """,
+            "test_bank_gateway");
+    }
+
+    [Fact]
+    public async Task A_page_that_is_opened_by_itself_leads_back_to_the_only_partner()
+    {
+        var page = await BankPage.OpenAsync(server.Bank.NewClient(), new Uri(server.Bank.Address, "test-account"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, page.Status);
+        Assert.Equal(ReturnTo, page.BackLink);
     }
 
     [Fact]
@@ -251,8 +310,8 @@ public sealed class GatewayTests(PayzoServer server)
         await using var gate = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
         await using var close = new NpgsqlCommand("lock table core.people in access exclusive mode", connection);
         await close.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-        var opening = Task.WhenAll(Enumerable.Range(0, 8).Select(_ =>
-            bank.AtTheCounterAsync(counter => counter.OpenAsync("jasmine", number, TestContext.Current.CancellationToken))));
+        var opening = Task.WhenAll(Enumerable.Range(0, 8).Select(i =>
+            bank.AtTheCounterAsync(counter => counter.OpenAsync(i % 2 == 0 ? "jasmine" : "cloud", number, TestContext.Current.CancellationToken))));
         const string waiting = "select count(*) from pg_locks where not granted and database = (select oid from pg_database where datname = current_database())";
         while (int.Parse(await server.AskAsync(waiting, "test_bank_core"), System.Globalization.CultureInfo.InvariantCulture) < 8)
         {
@@ -264,12 +323,16 @@ public sealed class GatewayTests(PayzoServer server)
         var opened = await opening;
 
         Assert.Equal(2, opened.Count(account => account is not null));
-        Assert.Single(opened.OfType<TestBank.Core.TestAccount>().Select(account => account.Name).Distinct());
+        Assert.Equal("3", await server.AskAsync($"select count(*) from core.accounts join core.people on id = person_id where phone_number = '{number}'", "test_bank_core"));
 
+        // Both pages say that it is enough, also the one of a bank that got none of the three.
         using var client = bank.NewClient(Ours);
-        var page = await OpenAsync(bank, client, changed: ("login_hint", number));
-        Assert.Contains("فتحت 3 حسابات تجريبية", page.Text, StringComparison.Ordinal);
-        Assert.Equal(2, page.Buttons.Length);
+        foreach (var id in (string[])["jasmine", "cloud"])
+        {
+            var page = await OpenAsync(bank, client, changed: [("login_hint", number), ("bank", id)]);
+            Assert.Contains("فتحت 3 حسابات تجريبية", page.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain(page.Buttons, button => button.StartsWith(Linking.OpenAccount, StringComparison.Ordinal));
+        }
     }
 
     [Fact]

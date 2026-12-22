@@ -27,7 +27,10 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
     public Task<string?> FindNameAsync(string accountNumber, CancellationToken cancellationToken) =>
         books.Database.SqlQuery<string?>($"select core.name_of({bank}, {accountNumber}) as \"Value\"").SingleAsync(cancellationToken);
 
-    /// <remarks>#34 adds the bank's daily limits here, from tables that the gateway's user can't change.</remarks>
+    /// <remarks>
+    /// The daily limits come with #34 and #59, from tables that the gateway's user can't change. Until then nothing here
+    /// answers <see cref="BookingOutcome.OverLimit"/>.
+    /// </remarks>
     public async Task<BookingAnswer> BookAsync(BookingOrder order, CancellationToken cancellationToken)
     {
         if (order.Currency != Lira || order.Amount <= 0 || decimal.Round(order.Amount, 2) != order.Amount)
@@ -35,20 +38,20 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
             throw new ArgumentException("This bank books only whole hundredths of a lira.", nameof(order));
         }
 
-        if (await AccountBehindAsync(order.FromLink, cancellationToken) is not { } from)
+        var from = await AccountBehindAsync(order.FromLink, cancellationToken);
+        if (from is null)
         {
-            return new(BookingOutcome.UnknownAccount);
+            // The link can have ended since, and the money has moved all the same.
+            return await FindRepeatAsync() ?? new(BookingOutcome.UnknownAccount);
         }
 
         // Orders from the same account wait here for each other, so together they can't spend more than there is, and a
         // repeat finds the first one.
         await using var transaction = await books.Database.BeginTransactionAsync(cancellationToken);
         await books.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"{bank}/{from.Number}"}, 0))", cancellationToken);
-        if (await FindBookingAsync(order.Reference, cancellationToken) is { } before)
+        if (await FindRepeatAsync() is { } repeat)
         {
-            return (before.FromAccount, before.ToAccount, before.Amount) == (from.Number, order.ToAccount, order.Amount)
-                ? new(BookingOutcome.Booked, before)
-                : new(BookingOutcome.ReferenceTaken);
+            return repeat;
         }
 
         if (await BalanceOfAsync(from.Number, cancellationToken) < order.Amount)
@@ -83,6 +86,11 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
 
         await transaction.CommitAsync(cancellationToken);
         return new(BookingOutcome.Booked, ToBooking(line));
+
+        async Task<BookingAnswer?> FindRepeatAsync() => await FindBookingAsync(order.Reference, cancellationToken) is not { } before ? null
+            : (before.FromAccount, before.ToAccount, before.Amount) == (from?.Number ?? before.FromAccount, order.ToAccount, order.Amount)
+                ? new(BookingOutcome.Booked, before)
+                : new(BookingOutcome.ReferenceTaken);
     }
 
     public async Task<Booking?> FindBookingAsync(string reference, CancellationToken cancellationToken) =>

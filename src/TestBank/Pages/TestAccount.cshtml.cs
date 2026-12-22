@@ -45,20 +45,29 @@ internal sealed class TestAccountModel(TestAccounts accounts, IOptions<GatewaySe
         return await ChooseAsync(opened.SingleOrDefault(one => one.Number == account), back, cancellationToken);
     }
 
+    /// <summary>The person doesn't want to, or has as many accounts as they can at other banks. The gateway sends them back.</summary>
+    public Task<IActionResult> OnPostCancelAsync(string? back) => AnswerAsync(new Claim(SignInRequest.DeclinedClaim, "yes"), back);
+
     private async Task<IActionResult> ChooseAsync(TestAccount? account, string? back, CancellationToken cancellationToken)
+    {
+        if (account is null)
+        {
+            return RedirectToPage(new { back }); // the page says which accounts there are, and how many there can be
+        }
+
+        return Url.IsLocalUrl(back)
+            ? await AnswerAsync(new Claim(SignInRequest.LinkClaim, await accounts.LinkAsync(Bank.Id, account.Number, cancellationToken)), back)
+            : BadRequest();
+    }
+
+    private async Task<IActionResult> AnswerAsync(Claim answer, string? back)
     {
         if (!Url.IsLocalUrl(back))
         {
             return BadRequest();
         }
 
-        if (account is null)
-        {
-            return RedirectToPage(new { back }); // the page says which accounts there are, and how many there can be
-        }
-
-        var link = await accounts.LinkAsync(Bank.Id, account.Number, cancellationToken);
-        await HttpContext.SignInAsync(TestSignIn.Person, TestSignIn.As(TestSignIn.Person, new Claim(SignInRequest.LinkClaim, link)));
+        await HttpContext.SignInAsync(TestSignIn.Person, TestSignIn.As(TestSignIn.Person, answer));
         await HttpContext.SignOutAsync(TestSignIn.Visitor);
         return LocalRedirect(back);
     }

@@ -1,12 +1,14 @@
-let linked = false
+/** What Home says once about the link that has just ended. */
+export type News = "linked" | "unsure"
 
-/** An account has just been linked. Home says so once. */
-export const tellLinked = () => {
-  linked = true
+let news: News | undefined
+
+export const tellHome = (latest: News) => {
+  news = latest
 }
 
 export function takeNews() {
-  const isNew = linked
-  linked = false
-  return isNew
+  const latest = news
+  news = undefined
+  return latest
 }

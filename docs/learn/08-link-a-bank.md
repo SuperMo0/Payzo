@@ -33,7 +33,7 @@ The two banks are invented, and so are their customers and their money. Every sc
 
 **Moved is not the same as owned.** Somebody who runs the database could write *your* bank account into *their* row. So each account is encrypted together with the name of its customer. In another row it can't be opened.
 
-**Trust nobody more than you must.** The gateway talks to the outside world, so one day somebody may break into it. What could they do then? Our first idea gave it all accounts of the bank. Now you choose the account on the bank's own page, and the bank's books note a link with a random number. The gateway gets only that number. It can't even ask about another account, and the database makes sure of it.
+**Trust nobody more than you must.** The gateway talks to the outside world, so one day somebody may break into it. What could they do then? Our first idea gave it all accounts of the bank. Now you choose the account on the bank's own page, and the bank's books note a link with a random number. The gateway gets only that number. It can't read another account or pay from it, and the database makes sure of that. The one thing it can learn about any account is whose it is, because whoever pays wants to see the name first.
 
 **One person, one account. Almost.** The bank gives each customer a number that never changes, and Payzo remembers which one is yours. So you can't open a second Payzo account with the same bank. But another bank has numbers of its own, and nobody can tell that both are you. We could ask for your national number, but we would rather not know it.
 
@@ -48,6 +48,6 @@ The two banks are invented, and so are their customers and their money. Every sc
 
 - Link an account, then look at it: `docker compose exec postgres psql -U postgres payzo -c 'select * from banks.linked_accounts'`. Can you find the account number?
 - Look at the bank's side: `docker compose exec postgres psql -U postgres test_bank_core -c 'select * from core.links'`. Now look as the gateway, with `-U test_bank_gateway` and `core.accounts`. How many accounts does it see?
-- Change your number at the bank: `update core.people set phone_number = '+963955000000'`. Then link again. What does Payzo say?
+- Change your number at the bank: `update core.people set phone_number = '+963955000000' where phone_number = '+963944123456'`, with your own number at the end. Then link again. What does Payzo say?
 - Start a link in one browser, copy the address of the bank's page into another one, and finish it there. What happens, and why is that good?
 - Tap **I agree** six minutes after the page opened.

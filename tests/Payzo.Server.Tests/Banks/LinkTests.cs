@@ -1,5 +1,10 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Payzo.Server.Tests.Accounts;
 
 namespace Payzo.Server.Tests.Banks;
@@ -171,8 +176,65 @@ public sealed class LinkTests(PayzoServer server)
         // The bank gives the number to somebody else, who then opens an account.
         await server.AskAsync($"update core.people set phone_number = 'gone-{number}' where phone_number = '{number}'", CoreBooks);
 
-        Assert.Equal("already-on-payzo", (await _browser.LinkAsync(Bank)).Problem);
+        var answer = await _browser.LinkAsync(Bank);
+
+        Assert.Equal((HttpStatusCode.Conflict, "another-person"), (answer.Status, answer.Problem));
         Assert.Single(await _browser.AccountsAsync());
+        Assert.Equal("0", await LinksAtTheBankAsync(number)); // the bank has forgotten what the other person allowed
+    }
+
+    /// <summary>The limit counts the accounts at all banks together, and each bank shows only its own.</summary>
+    [Fact]
+    public async Task Somebody_with_all_their_test_accounts_at_one_bank_finds_the_way_back_from_another()
+    {
+        var number = await _browser.SignUpWithNewNumberAsync();
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.NotNull(await Bank.AtTheCounterAsync(counter => counter.OpenAsync("jasmine", number, TestContext.Current.CancellationToken)));
+        }
+
+        var page = await _browser.GoToBankAsync(Bank, "cloud");
+
+        Assert.Contains("فتحت 4 حسابات تجريبية، كلها في بنوك أخرى", page.Text, StringComparison.Ordinal);
+        Assert.Equal([Linking.Cancel], page.Buttons);
+        Assert.Equal("link-cancelled", (await _browser.ComeBackAsync((await page.TapAsync(Linking.Cancel)).Address)).Problem);
+        Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(Bank, account: Linking.UseAccount)).Status);
+    }
+
+    [Fact]
+    public async Task Whoever_leaves_the_bank_before_choosing_an_account_can_come_again()
+    {
+        await _browser.SignUpWithNewNumberAsync();
+
+        var back = await (await _browser.GoToBankAsync(Bank)).TapAsync(Linking.Cancel);
+
+        Assert.Equal("link-cancelled", (await _browser.ComeBackAsync(back.Address)).Problem);
+        Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(Bank)).Status);
+    }
+
+    /// <summary>The person has agreed, and then the bank is silent before Payzo knows everything.</summary>
+    [Fact]
+    public async Task What_the_bank_gave_goes_back_when_the_link_fails_after_that()
+    {
+        // It says where everything is, like the real one, and has nothing else. So only the question about the number,
+        // which Payzo asks last and at this address, gets no answer.
+        using var client = Bank.NewClient();
+        var signpost = WebApplication.CreateSlimBuilder();
+        signpost.WebHost.ConfigureKestrel(options => options.ListenLocalhost(0, listener => listener.UseHttps(
+            X509Certificate2.CreateFromPemFile(TestBankServer.FileOf("tls.crt"), TestBankServer.FileOf("tls.key")))));
+        await using var halfABank = signpost.Build();
+        halfABank.MapGet("/.well-known/openid-configuration", () => client.GetFromJsonAsync<JsonElement>(".well-known/openid-configuration"));
+        await halfABank.StartAsync(TestContext.Current.CancellationToken);
+        await using var copy = server.Start(settings: ("Banks:Gateways:0:ServerAddress", $"{halfABank.Urls.Single().Replace("127.0.0.1", "localhost", StringComparison.Ordinal)}/"));
+        var browser = new Browser(copy.Http);
+        var number = await browser.SignUpWithNewNumberAsync();
+        var back = await browser.AgreeAtBankAsync(Bank);
+        Assert.Equal("1", await LinksAtTheBankAsync(number));
+
+        var answer = await browser.ComeBackAsync(back);
+
+        Assert.Equal((HttpStatusCode.FailedDependency, "bank-silent"), (answer.Status, answer.Problem));
+        Assert.Equal("0", await LinksAtTheBankAsync(number));
     }
 
     [Fact]

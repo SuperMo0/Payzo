@@ -54,7 +54,7 @@ Payzo is an OAuth client that keeps to the [FAPI 2.0 Security Profile](https://o
 
 **The way back leads to a page of the app,** because our session cookie doesn't come along from another site. The page takes the answer out of its address before anything else can read it, and sends it to the server. Each connection has a page of its own, and the answer counts once, for the same customer in the same browser.
 
-**The phone number goes along with the pushed request** (`login_hint` in OpenID Connect), so that the bank's sign-in doesn't have to ask for it. It is encrypted at the gateway, for a day at most.
+**The phone number goes along with the pushed request** (`login_hint` in OpenID Connect), so that the bank's sign-in doesn't have to ask for it. It stays at the gateway for about a day, encrypted: what has ended is deleted every hour once it is a day old.
 
 **Payzo's certificate has an RSA key** and is signed by itself. OpenIddict can't read one with an elliptic key back from its table of clients (7.10.1, with Microsoft.IdentityModel 8.23).
 

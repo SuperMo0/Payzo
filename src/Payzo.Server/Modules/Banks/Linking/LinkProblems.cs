@@ -28,6 +28,9 @@ internal static class LinkProblems
     public static ProblemHttpResult AlreadyOnPayzo =>
         Problems.Problem("already-on-payzo", "This person at the bank already has a Payzo account.", StatusCodes.Status409Conflict);
 
+    public static ProblemHttpResult AnotherPerson =>
+        Problems.Problem("another-person", "This Payzo account belongs to somebody else at the bank.", StatusCodes.Status409Conflict);
+
     public static ProblemHttpResult TooManyLinks(HttpContext context, TimeSpan wait) =>
         Problems.TooMany(context, "too-many-links", "Too many links were started.", wait);
 
