@@ -32,7 +32,7 @@ const BALL = {
  */
 export function LogoObject({ className }: { className?: string }) {
   const [arrived, setArrived] = useState(0)
-  const isHere = arrived >= 2 // they come again when the theme changes
+  const isHere = arrived === 2 // they come again when the theme changes
   const count = () => {
     setArrived((pictures) => pictures + 1)
   }
@@ -40,7 +40,7 @@ export function LogoObject({ className }: { className?: string }) {
     <div
       dir="ltr"
       aria-hidden
-      className={cn("relative mx-auto aspect-10/9", className)}
+      className={cn("relative mx-auto w-60", isHere && className)}
     >
       {isHere ? null : (
         <Flat

@@ -1,7 +1,7 @@
 /* The pages people see at the bank. Plain on purpose: a bank puts its own look here. */
 :root {
   color-scheme: light dark;
-  --paper: light-dark(#fff, #14171a);
+  --paper: light-dark(#d3deff, #14171a);
   --panel: light-dark(#f3f5f7, #20252a);
   --ink: light-dark(#14171a, #f3f5f7);
   --muted: light-dark(#51606e, #aab6c1);

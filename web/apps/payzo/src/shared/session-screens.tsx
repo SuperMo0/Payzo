@@ -53,7 +53,6 @@ export function SessionError({ error }: ErrorComponentProps) {
   if (isMissingFile(error)) return <ScreenProblem error={error} />
   return (
     <>
-      <TopRow />
       <ErrorState
         heading="h1"
         problem={problemOf(error)}

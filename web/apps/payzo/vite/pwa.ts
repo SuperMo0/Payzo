@@ -66,7 +66,6 @@ export const pwa = () =>
       // which is twice as large.
       globPatterns: [
         "**/*.{html,js,css,woff2}",
-        "assets/{letters,ball}-{light,dark}-*.avif",
       ],
       globIgnores: [
         "**/{install-guide,telemetry}-*",
