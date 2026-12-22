@@ -31,7 +31,7 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
     ];
 
     /// <summary>Every other way to see a row. Think hard before adding one.</summary>
-    private static readonly string[] OtherDoors = ["accounts.customers: sign_in (SELECT)", "accounts.sessions: session_key (SELECT)", "payments.payments: unfinished (SELECT)"];
+    private static readonly string[] OtherDoors = ["accounts.customers: sign_in (SELECT)", "payments.payments: unfinished (SELECT)", "accounts.sessions: session_key (SELECT)"];
 
     private static CancellationToken Cancelled => TestContext.Current.CancellationToken;
 

@@ -527,7 +527,7 @@ public sealed class CarryingTests(PayzoServer server)
         await waiting.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         await stopping.DisposeAsync();
-        Assert.Equal("t", await server.AskAsync("select next_at <= now() from payments.payments", "payzo_released"));
+        Assert.Equal("True", await server.AskAsync("select next_at <= now() from payments.payments", "payzo_released"));
 
         await using var next = server.StartCarrying(database);
         await (payer with { Browser = payer.Browser.Copy(next.Http) }).UntilAsync(payment, "completed");

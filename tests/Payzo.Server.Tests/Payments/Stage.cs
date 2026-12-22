@@ -8,6 +8,7 @@ using BankGateway.CoreSystem;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Time.Testing;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Customers;
@@ -75,9 +76,12 @@ internal sealed class Stage : IAsyncDisposable
         return new(all, clock, bank, payzo, messenger) { Log = log };
     }
 
-    /// <summary>Puts the test between a Payzo and its bank.</summary>
-    public static void Listen(IServiceCollection services, Messenger messenger) =>
-        services.AddHttpClient(GatewayConnection.HttpClientFor("test-banks")).AddHttpMessageHandler(() => new Handler(messenger));
+    /// <summary>
+    /// Puts the test between a Payzo and its bank. It stands before everything else that Payzo's client does. Otherwise that
+    /// would ask again by itself after a lost question, and really wait before it does.
+    /// </summary>
+    public static void Listen(IServiceCollection services, Messenger messenger) => services.PostConfigure<HttpClientFactoryOptions>(
+        GatewayConnection.HttpClientFor("test-banks"), client => client.HttpMessageHandlerBuilderActions.Add(builder => builder.AdditionalHandlers.Insert(0, new Handler(messenger))));
 
     private static ECDsa BankKey(PayzoServer all)
     {
