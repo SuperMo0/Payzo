@@ -50,7 +50,8 @@ The times here are those of the test banks. **Each connection has its own** (ADR
 | `ACSC`, or any but a refusal once it is `settled` | One line out, of exactly the amount, and nothing back | `settled` |
 | Everything else | | `checking`. A case at once for `BLCK`, a code we don't know, or lines that don't fit |
 
-- **`RJCT` with `AM05`, `DUPL` or `DU01` to `DU05` is no refusal.** It is about a repeat, and says nothing about the payment.
+- **`RJCT` with `AM05`, `DUPL` or `DU01` to `DU05` is no refusal.** It is about a repeat, and says nothing about the payment. A bank can give several reasons, and one of these is enough, wherever it stands.
+- **A refusal counts only if we know every reason in it.** `PaymentCodes` has the list. Without a reason it counts too. One that the bank wrote in its own words, or that says that something broke or took too long (`AB01` to `AB11`), is like a code we don't know: by then the money may have moved.
 - **`ACCC` counts only from somebody who can know it:** the bank that has the recipient's account, or a network that hears from it. From any other bank Payzo reads it as `ACSC`.
 - **A line in a bank's daily report counts like one in an answer,** together with the last status and the lines we already know, because a report has only its own day. A line that is missing there says nothing.
 - **The recipient's bank ends nothing alone.** Without a line out at the payer's bank, its line in is a case.
@@ -122,6 +123,7 @@ The fee is 0.5% of what the shop keeps from a payment, in hundredths, **rounded 
 
 - **Adds up to zero.** [Constraint triggers](https://www.postgresql.org/docs/18/sql-createtrigger.html) on the entries and on their lines wait until the end of the transaction. They refuse it if an entry's lines don't add up to zero, or aren't as many as the entry says: none at all, or two more in an old one.
 - **Append only.** `payzo_app` may read and insert, and has no `UPDATE`, `DELETE` or `TRUNCATE`. Triggers refuse all three for the tables' owner too.
+- **One after the other.** Each entry names the payment's entry before it, from which it was worked out, and no two can name the same. So two steps at the same moment that don't know of each other are never both booked. In our code, the second one waits for the first. The database numbers the entries, because an id only begins with a time, and each server has its own clock.
 - **Once.** Unique indexes allow a payment one entry each for `sending` and `settled`, one for its ending, whichever it is, and one for an arrival after `stopped`, and each bank's reference for a line back only once. `settled` and `refused` exclude each other.
 - **Whole numbers.** Amounts are `bigint`, never zero, and the currency is `SYP`.
 

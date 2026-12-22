@@ -249,12 +249,14 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
             await _phone.ApproveAsync("changePin", "999111");
         }
 
-        Assert.Equal("too-many-pins", (await _phone.ApproveAsync("changePin")).Problem);
+        // On this phone, the PIN approves nothing any more, however long they wait (PaymentLockTests).
+        Assert.Equal("sign-in-again", (await _phone.ApproveAsync("changePin")).Problem);
+        Assert.Equal("too-many-pins", (await _phone.UnlockAsync()).Problem);
         Assert.Equal(HttpStatusCode.OK, (await _phone.ApproveAsync("changePin", _faceId)).Status);
         Assert.Equal(HttpStatusCode.NoContent, (await ChangePinAsync(_phone)).Status);
 
         Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync(NewPin)).Status);
-        Assert.Equal("wrong-pin", (await _phone.UnlockAsync()).Problem); // and there are five new tries
+        Assert.Equal("wrong-pin", (await _phone.UnlockAsync()).Problem); // the wait is over, and the old one is wrong now
     }
 
     /// <summary>Whether a PIN is easy depends on the person's number too, so this must not become a way to ask about it.</summary>

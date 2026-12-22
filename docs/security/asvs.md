@@ -16,7 +16,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | A payment's steps happen in order, and each once | 2.3.1 | #34, #36 | |
 | Limits hold, also for 50 payments at the same moment | 2.3.2, 2.3.4, 15.4.2 | #37 | |
 | A payment is saved whole or not at all | 2.3.3 | #34 | |
-| Money moves in entries that add up to zero, and the database refuses to change one | 2.3.3 | #34 | `LedgerTests.cs`, `LedgerExampleTests.cs` |
+| Money moves in entries that add up to zero, one after the other, and the database refuses to change one | 2.3.3, 15.4.2 | #34 | `LedgerTests.cs`, `LedgerExampleTests.cs` |
 | Two staff members for unfreezing, recalls, limits, fees, shops and stuck payments | 2.3.5 | #46 to #50 | |
 | Bots are held off when codes are sent and names looked up | 2.4.1 | #30, #34 | `BotCheckTests.cs`, `CodeLimitTests.cs`, for codes; `RecipientTests.cs`, for names |
 
@@ -36,7 +36,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
 | Plain HTTP is refused, not redirected | 4.1.2 | #58 | |
-| Bank messages are signed one by one | 4.1.5 | #32, #34, #36 | `SignedQuestionTests.cs`, `SignedMessageTests.cs`, for balances; `PaymentGatewayTests.cs`, for orders and questions |
+| Bank messages are signed one by one | 4.1.5 | #32, #34, #36 | `SignedQuestionTests.cs`, `SignedMessageTests.cs`, for balances; `SignedPaymentTests.cs`, for orders and questions |
 | A proxy in front can't be fooled about who is asking | 4.1.3, 15.3.4 | #29, #30, #58 | `ClientAddress.cs`, `web/Caddyfile`, `CodeLimitTests.cs` |
 
 ## Files (V5)
@@ -126,7 +126,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| Personal data is masked | 16.2.5 | #25, #56 | `ConsoleTests.cs`, `PersonalDataTests.cs`, `personal-data.spec.ts` |
+| Personal data is masked, and can't get into the audit log | 16.2.5 | #25, #34, #56 | `ConsoleTests.cs`, `PersonalDataTests.cs`, `AuditLogTests.cs`, `personal-data.spec.ts` |
 | Signing in, refusals, approvals and staff actions are recorded | 16.3.1 to 16.3.3 | #29, #31, #34, #45 | `SignInLogTests.cs`, for signing in, unlocking and approving |
 | Nobody can change the audit log unnoticed (ADR 0006) | 16.4.2, 16.4.3 | #45 | |
 | Errors tell strangers nothing about the inside | 16.5.1, 16.5.4 | #25 | `ErrorTests.cs` |

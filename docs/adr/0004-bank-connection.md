@@ -78,6 +78,10 @@ The recipient's bank answers in the same way what arrived. Our gateway knows a p
 
 **The gateway writes an order down before it does anything with it,** encrypted, and keeps it for good. That is rule 2. What the core system has booked decides, and not what the gateway remembers. So if it stops in the middle, the answer is still right: booked, still open, or, a minute after the last message ran out, refused. The time limit goes along to the core system, which looks at it right before it books (rule 3).
 
+**A core system can be slow, and an order can wait in it long after everybody has given up on the call.** So the gateway writes down how long an order counts before it calls the core system, and has no transaction open while it waits. A repeat makes that time longer, also if its own call never comes back. "Not enough money" is final only if no other call for the same payment is still open, because the same order may be waiting there a second time. And if something is booked although it was refused, the answer shows the line beside the refusal.
+
+**References belong to a partner,** also in the core system: two partners can use the same one for two payments. What the core system finds under a reference counts only if it is exactly the payment that was ordered.
+
 **The gateway's own tokens don't depend on the key that signs messages.** OpenIddict would make them as JWTs, signed with it. Then every link would end a week after that key was changed, and whoever stole it could make tokens. So ASP.NET Core Data Protection makes them, with keys in the gateway's database that live for ten years, as in ADR 0002, and the gateway accepts no token that is a JWT. A certificate of the bank locks those keys and signs them, so one that somebody adds to the database isn't used. OpenIddict also gives out a new refresh token at every use, even when the old one stays. The gateway doesn't, because each look at a balance would leave a row for a year.
 
 ## The approval goes to the bank as proof

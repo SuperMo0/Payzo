@@ -47,15 +47,28 @@ Wrong PINs count together, whether they were typed for signing in, unlocking or 
 
 **The fifth wrong PIN in a row locks payments until there is a new PIN.** It doesn't matter where the five were typed. A pause alone wouldn't do: whoever waits long enough could go on guessing. While payments are locked, a payment doesn't look at the PIN at all.
 
-By itself, this would be a weapon: whoever holds a phone of the owner, or a copy of its cookie, can type five wrong PINs, and again after each new PIN. So **each phone gets only five tries that count for everybody.** The session keeps a count of its own. Once five in a row were typed on a phone:
+By itself, this would be a weapon: whoever holds a phone of the owner, its SIM card or a copy of its cookie can type five wrong PINs, and again after each new PIN. So **each phone gets only five tries that count for everybody,** and signing in counts like one more phone. Each keeps a count of its own.
+
+**Once five in a row were typed on a phone:**
 
 - Wrong ones that are typed there from then on pause only this phone, for 15 minutes and then twice as long each time, up to a day. They lock no payments and pause no other phone.
-- The right PIN still unlocks it. But a PIN approves no payment there until the phone has signed in again with a code. Face ID still does.
-- A new PIN that is chosen on this phone ends its wait, and changes nothing else about it. Only signing in again does, and that needs a code and the PIN.
+- The right PIN still unlocks it, and **approves nothing else there** until the phone has signed in again with a code. Somebody may be guessing on it, and everything else leads to money: a new passkey pays, and so does a new PIN. Face ID still approves. A new kind of approval is refused there by itself, unless its code says otherwise.
+- The right PIN gives no tries back either. With a copied cookie, the wrong ones are the thief's and the right ones the owner's.
 
-So a stolen phone can lock the payments once. A copy of the cookie can too. Then the owner signs out, which makes the copy worthless, and in again.
+**Once signing in has used up its five:**
 
-**What stays:** after that one time the owner needs a new PIN. Until #43 brings another way, only somebody who knows the old one or has Face ID can choose it. And whoever gets a code for the number can type five more.
+- Wrong ones that are typed there pause only signing in. Phones that are signed in go on, and pay. That stays so for good, also after a new PIN.
+- The right PIN there gives the tries back. It came with a code, so it is the owner.
+- If the five were spread, and some of them came from signing in, signing in has used up its own too. Otherwise somebody with the SIM card and a copied cookie could lock payments five times.
+
+So a stolen phone, its SIM card and a copy of a cookie can each lock the payments once. With a copied cookie, the owner signs out, which makes the copy worthless, and in again.
+
+**What stays for the owner of a stolen phone or SIM card:**
+
+- After each of these times they need a new PIN. Until #43 brings another way, only somebody who knows the old one or has Face ID can choose it.
+- While somebody else gets the codes, they can keep signing in paused, up to a day each time. A phone that is signed in still works, and a new PIN ends the wait. Without such a phone, the owner has to get the number back from the phone company first.
+- Up to four wrong PINs in a row cost nothing, and the right one gives them back. Somebody with a copied cookie gets four guesses for each time the owner types the PIN on that phone.
+- Somebody with copies of the cookies of two phones, both in use, can spread five over the two again and again.
 
 ## Why not OAuth
 

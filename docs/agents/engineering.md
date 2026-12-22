@@ -14,7 +14,7 @@
 - **Caching** goes through `HybridCache`, for data that is read often and changes rarely, such as limits and fee tables. Never balances.
 - **Words for people** are in the language the app asks for: read it from `RequestLanguage.Current`. Numbers and dates never follow it.
 - **Time** comes from `TimeProvider`. **Settings** are typed options, checked when the server starts.
-- **Rows that are only ever added,** such as those of the ledger: `migrationBuilder.OnlyAddRowsTo("ledger.entries")` gives the server the right to read and add, and refuses every change, also by the owner.
+- **Rows that are only ever added,** such as those of the ledger: `migrationBuilder.OnlyAddRowsTo("ledger.entries")` gives the server the right to add, and refuses every change, also by the owner. If the server has to read them too, the migration grants that beside it.
 - **Several modules in one transaction.** Whoever saves something passes its `database.Database` on, and `ILedger` and `IAuditLog` write in the same transaction. So all of it is saved, or nothing.
 - **Changing tables.** While a new version goes out, the old one still works on the same tables. So first expand: add the new column or table, and let the new version write both. Contract, which means removing the old one, waits for a later release, when neither the running version nor the one we would go back to uses it. A migration never renames, removes or tightens something in one go.
 - **Logs** are written with `[LoggerMessage]` methods (source-generated), whose parameters are named after what they hold.
