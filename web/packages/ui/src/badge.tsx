@@ -1,5 +1,5 @@
-import { cn } from "./lib/cn.ts"
 import type { ReactNode } from "react"
+import { cn } from "./lib/cn.ts"
 
 const TONES = {
   neutral: "bg-surface-strong text-ink",

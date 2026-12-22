@@ -1,5 +1,5 @@
-import { cn } from "./lib/cn.ts"
 import { useState } from "react"
+import { cn } from "./lib/cn.ts"
 import { useLook } from "./lib/look.ts"
 import { Flat } from "./logo.tsx"
 import ballDark from "./logo/ball-dark.avif?no-inline"
@@ -32,7 +32,7 @@ const BALL = {
  */
 export function LogoObject({ className }: { className?: string }) {
   const [arrived, setArrived] = useState(0)
-  const isHere = arrived === 2
+  const isHere = arrived >= 2 // they come again when the theme changes
   const count = () => {
     setArrived((pictures) => pictures + 1)
   }

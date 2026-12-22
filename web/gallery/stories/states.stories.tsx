@@ -40,7 +40,7 @@ export const Empty = () => {
     },
   })
   return (
-    <div className="flex min-h-dvh flex-col p-6">
+    <div className="flex min-h-dvh flex-col p-3">
       <EmptyState
         icon={Users}
         title={words.title}
@@ -52,10 +52,34 @@ export const Empty = () => {
   )
 }
 
+/** A screen about one number shows it, instead of a sign. */
+export const OneNumber = () => {
+  const words = useWords({
+    ar: { title: "هل عمرك 18 سنة أو أكثر؟", yes: "نعم", no: "لا" },
+    en: { title: "Are you 18 or older?", yes: "Yes", no: "No" },
+  })
+  return (
+    <div className="flex min-h-dvh flex-col p-3">
+      <EmptyState
+        picture={<span className="text-giant font-bold">18</span>}
+        title={words.title}
+        action={
+          <>
+            <Button wide>{words.yes}</Button>
+            <Button wide variant="secondary">
+              {words.no}
+            </Button>
+          </>
+        }
+      />
+    </div>
+  )
+}
+
 function ErrorExample({ problem }: { problem: "unreachable" | "failed" }) {
   const [retrying, setRetrying] = useState(false)
   return (
-    <div className="flex min-h-dvh flex-col p-6">
+    <div className="flex min-h-dvh flex-col p-3">
       <ErrorState
         heading="h1"
         problem={problem}
@@ -91,7 +115,7 @@ export const KnownProblem = () => {
     },
   })
   return (
-    <div className="flex min-h-dvh flex-col p-6">
+    <div className="flex min-h-dvh flex-col p-3">
       <h1 className="mb-3 text-lg">{words.screen}</h1>
       <ErrorState
         problem="failed"

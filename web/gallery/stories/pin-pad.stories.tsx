@@ -1,6 +1,7 @@
+import { Button } from "@payzo/ui/button"
 import { EmptyState } from "@payzo/ui/empty-state"
 import { PinPad } from "@payzo/ui/pin-pad"
-import { LockOpen } from "lucide-react"
+import { LockOpen, ScanFace } from "lucide-react"
 import { useState } from "react"
 import { useWords } from "./words.ts"
 
@@ -114,6 +115,29 @@ export const Offline = () => {
           throw new Error("No answer")
         }}
       />
+    </div>
+  )
+}
+
+/** The PIN is the second way. What stands above it isn't orange, because the digits are. */
+export const BesideFaceId = () => {
+  const words = useWords({
+    ar: { title: "بايزو مقفل", unlock: "فتح القفل", pin: "أو اكتب رقمك السري" },
+    en: { title: "Payzo is locked", unlock: "Unlock", pin: "Or type your PIN" },
+  })
+  return (
+    <div className="flex min-h-dvh flex-col p-3">
+      <PinPad
+        label={words.pin}
+        onError={recordAsUnreachable}
+        onComplete={() => Promise.resolve(undefined)}
+      >
+        <h1 className="px-2 text-2xl">{words.title}</h1>
+        <Button wide variant="strong" className="mt-4">
+          <ScanFace aria-hidden />
+          {words.unlock}
+        </Button>
+      </PinPad>
     </div>
   )
 }

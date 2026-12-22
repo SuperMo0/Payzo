@@ -1,8 +1,8 @@
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
-import { cn } from "./lib/cn.ts"
 import { ChevronRight, type LucideIcon } from "lucide-react"
 import type { ComponentProps, ReactNode } from "react"
+import { cn } from "./lib/cn.ts"
 
 /** Rows on a panel, or each on one of its own. */
 export const List = (props: ComponentProps<"ul">) => (

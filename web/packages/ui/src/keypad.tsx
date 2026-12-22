@@ -1,7 +1,7 @@
-import { cn } from "./lib/cn.ts"
 import { Delete } from "lucide-react"
 import { type KeyboardEvent, type ReactNode, type Ref, useId } from "react"
 import { useTranslation } from "react-i18next"
+import { cn } from "./lib/cn.ts"
 import { inDigits, toWesternDigits } from "./lib/format.ts"
 import { useLook } from "./lib/look.ts"
 

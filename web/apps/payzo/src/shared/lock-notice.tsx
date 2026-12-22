@@ -14,7 +14,9 @@ export function LockNotice() {
   return (
     <NoticeLine>
       <p className="me-auto">{t("lock.soon")}</p>
-      <Button variant="secondary">{t("lock.stay")}</Button>
+      <Button variant="secondary" className="px-3 text-sm">
+        {t("lock.stay")}
+      </Button>
     </NoticeLine>
   )
 }

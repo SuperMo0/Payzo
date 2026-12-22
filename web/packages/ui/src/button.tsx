@@ -1,6 +1,6 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
-import { cn } from "./lib/cn.ts"
 import { LoaderCircle, type LucideIcon } from "lucide-react"
+import { cn } from "./lib/cn.ts"
 
 const VARIANTS = {
   /** The one main action on a screen. */
@@ -64,7 +64,7 @@ export function Button({
   )
 }
 
-/** For a link that looks like an icon button. Give it an `aria-label`. */
+/** For a link that looks like an icon button. Give it an `aria-label`, and on a panel `bg-control`. */
 export const iconButtonStyle = () =>
   cn(
     "inline-flex size-11.5 shrink-0 items-center justify-center rounded-tile border border-transparent bg-surface text-ink transition-[scale] active:not-data-disabled:scale-96 data-disabled:text-muted",

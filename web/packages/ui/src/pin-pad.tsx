@@ -1,8 +1,8 @@
-import { cn } from "./lib/cn.ts"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { Problem } from "./error-state.tsx"
 import { Keypad } from "./keypad.tsx"
+import { cn } from "./lib/cn.ts"
 import { inDigits } from "./lib/format.ts"
 import { useLook } from "./lib/look.ts"
 

@@ -1,7 +1,7 @@
-import { cn } from "./lib/cn.ts"
 import type { ReactNode } from "react"
 import { LargeAmount } from "./amount.tsx"
 import { Keypad } from "./keypad.tsx"
+import { cn } from "./lib/cn.ts"
 import {
   formatAmount,
   nextTyped,

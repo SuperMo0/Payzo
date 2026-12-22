@@ -64,10 +64,18 @@ test("the logo in 3D is the one for the theme on screen", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" })
   await page.goto("/")
   await expect.poll(shown).toMatch(/letters-dark.+avif$/)
+  const flat = page.locator("svg[viewBox='0 0 100 100']")
+  await expect(flat).toBeHidden()
+
+  // The phone turns light in the morning, while the app is open.
+  await page.emulateMedia({ colorScheme: "light" })
+  await expect.poll(shown).toMatch(/letters-light.+avif$/)
+  await page.waitForLoadState("networkidle")
+  await expect(flat).toBeHidden()
 
   await page.evaluate(() => {
-    localStorage.setItem("payzo.preferences", '{"theme":"light"}')
+    localStorage.setItem("payzo.preferences", '{"theme":"dark"}')
   })
   await page.reload()
-  await expect.poll(shown).toMatch(/letters-light.+avif$/)
+  await expect.poll(shown).toMatch(/letters-dark.+avif$/)
 })

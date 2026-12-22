@@ -22,7 +22,7 @@ export function Balance({ account }: { account: LinkedAccountResponse }) {
     return <p className="text-muted">{t("balance.notShown")}</p>
   if (isHidden)
     return (
-      <p className="text-2xl">
+      <p className="flex min-h-15 items-center text-2xl">
         <span role="img" aria-label={t("balance.hidden")}>
           ••••••
         </span>
@@ -57,13 +57,13 @@ function LiveBalance({ id }: { id: string }) {
     )
   if (data && !(balance.isStale && balance.isFetching))
     return (
-      <p>
+      <p className="flex min-h-15 items-center">
         <Amount amount={data.amount} large />
       </p>
     )
   return (
     <Loading>
-      <Skeleton className="h-14 w-60" />
+      <Skeleton className="h-15 w-60" />
     </Loading>
   )
 }

@@ -1,7 +1,7 @@
 import { useTimeout } from "@mantine/hooks"
-import { cn } from "./lib/cn.ts"
 import { type ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { cn } from "./lib/cn.ts"
 
 /**
  * Goes around the `Skeleton`s that take the place of content while it loads. They appear after a
