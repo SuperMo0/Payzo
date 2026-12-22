@@ -12,6 +12,15 @@
         ],
         "summary": "The message shown when the app opens.",
         "operationId": "getWelcome",
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",

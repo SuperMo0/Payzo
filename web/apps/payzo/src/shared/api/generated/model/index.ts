@@ -5,5 +5,6 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './getWelcomeHeaders.zod';
 export * from './problemDetails.zod';
 export * from './welcomeResponse.zod';

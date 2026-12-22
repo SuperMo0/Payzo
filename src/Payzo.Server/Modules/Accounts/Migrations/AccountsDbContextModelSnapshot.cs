@@ -15,7 +15,7 @@ partial class AccountsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222013121_AddWelcomeMessages";
+    public override string LastMigrationId => "20261222025630_AddEnglishWelcome";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -48,6 +48,11 @@ partial class AccountsDbContextModelSnapshot : ModelSnapshot
                     {
                         Language = "ar",
                         Message = "أهلاً بك في بايزو"
+                    },
+                    new
+                    {
+                        Language = "en",
+                        Message = "Welcome to Payzo"
                     });
             });
 #pragma warning restore 612, 618

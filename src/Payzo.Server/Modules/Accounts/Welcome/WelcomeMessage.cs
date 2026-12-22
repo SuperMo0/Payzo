@@ -7,6 +7,7 @@ namespace Payzo.Server.Modules.Accounts.Welcome;
 internal sealed class WelcomeMessage
 {
     public const string Arabic = "ar";
+    public const string English = "en";
 
     /// <summary>Two-letter language code (ISO 639-1).</summary>
     public required string Language { get; init; }
@@ -18,7 +19,9 @@ internal sealed class WelcomeMessage
         public void Configure(EntityTypeBuilder<WelcomeMessage> builder)
         {
             builder.HasKey(welcome => welcome.Language);
-            builder.HasData(new WelcomeMessage { Language = Arabic, Message = "أهلاً بك في بايزو" });
+            builder.HasData(
+                new WelcomeMessage { Language = Arabic, Message = "أهلاً بك في بايزو" },
+                new WelcomeMessage { Language = English, Message = "Welcome to Payzo" });
         }
     }
 }
