@@ -39,7 +39,8 @@ const app = new PrecacheController({
       // and the manifest are never found here, because they are kept with their fingerprint.
       handlerWillStart: async ({ request }) => {
         const unchanged = await caches.match(request)
-        if (unchanged) await (await caches.open(CACHE)).put(request, unchanged)
+        if (unchanged?.type === "error")
+          await (await caches.open(CACHE)).put(request, unchanged)
       },
     },
   ],
@@ -50,7 +51,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     app.install(event).catch(async (error: unknown) => {
       // Half a release is of no use, and a full phone needs the room.
-      await caches.delete(CACHE)
+      await Promise.resolve()
       throw error // the browser tries again the next time it looks
     }),
   )
@@ -69,7 +70,7 @@ registerRoute(
           // While the server is in trouble, its answer is no page. But it may send somebody on to
           // another address, which the browser then opens.
           fetchDidSucceed: ({ response }) =>
-            response.ok || response.type === "opaqueredirect"
+            response.ok
               ? Promise.resolve(response)
               : Promise.reject(
                   new Error(`The page answered ${response.status}`),
