@@ -150,8 +150,10 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
         }
 
         Assert.Equal(Approved, await PayAsync(NewPin));
-        // The right PIN at the end gives signing in its tries back, but not the power to lock payments.
+        // The right PIN gives signing in its tries back, but not the power to lock payments. Another new PIN doesn't either.
         await SignInOnNewPhoneAsync(NewPin);
+        await owner.UnlockAsync(NewPin);
+        await ChangePinAsync(owner, from: NewPin, to: Browser.Pin);
         thief = await ProveOnNewPhoneAsync();
         for (var i = 0; i < 5; i++)
         {
@@ -159,7 +161,7 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
         }
 
         Assert.Equal("", await WhyNotAsync());
-        Assert.Equal(HttpStatusCode.NoContent, (await owner.UnlockAsync(NewPin)).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.UnlockAsync()).Status);
     }
 
     /// <summary>The owner's phone still works while a thief keeps signing in busy. A new PIN lets the owner in there too.</summary>
@@ -392,11 +394,11 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
         return phone;
     }
 
-    private async Task ChangePinAsync(Browser phone)
+    private async Task ChangePinAsync(Browser phone, string from = Browser.Pin, string to = NewPin)
     {
         _clock.Advance(TimeSpan.FromMinutes(1)); // ten PINs a minute
-        Assert.Equal(HttpStatusCode.OK, (await phone.ApproveAsync("changePin")).Status);
-        Assert.Equal(HttpStatusCode.NoContent, (await phone.SendAsync(HttpMethod.Put, "/me/pin", new { pin = NewPin })).Status);
+        Assert.Equal(HttpStatusCode.OK, (await phone.ApproveAsync("changePin", from)).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await phone.SendAsync(HttpMethod.Put, "/me/pin", new { pin = to })).Status);
         _clock.Advance(TimeSpan.FromMinutes(1));
     }
 }
