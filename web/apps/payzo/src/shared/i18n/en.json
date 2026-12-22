@@ -53,16 +53,36 @@
     "pin": {
       "title": "Type your PIN",
       "hint": "The {{length}} digits you chose when you opened your account"
-    },
-    "refused": {
-      "invalid-phone": "Check the number. We need a complete Syrian mobile number.",
-      "too-many-codes": "This number got too many codes. Try again in {{wait}}.",
-      "wrong-code": "That code isn’t right. Check it, then type it again.",
-      "unusable-code": "This code no longer works. Ask for a new one.",
-      "obvious-pin": "That PIN is easy to guess. Choose another one.",
-      "wrong-pin": "That PIN isn’t right. Try again.",
-      "too-many-pins": "The PIN was typed too many times. Try again in {{wait}}."
     }
+  },
+  "refused": {
+    "invalid-phone": "Check the number. We need a complete Syrian mobile number.",
+    "too-many-codes": "This number got too many codes. Try again in {{wait}}.",
+    "wrong-code": "That code isn’t right. Check it, then type it again.",
+    "unusable-code": "This code no longer works. Ask for a new one.",
+    "obvious-pin": "That PIN is easy to guess. Choose another one.",
+    "wrong-pin": "That PIN isn’t right. Try again.",
+    "too-many-pins": "The PIN was typed too many times. Try again in {{wait}}.",
+    "no-passkey": "Face ID or fingerprint is off for Payzo on this phone. Use your PIN.",
+    "wrong-passkey": "Payzo couldn’t tell that it’s you. Use your PIN.",
+    "challenge-over": "That took too long. Try again.",
+    "approval-needed": "That took too long. Show again that it’s you."
+  },
+  "lock": {
+    "title": "Payzo is locked",
+    "unlock": "Unlock",
+    "pin": "Type your PIN to unlock Payzo",
+    "offline": "You can unlock Payzo once you’re connected to the internet.",
+    "soon": "Payzo locks in half a minute.",
+    "stay": "Keep it open"
+  },
+  "proof": {
+    "title": "First, show that it’s you",
+    "passkey": "Use Face ID or fingerprint",
+    "pin": "Type your PIN",
+    "orPin": "Or type your PIN",
+    "cancelled": "That didn’t work. Try again, or type your PIN.",
+    "passkeyInstead": "You can still use Face ID or your fingerprint."
   },
   "home": {
     "whatItDoes": "Pay from your bank account and get paid straight into it, in lira.",
@@ -159,6 +179,13 @@
   },
   "me": {
     "phone": "Your phone number",
+    "security": {
+      "title": "Security",
+      "faceId": "Face ID or fingerprint",
+      "on": "On",
+      "off": "Off",
+      "pin": "Change your PIN"
+    },
     "language": "Language",
     "languageFailed": "The language couldn’t be changed. Check your internet connection, then try again.",
     "digits": {
@@ -180,6 +207,27 @@
       "text": "To get back in, you’ll need a new code and your PIN.",
       "failed": "You’re still signed in."
     }
+  },
+  "faceId": {
+    "title": "Face ID or fingerprint",
+    "off": "Unlock Payzo with a look or a touch. Your face and your fingerprint stay on your phone, and Payzo never sees them.",
+    "on": "This phone unlocks Payzo with Face ID or your fingerprint. Your PIN always works too.",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "notNow": "Not now",
+    "missing": "This phone or browser can’t do that yet. Set up Face ID, a fingerprint or a screen lock in your phone’s settings, then open Payzo again.",
+    "cancelled": "It’s still off. Try again whenever you like.",
+    "failed": "It couldn’t be turned on. Try again.",
+    "alreadyHere": "It’s already set up on this phone, for example in another browser. You can use it here too.",
+    "useIt": "Use it here"
+  },
+  "changePin": {
+    "title": "Change your PIN",
+    "new": "Choose a new PIN",
+    "unsure": "The connection broke, so your PIN may have changed already. Try the new one first.",
+    "done": "Your PIN was changed",
+    "doneText": "From now on, use the new one on all your phones. The others stay signed in, and Face ID still works there.",
+    "back": "Back to Me"
   },
   "install": {
     "title": "Add Payzo to your apps",

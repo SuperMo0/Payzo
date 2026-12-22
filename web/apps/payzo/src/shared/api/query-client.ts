@@ -14,6 +14,7 @@ export const queryClient = new QueryClient({
     },
     // What somebody taps without a connection fails at once, and they decide what to do next. The
     // default keeps it and sends it later by itself. For a payment, that would be another one.
-    mutations: { networkMode: "always" },
+    // It also keeps what was sent for five minutes, and that can be a PIN.
+    mutations: { networkMode: "always", gcTime: 0 },
   },
 })

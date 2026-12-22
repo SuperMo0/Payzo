@@ -1,6 +1,6 @@
 # Personal data is encrypted by the server, with keys the database can't open
 
-Whoever steals the database, or a backup of it, must not be able to read who our customers are. So the server encrypts names, phone numbers and the hashes of PINs with **ASP.NET Core Data Protection** before it stores them. Every value is bound to its table, column and row, so one that somebody moved can't be read.
+Whoever steals the database, or a backup of it, must not be able to read who our customers are. So the server encrypts names, phone numbers, passkeys and the hashes of PINs with **ASP.NET Core Data Protection** before it stores them. Every value is bound to its table, column and row, so one that somebody moved can't be read.
 
 Only the `migrate` command makes keys, and it runs with every release:
 
@@ -38,7 +38,7 @@ Banks get the certificate from the last line, without its private key. A bank's 
 - **A new certificate** goes into the last place first, on every copy of the server, and then into the first. The old ones stay for good, because older keys need them. That is also why the server doesn't mind when one has expired: no browser ever sees it.
 - **A new `Hashing` secret** means making every customer's hash again from their number, and every seal, in one go.
 - **A thief still sees** how many customers there are, when each signed up, and how long a name is.
-- **Whoever can write to the database**, such as its administrator, can't sign in as somebody else by changing only that, because sessions, PINs, numbers and keys are tied to secrets that aren't in it. They can still bring back what was there before, such as the session of a phone that signed out, until its 30 or 90 days end. And they can read and change everything that isn't encrypted.
+- **Whoever can write to the database**, such as its administrator, can't sign in as somebody else by changing only that, because sessions, PINs, numbers, passkeys and keys are tied to secrets that aren't in it. Nor can they open a locked phone, because the time of its last use is tied in the same way. They can still bring back what was there before, such as the session of a phone that signed out, until its 30 or 90 days end, a passkey that its owner turned off, or the PIN from before the last change. So after somebody has seen a PIN, changing it doesn't help against them if they also run the database. And they can read and change everything that isn't encrypted.
 - **Whoever can write to Redis too** gets further. Whether somebody has proven a number stands there in plain text. So they can open an account for a number that isn't theirs, and get as far as the PIN of anybody who has one. The count of wrong PINs is a plain column in the database. If they set it back again and again, they can try all PINs: about 14 hours on average, at 9 a second. Each wrong one leaves a line in the log that names the customer, and #56 raises an alarm when there are many.
 
 ## Considered

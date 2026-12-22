@@ -268,7 +268,7 @@ public sealed class GatewayTests(PayzoServer server)
         using var client = bank.NewClient(Ours);
         var page = await (await OpenAsync(bank, client)).TapAsync(Linking.OpenAccount);
 
-        clock.Advance(TimeSpan.FromMinutes(6));
+        clock.Advance(TimeSpan.FromMinutes(10));
         page = await page.TapAsync(Linking.Agree);
 
         Assert.Equal(HttpStatusCode.BadRequest, page.Status);
@@ -411,7 +411,7 @@ public sealed class GatewayTests(PayzoServer server)
         using var pushed = await PushAsync(client, changed);
         Assert.Equal(HttpStatusCode.Created, pushed.StatusCode);
         var body = await pushed.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
-        Assert.InRange(body.GetProperty("expires_in").GetInt32(), 1, 300);
+        Assert.InRange(body.GetProperty("expires_in").GetInt32(), 1, 599); // FAPI wants less than ten minutes
         var address = QueryHelpers.AddQueryString($"{bank.Address}authorize", new Dictionary<string, string?>
         {
             ["client_id"] = "payzo",

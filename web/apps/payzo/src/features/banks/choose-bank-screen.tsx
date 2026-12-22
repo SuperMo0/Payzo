@@ -7,7 +7,7 @@ import { Loading, Skeleton } from "@payzo/ui/loading"
 import { Landmark } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useStartLink } from "@/shared/api/generated/bank-links"
+import { startLink } from "@/shared/api/generated/bank-links"
 import { useGetBanks } from "@/shared/api/generated/banks"
 import type { BankResponse } from "@/shared/api/generated/model"
 import { problemOf, recordProblem, refusalOf } from "@/shared/api/problem-of"
@@ -15,12 +15,21 @@ import { ServerError } from "@/shared/api/send"
 import { useLastError } from "@/shared/api/use-last-error"
 import { BackLink } from "@/shared/back-link"
 import { usePageTitle } from "@/shared/page-title"
+import { withApproval } from "@/shared/proof/approval"
+import { ApprovalPad } from "@/shared/proof/approval-pad"
 
 /** The person picks their bank, and the app goes to that bank's own page. */
 export function ChooseBankScreen() {
   const { t } = useTranslation()
   usePageTitle(t("link.choose.title"))
-  const { chosen, problem, choose } = useStart()
+  const { chosen, problem, choose, approving, start } = useStart()
+  if (approving)
+    return (
+      <>
+        <BackLink to="/" />
+        <ApprovalPad what="linkAccount" onApproved={start} />
+      </>
+    )
   return (
     <>
       <BackLink to="/" />
@@ -36,11 +45,14 @@ export function ChooseBankScreen() {
   )
 }
 
-/** Starts a link and leaves the app for the bank's page, in the same tab. */
+/**
+ * Asks for an approval, starts a link with it, and leaves the app for the bank's page, in the same tab. An approval
+ * begins one link, so whoever has to choose again approves again.
+ */
 function useStart() {
   const { t } = useTranslation()
   const look = useLook()
-  const start = useStartLink()
+  const [approving, setApproving] = useState(false)
   /** Stays until the bank's page has taken the place of this one. */
   const [chosen, setChosen] = useState<string>()
   const [problem, setProblem] = useState<string>()
@@ -62,6 +74,8 @@ function useStart() {
       case "link-refused":
       case "unknown-bank":
         return t("link.choose.refused")
+      case "approval-needed":
+        return t("refused.approval-needed")
       default: {
         const problem = recordProblem(error)
         return `${t(`error.${problem}.title`, { ns: "ui" })}. ${t(`error.${problem}.whatToDo`, { ns: "ui" })}`
@@ -69,19 +83,27 @@ function useStart() {
     }
   }
 
-  const choose = async (bankId: string) => {
+  const choose = (bankId: string) => {
     if (chosen) return
     setChosen(bankId)
     setProblem(undefined)
+    setApproving(true)
+  }
+
+  const start = async (approval: string) => {
+    setApproving(false)
     try {
-      const { address } = await start.mutateAsync({ data: { bankId } })
+      const { address } = await startLink(
+        { bankId: chosen! },
+        withApproval(approval),
+      )
       window.location.assign(address)
     } catch (error) {
       setProblem(explain(error))
       setChosen(undefined)
     }
   }
-  return { chosen, problem, choose: (bankId: string) => void choose(bankId) }
+  return { chosen, problem, choose, approving, start }
 }
 
 function Banks({

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Payzo.Server.Database;
+using Payzo.Server.Modules.Accounts.Approvals;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Modules.Accounts.Sessions;
 using Payzo.Server.Security;
@@ -16,11 +17,15 @@ internal sealed record SignUpRequest(bool IsAdult, [property: Required, RegularE
 
 internal static class SignUp
 {
+    /// <summary>
+    /// The answer is an approval for turning Face ID on for this phone. Whoever signs up has just typed their PIN twice.
+    /// </summary>
     public static void MapSignUp(this IEndpointRouteBuilder api) =>
         api.MapPost("/sign-up", async (
                 SignUpRequest request, HttpContext context, SignInAttempts attempts, CustomerDirectory customers,
                 UserManager<Customer> identity, CurrentCustomer currentCustomer, AccountsDbContext database, Phones phones,
-                PersonalDataEncryption encryption, PinTurns turns, TimeProvider time, SignInLog log, CancellationToken cancellationToken) =>
+                PersonalDataEncryption encryption, PinTurns turns, ApprovalsInAdvance approvals, TimeProvider time, SignInLog log,
+                CancellationToken cancellationToken) =>
             {
                 if (await attempts.FindAsync(context.Request) is not { IsProven: true } attempt
                     || await customers.FindIdAsync(attempt.Phone, cancellationToken) is not null)
@@ -68,11 +73,12 @@ internal static class SignUp
                 }
 
                 await context.SignInAsync(SessionStore.Person(id, attempt.SessionId));
+                var approval = await approvals.KeepForNewAsync(customer, attempt.SessionId);
                 await attempts.FinishAsync(context, attempt);
                 log.SignedUp(id);
-                return Results.NoContent();
+                return Results.Ok(new ApprovalResponse(approval));
             })
-            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApprovalResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)

@@ -12,8 +12,8 @@ using Payzo.Server.Modules.Accounts;
 namespace Payzo.Server.Modules.Accounts.Migrations;
 
 [DbContext(typeof(AccountsDbContext))]
-[Migration("20261222111943_LetBanksNameCustomers")]
-partial class _20261222111943_LetBanksNameCustomers
+[Migration("20261222144108_LetBanksNameCustomers")]
+partial class _20261222144108_LetBanksNameCustomers
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -88,11 +88,48 @@ partial class _20261222111943_LetBanksNameCustomers
                 b.ToTable("customers", "accounts");
             });
 
+        modelBuilder.Entity("Payzo.Server.Modules.Accounts.Passkeys.Passkey", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("CredentialHash")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("credential_hash");
+
+                b.Property<Guid>("CustomerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("customer_id");
+
+                b.Property<string>("Data")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("data");
+
+                b.HasKey("Id")
+                    .HasName("pk_passkeys");
+
+                b.HasIndex("CredentialHash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_passkeys_credential_hash");
+
+                b.HasIndex("CustomerId")
+                    .HasDatabaseName("ix_passkeys_customer_id");
+
+                b.ToTable("passkeys", "accounts");
+            });
+
         modelBuilder.Entity("Payzo.Server.Modules.Accounts.Sessions.Session", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
                     .HasColumnName("id");
+
+                b.Property<string>("ActiveAt")
+                    .HasColumnType("text")
+                    .HasColumnName("active_at");
 
                 b.Property<Guid>("CustomerId")
                     .HasColumnType("uuid")
@@ -106,6 +143,10 @@ partial class _20261222111943_LetBanksNameCustomers
                 b.Property<DateTimeOffset>("LastUsedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("last_used_at");
+
+                b.Property<Guid?>("PasskeyId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("passkey_id");
 
                 b.Property<DateTimeOffset>("SignedInAt")
                     .HasColumnType("timestamp with time zone")
@@ -125,6 +166,9 @@ partial class _20261222111943_LetBanksNameCustomers
                 b.HasIndex("KeyHash")
                     .IsUnique()
                     .HasDatabaseName("ix_sessions_key_hash");
+
+                b.HasIndex("PasskeyId")
+                    .HasDatabaseName("ix_sessions_passkey_id");
 
                 b.ToTable("sessions", "accounts");
             });
@@ -158,6 +202,16 @@ partial class _20261222111943_LetBanksNameCustomers
                     });
             });
 
+        modelBuilder.Entity("Payzo.Server.Modules.Accounts.Passkeys.Passkey", b =>
+            {
+                b.HasOne("Payzo.Server.Modules.Accounts.Customers.Customer", null)
+                    .WithMany()
+                    .HasForeignKey("CustomerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_passkeys_customers_customer_id");
+            });
+
         modelBuilder.Entity("Payzo.Server.Modules.Accounts.Sessions.Session", b =>
             {
                 b.HasOne("Payzo.Server.Modules.Accounts.Customers.Customer", null)
@@ -166,6 +220,12 @@ partial class _20261222111943_LetBanksNameCustomers
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_sessions_customers_customer_id");
+
+                b.HasOne("Payzo.Server.Modules.Accounts.Passkeys.Passkey", null)
+                    .WithMany()
+                    .HasForeignKey("PasskeyId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_sessions_passkeys_passkey_id");
             });
 #pragma warning restore 612, 618
     }

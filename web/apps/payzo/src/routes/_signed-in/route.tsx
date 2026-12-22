@@ -1,4 +1,5 @@
-import { createFileRoute, redirect } from "@tanstack/react-router"
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router"
+import { UnlockFirst } from "@/features/lock/unlock-first"
 import { whoIsSignedIn } from "@/shared/api/session"
 import { CheckingSession, SessionError } from "@/shared/session-screens"
 
@@ -13,8 +14,17 @@ export const Route = createFileRoute("/_signed-in")({
     const step = await currentStep(context.queryClient)
     throw redirect({ to: STEPS[step] })
   },
+  component: SignedIn,
   pendingComponent: CheckingSession,
   pendingMs: 0,
   pendingMinMs: 0,
   errorComponent: SessionError,
 })
+
+function SignedIn() {
+  return (
+    <UnlockFirst>
+      <Outlet />
+    </UnlockFirst>
+  )
+}

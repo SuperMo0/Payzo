@@ -12,9 +12,10 @@ internal static class Linking
     public const string Agree = "أوافق";
     public const string Cancel = "إلغاء";
 
-    /// <summary>Asks Payzo for the way to a bank, and opens it.</summary>
+    /// <summary>Approves it with the PIN, asks Payzo for the way to a bank, and opens it.</summary>
     public static async Task<BankPage> GoToBankAsync(this Browser browser, TestBankServer bank, string id = "jasmine")
     {
+        Assert.Equal(HttpStatusCode.OK, (await browser.ApproveAsync("linkAccount")).Status);
         var started = await browser.PostAsync("/bank-links", new { bankId = id });
         Assert.Equal((HttpStatusCode.OK, null), (started.Status, started.Problem));
         return await BankPage.OpenAsync(bank.NewClient(), new Uri(started.Body.GetProperty("address").GetString()!));

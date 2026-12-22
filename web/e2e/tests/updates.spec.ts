@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { SCREENS } from "../accessibility.ts"
-import { newNumber } from "../customer.ts"
+import { newNumber, tapPin } from "../customer.ts"
 import {
   openAndKeep,
   RELEASES,
@@ -19,12 +19,15 @@ const tab = (page: Page, name: string) =>
 const mark = (page: Page) => page.evaluate("window.mark = true")
 const isMarked = (page: Page) => page.evaluate("window.mark === true")
 
-/** The app has been open for a while, and the person comes back to it. */
-async function comeBackLater(page: Page) {
+/** The app has been open for a while, and the person comes back to it and unlocks it. */
+async function comeBackLater(page: Page, { signedIn = true } = {}) {
   await page.clock.fastForward("16:00")
   await page.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange")),
   )
+  if (!signedIn) return
+  await tapPin(page)
+  await expect(page.getByRole("navigation")).toBeVisible()
 }
 
 /** The releases on the phone, or nothing while another one is arriving. */
@@ -349,7 +352,7 @@ test("nobody gets the offer while they sign in, and the steps go on in the old r
     .toBe(true)
   await mark(page)
   server.release = "next"
-  await comeBackLater(page)
+  await comeBackLater(page, { signedIn: false })
   await expect.poll(() => keptReleases(page)).toEqual(["first", "next"])
   await expect(offer(page)).toBeHidden()
 

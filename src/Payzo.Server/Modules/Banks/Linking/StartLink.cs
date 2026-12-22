@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Contracts;
@@ -17,12 +18,19 @@ internal static class StartLink
 {
     public static void MapStartLink(this IEndpointRouteBuilder api) =>
         api.MapPost("/bank-links", async (
-                StartLinkRequest request, HttpContext context, CurrentCustomer customer, BankConnections banks, ICustomerProfile profile,
-                RateLimits limits, IOptions<BanksSettings> settings, ILogger<LinkedAccounts> logger, CancellationToken cancellationToken) =>
+                StartLinkRequest request, [FromHeader(Name = IApprovalsInAdvance.Header)] string? approvalSecret, HttpContext context,
+                CurrentCustomer customer, BankConnections banks, ICustomerProfile profile, IApprovalsInAdvance approvals, RateLimits limits, IOptions<BanksSettings> settings, ILogger<LinkedAccounts> logger, CancellationToken cancellationToken) =>
             {
                 if (banks.Find(request.BankId) is not var (connection, bank))
                 {
                     return LinkProblems.UnknownBank;
+                }
+
+                // Whoever finds an open phone can't link a bank account of their own to it.
+                var check = await approvals.TakeAsync(approvalSecret, ApprovalSubject.LinkAccount);
+                if (!check.IsApproved(out var approval, out var refusal))
+                {
+                    return refusal;
                 }
 
                 var limit = await limits.TakeAsync($"bank-links:{customer.Id}", settings.Value.MostLinksAnHour, TimeSpan.FromHours(1));
@@ -37,7 +45,7 @@ internal static class StartLink
                 try
                 {
                     var link = new LinkStart(
-                        customer.Id, bank, await profile.PhoneNumberAsync(cancellationToken), settings.Value.ReturnAddressFor(context.Request, connection));
+                        approval, customer.Id, bank, await profile.PhoneNumberAsync(cancellationToken), settings.Value.ReturnAddressFor(context.Request, connection));
                     return Results.Ok(new StartLinkResponse(await connection.StartLinkAsync(link, context, patience.Token)));
                 }
                 catch (BankConnectionException error)
@@ -58,5 +66,5 @@ internal static class StartLink
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("startLink")
             .WithTags("Banks")
-            .WithSummary("Asks a bank to link an account, and says where the person agrees to it.");
+            .WithSummary("Asks a bank to link an account, and says where the person agrees to it. It needs an approval.");
 }

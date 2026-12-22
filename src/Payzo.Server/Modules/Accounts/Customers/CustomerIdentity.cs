@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Payzo.Server.Modules.Accounts.Passkeys;
 
 namespace Payzo.Server.Modules.Accounts.Customers;
 
@@ -23,8 +23,10 @@ internal static class CustomerIdentity
                 // CustomerDirectory decides about pauses.
                 options.Lockout.MaxFailedAccessAttempts = int.MaxValue;
             })
-            .AddUserStore<UserOnlyStore<Customer, AccountsDbContext, Guid>>()
-            .AddPasswordValidator<ObviousPins>();
+            .AddUserStore<CustomerStore>()
+            .AddPasswordValidator<ObviousPins>()
+            .AddTokenProvider<DataProtectorTokenProvider<Customer>>(TokenOptions.DefaultProvider); // for a new PIN
+        services.AddScoped(provider => (CustomerStore)provider.GetRequiredService<IUserStore<Customer>>());
         services.AddSingleton<IPasswordHasher<Customer>, PinHasher>();
         // It looks for others with the same name, whom row-level security hides. The table's index refuses a second one.
         services.RemoveAll<IUserValidator<Customer>>();

@@ -11,6 +11,8 @@ Write it yourself only if nothing fits, and say in the pull request what you loo
 Chosen so far:
 
 - **Customers' sign-in:** ASP.NET Core Identity, with its cookie and sessions in PostgreSQL. **Staff:** Keycloak.
+- **Face ID and fingerprint:** the passkeys of ASP.NET Core Identity on the server, and `@simplewebauthn/browser` in the app, because browsers from before 2025 can't read the server's options by themselves. Approving payments comes with `fido2-net-lib`.
+- **The lock and its refusal:** ASP.NET Core's authorization, with one requirement in the default policy.
 - **Encryption of personal data:** ASP.NET Core Data Protection. **Keyed hashes:** HMAC-SHA-256, with a key for each purpose from HKDF (RFC 5869).
 - **Work at fixed times:** Quartz.NET. A payment that waits for a bank keeps its state in PostgreSQL, so no workflow engine such as Temporal is needed.
 - **Installing the app and opening it offline:** Workbox, through `vite-plugin-pwa`. The icons come from our own `pnpm brand` and not from `@vite-pwa/assets-generator`: that one needs `sharp`, which brings a library under the LGPL, a licence that isn't on our list. It also can't make our SVG files or the pictures of the brand guide.

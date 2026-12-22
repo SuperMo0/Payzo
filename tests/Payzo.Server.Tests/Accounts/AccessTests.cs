@@ -15,7 +15,7 @@ public sealed class AccessTests(PayzoServer server)
     private static readonly string[] OpenToEverybody =
     [
         "GET /api/v1/developer/inbox", // only on a developer's own computer
-        "GET /api/v1/session", // says only whether this phone is signed in
+        "GET /api/v1/session", // says only whether this phone is signed in, whether it is locked, and whether Face ID is on
         "GET /api/v1/sign-in",
         "GET /api/v1/welcome",
         "POST /api/v1/sign-in",
@@ -25,17 +25,35 @@ public sealed class AccessTests(PayzoServer server)
         "POST /api/v1/sign-up",
     ];
 
+    /// <summary>What a signed-in person can do before they unlock. Nothing here may say who they are.</summary>
+    private static readonly string[] OpenWhileLocked =
+    [
+        "DELETE /api/v1/session",
+        "POST /api/v1/session/unlock",
+        "POST /api/v1/session/unlock/options",
+    ];
+
     /// <summary>Everything that changes something, with a body that is right in every way.</summary>
     public static TheoryData<string, string, string?> Changes => new()
     {
+        { "DELETE", "/me/passkey", null },
         { "DELETE", "/session", null },
+        { "POST", "/approvals", """{ "for": "changePin", "pin": "481516" }""" },
+        { "POST", "/approvals/options", """{ "for": "changePin" }""" },
         { "POST", "/bank-links", """{ "bankId": "jasmine" }""" },
         { "POST", "/bank-links/answer", """{ "connection": "test-banks", "code": "a", "state": "b", "iss": "c" }""" },
+        { "POST", "/me/passkey", """{ "passkey": {} }""" },
+        { "POST", "/me/passkey/options", null },
+        { "POST", "/session/activity", null },
+        { "POST", "/session/unlock", """{ "pin": "481516" }""" },
+        { "POST", "/session/unlock/options", null },
         { "POST", "/sign-in", """{ "pin": "481516" }""" },
         { "POST", "/sign-in/code", """{ "phone": "0944123456" }""" },
         { "POST", "/sign-in/code/check", """{ "code": "123456" }""" },
         { "POST", "/sign-in/new-code", null },
         { "POST", "/sign-up", """{ "isAdult": true, "pin": "481516" }""" },
+        { "PUT", "/me/passkey", """{ "passkey": {} }""" },
+        { "PUT", "/me/pin", """{ "pin": "730264" }""" },
     };
 
     [Fact]
@@ -55,6 +73,43 @@ public sealed class AccessTests(PayzoServer server)
 
         Assert.Equal(HttpStatusCode.Unauthorized, answer.Status);
         Assert.Equal(401, answer.Body.GetProperty("status").GetInt32());
+    }
+
+    /// <summary>Whatever a later ticket adds is locked too, unless somebody puts it into the list.</summary>
+    [Fact]
+    public async Task While_the_app_is_locked_only_the_endpoints_in_this_list_answer()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var copy = server.Start(clock);
+        await using var otherCopy = server.Start(clock);
+        var phone = new Browser(copy.Http);
+        await phone.SignUpWithNewNumberAsync();
+        clock.Advance(TimeSpan.FromMinutes(5));
+
+        var answering = new List<string>();
+        foreach (var endpoint in Endpoints.Select(NameOf).Except(OpenToEverybody).Order(StringComparer.Ordinal))
+        {
+            var (method, address) = endpoint.Split(" /api/v1") is [var left, var right] ? (new HttpMethod(left), right) : default;
+            foreach (var http in (HttpClient[])[copy.Http, otherCopy.Http])
+            {
+                // Each with a cookie of its own, because one of these signs out.
+                var answer = await phone.Copy(http).SendAsync(method, address);
+                if (answer is not { Status: HttpStatusCode.Forbidden, Problem: "locked" })
+                {
+                    answering.Add(endpoint);
+                    break;
+                }
+            }
+
+            if (address == "/session")
+            {
+                phone = new Browser(copy.Http);
+                await phone.SignUpWithNewNumberAsync();
+                clock.Advance(TimeSpan.FromMinutes(5));
+            }
+        }
+
+        Assert.Equal(OpenWhileLocked, answering);
     }
 
     [Fact]

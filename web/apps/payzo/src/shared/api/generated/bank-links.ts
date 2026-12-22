@@ -61,7 +61,7 @@ export const getStartLinkUrl = () => {
 }
 
 /**
- * @summary Asks a bank to link an account, and says where the person agrees to it.
+ * @summary Asks a bank to link an account, and says where the person agrees to it. It needs an approval.
  */
 export const startLink = async (startLinkRequest: StartLinkRequest, options?: Parameters<typeof request>[1]): Promise<StartLinkResponse> => {
 
@@ -113,7 +113,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type StartLinkMutationError = ErrorType<ProblemDetails>
     export type StartLinkMutationVariables = {data: StartLinkRequest}
 
-    /** @summary Asks a bank to link an account, and says where the person agrees to it. */
+    /** @summary Asks a bank to link an account, and says where the person agrees to it. It needs an approval. */
 export const useStartLink = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startLink>>, TError,StartLinkMutationVariables, TContext>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient): UseMutationResult<

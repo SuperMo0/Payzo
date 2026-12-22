@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
+using Payzo.Server.Modules.Accounts.Approvals;
 using Payzo.Server.Modules.Accounts.Codes;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Accounts.Customers;
+using Payzo.Server.Modules.Accounts.Passkeys;
 using Payzo.Server.Modules.Accounts.Sessions;
 using Payzo.Server.Modules.Accounts.SignIn;
 using Payzo.Server.Modules.Accounts.Welcome;
@@ -41,18 +43,29 @@ internal sealed class AccountsModule : IModule
         builder.Services.AddScoped<CustomerDirectory>();
         builder.Services.AddScoped<ICustomerProfile, CustomerProfile>();
         builder.Services.AddScoped<SignInState>();
+        builder.Services.AddScoped<OneTimeNotes>();
+        builder.Services.AddScoped<ApprovalsInAdvance>();
+        builder.Services.AddScoped<IApprovalsInAdvance>(services => services.GetRequiredService<ApprovalsInAdvance>());
+        builder.Services.AddScoped<Proofs>();
+        builder.Services.AddScoped<IApprovals>(services => services.GetRequiredService<Proofs>());
 
         builder.Services.AddCustomerIdentity();
         builder.Services.AddSessions();
+        builder.Services.AddPasskeys();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
         api.MapGetMe();
+        api.MapChangePin();
+        api.MapTurnPasskeyOnOrOff();
+        api.MapApprove();
         api.MapGetWelcome();
 
         api.MapGetSession();
         api.MapSignOut();
+        api.MapNoteActivity();
+        api.MapUnlock();
 
         var beforeSignIn = api.MapGroup("").AllowAnonymous();
         beforeSignIn.MapGetSignIn();
