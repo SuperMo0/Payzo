@@ -2,6 +2,8 @@
 
 The ledger and the audit log can't be made again. So copies are kept apart from the database, the keys apart from both, and we practise putting them back. A backup that was never restored is only a hope.
 
+**This page is for the test in Google's cloud.** With real money, the backups and the second site have to be in Syria too (`docs/spec.md`). What stays the same then: the copies apart, the order when coming back, and the drill.
+
 ## What is copied
 
 | What | Where the copy is | How often | Kept |
