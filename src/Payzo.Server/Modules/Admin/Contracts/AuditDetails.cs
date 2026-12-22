@@ -30,7 +30,7 @@ internal abstract record AuditDetails([property: JsonIgnore] AuditWord What)
 [JsonConverter(typeof(Converter))]
 internal readonly partial record struct AuditWord
 {
-    private const int MostDigits = 40;
+    private const int MostDigits = 4;
 
     private readonly string? _text;
 

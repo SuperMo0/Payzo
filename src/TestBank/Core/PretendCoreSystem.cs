@@ -110,7 +110,7 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
 
     public async Task<Booking?> FindBookingAsync(string partner, string reference, CancellationToken cancellationToken) =>
         await books.Bookings.AsNoTracking()
-            .Where(line => (line.Bank == bank || line.ToBank == bank) && partner.Length > 0 && line.Reference == reference && line.IsFromGateway)
+            .Where(line => (line.Bank == bank || line.ToBank == bank) && line.Partner == partner && line.Reference == reference && line.IsFromGateway)
             .OrderBy(line => line.Id).FirstOrDefaultAsync(cancellationToken) is { } line
             ? ToBooking(line)
             : null;

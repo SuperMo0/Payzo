@@ -18,7 +18,7 @@ internal sealed partial class BankPayments(
     public async Task<bool> SendAsync(PaymentOrder payment, Guid account, CancellationToken cancellationToken)
     {
         var from = (await accounts.AllAsync(cancellationToken)).SingleOrDefault(one => one.Id == account);
-        if (from is null || from.Bank.Id != payment.From.Bank)
+        if (from is null || from.Bank.Id != payment.From.Bank || from.Number != payment.From.Number)
         {
             NotSent(payment.Id, payment.From.Bank, "The person has removed the account."); // so nobody has a permission for it
             return false;

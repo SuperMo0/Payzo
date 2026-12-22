@@ -86,7 +86,7 @@ internal sealed class BanksSettings
             }
 
             // An instruction that was sent at the last moment counts for as long as any message does, and clocks differ.
-            if (times.UnknownCountsAfter < times.SendFor)
+            if (times.UnknownCountsAfter < times.SendFor + SignedMessages.CountsFor + (2 * SignedMessages.ClocksDiffer))
             {
                 yield return $"are wrong: {nameof(PaymentTimes.UnknownCountsAfter)} has to be later than the end of the last instruction";
             }
