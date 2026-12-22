@@ -1,65 +1,67 @@
-import { create } from "zustand"
+import { onlineManager, QueryClient } from "@tanstack/react-query"
+import { useSyncExternalStore } from "react"
 
-/**
- * Whether the app can reach Payzo's address at all. The phone's own word for it isn't enough: it says
- * "online" on Wi-Fi that leads nowhere. So whenever something points to a lost connection, the app
- * asks for the smallest answer there is. Any answer means online, and a slow one isn't "offline".
+/*
+ * Whether the app can reach Payzo's address at all. TanStack Query's `onlineManager` remembers it, and
+ * asks for whatever is missing on screen again once the connection is back. By itself it believes the
+ * phone, which also says "online" on Wi-Fi that leads nowhere. So whenever something points to a lost
+ * connection, the app asks for the smallest answer there is. Any answer means online, and a slow one
+ * isn't "offline".
  */
-export const useConnection = create<{ offline: boolean }>()(() => ({
-  offline: false,
-}))
 
 const TIMEOUT_MS = 5_000
-const FIRST_WAIT_MS = 2_000
-const LONGEST_WAIT_MS = 30_000
 
-let checking: Promise<void> | undefined
-let wait = FIRST_WAIT_MS
-let nextCheck: ReturnType<typeof setTimeout> | undefined
+const isOffline = () => !onlineManager.isOnline()
+const onChange = (changed: () => void) => onlineManager.subscribe(changed)
+export const useOffline = () => useSyncExternalStore(onChange, isOffline)
 
-/** Call this when an answer arrived. */
-export function sawAnswer() {
-  clearTimeout(nextCheck)
-  wait = FIRST_WAIT_MS
-  if (useConnection.getState().offline)
-    useConnection.setState({ offline: false })
-}
-
-/** Finds out whether the phone is offline. While it is, the app goes on asking by itself. */
-export function checkConnection() {
-  checking ??= ask().finally(() => {
-    checking = undefined
-  })
-  return checking
-}
-
-async function ask() {
+/** Asks once, and says whether the app is online. */
+export async function askForConnection() {
   try {
     await fetch("/", {
       method: "HEAD", // the service worker leaves this to the network
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
-    sawAnswer()
-    return
+    onlineManager.setOnline(true)
   } catch (error) {
     const slow = error instanceof DOMException && error.name === "TimeoutError"
-    if (!slow || !navigator.onLine) useConnection.setState({ offline: true })
+    if (!slow || !navigator.onLine) onlineManager.setOnline(false)
   }
-  if (!useConnection.getState().offline) return
-  clearTimeout(nextCheck)
-  nextCheck = setTimeout(() => {
-    if (document.visibilityState === "visible") void checkConnection()
-  }, wait)
-  wait = Math.min(wait * 2, LONGEST_WAIT_MS)
+  return onlineManager.isOnline()
 }
 
-window.addEventListener("offline", () => void checkConnection())
-window.addEventListener("online", () => void checkConnection())
-document.addEventListener("visibilitychange", () => {
-  if (
-    document.visibilityState === "visible" &&
-    useConnection.getState().offline
-  )
-    void checkConnection()
+const untilOnline = new QueryClient()
+untilOnline.mount() // then it notices when somebody looks at the app again
+onlineManager.subscribe((online) => {
+  // Otherwise the next lost connection would wait for the end of this one's last pause.
+  if (online) void untilOnline.cancelQueries()
+})
+
+/**
+ * Finds out whether the phone is offline. While it is, the app goes on asking by itself: less and less
+ * often, and not while nobody looks at it.
+ */
+export function checkConnection() {
+  untilOnline
+    .query({
+      queryKey: ["connection"],
+      queryFn: async () => {
+        if (!(await askForConnection())) throw new Error("No connection")
+        return true
+      },
+      networkMode: "always",
+      retry: true,
+    })
+    .catch(() => undefined) // cancelled: see above
+}
+
+const ask = () => void askForConnection()
+onlineManager.setEventListener(() => {
+  window.addEventListener("online", ask)
+  window.addEventListener("offline", checkConnection)
+  return () => {
+    window.removeEventListener("online", ask)
+    window.removeEventListener("offline", checkConnection)
+  }
 })

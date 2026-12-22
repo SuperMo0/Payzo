@@ -87,6 +87,34 @@ test("Wi-Fi that leads nowhere counts as no internet, whatever the phone says", 
   await expectBackOnline(page)
 })
 
+test("a connection that comes and goes is noticed every time", async ({
+  page,
+  context,
+  server,
+}) => {
+  await page.clock.install()
+  await openAndKeep(page, `${server.url}/activity`)
+  await context.setOffline(true)
+  await expect(notice(page)).toBeVisible()
+  // After eight looks in vain, the app looks only every 30 seconds.
+  for (let looks = 0; looks < 8; looks++) {
+    await expect(async () => {
+      const look = page.waitForEvent("requestfailed", {
+        predicate: (request) => request.method() === "HEAD",
+        timeout: 1_000,
+      })
+      await page.clock.runFor("00:30")
+      await look
+    }).toPass()
+  }
+
+  // Each of these gets less time than that.
+  await context.setOffline(false)
+  await expect(notice(page)).toBeHidden()
+  await context.setOffline(true)
+  await expect(notice(page)).toBeVisible()
+})
+
 test("on a slow connection the app opens as it was kept, and isn't called offline", async ({
   page,
   server,
@@ -206,8 +234,12 @@ test("the phone keeps the app's own files and choices, and nothing else", async 
     for (const name of await caches.keys()) {
       const cache = await caches.open(name)
       for (const request of await cache.keys())
-        files[request.url.replace(location.origin, "")] =
-          await (await cache.match(request))!.text()
+        files[
+          request.url
+            .replace(location.origin, "")
+            // Workbox adds this to a name that doesn't change with its content.
+            .replace(/\?__WB_REVISION__=\w+$/, "")
+        ] = await (await cache.match(request))!.text()
     }
     return {
       files,
@@ -219,11 +251,12 @@ test("the phone keeps the app's own files and choices, and nothing else", async 
   })
 
   const addresses = Object.keys(kept.files)
-  expect(addresses).toContain("/")
-  expect(addresses.length).toBeGreaterThan(10)
-  expect(addresses.filter((it) => it !== "/")).toEqual(
-    addresses.filter((it) => /^\/assets\/[\w-]+\.(js|css|woff2)$/.test(it)),
-  )
+  const isFile = (it: string) => /^\/assets\/[\w.-]+\.(js|css|woff2)$/.test(it)
+  expect(addresses.filter(isFile).length).toBeGreaterThan(10)
+  expect(addresses.filter((it) => !isFile(it)).sort()).toEqual([
+    "/index.html",
+    "/manifest.webmanifest",
+  ])
   expect(JSON.stringify(kept)).not.toMatch(/سارة|944123456/)
   expect(kept.databases).toEqual([])
   expect(kept.cookies).toBe("")

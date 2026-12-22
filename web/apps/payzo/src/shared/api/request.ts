@@ -1,5 +1,6 @@
+import { onlineManager } from "@tanstack/react-query"
 import type { ZodMiniType } from "zod/mini"
-import { checkConnection, sawAnswer } from "@/shared/connection/connection"
+import { checkConnection } from "@/shared/connection/connection"
 import { recordError } from "@/shared/telemetry/record-error"
 import { ProblemDetails } from "./generated/model"
 
@@ -70,11 +71,11 @@ async function send(url: string, { signal, ...init }: RequestInit) {
     })
     const { status, ok } = response
     const text = await response.text()
-    sawAnswer()
+    onlineManager.setOnline(true)
     return { status, ok, text }
   } catch (cause) {
     if (signal?.aborted) throw cause // the app itself no longer wants the answer
-    if (!timeout.aborted) void checkConnection()
+    if (!timeout.aborted) checkConnection()
     throw new UnreachableError({ timedOut: timeout.aborted, cause })
   }
 }

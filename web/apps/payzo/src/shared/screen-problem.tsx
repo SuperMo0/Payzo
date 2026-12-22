@@ -3,7 +3,7 @@ import { ErrorState } from "@payzo/ui/error-state"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { problemOf } from "./api/problem-of"
-import { checkConnection, useConnection } from "./connection/connection"
+import { askForConnection } from "./connection/connection"
 import { isMissingFile } from "./releases/missing-file"
 
 /** Takes the place of a screen that broke, or whose code didn't arrive. */
@@ -13,10 +13,9 @@ export function ScreenProblem({ error }: { error: unknown }) {
 
   const loadAgain = async () => {
     setLoading(true)
-    await checkConnection()
     // Without a connection, loading the page again could leave the person with no app at all.
-    if (useConnection.getState().offline) setLoading(false)
-    else window.location.reload()
+    if (await askForConnection()) window.location.reload()
+    else setLoading(false)
   }
 
   return (

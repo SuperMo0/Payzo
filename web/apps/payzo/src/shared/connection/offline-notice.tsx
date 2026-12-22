@@ -1,11 +1,11 @@
 import { WifiOff } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { useConnection } from "./connection"
+import { useOffline } from "./connection"
 
 /** One line above the tabs, on every screen, while there is no internet. It has nothing to tap. */
 export function OfflineNotice() {
   const { t } = useTranslation()
-  const offline = useConnection(({ offline }) => offline)
+  const offline = useOffline()
   return (
     // Always in the page, because screen readers only say what appears inside of it.
     <div role="status">
