@@ -4,7 +4,6 @@ import { Field } from "@payzo/ui/field"
 import { Form } from "@payzo/ui/form"
 import { inDigits, toWesternDigits } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
-import { Wordmark } from "@payzo/ui/logo"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLocation } from "@tanstack/react-router"
 import { useId, useRef, useState } from "react"
@@ -14,9 +13,8 @@ import { useAskForCode } from "@/shared/api/generated/sign-in"
 import { refusalOf } from "@/shared/api/problem-of"
 import { usePageTitle } from "@/shared/page-title"
 import { TestMoneyNote } from "@/shared/test-money-note"
-import { TopRow } from "@/shared/top-row"
-import { useLanguage } from "@/shared/use-language"
 import { askWithBotCheck, prepareBotCheck } from "./bot-check"
+import { BrandRow } from "./brand-row"
 import { ReceivedCode } from "./received-code"
 import { ADULT, signInQuery } from "./steps"
 import { needsReceivedCode, useSteps } from "./use-steps"
@@ -89,7 +87,7 @@ export function PhoneScreen() {
 
   return (
     <>
-      <BrandRow />
+      <BrandRow back="/welcome" />
       {notice ? (
         <p id={noticeId} role="status" className="mb-4 rounded-panel panel p-5">
           {t(`signIn.notice.${notice}`)}
@@ -146,37 +144,6 @@ export function PhoneScreen() {
         <p>{t("signIn.about", { age: inDigits(ADULT, look) })}</p>
         <TestMoneyNote />
       </div>
-    </>
-  )
-}
-
-/** Somebody who can't read Arabic finds their language on the first screen. */
-function BrandRow() {
-  const { t } = useTranslation()
-  const { shownLanguage, changeLanguage, failed } = useLanguage()
-  const other = shownLanguage === "ar" ? "en" : "ar"
-  return (
-    <>
-      <TopRow
-        end={
-          <Button
-            variant="secondary"
-            className="bg-surface"
-            onClick={() => {
-              changeLanguage(other)
-            }}
-          >
-            <span lang={other}>{other === "en" ? "English" : "العربية"}</span>
-          </Button>
-        }
-      >
-        <Wordmark className="h-8" />
-      </TopRow>
-      {failed ? (
-        <p role="alert" className="mt-2 text-sm text-danger">
-          {t("me.languageFailed")}
-        </p>
-      ) : null}
     </>
   )
 }

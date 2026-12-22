@@ -1,0 +1,161 @@
+/*
+ * The picture on the first screen: a light ball in a seat, with the logo on it and a few things around it. It is
+ * the bar at the bottom, about five times as large. So everything here is a part of the size of the ball, `--seat`,
+ * and the bar is the same picture with a small one.
+ */
+[data-stage] {
+  pointer-events: none;
+
+  /* On the first screen it takes the room that the words leave, and the ball as much of that as fits. */
+  &[data-stage="open"] {
+    order: 1;
+    flex: 1 0 200px;
+    container-type: size;
+    position: relative;
+    margin-inline: -12px;
+
+    [data-part="place"] {
+      --seat: min(73cqw, 84cqh);
+      inset-block-start: calc(100% - var(--seat) * 0.68);
+
+      /* The seat is wider than the screen. While it is still small, on the way back from the sign-in, the ground goes
+         on beside it. Both are drawn as parts of others, so that nothing in the page is wider than the screen. */
+      [data-part="ground"]::before {
+        inset-inline: calc(var(--seat) * -0.85);
+      }
+      &::before,
+      &::after {
+        content: "";
+        position: absolute;
+        inset-block-start: calc(var(--seat) * -0.06);
+        inset-inline-start: calc(var(--seat) * 0.82);
+        width: 300vi;
+        height: 150lvb;
+        background-color: var(--structure);
+      }
+      &::before {
+        translate: -100%;
+        inset-inline-start: calc(var(--seat) * -0.82);
+      }
+    }
+  }
+
+  /* On the steps of the sign-in it is the bar, and lies over what scrolls below it. */
+  &[data-stage="bar"] {
+    position: fixed;
+    z-index: 10;
+    inset-block-end: 0;
+    inset-inline: 0;
+    height: var(--spacing-bar);
+
+    [data-part="place"] {
+      inset-block-start: calc(var(--seat) * 0.06);
+    }
+    [data-thing] {
+      visibility: hidden;
+    }
+  }
+}
+
+/* The middle of the ball. It has no size, so that everything grows and shrinks around this point. */
+[data-part="place"] {
+  position: absolute;
+  inset-inline-start: 50%;
+
+  [data-part="ground"] {
+    display: block;
+  }
+  [data-part="ground"]::before {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(var(--seat) * -0.06);
+    inset-inline: -50vi;
+    height: 150lvb; /* past the end of any screen, where the page cuts it off */
+  }
+  [data-part="ball"] {
+    position: absolute;
+    inset-block-start: calc(var(--seat) / -2);
+    inset-inline-start: calc(var(--seat) / -2);
+    width: var(--seat);
+    height: var(--seat);
+    background-image: var(--ball-light);
+  }
+  [data-part="logo"] {
+    position: absolute;
+    inset-block-start: calc(var(--seat) * -0.415);
+    inset-inline-start: calc(var(--seat) * -0.476);
+    width: calc(var(--seat) * 1.04);
+  }
+}
+
+[data-thing] {
+  position: absolute;
+  inset-block-start: calc(var(--seat) * var(--down));
+  inset-inline-start: calc(var(--seat) * var(--across));
+  width: calc(var(--seat) * var(--wide));
+  translate: -50% -50%;
+
+  picture {
+    display: block;
+    rotate: var(--turned, 0deg);
+  }
+
+  &[data-thing="note"] {
+    --across: -0.45;
+    --down: -0.44;
+    --wide: 0.46;
+    --turned: -4deg;
+  }
+  &[data-thing="coin-orange"] {
+    --across: 0.47;
+    --down: 0.33;
+    --wide: 0.35;
+  }
+  &[data-thing="coin-sky"] {
+    --across: 0.54;
+    --down: -0.4;
+    --wide: 0.27;
+    --turned: 6deg;
+  }
+  &[data-thing="coin-night"] {
+    --across: -0.6;
+    --down: -0.02;
+    --wide: 0.17;
+    --turned: 8deg;
+  }
+  /* The one far away, behind the ball. On a low phone it would be behind the first row. */
+  &[data-thing="coin-light"] {
+    --across: 0.14;
+    --down: -0.77;
+    --wide: 0.16;
+    --turned: -8deg;
+    z-index: -1;
+    filter: blur(1.2px);
+
+    @media (max-height: 760px) {
+      display: none;
+    }
+    &:lang(en) {
+      @media (max-height: 830px) {
+        display: none; /* the words take two lines more */
+      }
+    }
+  }
+  @media (max-height: 640px) {
+    inset-block-start: calc(var(--seat) * var(--down) * 0.9);
+  }
+}
+
+/* The ball in the bar was light until now. */
+[data-part="light"] {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background-image: var(--ball-light);
+}
+
+/* On a high phone, the words get a part of the room, and not only the sky above the ball. */
+[data-first-words] {
+  isolation: isolate;
+  padding-block: clamp(0px, 12svb - 84px, 20px) clamp(16px, 20svb - 130px, 48px);
+}

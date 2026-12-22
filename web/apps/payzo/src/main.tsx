@@ -10,10 +10,15 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { routeTree } from "./routeTree.gen"
 import { queryClient } from "./shared/api/query-client"
-import { checkSession, onSessionChange } from "./shared/api/session"
+import {
+  checkSession,
+  isSignedInHere,
+  onSessionChange,
+} from "./shared/api/session"
 import { checkConnection } from "./shared/connection/connection"
 import { startWords } from "./shared/i18n"
 import { watchUse } from "./shared/lock"
+import { contentComes, untilSettled } from "./shared/movement"
 import { NotFoundScreen } from "./shared/not-found-screen"
 import { startServiceWorker } from "./shared/releases/releases"
 import { ScreenProblem } from "./shared/screen-problem"
@@ -40,8 +45,15 @@ declare module "@tanstack/react-router" {
 router.subscribe("onRendered", ({ fromLocation, pathChanged }) => {
   if (!fromLocation || !pathChanged) return
   const main = document.querySelector("main")
-  const start = main?.querySelector<HTMLElement>("[data-autofocus]") ?? main
+  if (main) contentComes(main)
+  const field = main?.querySelector<HTMLElement>("[data-autofocus]")
+  const moving = untilSettled()
+  const start = moving ? main : (field ?? main)
   start?.focus({ preventScroll: true })
+  // The phone's keyboard would come up over a large movement.
+  void moving?.then(() => {
+    if (document.activeElement === main) field?.focus({ preventScroll: true })
+  })
 })
 
 // What was fetched for one person is never shown to another. The router then finds the right screen.
@@ -51,6 +63,12 @@ onSessionChange(() => {
 })
 void checkSession()
 watchUse()
+
+// Whoever isn't signed in sees the first screen next, so its code comes while the server is asked.
+if (!isSignedInHere())
+  for (const id of ["/_visitor", "/_visitor/welcome"] as const)
+    // If it doesn't arrive, the screen asks for it again.
+    router.loadRouteChunk(router.routesById[id])?.catch(() => undefined)
 
 // The server words some of its answers, so ask for them again in a new language.
 useLook.subscribe((look, before) => {

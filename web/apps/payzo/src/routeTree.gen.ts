@@ -10,31 +10,33 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SignedInRouteRouteImport } from './routes/_signed-in/route'
-import { Route as SignInRouteRouteImport } from './routes/sign-in/route'
+import { Route as VisitorRouteRouteImport } from './routes/_visitor/route'
 import { Route as SignedInIndexRouteImport } from './routes/_signed-in/index'
 import { Route as SignedInSplatRouteImport } from './routes/_signed-in/$'
 import { Route as SignedInActivityRouteImport } from './routes/_signed-in/activity'
 import { Route as SignedInLinkRouteImport } from './routes/_signed-in/link'
 import { Route as SignedInMeRouteImport } from './routes/_signed-in/me'
 import { Route as SignedInPayRouteImport } from './routes/_signed-in/pay'
+import { Route as SignedInReceiveRouteImport } from './routes/_signed-in/receive'
 import { Route as SignedInScanRouteImport } from './routes/_signed-in/scan'
+import { Route as VisitorSignInRouteRouteImport } from './routes/_visitor/sign-in/route'
+import { Route as VisitorWelcomeRouteImport } from './routes/_visitor/welcome'
 import { Route as BankLinkConnectionRouteImport } from './routes/bank-link.$connection'
-import { Route as SignInIndexRouteImport } from './routes/sign-in/index'
-import { Route as SignInAgeRouteImport } from './routes/sign-in/age'
-import { Route as SignInCodeRouteImport } from './routes/sign-in/code'
-import { Route as SignInNewPinRouteImport } from './routes/sign-in/new-pin'
-import { Route as SignInPinRouteImport } from './routes/sign-in/pin'
-import { Route as SignInTooYoungRouteImport } from './routes/sign-in/too-young'
 import { Route as SignedInMeFaceIdRouteImport } from './routes/_signed-in/me_.face-id'
 import { Route as SignedInMePinRouteImport } from './routes/_signed-in/me_.pin'
+import { Route as VisitorSignInIndexRouteImport } from './routes/_visitor/sign-in/index'
+import { Route as VisitorSignInAgeRouteImport } from './routes/_visitor/sign-in/age'
+import { Route as VisitorSignInCodeRouteImport } from './routes/_visitor/sign-in/code'
+import { Route as VisitorSignInNewPinRouteImport } from './routes/_visitor/sign-in/new-pin'
+import { Route as VisitorSignInPinRouteImport } from './routes/_visitor/sign-in/pin'
+import { Route as VisitorSignInTooYoungRouteImport } from './routes/_visitor/sign-in/too-young'
 
 const SignedInRouteRoute = SignedInRouteRouteImport.update({
   id: '/_signed-in',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SignInRouteRoute = SignInRouteRouteImport.update({
-  id: '/sign-in',
-  path: '/sign-in',
+const VisitorRouteRoute = VisitorRouteRouteImport.update({
+  id: '/_visitor',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignedInIndexRoute = SignedInIndexRouteImport.update({
@@ -67,45 +69,30 @@ const SignedInPayRoute = SignedInPayRouteImport.update({
   path: '/pay',
   getParentRoute: () => SignedInRouteRoute,
 } as any)
+const SignedInReceiveRoute = SignedInReceiveRouteImport.update({
+  id: '/receive',
+  path: '/receive',
+  getParentRoute: () => SignedInRouteRoute,
+} as any)
 const SignedInScanRoute = SignedInScanRouteImport.update({
   id: '/scan',
   path: '/scan',
   getParentRoute: () => SignedInRouteRoute,
 } as any)
+const VisitorSignInRouteRoute = VisitorSignInRouteRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => VisitorRouteRoute,
+} as any)
+const VisitorWelcomeRoute = VisitorWelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
+  getParentRoute: () => VisitorRouteRoute,
+} as any)
 const BankLinkConnectionRoute = BankLinkConnectionRouteImport.update({
   id: '/bank-link/$connection',
   path: '/bank-link/$connection',
   getParentRoute: () => rootRouteImport,
-} as any)
-const SignInIndexRoute = SignInIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => SignInRouteRoute,
-} as any)
-const SignInAgeRoute = SignInAgeRouteImport.update({
-  id: '/age',
-  path: '/age',
-  getParentRoute: () => SignInRouteRoute,
-} as any)
-const SignInCodeRoute = SignInCodeRouteImport.update({
-  id: '/code',
-  path: '/code',
-  getParentRoute: () => SignInRouteRoute,
-} as any)
-const SignInNewPinRoute = SignInNewPinRouteImport.update({
-  id: '/new-pin',
-  path: '/new-pin',
-  getParentRoute: () => SignInRouteRoute,
-} as any)
-const SignInPinRoute = SignInPinRouteImport.update({
-  id: '/pin',
-  path: '/pin',
-  getParentRoute: () => SignInRouteRoute,
-} as any)
-const SignInTooYoungRoute = SignInTooYoungRouteImport.update({
-  id: '/too-young',
-  path: '/too-young',
-  getParentRoute: () => SignInRouteRoute,
 } as any)
 const SignedInMeFaceIdRoute = SignedInMeFaceIdRouteImport.update({
   id: '/me_/face-id',
@@ -117,64 +104,101 @@ const SignedInMePinRoute = SignedInMePinRouteImport.update({
   path: '/me/pin',
   getParentRoute: () => SignedInRouteRoute,
 } as any)
+const VisitorSignInIndexRoute = VisitorSignInIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => VisitorSignInRouteRoute,
+} as any)
+const VisitorSignInAgeRoute = VisitorSignInAgeRouteImport.update({
+  id: '/age',
+  path: '/age',
+  getParentRoute: () => VisitorSignInRouteRoute,
+} as any)
+const VisitorSignInCodeRoute = VisitorSignInCodeRouteImport.update({
+  id: '/code',
+  path: '/code',
+  getParentRoute: () => VisitorSignInRouteRoute,
+} as any)
+const VisitorSignInNewPinRoute = VisitorSignInNewPinRouteImport.update({
+  id: '/new-pin',
+  path: '/new-pin',
+  getParentRoute: () => VisitorSignInRouteRoute,
+} as any)
+const VisitorSignInPinRoute = VisitorSignInPinRouteImport.update({
+  id: '/pin',
+  path: '/pin',
+  getParentRoute: () => VisitorSignInRouteRoute,
+} as any)
+const VisitorSignInTooYoungRoute = VisitorSignInTooYoungRouteImport.update({
+  id: '/too-young',
+  path: '/too-young',
+  getParentRoute: () => VisitorSignInRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof SignedInIndexRoute
-  '/sign-in': typeof SignInRouteRouteWithChildren
+  '/sign-in': typeof VisitorSignInRouteRouteWithChildren
   '/$': typeof SignedInSplatRoute
   '/activity': typeof SignedInActivityRoute
   '/link': typeof SignedInLinkRoute
   '/me': typeof SignedInMeRoute
   '/pay': typeof SignedInPayRoute
+  '/receive': typeof SignedInReceiveRoute
   '/scan': typeof SignedInScanRoute
+  '/welcome': typeof VisitorWelcomeRoute
   '/bank-link/$connection': typeof BankLinkConnectionRoute
-  '/sign-in/age': typeof SignInAgeRoute
-  '/sign-in/code': typeof SignInCodeRoute
-  '/sign-in/new-pin': typeof SignInNewPinRoute
-  '/sign-in/pin': typeof SignInPinRoute
-  '/sign-in/too-young': typeof SignInTooYoungRoute
-  '/sign-in/': typeof SignInIndexRoute
   '/me/face-id': typeof SignedInMeFaceIdRoute
   '/me/pin': typeof SignedInMePinRoute
+  '/sign-in/age': typeof VisitorSignInAgeRoute
+  '/sign-in/code': typeof VisitorSignInCodeRoute
+  '/sign-in/new-pin': typeof VisitorSignInNewPinRoute
+  '/sign-in/pin': typeof VisitorSignInPinRoute
+  '/sign-in/too-young': typeof VisitorSignInTooYoungRoute
+  '/sign-in/': typeof VisitorSignInIndexRoute
 }
 export interface FileRoutesByTo {
+  '/': typeof SignedInIndexRoute
   '/$': typeof SignedInSplatRoute
   '/activity': typeof SignedInActivityRoute
   '/link': typeof SignedInLinkRoute
   '/me': typeof SignedInMeRoute
   '/pay': typeof SignedInPayRoute
+  '/receive': typeof SignedInReceiveRoute
   '/scan': typeof SignedInScanRoute
+  '/welcome': typeof VisitorWelcomeRoute
   '/bank-link/$connection': typeof BankLinkConnectionRoute
-  '/sign-in/age': typeof SignInAgeRoute
-  '/sign-in/code': typeof SignInCodeRoute
-  '/sign-in/new-pin': typeof SignInNewPinRoute
-  '/sign-in/pin': typeof SignInPinRoute
-  '/sign-in/too-young': typeof SignInTooYoungRoute
-  '/': typeof SignedInIndexRoute
-  '/sign-in': typeof SignInIndexRoute
   '/me/face-id': typeof SignedInMeFaceIdRoute
   '/me/pin': typeof SignedInMePinRoute
+  '/sign-in/age': typeof VisitorSignInAgeRoute
+  '/sign-in/code': typeof VisitorSignInCodeRoute
+  '/sign-in/new-pin': typeof VisitorSignInNewPinRoute
+  '/sign-in/pin': typeof VisitorSignInPinRoute
+  '/sign-in/too-young': typeof VisitorSignInTooYoungRoute
+  '/sign-in': typeof VisitorSignInIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_signed-in': typeof SignedInRouteRouteWithChildren
-  '/sign-in': typeof SignInRouteRouteWithChildren
+  '/_visitor': typeof VisitorRouteRouteWithChildren
+  '/_visitor/sign-in': typeof VisitorSignInRouteRouteWithChildren
   '/_signed-in/$': typeof SignedInSplatRoute
   '/_signed-in/activity': typeof SignedInActivityRoute
   '/_signed-in/link': typeof SignedInLinkRoute
   '/_signed-in/me': typeof SignedInMeRoute
   '/_signed-in/pay': typeof SignedInPayRoute
+  '/_signed-in/receive': typeof SignedInReceiveRoute
   '/_signed-in/scan': typeof SignedInScanRoute
+  '/_visitor/welcome': typeof VisitorWelcomeRoute
   '/bank-link/$connection': typeof BankLinkConnectionRoute
-  '/sign-in/age': typeof SignInAgeRoute
-  '/sign-in/code': typeof SignInCodeRoute
-  '/sign-in/new-pin': typeof SignInNewPinRoute
-  '/sign-in/pin': typeof SignInPinRoute
-  '/sign-in/too-young': typeof SignInTooYoungRoute
   '/_signed-in/': typeof SignedInIndexRoute
-  '/sign-in/': typeof SignInIndexRoute
   '/_signed-in/me_/face-id': typeof SignedInMeFaceIdRoute
   '/_signed-in/me_/pin': typeof SignedInMePinRoute
+  '/_visitor/sign-in/age': typeof VisitorSignInAgeRoute
+  '/_visitor/sign-in/code': typeof VisitorSignInCodeRoute
+  '/_visitor/sign-in/new-pin': typeof VisitorSignInNewPinRoute
+  '/_visitor/sign-in/pin': typeof VisitorSignInPinRoute
+  '/_visitor/sign-in/too-young': typeof VisitorSignInTooYoungRoute
+  '/_visitor/sign-in/': typeof VisitorSignInIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -186,59 +210,66 @@ export interface FileRouteTypes {
     | '/link'
     | '/me'
     | '/pay'
+    | '/receive'
     | '/scan'
+    | '/welcome'
     | '/bank-link/$connection'
+    | '/me/face-id'
+    | '/me/pin'
     | '/sign-in/age'
     | '/sign-in/code'
     | '/sign-in/new-pin'
     | '/sign-in/pin'
     | '/sign-in/too-young'
     | '/sign-in/'
-    | '/me/face-id'
-    | '/me/pin'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/'
     | '/$'
     | '/activity'
     | '/link'
     | '/me'
     | '/pay'
+    | '/receive'
     | '/scan'
+    | '/welcome'
     | '/bank-link/$connection'
+    | '/me/face-id'
+    | '/me/pin'
     | '/sign-in/age'
     | '/sign-in/code'
     | '/sign-in/new-pin'
     | '/sign-in/pin'
     | '/sign-in/too-young'
-    | '/'
     | '/sign-in'
-    | '/me/face-id'
-    | '/me/pin'
   id:
     | '__root__'
     | '/_signed-in'
-    | '/sign-in'
+    | '/_visitor'
+    | '/_visitor/sign-in'
     | '/_signed-in/$'
     | '/_signed-in/activity'
     | '/_signed-in/link'
     | '/_signed-in/me'
     | '/_signed-in/pay'
+    | '/_signed-in/receive'
     | '/_signed-in/scan'
+    | '/_visitor/welcome'
     | '/bank-link/$connection'
-    | '/sign-in/age'
-    | '/sign-in/code'
-    | '/sign-in/new-pin'
-    | '/sign-in/pin'
-    | '/sign-in/too-young'
     | '/_signed-in/'
-    | '/sign-in/'
     | '/_signed-in/me_/face-id'
     | '/_signed-in/me_/pin'
+    | '/_visitor/sign-in/age'
+    | '/_visitor/sign-in/code'
+    | '/_visitor/sign-in/new-pin'
+    | '/_visitor/sign-in/pin'
+    | '/_visitor/sign-in/too-young'
+    | '/_visitor/sign-in/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   SignedInRouteRoute: typeof SignedInRouteRouteWithChildren
-  SignInRouteRoute: typeof SignInRouteRouteWithChildren
+  VisitorRouteRoute: typeof VisitorRouteRouteWithChildren
   BankLinkConnectionRoute: typeof BankLinkConnectionRoute
 }
 
@@ -251,11 +282,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sign-in': {
-      id: '/sign-in'
-      path: '/sign-in'
-      fullPath: '/sign-in'
-      preLoaderRoute: typeof SignInRouteRouteImport
+    '/_visitor': {
+      id: '/_visitor'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof VisitorRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_signed-in/': {
@@ -300,6 +331,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInPayRouteImport
       parentRoute: typeof SignedInRouteRoute
     }
+    '/_signed-in/receive': {
+      id: '/_signed-in/receive'
+      path: '/receive'
+      fullPath: '/receive'
+      preLoaderRoute: typeof SignedInReceiveRouteImport
+      parentRoute: typeof SignedInRouteRoute
+    }
     '/_signed-in/scan': {
       id: '/_signed-in/scan'
       path: '/scan'
@@ -307,54 +345,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInScanRouteImport
       parentRoute: typeof SignedInRouteRoute
     }
+    '/_visitor/sign-in': {
+      id: '/_visitor/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof VisitorSignInRouteRouteImport
+      parentRoute: typeof VisitorRouteRoute
+    }
+    '/_visitor/welcome': {
+      id: '/_visitor/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof VisitorWelcomeRouteImport
+      parentRoute: typeof VisitorRouteRoute
+    }
     '/bank-link/$connection': {
       id: '/bank-link/$connection'
       path: '/bank-link/$connection'
       fullPath: '/bank-link/$connection'
       preLoaderRoute: typeof BankLinkConnectionRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/sign-in/': {
-      id: '/sign-in/'
-      path: '/'
-      fullPath: '/sign-in/'
-      preLoaderRoute: typeof SignInIndexRouteImport
-      parentRoute: typeof SignInRouteRoute
-    }
-    '/sign-in/age': {
-      id: '/sign-in/age'
-      path: '/age'
-      fullPath: '/sign-in/age'
-      preLoaderRoute: typeof SignInAgeRouteImport
-      parentRoute: typeof SignInRouteRoute
-    }
-    '/sign-in/code': {
-      id: '/sign-in/code'
-      path: '/code'
-      fullPath: '/sign-in/code'
-      preLoaderRoute: typeof SignInCodeRouteImport
-      parentRoute: typeof SignInRouteRoute
-    }
-    '/sign-in/new-pin': {
-      id: '/sign-in/new-pin'
-      path: '/new-pin'
-      fullPath: '/sign-in/new-pin'
-      preLoaderRoute: typeof SignInNewPinRouteImport
-      parentRoute: typeof SignInRouteRoute
-    }
-    '/sign-in/pin': {
-      id: '/sign-in/pin'
-      path: '/pin'
-      fullPath: '/sign-in/pin'
-      preLoaderRoute: typeof SignInPinRouteImport
-      parentRoute: typeof SignInRouteRoute
-    }
-    '/sign-in/too-young': {
-      id: '/sign-in/too-young'
-      path: '/too-young'
-      fullPath: '/sign-in/too-young'
-      preLoaderRoute: typeof SignInTooYoungRouteImport
-      parentRoute: typeof SignInRouteRoute
     }
     '/_signed-in/me_/face-id': {
       id: '/_signed-in/me_/face-id'
@@ -370,6 +380,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInMePinRouteImport
       parentRoute: typeof SignedInRouteRoute
     }
+    '/_visitor/sign-in/': {
+      id: '/_visitor/sign-in/'
+      path: '/'
+      fullPath: '/sign-in/'
+      preLoaderRoute: typeof VisitorSignInIndexRouteImport
+      parentRoute: typeof VisitorSignInRouteRoute
+    }
+    '/_visitor/sign-in/age': {
+      id: '/_visitor/sign-in/age'
+      path: '/age'
+      fullPath: '/sign-in/age'
+      preLoaderRoute: typeof VisitorSignInAgeRouteImport
+      parentRoute: typeof VisitorSignInRouteRoute
+    }
+    '/_visitor/sign-in/code': {
+      id: '/_visitor/sign-in/code'
+      path: '/code'
+      fullPath: '/sign-in/code'
+      preLoaderRoute: typeof VisitorSignInCodeRouteImport
+      parentRoute: typeof VisitorSignInRouteRoute
+    }
+    '/_visitor/sign-in/new-pin': {
+      id: '/_visitor/sign-in/new-pin'
+      path: '/new-pin'
+      fullPath: '/sign-in/new-pin'
+      preLoaderRoute: typeof VisitorSignInNewPinRouteImport
+      parentRoute: typeof VisitorSignInRouteRoute
+    }
+    '/_visitor/sign-in/pin': {
+      id: '/_visitor/sign-in/pin'
+      path: '/pin'
+      fullPath: '/sign-in/pin'
+      preLoaderRoute: typeof VisitorSignInPinRouteImport
+      parentRoute: typeof VisitorSignInRouteRoute
+    }
+    '/_visitor/sign-in/too-young': {
+      id: '/_visitor/sign-in/too-young'
+      path: '/too-young'
+      fullPath: '/sign-in/too-young'
+      preLoaderRoute: typeof VisitorSignInTooYoungRouteImport
+      parentRoute: typeof VisitorSignInRouteRoute
+    }
   }
 }
 
@@ -379,6 +431,7 @@ interface SignedInRouteRouteChildren {
   SignedInLinkRoute: typeof SignedInLinkRoute
   SignedInMeRoute: typeof SignedInMeRoute
   SignedInPayRoute: typeof SignedInPayRoute
+  SignedInReceiveRoute: typeof SignedInReceiveRoute
   SignedInScanRoute: typeof SignedInScanRoute
   SignedInIndexRoute: typeof SignedInIndexRoute
   SignedInMeFaceIdRoute: typeof SignedInMeFaceIdRoute
@@ -391,6 +444,7 @@ const SignedInRouteRouteChildren: SignedInRouteRouteChildren = {
   SignedInLinkRoute: SignedInLinkRoute,
   SignedInMeRoute: SignedInMeRoute,
   SignedInPayRoute: SignedInPayRoute,
+  SignedInReceiveRoute: SignedInReceiveRoute,
   SignedInScanRoute: SignedInScanRoute,
   SignedInIndexRoute: SignedInIndexRoute,
   SignedInMeFaceIdRoute: SignedInMeFaceIdRoute,
@@ -401,31 +455,44 @@ const SignedInRouteRouteWithChildren = SignedInRouteRoute._addFileChildren(
   SignedInRouteRouteChildren,
 )
 
-interface SignInRouteRouteChildren {
-  SignInAgeRoute: typeof SignInAgeRoute
-  SignInCodeRoute: typeof SignInCodeRoute
-  SignInNewPinRoute: typeof SignInNewPinRoute
-  SignInPinRoute: typeof SignInPinRoute
-  SignInTooYoungRoute: typeof SignInTooYoungRoute
-  SignInIndexRoute: typeof SignInIndexRoute
+interface VisitorSignInRouteRouteChildren {
+  VisitorSignInAgeRoute: typeof VisitorSignInAgeRoute
+  VisitorSignInCodeRoute: typeof VisitorSignInCodeRoute
+  VisitorSignInNewPinRoute: typeof VisitorSignInNewPinRoute
+  VisitorSignInPinRoute: typeof VisitorSignInPinRoute
+  VisitorSignInTooYoungRoute: typeof VisitorSignInTooYoungRoute
+  VisitorSignInIndexRoute: typeof VisitorSignInIndexRoute
 }
 
-const SignInRouteRouteChildren: SignInRouteRouteChildren = {
-  SignInAgeRoute: SignInAgeRoute,
-  SignInCodeRoute: SignInCodeRoute,
-  SignInNewPinRoute: SignInNewPinRoute,
-  SignInPinRoute: SignInPinRoute,
-  SignInTooYoungRoute: SignInTooYoungRoute,
-  SignInIndexRoute: SignInIndexRoute,
+const VisitorSignInRouteRouteChildren: VisitorSignInRouteRouteChildren = {
+  VisitorSignInAgeRoute: VisitorSignInAgeRoute,
+  VisitorSignInCodeRoute: VisitorSignInCodeRoute,
+  VisitorSignInNewPinRoute: VisitorSignInNewPinRoute,
+  VisitorSignInPinRoute: VisitorSignInPinRoute,
+  VisitorSignInTooYoungRoute: VisitorSignInTooYoungRoute,
+  VisitorSignInIndexRoute: VisitorSignInIndexRoute,
 }
 
-const SignInRouteRouteWithChildren = SignInRouteRoute._addFileChildren(
-  SignInRouteRouteChildren,
+const VisitorSignInRouteRouteWithChildren =
+  VisitorSignInRouteRoute._addFileChildren(VisitorSignInRouteRouteChildren)
+
+interface VisitorRouteRouteChildren {
+  VisitorSignInRouteRoute: typeof VisitorSignInRouteRouteWithChildren
+  VisitorWelcomeRoute: typeof VisitorWelcomeRoute
+}
+
+const VisitorRouteRouteChildren: VisitorRouteRouteChildren = {
+  VisitorSignInRouteRoute: VisitorSignInRouteRouteWithChildren,
+  VisitorWelcomeRoute: VisitorWelcomeRoute,
+}
+
+const VisitorRouteRouteWithChildren = VisitorRouteRoute._addFileChildren(
+  VisitorRouteRouteChildren,
 )
 
 const rootRouteChildren: RootRouteChildren = {
   SignedInRouteRoute: SignedInRouteRouteWithChildren,
-  SignInRouteRoute: SignInRouteRouteWithChildren,
+  VisitorRouteRoute: VisitorRouteRouteWithChildren,
   BankLinkConnectionRoute: BankLinkConnectionRoute,
 }
 export const routeTree = rootRouteImport
