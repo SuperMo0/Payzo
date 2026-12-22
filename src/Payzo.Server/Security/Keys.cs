@@ -17,10 +17,9 @@ internal sealed class Keys
     public string[] DataProtection { get; init; } = [];
 
     /// <summary>
-    /// Makes the keyed hashes (<see cref="KeyedHash"/>) that find phone numbers, and those of codes: 32 random bytes in
-    /// base64.
+    /// Makes the keyed hashes (<see cref="KeyedHash"/>): 32 random bytes in base64.
     /// </summary>
-    public string PhoneLookup { get; init; } = "";
+    public string Hashing { get; init; } = "";
 
     /// <summary>Reads a certificate with its private key. Answers null if it isn't one.</summary>
     public static X509Certificate2? ReadCertificate(string pem)
@@ -46,7 +45,7 @@ internal sealed class Keys
             (string Setting, string? Wrong)[] found =
             [
                 .. options.DataProtection.DefaultIfEmpty("").Select((pem, i) => ($"{nameof(DataProtection)}:{i}", WhatIsWrongWithCertificate(pem))),
-                (nameof(PhoneLookup), WhatIsWrongWithKey(options.PhoneLookup)),
+                (nameof(Hashing), WhatIsWrongWithKey(options.Hashing)),
             ];
             string[] failures = [.. from one in found where one.Wrong is not null select $"Keys:{one.Setting} {one.Wrong}"];
             return failures is [] ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

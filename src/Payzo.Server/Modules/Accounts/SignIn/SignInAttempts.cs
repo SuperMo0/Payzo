@@ -196,7 +196,7 @@ internal sealed class SignInAttempts(
         return attempt with { ResendAt = resendAt };
     }
 
-    private string HashOf(string id, string code) => hash.Of($"sign-in.code/{id}", code);
+    private string HashOf(string id, string code) => hash.Of("sign-in-code", $"{id}/{code}");
 
     private static string IdOf(string secret) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secret)));
 

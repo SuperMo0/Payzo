@@ -53,5 +53,5 @@ internal sealed class Phones(IOptions<SignInOptions> options, KeyedHash hash)
         return phone is not null;
     }
 
-    public string Lookup(PhoneNumber phone) => hash.Of("accounts.phone", phone.International);
+    public string Lookup(PhoneNumber phone) => hash.Of("phone-lookup", phone.International);
 }
