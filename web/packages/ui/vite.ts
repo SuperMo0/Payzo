@@ -48,10 +48,12 @@ export function firstPaint(): Plugin {
 
 /**
  * What `cn` needs to know to merge class names, for `src/lib/cn.ts`. Its own tables are for every class
- * of Tailwind, which is 2 kB more on the first screen, and don't know our names from tokens.css.
+ * of Tailwind, which is 2 kB more on the first screen, and don't know our names from tokens.css. The file
+ * isn't in git, so `virtual.d.ts` says what it holds. It is in `src`, because Vite watches no file in
+ * `node_modules`: while developing, the browser would keep the old tables.
  */
 export function classTables(): Plugin[] {
-  const out = resolve(import.meta.dirname, "node_modules/.cache/cn-tables.mjs")
+  const out = resolve(import.meta.dirname, "src/lib/cn-tables.ts")
   return [
     cn({
       cwd: import.meta.dirname,
