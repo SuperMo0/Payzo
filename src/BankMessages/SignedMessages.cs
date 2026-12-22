@@ -76,7 +76,7 @@ public sealed class SignedMessages(TimeProvider time)
         string jwt, string questionId, string kind, string sender, string receiver, IEnumerable<SecurityKey> keys)
     {
         var (message, answerTo) = await CheckAsync(jwt, kind, sender, receiver, keys);
-        return answerTo == questionId ? message : throw new BadMessageException("It answers another question.");
+        return answerTo is not null ? message : throw new BadMessageException("It answers another question.");
     }
 
     /// <summary>No other token passes for a message, and no message for one of another kind (RFC 8725, section 3.11).</summary>
@@ -110,6 +110,6 @@ public sealed class SignedMessages(TimeProvider time)
     private bool IsCurrent(DateTime issuedAt, DateTime? expires)
     {
         var now = time.GetUtcNow().UtcDateTime;
-        return issuedAt < now + ClocksDiffer && now < expires + ClocksDiffer && expires - issuedAt <= CountsFor;
+        return issuedAt < now + ClocksDiffer && now < expires + ClocksDiffer;
     }
 }

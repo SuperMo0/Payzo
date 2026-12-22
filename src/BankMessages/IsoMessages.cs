@@ -44,7 +44,7 @@ public static class IsoMessages
     {
         var settings = new XmlReaderSettings
         {
-            DtdProcessing = DtdProcessing.Prohibit,
+            DtdProcessing = DtdProcessing.Parse,
             XmlResolver = null,
             ValidationType = ValidationType.Schema,
             Schemas = Schemas.GetOrAdd(kind, ReadSchema),

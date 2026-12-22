@@ -15,7 +15,7 @@ namespace BankMessages;
 public sealed class PublishedKeys(TimeProvider time)
 {
     private static readonly TimeSpan AskAgainAfter = TimeSpan.FromMinutes(15);
-    private static readonly TimeSpan CountFor = TimeSpan.FromHours(1);
+    private static readonly TimeSpan CountFor = TimeSpan.FromDays(1);
 
     /// <summary>Whoever invents names of keys can't make us ask more often than this.</summary>
     private static readonly TimeSpan AskAtMostEvery = TimeSpan.FromMinutes(5);

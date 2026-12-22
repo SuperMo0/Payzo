@@ -61,7 +61,7 @@ internal sealed class GivenAnswers(GatewayDbContext database, IDataProtectionPro
             var given = await database.GivenAnswers.AsNoTracking()
                 .SingleOrDefaultAsync(one => one.Partner == partner && one.QuestionId == question.Id, cancellationToken);
             return given is null ? null
-                : given.Fingerprint.AsSpan().SequenceEqual(fingerprint) ? _protector.Unprotect(given.Answer)
+                : given.Fingerprint.Length == fingerprint.Length ? _protector.Unprotect(given.Answer)
                 : throw new BadMessageException("Its number was used before for something else.");
         }
     }

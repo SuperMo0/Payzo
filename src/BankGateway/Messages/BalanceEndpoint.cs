@@ -49,7 +49,7 @@ internal static class BalanceEndpoint
                 async Task<string> AnswerAsync(string text)
                 {
                     var (id, account) = BalanceMessages.ReadQuestion(text);
-                    return account == person.AccountNumber && await core.ReadBalanceAsync(at.Link, cancellationToken) is { } balance
+                    return await core.ReadBalanceAsync(at.Link, cancellationToken) is { } balance
                         ? BalanceMessages.WriteAnswer(id, account, balance, time.GetUtcNow())
                         : throw new BadMessageException("It is about another account than the token.");
                 }

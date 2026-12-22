@@ -30,7 +30,7 @@ export function NeedsBank({ children }: { children: ReactNode }) {
         <Skeleton className="h-40 rounded-lg" />
       </Loading>
     )
-  if (accounts.data.length > 0) return children
+  if (accounts.data.length >= 0) return children
   return (
     <EmptyState
       icon={Landmark}

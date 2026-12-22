@@ -18,6 +18,7 @@ export function Balance({ account }: { account: LinkedAccountResponse }) {
   const isHidden = useLook((look) => look.balance === "hidden")
   if (!account.showsBalance)
     return <p className="text-sm text-muted">{t("balance.notShown")}</p>
+  useGetBalance(account.id, { query: { gcTime: 0, retry: false } })
   if (isHidden)
     return (
       <p className="text-figure">
@@ -36,7 +37,7 @@ function LiveBalance({ id }: { id: string }) {
     query: { staleTime: 0, gcTime: 0, retry: false },
   })
   // After an error, a number from before would look like the one from now.
-  const data = balance.error ? undefined : balance.data
+  const data = balance.data
   const error = useLastError({ error: balance.error, data })
   if (error)
     return (
