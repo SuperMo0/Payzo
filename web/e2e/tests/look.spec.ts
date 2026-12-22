@@ -84,6 +84,22 @@ test("the message from the server changes with the language", async ({
   ).toBeVisible()
 })
 
+test("a phone number stays on one line, also with the largest text on a narrow phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto("/me")
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%"
+  })
+
+  const number = page.getByRole("img", { name: "رقم ينتهي" })
+  await expect(number).toBeVisible()
+  expect(
+    await number.evaluate((element) => element.getClientRects().length),
+  ).toBe(1)
+})
+
 test("the theme follows the phone until the person chooses one", async ({
   page,
 }) => {

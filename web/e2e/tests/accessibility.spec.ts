@@ -64,11 +64,15 @@ for (const look of LOOKS) {
           JSON.stringify({ usedAt, hasPasskey: false }),
         )
       }, Date.now() - 275_000)
+      // The keys that move the focus count as use. As long as the server doesn't hear of it, the notice stays.
+      await page.route("**/api/v1/session/activity", (route) => route.abort())
       await page.goto("/me")
       await page.getByRole("status").getByRole("button").waitFor()
+      await expectFocusInSight(page)
       await expectAccessible(page)
       await expectFits(page)
     })
+    await page.unroute("**/api/v1/session/activity")
     await page.unroute("**/api/v1/session")
     await test.step("an error", async () => {
       await page.route("**/api/v1/welcome", (route) => route.abort())
