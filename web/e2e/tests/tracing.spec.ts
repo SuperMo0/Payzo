@@ -1,7 +1,12 @@
 import { randomBytes } from "node:crypto"
 import { type APIRequestContext, expect, test } from "@playwright/test"
 
-type Span = { service: string; name: string; attributes: string }
+type Span = {
+  service: string
+  name: string
+  attributes: string
+  status: string
+}
 
 /** The spans of one trace, as the local trace viewer stored them. */
 async function storedSpans(
@@ -18,7 +23,13 @@ async function storedSpans(
       resource: {
         attributes: { key: string; value: { stringValue: string } }[]
       }
-      scopeSpans: { spans: { name: string; attributes?: unknown }[] }[]
+      scopeSpans: {
+        spans: {
+          name: string
+          attributes?: unknown
+          status?: { message?: string }
+        }[]
+      }[]
     }[]
   }
   return trace.batches.flatMap(({ resource, scopeSpans }) => {
@@ -28,6 +39,7 @@ async function storedSpans(
         service: service.value.stringValue,
         name: span.name,
         attributes: JSON.stringify(span.attributes ?? []),
+        status: span.status?.message ?? "",
       })),
     )
   })
@@ -79,7 +91,8 @@ test("phone numbers are masked before a trace is stored", async ({
                 {
                   traceId,
                   spanId: randomBytes(8).toString("hex"),
-                  name: "planted",
+                  name: "GET /people/0944123456",
+                  status: { code: 2, message: "no customer 963944123456" },
                   kind: 1,
                   startTimeUnixNano: now,
                   endTimeUnixNano: now,
@@ -106,7 +119,9 @@ test("phone numbers are masked before a trace is stored", async ({
   await expect
     .poll(() => storedSpans(request, traceId), { timeout: 30_000 })
     .toHaveLength(1)
-  const [span] = await storedSpans(request, traceId)
-  expect(span!.attributes).toContain("called")
-  expect(span!.attributes).not.toMatch(/944.?123.?456/)
+  const stored = JSON.stringify(await storedSpans(request, traceId))
+  for (const kept of ["GET /people/", "no customer", "called", "?phone="]) {
+    expect(stored).toContain(kept)
+  }
+  expect(stored).not.toMatch(/944.?123.?456/)
 })

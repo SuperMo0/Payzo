@@ -9,12 +9,18 @@ receivers:
         endpoint: 0.0.0.0:4318
 
 processors:
+  # Attributes and the text of logs.
   redaction:
     allow_all_keys: true
     blocked_values:
       # Syrian mobile numbers: +963 9xx xxx xxx, 00963…, 963… and 09xx xxx xxx
       - '(?:\+|00|%2B)?963[\s-]?0?9\d{2}[\s-]?\d{3}[\s-]?\d{3}'
       - '\b09\d{2}[\s-]?\d{3}[\s-]?\d{3}\b'
+  # The two parts of a trace that "redaction" leaves alone. Same numbers as above.
+  transform:
+    trace_statements:
+      - replace_pattern(span.name, "(?:\\+|00|%2B)?963[\\s-]?0?9\\d{2}[\\s-]?\\d{3}[\\s-]?\\d{3}|\\b09\\d{2}[\\s-]?\\d{3}[\\s-]?\\d{3}\\b", "****")
+      - replace_pattern(span.status.message, "(?:\\+|00|%2B)?963[\\s-]?0?9\\d{2}[\\s-]?\\d{3}[\\s-]?\\d{3}|\\b09\\d{2}[\\s-]?\\d{3}[\\s-]?\\d{3}\\b", "****")
   batch:
     timeout: 1s
 
@@ -28,7 +34,7 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [redaction, batch]
+      processors: [redaction, transform, batch]
       exporters: [otlphttp]
     metrics:
       receivers: [otlp]
