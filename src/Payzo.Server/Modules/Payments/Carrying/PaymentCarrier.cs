@@ -50,24 +50,22 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
 
     private async Task CarryAsync(Payment row, CancellationToken cancellationToken)
     {
-        // Before anything else, each time. Without a good seal, nothing in this row is worth anything.
-        if (!seals.TryOpen(row, out var payment))
+        if (await OpenAsync(row, cancellationToken) is not { } payment)
         {
-            await ReportAsync(row, ReportReason.BadSeal, cancellationToken);
-            await payments.SetNextAsync(row.Id, time.GetUtcNow() + LookAtBadSealAgainAfter, cancellationToken);
             return;
         }
 
         var times = banks.TimesOf(row.FromBank);
         if (row.State == PaymentState.Sending && Age() >= times.ClearAnswerWithin)
         {
-            // Said before anybody waits for a bank again.
-            if (!await payments.StepAsync(payment, new(PaymentState.Checking), time.GetUtcNow() + LongestTurn, cancellationToken))
+            // Said before anybody waits for a bank again. Then it is read once more, with its new state.
+            if (!await payments.StepAsync(payment, new(PaymentState.Checking), time.GetUtcNow() + LongestTurn, cancellationToken)
+                || await OpenAsync(await payments.FindAsync(row.Id, cancellationToken), cancellationToken) is not { } checking)
             {
                 return;
             }
 
-            payment = payment with { Row = await payments.FindAsync(row.Id, cancellationToken) };
+            payment = checking;
         }
 
         var hasHeard = row.HeardAt is not null;
@@ -133,6 +131,22 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         }
 
         TimeSpan Age() => time.GetUtcNow() - row.ApprovedAt;
+    }
+
+    /// <summary>
+    /// Checks the seal, each time and before anything else. Without a good one, nothing in this row is worth anything: it isn't
+    /// sent, and nobody asks about it.
+    /// </summary>
+    private async Task<OpenPayment?> OpenAsync(Payment row, CancellationToken cancellationToken)
+    {
+        if (seals.TryOpen(row, out var payment))
+        {
+            return payment;
+        }
+
+        await ReportAsync(row, ReportReason.BadSeal, cancellationToken);
+        await payments.SetNextAsync(row.Id, time.GetUtcNow() + LookAtBadSealAgainAfter, cancellationToken);
+        return null;
     }
 
     /// <summary>Asks the payer's bank, and the recipient's too if that can help.</summary>

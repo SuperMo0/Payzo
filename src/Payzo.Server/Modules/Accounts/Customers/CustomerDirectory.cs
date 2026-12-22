@@ -16,6 +16,13 @@ internal sealed class CustomerDirectory(
     public const string PhoneLookupSetting = "payzo.phone_lookup";
 
     private const int FreeTries = 5;
+
+    /// <summary>
+    /// How many wrong ones a phone can have since it signed in, with right ones in between. Nobody mistypes that often in the 90
+    /// days that a session lasts at most, and it is all that somebody with a copy of the cookie can ever guess.
+    /// </summary>
+    private const int MostOnOnePhone = 20;
+
     private static readonly TimeSpan FirstPause = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan LongestPause = TimeSpan.FromDays(1);
 
@@ -88,7 +95,7 @@ internal sealed class CustomerDirectory(
 
         var now = time.GetUtcNow();
         var isRight = await customers.CheckPasswordAsync(customer, pin);
-        var signingInHelpedToLock = false;
+        var hasPausedEverybody = false;
         if (isRight)
         {
             Ensure(await customers.ResetAccessFailedCountAsync(customer));
@@ -100,7 +107,7 @@ internal sealed class CustomerDirectory(
             {
                 customer.PaymentsLockedAt ??= now;
                 Ensure(await customers.SetLockoutEndDateAsync(customer, now + PauseAfter(customer.AccessFailedCount)));
-                signingInHelpedToLock = session is null || customer.SignInWrongPins > 0;
+                hasPausedEverybody = true;
             }
         }
 
@@ -108,12 +115,10 @@ internal sealed class CustomerDirectory(
         // somebody with a copy of its cookie. It has to sign in again. Whoever signs in has just shown that they hold the number.
         var after = !isRight ? place.AfterWrongPin(now) : session is not null && place.UsedUpAt is not null ? place : place with { WrongPins = 0, PausedUntil = null };
         await SaveAsync(id, session, after);
-        if (signingInHelpedToLock)
+        if (hasPausedEverybody)
         {
-            // One wrong PIN while signing in, and four on a phone whose owner then types the right one: without this, somebody
-            // who can do both could lock payments five times. It costs the owner nothing.
-            await database.Customers.Where(one => one.Id == id && one.SignInPinsUsedUpAt == null)
-                .ExecuteUpdateAsync(one => one.SetProperty(it => it.SignInPinsUsedUpAt, now), CancellationToken.None);
+            // If this place has used up its own just now, or if the five were counted before, no other phone has to pay for it.
+            await UseUpWhereTheyWereTypedAsync(id, now, alsoPhone: customer.AccessFailedCount == FreeTries && after.UsedUpAt is null);
         }
 
         await transaction.CommitAsync(CancellationToken.None);
@@ -121,6 +126,27 @@ internal sealed class CustomerDirectory(
         {
             TriesLeft = after.UsedUpAt is null ? Math.Max(0, FreeTries - Math.Max(customer.AccessFailedCount, after.WrongPins)) : 0,
         };
+    }
+
+    /// <summary>
+    /// The five can come from several places: four from a copied cookie, and the fifth from signing in, from another stolen phone or
+    /// from the owner, who has mistyped once. Without this, that would work again after each new PIN. So each lock costs one of
+    /// them: signing in, if it helped, which takes nothing away from the owner, and the phone on which the most were typed. A
+    /// phone with fewer wrong ones than signing in pays nothing.
+    /// </summary>
+    private async Task UseUpWhereTheyWereTypedAsync(Guid id, DateTimeOffset now, bool alsoPhone)
+    {
+        await database.Customers.Where(one => one.Id == id && one.SignInWrongPins > 0 && one.SignInPinsUsedUpAt == null)
+            .ExecuteUpdateAsync(one => one.SetProperty(it => it.SignInPinsUsedUpAt, now), CancellationToken.None);
+        if (alsoPhone)
+        {
+            var most = database.Sessions
+                .Where(one => one.CustomerId == id && one.PinsUsedUpAt == null && one.WrongPins > database.Customers.Single(customer => customer.Id == id).SignInWrongPins)
+                .OrderByDescending(one => one.WrongPins).ThenBy(one => one.Id)
+                .Select(one => one.Id)
+                .Take(1);
+            await database.Sessions.Where(one => most.Contains(one.Id)).ExecuteUpdateAsync(one => one.SetProperty(it => it.PinsUsedUpAt, now), CancellationToken.None);
+        }
     }
 
     private TimeSpan? WaitAt(Customer customer, PinPlace place)
@@ -131,9 +157,9 @@ internal sealed class CustomerDirectory(
 
     private async Task<PinPlace> FindPlaceAsync(Customer customer, Guid? session, CancellationToken cancellationToken) =>
         session is null
-            ? new(customer.SignInWrongPins, customer.SignInPinPausedUntil, customer.SignInPinsUsedUpAt)
+            ? new(customer.SignInWrongPins, InAll: 0, customer.SignInPinPausedUntil, customer.SignInPinsUsedUpAt)
             : await database.Sessions.Where(one => one.Id == session)
-                .Select(one => new PinPlace(one.WrongPins, one.PinPausedUntil, one.PinsUsedUpAt)).SingleAsync(cancellationToken);
+                .Select(one => new PinPlace(one.WrongPins, one.WrongPinsInAll, one.PinPausedUntil, one.PinsUsedUpAt)).SingleAsync(cancellationToken);
 
     private Task<int> SaveAsync(Guid id, Guid? session, PinPlace place) => session is null
         ? database.Customers.Where(one => one.Id == id).ExecuteUpdateAsync(
@@ -141,7 +167,7 @@ internal sealed class CustomerDirectory(
                 .SetProperty(it => it.SignInPinsUsedUpAt, place.UsedUpAt),
             CancellationToken.None)
         : database.Sessions.Where(one => one.Id == session).ExecuteUpdateAsync(
-            one => one.SetProperty(it => it.WrongPins, place.WrongPins).SetProperty(it => it.PinPausedUntil, place.PausedUntil)
+            one => one.SetProperty(it => it.WrongPins, place.WrongPins).SetProperty(it => it.WrongPinsInAll, place.InAll).SetProperty(it => it.PinPausedUntil, place.PausedUntil)
                 .SetProperty(it => it.PinsUsedUpAt, place.UsedUpAt),
             CancellationToken.None);
 
@@ -153,13 +179,15 @@ internal sealed class CustomerDirectory(
 
     /// <summary>What is known about one place where PINs are typed: a phone, or signing in.</summary>
     /// <param name="WrongPins">How many in a row.</param>
+    /// <param name="InAll">How many since the phone signed in. Signing in doesn't count them: the right PIN comes with a code there.</param>
     /// <param name="PausedUntil">Until then, no PIN counts there.</param>
     /// <param name="UsedUpAt">Since when wrong ones from there count only there.</param>
-    private sealed record PinPlace(int WrongPins, DateTimeOffset? PausedUntil, DateTimeOffset? UsedUpAt)
+    private sealed record PinPlace(int WrongPins, int InAll, DateTimeOffset? PausedUntil, DateTimeOffset? UsedUpAt)
     {
-        public PinPlace AfterWrongPin(DateTimeOffset now) => WrongPins + 1 < FreeTries
-            ? this with { WrongPins = WrongPins + 1 }
-            : new(WrongPins + 1, now + PauseAfter(WrongPins + 1), UsedUpAt ?? now);
+        public PinPlace AfterWrongPin(DateTimeOffset now) => new(
+            WrongPins + 1, InAll + 1,
+            WrongPins + 1 < FreeTries ? PausedUntil : now + PauseAfter(WrongPins + 1),
+            UsedUpAt ?? (WrongPins + 1 >= FreeTries || InAll + 1 >= MostOnOnePhone ? now : null));
     }
 
     /// <summary>Whether five wrong PINs have locked the current customer's payments.</summary>

@@ -57,13 +57,12 @@ internal sealed partial class IntentStore(
             MadeAt = now,
             ExpiresAt = now + Intent.Lasts,
         };
-        intent.Seal = seals.SealIntent(intent, wanted.From.Number, wanted.To.Account.Number, wanted.To.Name, wanted.Note);
+        var open = seals.Seal(intent, wanted.From.Number, wanted.To.Account.Number, wanted.To.Name, wanted.Note);
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await database.Intents.Where(old => old.ExpiresAt < now - KeptUnused && !database.Payments.Any(payment => payment.IntentId == old.Id)).ExecuteDeleteAsync(cancellationToken);
         database.Add(intent);
         await database.SaveChangesAsync(cancellationToken);
-        var open = new OpenIntent(intent, new(intent.FromBank, wanted.From.Number), new(intent.ToBank, wanted.To.Account.Number), wanted.To.Name, wanted.Note);
         var state = new IntentState(open, PaymentId: null, await FindSameAsync(intent, cancellationToken));
         if (await turn.KeepAsync(StatusCodes.Status201Created, ToResponse(state), cancellationToken) is not { } answer)
         {

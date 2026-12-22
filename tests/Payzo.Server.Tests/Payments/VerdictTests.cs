@@ -95,7 +95,8 @@ public sealed class VerdictTests
 
     /// <summary>
     /// "The same messages in another order give the same ending": however often somebody has looked before, after the last
-    /// event the payment stands the same, and so do the sums in the ledger.
+    /// event the payment stands the same. If that is an ending, the sums in the ledger are the same too. As long as it has none,
+    /// they say what we know, and whoever has asked before can know that the money has left.
     /// </summary>
     [Fact]
     public Task However_often_Payzo_has_asked_before_it_ends_the_same() => Randomly.CheckAsync(
@@ -105,7 +106,8 @@ public sealed class VerdictTests
         {
             var last = new Ask(course.Bank.Events.Length, IsHidden: false);
             var (often, once) = (Follow(course with { Asks = [.. course.Asks, last] }), Follow(course with { Asks = [last] }));
-            Assert.Equal((once.State, once.Sums), (often.State, often.Sums));
+            Assert.Equal(once.State, often.State);
+            Assert.True(!once.State.IsEnding() || once.Sums == often.Sums, $"Asked once, the books say {once.Sums}, and asked often {often.Sums}.");
             return Task.CompletedTask;
         },
         count: 2_000);

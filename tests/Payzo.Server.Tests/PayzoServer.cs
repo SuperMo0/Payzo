@@ -103,7 +103,7 @@ public sealed class PayzoServer : IAsyncLifetime
     /// </summary>
     public (string Name, string Value) QuietDatabase => SettingFor(Quiet);
 
-    public const string Quiet = "payzo_quiet";
+    public const string Quiet = "payzo_for_stages";
 
     /// <summary>
     /// Makes a database with its tables and one key, for one test that breaks something in it. The setting is for the

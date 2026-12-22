@@ -16,7 +16,7 @@ partial class AccountsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222201322_LockPayments";
+    public override string LastMigrationId => "20261222212727_LimitWrongPinsOnOnePhone";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -241,6 +241,12 @@ partial class AccountsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasDefaultValue(0)
                     .HasColumnName("wrong_pins");
+
+                b.Property<int>("WrongPinsInAll")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("wrong_pins_in_all");
 
                 b.HasKey("Id")
                     .HasName("pk_sessions");

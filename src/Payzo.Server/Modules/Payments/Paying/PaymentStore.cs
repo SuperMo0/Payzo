@@ -64,8 +64,7 @@ internal sealed class PaymentStore(
             State = PaymentState.Sending,
             NextAt = now,
         };
-        payment.Seal = seals.SealPayment(payment, intent.From.Number, intent.To.Number);
-        var open = new OpenPayment(payment, intent.From, intent.To, payerName, intent.Note);
+        var open = seals.Seal(approval, intent, payment, payerName);
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         // Two approvals at the same moment that could pay the same twice wait here for each other: of the same intent, or of two.

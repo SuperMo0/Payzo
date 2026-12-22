@@ -1,4 +1,8 @@
 using System.Net;
+using Mono.Cecil;
+using Mono.Cecil.Cil;
+using Payzo.Server.Modules.Banks.Contracts;
+using Payzo.Server.Modules.Payments;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Banks;
 
@@ -69,6 +73,34 @@ public sealed class SealTests(PayzoServer server)
         Assert.Equal("sending", await stage.TurnAsync(planted));
         Assert.Equal("BadSeal", await stage.ReportsAsync(planted));
         Assert.Equal(24_950_000, await server.MoneyAsync(payer)); // only the real one
+    }
+
+    /// <summary>
+    /// What goes to a bank is a <see cref="PaymentOrder"/>, and whoever could make one could send any payment. So there is only one
+    /// way to it: through <see cref="Seals"/>, which checks the seal, or puts it on after an approval.
+    /// </summary>
+    [Fact]
+    public void Only_a_payment_with_a_good_seal_becomes_an_order_for_a_bank()
+    {
+        using var assembly = AssemblyDefinition.ReadAssembly(typeof(Program).Assembly.Location);
+
+        Assert.Equal([nameof(OpenPayment)], MakersOf(typeof(PaymentOrder)));
+        Assert.Equal([nameof(Seals)], MakersOf(typeof(OpenPayment)));
+        Assert.Equal([nameof(Seals)], MakersOf(typeof(OpenIntent)));
+
+        // A record can also be copied with changes ("with"), which would be another way.
+        string[] MakersOf(Type made) =>
+        [
+            .. (from type in assembly.MainModule.GetTypes()
+                from method in type.Methods
+                where method.HasBody
+                from instruction in method.Body.Instructions
+                where instruction.Operand is MethodReference called && called.DeclaringType.FullName == made.FullName
+                    && ((instruction.OpCode == OpCodes.Newobj && !method.Name.StartsWith("<Clone>", StringComparison.Ordinal)) || called.Name == "<Clone>$")
+                select Outermost(type).Name).Distinct().Order(StringComparer.Ordinal),
+        ];
+
+        static TypeDefinition Outermost(TypeDefinition type) => type.DeclaringType is { } outer ? Outermost(outer) : type;
     }
 
     /// <summary>Between seeing and approving, somebody exchanges what the person has seen.</summary>

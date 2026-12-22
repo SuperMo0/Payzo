@@ -11,9 +11,9 @@ Google's key service and its locked bucket are for the test. With real money, bo
 
 Change, remove or insert a record, and every hash after it is wrong.
 
-**Records hold ids, never names or numbers,** so closing an account never needs a change here. The code has no place for a text in a record: each kind is a type of its own in `AuditDetails`, made of ids, amounts, choices from a list and our own words, and a word that could be a person's is refused. Staff choose their reason from a list and add the case's number. Free text stays in the case, where it can be deleted.
+**Records hold ids, never names or numbers,** so closing an account never needs a change here. The code has no place for a text in a record: each kind is a type of its own in `AuditDetails`, made of ids, amounts, choices from a list, hashes, a bank's codes and our own words. That is the protection. Our own words are also checked: numbers, spaces, capitals and Arabic don't get in, but a name in small letters would. Staff choose their reason from a list and add the case's number. Free text stays in the case, where it can be deleted.
 
-**Every ledger entry has a record that repeats its lines:** payment steps, money that came back later, and corrections (ADR 0005). Somebody who changes the ledger would have to change the audit log too.
+**Every ledger entry has a record that repeats its lines,** and the hash of the bank's reference if it has one: payment steps, money that came back later, and corrections (ADR 0005). Somebody who changes the ledger would have to change the audit log too.
 
 ## The checkpoints
 

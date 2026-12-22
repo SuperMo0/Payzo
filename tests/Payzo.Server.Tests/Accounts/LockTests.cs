@@ -190,8 +190,9 @@ public sealed class LockTests(PayzoServer server) : IAsyncLifetime
         await other.SignInAsync();
         _clock.Advance(FiveMinutes);
 
-        // Four at most are from the other phone, so that one never uses up its own five.
-        var guesses = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => (i % 5 == 0 ? other : _phone).Copy(i % 4 < 2 ? _copy.Http : _otherCopy.Http).UnlockAsync("999111")));
+        // Two at most are from the other phone. So most are always from the first one, and that is the one that pays for it
+        // (PaymentLockTests).
+        var guesses = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => (i % 10 == 0 ? other : _phone).Copy(i % 4 < 2 ? _copy.Http : _otherCopy.Http).UnlockAsync("999111")));
 
         Assert.Equal(5, guesses.Count(guess => guess.Problem == "wrong-pin"));
         Assert.Equal(15, guesses.Count(guess => guess.Problem == "too-many-pins"));

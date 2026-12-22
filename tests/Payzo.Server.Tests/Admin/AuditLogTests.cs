@@ -25,7 +25,7 @@ public sealed class AuditLogTests
         // Nobody can add a kind anywhere else.
         Assert.DoesNotContain(typeof(AuditDetails).Assembly.GetTypes(), type => type.IsSubclassOf(typeof(AuditDetails)) && type.DeclaringType != typeof(AuditDetails));
 
-        static bool IsHarmless(Type type) => type.IsEnum || type == typeof(Guid) || type == typeof(long) || type == typeof(bool) || type == typeof(AuditWord) || type == typeof(AuditCode);
+        static bool IsHarmless(Type type) => type.IsEnum || type == typeof(Guid) || type == typeof(long) || type == typeof(bool) || type == typeof(AuditWord) || type == typeof(AuditCode) || type == typeof(AuditHash);
     }
 
     [Theory]
