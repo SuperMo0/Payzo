@@ -99,6 +99,9 @@ public sealed class Program
         // Before anything uses a setting, so that everything that is wrong with them is reported together.
         await app.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
         app.Services.CheckKeys();
+        // Connects to Redis now. Connecting blocks a thread, and many first requests at once would block all of them, for up
+        // to half a minute. Without Redis, the server still starts, after the time that connecting may take.
+        _ = app.Services.GetRequiredService<IConnectionMultiplexer>();
 
         // Every error is RFC 9457 problem details, whether the server fails or just has no answer. The API only
         // speaks JSON, so it ignores what the caller says it accepts: for a browser's text/html, ASP.NET Core
