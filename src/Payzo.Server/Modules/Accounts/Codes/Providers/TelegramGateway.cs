@@ -91,10 +91,10 @@ internal sealed class TelegramGateway(
                 ? new(CodeResult.Sent, cost, requestId)
                 : Failed(sent?.Error, cost, requestId);
         }
-        catch (Exception error) when (error.IsNoAnswer())
+        catch (NoAnswerException none)
         {
             // The first question is what costs money. If its answer got lost, we may have paid.
-            return Failed(error.GetType().Name, paid ?? (error.WasNeverAsked() ? 0 : PriceUsd));
+            return Failed(none.Reason, paid ?? (none.WasAsked ? PriceUsd : 0));
         }
     }
 

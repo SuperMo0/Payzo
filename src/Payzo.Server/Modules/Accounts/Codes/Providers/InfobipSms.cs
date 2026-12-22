@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Modules.Accounts.SignIn;
@@ -18,7 +19,8 @@ internal sealed class SmsOptions
     /// them "restricted"). The server refuses to start with SMS alone.</item>
     /// <item>The team has checked whether the Syrian operators can report that a number moved to another SIM a short while
     /// ago. A thief who got somebody's number moved also gets their codes. If they can, build that check first.</item>
-    /// <item>Infobip has given a quote for Syria, and <see cref="PriceUsd"/> says that price: the daily budget counts with it.</item>
+    /// <item>Infobip has given a quote for Syria, and <see cref="PriceUsd"/> says that price: the daily budget counts with it. Four fifths of
+    /// <see cref="SignInOptions.DailyBudgetUsd"/> have to be enough for one SMS, or the server doesn't start.</item>
     /// <item>A <see cref="Sender"/> name is registered for Syriatel and for MTN.</item>
     /// <item>Codes have really arrived at +963 numbers of both operators.</item>
     /// <item>A slow Telegram and an SMS after it fit into the 10 seconds that the app waits. With the times in
@@ -50,6 +52,9 @@ internal sealed class SmsOptions
             : signIn.Value.CodeSender != CodeSender.Telegram ? ValidateOptionsResult.Fail($"{Section}:IsOn needs Telegram too: SMS can't be the only way")
             : options.ApiKey.Length == 0 ? ValidateOptionsResult.Fail($"{Section}:ApiKey is missing")
             : !CodeProviders.IsPrivate(options.Address) ? ValidateOptionsResult.Fail($"{Section}:Address is missing or doesn't start with https")
+            : options.PriceUsd > CodeBudget.ForSignUp(signIn.Value) ? ValidateOptionsResult.Fail(string.Create(
+                CultureInfo.InvariantCulture,
+                $"{Section}:PriceUsd is {options.PriceUsd:0.00##}, and of {SignInOptions.Section}:DailyBudgetUsd only {CodeBudget.ForSignUp(signIn.Value):0.00##} is for sign-up: nobody new could ever get an SMS"))
             : ValidateOptionsResult.Success;
     }
 }
@@ -95,10 +100,10 @@ internal sealed class InfobipSms(
             log.ProviderFailed(Channel, status?.Name ?? answer?.ErrorCode ?? "an answer that makes no sense");
             return new(CodeResult.Failed, isRefused ? 0 : PriceUsd);
         }
-        catch (Exception error) when (error.IsNoAnswer())
+        catch (NoAnswerException none)
         {
-            log.ProviderFailed(Channel, error.GetType().Name);
-            return new(CodeResult.Failed, error.WasNeverAsked() ? 0 : PriceUsd);
+            log.ProviderFailed(Channel, none.Reason);
+            return new(CodeResult.Failed, none.WasAsked ? PriceUsd : 0);
         }
     }
 
