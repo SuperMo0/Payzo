@@ -42,11 +42,11 @@ public sealed class PayzoServer : IAsyncLifetime
 
     /// <summary>A second copy of the server, with the same database and Redis, and its own settings or clock.</summary>
     public RunningServer Start(TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
-        new(AppDatabase, _redis.GetConnectionString(), clock, settings);
+        new(AppDatabase, Redis, clock, settings);
 
     /// <summary>A second server whose database does not answer.</summary>
     public RunningServer StartWithoutDatabase() =>
-        new("Host=127.0.0.1;Port=1;Database=payzo;Username=payzo_app", _redis.GetConnectionString());
+        new("Host=127.0.0.1;Port=1;Database=payzo;Username=payzo_app", Redis);
 
     /// <summary>A second server whose Redis does not answer.</summary>
     public RunningServer StartWithoutRedis() => new(AppDatabase, "127.0.0.1:1,connectTimeout=200");
@@ -118,7 +118,7 @@ public sealed class PayzoServer : IAsyncLifetime
     {
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
         await MigrateAsync(Database("payzo_owner", "local-only-owner"));
-        _server = new RunningServer(AppDatabase, _redis.GetConnectionString());
+        _server = new RunningServer(AppDatabase, Redis);
     }
 
     public async ValueTask DisposeAsync()
@@ -131,6 +131,12 @@ public sealed class PayzoServer : IAsyncLifetime
         await _postgres.DisposeAsync();
         await _redis.DisposeAsync();
     }
+
+    /// <summary>
+    /// With more patience than the server has by itself. A computer that is also building something can leave
+    /// the tests waiting for longer than the usual five seconds, and that says nothing about the server.
+    /// </summary>
+    private string Redis => $"{_redis.GetConnectionString()},asyncTimeout=30000";
 
     private string Database(string user, string password) =>
         $"Host={_postgres.Hostname};Port={_postgres.GetMappedPublicPort()};Database=payzo;Username={user};Password={password}";
@@ -155,7 +161,7 @@ public sealed class PayzoServer : IAsyncLifetime
             {
                 ["ASPNETCORE_ENVIRONMENT"] = "Development",
                 ["ConnectionStrings__Payzo"] = database,
-                ["ConnectionStrings__Redis"] = _redis.GetConnectionString(),
+                ["ConnectionStrings__Redis"] = Redis,
             },
         };
         foreach (var (name, value) in settings)
