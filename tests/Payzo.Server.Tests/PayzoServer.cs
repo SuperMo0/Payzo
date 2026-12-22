@@ -33,7 +33,7 @@ public sealed class PayzoServer : IAsyncLifetime
         new("Host=127.0.0.1;Port=1;Database=payzo;Username=payzo_app", _redis.GetConnectionString());
 
     /// <summary>A second server whose Redis does not answer.</summary>
-    public RunningServer StartWithoutRedis() => new(AppDatabase, "127.0.0.1:1,connectTimeout=200");
+    public RunningServer StartWithoutRedis() => new(AppDatabase, "127.0.0.1:1,connectTimeout=200,asyncTimeout=200");
 
     public async ValueTask InitializeAsync()
     {
