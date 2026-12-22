@@ -97,24 +97,21 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
         await owner.UnlockAsync();
         await ChangePinAsync(owner);
 
-        // From now on, the thief makes only the stolen phone wait, longer each time.
+        // From now on, the thief makes only the stolen phone wait, longer each time. The owner does nothing meanwhile that would
+        // give any tries back.
         foreach (var minutes in (int[])[30, 60, 120, 240, 480, 960, 1440, 1440])
         {
             Assert.Equal("wrong-pin", (await stolen.UnlockAsync(Wrong)).Problem);
             var next = await stolen.UnlockAsync(Wrong);
             Assert.Equal(("too-many-pins", $"{minutes * 60}"), (next.Problem, next.RetryAfter));
-
-            Assert.Equal(("", Approved), (await WhyNotAsync(phone: 1), await PayAsync(NewPin, phone: 1)));
-            Assert.Equal(HttpStatusCode.NoContent, (await owner.UnlockAsync(NewPin)).Status);
+            Assert.Equal("", await WhyNotAsync(phone: 1));
             _clock.Advance(TimeSpan.FromMinutes(minutes));
         }
 
-        Assert.Equal(HttpStatusCode.NoContent, (await new Func<Task<Answer>>(async () =>
-        {
-            var third = new Browser(_copy.Http);
-            await third.ProveAsync(_number);
-            return await third.SignInAsync(NewPin);
-        })()).Status);
+        Assert.Equal("wrong-pin", (await stolen.UnlockAsync(Wrong)).Problem); // a moment ago, and the owner doesn't notice
+        Assert.Equal(Approved, await PayAsync(NewPin, phone: 1));
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.UnlockAsync(NewPin)).Status);
+        await SignInOnNewPhoneAsync(NewPin);
     }
 
     /// <summary>The thief has the same session as the owner. So the owner has to leave it, and then the copy is worth nothing.</summary>
