@@ -31,11 +31,12 @@ Code and tests follow these tables. A step that isn't here doesn't exist.
 
 The times here are those of the test banks. **Each connection has its own** (ADR 0008). One thing holds for all: "I don't know it" counts only when the last instruction has run out.
 
-- **Payzo sends only in the first 5 minutes after the approval,** and always the same instruction with the same references. Each message runs out after 5 minutes, so after 10 minutes no bank starts on one any more (ADR 0004).
+- **Payzo sends only in the first 5 minutes after the approval,** and always the same instruction with the same references. Once the bank has shown that it has it, Payzo only asks. Each message runs out after 5 minutes, so after 10 minutes no bank starts on one any more (ADR 0004).
 - **It asks until there is an ending:** every few seconds at first, then every minute, and every hour after the first day. After 15 minutes the payment is also a case, unless it is `settled` (below). After `stopped` it asks on, until nothing is missing.
 - **If a bank says after 15 minutes that it doesn't know the payment, it never had it.** That is `refused`, and the person reads: "Not sent. We couldn't reach your bank in time, and no money left your account." It doesn't count once this bank has answered about the payment or confirmed that it got it, or after 90 days, when it may have forgotten.
+- **If nothing was ever sent and nothing can be any more, the payment is `refused` at once.** That happens when the person removes the account, or when their bank gives no permission for it. No bank has to say so, because Payzo writes down each time before an instruction goes out. Of "it goes out" and "it was never sent", only one can be written down, also when two copies of the server have the payment in their hands. If the bank says 403 to the instruction itself, that proves nothing. It only becomes the reason that the person reads, once "I don't know it" counts.
 
-**The seal.** Somebody who can write to the database could plant a payment, and Payzo would send it. So once the server has checked the approval, it seals the payment: a keyed hash of its id, both account numbers, the amount and the time of the approval, with a key of its own from `Keys:Hashing` (ADR 0002). Without a good seal nothing is sent, and a case opens. An intent is sealed when it is made, so that what gets approved is what was shown.
+**The seal.** Somebody who can write to the database could plant a payment, and Payzo would send it. So once the server has checked the approval, it seals the payment: a keyed hash of its id, both people, both banks and account numbers, both references, the amount, the fee, what it was approved with and when, with a key of its own from `Keys:Hashing` (ADR 0002). Without a good seal nothing is sent, and a case opens. An intent is sealed when it is made, so that what gets approved is what was shown.
 
 ## What the bank must have said
 
@@ -63,9 +64,10 @@ Where banks pay each other through a settlement system, the payer's bank often l
 
 - **The words change with time.** At first: "It has left your bank. The other bank is adding it, usually by …". After that time: "It left your bank on … We don't know whether it arrived. Ask the other person, or your bank", with the payment's reference.
 - **It may stay so for good, and that isn't a case.** It becomes one if the recipient's bank could say that the money arrived and doesn't by the usual time, if the lines stop fitting, or if somebody reports that the money isn't there.
-- **After the usual time Payzo asks once a day, and only a bank that could still say that the money arrived.** For all others the daily reports are enough: money that comes back carries our reference (rule 7).
+- **After the usual time Payzo asks once a day.** Once there are daily reports (#55), it asks only a bank that could still say that the money arrived. For all others the reports are enough: money that comes back carries our reference (rule 7).
+- **The usual time is a setting of each connection,** and may be missing. Then the app names none, and a day counts as usual. Each person gets the time of their own bank, because the other one's could give away which bank it is.
 - **Everything that needs the money to be there waits for `completed`:** "Sent", the cashier's green screen, the shop's fee, and a refund. So a shop can link only a bank that says at once when money arrived. A daily report is no help at a till.
-- **It holds nobody up.** The same amount to the same person is possible again, after a question. An account can be closed, because money that comes back goes to the bank account. But it counts towards the limits, because the money left.
+- **It holds nobody up.** The same amount to the same person is possible again, after a question. Only while the first one is `sending` or `checking`, the server refuses a second one. An account can be closed, because money that comes back goes to the bank account. But it counts towards the limits, because the money left.
 
 ## When the bank's answer can't end it
 

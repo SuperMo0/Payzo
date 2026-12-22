@@ -45,6 +45,8 @@ internal sealed class Stage : IAsyncDisposable
 
     public TestBankServer Bank => _bank;
 
+    public IServiceProvider Services => _payzo.Services;
+
     /// <param name="core">Takes the place of the bank's own system.</param>
     /// <param name="slow">The same, for one that works only when the test says so.</param>
     public static Stage Build(PayzoServer all, Func<ICoreSystem, ICoreSystem>? core = null, SlowCore? slow = null, params (string Name, string Value)[] settings)

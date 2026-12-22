@@ -25,6 +25,7 @@ internal sealed class PaymentsModule : IModule
         builder.Services.AddScoped<IPaymentsUnderway, PaymentsUnderway>();
 
         builder.Services.AddSingleton<PaymentSignal>();
+        builder.Services.AddSingleton<PaymentLog>();
         builder.Services.AddScoped<PaymentCarrier>();
         builder.Services.AddHostedService<CarryPayments>();
     }

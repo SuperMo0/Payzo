@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Threading.Channels;
 using Microsoft.EntityFrameworkCore;
 using Payzo.Server.Database;
@@ -31,15 +32,22 @@ internal sealed class PaymentSignal
 /// It is a loop, and not a job of Quartz.NET as other work at fixed times: each payment has its own time, and the person who
 /// has just paid is watching.
 /// </remarks>
-internal sealed partial class CarryPayments(IServiceScopeFactory scopes, PaymentSignal signal, TimeProvider time, ILogger<CarryPayments> logger) : BackgroundService
+internal sealed partial class CarryPayments(
+    IServiceScopeFactory scopes, PaymentSignal signal, PaymentLog log, TimeProvider time, ILogger<CarryPayments> logger) : BackgroundService
 {
     /// <summary>
     /// Shows this transaction which payments aren't finished, whoever they belong to (the policy <c>unfinished</c>). Nothing
-    /// but their ids and their payers is read that way. Everything after that is done in a scope for the payer.
+    /// but their ids and their payers is read that way, and how many there are. Everything else is done in a scope for the payer.
     /// </summary>
     public const string LooksForUnfinishedSetting = "payzo.looks_for_unfinished";
 
     private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan CountEvery = TimeSpan.FromSeconds(30);
+
+    private static readonly Expression<Func<Payment, bool>> IsUnfinished =
+        payment => payment.State == PaymentState.Sending || payment.State == PaymentState.Checking || payment.State == PaymentState.Settled;
+
+    private DateTimeOffset _countNext;
 
     /// <summary>
     /// How many payments one copy takes care of at the same moment. Nearly all of that time is waiting for banks, so a silent
@@ -92,8 +100,19 @@ internal sealed partial class CarryPayments(IServiceScopeFactory scopes, Payment
         var now = time.GetUtcNow();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await database.Database.ExecuteSqlAsync($"select set_config({LooksForUnfinishedSetting}, 'yes', true)", cancellationToken);
+        if (now >= _countNext)
+        {
+            log.Counted(await database.Payments
+                .Where(IsUnfinished)
+                .GroupBy(payment => new { payment.State, payment.FromBank })
+                .Select(some => new UnfinishedPayments(some.Key.State, some.Key.FromBank, some.LongCount(), some.Min(payment => payment.ApprovedAt)))
+                .ToListAsync(cancellationToken));
+            _countNext = now + CountEvery;
+        }
+
         return await database.Payments
-            .Where(payment => payment.NextAt <= now && (payment.State == PaymentState.Sending || payment.State == PaymentState.Checking || payment.State == PaymentState.Settled))
+            .Where(IsUnfinished)
+            .Where(payment => payment.NextAt <= now)
             .OrderBy(payment => payment.NextAt)
             .Take(AtOnce)
             .Select(payment => new DuePayment(payment.Id, payment.CustomerId))

@@ -10,7 +10,7 @@ namespace Payzo.Server.Modules.Payments.Carrying;
 /// another copy of the server, because the bank knows each payment by its references and everything that matters is written
 /// down before the next thing happens. docs/adr/0005-payments-and-ledger.md has the rules.
 /// </summary>
-internal sealed partial class PaymentCarrier(PaymentStore payments, IBankPayments banks, Seals seals, TimeProvider time, ILogger<PaymentCarrier> logger)
+internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks, Seals seals, PaymentLog log, TimeProvider time)
 {
     /// <summary>Longer than sending once and asking both banks can take.</summary>
     private static readonly TimeSpan LongestTurn = TimeSpan.FromSeconds(45);
@@ -53,7 +53,7 @@ internal sealed partial class PaymentCarrier(PaymentStore payments, IBankPayment
         // Before anything else, each time. Without a good seal, nothing in this row is worth anything.
         if (!seals.TryOpen(row, out var payment))
         {
-            await ReportAsync(row.Id, ReportReason.BadSeal, cancellationToken);
+            await ReportAsync(row, ReportReason.BadSeal, cancellationToken);
             await payments.SetNextAsync(row.Id, time.GetUtcNow() + LookAtBadSealAgainAfter, cancellationToken);
             return;
         }
@@ -124,12 +124,12 @@ internal sealed partial class PaymentCarrier(PaymentStore payments, IBankPayment
 
         if (verdict?.Report is { } report)
         {
-            await ReportAsync(row.Id, report, cancellationToken);
+            await ReportAsync(row, report, cancellationToken);
         }
 
         if (!next.IsEnding() && next != PaymentState.Settled && Age() >= times.ReportAfter)
         {
-            await ReportAsync(row.Id, ReportReason.NoAnswer, cancellationToken);
+            await ReportAsync(row, ReportReason.NoAnswer, cancellationToken);
         }
 
         TimeSpan Age() => time.GetUtcNow() - row.ApprovedAt;
@@ -144,7 +144,7 @@ internal sealed partial class PaymentCarrier(PaymentStore payments, IBankPayment
         var reply = await banks.AskAsync(order, PaymentSide.Payer, cancellationToken);
         if (reply.DoesNotFit)
         {
-            await ReportAsync(row.Id, ReportReason.AnswerDoesNotFit, cancellationToken);
+            await ReportAsync(row, ReportReason.AnswerDoesNotFit, cancellationToken);
         }
 
         if (reply.Answer is not { } answer)
@@ -172,7 +172,7 @@ internal sealed partial class PaymentCarrier(PaymentStore payments, IBankPayment
             var there = await banks.AskAsync(order, PaymentSide.Recipient, cancellationToken);
             if (there.DoesNotFit)
             {
-                await ReportAsync(row.Id, ReportReason.AnswerDoesNotFit, cancellationToken);
+                await ReportAsync(row, ReportReason.AnswerDoesNotFit, cancellationToken);
             }
 
             if (there.Answer is { IsKnown: true } said)
@@ -197,16 +197,13 @@ internal sealed partial class PaymentCarrier(PaymentStore payments, IBankPayment
         DateTimeOffset Likely(DateTimeOffset? booked) => booked is { } at && at >= approvedAt - ClocksDiffer && at <= now + ClocksDiffer ? Seals.Moment(at) : Seals.Moment(now);
     }
 
-    private async Task ReportAsync(Guid id, ReportReason reason, CancellationToken cancellationToken)
+    private async Task ReportAsync(Payment payment, ReportReason reason, CancellationToken cancellationToken)
     {
-        if (await payments.ReportAsync(id, reason, cancellationToken))
+        if (await payments.ReportAsync(payment.Id, reason, cancellationToken))
         {
-            NeedsPeople(id, reason);
+            log.Reported(payment, reason);
         }
     }
 
     private static DateTimeOffset Earlier(DateTimeOffset one, DateTimeOffset other) => one < other ? one : other;
-
-    [LoggerMessage(LogLevel.Error, "Payment {PaymentId} needs people to look at it: {Reason}.")]
-    private partial void NeedsPeople(Guid paymentId, ReportReason reason);
 }

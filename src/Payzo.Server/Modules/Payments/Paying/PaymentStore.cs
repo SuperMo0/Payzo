@@ -5,6 +5,7 @@ using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Admin.Contracts;
 using Payzo.Server.Modules.Ledger.Contracts;
 using Payzo.Server.Modules.Payments.Activity;
+using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Modules.Payments.Intents;
 using Payzo.Server.Modules.Payments.Repeats;
 using Payzo.Server.Security;
@@ -25,7 +26,8 @@ internal sealed record NextStep(
 /// what both people see are saved together or not at all. No bank is called in here.
 /// </summary>
 internal sealed class PaymentStore(
-    PaymentsDbContext database, CurrentCustomer customer, Seals seals, Records records, ILedger ledger, IAuditLog audit, TimeProvider time)
+    PaymentsDbContext database, CurrentCustomer customer, Seals seals, Records records, ILedger ledger, IAuditLog audit, PaymentLog log,
+    TimeProvider time)
 {
     /// <summary>
     /// Turns an approved intent into a payment, once. Whoever approves the same intent again gets the payment that it has
@@ -69,6 +71,7 @@ internal sealed class PaymentStore(
         // Two approvals at the same moment that could pay the same twice wait here for each other: of the same intent, or of two.
         await database.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"payment/{customer.Id}/{row.RecipientId}/{row.Amount}"}, 0))", cancellationToken);
         PaymentRecord record;
+        var isNew = false;
         if (await database.Payments.Where(one => one.IntentId == row.Id).Select(one => (Guid?)one.Id).SingleOrDefaultAsync(cancellationToken) is { } existing)
         {
             record = await database.Records.AsNoTracking().SingleAsync(one => one.PaymentId == existing, cancellationToken);
@@ -88,6 +91,7 @@ internal sealed class PaymentStore(
                 return PaymentProblems.SamePaymentUnderway;
             }
 
+            isNew = true;
             record = records.ForPayer(open, intent.RecipientName);
             database.AddRange(payment, StepOf(payment, PaymentState.Sending, reason: null, bankCode: null, now), record, EventOf(payment, PaymentState.Sending, now));
             await database.SaveChangesAsync(cancellationToken);
@@ -105,6 +109,11 @@ internal sealed class PaymentStore(
         }
 
         await transaction.CommitAsync(cancellationToken);
+        if (isNew)
+        {
+            log.Stepped(payment, PaymentState.Sending, reason: null);
+        }
+
         return answer;
 
         EncryptedText Encrypt(string text, string column) => seals.Encrypt(text, "payments", column, id, customer.Id);
@@ -167,6 +176,7 @@ internal sealed class PaymentStore(
             },
             cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        log.Stepped(row, to, reason);
         return true;
 
         // Of whomever the transaction is for.
