@@ -23,17 +23,17 @@ Payzo moves money between bank accounts and never holds any. The spec is `docs/s
   - The same request again gets the first result. The same key with other content is refused (422), a missing key too (400), and so is a retry while the first request is still running (409).
   - The key, a fingerprint of the request and the result are saved for that customer in PostgreSQL, in the same transaction as what the request did. They are kept for 24 hours.
 - An approval counts only for exactly that intent, unchanged: the same account, recipient, amount and fee. It works once, within 2 minutes.
-- Every instruction to a bank carries Payzo's own reference, so sending it twice moves money once.
-- A payment ends as **completed**, **refused** or **returned**. Without a clear answer from the bank it is **checking**: keep asking, then open a staff case. Only the bank's answer decides the result.
+- Every instruction to a bank carries Payzo's own reference, so sending it twice moves money once. It is sent only in the first 5 minutes after the approval. After that, only ask.
+- A payment ends as **completed**, **refused** or **returned**. Without a clear answer from the bank it is **checking**: keep asking, then open a staff case. Only the bank's signed answer to our question ends it, or two staff members who copy it from the bank's document. Only they can set **stopped** (ADR 0005).
 - While a payment is on its way or checking, the app blocks a second one of the same amount to the same person.
-- Bank messages can arrive twice, late or out of order, and the result stays the same.
+- A message from a bank never ends a payment, it only makes Payzo ask. So messages can arrive twice, late or in any order, and the result stays the same.
 
 ## Control
 
 - Limits are checked inside the transaction that saves the payment, so payments approved at the same moment can't pass them together.
 - Limits and fees are settings. Changing them needs a second member of staff, and nobody approves their own request.
 - Every payment decision and staff action goes into the audit log, where each record is chained to the one before.
-- Every night each bank's statement is compared with the ledger, and each difference becomes a staff case.
+- Every night each bank's report on our payments is compared with the ledger, and each difference becomes a staff case.
 
 ## Words
 

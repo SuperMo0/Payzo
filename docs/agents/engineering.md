@@ -48,6 +48,6 @@ Every app gets its look from `web/packages/ui` (`@payzo/ui`), and `web/gallery` 
 ## Tests
 
 - **Two places to test:** the running server called over HTTP (`tests/Payzo.Server.Tests`), and the real app in a phone-sized browser (`web/e2e`). Only pure calculations get unit tests. The shared components are tested in the gallery, in the same browser.
-- **The ledger gets random tests too,** with FsCheck. It makes up hundreds of payments, refunds, returns and repeated bank messages, and after each step the test checks what must always hold: every entry adds up to zero, no step exists twice, and an ending never changes (ADR 0005). When it finds a mistake, keep that case as an ordinary test.
+- **The ledger gets random tests too,** with FsCheck. It makes up hundreds of payments, refunds, returns and repeated bank messages, and after each step the test checks what must always hold: every entry adds up to zero, no step exists twice, an ending never changes, and the same messages in another order give the same ending (ADR 0005). When it finds a mistake, keep that case as an ordinary test.
 - Tests do what a person or a bank could do, and check what they would see. Expected amounts are worked out by hand.
 - PostgreSQL, Redis and the rest are real and run in containers.

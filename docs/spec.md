@@ -190,7 +190,7 @@ People read "lira" and "your bank balance", never words that suggest Payzo holds
 - Browsers can show the amount in a window of their own (Secure Payment Confirmation), but [Safari can't](https://caniuse.com/wf-secure-payment-confirmation). So our own screen shows it.
 - The PIN always works instead, and the app never requires Face ID.
 
-**What needs a fresh approval,** with Face ID, a fingerprint or the PIN: every payment and refund, changing the PIN, adding or removing a passkey, phone or bank account, and lifting a freeze.
+**What needs a fresh approval,** with Face ID, a fingerprint or the PIN: every payment and refund, changing the PIN, and adding or removing a passkey, phone or bank account. Lifting a freeze needs more (see "Staff and control").
 
 **Wrong PINs.** Five wrong tries lock payments until the PIN is reset. Signing in pauses too (ADR 0003).
 
@@ -213,9 +213,9 @@ People read "lira" and "your bank balance", never words that suggest Payzo holds
 
 ## Banks
 
-- The bank connection is the most important interface in the system: small, and hiding everything specific to a bank. It can start and finish linking, read a balance, find the masked name for an account number, send a payment, report its status, ask for a recall, collect an agreed fee, and fetch a day's statement. ADR 0004 says how.
+- The bank connection is the most important interface in the system: small, and hiding everything specific to a bank. It can start and finish linking, read a balance, find the masked name for an account number, send a payment, report its status, ask for a recall, collect an agreed fee, and fetch the bank's report on Payzo's payments. ADR 0004 says how.
 - Linking always happens on the bank's own page. The bank returns a reference to the account, the holder's name, whether the phone number matches, and a stable reference for the person. Payzo keeps a keyed hash of that last one to enforce one account per person.
-- Every instruction is safe to repeat: sending it twice moves money once.
+- Every instruction is safe to repeat: sending it twice moves money once. Payzo sends one only in the first minutes after the approval, and after that only asks what became of it.
 - The likely route to real banks is the national network, reported to be run by Paymera. No public technical documents were found, so nothing in the design may depend on it.
 
 **The test bank** is a service of its own that behaves like at least two different banks, so payments between banks can be shown. The names are clearly invented and never look like a real bank. It has its own linking page, one-tap test accounts with test money, live messages and daily statements.
@@ -227,22 +227,22 @@ It can be told to be slow, refuse a payment, fail to credit the other side and r
 1. The app creates a payment intent with the payer's account, the recipient, the amount and any fee. The server keeps it for 2 minutes, with a random challenge that works once.
 2. The app shows the amount, the recipient and the fee in large type. Face ID or fingerprint signs the challenge, or the PIN approves the same intent.
 3. The server checks that the approval belongs to exactly this intent and that nothing changed. Approving it again returns the first result.
-4. The payment is sent to the bank, and ends as **completed**, **refused** (no money left the account) or **returned** (money left and came back). Without a clear answer it shows as **checking**.
-5. While a payment is on its way or checking, the server keeps asking, and the app blocks a second payment of the same amount to the same person. After 15 minutes it also becomes a case. Payzo never guesses the result.
+4. The payment is sent to the bank, and ends as **completed**, **refused** (no money left the account) or **returned** (money left and all of it came back). Without a clear answer it shows as **checking**.
+5. While a payment is on its way or checking, the server keeps asking, and the app blocks a second payment of the same amount to the same person. After 15 minutes it also becomes a case. Payzo never guesses the result: only the bank's signed answer ends a payment. Where that can't, two staff members copy the ending from the bank's document. Only they can set the fourth ending, **stopped**: the money left, and not all of it arrived or came back.
 
 Refunds and paid requests use intents too. There are no offline payments. The steps, the bank's answers and the ledger are in ADR 0005, and the rules for code in `docs/agents/money.md`.
 
 ## Names and privacy
 
 - Only customers with a linked bank can look up a recipient. They see a masked name, or "not on Payzo yet" with an invite. Lookups are capped per day.
-- Names, phone numbers and bank account numbers are encrypted in the database. A keyed hash finds a phone number without storing it in plain text (ADR 0002).
+- Names, phone numbers, bank account numbers, emails, notes and the banks' messages are encrypted in the database. A keyed hash finds a phone number without storing it in plain text (ADR 0002).
 - Each side of a payment has its own record, visible only to that person, and the database itself enforces this (ADR 0001). Neither side sees the other's bank details.
-- An account can be closed when no payment is in progress. Personal data is deleted, and payment records are kept without a name. Backups forget it after 30 days (ADR 0007).
+- An account can be closed when no payment is in progress. Personal data is deleted, and payment records are kept without a name. Two things stay for a while, and the app says so: backups forget the account after 30 days (ADR 0007), and the banks' signed messages, which are proof and have names in them, stay encrypted for a fixed time (ADR 0004, #61).
 
 ## Limits and fees
 
 - A customer can send 50,000 lira a day and 300,000 a month, counted in Damascus time. Staff can raise this for one person after a review. The bank's own limits also apply.
-- Sending is free. Shops pay 0.5% of completed payments, collected once a month from the shop's linked account with the owner's permission, with an itemised statement. A refund cancels the matching part.
+- Sending is free. Shops pay 0.5% of completed payments, collected once a month from the shop's linked account with the owner's permission, with an itemised statement. A refund, or money that a bank sends back, cancels the matching part.
 
 ## QR codes and requests
 
@@ -257,10 +257,10 @@ Only the owner can refund. Cashiers can take payments and see the shop's payment
 ## Staff and control
 
 - There are four roles: support, fraud, finance and admin.
-- Any staff member can freeze an account alone. These need a second person: unfreezing, recalls, raising limits, changing limits or fees, and creating a shop or changing its bank account. Nobody can approve their own request.
+- Any staff member can freeze an account alone. These need a second person: unfreezing, recalls, raising limits, changing limits or fees, creating a shop or changing its bank account, ending a stuck payment, and correcting the ledger. Nobody can approve their own request.
 - Freezing stops the person using Payzo. It does not affect their bank account. A customer who froze their own account can lift it with a phone code and an approval at the bank. A freeze by staff always needs two staff members.
 - Payzo can't take money back from a bank account. For fraud, it asks the bank for a recall and records the bank's decision.
-- Every night each bank's statement is compared with the ledger, and each difference becomes a case.
+- Every night each bank's report on Payzo's payments is compared with the ledger, and each difference becomes a case.
 - Every staff action and payment decision goes into an audit log in which a missing or edited record is noticed (ADR 0006).
 
 ## Brand and design
@@ -298,7 +298,7 @@ A good test does something a customer, shop, staff member or bank could do, and 
 
 **The server tests must cover:**
 
-- **Payments:** every ending (completed, refused, returned, checking), approving twice, a lost connection, and bank messages that arrive twice, late or in the wrong order.
+- **Payments:** every ending (completed, refused, returned, stopped) and checking, approving twice, a lost connection, and bank messages that arrive twice, late or in the wrong order.
 - **Approvals:** a changed amount or recipient, an expired or used challenge, someone else's passkey, and a locked PIN.
 - **Limits:** 50 payments approved at the same moment by one customer never go over the limit.
 - **Privacy:** a database query with no filter returns only the current customer's records, and sign-in gives the same answer for known and unknown numbers.
@@ -333,9 +333,9 @@ A good test does something a customer, shop, staff member or bank could do, and 
 - An answer on whether customer data must stay in Syria. If it must, Belgium is not possible, so ask early.
 - Checking recipients against sanctions lists, if it applies. ADR 0005 says where that belongs.
 - An outside security review, and a trademark check on the name.
-- A managed Kafka, and a new look at what a disaster may cost (ADR 0007).
+- A managed Kafka, and a new look at what a disaster may cost and at Google's key service for customers' data (ADR 0007).
 - A new, empty database. Test accounts and test payments never carry over.
 
 ## Numbers that are settings
 
-These were filled in while writing and can change: 5,000 lira a day for 24 hours after a recovery or new phone, 15 minutes until an unanswered payment is a case, 10 minutes for a shop's code with an amount, 7 days for a request. Limits and the fee are settings too.
+These were filled in while writing and can change: 5,000 lira a day for 24 hours after a recovery or new phone, 5 minutes in which a payment may be sent to the bank, 15 minutes until an unanswered payment is a case, 10 minutes for a shop's code with an amount, 7 days for a request. Limits and the fee are settings too.
