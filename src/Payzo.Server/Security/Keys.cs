@@ -21,13 +21,16 @@ internal sealed class Keys
     /// </summary>
     public string Hashing { get; init; } = "";
 
-    /// <summary>Reads a certificate with its private key. Answers null if it isn't one.</summary>
+    /// <summary>What NIST asks for at least (SP 800-57, table 2).</summary>
+    private const int ShortestKey = 2048;
+
+    /// <summary>Reads a certificate with its private key. Answers null if it isn't one, or if the key is too short.</summary>
     public static X509Certificate2? ReadCertificate(string pem)
     {
         try
         {
             var certificate = X509Certificate2.CreateFromPem(pem, pem);
-            return certificate.GetRSAPrivateKey() is null ? null : certificate;
+            return certificate.GetRSAPrivateKey() is { KeySize: >= ShortestKey } ? certificate : null;
         }
         catch (CryptographicException)
         {
@@ -59,7 +62,7 @@ internal sealed class Keys
             }
 
             using var certificate = ReadCertificate(pem);
-            return certificate is null ? "is not a certificate with its private RSA key, in PEM"
+            return certificate is null ? $"is not a certificate in PEM with its private RSA key of {ShortestKey} bits or more"
                 : IsPublic(certificate.Subject.Contains("local-only", StringComparison.Ordinal)) ? Public
                 : null;
         }

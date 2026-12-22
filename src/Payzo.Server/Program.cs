@@ -33,6 +33,7 @@ public sealed class Program
             new AdminModule(),
         ];
 
+        var isMigrating = args is ["migrate"];
         var builder = WebApplication.CreateBuilder(args);
         // The largest request is a small form. web/Caddyfile has the same limit.
         builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 64 * 1024);
@@ -41,7 +42,7 @@ public sealed class Program
             .BindConfiguration(nameof(ConnectionStrings))
             .ValidateDataAnnotations()
             .ValidateOnStart();
-        builder.AddSecurity();
+        builder.AddSecurity(makesKeys: isMigrating);
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<RateLimits>();
         builder.Services.AddSingleton<IConnectionMultiplexer>(services =>
@@ -88,11 +89,11 @@ public sealed class Program
 
         var app = builder.Build();
 
-        if (args is ["migrate"])
+        if (isMigrating)
         {
             await app.Services.MigrateDatabaseAsync();
             app.Services.CheckKeys();
-            app.Services.MakeFirstKey();
+            app.Services.MakeKeyIfNeeded();
             return;
         }
 

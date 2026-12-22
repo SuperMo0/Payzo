@@ -50,10 +50,20 @@ public sealed class PayzoServer : IAsyncLifetime
     /// A second database with its tables and keys, for the few tests that change or hold up something for everybody.
     /// They share it.
     /// </summary>
-    public (string Name, string Value) SecondDatabase => ("ConnectionStrings:Payzo", AppDatabase.Replace("Database=payzo;", $"Database={Second};", StringComparison.Ordinal));
+    public (string Name, string Value) SecondDatabase => SettingFor(Second);
 
     /// <summary>The name of <see cref="SecondDatabase"/>, for <see cref="AskAsync"/>.</summary>
     public const string Second = "payzo_second";
+
+    /// <summary>
+    /// Makes a database with its tables and one key, for one test that breaks something in it. The setting is for the
+    /// server, and the name for <see cref="AskAsync"/> and <see cref="MigrateAsync"/>.
+    /// </summary>
+    public async Task<(string Name, string Value)> NewDatabaseAsync(string name)
+    {
+        await AskAsync($"create database {name} owner payzo_owner template {Untouched}", database: "postgres");
+        return SettingFor(name);
+    }
 
     /// <summary>A second copy of the server, with the same database and Redis, and its own settings or clock.</summary>
     public RunningServer Start(TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
@@ -153,8 +163,9 @@ public sealed class PayzoServer : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
-        await MigrateAsync(Database("payzo_owner", "local-only-owner"));
+        await MigrateAsync("payzo");
         await AskAsync($"create database {Second} template payzo", database: "postgres");
+        await AskAsync($"create database {Untouched} template payzo", database: "postgres");
         _server = new RunningServer(AppDatabase, Redis);
     }
 
@@ -175,13 +186,22 @@ public sealed class PayzoServer : IAsyncLifetime
     /// </summary>
     private string Redis => $"{_redis.GetConnectionString()},asyncTimeout=30000";
 
+    /// <summary>Nobody opens this one, because PostgreSQL copies only a database that nobody is using.</summary>
+    private const string Untouched = "payzo_untouched";
+
+    private (string Name, string Value) SettingFor(string database) =>
+        ("ConnectionStrings:Payzo", In(database, AppDatabase));
+
+    private static string In(string database, string connection) =>
+        connection.Replace("Database=payzo;", $"Database={database};", StringComparison.Ordinal);
+
     private string Database(string user, string password) =>
         $"Host={_postgres.Hostname};Port={_postgres.GetMappedPublicPort()};Database=payzo;Username={user};Password={password}";
 
     /// <summary>Runs the server's own <c>migrate</c> command, as the local stack and every release do.</summary>
-    private async Task MigrateAsync(string database)
+    public async Task MigrateAsync(string database)
     {
-        using var migrate = Run(["migrate"], database, []);
+        using var migrate = Run(["migrate"], In(database, Database("payzo_owner", "local-only-owner")), []);
         var printed = await migrate.StandardOutput.ReadToEndAsync();
         await migrate.WaitForExitAsync();
         Assert.True(migrate.ExitCode == 0, printed);

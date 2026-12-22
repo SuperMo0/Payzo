@@ -12,7 +12,12 @@ namespace Payzo.Server.Security;
 internal static class SecurityExtensions
 {
     /// <summary>Everything that keeps secrets and personal data unreadable for others.</summary>
-    public static void AddSecurity(this IHostApplicationBuilder builder)
+    /// <param name="builder">The server.</param>
+    /// <param name="makesKeys">
+    /// Whether Data Protection makes a new key when it needs one, as <c>migrate</c> does. By itself it also does that when
+    /// it can open none of those that are there. What is encrypted with such a key is lost with the wrong certificate.
+    /// </param>
+    public static void AddSecurity(this IHostApplicationBuilder builder, bool makesKeys)
     {
         builder.Services.AddOptions<Keys>().BindConfiguration(nameof(Keys)).ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<Keys>, Keys.Validator>();
@@ -23,6 +28,11 @@ internal static class SecurityExtensions
         var dataProtection = builder.Services.AddDataProtection()
             .SetApplicationName("payzo")
             .PersistKeysToDbContext<SecurityDbContext>();
+        if (!makesKeys)
+        {
+            dataProtection.DisableAutomaticKeyGeneration();
+        }
+
         builder.Services.AddOptions<KeyManagementOptions>().PostConfigure<KeyedHash, ILogger<SealedKeys>>(
             (options, hash, logger) => options.XmlRepository = new SealedKeys(options.XmlRepository!, hash, logger));
 
@@ -37,19 +47,18 @@ internal static class SecurityExtensions
     }
 
     /// <summary>
-    /// Makes Data Protection's first key. The <c>migrate</c> command does it, so that two copies of the server that
-    /// start at the same moment don't each make one.
+    /// Makes Data Protection's first key, or the next one if the last has expired or will within two days. Only the
+    /// <c>migrate</c> command does this, once for all copies of the server.
     /// </summary>
-    public static void MakeFirstKey(this IServiceProvider services)
+    public static void MakeKeyIfNeeded(this IServiceProvider services)
     {
         _ = services.GetRequiredService<IOptions<Keys>>().Value; // stops here if the certificate isn't good
-        services.GetRequiredService<IDataProtectionProvider>().CreateProtector("Payzo.FirstKey").Protect("");
+        services.GetRequiredService<IDataProtectionProvider>().CreateProtector("Payzo.NewKey").Protect("");
     }
 
     /// <summary>
     /// Stops a server that can use none of the keys in the database, because a setting is wrong. Data Protection would only
-    /// log that and make a new key, and nobody would notice that all accounts have become unreadable. A database that
-    /// doesn't answer yet is no reason to stop.
+    /// log that, and fail at each request. A database that doesn't answer yet is no reason to stop.
     /// </summary>
     public static void CheckKeys(this IServiceProvider services)
     {

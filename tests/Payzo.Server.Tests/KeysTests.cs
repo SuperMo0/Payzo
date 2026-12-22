@@ -1,8 +1,12 @@
+using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Security;
+using Payzo.Server.Tests.Accounts;
 
 namespace Payzo.Server.Tests;
 
@@ -11,6 +15,7 @@ public sealed class KeysTests(PayzoServer server)
 {
     private const string Certificate = "Keys__DataProtection__0";
     private const string Hashing = "Keys__Hashing";
+    private const string CountKeys = "select count(*) from security.data_protection_keys";
 
     [Fact]
     public async Task Without_secrets_it_does_not_start_and_says_which_are_missing()
@@ -54,12 +59,12 @@ public sealed class KeysTests(PayzoServer server)
 
         var printed = await server.RefusesToStartInProductionAsync(
             (Certificate, good), ("Keys__DataProtection__1", withoutKey), ("Keys__DataProtection__2", withAnothersKey),
-            ("Keys__DataProtection__3", "nonsense"), (Hashing, NewHashingKey()));
+            ("Keys__DataProtection__3", "nonsense"), ("Keys__DataProtection__4", NewCertificate(bits: 1024)), (Hashing, NewHashingKey()));
 
         Assert.DoesNotContain("Keys:DataProtection:0", printed, StringComparison.Ordinal);
-        foreach (var number in (int[])[1, 2, 3])
+        foreach (var number in (int[])[1, 2, 3, 4])
         {
-            Assert.Contains($"Keys:DataProtection:{number} is not a certificate with its private RSA key, in PEM", printed, StringComparison.Ordinal);
+            Assert.Contains($"Keys:DataProtection:{number} is not a certificate in PEM with its private RSA key of 2048 bits or more", printed, StringComparison.Ordinal);
         }
 
         Assert.DoesNotContain("BEGIN", printed, StringComparison.Ordinal);
@@ -82,15 +87,61 @@ public sealed class KeysTests(PayzoServer server)
     [Fact]
     public async Task With_secrets_that_do_not_fit_the_database_it_does_not_start_and_makes_no_new_keys()
     {
-        const string countKeys = "select count(*) from security.data_protection_keys";
-        var keys = await server.AskAsync(countKeys);
+        var keys = await server.AskAsync(CountKeys);
 
         foreach (var wrong in ((string, string)[])[(Hashing, NewHashingKey()), (Certificate, NewCertificate())])
         {
             Assert.Contains("this server can use none of them", await server.RefusesToStartAsync(wrong), StringComparison.Ordinal);
         }
 
-        Assert.Equal(keys, await server.AskAsync(countKeys));
+        Assert.Equal(keys, await server.AskAsync(CountKeys));
+    }
+
+    /// <summary>
+    /// When it starts, a server can't look at the keys in a database that doesn't answer yet. With a key of its own it would
+    /// then sign new people up, and their accounts would be lost with the wrong certificate.
+    /// </summary>
+    [Fact]
+    public async Task With_the_wrong_certificate_it_makes_no_new_key_later_either()
+    {
+        const string name = "payzo_late";
+        var database = await server.NewDatabaseAsync(name);
+        await server.AskAsync($"alter database {name} with allow_connections false", "postgres");
+        await using var wrong = server.Start(settings: [database, ("Keys:DataProtection:0", NewCertificate())]);
+        Assert.Equal(HttpStatusCode.InternalServerError, (await new Browser(wrong.Http).GetAsync("/welcome")).Status);
+        await server.AskAsync($"alter database {name} with allow_connections true", "postgres");
+        Assert.Equal(HttpStatusCode.OK, (await new Browser(wrong.Http).GetAsync("/welcome")).Status);
+
+        var refused = await new Browser(wrong.Http).AskForCodeAsync(Browser.NewNumber());
+
+        Assert.Equal(HttpStatusCode.InternalServerError, refused.Status);
+        Assert.Equal("1", await server.AskAsync(CountKeys, name));
+        await using var right = server.Start(settings: database);
+        await new Browser(right.Http).SignUpWithNewNumberAsync();
+    }
+
+    /// <summary>A new key comes with a release. If none came for 90 days, the server goes on with the last one.</summary>
+    [Fact]
+    public async Task A_key_that_has_expired_goes_on_until_a_release_brings_the_next()
+    {
+        const string name = "payzo_quiet";
+        var database = await server.NewDatabaseAsync(name);
+        await server.AskAsync("delete from security.data_protection_keys", name);
+        await using var copy = server.Start(settings: database);
+        var now = DateTimeOffset.UtcNow;
+        copy.Services.GetRequiredService<IKeyManager>().CreateNewKey(now.AddDays(-100), now.AddDays(-10));
+
+        var person = new Browser(copy.Http);
+        await person.SignUpWithNewNumberAsync();
+        Assert.Equal("1", await server.AskAsync(CountKeys, name));
+
+        await server.MigrateAsync(name);
+        Assert.Equal("2", await server.AskAsync(CountKeys, name));
+        await server.MigrateAsync(name); // the next release needs no other
+        Assert.Equal("2", await server.AskAsync(CountKeys, name));
+        await using var later = server.Start(settings: database);
+        Assert.Equal(HttpStatusCode.OK, (await person.Copy(later.Http).GetAsync("/me")).Status);
+        await new Browser(later.Http).SignUpWithNewNumberAsync();
     }
 
     /// <summary>With another result, nobody would find their account any more. The expected one is from Python.</summary>
@@ -108,9 +159,9 @@ public sealed class KeysTests(PayzoServer server)
         new ConfigurationBuilder().AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.Development.json")).Build().GetSection("Keys");
 
     /// <summary>A certificate with its private key, as openssl makes it.</summary>
-    public static string NewCertificate()
+    public static string NewCertificate(int bits = 2048)
     {
-        using var key = RSA.Create(2048);
+        using var key = RSA.Create(bits);
         var request = new CertificateRequest("CN=test", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddYears(1));
         return $"{certificate.ExportCertificatePem()}\n{key.ExportPkcs8PrivateKeyPem()}\n";
