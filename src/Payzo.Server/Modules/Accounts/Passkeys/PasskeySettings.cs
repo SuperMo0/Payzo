@@ -24,7 +24,7 @@ internal sealed partial class PasskeySettings
     /// compares it with the request's <c>Origin</c> header, which a false page between the person and us could set.
     /// </summary>
     public bool IsOurs(PasskeyOriginValidationContext page) =>
-        page.Origin.Length > 0 || !page.CrossOrigin
+        !page.CrossOrigin
         && (Domain == OwnComputer
             ? Uri.TryCreate(page.Origin, UriKind.Absolute, out var address) && address.Host == OwnComputer
             : page.Origin == $"https://{Domain}");

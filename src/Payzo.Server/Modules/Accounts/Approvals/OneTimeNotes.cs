@@ -26,7 +26,7 @@ internal sealed class OneTimeNotes(IConnectionMultiplexer redis, PersonalDataEnc
     public async Task<string?> TakeAsync(Guid session, string name)
     {
         var key = KeyOf(session, name);
-        var kept = await redis.GetDatabase().StringGetAsync(key);
+        var kept = await redis.GetDatabase().StringGetDeleteAsync(key);
         if (kept.IsNull)
         {
             return null;
@@ -36,7 +36,7 @@ internal sealed class OneTimeNotes(IConnectionMultiplexer redis, PersonalDataEnc
         {
             var parts = encryption.Decrypt(new(kept.ToString()), key).Split(' ', 2);
             var expires = DateTimeOffset.FromUnixTimeMilliseconds(long.Parse(parts[0], CultureInfo.InvariantCulture));
-            return expires > DateTimeOffset.MinValue ? parts[1] : null;
+            return expires > time.GetUtcNow() ? parts[1] : null;
         }
         catch (CryptographicException)
         {

@@ -25,7 +25,7 @@ internal sealed class Passkey
     public required EncryptedText Data { get; set; }
 
     /// <summary>Where the data belongs, for <see cref="PersonalDataEncryption"/>.</summary>
-    public string DataPlace => $"accounts.passkeys.data/{Id.Version}";
+    public string DataPlace => $"accounts.passkeys.data/{Id}/{CustomerId}";
 
     internal sealed class Configuration : IEntityTypeConfiguration<Passkey>
     {

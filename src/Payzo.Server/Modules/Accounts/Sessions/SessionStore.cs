@@ -136,6 +136,7 @@ internal sealed class SessionStore(
         var hash = HashOf(key);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await database.Sessions.Where(session => session.KeyHash == hash).ExecuteDeleteAsync(cancellationToken);
+        await database.DeleteUnusedPasskeysAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 

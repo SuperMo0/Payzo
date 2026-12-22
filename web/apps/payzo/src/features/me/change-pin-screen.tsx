@@ -58,7 +58,7 @@ export function ChangePinScreen() {
           }}
           explain={(error) => {
             // The approval is used up, or nobody knows whether it is.
-            const isLost = error instanceof UnreachableError && error.timedOut
+            const isLost = error instanceof UnreachableError
             if (!isLost && refusalOf(error) !== "approval-needed")
               return Promise.resolve(wordsFor(error))
             const why = isLost ? t("changePin.unsure") : wordsFor(error)

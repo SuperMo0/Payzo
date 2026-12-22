@@ -1,6 +1,6 @@
 import { refusalOf } from "./problem-of"
 import { type RequestOptions, send, ServerError } from "./send"
-import { lock, noteUse, sessionWasRefused } from "./session"
+import { lock, sessionWasRefused } from "./session"
 
 /** What a failed call throws; the generated hooks use it as their error type. */
 export type ErrorType<_Problem> = Error
@@ -15,13 +15,11 @@ export async function request<T>(
   options: RequestOptions,
 ): Promise<T> {
   try {
-    const answer = await send<T>(url, options)
-    noteUse()
-    return answer
+    return await send<T>(url, options)
   } catch (error) {
     if (error instanceof ServerError && error.status === 401)
       sessionWasRefused()
-    if (refusalOf(error) === "looked") lock()
+    if (refusalOf(error) === "locked") lock()
     throw error
   }
 }
