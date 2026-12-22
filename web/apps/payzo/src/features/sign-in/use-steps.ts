@@ -7,18 +7,30 @@ import type { SignInResponse } from "@/shared/api/generated/model"
 import { recordProblem, refusalOf } from "@/shared/api/problem-of"
 import { ServerError } from "@/shared/api/send"
 import { forgetSession, startSession } from "@/shared/api/session"
+import { BotCheckError } from "./bot-check"
 import { signInQuery, STEPS } from "./steps"
 
 /** The server's refusals that these screens have words for. */
 const EXPLAINED = [
   "invalid-phone",
+  "number-without-telegram",
   "too-many-codes",
+  "too-many-wrong-codes",
+  "too-many-codes-from-here",
+  "wrong-received-code",
+  "code-not-sent",
+  "sign-up-paused",
+  "bot-check-failed",
   "wrong-code",
   "unusable-code",
   "obvious-pin",
   "wrong-pin",
   "too-many-pins",
 ] as const
+
+/** Whether somebody who received a code before gets another one all the same: see `ReceivedCode`. */
+export const needsReceivedCode = (error: unknown) =>
+  ["too-many-codes", "too-many-wrong-codes"].includes(refusalOf(error) ?? "")
 
 /** Moves through the sign-in, and finds the words for what goes wrong on the way. */
 export function useSteps() {
@@ -68,6 +80,8 @@ export function useSteps() {
         })
       }
       const problem = recordProblem(error)
+      if (error instanceof BotCheckError)
+        return t("signIn.refused.bot-check-failed")
       return `${t(`error.${problem}.title`, { ns: "ui" })}. ${t(`error.${problem}.whatToDo`, { ns: "ui" })}`
     },
   }

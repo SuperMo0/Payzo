@@ -27,10 +27,10 @@ internal enum SignInStep
 /// <param name="CodeWasSent">
 /// Whether this request sent a code. It didn't if the last one is only a moment old, or if it asked for something else.
 /// </param>
-/// <param name="Channel">How the last code was sent, while the person has to type it.</param>
+/// <param name="Channel">How the last code was sent, or how the first one will be if it can.</param>
 /// <param name="Channels">How codes can be sent at all, the first choice first.</param>
 internal sealed record SignInResponse(
-    SignInStep Step, string? Phone, int ResendInSeconds, bool CodeWasSent, CodeChannel? Channel, CodeChannel[] Channels);
+    SignInStep Step, string? Phone, int ResendInSeconds, bool CodeWasSent, CodeChannel Channel, CodeChannel[] Channels);
 
 /// <summary>
 /// Says where a sign-in stands. Only a person who proved that the number is theirs learns whether it has an
@@ -43,7 +43,7 @@ internal sealed class SignInState(CustomerDirectory customers, SignInCodes codes
     {
         if (attempt is null)
         {
-            return new(SignInStep.Phone, Phone: null, ResendInSeconds: 0, CodeWasSent: false, Channel: null, codes.Channels);
+            return new(SignInStep.Phone, Phone: null, ResendInSeconds: 0, CodeWasSent: false, codes.Channels[0], codes.Channels);
         }
 
         if (!attempt.IsProven)
@@ -56,7 +56,7 @@ internal sealed class SignInState(CustomerDirectory customers, SignInCodes codes
         var hasAccount = await customers.FindIdAsync(attempt.Phone, cancellationToken) is not null;
         return new(
             hasAccount ? SignInStep.VerifyPin : SignInStep.ChoosePin,
-            attempt.Phone.International, ResendInSeconds: 0, CodeWasSent: false, Channel: null, codes.Channels);
+            attempt.Phone.International, ResendInSeconds: 0, CodeWasSent: false, attempt.Channel, codes.Channels);
     }
 }
 

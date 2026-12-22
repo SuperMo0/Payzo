@@ -11,8 +11,8 @@ export const SignInResponse = /*#__PURE__*/ zod.object({
   "phone": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
   "resendInSeconds": /*#__PURE__*/ zod.int(),
   "codeWasSent": /*#__PURE__*/ zod.boolean(),
-  "channel": /*#__PURE__*/ zod.union([/*#__PURE__*/ zod.null(),/*#__PURE__*/ zod.union([/*#__PURE__*/ zod.literal('telegram'),/*#__PURE__*/ zod.literal('sms'),/*#__PURE__*/ zod.literal(null)])]),
-  "channels": /*#__PURE__*/ zod.array(/*#__PURE__*/ zod.union([/*#__PURE__*/ zod.literal('telegram'),/*#__PURE__*/ zod.literal('sms'),/*#__PURE__*/ zod.literal(null)]))
+  "channel": /*#__PURE__*/ zod.enum(['telegram', 'sms']),
+  "channels": /*#__PURE__*/ zod.array(/*#__PURE__*/ zod.enum(['telegram', 'sms']))
 })
 
 export type SignInResponse = zod.input<typeof SignInResponse>;

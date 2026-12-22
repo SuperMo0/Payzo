@@ -6,7 +6,7 @@
  */
 import * as zod from 'zod/mini';
 
-export const CodeChannel = /*#__PURE__*/ zod.union([/*#__PURE__*/ zod.literal('telegram'),/*#__PURE__*/ zod.literal('sms'),/*#__PURE__*/ zod.literal(null)])
+export const CodeChannel = /*#__PURE__*/ zod.enum(['telegram', 'sms'])
 
 export type CodeChannel = zod.input<typeof CodeChannel>;
 export type CodeChannelOutput = zod.output<typeof CodeChannel>;

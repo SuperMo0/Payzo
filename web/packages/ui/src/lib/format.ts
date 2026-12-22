@@ -74,6 +74,9 @@ export function formatPhone(phone: string, style: Style) {
   return leftToRight(inDigits(grouped, style))
 }
 
+/** The address of the page that is open, such as payzo.example, for sentences. */
+export const addressText = () => leftToRight(location.host)
+
 /* After "بعد", where Arabic has its own forms for one, two, and three to ten. */
 const MINUTES = { one: "دقيقة", two: "دقيقتين", few: "دقائق", many: "دقيقة" }
 const HOURS = { one: "ساعة", two: "ساعتين", few: "ساعات", many: "ساعة" }

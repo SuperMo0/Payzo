@@ -4,17 +4,25 @@ import { Form } from "@payzo/ui/form"
 import { inDigits, toWesternDigits } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
 import { Wordmark } from "@payzo/ui/logo"
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLocation } from "@tanstack/react-router"
-import { useId, useState } from "react"
+import { lazy, Suspense, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import * as z from "zod/mini"
 import { useAskForCode } from "@/shared/api/generated/sign-in"
 import { refusalOf } from "@/shared/api/problem-of"
 import { usePageTitle } from "@/shared/page-title"
 import { useLanguage } from "@/shared/use-language"
+import { askWithBotCheck, prepareBotCheck } from "./bot-check"
 import { ADULT, signInQuery } from "./steps"
-import { useSteps } from "./use-steps"
+import { needsReceivedCode, useSteps } from "./use-steps"
+
+/** Few people ever need it. */
+const ReceivedCode = lazy(() =>
+  import("./received-code").then(({ ReceivedCode }) => ({
+    default: ReceivedCode,
+  })),
+)
 
 /** Which numbers are fine is a setting of the server, so it alone decides. */
 const Typed = z.object({
@@ -22,6 +30,9 @@ const Typed = z.object({
     .string()
     .check(z.overwrite(toWesternDigits), z.trim(), z.minLength(1)),
 })
+
+/** What only another number can put right, or a change to this one. */
+const OF_THE_NUMBER = ["invalid-phone", "number-without-telegram"]
 
 export function PhoneScreen() {
   const { t } = useTranslation()
@@ -31,10 +42,14 @@ export function PhoneScreen() {
   const { goTo, explain } = useSteps()
   const askForCode = useAskForCode()
   const queryClient = useQueryClient()
+  const { data: signIn } = useQuery(signInQuery)
   const [sending, setSending] = useState(false)
   const [wrong, setWrong] = useState<{ phone?: string }>({})
   /** Has nothing to do with the number, so the same one can be sent again. */
   const [problem, setProblem] = useState<string>()
+  const [showReceivedCode, setShowReceivedCode] = useState(false)
+  /** The number that was sent last. */
+  const phone = useRef("")
 
   const send = async (typed: unknown) => {
     const { data } = Typed.safeParse(typed)
@@ -43,15 +58,33 @@ export function PhoneScreen() {
       setWrong({ phone: t("signIn.phone.missing") })
       return
     }
+    phone.current = data.phone
+    await ask()
+  }
+
+  /** Answers what is wrong with the received code, if that is the problem. */
+  const ask = async (receivedCode?: string) => {
     setSending(true)
+    setProblem(undefined)
     try {
-      await goTo(await askForCode.mutateAsync({ data }))
+      const signIn = await askWithBotCheck((botCheck) =>
+        askForCode.mutateAsync({
+          data: { phone: phone.current, botCheck, receivedCode },
+        }),
+      )
+      await goTo(signIn)
+      return undefined
     } catch (error) {
       const words = await explain(error)
-      if (refusalOf(error) === "invalid-phone") setWrong({ phone: words })
+      const refusal = refusalOf(error)
+      if (refusal === "wrong-received-code") return words
+      if (OF_THE_NUMBER.includes(refusal ?? "")) setWrong({ phone: words })
       else setProblem(words)
+      setShowReceivedCode(needsReceivedCode(error))
+      return undefined
+    } finally {
+      setSending(false)
     }
-    setSending(false)
   }
 
   const noticeId = useId()
@@ -74,7 +107,11 @@ export function PhoneScreen() {
       ) : null}
       <h1 className="mt-8 text-xl">{t("signIn.phone.title")}</h1>
       <p id={textId} className="mt-2 text-muted">
-        {t("signIn.phone.text")}
+        {t(
+          signIn?.channels.includes("sms")
+            ? "signIn.phone.textWithSms"
+            : "signIn.phone.text",
+        )}
       </p>
       <Form
         className="mt-6"
@@ -98,7 +135,10 @@ export function PhoneScreen() {
             queryClient.getQueryData(signInQuery.queryKey)?.phone ?? ""
           }
           onChange={() => {
+            prepareBotCheck()
             setWrong({})
+            setProblem(undefined)
+            setShowReceivedCode(false)
           }}
         />
         {problem ? (
@@ -110,6 +150,11 @@ export function PhoneScreen() {
           {t("signIn.phone.send")}
         </Button>
       </Form>
+      {showReceivedCode ? (
+        <Suspense>
+          <ReceivedCode onSend={ask} />
+        </Suspense>
+      ) : null}
     </>
   )
 }

@@ -4,7 +4,7 @@
     "path": [
       "dist/index.html",
       "dist/assets/index-*.css",
-      "dist/assets/{first-paint,index,packages,rolldown-runtime,session,record-error,logo}-*.js",
+      "dist/assets/{first-paint,index,packages,rolldown-runtime,preload-helper,session,record-error,logo}-*.js",
       "dist/assets/{sign-in,route,steps,use-steps,form,format,useMutation,useTransitionStatus,use-language}-*.js"
     ],
     "limit": "170 kB"
@@ -14,7 +14,7 @@
     "path": [
       "dist/index.html",
       "dist/assets/index-*.css",
-      "dist/assets/{first-paint,index,packages,rolldown-runtime,session,record-error,logo}-*.js",
+      "dist/assets/{first-paint,index,packages,rolldown-runtime,preload-helper,session,record-error,logo}-*.js",
       "dist/assets/{_signed-in,update-offer}-*.js"
     ],
     "limit": "170 kB"
@@ -30,7 +30,7 @@
       "dist/index.html",
       "dist/assets/*.{css,js,woff2}",
       "!dist/assets/{install-guide,telemetry}-*",
-      "!dist/assets/{sign-in,steps,use-steps,form,code,age,too-young,new-pin,pin,pin-pad}-*"
+      "!dist/assets/{sign-in,steps,use-steps,bot-check,bot-check-solver,received-code,form,code,age,too-young,new-pin,pin,pin-pad}-*"
     ],
     "limit": "260 kB"
   }

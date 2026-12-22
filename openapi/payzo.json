@@ -731,8 +731,7 @@
       "CodeChannel": {
         "enum": [
           "telegram",
-          "sms",
-          null
+          "sms"
         ]
       },
       "JsonElement": { },
@@ -835,14 +834,7 @@
             "type": "boolean"
           },
           "channel": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/CodeChannel"
-              }
-            ]
+            "$ref": "#/components/schemas/CodeChannel"
           },
           "channels": {
             "type": "array",

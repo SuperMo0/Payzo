@@ -17,6 +17,7 @@
     "@payzo/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-router": "^1.171.0",
+    "altcha-lib": "^2.10.0",
     "i18next": "^27.2.16",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",

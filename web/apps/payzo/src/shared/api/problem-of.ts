@@ -1,5 +1,5 @@
 import { recordError } from "@/shared/telemetry/record-error"
-import { ServerError, UnreachableError } from "./send"
+import { PROBLEMS, ServerError, UnreachableError } from "./send"
 
 /** Which of the two problems `ErrorState` explains to the person. */
 export const problemOf = (error: unknown) =>
@@ -11,11 +11,8 @@ export function recordProblem(error: unknown) {
   return problemOf(error)
 }
 
-/** How the `type` of every problem begins that Payzo itself names. The server's half is in `Problems.cs`. */
-const TYPES = "/problems/"
-
 /** The server's name for what it refused, such as "wrong-code": the end of the problem's `type`. */
 export function refusalOf(error: unknown) {
   const type = error instanceof ServerError ? error.problem?.type : undefined
-  return type?.startsWith(TYPES) ? type.slice(TYPES.length) : undefined
+  return type?.startsWith(PROBLEMS) ? type.slice(PROBLEMS.length) : undefined
 }

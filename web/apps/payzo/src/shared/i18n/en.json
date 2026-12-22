@@ -13,11 +13,12 @@
     "about": "Payzo sends and receives lira from your own bank account. It’s for people of {{age}} or older.",
     "phone": {
       "title": "What’s your phone number?",
-      "text": "We’ll send it a code, whether you already have a Payzo account or not.",
+      "text": "We’ll send it a code in Telegram, whether you already have a Payzo account or not.",
       "label": "Phone number",
       "hint": "A Syrian number that starts with {{start}}",
       "missing": "Type your phone number.",
-      "send": "Send the code"
+      "send": "Send the code",
+      "textWithSms": "We’ll send it a code in Telegram, or by SMS if the number isn’t on Telegram, whether you already have a Payzo account or not."
     },
     "notice": {
       "startAgain": "This step took too long. Start again.",
@@ -31,7 +32,12 @@
       "check": "Continue",
       "newIn": "You can ask for a new code in {{time}}",
       "new": "Send a new code",
-      "newSent": "We sent a new code. The old one no longer works."
+      "newSent": "We sent a new code. The old one no longer works.",
+      "where": {
+        "telegram": "You’ll find it in Telegram, in the chat Verification Codes.",
+        "sms": "You’ll find it in an SMS."
+      },
+      "warning": "Type it only at {{address}}. Never give it to anyone, even if they say they’re from Payzo."
     },
     "age": {
       "title": "Are you {{age}} or older?",
@@ -56,12 +62,25 @@
     },
     "refused": {
       "invalid-phone": "Check the number. We need a complete Syrian mobile number.",
+      "number-without-telegram": "This number isn’t on Telegram, and for now codes only arrive there. Sign the number up with Telegram, then try again.",
       "too-many-codes": "This number got too many codes. Try again in {{wait}}.",
+      "too-many-wrong-codes": "Too many wrong codes were typed for this number. Try again in {{wait}}.",
+      "too-many-codes-from-here": "This phone or its network asked for too many codes. Try again in {{wait}}.",
+      "wrong-received-code": "We didn’t send this code to your number today, or it was used before. Check the last one you got.",
+      "code-not-sent": "The code couldn’t be sent just now. Wait a moment, then try again.",
+      "sign-up-paused": "No more codes are sent today. Try again in {{wait}}.",
+      "bot-check-failed": "We couldn’t check this phone. Load the page again, then try once more. If it keeps happening, update your browser.",
       "wrong-code": "That code isn’t right. Check it, then type it again.",
       "unusable-code": "This code no longer works. Ask for a new one.",
       "obvious-pin": "That PIN is easy to guess. Choose another one.",
       "wrong-pin": "That PIN isn’t right. Try again.",
       "too-many-pins": "The PIN was typed too many times. Try again in {{wait}}."
+    },
+    "received": {
+      "title": "Did you get codes from Payzo today?",
+      "text": "Somebody else may have asked for them with your number. Type the last one, and we’ll send you a new code now.",
+      "label": "The last one you got",
+      "send": "Confirm"
     }
   },
   "home": {

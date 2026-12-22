@@ -64,7 +64,7 @@ export const pwa = () =>
       globPatterns: ["**/*.{html,js,css,woff2}"],
       globIgnores: [
         "**/{install-guide,telemetry}-*",
-        "**/{sign-in,steps,use-steps,form,code,age,too-young,new-pin,pin,pin-pad}-*",
+        "**/{sign-in,steps,use-steps,bot-check,bot-check-solver,received-code,form,code,age,too-young,new-pin,pin,pin-pad}-*",
       ],
       manifestTransforms: [
         // With its fingerprint, a page of another release is never kept with these files.
