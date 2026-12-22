@@ -242,7 +242,8 @@ for (const look of LOOKS)
           return Math.abs(arrow!.x - icon!.x) > row.clientWidth / 2
         }),
       )
-      expect(places).toEqual([true, true, true, true])
+      expect(places.length).toBeGreaterThan(3) // the others are below, such as the PIN
+      expect(places).not.toContain(false)
       await page.setViewportSize({ width: 360, height: 640 })
     })
     await test.step("an account in which money doesn't arrive", async () => {

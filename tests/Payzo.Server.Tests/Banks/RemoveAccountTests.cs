@@ -163,7 +163,11 @@ public sealed class RemoveAccountTests(PayzoServer server)
         await using var later = server.Start(InMinutes(10), database);
         await UntilAsync(async () => await WaitingAsync(name) == "0");
         Assert.Equal("1", await server.LinksAtTheBankAsync(number));
-        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync($"/linked-accounts/{Assert.Single(await browser.ShownAccountsAsync()).Id}/balance")).Status);
+
+        // The new link works. The clock of the first copy has stood still for too long to believe a message of the bank.
+        await using var now = server.Start(InMinutes(0), database);
+        var again = Assert.Single(await browser.ShownAccountsAsync());
+        Assert.Equal(HttpStatusCode.OK, (await browser.Copy(now.Http).GetAsync($"/linked-accounts/{again.Id}/balance")).Status);
     }
 
     /// <summary>A copy that runs for a while tries again and again, and not only when it starts.</summary>

@@ -31,7 +31,7 @@ There is a riddle in it: the line needs the account, and the account needs the l
 
 **Taking the key back.** When you linked the account, your bank gave Payzo a key for it. Forgetting the key isn't enough, because it would still open the door. So Payzo tells the bank: "this key is over". That is an old and simple standard, RFC 7009. From then on, a copy of the key that somebody stole opens nothing.
 
-**When nobody is at home.** And if the bank doesn't answer just then? We could say "try again later". But you want Payzo out of your account *now*. So for you the account is gone at once. Payzo puts the key into an envelope for later, and tries again: after one minute, then two, then four, and in the end once an hour. In the same step in which the account goes, the envelope is written. So it can't happen that the account is gone and the key is forgotten. This is a small version of an **outbox**: first write down what you still have to tell somebody, together with what you did. Then tell them, as often as it takes.
+**When nobody is at home.** And if the bank doesn't answer just then? We could say "try again later". But you want Payzo out of your account *now*. So for you the account is gone at once. Payzo puts the key into an envelope for later, and tries again: after one minute, after two, after four, and in the end once an hour. In the same step in which the account goes, the envelope is written. So it can't happen that the account is gone and the key is forgotten. This is a small version of an **outbox**: first write down what you still have to tell somebody, together with what you did. Then tell them, as often as it takes.
 
 On the envelope stands only the bank. Nobody needs to know whose account it was, so we don't write it down.
 
