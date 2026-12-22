@@ -15,6 +15,8 @@ type CodeFieldProps = {
   /** Gets the code as soon as its last digit is there, so nobody has to look for a button. */
   onComplete: (code: string) => void
   readOnly?: boolean
+  /** The id of a text above it that a screen reader reads with it. */
+  "aria-describedby"?: string
   /** Whether a new screen gives it the focus. */
   autoFocus?: boolean
   ref?: Ref<HTMLInputElement>
@@ -42,6 +44,8 @@ export function CodeField({
       autoComplete="one-time-code"
       autoCorrect="off"
       spellCheck={false}
+      enterKeyHint="done"
+      required
       leftToRight
       className="text-center font-heading text-xl font-semibold tracking-code rtl:text-center"
       value={inDigits(value, look)}

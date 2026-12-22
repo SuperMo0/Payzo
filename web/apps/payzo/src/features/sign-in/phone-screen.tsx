@@ -5,6 +5,7 @@ import { inDigits, toWesternDigits } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocation } from "@tanstack/react-router"
+import { useId } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
@@ -44,17 +45,25 @@ export function PhoneScreen() {
     }
   })
   const { phone: error } = formState.errors
+  const noticeId = useId()
+  const textId = useId()
 
   return (
     <>
       <BrandRow />
       {notice ? (
-        <p role="status" className="mt-6 rounded-md bg-surface p-4">
+        <p
+          id={noticeId}
+          role="status"
+          className="mt-6 rounded-md bg-surface p-4"
+        >
           {t(`signIn.notice.${notice}`)}
         </p>
       ) : null}
       <h1 className="mt-8 text-xl">{t("signIn.phone.title")}</h1>
-      <p className="mt-2 text-muted">{t("signIn.phone.text")}</p>
+      <p id={textId} className="mt-2 text-muted">
+        {t("signIn.phone.text")}
+      </p>
       <form
         noValidate
         className="mt-6 flex flex-col gap-4"
@@ -68,6 +77,7 @@ export function PhoneScreen() {
               ? error.message
               : error && t("signIn.phone.missing")
           }
+          aria-describedby={notice ? `${noticeId} ${textId}` : textId}
           leftToRight
           type="tel"
           autoComplete="tel"

@@ -192,8 +192,11 @@ test("when signing out fails, the person stays signed in and can try again", asy
   await expect(page.getByRole("alert")).toHaveText(
     "لم تخرج من حسابك بعد. تأكد من اتصالك بالإنترنت، ثم حاول مرة أخرى.",
   )
-  await expect(myNumber(page)).toBeVisible()
   await page.context().setOffline(false)
+  await page.getByRole("link", { name: "الرئيسية" }).tap()
+  await expect(title(page)).toHaveText(HOME)
+  await page.getByRole("link", { name: "ملفي" }).tap()
+  await expect(myNumber(page)).toBeVisible()
   await signOut(page)
   await expect(title(page)).toHaveText(SIGN_IN)
 })
@@ -211,8 +214,18 @@ test("a tab never shows one customer's data to another", async ({
 
   const phone = await signUpOnScreen(second)
   await page.bringToFront()
+  let answer = () => {}
+  const wait = new Promise<void>((resolve) => (answer = resolve))
+  await page.route("**/api/v1/me", async (route) => {
+    await wait
+    await route.continue()
+  })
   await page.getByRole("link", { name: "ملفي" }).tap()
 
+  // Until the answer is there, nothing is shown, and not what was known before.
+  await expect(page.getByRole("heading", { name: "رقم هاتفك" })).toBeVisible()
+  await expect(myNumber(page)).toBeHidden()
+  answer()
   await expect(myNumber(page)).toHaveAccessibleName(
     `رقم ينتهي بـ ${phone.slice(-3)}`,
   )

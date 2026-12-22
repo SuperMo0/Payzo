@@ -97,10 +97,38 @@ test("a number that can't have an account is explained, and corrected", async ({
 const toArabic = (digits: string) =>
   digits.replace(/\d/g, (digit) => "٠١٢٣٤٥٦٧٨٩"[Number(digit)]!)
 
+test("whoever can't see the screen hears what each field is for", async ({
+  page,
+}) => {
+  await askForCode(page, newNumber())
+  await expect(code(page)).toBeFocused()
+  await expect(code(page)).toHaveAccessibleDescription(
+    /^أرسلنا رمزاً من 6 أرقام إلى \D+963/,
+  )
+
+  await back(page).tap()
+  await expect(number(page)).toBeFocused()
+  await expect(number(page)).toHaveAccessibleDescription(
+    /^سنرسل إليه رمزاً.+ رقم سوري يبدأ بـ \D*09/,
+  )
+
+  // Somebody who was sent back here also hears why.
+  await page.context().clearCookies()
+  await page.goto("/sign-in/code")
+  await expect(number(page)).toHaveAccessibleDescription(
+    /^انتهى وقت هذه الخطوة\. ابدأ من جديد\. سنرسل إليه/,
+  )
+})
+
 test("whoever taps twice gets one code", async ({ page, request }) => {
   const phone = newNumber()
   await page.goto("/")
   await number(page).fill(phone)
+  // Slow enough for the second tap to come before the answer.
+  await page.route("**/api/v1/sign-in/code", async (route) => {
+    await page.waitForTimeout(500)
+    await route.continue()
+  })
 
   await send(page).dblclick()
   await expect(title(page)).toHaveText(CODE)

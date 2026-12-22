@@ -44,7 +44,11 @@ function send(kind: "traces" | "logs" | "metrics", data: unknown) {
 }
 
 /** What a store of the local trace viewer returns, once it has something. */
-async function stored(request: APIRequestContext, store: string, has: string) {
+async function stored(
+  request: APIRequestContext,
+  store: string,
+  ...parts: string[]
+) {
   let found = ""
   await expect(async () => {
     const address = `${process.env.PAYZO_TRACES_URL}/api/datasources/proxy/uid/${store}`
@@ -52,7 +56,7 @@ async function stored(request: APIRequestContext, store: string, has: string) {
       headers: { accept: "application/json" },
     })
     found = await response.text()
-    expect(found).toContain(has)
+    for (const part of parts) expect(found).toContain(part)
   }).toPass({ timeout: 30_000 })
   return found
 }
@@ -139,7 +143,7 @@ test("signing up leaves no personal data in the browser's console, an address, a
 }) => {
   const started = Date.now()
   const seen: string[] = []
-  const traces = new Set<string>()
+  const traces = new Map<string, string>()
   const tokens: string[] = []
   page.on("console", (message) => seen.push(message.text()))
   page.on("request", (request) => {
@@ -147,7 +151,9 @@ test("signing up leaves no personal data in the browser's console, an address, a
     if (request.url().endsWith("/telemetry/v1/traces"))
       seen.push(request.postData()!)
     const { traceparent } = request.headers()
-    if (traceparent) traces.add(traceparent.split("-")[1]!)
+    const { pathname } = new URL(request.url())
+    if (traceparent)
+      traces.set(traceparent.split("-")[1]!, `${request.method()} ${pathname}`)
   })
   page.on("response", async (response) => {
     if (!/\/api\/v1\/(session|sign-up)$/.test(response.url())) return
@@ -167,14 +173,14 @@ test("signing up leaves no personal data in the browser's console, an address, a
   const since = new Date(started).toISOString()
   seen.push(compose("logs", "--no-color", "--since", since))
   expect(seen.at(-1)).toContain("INSERT INTO accounts.customers")
-  expect(traces.size).toBeGreaterThan(5)
-  for (const trace of traces)
-    seen.push(await stored(request, `tempo/api/traces/${trace}`, "payzo-serv"))
-  expect(seen.join()).toContain("POST /api/v1/sign-up")
+  expect([...traces.values()]).toContain("POST /api/v1/sign-up")
+  for (const [trace, name] of traces)
+    seen.push(await stored(request, `tempo/api/traces/${trace}`, name))
   const logs = encodeURIComponent('{service_name=~".+"}')
   const loki = `loki/loki/api/v1/query_range?start=${started}000000&limit=5000&query=${logs}`
-  seen.push(await stored(request, loki, [...traces].at(-1)!))
-  expect(seen.at(-1)).toContain("INSERT INTO accounts.customers")
+  const lastTrace = [...traces.keys()].at(-1)!
+  const signUp = "INSERT INTO accounts.customers"
+  seen.push(await stored(request, loki, lastTrace, signUp))
 
   const everything = seen.join("\n")
   for (const token of tokens) expect(everything).not.toContain(token)

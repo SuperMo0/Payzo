@@ -4,6 +4,7 @@ import { CodeField } from "@payzo/ui/code-field"
 import { formatPhone, inDigits } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
 import { useQuery } from "@tanstack/react-query"
+import { useId } from "react"
 import { useController, useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
@@ -33,6 +34,8 @@ export function CodeScreen() {
     fieldState: { error },
   } = useController({ control, name: "code" })
 
+  const textId = useId()
+
   const submit = handleSubmit(async (data) => {
     try {
       await goTo(await checkCode.mutateAsync({ data }))
@@ -49,7 +52,7 @@ export function CodeScreen() {
     <>
       <BackLink to="/sign-in" />
       <h1 className="text-xl">{t("signIn.code.title")}</h1>
-      <p className="mt-2 text-muted">
+      <p id={textId} className="mt-2 text-muted">
         {t("signIn.code.sentTo", {
           length: inDigits("6", look),
           phone: formatPhone(signIn?.phone ?? "", look),
@@ -62,6 +65,7 @@ export function CodeScreen() {
       >
         <CodeField
           autoFocus
+          aria-describedby={textId}
           label={t("signIn.code.label")}
           error={
             error?.type === "server"
