@@ -19,7 +19,7 @@ internal sealed class CodeBudget(RateLimits limits, IOptions<SignInOptions> opti
     /// <summary>
     /// How often one number can use what is kept. A robot with a number of its own would otherwise use all of it up.
     /// </summary>
-    private const int FromTheRestADay = 3;
+    private const int FromTheRestADay = 30;
 
     /// <summary>Keeps the price free, before the message is sent. The operator hears of the first refusal of the day.</summary>
     /// <param name="priceUsd">What it costs at most.</param>

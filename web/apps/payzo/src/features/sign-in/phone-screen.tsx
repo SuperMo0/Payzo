@@ -13,7 +13,7 @@ import { useAskForCode } from "@/shared/api/generated/sign-in"
 import { refusalOf } from "@/shared/api/problem-of"
 import { usePageTitle } from "@/shared/page-title"
 import { useLanguage } from "@/shared/use-language"
-import { askWithBotCheck, prepareBotCheck } from "./bot-check"
+import { askWithBotCheck } from "./bot-check"
 import { LateReceivedCode } from "./late-received-code"
 import { ADULT, signInQuery } from "./steps"
 import { needsReceivedCode, useSteps } from "./use-steps"
@@ -129,7 +129,6 @@ export function PhoneScreen() {
             queryClient.getQueryData(signInQuery.queryKey)?.phone ?? ""
           }
           onChange={() => {
-            prepareBotCheck()
             setWrong({})
             setProblem(undefined)
             setShowReceivedCode(false)

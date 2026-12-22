@@ -60,7 +60,7 @@ export async function send<T>(
   if (!ok) {
     const problem = ProblemDetails.safeParse(body).data
     // Payzo itself says it with a name of its own, such as when Telegram is down.
-    if (NO_SERVER.includes(status) && !problem?.type?.startsWith(PROBLEMS))
+    if (NO_SERVER.includes(status))
       throw new UnreachableError({ timedOut: false })
     throw new ServerError(status, problem, Number(retryAfter) || undefined)
   }
