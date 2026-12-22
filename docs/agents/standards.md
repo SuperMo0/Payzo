@@ -1,0 +1,53 @@
+# Standards and tools
+
+We follow public standards and use the tools most teams use, instead of inventing our own. This page says which, and where.
+
+## Choosing a tool
+
+Before writing a part yourself, look for the standard one: first in the framework, the browser, PostgreSQL or Redis, then in the library most teams use. It has to be widely used, maintained, free and allowed by `.github/dependency-review.yml`. A small project with few users doesn't count.
+
+Write it yourself only if nothing fits, and say in the pull request what you looked at and why it doesn't fit.
+
+Chosen so far:
+
+- **Customers' sign-in:** OpenIddict, with ASP.NET Core Identity for accounts and PINs. **Staff:** Keycloak.
+- **Encryption of personal data:** ASP.NET Core Data Protection.
+- **Work at fixed times:** Quartz.NET. A payment that waits for a bank keeps its state in PostgreSQL, so no workflow engine such as Temporal is needed.
+- **Installing the app and opening it offline:** Workbox, through `vite-plugin-pwa`.
+- **Components:** shadcn/ui on Base UI.
+
+## The API
+
+- **HTTP:** RFC 9110 and 9111. RFC 9205 is the advice for designing an API on it.
+- **Errors:** problem documents, RFC 9457.
+- **Dates and times:** RFC 3339. **Ids:** UUIDs of version 7, RFC 9562. **Languages:** RFC 5646.
+- **Doing something twice:** the `Idempotency-Key` header, [draft 09](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/09/). `money.md` says how.
+- **Limits:** a refused request gets status 429 (RFC 6585) with `Retry-After`. Signed-in people also get the `RateLimit` and `RateLimit-Policy` headers, [draft 12](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/12/). Never send those two before a phone number is proven, because they would tell a stranger whether somebody uses Payzo.
+
+The two drafts aren't RFCs yet, so they can still change. When a new version comes out, read what changed and update the number here.
+
+## Signing in
+
+- **OAuth 2.0:** the security advice in RFC 9700, and RFC 10017 for apps in a browser. The flow is authorization code with PKCE (RFC 7636).
+- **Tokens:** JWT with the advice of RFC 8725. Access tokens follow RFC 9068, or don't claim to.
+- **Cookies:** RFC 6265, with the settings of RFC 10017, section 6.1.3.2.
+- **PINs:** Argon2id, RFC 9106.
+- **Face ID and fingerprint:** passkeys, the W3C's [Web Authentication](https://www.w3.org/TR/webauthn-3/).
+- **Codes from staff's authenticator apps:** RFC 6238.
+
+## Banks
+
+- **Messages:** ISO 20022.
+- **Signatures on messages:** RFC 9421, with a digest of the content (RFC 9530). If no widely used library has these when the ticket starts, use JWS (RFC 7515). Never a scheme of our own.
+- **Going to a bank's page and back:** OAuth 2.0 as above, wherever the bank offers it.
+
+## Notifications and email
+
+- **Push:** RFC 8030, encrypted as in RFC 8291, with our key as in RFC 8292.
+- **Email:** SPF (RFC 7208), DKIM (RFC 6376) and DMARC (RFC 9989), so nobody can send email in Payzo's name.
+
+## Online
+
+- **Encrypted connections:** TLS as RFC 9325 advises, and HSTS (RFC 6797).
+- **Tokens and cookies never travel unencrypted:** RFC 10095. The API refuses plain HTTP instead of redirecting it.
+- **Reporting a weakness:** `/.well-known/security.txt`, RFC 9116.

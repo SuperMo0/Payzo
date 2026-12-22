@@ -18,7 +18,10 @@ Payzo moves money between bank accounts and never holds any. The spec is issue #
 
 - The payment, its ledger entry, its event (in the outbox) and its audit record are saved in one database transaction, or not at all.
 - Calls to a bank happen outside that transaction.
-- The payment intent is the protection against paying twice: approving it again returns the first result. The app sends no separate key.
+- Two things protect against paying twice. The payment intent: approving it again returns the first result. And the `Idempotency-Key` header, required on every request that creates something or moves money:
+  - The app makes one key, a UUID, for each thing a person does, and sends the same key with every retry.
+  - The same request again gets the first result. The same key with other content is refused (422), a missing key too (400), and so is a retry while the first request is still running (409).
+  - The key, a fingerprint of the request and the result are saved for that customer in PostgreSQL, in the same transaction as what the request did. They are kept for 24 hours.
 - An approval counts only for exactly that intent, unchanged: the same account, recipient, amount and fee. It works once, within 2 minutes.
 - Every instruction to a bank carries Payzo's own reference, so sending it twice moves money once.
 - A payment ends as **completed**, **refused** or **returned**. Without a clear answer from the bank it is **checking**: keep asking, then open a staff case. Only the bank's answer decides the result.
