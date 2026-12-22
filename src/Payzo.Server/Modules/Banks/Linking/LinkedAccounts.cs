@@ -88,7 +88,7 @@ internal sealed partial class LinkedAccounts(
         }
     }
 
-    private static string Place(string column, string bank, string lookup) => $"banks.linked_accounts.{column}/{bank}/{lookup}";
+    private string Place(string column, string bank, string lookup) => $"banks.linked_accounts.{column}/{customer.Id}/{bank}/{lookup}";
 
     [LoggerMessage(LogLevel.Error, "The linked account {LinkId} was not linked by customer {CustomerId}, in whose name it is, so it isn't used. Somebody changed it in the database.")]
     private partial void BelongsToSomebodyElse(Guid linkId, Guid customerId);

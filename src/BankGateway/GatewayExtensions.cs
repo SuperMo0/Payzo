@@ -96,7 +96,7 @@ public static class GatewayExtensions
                     // request before ten. A new refresh token at every use could get lost on the way, and FAPI advises
                     // against it. Whoever agreed shouldn't have to do it again every two weeks, and has to after a year,
                     // however often the link is used.
-                    .SetAuthorizationCodeLifetime(TimeSpan.FromMinutes(5))
+                    .SetAuthorizationCodeLifetime(TimeSpan.FromSeconds(60))
                     .Configure(options => options.RequestTokenLifetime = TimeSpan.FromMinutes(5))
                     .DisableRollingRefreshTokens()
                     .DisableSlidingRefreshTokenExpiration()
