@@ -1,4 +1,4 @@
-import { devices, expect, type Page } from "@playwright/test"
+import { devices, expect, type Page, type Request } from "@playwright/test"
 import { SCREENS } from "../accessibility.ts"
 import { openAndKeep, test } from "../release-server.ts"
 
@@ -18,6 +18,42 @@ const expectBackOnline = (page: Page) =>
     await page.clock.fastForward("00:30")
     await expect(notice(page)).toBeHidden({ timeout: 1_000 })
   }).toPass()
+
+/** The question with which the app finds out whether there is a connection. */
+const isLook = (request: Request) => request.method() === "HEAD"
+const answeredLook = (page: Page) =>
+  page.waitForResponse((response) => isLook(response.request()), {
+    timeout: 1_000,
+  })
+
+/** After eight looks that settle nothing, the app looks only every 30 seconds. */
+async function eightLooks(page: Page, look: () => Promise<unknown>) {
+  for (let looks = 0; looks < 8; looks++) {
+    await expect(async () => {
+      const looked = look()
+      await page.clock.runFor("00:30")
+      await looked
+    }).toPass()
+  }
+}
+
+/** Lets time pass, and says whether the app looked meanwhile and got an answer. */
+async function looksWithin(page: Page, time: string) {
+  const looked = answeredLook(page).then(
+    () => true,
+    () => false,
+  )
+  await page.clock.runFor(time)
+  return looked
+}
+
+/** What the phone says about its connection. The connection itself stays as it is. */
+const phoneSays = (page: Page, word: "online" | "offline") =>
+  page.evaluate((word) => {
+    const value = word === "online"
+    Object.defineProperty(navigator, "onLine", { configurable: true, value })
+    dispatchEvent(new Event(word))
+  }, word)
 
 test("without internet, the app opens, says so, and carries on when it is back", async ({
   page,
@@ -164,23 +200,53 @@ test("a connection that comes and goes is noticed every time", async ({
   await openAndKeep(page, `${server.url}/activity`)
   await context.setOffline(true)
   await expect(notice(page)).toBeVisible()
-  // After eight looks in vain, the app looks only every 30 seconds.
-  for (let looks = 0; looks < 8; looks++) {
-    await expect(async () => {
-      const look = page.waitForEvent("requestfailed", {
-        predicate: (request) => request.method() === "HEAD",
-        timeout: 1_000,
-      })
-      await page.clock.runFor("00:30")
-      await look
-    }).toPass()
-  }
+  await eightLooks(page, () =>
+    page.waitForEvent("requestfailed", { predicate: isLook, timeout: 1_000 }),
+  )
 
   // Each of these gets less time than that.
   await context.setOffline(false)
   await expect(notice(page)).toBeHidden()
   await context.setOffline(true)
   await expect(notice(page)).toBeVisible()
+})
+
+test("an answer that still slips through doesn't hide that the connection is gone", async ({
+  page,
+  server,
+}) => {
+  await openAndKeep(page, `${server.url}/activity`)
+
+  const slippedThrough = answeredLook(page)
+  await phoneSays(page, "offline")
+  expect((await slippedThrough).ok()).toBe(true)
+  server.reachable = false
+
+  await expect(notice(page)).toBeVisible()
+})
+
+test("a phone that wrongly says offline isn't believed, and the app asks less and less often", async ({
+  page,
+  server,
+}) => {
+  await page.clock.install()
+  await openAndKeep(page, `${server.url}/activity`)
+  await phoneSays(page, "offline")
+  await eightLooks(page, () => answeredLook(page))
+  await expect(notice(page)).toBeHidden()
+  expect(await looksWithin(page, "00:20")).toBe(false)
+
+  // A connection that is really lost is noticed before the 30 seconds are over.
+  server.reachable = false
+  await page.getByRole("link", { name: "الرئيسية" }).tap()
+  await expect(notice(page)).toBeVisible()
+  server.reachable = true
+  await expectBackOnline(page)
+
+  // Once the phone agrees, there is nothing left to ask.
+  await phoneSays(page, "online")
+  await expect.poll(() => looksWithin(page, "00:30")).toBe(false)
+  await expect(notice(page)).toBeHidden()
 })
 
 test("on a slow connection the app opens as it was kept, and isn't called offline", async ({
