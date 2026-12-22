@@ -2,7 +2,7 @@ import { Button, IconButton } from "@payzo/ui/button"
 import { Card } from "@payzo/ui/card"
 import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
 import { X } from "lucide-react"
-import { lazy, Suspense, useId, useRef, useState } from "react"
+import { lazy, Suspense, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import appIcon from "@/icons/app-icon.svg"
 import { hideOffer, loadGuide, startAdding, useInstall } from "./install"
@@ -36,37 +36,32 @@ export function InstallEntry() {
 
 function OfferCard() {
   const { t } = useTranslation()
-  const title = useId()
   const way = useInstall(({ way }) => way)
-  const card = useRef<HTMLElement>(null)
+  const card = useRef<HTMLDivElement>(null)
 
   useFocusOnContentAfter(card)
 
   return (
-    <section ref={card} aria-labelledby={title} className="mt-4">
-      <Card>
-        <div className="flex items-start gap-4">
-          <img src={appIcon} alt="" className="size-12 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <h2 id={title} className="text-base">
-              {t("install.title")}
-            </h2>
-            <p className="mt-1 text-sm text-muted">{t("install.text")}</p>
-          </div>
-          <IconButton
-            icon={X}
-            label={t("install.hide")}
-            className="-me-3 -mt-3 bg-transparent"
-            onClick={hideOffer}
-          />
+    <Card ref={card} className="mt-4">
+      <div className="flex items-start gap-4">
+        <img src={appIcon} alt="" className="size-12 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base">{t("install.title")}</h2>
+          <p className="mt-1 text-sm text-muted">{t("install.text")}</p>
         </div>
-        <div className="mt-4">
-          <AddButton>
-            {t(way === "question" ? "install.add" : "install.how")}
-          </AddButton>
-        </div>
-      </Card>
-    </section>
+        <IconButton
+          icon={X}
+          label={t("install.hide")}
+          className="-me-3 -mt-3 bg-transparent"
+          onClick={hideOffer}
+        />
+      </div>
+      <div className="mt-4">
+        <AddButton>
+          {t(way === "question" ? "install.add" : "install.how")}
+        </AddButton>
+      </div>
+    </Card>
   )
 }
 

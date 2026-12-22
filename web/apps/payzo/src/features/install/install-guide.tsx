@@ -110,6 +110,7 @@ function SafariFirst() {
   const address = window.location.origin
 
   const copy = async () => {
+    setCopied(undefined) // so that a screen reader also says it the second time
     try {
       await navigator.clipboard.writeText(address)
       setCopied("yes")

@@ -8,7 +8,10 @@ const SAFARI = devices["iPhone 15"].userAgent
 const IPAD =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15"
 
-const card = (page: Page) => page.getByRole("region", { name: CARD })
+const card = (page: Page) =>
+  page
+    .locator("[data-slot=card]")
+    .filter({ has: page.getByRole("heading", { name: CARD }) })
 const openMe = (page: Page) => page.getByRole("link", { name: "ملفي" }).tap()
 
 test("the app can be installed, and then opens as an app of its own", async ({

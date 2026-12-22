@@ -51,7 +51,7 @@ test.describe("on an iPhone", () => {
       await page.addInitScript((settings) => {
         localStorage.setItem("payzo.preferences", settings)
       }, JSON.stringify({ language, theme }))
-      const offer = page.getByRole("region").getByRole("button")
+      const offer = page.locator("[data-slot=card]").getByRole("button")
 
       await test.step("the offer to add the app, and its guide", async () => {
         await openAndKeep(page, server.url)

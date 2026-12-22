@@ -30,10 +30,17 @@ async function keepFiles() {
   try {
     await Promise.all([
       cache.add(
-        new Request("/", { cache: "no-cache", integrity: RELEASE.page }),
+        new Request("/", {
+          cache: "no-cache",
+          integrity: RELEASE.page,
+          priority: "low",
+        }),
       ),
       // The browser still has most of these from showing the page, and doesn't fetch them again.
-      cache.addAll(RELEASE.files),
+      // The others let everything else go first.
+      cache.addAll(
+        RELEASE.files.map((file) => new Request(file, { priority: "low" })),
+      ),
     ])
   } catch (error) {
     await caches.delete(CACHE)
