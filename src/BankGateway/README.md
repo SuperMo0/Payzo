@@ -56,7 +56,7 @@ The gateway can be reached from outside, so think of the day when somebody break
 
 A partner orders a payment with the token of the person who pays. For asking afterwards it has a token of its own, which it gets with its certificate and which stands for no person, because a person can end the link at any time. That token opens nothing else, and only payments that this partner has sent.
 
-The gateway writes down each order before it calls `BookAsync`. After that the books decide: what `FindBookingAsync` finds is paid, if it is exactly the payment that was ordered. If nothing is there a minute after the last message about the payment ran out, the gateway says "refused", for good. So your system must not book an order after its time. If it does, the gateway shows the line beside the refusal and writes an error into its log.
+The gateway writes down each order before it calls `BookAsync`. After that the books decide: what `FindBookingAsync` finds is paid, if it is exactly the payment that was ordered. If nothing is there a minute after the last message about the payment ran out, the gateway says "refused", for good. So your system must not book an order after its time. If it does, the gateway shows the line beside the refusal and writes an error into its log. What was in your books once stays paid for the gateway, also when your system has forgotten it after 90 days, and it never sends you that order again.
 
 ## Settings
 

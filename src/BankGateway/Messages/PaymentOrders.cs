@@ -42,7 +42,7 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
     private const string RanOut = "TM01";
     private const string ReferenceNotUnique = "DU04";
 
-    /// <summary>Takes an order, and carries it out if it isn't refused already and hasn't run out.</summary>
+    /// <summary>Takes an order, and carries it out if it has no ending yet and hasn't run out.</summary>
     /// <param name="partner">Who sent it.</param>
     /// <param name="payment">What it says.</param>
     /// <param name="link">The link of the person who pays. Null if it has ended. Then only what is known already gets an answer.</param>
@@ -81,7 +81,7 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
             // open, and only the time ends the payment.
             var answer = await core.BookAsync(
                 new(partner, payment.EndToEndId, link.Link, payment.ToBank, payment.ToAccount, payment.Amount, payment.Currency, NotAfter: countsUntil), cancellationToken);
-            await EndAsync(partner, payment.EndToEndId, answer.Outcome switch
+            await EndAsync(partner, payment.EndToEndId, isBooked: answer.Outcome == BookingOutcome.Booked, answer.Outcome switch
             {
                 BookingOutcome.Booked => null, // the books say so too
                 BookingOutcome.NotEnoughMoney => NotEnoughMoney,
@@ -133,7 +133,7 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
     private async Task<PaymentStanding> StandingAsync(string partner, PaymentInstruction payment, ICoreSystem core, CancellationToken cancellationToken)
     {
         var order = (await ReadAsync(partner, payment.EndToEndId, cancellationToken))!;
-        var isOver = time.GetUtcNow() > order.CountsUntil + CoreSystemNeeds;
+        var isOver = !order.WasBooked && time.GetUtcNow() > order.CountsUntil + CoreSystemNeeds;
         var booking = await core.FindBookingAsync(partner, payment.EndToEndId, cancellationToken);
         if (booking is not null && !IsOf(payment, booking))
         {
@@ -142,10 +142,17 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
             return new(payment, "RJCT", ReferenceNotUnique, Booking: null);
         }
 
+        if (booking is not null && !order.WasBooked)
+        {
+            await database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == order.Reference)
+                .ExecuteUpdateAsync(one => one.SetProperty(it => it.WasBooked, true), CancellationToken.None);
+        }
+
         if (order.Refusal is null && booking is null && isOver)
         {
-            // Unless a message came meanwhile that counts for longer. Then it is still open.
-            order = await database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == order.Reference && one.Refusal == null && one.CountsUntil == order.CountsUntil)
+            // Unless a message came meanwhile that counts for longer, or somebody else has seen it in the books.
+            order = await database.PaymentOrders
+                .Where(one => one.Partner == partner && one.Reference == order.Reference && one.Refusal == null && !one.WasBooked && one.CountsUntil == order.CountsUntil)
                 .ExecuteUpdateAsync(one => one.SetProperty(it => it.Refusal, RanOut), CancellationToken.None) == 1
                 ? order with { Refusal = RanOut }
                 : (await ReadAsync(partner, payment.EndToEndId, cancellationToken))!;
@@ -161,17 +168,18 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
             return new(payment, "RJCT", reason, booking);
         }
 
-        // The pretend banks book both sides at once, so what has left has also arrived.
-        return booking is null ? new(payment, "PDNG", Reason: null, Booking: null) : new(payment, "ACCC", Reason: null, booking);
+        // The pretend banks book both sides at once, so what has left has also arrived. Once it was there, that stays so, also when
+        // the core system has forgotten the line.
+        return new(payment, booking is not null || order.WasBooked ? "ACCC" : "PDNG", Reason: null, booking);
     }
 
     /// <summary>
     /// Written down before each call to the core system: how long the order counts now, and that somebody waits for an answer.
     /// It has to be there also if the call never comes back.
     /// </summary>
-    /// <returns>False if the payment is refused. Then nothing is sent to the core system any more.</returns>
+    /// <returns>False if the payment is booked or refused. Then nothing is sent to the core system any more.</returns>
     private async Task<bool> BeginAsync(string partner, string reference, DateTimeOffset countsUntil, CancellationToken cancellationToken) =>
-        await database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == reference && one.Refusal == null)
+        await database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == reference && one.Refusal == null && !one.WasBooked)
             .ExecuteUpdateAsync(
                 one => one.SetProperty(it => it.CountsUntil, it => it.CountsUntil > countsUntil ? it.CountsUntil : countsUntil).SetProperty(it => it.OpenCalls, it => it.OpenCalls + 1),
                 cancellationToken) == 1;
@@ -181,10 +189,11 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
     /// Why it wasn't carried out. That is final only if this was the last open call: the same order can wait in the core
     /// system a second time, and there may be enough money when its turn comes.
     /// </param>
-    private Task<int> EndAsync(string partner, string reference, string? refusal) =>
+    private Task<int> EndAsync(string partner, string reference, bool isBooked, string? refusal) =>
         database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == reference)
             .ExecuteUpdateAsync(
-                one => one.SetProperty(it => it.Refusal, it => it.Refusal ?? (it.OpenCalls == 1 ? refusal : null)).SetProperty(it => it.OpenCalls, it => it.OpenCalls - 1),
+                one => one.SetProperty(it => it.Refusal, it => it.Refusal ?? (it.OpenCalls == 1 && !it.WasBooked ? refusal : null)).SetProperty(it => it.OpenCalls, it => it.OpenCalls - 1)
+                    .SetProperty(it => it.WasBooked, it => it.WasBooked || isBooked),
                 CancellationToken.None);
 
     private Task<PaymentOrder?> ReadAsync(string partner, string reference, CancellationToken cancellationToken) =>

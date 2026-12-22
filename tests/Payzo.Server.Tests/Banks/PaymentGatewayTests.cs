@@ -144,6 +144,37 @@ public sealed class PaymentGatewayTests(PayzoServer server) : PaymentsByHand(ser
         Assert.Equal(249_900m, await BalanceAsync(payer.Account));
     }
 
+    /// <summary>
+    /// Rule 6. A core system has to remember a booking for 90 days, and may forget it after that. The gateway saw it in the books,
+    /// so it goes on saying that the money has moved. And it never gives the same order to a core system that would carry it out
+    /// again.
+    /// </summary>
+    [Theory]
+    [InlineData("the core system said so")]
+    [InlineData("somebody has seen it in the books")]
+    public async Task What_was_booked_once_is_never_refused_later(string how)
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var hasForgotten = false;
+        await using var bank = BankWithCore(clock, right => new Forgetful(right, () => hasForgotten, stopsAfterBooking: how != "the core system said so"));
+        using var client = bank.NewClient(Ours);
+        var payer = await LinkAtServerAsync();
+        var payment = new Payment(payer.Account, await OpenAsync(), "100.00");
+        var ordered = await OrderAsync(client, payer.Token, payment, clock);
+        Assert.Equal(how == "the core system said so" ? HttpStatusCode.OK : HttpStatusCode.InternalServerError, ordered.Http);
+        if (how != "the core system said so")
+        {
+            Assert.Equal("ACCC", (await AskAsync(client, payment, clock: clock)).Status);
+        }
+
+        hasForgotten = true;
+        clock.Advance(TimeSpan.FromDays(91));
+
+        Assert.Equal(("ACCC", null), Said(await AskAsync(client, payment, clock: clock)));
+        Assert.Equal(("ACCC", null), Said(await OrderAsync(client, (await RenewAsync(client, payer)).Token, payment, clock)));
+        Assert.Equal(249_900m, await BalanceAsync(payer.Account));
+    }
+
     [Fact]
     public async Task After_the_link_has_ended_a_known_payment_gets_its_answer_and_a_new_one_none()
     {
@@ -395,6 +426,20 @@ public sealed class PaymentGatewayTests(PayzoServer server) : PaymentsByHand(ser
         {
             Assert.DoesNotContain(secret, kept, StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>Has thrown its old bookings away one day, and knows none of their references any more.</summary>
+    private sealed class Forgetful(ICoreSystem right, Func<bool> hasForgotten, bool stopsAfterBooking) : OtherCoreSystem(right)
+    {
+        public override async Task<BookingAnswer> BookAsync(BookingOrder order, CancellationToken cancellationToken)
+        {
+            // To this one, the same order is a new one now.
+            var answer = await base.BookAsync(hasForgotten() ? order with { Reference = $"{Guid.NewGuid():N}" } : order, cancellationToken);
+            return stopsAfterBooking ? throw new InvalidOperationException("The power is out.") : answer;
+        }
+
+        public override async Task<Booking?> FindBookingAsync(string partner, string reference, CancellationToken cancellationToken) =>
+            hasForgotten() ? null : await base.FindBookingAsync(partner, reference, cancellationToken);
     }
 
     /// <summary>Gives the booking of somebody else.</summary>
