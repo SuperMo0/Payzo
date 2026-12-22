@@ -243,7 +243,7 @@ public sealed class GatewayTests(PayzoServer server)
     private static X509Certificate2 Ours => X509Certificate2.CreateFromPem(OurCertificate, OurCertificate);
 
     /// <summary>A good certificate that the gateway doesn't know.</summary>
-    private static string Stranger { get; } = KeysTests.NewEllipticCertificate("CN=stranger");
+    private static string Stranger { get; } = KeysTests.NewCertificate(subject: "CN=stranger");
 
     private static Dictionary<string, string?> Request(params (string Name, string? Value)[] changed)
     {

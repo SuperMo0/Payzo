@@ -51,6 +51,8 @@ public sealed class GatewaySettings
 
     internal sealed class Validator(IHostEnvironment environment) : IValidateOptions<GatewaySettings>
     {
+        private const string ClientAuthentication = "1.3.6.1.5.5.7.3.2";
+
         public ValidateOptionsResult Validate(string? name, GatewaySettings options)
         {
             string[] wrong =
@@ -60,7 +62,7 @@ public sealed class GatewaySettings
                 .. options.Partners.GroupBy(partner => partner.Id).Where(same => same.Count() > 1 || same.Key.Length == 0).Select(same => $"Partners: each needs an Id of its own, and \"{same.Key}\" isn't"),
                 .. options.Partners.Where(partner => partner.ReturnAddresses is []).Select(partner => $"Partners: {partner.Id} has no ReturnAddresses"),
                 .. from partner in options.Partners
-                   from problem in partner.Certificates.DefaultIfEmpty("").Select(pem => WhatIsWrong(pem)).OfType<string>()
+                   from problem in partner.Certificates.DefaultIfEmpty("").Select(WhatIsWrongForPartner).OfType<string>()
                    select $"Partners: a certificate of {partner.Id} {problem}",
                 .. from problem in new[] { WhatIsWrong(options.Keys.Signing, KeySettings.EllipticKeyOf, "an elliptic private key (P-256)") }.OfType<string>()
                    select $"Keys:{nameof(KeySettings.Signing)} {problem}",
@@ -80,6 +82,18 @@ public sealed class GatewaySettings
         ];
 
         private bool IsSafe(Uri address) => address.IsAbsoluteUri && (address.Scheme == Uri.UriSchemeHttps || environment.IsDevelopment());
+
+        /// <summary>What the gateway needs to know a partner by: OpenIddict reads only this kind back from its table.</summary>
+        private string? WhatIsWrongForPartner(string pem)
+        {
+            using var certificate = KeySettings.Read(pem);
+            return WhatIsWrong(pem)
+                ?? (certificate!.GetRSAPublicKey() is null ? "has to have an RSA key"
+                : !certificate.SubjectName.RawData.AsSpan().SequenceEqual(certificate.IssuerName.RawData) ? "has to be signed by itself"
+                : !certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().Any(use => use.EnhancedKeyUsages.Cast<Oid>().Any(oid => oid.Value == ClientAuthentication))
+                    ? "isn't for signing in as a client (extendedKeyUsage=clientAuth)"
+                : null);
+        }
 
         private string? WhatIsWrong(string pem, Func<X509Certificate2, AsymmetricAlgorithm?>? privateKeyOf = null, string kind = "")
         {
@@ -124,8 +138,8 @@ public sealed class PartnerSettings
     public Uri[] ReturnAddresses { get; init; } = [];
 
     /// <summary>
-    /// The certificates that the partner's servers show, each in PEM and signed by itself. The partner sends them, and
-    /// they never hold a private key. Two of them let the partner change from one to the next.
+    /// The certificates that the partner's servers show, each in PEM, with an RSA key and signed by itself. The partner
+    /// sends them, and never a private key. Two of them let the partner change from one to the next.
     /// </summary>
     public string[] Certificates { get; init; } = [];
 }

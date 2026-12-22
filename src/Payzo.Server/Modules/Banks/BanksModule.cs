@@ -20,7 +20,7 @@ internal sealed class BanksModule : IModule
         builder.Services.AddSingleton<IMoney, Money>();
 
         builder.AddGateways();
-        builder.Services.AddSingleton<BankConnections>();
+        builder.Services.AddScoped<BankConnections>();
         builder.Services.AddScoped<LinkedAccounts>();
     }
 

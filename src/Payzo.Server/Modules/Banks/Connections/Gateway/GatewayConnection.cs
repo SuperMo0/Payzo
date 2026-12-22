@@ -17,8 +17,8 @@ namespace Payzo.Server.Modules.Banks.Connections.Gateway;
 /// requests, PKCE, the state, checking <c>iss</c> and the tokens, and showing Payzo's certificate.
 /// </summary>
 internal sealed class GatewayConnection(
-    GatewaySettings gateway, IOpenIddictClientFactory transactions, IServiceScopeFactory scopes, OpenIddictClientService client, IHttpClientFactory http)
-    : IBankConnection
+    GatewaySettings gateway, IOpenIddictClientFactory transactions, IOpenIddictClientDispatcher dispatcher, OpenIddictClientService client,
+    IHttpClientFactory http) : IBankConnection
 {
     /// <summary>The permission to see the account and to read its balance.</summary>
     public const string AccountPermission = "account";
@@ -146,8 +146,7 @@ internal sealed class GatewayConnection(
     private async Task DispatchAsync<TContext>(TContext step)
         where TContext : BaseValidatingContext
     {
-        await using var scope = scopes.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IOpenIddictClientDispatcher>().DispatchAsync(step);
+        await dispatcher.DispatchAsync(step);
         if (step.IsRejected)
         {
             throw Explain(step.Error, step.ErrorDescription);

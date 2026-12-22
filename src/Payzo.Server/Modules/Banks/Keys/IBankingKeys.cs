@@ -17,5 +17,5 @@ internal interface IBankingKeys
 /// <summary>For a developer's computer, the tests, and the time before a key service.</summary>
 internal sealed class BankingKeysFromSettings(IOptions<Security.Keys> keys) : IBankingKeys
 {
-    public X509Certificate2 Connection { get; } = Security.Keys.ReadEllipticCertificate(keys.Value.BankConnection)!; // checked at start-up
+    public X509Certificate2 Connection { get; } = Security.Keys.ReadCertificate(keys.Value.BankConnection)!; // checked at start-up
 }

@@ -22,8 +22,7 @@ internal sealed class Keys
     public string Hashing { get; init; } = "";
 
     /// <summary>
-    /// Shows banks that it is Payzo that connects: a certificate in PEM with its private elliptic key (P-256), signed by
-    /// itself. Only <c>IBankingKeys</c> may use it. docs/adr/0004-bank-connection.md says why.
+    /// Shows banks that it is Payzo that connects: a certificate in PEM with its private RSA key, signed by itself. Only <c>IBankingKeys</c> may use it. docs/adr/0004-bank-connection.md says why.
     /// </summary>
     public string BankConnection { get; init; } = "";
 
@@ -44,20 +43,6 @@ internal sealed class Keys
         }
     }
 
-    /// <summary>The same for a certificate with an elliptic key.</summary>
-    public static X509Certificate2? ReadEllipticCertificate(string pem)
-    {
-        try
-        {
-            var certificate = X509Certificate2.CreateFromPem(pem, pem);
-            return certificate.GetECDsaPrivateKey() is { KeySize: 256 } ? certificate : null;
-        }
-        catch (CryptographicException)
-        {
-            return null;
-        }
-    }
-
     /// <summary>Checks the secrets before the server starts. What it says never contains one.</summary>
     internal sealed class Validator(IHostEnvironment environment) : IValidateOptions<Keys>
     {
@@ -67,23 +52,23 @@ internal sealed class Keys
         {
             (string Setting, string? Wrong)[] found =
             [
-                .. options.DataProtection.DefaultIfEmpty("").Select((pem, i) => ($"{nameof(DataProtection)}:{i}", WhatIsWrongWithCertificate(pem, ReadCertificate, $"RSA key of {ShortestKey} bits or more"))),
+                .. options.DataProtection.DefaultIfEmpty("").Select((pem, i) => ($"{nameof(DataProtection)}:{i}", WhatIsWrongWithCertificate(pem))),
                 (nameof(Hashing), WhatIsWrongWithKey(options.Hashing)),
-                (nameof(BankConnection), WhatIsWrongWithCertificate(options.BankConnection, ReadEllipticCertificate, "elliptic key (P-256)")),
+                (nameof(BankConnection), WhatIsWrongWithCertificate(options.BankConnection)),
             ];
             string[] failures = [.. from one in found where one.Wrong is not null select $"Keys:{one.Setting} {one.Wrong}"];
             return failures is [] ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
         }
 
-        private string? WhatIsWrongWithCertificate(string pem, Func<string, X509Certificate2?> read, string kindOfKey)
+        private string? WhatIsWrongWithCertificate(string pem)
         {
             if (pem.Length == 0)
             {
                 return "is missing";
             }
 
-            using var certificate = read(pem);
-            return certificate is null ? $"is not a certificate in PEM with its private {kindOfKey}"
+            using var certificate = ReadCertificate(pem);
+            return certificate is null ? $"is not a certificate in PEM with its private RSA key of {ShortestKey} bits or more"
                 : IsPublic(certificate.Subject.Contains("local-only", StringComparison.Ordinal)) ? Public
                 : null;
         }

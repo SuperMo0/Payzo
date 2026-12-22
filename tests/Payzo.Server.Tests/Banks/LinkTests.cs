@@ -288,7 +288,7 @@ public sealed class LinkTests(PayzoServer server)
     [Fact]
     public async Task Payzo_talks_only_to_the_server_that_its_settings_name()
     {
-        await using var copy = server.Start(settings: ("Banks:Gateways:0:Certificate", KeysTests.NewEllipticCertificate("CN=somebody else local-only")));
+        await using var copy = server.Start(settings: ("Banks:Gateways:0:Certificate", KeysTests.NewCertificate(subject: "CN=somebody else local-only")));
         var browser = new Browser(copy.Http);
         await browser.SignUpWithNewNumberAsync();
 

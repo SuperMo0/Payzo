@@ -3,6 +3,7 @@ using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Client;
+using OpenIddict.Client.SystemNetHttp;
 using Payzo.Server.Modules.Banks.Keys;
 using Payzo.Server.Security;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -38,11 +39,19 @@ internal static class GatewayExtensions
             client.UseSystemNetHttp()
                 // By itself, OpenIddict tries again up to four times and waits longer each time. A code works only once, and
                 // the person is waiting, so they decide whether to try again.
-                .Configure(options => options.HttpResiliencePipeline = null)
-                .ConfigureHttpClientHandler((registration, handler) =>
-                    handler.ServerCertificateCustomValidationCallback = (_, shown, _, errors) => IsTheGateway(registration, shown, errors));
+                .Configure(options => options.HttpResiliencePipeline = null);
             client.AddEventHandler(LinkBelongsToThisPerson.Descriptor);
         });
+        services.AddOptions<OpenIddictClientSystemNetHttpOptions>().Configure<IBankingKeys>((options, keys) =>
+            options.HttpClientHandlerActions.Add((registration, handler) =>
+            {
+                handler.ServerCertificateCustomValidationCallback = (_, shown, _, errors) => IsTheGateway(registration, shown, errors);
+                // OpenIddict shows the certificate only where OAuth wants it. A gateway's door may let nobody in without.
+                if (handler.ClientCertificates.Count == 0)
+                {
+                    handler.ClientCertificates.Add(keys.Connection);
+                }
+            }));
         services.AddOptions<OpenIddictClientOptions>().Configure<IOptions<BanksSettings>, IBankingKeys>((options, settings, keys) =>
         {
             options.RedirectionEndpointUris.AddRange(settings.Value.ReturnAddresses);
@@ -51,7 +60,7 @@ internal static class GatewayExtensions
 
         foreach (var gateway in builder.Configuration.GetSection($"{BanksSettings.Section}:{nameof(BanksSettings.Gateways)}").Get<GatewaySettings[]>() ?? [])
         {
-            services.AddSingleton<IBankConnection>(provider => ActivatorUtilities.CreateInstance<GatewayConnection>(provider, gateway));
+            services.AddScoped<IBankConnection>(provider => ActivatorUtilities.CreateInstance<GatewayConnection>(provider, gateway));
             services.AddHttpClient(GatewayConnection.HttpClientFor(gateway.Id)).ConfigurePrimaryHttpMessageHandler(provider => new SocketsHttpHandler
             {
                 AllowAutoRedirect = false, // a token goes only to the address in the settings
@@ -74,7 +83,7 @@ internal static class GatewayExtensions
         ClientType = ClientTypes.Confidential,
         Scopes = { Scopes.OfflineAccess, GatewayConnection.AccountPermission, GatewayConnection.PaymentsPermission },
         // Not for signing: this is where OpenIddict looks for the certificate to show.
-        SigningCredentials = { new SigningCredentials(new X509SecurityKey(keys.Connection), SecurityAlgorithms.EcdsaSha256) },
+        SigningCredentials = { new SigningCredentials(new X509SecurityKey(keys.Connection), SecurityAlgorithms.RsaSha256) },
         ClientAuthenticationMethods = { ClientAuthenticationMethods.SelfSignedTlsClientAuth },
         CodeChallengeMethods = { CodeChallengeMethods.Sha256 },
         Properties = { [nameof(GatewaySettings.Certificate)] = PolicyFor(gateway.Certificate) },

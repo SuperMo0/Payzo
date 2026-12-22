@@ -82,19 +82,10 @@ public sealed class KeysTests(PayzoServer server)
     public async Task With_good_secrets_it_still_needs_a_real_way_to_send_codes(string? sender, string reason)
     {
         var printed = await server.RefusesToStartInProductionAsync(
-            (Certificate, NewCertificate()), (Hashing, NewHashingKey()), (BankConnection, NewEllipticCertificate()), ("SignIn__CodeSender", sender ?? ""));
+            (Certificate, NewCertificate()), (Hashing, NewHashingKey()), (BankConnection, NewCertificate()), ("SignIn__CodeSender", sender ?? ""));
 
         Assert.Contains(reason, printed, StringComparison.Ordinal);
         Assert.DoesNotContain("Keys:", printed, StringComparison.Ordinal);
-    }
-
-    /// <summary>A bank knows Payzo by this certificate, and an RSA key can't sign with ES256.</summary>
-    [Fact]
-    public async Task With_another_kind_of_key_for_banks_it_does_not_start()
-    {
-        var printed = await server.RefusesToStartInProductionAsync((BankConnection, NewCertificate()));
-
-        Assert.Contains("Keys:BankConnection is not a certificate in PEM with its private elliptic key (P-256)", printed, StringComparison.Ordinal);
     }
 
     /// <summary>All accounts would be unreadable, and new keys would only hide it.</summary>
@@ -241,23 +232,13 @@ public sealed class KeysTests(PayzoServer server)
         new ConfigurationBuilder().AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.Development.json")).Build().GetSection("Keys");
 
     /// <summary>A certificate with its private key, as openssl makes it.</summary>
-    public static string NewCertificate(int bits = 2048)
+    public static string NewCertificate(int bits = 2048, string subject = "CN=test")
     {
         using var key = RSA.Create(bits);
-        var request = new CertificateRequest("CN=test", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddYears(1));
-        return $"{certificate.ExportCertificatePem()}\n{key.ExportPkcs8PrivateKeyPem()}\n";
-    }
-
-    /// <summary>The same with an elliptic key, for TLS connections to banks.</summary>
-    public static string NewEllipticCertificate(string subject = "CN=test")
-    {
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var request = new CertificateRequest(subject, key, HashAlgorithmName.SHA256);
-        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, critical: true));
+        var request = new CertificateRequest(subject, key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, critical: true));
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.2")], critical: false)); // a client's
-        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddYears(1));
         return $"{certificate.ExportCertificatePem()}\n{key.ExportPkcs8PrivateKeyPem()}\n";
     }
 
