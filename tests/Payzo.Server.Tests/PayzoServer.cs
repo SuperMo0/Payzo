@@ -26,7 +26,8 @@ public sealed class PayzoServer : IAsyncLifetime
         .WithResourceMapping(FilePath.Of("postgres/init.sql"), DirectoryPath.Of("/docker-entrypoint-initdb.d/"))
         .Build();
 
-    private readonly RedisContainer _redis = new RedisBuilder("redis:8").Build();
+    // By itself it has 16 databases, and RedisOfItsOwn needs more.
+    private readonly RedisContainer _redis = new RedisBuilder("redis:8").WithCommand("redis-server", "--databases", "500").Build();
 
     /// <summary>
     /// What the server needs outside a developer's own computer. The secrets are made anew each time, and Telegram is a

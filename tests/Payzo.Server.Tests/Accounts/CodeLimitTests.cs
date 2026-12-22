@@ -85,7 +85,7 @@ public sealed class CodeLimitTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal(before + 1, Browser.CodesOf(_number).Length);
 
         // If the new one can't be sent, the old one can be used again.
-        var another = Browser.CodesOf(_number)[1];
+        var another = Browser.CodesOf(_number)[2]; // the two after it are the new one and the one that brought it
         PretendTelegram.Shared.Treat(_number, TelegramMood.Down);
         Assert.Equal("code-not-sent", (await NewBrowser().AskForCodeAsync(_number, receivedCode: another)).Problem);
         PretendTelegram.Shared.Treat(_number, TelegramMood.Fine);

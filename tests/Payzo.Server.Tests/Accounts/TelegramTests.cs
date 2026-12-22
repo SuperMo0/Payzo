@@ -59,8 +59,12 @@ public sealed partial class TelegramTests(PayzoServer server)
         PretendTelegram.Shared.Treat(_number, mood);
 
         var asking = browser.AskForCodeAsync(_number);
-        await UntilAsync(() => PretendTelegram.Shared.QuestionsAbout(_number) == 1);
-        clock.Advance(TimeSpan.FromSeconds(2.5)); // longer than that, nobody waits
+        if (mood == TelegramMood.Slow)
+        {
+            await UntilAsync(() => PretendTelegram.Shared.QuestionsAbout(_number) == 1);
+            clock.Advance(TimeSpan.FromSeconds(2.5)); // longer than that, nobody waits
+        }
+
         var refused = await asking;
 
         Assert.Equal((HttpStatusCode.ServiceUnavailable, "code-not-sent"), (refused.Status, refused.Problem));

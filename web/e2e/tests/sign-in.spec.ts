@@ -268,6 +268,26 @@ test("whoever holds the phone gets a code, however many strangers asked for", as
   await expect(title(page)).toHaveText(AGE)
 })
 
+test("also on the screen for the code, a received code brings a new one", async ({
+  page,
+}) => {
+  test.slow() // a new code can be asked for after half a minute
+  const phone = newNumber()
+  await askForCode(page, phone)
+  const another = page.getByRole("button", { name: "أرسل رمزاً جديداً" })
+  await another.waitFor({ timeout: 40_000 })
+  await useUpCodes(page, phone)
+  await another.tap()
+
+  await page.getByLabel("آخر رمز وصلك").fill(await codeFor(page.request, phone))
+  await expect(status(page)).toHaveText(/^أرسلنا رمزاً جديداً\./)
+  await expect(page.getByRole("alert")).toBeHidden()
+  await expect(page.getByLabel("آخر رمز وصلك")).toBeHidden()
+  await expect(code(page)).toBeFocused()
+  await code(page).fill(await codeFor(page.request, phone))
+  await expect(title(page)).toHaveText(AGE)
+})
+
 test("another number has nothing to do with the limit of the first", async ({
   page,
 }) => {
