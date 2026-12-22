@@ -57,9 +57,6 @@ internal sealed partial class UnusedPermissions(
         catch (CryptographicException)
         {
             NotOurs(permission.Id);
-            await using var gone = await database.Database.BeginTransactionAsync();
-            await database.UnusedPermissions.Where(one => one.Id == permission.Id).ExecuteDeleteAsync();
-            await gone.CommitAsync();
             return;
         }
 
@@ -83,7 +80,7 @@ internal sealed partial class UnusedPermissions(
         List<UnusedPermission> due;
         await using (var transaction = await database.Database.BeginTransactionAsync(cancellationToken))
         {
-            if (await database.UnusedPermissions.Where(one => one.UnusedSince < tooOld.AddYears(-9)).ExecuteDeleteAsync(cancellationToken) is var forgotten and > 0)
+            if (await database.UnusedPermissions.Where(one => one.UnusedSince < tooOld).ExecuteDeleteAsync(cancellationToken) is var forgotten and > 0)
             {
                 Forgotten(forgotten);
             }

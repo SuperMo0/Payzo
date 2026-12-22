@@ -36,7 +36,7 @@ public sealed record ApprovalSubject
 
     /// <summary>Letting money arrive in another linked bank account.</summary>
     /// <param name="account">The id of the linked account.</param>
-    public static ApprovalSubject ReceiveAt(Guid account) => new($"receive-at/{account != default}");
+    public static ApprovalSubject ReceiveAt(Guid account) => new($"receive-at/{account}");
 
     /// <summary>One payment, as its intent says it: this account, this recipient and this amount.</summary>
     /// <param name="intent">The id of the payment intent. What it says must not change afterwards (<c>money.md</c>).</param>

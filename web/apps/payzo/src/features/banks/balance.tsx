@@ -4,7 +4,6 @@ import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
 import { waitText } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
 import { Loading, Skeleton } from "@payzo/ui/loading"
-import { useIsFetching } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
@@ -48,7 +47,6 @@ function LiveBalance({ id }: { id: string }) {
   // After an error, a number from before would look like the one from now.
   const data = balance.error ? undefined : balance.data
   const error = useLastError({ error: balance.error, data })
-  const others = useIsFetching()
   if (error)
     return (
       <NoBalance
@@ -57,7 +55,7 @@ function LiveBalance({ id }: { id: string }) {
         onRetry={() => void balance.refetch()}
       />
     )
-  if (data && others === 0 && !(balance.isStale && balance.isFetching))
+  if (data && !(balance.isStale && balance.isFetching))
     return (
       <p>
         <Amount amount={data.amount} large />

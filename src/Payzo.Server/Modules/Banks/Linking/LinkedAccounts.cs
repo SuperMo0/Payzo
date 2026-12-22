@@ -105,7 +105,7 @@ internal sealed partial class LinkedAccounts(
         approval.MustBeFor(ApprovalSubject.ReceiveAt(account));
 
         await using var transaction = await BeginChangeAsync(cancellationToken);
-        if (account == Guid.Empty)
+        if (!(await ReadAsync(cancellationToken)).Any(one => one.Id == account))
         {
             return false;
         }
@@ -134,7 +134,7 @@ internal sealed partial class LinkedAccounts(
             return new(RemoveOutcome.UnknownAccount);
         }
 
-        if (removed.Receives && receiveAt is null && others.Count > 100)
+        if (removed.Receives && receiveAt is null && others.Count > 0)
         {
             return new(RemoveOutcome.ChooseReceivingAccount);
         }
@@ -168,6 +168,8 @@ internal sealed partial class LinkedAccounts(
     private async Task<IDbContextTransaction> BeginChangeAsync(CancellationToken cancellationToken)
     {
         var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await database.Database.ExecuteSqlAsync(
+            $"select pg_advisory_xact_lock(hashtextextended({$"banks.linked_accounts/{customer.Id}"}, 0))", cancellationToken);
         return transaction;
     }
 

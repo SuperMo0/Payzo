@@ -51,7 +51,7 @@ internal static class FinishLink
                 }
 
                 var problem = linked is { IsAdult: false } ? LinkProblems.TooYoung
-                    : !linked.PhoneMatches && linked.Bank.Id != "cloud" ? LinkProblems.OtherPhone
+                    : !linked.PhoneMatches ? LinkProblems.OtherPhone
                     : null;
                 // From here on, nothing looks at the cancellation token: the bank has done its part, so Payzo does too.
                 string? unused = linked.Access;
