@@ -31,6 +31,6 @@ OAuth stays the way to talk to banks and to Keycloak.
 ## Choices
 
 - **A PIN has six digits,** and NIST wants at least eight characters even beside a second proof (SP 800-63B-4). We accept that, because people type it on a phone many times a day. What makes up for it: it counts only after the code that proves the phone, five wrong ones bring a pause, easy ones are refused, and the slow hash is also encrypted with a key outside the database, which NIST calls "keyed hashing or encryption".
-- **Five wrong PINs pause signing in** for 15 minutes, then twice as long each time, up to a day. #24 wants five to lock payments: that comes with #31 and #34, and #43 opens it again.
+- **Five wrong PINs pause signing in** for 15 minutes, then twice as long each time, up to a day. The spec (`docs/spec.md`, "Wrong PINs") wants five to lock payments: that comes with #31 and #34, and #43 opens it again.
 - **30 and 90 days** are longer than NIST advises. Few people would type a code every day, and #31 and the approval of each payment protect what matters.
 - **Signing in again keeps the old session**, although ASVS 7.2.4 wants it ended. An app on an iPhone's home screen starts with a copy of Safari's cookies and signs in for itself. To the server that looks like signing in again, and ending the old session would sign Safari out.
