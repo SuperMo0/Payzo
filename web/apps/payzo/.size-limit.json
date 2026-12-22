@@ -5,7 +5,7 @@
       "dist/index.html",
       "dist/assets/index-*.css",
       "dist/assets/{first-paint,index,packages,rolldown-runtime,preload-helper,session,record-error,logo}-*.js",
-      "dist/assets/{sign-in,route,steps,use-steps,late-received-code,form,format,useMutation,useTransitionStatus,use-language}-*.js"
+      "dist/assets/{sign-in,route,steps,use-steps,late-received-code,form,format,useMutation,useTransitionStatus,use-language,problem-of,error-words}-*.js"
     ],
     "limit": "170 kB"
   },
@@ -15,7 +15,8 @@
       "dist/index.html",
       "dist/assets/index-*.css",
       "dist/assets/{first-paint,index,packages,rolldown-runtime,preload-helper,session,record-error,logo}-*.js",
-      "dist/assets/{_signed-in,update-offer}-*.js"
+      "dist/assets/{_signed-in,update-offer}-*.js",
+      "dist/assets/{route,lock-screen,proof-pad,pin-pad,format,useMutation,problem-of,error-words}-*.js"
     ],
     "limit": "170 kB"
   },
@@ -30,8 +31,9 @@
       "dist/index.html",
       "dist/assets/*.{css,js,woff2}",
       "!dist/assets/{install-guide,telemetry}-*",
-      "!dist/assets/{sign-in,steps,use-steps,bot-check,bot-check-solver,received-code,late-received-code,form,code,age,too-young,new-pin,pin,pin-pad}-*"
+      "!dist/assets/{sign-in,steps,use-steps,bot-check,bot-check-solver,received-code,late-received-code,form,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id,approval,approvalResponse.zod,code-field}-*",
+      "!dist/assets/pin-????????.js"
     ],
-    "limit": "260 kB"
+    "limit": "270 kB"
   }
 ]

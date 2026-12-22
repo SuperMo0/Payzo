@@ -11,7 +11,7 @@ namespace Payzo.Server.Tests.Accounts;
 public sealed record Answer(HttpStatusCode Status, JsonElement Body, HttpHeaders Headers, string Text)
 {
     /// <summary>The step a sign-in is at.</summary>
-    public string? Step => Status == HttpStatusCode.OK ? Body.GetProperty("step").GetString() : null;
+    public string? Step => Status == HttpStatusCode.OK && Body.TryGetProperty("step", out var step) ? step.GetString() : null;
 
     /// <summary>How many seconds to wait before the next try counts.</summary>
     public string? RetryAfter => Headers.TryGetValues("Retry-After", out var values) ? values.Single() : null;
@@ -38,6 +38,12 @@ public sealed class Browser(HttpClient http)
     /// <summary>Headers for every request, such as the ones a real browser adds.</summary>
     public Dictionary<string, string> Headers { get; } = [];
 
+    /// <summary>
+    /// What the server gave the app when the person approved something. The app sends it with its next requests. It isn't
+    /// part of the cookies, so nobody who copied those has it.
+    /// </summary>
+    public string? Approval { get; set; }
+
     /// <summary>Drops the connection of the request that is under way.</summary>
     public CancellationToken HangUp { get; set; }
 
@@ -46,6 +52,14 @@ public sealed class Browser(HttpClient http)
 
     /// <summary>A thief's copy of this browser, or the same one a moment earlier.</summary>
     public Browser Copy(HttpClient? server = null) => new(server ?? http) { Cookies = new(Cookies) };
+
+    /// <summary>The same app once more, for requests at the same moment: with everything that it knows.</summary>
+    public Browser Same()
+    {
+        var same = Copy();
+        same.Approval = Approval;
+        return same;
+    }
 
     public Task<Answer> GetAsync(string address) => SendAsync(HttpMethod.Get, address);
 
@@ -67,6 +81,11 @@ public sealed class Browser(HttpClient http)
             request.Headers.Add("Cookie", string.Join("; ", Cookies.Select(cookie => $"{cookie.Key}={cookie.Value}")));
         }
 
+        if (Approval is not null)
+        {
+            request.Headers.Add("Payzo-Approval", Approval);
+        }
+
         foreach (var (name, value) in Headers)
         {
             request.Headers.Add(name, value);
@@ -85,6 +104,11 @@ public sealed class Browser(HttpClient http)
 
         var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         var json = text.Length > 0 ? JsonElement.Parse(text) : default;
+        if (json.ValueKind == JsonValueKind.Object && json.TryGetProperty("approval", out var approval))
+        {
+            Approval = approval.GetString();
+        }
+
         return new(response.StatusCode, json, response.Headers, text);
     }
 
@@ -115,6 +139,48 @@ public sealed class Browser(HttpClient http)
 
     public Task<Answer> SignOutAsync() => SendAsync(HttpMethod.Delete, "/session");
 
+    /// <summary>What the app says when somebody taps or types.</summary>
+    public Task<Answer> TouchAsync() => PostAsync("/session/activity");
+
+    public Task<Answer> UnlockAsync(string pin = Pin) => PostAsync("/session/unlock", new { pin });
+
+    /// <summary>Unlocks with Face ID or a fingerprint.</summary>
+    public async Task<Answer> UnlockAsync(PasskeyMaker passkey) =>
+        await PostAsync("/session/unlock", new { passkey = passkey.Use(await AskAsync("/session/unlock/options")) });
+
+    /// <summary>Approves one thing, such as <c>changePin</c>.</summary>
+    public Task<Answer> ApproveAsync(string what, string pin = Pin) => PostAsync("/approvals", new Dictionary<string, object> { ["for"] = what, ["pin"] = pin });
+
+    public async Task<Answer> ApproveAsync(string what, PasskeyMaker passkey) =>
+        await PostAsync("/approvals", new Dictionary<string, object>
+        {
+            ["for"] = what,
+            ["passkey"] = passkey.Use(await AskAsync("/approvals/options", new Dictionary<string, object> { ["for"] = what })),
+        });
+
+    /// <summary>Turns Face ID on, for somebody who has just signed up.</summary>
+    public async Task<PasskeyMaker> TurnOnFaceIdAsync(PasskeyMaker? phone = null)
+    {
+        phone ??= new();
+        var added = await PostAsync("/me/passkey", new { passkey = phone.Make(await AskAsync("/me/passkey/options", property: "new")) });
+        Assert.Equal(HttpStatusCode.NoContent, added.Status);
+        return phone;
+    }
+
+    /// <summary>What the browser needs to make or to use a passkey. It has a challenge that works once.</summary>
+    public async Task<JsonElement> AskAsync(string address, object? body = null, string property = "options")
+    {
+        var answer = await PostAsync(address, body);
+        Assert.Equal(HttpStatusCode.OK, answer.Status);
+        return answer.Body.GetProperty(property);
+    }
+
+    /// <summary>Whether this phone gets anything about the person.</summary>
+    public async Task<bool> SeesPersonAsync() => (await GetAsync("/me")).Status == HttpStatusCode.OK;
+
+    /// <summary>What the server says about this phone's session, such as <c>isLocked</c>.</summary>
+    public async Task<bool> IsAsync(string what) => (await GetAsync("/session")).Body.GetProperty(what).GetBoolean();
+
     /// <summary>The codes that this number got in Telegram, the newest first.</summary>
     public static string[] CodesOf(string number) => [.. PretendTelegram.Shared.MessagesOf(number).Select(message => message.Code)];
 
@@ -130,7 +196,7 @@ public sealed class Browser(HttpClient http)
     {
         var number = NewNumber();
         Assert.Equal("choosePin", (await ProveAsync(number)).Step);
-        Assert.Equal(HttpStatusCode.NoContent, (await SignUpAsync()).Status);
+        Assert.Equal(HttpStatusCode.OK, (await SignUpAsync()).Status);
         return number;
     }
 }

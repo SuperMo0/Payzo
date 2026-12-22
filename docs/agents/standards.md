@@ -11,6 +11,8 @@ Write it yourself only if nothing fits, and say in the pull request what you loo
 Chosen so far:
 
 - **Customers' sign-in:** ASP.NET Core Identity, with its cookie and sessions in PostgreSQL. **Staff:** Keycloak.
+- **Face ID and fingerprint:** the passkeys of ASP.NET Core Identity on the server, and `@simplewebauthn/browser` in the app, because browsers from before 2025 can't read the server's options by themselves. Approving payments comes with `fido2-net-lib`.
+- **The lock and its refusal:** ASP.NET Core's authorization, with one requirement in the default policy.
 - **Encryption of personal data:** ASP.NET Core Data Protection. **Keyed hashes:** HMAC-SHA-256, with a key for each purpose from HKDF (RFC 5869).
 - **Work at fixed times:** Quartz.NET. A payment that waits for a bank keeps its state in PostgreSQL, so no workflow engine such as Temporal is needed.
 - **Codes for sign-up:** Telegram Gateway, and Infobip for SMS, which is off. **Bot check:** ALTCHA, with its libraries for .NET and the browser. ADR 0009 has the comparison.

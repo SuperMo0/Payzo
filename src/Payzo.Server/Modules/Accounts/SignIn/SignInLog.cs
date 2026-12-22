@@ -1,3 +1,5 @@
+using Payzo.Server.Modules.Accounts.Contracts;
+
 namespace Payzo.Server.Modules.Accounts.SignIn;
 
 /// <summary>
@@ -27,6 +29,27 @@ internal sealed partial class SignInLog(ILogger<SignInLog> logger)
 
     [LoggerMessage(LogLevel.Warning, "A phone number was used for too many PINs within a minute and has to wait.")]
     public partial void TooManyPinsAMinute();
+
+    [LoggerMessage(LogLevel.Information, "Customer {CustomerId} approved: {Subject}")]
+    public partial void Approved(Guid customerId, ApprovalSubject subject);
+
+    [LoggerMessage(LogLevel.Information, "Customer {CustomerId} chose a new PIN.")]
+    public partial void PinChanged(Guid customerId);
+
+    [LoggerMessage(LogLevel.Information, "Customer {CustomerId} turned Face ID on for a phone.")]
+    public partial void PasskeyAdded(Guid customerId);
+
+    [LoggerMessage(LogLevel.Information, "Customer {CustomerId} turned Face ID off for a phone.")]
+    public partial void PasskeyRemoved(Guid customerId);
+
+    [LoggerMessage(LogLevel.Warning, "A passkey didn't fit customer {CustomerId}: {Reason}")]
+    public partial void WrongPasskey(Guid customerId, string reason);
+
+    [LoggerMessage(LogLevel.Error, "The data of passkey {PasskeyId} doesn't belong to its row, so the passkey isn't used.")]
+    public partial void ForeignPasskey(Guid passkeyId);
+
+    [LoggerMessage(LogLevel.Error, "The time of last use of session {SessionId} doesn't belong to its row, so the phone is locked.")]
+    public partial void ForeignActivity(Guid sessionId);
 
     [LoggerMessage(LogLevel.Error, "The ticket of session {SessionId} doesn't belong to its row, so the session is refused.")]
     public partial void ForeignTicket(Guid sessionId);

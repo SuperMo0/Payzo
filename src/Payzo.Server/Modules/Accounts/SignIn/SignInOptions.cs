@@ -53,8 +53,8 @@ internal sealed class SignInOptions
     /// <summary>
     /// How many codes one internet address can ask for in an hour, for all phones that haven't proven the number before.
     /// In Syria a mobile network may put a whole city behind one address, so this only slows a flood down: with the
-    /// default budget, one address needs more than three hours to use up a day's money, and never shuts anybody out
-    /// for longer than an hour.
+    /// default budget, one address needs more than three hours to use up a day's money. Somebody can hold it full, which
+    /// keeps new phones behind the same address out (docs/adr/0009-codes-and-abuse.md).
     /// </summary>
     [Range(1, 100_000)]
     public int CodesPerNetworkAnHour { get; init; } = 120;

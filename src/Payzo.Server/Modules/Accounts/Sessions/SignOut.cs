@@ -10,6 +10,7 @@ internal static class SignOut
                 await context.SignOutAsync();
                 return TypedResults.NoContent();
             })
+            .WithMetadata(new WorksWhileLocked())
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .WithName("signOut")
             .WithTags("Accounts")

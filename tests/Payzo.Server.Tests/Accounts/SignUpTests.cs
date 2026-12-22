@@ -19,7 +19,7 @@ public sealed class SignUpTests(PayzoServer server)
         Assert.Equal("phone", (await _browser.GetAsync("/sign-in")).Step);
         Assert.Equal("code", (await _browser.AskForCodeAsync(number)).Step);
         Assert.Equal("choosePin", (await _browser.CheckCodeAsync(Browser.CodesOf(number)[0])).Step);
-        Assert.Equal(HttpStatusCode.NoContent, (await _browser.SignUpAsync("481516")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await _browser.SignUpAsync("481516")).Status);
         Assert.Equal($"+963••••••{number[^3..]}", (await _browser.GetAsync("/me")).Body.GetProperty("phone").GetString());
 
         var otherPhone = new Browser(server.Http);
@@ -80,7 +80,7 @@ public sealed class SignUpTests(PayzoServer server)
 
             var answers = await Task.WhenAll(phones.Select(phone => phone.SignUpAsync()));
 
-            Assert.Single(answers, answer => answer.Status == HttpStatusCode.NoContent);
+            Assert.Single(answers, answer => answer.Status == HttpStatusCode.OK);
             Assert.Equal(2, answers.Count(answer => answer.Problem == "wrong-step"));
             Assert.Single(phones, phone => phone.Cookies.ContainsKey(Browser.SessionCookie));
         }
@@ -160,9 +160,14 @@ public sealed class SignUpTests(PayzoServer server)
         var redis = server.Services.GetRequiredService<IConnectionMultiplexer>();
         await foreach (var key in redis.GetServers()[0].KeysAsync())
         {
+            var left = await redis.GetDatabase().KeyTimeToLiveAsync(key);
+            if (left is null && !await redis.GetDatabase().KeyExistsAsync(key))
+            {
+                continue; // another test has used it up since we looked
+            }
+
             // The limits of a day need a day. They hold neither a number nor a code.
             var isOfADay = ((string[])["rate-limit:", "received-codes:", "receipt:"]).Any(start => key.ToString().StartsWith(start, StringComparison.Ordinal));
-            var left = await redis.GetDatabase().KeyTimeToLiveAsync(key);
             Assert.InRange(left ?? TimeSpan.MaxValue, TimeSpan.Zero, isOfADay ? TimeSpan.FromDays(1) : TimeSpan.FromHours(1));
         }
     }

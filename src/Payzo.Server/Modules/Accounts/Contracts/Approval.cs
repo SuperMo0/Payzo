@@ -1,0 +1,77 @@
+using System.Diagnostics.CodeAnalysis;
+
+namespace Payzo.Server.Modules.Accounts.Contracts;
+
+/// <summary>
+/// Exactly one thing that somebody can approve. It goes into the challenge that a phone signs and into what is kept of an
+/// approval, so an approval for one thing is worth nothing for another. Of what there can be many, such as payments, the
+/// id says which one. Nobody can leave it out, because there is no other way to make one of these.
+/// </summary>
+public sealed record ApprovalSubject
+{
+    private readonly string _name;
+
+    private ApprovalSubject(string name) => _name = name;
+
+    /// <summary>Choosing another PIN.</summary>
+    public static ApprovalSubject ChangePin { get; } = new("change-pin");
+
+    /// <summary>Turning Face ID on for this phone.</summary>
+    public static ApprovalSubject AddPasskey { get; } = new("add-passkey");
+
+    /// <summary>Turning Face ID off for this phone.</summary>
+    public static ApprovalSubject RemovePasskey { get; } = new("remove-passkey");
+
+    /// <summary>Opening this phone again after it was locked.</summary>
+    public static ApprovalSubject Unlock { get; } = new("unlock");
+
+    /// <summary>One payment, as its intent says it: this account, this recipient and this amount.</summary>
+    /// <param name="intent">The id of the payment intent. What it says must not change afterwards (<c>money.md</c>).</param>
+    public static ApprovalSubject Payment(Guid intent) => new($"payment/{intent}");
+
+    public override string ToString() => _name;
+}
+
+/// <summary>
+/// The proof that the person approved exactly one thing, a moment ago. The method that does the thing takes it as an
+/// argument and starts with <see cref="MustBeFor"/>. So nobody can forget to ask for it: without one, the code doesn't
+/// build.
+/// </summary>
+public sealed class Approval
+{
+    private readonly ApprovalSubject _subject;
+
+    /// <summary>Only what has checked a proof makes one. <c>ApprovalTests</c> looks through the whole server for others.</summary>
+    internal Approval(ApprovalSubject subject, string securityStamp) => (_subject, SecurityStamp) = (subject, securityStamp);
+
+    /// <summary>Identity changes this with every new PIN, so it says with which PIN the approval was given.</summary>
+    internal string SecurityStamp { get; }
+
+    /// <exception cref="InvalidOperationException">It is an approval for something else. That is a mistake in the code.</exception>
+    public void MustBeFor(ApprovalSubject subject)
+    {
+        if (_subject != subject)
+        {
+            throw new InvalidOperationException($"This approval is for {_subject}, not for {subject}.");
+        }
+    }
+}
+
+/// <summary>What came of checking a proof: an approval, or what to answer instead.</summary>
+public sealed class ApprovalCheck
+{
+    private readonly Approval? _approval;
+    private readonly IResult? _refusal;
+
+    internal ApprovalCheck(Approval approval) => _approval = approval;
+
+    internal ApprovalCheck(IResult refusal) => _refusal = refusal;
+
+    /// <param name="approval">What the method that does the thing asks for.</param>
+    /// <param name="refusal">What to answer if the proof wasn't good.</param>
+    public bool IsApproved([NotNullWhen(true)] out Approval? approval, [NotNullWhen(false)] out IResult? refusal)
+    {
+        (approval, refusal) = (_approval, _refusal);
+        return approval is not null;
+    }
+}

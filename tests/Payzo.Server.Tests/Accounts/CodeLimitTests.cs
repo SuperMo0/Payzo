@@ -109,6 +109,21 @@ public sealed class CodeLimitTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal("too-many-codes", (await NewBrowser().AskForCodeAsync(_number)).Problem);
     }
 
+    /// <summary>Otherwise a stranger could go on for ever, although the owner has every one of the codes.</summary>
+    [Fact]
+    public async Task A_code_that_did_arrive_stays_counted_whatever_is_said_later()
+    {
+        await StrangersAskAsync(5);
+        foreach (var message in PretendTelegram.Shared.MessagesOf(_number))
+        {
+            await ReportAsync(message, "delivered");
+            await ReportAsync(message, "expired");
+            await ReportAsync(message, "expired");
+        }
+
+        Assert.Equal("too-many-codes", (await NewBrowser().AskForCodeAsync(_number)).Problem);
+    }
+
     [Fact]
     public async Task Wrong_codes_of_a_whole_day_count_together()
     {

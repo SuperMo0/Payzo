@@ -39,6 +39,7 @@ public sealed class PayzoServer : IAsyncLifetime
         ("Keys:Hashing", Hashing),
         ("SignIn:CodeSender", "Telegram"),
         ("SignIn:PublicAddress", "https://payzo.example"),
+        ("Passkeys:Domain", "payzo.example"),
         ("SignIn:Telegram:Token", PretendTelegram.Token),
         ("SignIn:Telegram:Address", PretendTelegram.Shared.Address),
         // Enough for all tests of a day together. CodeBudgetTests has a small one.

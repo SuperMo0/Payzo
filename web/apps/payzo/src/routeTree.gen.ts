@@ -23,6 +23,8 @@ import { Route as SignInCodeRouteImport } from './routes/sign-in/code'
 import { Route as SignInNewPinRouteImport } from './routes/sign-in/new-pin'
 import { Route as SignInPinRouteImport } from './routes/sign-in/pin'
 import { Route as SignInTooYoungRouteImport } from './routes/sign-in/too-young'
+import { Route as SignedInMeFaceIdRouteImport } from './routes/_signed-in/me_.face-id'
+import { Route as SignedInMePinRouteImport } from './routes/_signed-in/me_.pin'
 
 const SignedInRouteRoute = SignedInRouteRouteImport.update({
   id: '/_signed-in',
@@ -93,6 +95,16 @@ const SignInTooYoungRoute = SignInTooYoungRouteImport.update({
   path: '/too-young',
   getParentRoute: () => SignInRouteRoute,
 } as any)
+const SignedInMeFaceIdRoute = SignedInMeFaceIdRouteImport.update({
+  id: '/me_/face-id',
+  path: '/me/face-id',
+  getParentRoute: () => SignedInRouteRoute,
+} as any)
+const SignedInMePinRoute = SignedInMePinRouteImport.update({
+  id: '/me_/pin',
+  path: '/me/pin',
+  getParentRoute: () => SignedInRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof SignedInIndexRoute
@@ -108,6 +120,8 @@ export interface FileRoutesByFullPath {
   '/sign-in/pin': typeof SignInPinRoute
   '/sign-in/too-young': typeof SignInTooYoungRoute
   '/sign-in/': typeof SignInIndexRoute
+  '/me/face-id': typeof SignedInMeFaceIdRoute
+  '/me/pin': typeof SignedInMePinRoute
 }
 export interface FileRoutesByTo {
   '/$': typeof SignedInSplatRoute
@@ -122,6 +136,8 @@ export interface FileRoutesByTo {
   '/sign-in/too-young': typeof SignInTooYoungRoute
   '/': typeof SignedInIndexRoute
   '/sign-in': typeof SignInIndexRoute
+  '/me/face-id': typeof SignedInMeFaceIdRoute
+  '/me/pin': typeof SignedInMePinRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -139,6 +155,8 @@ export interface FileRoutesById {
   '/sign-in/too-young': typeof SignInTooYoungRoute
   '/_signed-in/': typeof SignedInIndexRoute
   '/sign-in/': typeof SignInIndexRoute
+  '/_signed-in/me_/face-id': typeof SignedInMeFaceIdRoute
+  '/_signed-in/me_/pin': typeof SignedInMePinRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -156,6 +174,8 @@ export interface FileRouteTypes {
     | '/sign-in/pin'
     | '/sign-in/too-young'
     | '/sign-in/'
+    | '/me/face-id'
+    | '/me/pin'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/$'
@@ -170,6 +190,8 @@ export interface FileRouteTypes {
     | '/sign-in/too-young'
     | '/'
     | '/sign-in'
+    | '/me/face-id'
+    | '/me/pin'
   id:
     | '__root__'
     | '/_signed-in'
@@ -186,6 +208,8 @@ export interface FileRouteTypes {
     | '/sign-in/too-young'
     | '/_signed-in/'
     | '/sign-in/'
+    | '/_signed-in/me_/face-id'
+    | '/_signed-in/me_/pin'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -293,6 +317,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignInTooYoungRouteImport
       parentRoute: typeof SignInRouteRoute
     }
+    '/_signed-in/me_/face-id': {
+      id: '/_signed-in/me_/face-id'
+      path: '/me/face-id'
+      fullPath: '/me/face-id'
+      preLoaderRoute: typeof SignedInMeFaceIdRouteImport
+      parentRoute: typeof SignedInRouteRoute
+    }
+    '/_signed-in/me_/pin': {
+      id: '/_signed-in/me_/pin'
+      path: '/me/pin'
+      fullPath: '/me/pin'
+      preLoaderRoute: typeof SignedInMePinRouteImport
+      parentRoute: typeof SignedInRouteRoute
+    }
   }
 }
 
@@ -303,6 +341,8 @@ interface SignedInRouteRouteChildren {
   SignedInPayRoute: typeof SignedInPayRoute
   SignedInScanRoute: typeof SignedInScanRoute
   SignedInIndexRoute: typeof SignedInIndexRoute
+  SignedInMeFaceIdRoute: typeof SignedInMeFaceIdRoute
+  SignedInMePinRoute: typeof SignedInMePinRoute
 }
 
 const SignedInRouteRouteChildren: SignedInRouteRouteChildren = {
@@ -312,6 +352,8 @@ const SignedInRouteRouteChildren: SignedInRouteRouteChildren = {
   SignedInPayRoute: SignedInPayRoute,
   SignedInScanRoute: SignedInScanRoute,
   SignedInIndexRoute: SignedInIndexRoute,
+  SignedInMeFaceIdRoute: SignedInMeFaceIdRoute,
+  SignedInMePinRoute: SignedInMePinRoute,
 }
 
 const SignedInRouteRouteWithChildren = SignedInRouteRoute._addFileChildren(

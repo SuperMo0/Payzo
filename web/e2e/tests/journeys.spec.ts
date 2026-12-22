@@ -1,5 +1,12 @@
 import { expect, type Page, test } from "@playwright/test"
-import { codeFor, newNumber, PIN, tapPin } from "../customer.ts"
+import {
+  codeFor,
+  lockOnServer,
+  newNumber,
+  PIN,
+  signUp,
+  tapPin,
+} from "../customer.ts"
 
 // The journeys that matter most. They also run in the engine of Safari, which every iPhone uses.
 
@@ -57,5 +64,46 @@ test("a new person signs up, signs out, and signs in again", async ({
     "الرقم السري غير صحيح. حاول مرة أخرى.",
   )
   await tapPin(page, PIN)
+  await expect(title(page)).toHaveText("أهلاً بك في بايزو")
+})
+
+test("a person unlocks the app with their PIN, and changes it", async ({
+  page,
+}) => {
+  const newPin = "730264"
+  const number = await signUp(page)
+  const lockScreen = page.getByRole("heading", {
+    name: "اكتب رقمك السري لفتح بايزو",
+  })
+  await page.goto("/me")
+  await expect(title(page)).toHaveText("ملفي")
+
+  lockOnServer(number)
+  await page.reload()
+  await expect(lockScreen).toBeVisible()
+  await expect(page.getByRole("navigation")).toBeHidden()
+  await tapPin(page, "135790")
+  await expect(page.getByRole("alert")).toHaveText(
+    "الرقم السري غير صحيح. حاول مرة أخرى.",
+  )
+  await tapPin(page)
+  await expect(title(page)).toHaveText("ملفي")
+
+  await page.getByRole("link", { name: "تغيير الرقم السري" }).tap()
+  await expect(title(page)).toHaveText("اكتب رقمك السري")
+  await tapPin(page)
+  await expect(title(page)).toHaveText("اختر رقماً سرياً جديداً")
+  await tapPin(page, newPin)
+  await expect(title(page)).toHaveText("أعد كتابة الرقم السري")
+  await tapPin(page, newPin)
+  await expect(title(page)).toHaveText("تغيّر رقمك السري")
+  await page.getByRole("link", { name: "العودة إلى ملفي" }).tap()
+
+  lockOnServer(number)
+  await page.goto("/")
+  await expect(lockScreen).toBeVisible()
+  await tapPin(page)
+  await expect(page.getByRole("alert")).toBeVisible()
+  await tapPin(page, newPin)
   await expect(title(page)).toHaveText("أهلاً بك في بايزو")
 })

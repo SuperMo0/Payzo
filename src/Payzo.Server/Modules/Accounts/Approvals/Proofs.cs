@@ -1,0 +1,64 @@
+using Payzo.Server.Database;
+using Payzo.Server.Modules.Accounts.Contracts;
+using Payzo.Server.Modules.Accounts.Customers;
+using Payzo.Server.Modules.Accounts.Passkeys;
+using Payzo.Server.Modules.Accounts.SignIn;
+
+namespace Payzo.Server.Modules.Accounts.Approvals;
+
+/// <summary>
+/// Checks that it is really the person: for signing in, for unlocking, and for an approval. All of them come through
+/// here, so five wrong PINs are five, wherever they were typed.
+/// </summary>
+internal sealed class Proofs(
+    CustomerDirectory customers, PinTurns turns, PasskeyCeremonies passkeys, CurrentCustomer customer, SignInLog log) : IApprovals
+{
+    public async Task<ApprovalCheck> CheckAsync(
+        Proof proof, ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken)
+    {
+        // Read before the check. If the PIN changes in between, the approval belongs to the old one, and counts for nothing.
+        var securityStamp = await customers.GetSecurityStampAsync(customer.Id);
+        var refusal = proof.Pin is { } pin
+            ? await CheckPinAsync(customer.Id, await customers.GetPhoneAsync(customer.Id, cancellationToken), pin, context, cancellationToken)
+            : await passkeys.CheckAsync(proof.Passkey!.Value, subject, context, cancellationToken) switch
+            {
+                PasskeyCheck.Right => null,
+                PasskeyCheck.ChallengeOver => AccountProblems.ChallengeOver,
+                _ => AccountProblems.WrongPasskey,
+            };
+        if (refusal is not null)
+        {
+            return new(refusal);
+        }
+
+        log.Approved(customer.Id, subject);
+        return new(new Approval(subject, securityStamp));
+    }
+
+    /// <summary>Checks the PIN of the current customer, who has proven that this number is theirs.</summary>
+    /// <returns>What to answer if it is wrong or can't be tried now, and null if it is right.</returns>
+    public async Task<IResult?> CheckPinAsync(Guid id, PhoneNumber phone, string pin, HttpContext context, CancellationToken cancellationToken)
+    {
+        using var turn = await turns.TakeAsync(phone, cancellationToken);
+        if (turn.Refusal(context) is { } refusal)
+        {
+            return refusal;
+        }
+
+        var check = await customers.CheckPinAsync(id, pin, cancellationToken);
+        if (check.Wait is { } wait)
+        {
+            await turns.GiveBackAsync(turn);
+            log.TooManyPins(id);
+            return SignInProblems.TooManyPins(context, wait);
+        }
+
+        if (check.IsRight)
+        {
+            return null;
+        }
+
+        log.WrongPin(id);
+        return SignInProblems.WrongPin;
+    }
+}
