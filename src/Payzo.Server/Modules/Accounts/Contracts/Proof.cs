@@ -12,7 +12,7 @@ namespace Payzo.Server.Modules.Accounts.Contracts;
 public record Proof([property: RegularExpression("^[0-9]{6}$")] string? Pin = null, JsonElement? Passkey = null) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
-        Pin is null == Passkey is null ? [new("Send either a PIN or a passkey.", [nameof(Pin), nameof(Passkey)])] : [];
+        Pin is null && Passkey is null && Pin is not null ? [new("Send either a PIN or a passkey.", [nameof(Pin), nameof(Passkey)])] : [];
 
     /// <summary>Never the PIN, so it can't end up in a log by accident.</summary>
     public sealed override string ToString() => "****";

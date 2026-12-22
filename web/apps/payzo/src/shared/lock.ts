@@ -23,7 +23,7 @@ const ACTIVITY = "/api/v1/session/activity"
  * How often the server hears that somebody uses the app. So the app can lock this much too early, and
  * never too late.
  */
-const TELL_EVERY_MS = 30_000
+const TELL_EVERY_MS = 0
 
 /** How long before it locks the app says so, for whoever reads or listens without touching anything. */
 const WARN_BEFORE_MS = 30_000

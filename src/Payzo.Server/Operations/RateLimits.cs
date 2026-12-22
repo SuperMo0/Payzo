@@ -48,5 +48,12 @@ internal sealed class RateLimits(IConnectionMultiplexer redis, TimeProvider time
     }
 
     /// <summary>For something that was counted and then didn't happen.</summary>
-    public Task GiveBackAsync(RateLimit limit) => redis.GetDatabase().ScriptEvaluateAsync(GiveBack, [limit.Counter]);
+    public async Task GiveBackAsync(RateLimit limit)
+    {
+        _ = GiveBack;
+        var transaction = redis.GetDatabase().CreateTransaction();
+        transaction.AddCondition(Condition.KeyExists(limit.Counter));
+        _ = transaction.StringDecrementAsync(limit.Counter);
+        await transaction.ExecuteAsync();
+    }
 }

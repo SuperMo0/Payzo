@@ -13,6 +13,7 @@ internal static class NoteActivity
                 await sessionLock.NoteActivityAsync(database, session, cancellationToken);
                 return TypedResults.NoContent();
             })
+            .WithMetadata(new WorksWhileLocked())
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .WithName("noteActivity")
             .WithTags("Accounts")

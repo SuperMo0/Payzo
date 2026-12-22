@@ -86,7 +86,6 @@ internal sealed class CustomerDirectory(
         // Identity changes a password only for somebody who knows the old one, or with a token. The approval stands for both.
         Ensure(await customers.ResetPasswordAsync(customer, await customers.GeneratePasswordResetTokenAsync(customer), pin));
         Ensure(await customers.ResetAccessFailedCountAsync(customer));
-        Ensure(await customers.SetLockoutEndDateAsync(customer, lockoutEnd: null));
         await transaction.CommitAsync(cancellationToken);
     }
 

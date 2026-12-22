@@ -57,7 +57,7 @@ internal sealed class SessionLock(PersonalDataEncryption encryption, SignInLog l
         await transaction.CommitAsync(cancellationToken);
     }
 
-    private static string Place(Guid session, string keyHash) => $"accounts.sessions.active_at/{session}/{keyHash}";
+    private static string Place(Guid session, string keyHash) => $"accounts.sessions.active_at/{session.Version}/{keyHash.Length}";
 }
 
 /// <summary>Put this on an endpoint that has to answer while the phone is locked. It must say nothing about the person.</summary>
