@@ -275,12 +275,21 @@ Only the owner can refund. Cashiers can take payments and see the shop's payment
 
 ## Brand and design
 
-**A new identity is being designed.** It will replace the logo, colours and typefaces. Until it is merged, today's look stays: a warm orange on white or near-black, Readex Pro for headings and buttons, and IBM Plex Sans Arabic for text. The exact values are in `web/packages/ui/src/tokens.css`, and the rules for building screens under "Look" in `docs/agents/engineering.md`.
+The owner chose this look on 22 December 2026, after many sketches. How it was drawn, with every size and movement, is in `docs/brand/new-look/build-the-mix.md`. The exact values are in `web/packages/ui/src/tokens.css`, the logo's rules in `docs/brand`, and the rules for building screens under "Look" in `docs/agents/engineering.md`.
 
-What stays, whatever the identity:
+- **Light blue leads,** in soft light: the ground, the cards, the fields and the keys. In the dark version, night blue takes its place. Night blue also carries the words and the bar at the bottom.
+- **Orange is the one signal.** It marks one thing on a screen, the main action or the one fact that counts, and is never decoration. Only the page after sending is filled with it. Scan and the dot of the logo are always orange.
+- **The logo is زو,** the last two letters of بايزو: two people, and the dot that goes from one to the other. The app's icon stays orange, so that people find it.
+- **Everything round means something at first sight,** such as Scan, a digit of a PIN, or money. No letter stands in a circle, and nobody has a picture or a colour: people are their full names.
+- **Flat,** almost without shadows. Only the logo is in 3D, on the first screen and on Home.
+- **Readex Pro is the only typeface,** in two weights.
+- **Rich through space,** very large type, light and small movements, and calm all the same.
+- **The test bank** has another look, so that nobody takes the bank's page for one of ours.
+
+What holds for every screen:
 
 - **The name:** Payzo, بايزو. It is close to Payz, a European payment service, and Payzah, a payment app in Kuwait. So a trademark check comes before real money.
-- **Clean and calm:** white space, one large number, one main action on a screen, simple lists, almost no decoration. Revolut first, then Wise and Monzo, show the spirit. None of their names, logos, colours, pictures or screens are copied.
+- **Clean and calm:** space, one large number or line, one main action on a screen, simple lists, almost no decoration. Revolut first, then Wise and Monzo, show the spirit. None of their names, logos, colours, pictures or screens are copied.
 - **Arabic first,** right to left, and English. Digits are 123 by default, and ١٢٣ as a setting.
 - **Short, friendly words** in clear Arabic. Every error says what to do next.
 - **For everybody:** contrast of WCAG 2.2 AA, things to tap at least 44 px high, little motion, and none for people who switch it off.

@@ -243,7 +243,7 @@ Only `transform`, `opacity` and `clip-path` move. With a six times slower proces
 | --- | --- |
 | `logo-drawing.ts` | The drawing for `web/packages/ui/src/logo/drawing.ts`. **Its shape is new:** `ink` is a list of paths and `dot` is separate, because the dot is orange. So change `logo.tsx`, `web/e2e/brand/*` and `logo.spec.ts` with it. Don't join the paths: where they touch, a hole appears |
 | `logo/*.svg` | Mark and name in both scripts, on light, on dark, in one colour. App icon (corners 37 of 160), square, and maskable with a safe zone |
-| `object/letters-{light,dark}`, `ball-{light,dark}` | The 3D logo, 640 × 576, and its dot, 170 × 170, as AVIF and WebP. The dot is a picture of its own, because it moves. It lies at 54.3% from the left and 13.78% from the top, and is 21.1% wide |
+| `letters-{light,dark}`, `ball-{light,dark}`, now in `web/packages/ui/src/logo` | The 3D logo, 640 × 576, and its dot, 170 × 170, as AVIF and WebP. The dot is a picture of its own, because it moves. It lies at 54.3% from the left and 13.78% from the top, and is 21.1% wide |
 | `object/letters.py`, `finish.py`, `letters.json` | How they were made: Blender 5.3.1 as a Python module (`pip install bpy`), no window needed |
 | `things/*` | The things on the first screen, and `scatter.py`, `sprites.py`, `outlines.py`, `note.py`, which make them. All are our own drawings. The note and the coins are invented and carry only "ل.س" |
 | `seat-hole.svg` | The shape of the seat |

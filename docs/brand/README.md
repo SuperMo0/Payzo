@@ -1,53 +1,54 @@
 # The Payzo brand
 
-How to use the logo and the colours. Every picture here is made from the drawing and the colours the app itself uses.
+How to use the logo and the colours. Every picture here is made from the drawing and the colours the app itself uses. How screens are built is under "Look" in [`engineering.md`](../agents/engineering.md), and why it looks like this in "Brand and design" of the [spec](../spec.md).
 
 ## The logo
 
 |  |  |
 | --- | --- |
-| <img src="guide/grid.svg" width="240" alt="The mark on a grid of 32 by 32 units, with an empty space around it"> | **The mark** is a rounded lowercase p. Its bowl carries two arcs, like a signal that leaves a phone. It is flat, in one colour. The arcs, and the two bars around them, are 4 units thick, so it stays clear at 16 pixels.<br><br>**Keep the space around it empty:** 4 units on each side, as wide as an arc.<br><br>**The name** is drawn by hand on the shapes of Readex Pro, our font for headings. Its lines are 4 units thick in both scripts. |
+| <img src="guide/space.svg" width="240" alt="The mark with an empty space around it, as wide as its dot"> | **The mark is زو,** the last two letters of بايزو: two people, and the dot that goes from one to the other. The letters are night blue on a light ground and nearly white on a dark one. The dot is always orange.<br><br>**Keep the space around it empty,** as wide as the dot.<br><br>**The name** is drawn by hand in both scripts, with lines as thick as those of the mark. In Arabic it has the orange dot too. English has no letter for it. |
 
 | On a light ground | On a dark ground |
 | --- | --- |
-| <img src="guide/on-white.svg" width="400" alt="The mark and both names in orange on white"> | <img src="guide/on-dark.svg" width="400" alt="The mark and both names in a lighter orange on near-black"> |
-| <img src="guide/black-on-white.svg" width="400" alt="The mark and both names in black on white"> | <img src="guide/white-on-dark.svg" width="400" alt="The mark and both names in white on near-black"> |
+| <img src="guide/on-light.svg" width="400" alt="The mark and both names in night blue on light blue"> | <img src="guide/on-dark.svg" width="400" alt="The mark and both names in light letters on night blue"> |
+| <img src="guide/one-colour-dark.svg" width="400" alt="The mark and both names in one dark colour on orange"> | <img src="guide/one-colour-white.svg" width="400" alt="The mark and both names in white on night blue"> |
 
-- **Which name?** بايزو in Arabic, payzo in English. Beside each other only where both languages stand side by side.
+- **Which name?** بايزو in Arabic, Payzo in English. Beside each other only where both languages stand side by side.
 - **How small?** The mark: 16 pixels. The names: 20 pixels high.
-- **On orange** the logo is black. White on orange is for the app's icon only: <img src="app-icon.svg" width="28" alt="The app icon: the white mark on orange">
+- **On orange** the logo is dark and in one colour. The app's icon is the exception, with a light dot: <img src="app-icon.svg" width="28" alt="The app icon: the dark mark with a light dot on orange">
+- **In 3D** it stands on Home, once, and nothing else is in 3D: `LogoObject` from `@payzo/ui/logo-object`. Its pictures were made with Blender, not from this drawing: see [`new-look/build/object`](new-look/build/object).
 
 ## Don't
 
 |  |  |  |  |
 | --- | --- | --- | --- |
-| <img src="guide/wrong-stretched.svg" width="190" alt="The mark, stretched"> | <img src="guide/wrong-tilted.svg" width="190" alt="The mark, tilted"> | <img src="guide/wrong-mirrored.svg" width="190" alt="The mark in a mirror, with its bowl on the left"> | <img src="guide/wrong-colour.svg" width="190" alt="The mark in blue"> |
-| Stretch it. | Tilt it. | Turn it around, not even in Arabic. | Give it another colour. |
-| <img src="guide/wrong-effects.svg" width="190" alt="The mark with a shadow and two colours running into each other"> | <img src="guide/wrong-ground.svg" width="190" alt="The orange mark on another orange"> | <img src="guide/wrong-crowded.svg" width="190" alt="The mark with another word right beside it"> | <img src="guide/wrong-typed.svg" width="190" alt="The word Payzo in an ordinary font"> |
-| Add shadows or effects. | Put it where it is hard to see. | Put something close to it. | Type the name in a font. |
+| <img src="guide/wrong-stretched.svg" width="190" alt="The mark, stretched"> | <img src="guide/wrong-tilted.svg" width="190" alt="The mark, tilted"> | <img src="guide/wrong-mirrored.svg" width="190" alt="The mark in a mirror"> | <img src="guide/wrong-colour.svg" width="190" alt="The letters in orange and the dot in blue"> |
+| Stretch it | Tilt it | Turn it around | Swap its colours |
+| <img src="guide/wrong-ground.svg" width="190" alt="The mark on yellow"> | <img src="guide/wrong-crowded.svg" width="190" alt="The word Bank close to the mark"> | <img src="guide/wrong-typed.svg" width="190" alt="The mark, typed in another font"> |  |
+| Put it on another colour | Crowd it | Type it |  |
 
 ## The colours
 
-White, near-black and one orange. The orange marks what matters most on a screen, so use little of it.
+Light blue leads, night blue carries words and structure, and orange marks one thing on a screen.
 
 <img src="guide/colours.svg" width="700" alt="The seven colours of the table, on a light and on a dark screen">
 
 | Name | Light screen | Dark screen | For |
 | --- | --- | --- | --- |
-| `brand` | `#f26a21` | `#ff8a3d` | The logo, the main button, the main card |
-| `brand-strong` | `#c2510f` | `#c2510f` | An orange ground with white words |
-| `brand-text` | `#a84310` | `#ff9550` | Orange words |
-| `brand-soft` | `#fff4ec` | `#2c1b10` | A quiet orange ground |
-| `ink` | `#111111` | `#f5f5f2` | Words |
-| `surface` | `#f6f5f3` | `#1a1a1a` | Cards |
-| `paper` | `#ffffff` | `#0b0b0b` | The screen |
+| `paper` | `#d3deff` | `#141b4d` | The ground |
+| `surface` | `#eff3ff` | `#212b6e` | Cards, panels and keys |
+| `raised` | `#dce5ff` | `#2d3888` | Fields and small tiles on a card |
+| `surface-strong` | `#bfcefc` | `#3b48a4` | Quiet buttons on the ground |
+| `ink` | `#141b4d` | `#edf2ff` | Words |
+| `structure` | `#141b4d` | `#252f7c` | The bar at the bottom |
+| `brand` | `#f26a21` | `#f26a21` | The one signal: the main button, a digit of a PIN, Scan |
 
 | Do | Don't |
 | --- | --- |
-| <img src="guide/right-text-on-orange.svg" width="190" alt="Black words on orange"> <img src="guide/right-white-text.svg" width="190" alt="White words on the strong orange"> | <img src="guide/wrong-white-text.svg" width="190" alt="White words on the bright orange"> |
-| Black words on `brand`. White words only on `brand-strong`. | White words on `brand`: too faint to read. |
-| <img src="guide/right-orange-text.svg" width="190" alt="Dark orange words on white"> | <img src="guide/wrong-orange-text.svg" width="190" alt="Bright orange words on white"> |
-| Orange words in `brand-text`. | Words in `brand`: too faint to read. |
+| <img src="guide/right-words-on-orange.svg" width="190" alt="Night blue words on orange"> | <img src="guide/wrong-white-words.svg" width="190" alt="White words on orange"> |
+| Night blue words on `brand`. | White words on `brand`: too faint to read. |
+| <img src="guide/right-orange-words.svg" width="190" alt="Dark orange words on light blue"> | <img src="guide/wrong-orange-words.svg" width="190" alt="Bright orange words on light blue"> |
+| Orange words, which are rare, in `brand-text`. | Words in `brand`: too faint to read. |
 
 All colours, also those for success, warnings and errors, are in [`tokens.css`](../../web/packages/ui/src/tokens.css).
 
@@ -55,8 +56,10 @@ All colours, also those for success, warnings and errors, are in [`tokens.css`](
 
 | For | File |
 | --- | --- |
-| A light ground | mark: [orange](mark-orange.svg), [black](mark-black.svg) · بايزو: [orange](wordmark-arabic-orange.svg), [black](wordmark-arabic-black.svg) · payzo: [orange](wordmark-latin-orange.svg), [black](wordmark-latin-black.svg) |
-| A dark ground | mark: [orange](mark-orange-on-dark.svg), [white](mark-white.svg) · بايزو: [orange](wordmark-arabic-orange-on-dark.svg), [white](wordmark-arabic-white.svg) · payzo: [orange](wordmark-latin-orange-on-dark.svg), [white](wordmark-latin-white.svg) |
+| A light ground | [mark](mark-on-light.svg) · [بايزو](wordmark-arabic-on-light.svg) · [Payzo](wordmark-latin-on-light.svg) |
+| A dark ground | [mark](mark-on-dark.svg) · [بايزو](wordmark-arabic-on-dark.svg) · [Payzo](wordmark-latin-on-dark.svg) |
+| One dark colour, such as on orange or in print | [mark](mark-one-colour-dark.svg) · [بايزو](wordmark-arabic-one-colour-dark.svg) · [Payzo](wordmark-latin-one-colour-dark.svg) |
+| One white colour | [mark](mark-one-colour-white.svg) · [بايزو](wordmark-arabic-one-colour-white.svg) · [Payzo](wordmark-latin-one-colour-white.svg) |
 | The app's icon | [`app-icon.svg`](app-icon.svg), and in every size a phone asks for: [`src/icons`](../../web/apps/payzo/src/icons) |
 | The name on a screen of our apps | `Wordmark` from `@payzo/ui/logo` |
 

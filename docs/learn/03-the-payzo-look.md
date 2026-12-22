@@ -2,6 +2,8 @@
 
 Ticket [#27](https://github.com/SuperMo0/Payzo/issues/27)
 
+*The colours, letters and the logo have changed since then: see [10. The new look](10-the-new-look.md). The ideas are the same.*
+
 ## What it does
 
 The app now looks like Payzo. It has five tabs (Home, Pay, Scan, Activity and Me), works in Arabic and English, and has a light and a dark theme. In **Me** you choose the language, the digits (123 or ١٢٣) and the theme, and the phone remembers them. Tabs that aren't built yet say so.
