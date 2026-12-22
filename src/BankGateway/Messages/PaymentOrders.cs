@@ -158,7 +158,7 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
                 BookedAllTheSame(partner, payment.Uetr); // the partner sees the line, so nobody believes the refusal
             }
 
-            return new(payment, "RJCT", reason, Booking: null);
+            return new(payment, "RJCT", reason, booking);
         }
 
         // The pretend banks book both sides at once, so what has left has also arrived.
@@ -184,7 +184,7 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
     private Task<int> EndAsync(string partner, string reference, string? refusal) =>
         database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == reference)
             .ExecuteUpdateAsync(
-                one => one.SetProperty(it => it.Refusal, it => it.Refusal ?? (it.OpenCalls >= 1 ? refusal : null)).SetProperty(it => it.OpenCalls, it => it.OpenCalls - 1),
+                one => one.SetProperty(it => it.Refusal, it => it.Refusal ?? (it.OpenCalls == 1 ? refusal : null)).SetProperty(it => it.OpenCalls, it => it.OpenCalls - 1),
                 CancellationToken.None);
 
     private Task<PaymentOrder?> ReadAsync(string partner, string reference, CancellationToken cancellationToken) =>
@@ -194,7 +194,7 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
     private static bool IsOf(PaymentInstruction payment, Booking? booking) =>
         booking is not null
         && (booking.FromBank, booking.FromAccount, booking.ToBank, booking.ToAccount, booking.Amount, booking.Currency)
-            != default;
+            == (payment.FromBank, payment.FromAccount, payment.ToBank, payment.ToAccount, payment.Amount, payment.Currency);
 
     [LoggerMessage(LogLevel.Error, "The core system has another payment under the reference of payment {Uetr} from partner {Partner}. Somebody has to look at both.")]
     private partial void NotThisPayment(string partner, Guid uetr);

@@ -47,7 +47,7 @@ internal static class PaymentCodes
     {
         "ACCC" => canKnowOfArrival ? BankSays.Arrived : BankSays.Settled,
         "ACSC" => BankSays.Settled,
-        "RJCT" or "CANC" => reasons.Take(1).Any(AboutRepeat.Contains) ? BankSays.NotDone : reasons.All(Clear.Contains) ? BankSays.Refused : BankSays.Unknown,
+        "RJCT" or "CANC" => reasons.Any(AboutRepeat.Contains) ? BankSays.NotDone : reasons.All(Clear.Contains) ? BankSays.Refused : BankSays.Unknown,
         "BLCK" => BankSays.Blocked,
         "RCVD" or "PDNG" or "PATC" or "ACTC" or "ACCP" or "ACFC" or "ACFW" or "ACSP" or "ACWC" or "ACWP" or "ACPD" => BankSays.NotDone,
         _ => BankSays.Unknown,

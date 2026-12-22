@@ -119,7 +119,8 @@ public partial class _20261222201920_AddEntries : Migration
             name: "ix_entries_payment_id_follows",
             schema: "ledger",
             table: "entries",
-            columns: new[] { "payment_id", "follows" });
+            columns: new[] { "payment_id", "follows" },
+            unique: true);
 
         migrationBuilder.CreateIndex(
             name: "ix_entries_settled_or_refused",

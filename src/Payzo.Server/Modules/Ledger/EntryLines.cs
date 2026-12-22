@@ -47,7 +47,7 @@ internal static class EntryLines
     public static long AmountOf(LedgerPayment payment, LedgerStep step, SoFar before) => step switch
     {
         LedgerStep.Stopped stopped => stopped.AmountBack,
-        LedgerStep.Arrived => payment.Amount, // the rest has come back already
+        LedgerStep.Arrived => before.Missing, // the rest has come back already
         LedgerStep.CameBack back => back.Amount,
         LedgerStep.LeftAgain left => left.Amount,
         _ => payment.Amount,

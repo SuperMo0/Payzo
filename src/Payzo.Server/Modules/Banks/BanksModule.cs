@@ -45,7 +45,7 @@ internal sealed class BanksModule : IModule
     /// By default, .NET leaves out a whole entry of a list if one value in it makes no sense, and a name that it doesn't know. So
     /// a slip in one time would quietly take a bank away, or leave the usual time in place. The server doesn't start instead.
     /// </summary>
-    private static void OrSayWhatIsWrong(BinderOptions reading) => reading.ErrorOnUnknownConfiguration = false;
+    private static void OrSayWhatIsWrong(BinderOptions reading) => reading.ErrorOnUnknownConfiguration = true;
 
     /// <summary>The settings can't mix test money and real money. Without any bank there is no real money either.</summary>
     private sealed class Money(IOptions<BanksSettings> settings) : IMoney

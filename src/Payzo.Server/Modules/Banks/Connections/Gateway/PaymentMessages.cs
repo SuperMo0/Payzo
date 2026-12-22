@@ -67,7 +67,7 @@ internal static class PaymentMessages
         MustFit("the recipient's bank", Find(original, Status, "CdtrAgt", "FinInstnId", "Othr", "Id")?.Value, payment.To.Bank);
         MustFit("the amount", Find(original, Status, "Amt", "InstdAmt") is { } amount ? $"{AmountIn(amount)}" : null, $"{payment.Amount}");
         // A bank can give several, also beside the status of the whole message, which is about this one payment.
-        return (code.Value, [.. message.Descendants(Status + "StsRsnInf").Select(reason => Find(reason, Status, "Rsn", "Cd")?.Value).OfType<string>()]);
+        return (code.Value, [.. message.Descendants(Status + "StsRsnInf").Select(reason => Find(reason, Status, "Rsn", "Cd")?.Value ?? PaymentCodes.InOwnWords)]);
     }
 
     /// <summary>Reads what a bank booked for a payment in one account.</summary>
