@@ -4,6 +4,8 @@ import tailwindcss from "@tailwindcss/vite"
 import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
+import { compression } from "vite-plugin-compression2"
+import { pwa } from "./vite/pwa.ts"
 
 // `pnpm dev` reloads the app as you edit it and uses the server of a running local stack.
 const stack = process.env.PAYZO_URL ?? "http://localhost:8080"
@@ -14,7 +16,28 @@ export default defineConfig({
     react(),
     tailwindcss(),
     firstPaint(),
+    pwa(),
+    // Brotli at its strongest is too slow to do for every visitor, so it is done once. Caddy sends
+    // these copies, such as `index.js.br`. They are a sixth smaller than what it makes itself.
+    compression({
+      algorithms: ["brotliCompress"],
+      include: /\.(html|js|css|svg|webmanifest)$/,
+      logLevel: "silent",
+    }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // The packages that the first screen needs. They rarely change, so after most releases a
+          // phone keeps this file and fetches only our own code again.
+          groups: [
+            { name: "packages", test: /node_modules/, tags: ["$initial"] },
+          ],
+        },
+      },
+    },
+  },
   resolve: { alias: { "@": resolve(import.meta.dirname, "src") } },
   server: {
     port: Number(process.env.PAYZO_DEV_PORT ?? 5173),

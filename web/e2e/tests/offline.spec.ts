@@ -1,0 +1,286 @@
+import { devices, expect, type Page } from "@playwright/test"
+import { SCREENS } from "../accessibility.ts"
+import { openAndKeep, test } from "../release-server.ts"
+
+const OFFLINE =
+  "أنت غير متصل بالإنترنت. ستتحدّث الشاشة وحدها عندما يعود الاتصال."
+const notice = (page: Page) => page.getByRole("status").getByText(OFFLINE)
+const welcome = (page: Page) =>
+  page.getByRole("heading", { name: "أهلاً بك في بايزو" })
+
+/** The app looks for the connection from time to time. Here that time passes at once. */
+const expectBackOnline = (page: Page) =>
+  expect(async () => {
+    await page.clock.fastForward("00:30")
+    await expect(notice(page)).toBeHidden({ timeout: 1_000 })
+  }).toPass()
+
+test("without internet, the app opens, says so, and carries on when it is back", async ({
+  page,
+  context,
+  server,
+}) => {
+  await openAndKeep(page, server.url)
+  await expect(notice(page)).toBeHidden()
+
+  await context.setOffline(true)
+  await expect(notice(page)).toBeVisible()
+  await page.goto(server.url)
+  await expect(
+    page.getByRole("heading", { name: "تعذّر الاتصال ببايزو الآن" }),
+  ).toBeVisible()
+  await expect(notice(page)).toBeVisible()
+
+  await context.setOffline(false)
+  await expect(welcome(page)).toBeVisible()
+  await expect(notice(page)).toBeHidden()
+})
+
+test("without internet, the address of a tab opens too, also one never seen before", async ({
+  page,
+  context,
+  server,
+}) => {
+  await openAndKeep(page, server.url)
+  await context.setOffline(true)
+
+  for (const [path, title] of [
+    ["/activity", "الحركات"],
+    ["/me", "ملفي"],
+    ["/pay/an-old-link", "هذه الصفحة غير موجودة"],
+  ] as const) {
+    await page.goto(server.url + path)
+    await expect(
+      page.getByRole("heading", { name: title, level: 1 }),
+    ).toBeVisible()
+    await expect(notice(page)).toBeVisible()
+  }
+
+  // The words of the other language are a file of their own.
+  await page.goto(`${server.url}/me`)
+  await page.getByRole("radio", { name: "English" }).check()
+  await expect(page.getByText("You’re offline")).toBeVisible()
+})
+
+test("Wi-Fi that leads nowhere counts as no internet, whatever the phone says", async ({
+  page,
+  server,
+}) => {
+  await page.clock.install()
+  await openAndKeep(page, `${server.url}/activity`)
+
+  // Home asks the server for something, and hears nothing.
+  server.reachable = false
+  await page.getByRole("link", { name: "الرئيسية" }).tap()
+  await expect(notice(page)).toBeVisible()
+  expect(await page.evaluate("navigator.onLine")).toBe(true)
+
+  server.reachable = true
+  await expectBackOnline(page)
+  await expect(welcome(page)).toBeVisible()
+
+  // This screen asks for nothing, so the app has to find out by itself, both times.
+  server.reachable = false
+  await page.goto(`${server.url}/activity`)
+  await expect(notice(page)).toBeVisible()
+  server.reachable = true
+  await expectBackOnline(page)
+})
+
+test("a connection that comes and goes is noticed every time", async ({
+  page,
+  context,
+  server,
+}) => {
+  await page.clock.install()
+  await openAndKeep(page, `${server.url}/activity`)
+  await context.setOffline(true)
+  await expect(notice(page)).toBeVisible()
+  // After eight looks in vain, the app looks only every 30 seconds.
+  for (let looks = 0; looks < 8; looks++) {
+    await expect(async () => {
+      const look = page.waitForEvent("requestfailed", {
+        predicate: (request) => request.method() === "HEAD",
+        timeout: 1_000,
+      })
+      await page.clock.runFor("00:30")
+      await look
+    }).toPass()
+  }
+
+  // Each of these gets less time than that.
+  await context.setOffline(false)
+  await expect(notice(page)).toBeHidden()
+  await context.setOffline(true)
+  await expect(notice(page)).toBeVisible()
+})
+
+test("on a slow connection the app opens as it was kept, and isn't called offline", async ({
+  page,
+  server,
+}) => {
+  test.slow() // it waits for real time limits: two seconds for the page, then ten for the answer
+  await openAndKeep(page, server.url)
+
+  server.held = () => true
+  await page.goto(server.url)
+  await expect(page.getByRole("navigation")).toBeVisible()
+  // The app stops waiting for the answer, and offers to try again.
+  await expect(page.getByRole("alert")).toBeVisible({ timeout: 40_000 })
+  await expect(notice(page)).toBeHidden()
+
+  server.letGo()
+  await page.getByRole("button", { name: "حاول مرة أخرى" }).tap()
+  await expect(welcome(page)).toBeVisible()
+})
+
+test("while only Payzo's server is in trouble, the app opens and doesn't blame the internet", async ({
+  page,
+  server,
+}) => {
+  await openAndKeep(page, server.url)
+  server.inTrouble = true
+  await page.goto(server.url)
+  await expect(page.getByRole("alert")).toBeVisible()
+  await expect(notice(page)).toBeHidden()
+})
+
+test("what somebody does without internet fails at once, and is never sent later", async ({
+  page,
+  context,
+  server,
+}) => {
+  await openAndKeep(page, server.url)
+  await context.setOffline(true)
+  await expect(notice(page)).toBeVisible()
+
+  // No screen sends anything yet, so the test takes the app's own QueryClient out of React.
+  const result = await page.evaluate(async () => {
+    type Send = { mutationFn: () => Promise<unknown> }
+    type Mutation = { execute: (what?: unknown) => Promise<unknown> }
+    type Client = {
+      getMutationCache: () => {
+        build: (client: Client, send: Send) => Mutation
+      }
+    }
+    type Part = { memoizedProps?: { client?: Client }; child?: Part }
+    const [root] = Object.entries(document.getElementById("root")!)
+      .filter(([name]) => name.startsWith("__reactContainer$"))
+      .map(([, part]) => part as Part)
+    let part = root
+    while (part && !part.memoizedProps?.client) part = part.child
+    const client = part!.memoizedProps!.client!
+    const pay = client.getMutationCache().build(client, {
+      mutationFn: () => fetch("/api/v1/a-payment", { method: "POST" }),
+    })
+    return Promise.race([
+      pay.execute().then(
+        () => "sent",
+        () => "failed",
+      ),
+      new Promise((resolve) => setTimeout(resolve, 5_000, "waiting")),
+    ])
+  })
+  expect(result).toBe("failed")
+
+  await context.setOffline(false)
+  await expect(notice(page)).toBeHidden()
+  await expect(welcome(page)).toBeVisible()
+  expect(server.asked).not.toContain("/api/v1/a-payment")
+})
+
+test.describe("on an iPhone", () => {
+  test.use({ userAgent: devices["iPhone 15"].userAgent })
+
+  test("the guide to add the app needs internet, and says so", async ({
+    page,
+    context,
+    server,
+  }) => {
+    await openAndKeep(page, `${server.url}/me`)
+    await context.setOffline(true)
+    const add = page.getByRole("button", { name: "أضف بايزو إلى تطبيقاتك" })
+    await add.tap()
+    await expect(page.getByRole("alert")).toHaveText(
+      "تعذّر فتح الشرح. تأكد من اتصالك بالإنترنت، ثم حاول مرة أخرى.",
+    )
+
+    await context.setOffline(false)
+    await add.tap()
+    await expect(page.getByRole("dialog").getByRole("listitem")).toHaveCount(3)
+    await expect(page.getByRole("alert")).toBeHidden()
+  })
+})
+
+test("the phone keeps the app's own files and choices, and nothing else", async ({
+  page,
+  server,
+}) => {
+  server.message = "أهلاً يا سارة 0944123456"
+  await openAndKeep(page, server.url)
+  await expect(page.getByText("سارة")).toBeVisible()
+  // Everything a person can do so far, now that the service worker sees every request.
+  await page.goto(server.url)
+  await expect(page.getByText("سارة")).toBeVisible()
+  for (const path of SCREENS) {
+    await page.goto(`${server.url}${path}?to=0944123456`)
+    await page.getByRole("heading", { level: 1 }).waitFor()
+  }
+  await page.goto(`${server.url}/me`)
+  for (const choice of await page.getByRole("radio").all()) await choice.check()
+
+  const kept = await page.evaluate(async () => {
+    const files: Record<string, string> = {}
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name)
+      for (const request of await cache.keys())
+        files[
+          request.url
+            .replace(location.origin, "")
+            // Workbox adds this to a name that doesn't change with its content.
+            .replace(/\?__WB_REVISION__=\w+$/, "")
+        ] = await (await cache.match(request))!.text()
+    }
+    return {
+      files,
+      databases: await indexedDB.databases(),
+      settings: Object.entries(localStorage) as [string, string][],
+      session: Object.entries(sessionStorage) as [string, string][],
+      cookies: document.cookie,
+    }
+  })
+
+  const addresses = Object.keys(kept.files)
+  const isFile = (it: string) => /^\/assets\/[\w.-]+\.(js|css|woff2)$/.test(it)
+  expect(addresses.filter(isFile).length).toBeGreaterThan(10)
+  expect(addresses.filter((it) => !isFile(it)).sort()).toEqual([
+    "/index.html",
+    "/manifest.webmanifest",
+  ])
+  expect(JSON.stringify(kept)).not.toMatch(/سارة|944123456/)
+  expect(kept.databases).toEqual([])
+  expect(kept.cookies).toBe("")
+  // Where the screens were scrolled to.
+  expect(
+    kept.session.filter(([key]) => !key.startsWith("tsr-scroll-restoration")),
+  ).toEqual([])
+  // Both are choices: see lib/preferences.ts.
+  expect(kept.settings).toEqual([
+    ["payzo.preferences", '{"language":"en","digits":"arabic","theme":"dark"}'],
+  ])
+})
+
+test("on a first visit, the service worker waits until the screen is done", async ({
+  page,
+  server,
+}) => {
+  server.held = (path) => path.startsWith("/api/")
+  await page.goto(server.url)
+  await expect.poll(() => server.asked).toContain("/api/v1/welcome")
+  await page.waitForTimeout(1_000)
+  expect(server.asked).not.toContain("/sw.js")
+
+  server.letGo()
+  await expect(welcome(page)).toBeVisible()
+  await expect.poll(() => server.asked).toContain("/sw.js")
+})

@@ -3,3 +3,9 @@ packages:
   - packages/*
   - gallery
   - e2e
+
+# Workbox still asks for glob 11, which has a known weakness (GHSA-3g3m-2fjr-6pw4, fixed in 13.0.7) and
+# brings a minimatch with two more (GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, fixed in 11.0.8).
+# Remove this once `pnpm audit` finds none of the three without it.
+overrides:
+  workbox-build>glob: ^14.0.9

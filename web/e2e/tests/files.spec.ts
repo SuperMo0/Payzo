@@ -13,6 +13,19 @@ test("the app's files are kept for good, and its page is always asked for again"
   expect(file.headers()["cache-control"]).toContain("immutable")
 })
 
+for (const path of ["/sw.js", "/manifest.webmanifest"]) {
+  test(`${path} is always asked for again, or phones would stay on an old version`, async ({
+    request,
+  }) => {
+    const answer = await request.get(path)
+    expect(answer.status()).toBe(200)
+    expect(answer.headers()["content-type"]).toMatch(
+      /^(text\/javascript|application\/manifest\+json)/,
+    )
+    expect(answer.headers()["cache-control"]).toBe("no-cache")
+  })
+}
+
 test("a file from an older version is missing, and nobody remembers that", async ({
   request,
 }) => {

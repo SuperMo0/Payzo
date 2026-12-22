@@ -1,4 +1,6 @@
-import type { ZodType } from "zod"
+import { onlineManager } from "@tanstack/react-query"
+import type { ZodMiniType } from "zod/mini"
+import { checkConnection } from "@/shared/connection/connection"
 import { recordError } from "@/shared/telemetry/record-error"
 import { ProblemDetails } from "./generated/model"
 
@@ -41,7 +43,7 @@ export type ErrorType<_Problem> = Error
  */
 export async function request<T>(
   url: string,
-  { schema, ...init }: RequestInit & { schema?: ZodType<T> },
+  { schema, ...init }: RequestInit & { schema?: ZodMiniType<T> },
 ): Promise<T> {
   const { status, ok, text } = await send(url, init)
   if (NO_SERVER.includes(status))
@@ -68,9 +70,12 @@ async function send(url: string, { signal, ...init }: RequestInit) {
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
     const { status, ok } = response
-    return { status, ok, text: await response.text() }
+    const text = await response.text()
+    onlineManager.setOnline(true)
+    return { status, ok, text }
   } catch (cause) {
     if (signal?.aborted) throw cause // the app itself no longer wants the answer
+    if (!timeout.aborted) checkConnection()
     throw new UnreachableError({ timedOut: timeout.aborted, cause })
   }
 }

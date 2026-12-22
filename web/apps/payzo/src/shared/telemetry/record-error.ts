@@ -1,5 +1,5 @@
 import { trace } from "@opentelemetry/api"
-import { ZodError } from "zod"
+import { core } from "zod/mini"
 
 /** The lines of a stack trace that name a place in the code. The others can repeat the message. */
 const CODE_POSITION = /^\s*at .+:\d+:\d+\)?$|^[^\s@]*@\S+:\d+:\d+$/
@@ -12,9 +12,15 @@ export function recordError(error: unknown, apiPath?: string) {
   console.error(error)
 
   const span = trace.getTracer("payzo-app").startSpan("error")
+  const isZodError = error instanceof core.$ZodError
   span.setAttribute(
     "error.type",
-    error instanceof Error ? error.name : typeof error,
+    // The small edition calls its error `$ZodError`.
+    isZodError
+      ? "ZodError"
+      : error instanceof Error
+        ? error.name
+        : typeof error,
   )
   if (error instanceof Error) {
     const positions = error.stack
@@ -23,7 +29,7 @@ export function recordError(error: unknown, apiPath?: string) {
     if (positions?.length)
       span.setAttribute("exception.stacktrace", positions.join("\n"))
   }
-  if (error instanceof ZodError) {
+  if (isZodError) {
     const problems = error.issues.map(
       ({ path, code }) => `${path.join(".")}: ${code}`,
     )

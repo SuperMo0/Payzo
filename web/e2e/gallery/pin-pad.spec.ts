@@ -62,17 +62,21 @@ test("after the right PIN, the pad stays full until the next screen", async ({
   page,
 }) => {
   const sent = countSent(page)
+  await page.clock.install()
   await openStory(page, "pin-pad--pin")
   await page.keyboard.press("Tab")
   const pad = page.getByRole("group")
+  // From here on, time passes only when the test says so, however slow the computer is.
+  await page.clock.pauseAt(Date.now() + 60_000)
 
   await page.keyboard.type("246801")
   // The answer takes 0.8 seconds, and the next screen as long again.
   for (let time = 0; time < 12; time++) {
     await expect(pad.getByRole("status")).toHaveText("جارٍ التحقق…")
     await page.keyboard.type("111111")
-    await page.waitForTimeout(100)
+    await page.clock.runFor(100)
   }
+  await page.clock.runFor(400)
 
   await expect(page.getByText("الرقم السري صحيح")).toBeVisible()
   expect(sent.times).toBe(1)

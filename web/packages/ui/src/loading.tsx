@@ -1,5 +1,6 @@
+import { useTimeout } from "@mantine/hooks"
 import { cn } from "cn"
-import { type ReactNode, useEffect, useState } from "react"
+import { type ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 /**
@@ -16,14 +17,13 @@ export function Loading({
 }) {
   const { t } = useTranslation("ui")
   const [slow, setSlow] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => {
+  useTimeout(
+    () => {
       setSlow(true)
-    }, 1000)
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [])
+    },
+    1000,
+    { autoInvoke: true },
+  )
 
   return (
     <>

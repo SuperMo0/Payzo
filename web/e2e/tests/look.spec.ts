@@ -3,6 +3,10 @@ import { expect, type Page, test } from "@playwright/test"
 const WHITE = "rgb(255, 255, 255)"
 const NEAR_BLACK = "rgb(11, 11, 11)"
 
+// Some tests here keep a file from arriving. Playwright can't do that to a file which the service worker
+// has already kept.
+test.use({ serviceWorkers: "block" })
+
 /** Opens the app as if these settings were left on the phone earlier. */
 const remember = (page: Page, settings: string) =>
   page.addInitScript((value) => {

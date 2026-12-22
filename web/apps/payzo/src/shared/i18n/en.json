@@ -49,6 +49,39 @@
     },
     "remembered": "These choices are kept on this phone."
   },
+  "install": {
+    "title": "Add Payzo to your apps",
+    "text": "It opens with one tap, like any other app.",
+    "add": "Add",
+    "how": "Show me how",
+    "hide": "Hide",
+    "questionFailed": "Your browser didn’t ask. Add Payzo from the browser’s menu.",
+    "guideFailed": "The guide didn’t open. Check your internet connection, then try again.",
+    "menu": {
+      "title": "Add Payzo to your Home Screen",
+      "share": "Tap the Share button <share/> in your browser. If you don’t see it, tap the menu button <lines/> or the More button <more/> first, then <name>{{name}}</name>.",
+      "add": "Scroll down the list and tap <name>{{name}}</name>. If it isn’t there, add it with <name>{{edit}}</name> at the end of the list.",
+      "confirm": "If you see <name>{{open}}</name>, leave it on. Then tap <name>{{name}}</name>."
+    },
+    "safari": {
+      "title": "Open Payzo in Safari first",
+      "text": "It looks like you’re inside another app, and Payzo can’t be added from here. Copy the link, paste it in Safari, then add Payzo from there.",
+      "copy": "Copy the link",
+      "copied": "Link copied.",
+      "copyFailed": "The link couldn’t be copied. Type this address in Safari."
+    }
+  },
+  "offline": "You’re offline. This screen updates by itself once you’re connected again.",
+  "update": {
+    "ready": "A new version of Payzo is ready",
+    "load": "Update",
+    "later": "Later"
+  },
+  "missingFile": {
+    "title": "This page didn’t open",
+    "text": "The connection may have dropped, or there is a new version of Payzo. Load it again to continue.",
+    "loadAgain": "Load again"
+  },
   "notFound": {
     "title": "This page doesn’t exist",
     "home": "Go to Home"

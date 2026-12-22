@@ -12,6 +12,8 @@ export default defineConfig({
       override: {
         mutator: { path: "src/shared/api/request.ts", name: "request" },
         includeSchemaInArguments: true,
+        // The small version of Zod. The first screen needs it, so every phone downloads it.
+        zod: { variant: "mini" },
         fetch: {
           includeHttpResponseReturnType: false,
           runtimeValidation: true,

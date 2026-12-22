@@ -13,7 +13,8 @@ Chosen so far:
 - **Customers' sign-in:** OpenIddict, with ASP.NET Core Identity for accounts and PINs. **Staff:** Keycloak.
 - **Encryption of personal data:** ASP.NET Core Data Protection.
 - **Work at fixed times:** Quartz.NET. A payment that waits for a bank keeps its state in PostgreSQL, so no workflow engine such as Temporal is needed.
-- **Installing the app and opening it offline:** Workbox, through `vite-plugin-pwa`.
+- **Installing the app and opening it offline:** Workbox, through `vite-plugin-pwa`. The icons come from our own `pnpm brand` and not from `@vite-pwa/assets-generator`: that one needs `sharp`, which brings a library under the LGPL, a licence that isn't on our list. It also can't make our SVG files or the pictures of the brand guide.
+- **Limits for the app's downloads:** `size-limit`. **Compressed copies of its files:** `vite-plugin-compression2`.
 - **Components:** shadcn/ui on Base UI.
 - **React hooks:** React's own first, then those of the libraries we already have (TanStack, Zustand, React Hook Form, Base UI), then `@mantine/hooks`, for example for a media query, a timer or the page's title. Only what none of them has is written here.
 

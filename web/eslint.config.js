@@ -57,6 +57,17 @@ const INVENTED = [
   },
 ]
 
+/** Where a browser keeps things after the app is closed. */
+const STORAGE = [
+  "localStorage",
+  "sessionStorage",
+  "indexedDB",
+  "caches",
+  "cookieStore",
+]
+const NOTHING_KEPT =
+  "Somebody else may use this phone next, so no personal data and no answer of the API stays on it. See “Nothing personal stays on the phone” in docs/agents/engineering.md."
+
 const TAILWIND = {
   plugins: { tailwind },
   settings: {
@@ -107,6 +118,54 @@ export default defineConfig([
     languageOptions: { globals: globals.browser },
   },
   { files: ["apps/**/*.tsx"], extends: [reactRefresh.configs.vite] },
+  {
+    files: ["{apps,packages}/*/src/**"],
+    // The language and theme, whether somebody saw the offer to add the app, and the app's own files.
+    ignores: [
+      "packages/ui/src/lib/preferences.ts",
+      "apps/payzo/src/features/install/install.ts",
+      "apps/payzo/src/service-worker/sw.ts",
+    ],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        ...STORAGE.map((name) => ({
+          name,
+          message: NOTHING_KEPT,
+        })),
+      ],
+      "no-restricted-properties": [
+        "error",
+        ...STORAGE.flatMap((property) =>
+          ["window", "globalThis", "self"].map((object) => ({
+            object,
+            property,
+            message: NOTHING_KEPT,
+          })),
+        ),
+        { object: "document", property: "cookie", message: NOTHING_KEPT },
+        { object: "navigator", property: "storage", message: NOTHING_KEPT },
+      ],
+      "no-restricted-imports": [
+        "error",
+        {
+          name: "zustand/middleware",
+          importNames: ["persist"],
+          message: NOTHING_KEPT,
+        },
+        {
+          name: "@mantine/hooks",
+          importNames: [
+            "useLocalStorage",
+            "useSessionStorage",
+            "readLocalStorageValue",
+            "readSessionStorageValue",
+          ],
+          message: NOTHING_KEPT,
+        },
+      ],
+    },
+  },
   {
     files: [`${UI}/*.{ts,tsx}`],
     rules: {

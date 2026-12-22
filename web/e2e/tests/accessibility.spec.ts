@@ -1,10 +1,12 @@
-import { expect, test } from "@playwright/test"
+import { devices, expect } from "@playwright/test"
 import {
   expectAccessible,
   expectFits,
+  expectFocusInSight,
   LOOKS,
   SCREENS,
 } from "../accessibility.ts"
+import { openAndKeep, test } from "../release-server.ts"
 
 // A small, cheap phone.
 test.use({
@@ -37,3 +39,64 @@ for (const { language, theme } of LOOKS) {
     })
   })
 }
+
+test.describe("on an iPhone", () => {
+  test.use({ userAgent: devices["iPhone 15"].userAgent })
+
+  for (const { language, theme } of LOOKS) {
+    test(`installing, updating and being offline are accessible: ${language}, ${theme}`, async ({
+      page,
+      server,
+    }) => {
+      await page.addInitScript((settings) => {
+        localStorage.setItem("payzo.preferences", settings)
+      }, JSON.stringify({ language, theme }))
+      const offer = page.locator("[data-slot=card]").getByRole("button")
+
+      await test.step("the offer to add the app, and its guide", async () => {
+        await openAndKeep(page, server.url)
+        await expect(offer).toHaveCount(2)
+        await expectFocusInSight(page)
+        await expectAccessible(page)
+        await expectFits(page)
+        await offer.last().tap()
+        await expect(page.getByRole("listitem")).toHaveCount(3)
+        await expectAccessible(page)
+        await expectFits(page)
+      })
+      await test.step("a new release", async () => {
+        const buttons = page.getByRole("status").getByRole("button")
+        await page.goto(`${server.url}/me`)
+        await page.getByRole("heading", { level: 1 }).waitFor()
+        server.release = "next"
+        const other = await page.context().newPage()
+        await other.goto(server.url) // brings the new release to the phone
+        await expect(buttons).toHaveCount(2)
+        await other.close()
+        await expectFocusInSight(page)
+        await expectAccessible(page)
+        await expectFits(page)
+      })
+      await test.step("no internet", async () => {
+        server.reachable = false
+        await page.goto(server.url)
+        await page.getByRole("alert").waitFor()
+        await expect(page.locator("[role=status]:not(:empty)")).toHaveCount(1)
+        await expectAccessible(page)
+        await expectFits(page)
+      })
+      await test.step("inside another app", async () => {
+        server.reachable = true
+        await page.addInitScript(() => {
+          Reflect.deleteProperty(Navigator.prototype, "serviceWorker")
+          localStorage.removeItem("payzo.install-offer")
+        })
+        await page.goto(server.url)
+        await offer.last().tap()
+        await page.getByRole("dialog").getByText("127.0.0.1").waitFor()
+        await expectAccessible(page)
+        await expectFits(page)
+      })
+    })
+  }
+})
