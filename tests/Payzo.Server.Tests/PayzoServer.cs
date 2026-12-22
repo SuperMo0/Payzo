@@ -213,8 +213,12 @@ public sealed class PayzoServer : IAsyncLifetime
     private static string In(string database, string connection) =>
         connection.Replace("Database=payzo;", $"Database={database};", StringComparison.Ordinal);
 
+    /// <summary>
+    /// With as few connections for each server as in compose.yaml. By itself one server takes up to 100, which is all that
+    /// PostgreSQL has, and then a test with many requests at once makes others fail.
+    /// </summary>
     private string Database(string user, string password, string name = "payzo") =>
-        $"Host={_postgres.Hostname};Port={_postgres.GetMappedPublicPort()};Database={name};Username={user};Password={password}";
+        $"Host={_postgres.Hostname};Port={_postgres.GetMappedPublicPort()};Database={name};Username={user};Password={password};Maximum Pool Size=10";
 
     /// <summary>The databases of the test bank, each as one of its two users.</summary>
     internal string BankDatabase(string user, string name) => Database(user, $"local-only-{user["test_bank_".Length..]}", name);
