@@ -5,7 +5,15 @@ import {
   expectFocusInSight,
   LOOKS,
 } from "../accessibility.ts"
-import { atTheBank, linkOnScreen, signUp, test } from "../customer.ts"
+import {
+  atTheBank,
+  goToBank,
+  linkOnScreen,
+  lockOnServer,
+  signUp,
+  tapPin,
+  test,
+} from "../customer.ts"
 import { compose } from "../stack.ts"
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 })
@@ -102,7 +110,7 @@ test("the bank's pages are on another site, and the way back works from there al
   baseURL,
 }) => {
   await page.goto("/link")
-  await page.getByRole("button", { name: "بنك الياسمين التجريبي" }).tap()
+  await goToBank(page)
   await page.waitForURL(atTheBank)
   expect(new URL(page.url()).hostname).not.toBe(new URL(baseURL!).hostname)
   const back = page.waitForRequest(
@@ -120,7 +128,7 @@ test("the bank's pages are on another site, and the way back works from there al
 
 test("whoever cancels at the bank reads what to do next", async ({ page }) => {
   await page.goto("/link")
-  await page.getByRole("button", { name: "بنك الغيمة التجريبي" }).tap()
+  await goToBank(page, "بنك الغيمة التجريبي")
   await page.getByRole("button", { name: "افتح حساباً تجريبياً" }).tap()
   await page.getByRole("button", { name: "إلغاء" }).tap()
 
@@ -128,7 +136,7 @@ test("whoever cancels at the bank reads what to do next", async ({ page }) => {
   await page.getByRole("link", { name: "اختر البنك" }).tap()
   await expect(page).toHaveURL("/link")
   // The way back in the browser doesn't lead to the message again.
-  await page.getByRole("button", { name: "بنك الغيمة التجريبي" }).tap()
+  await goToBank(page, "بنك الغيمة التجريبي")
   await page.waitForURL(atTheBank)
   await expect(
     page.getByRole("button", { name: /^المتابعة بحساب/ }),
@@ -139,18 +147,17 @@ test("somebody who comes back from the bank with the browser's button can choose
   page,
 }) => {
   await page.goto("/link")
-  const bank = page.getByRole("button", { name: "بنك الياسمين التجريبي" })
-  await bank.tap()
+  await goToBank(page)
   await page.waitForURL(atTheBank)
   await page.goBack()
   await expect(page.getByText("جارٍ فتح صفحة البنك…")).toBeHidden()
-  await bank.tap()
+  await goToBank(page)
   await page.waitForURL(atTheBank)
 })
 
 test("a second tap at the bank does nothing more", async ({ page }) => {
   await page.goto("/link")
-  await page.getByRole("button", { name: "بنك الياسمين التجريبي" }).dblclick()
+  await goToBank(page)
   await page
     .getByRole("button", { name: "افتح حساباً تجريبياً" })
     .dblclick({ delay: 5 })
@@ -158,7 +165,7 @@ test("a second tap at the bank does nothing more", async ({ page }) => {
   await expect(page.getByText("تم ربط حسابك.")).toBeVisible()
 
   await page.getByRole("link", { name: "اربط حساباً آخر" }).tap()
-  await page.getByRole("button", { name: "بنك الياسمين التجريبي" }).tap()
+  await goToBank(page)
   await page.waitForURL(atTheBank)
   await expect(
     page.getByRole("button", { name: /^المتابعة بحساب/ }),
@@ -184,7 +191,7 @@ test("a link that began in the app on the home screen can't end in the browser, 
   baseURL,
 }) => {
   await page.goto("/link")
-  await page.getByRole("button", { name: "بنك الياسمين التجريبي" }).tap()
+  await goToBank(page)
   await page.getByRole("button", { name: "افتح حساباً تجريبياً" }).tap()
   const back = page.waitForRequest(
     (request) =>
@@ -209,6 +216,35 @@ test("a link that began in the app on the home screen can't end in the browser, 
   await context.close()
 })
 
+for (const [who, clockGoesOn] of [
+  ["the app and the server", true],
+  ["only the server", false],
+] as const)
+  test(`somebody who needs long at the bank unlocks the app, and the link goes on: locked by ${who}`, async ({
+    page,
+  }) => {
+    if (clockGoesOn) await page.clock.install()
+    const number = await signUp(page)
+    await page.goto("/link")
+    await goToBank(page)
+    await page.getByRole("button", { name: "افتح حساباً تجريبياً" }).tap()
+    await page.getByRole("button", { name: "أوافق" }).waitFor()
+    lockOnServer(number)
+    if (clockGoesOn) await page.clock.fastForward("05:01")
+    await page.getByRole("button", { name: "أوافق" }).tap()
+
+    await expect(title(page)).toHaveText("اكتب رقمك السري لفتح بايزو")
+    await expect(page).toHaveURL("/bank-link/test-banks")
+    await expect(page.getByRole("navigation")).toBeHidden()
+    await tapPin(page, "135790")
+    await expect(page.getByRole("alert")).toBeVisible()
+    await tapPin(page)
+
+    await expect(page.getByText("تم ربط حسابك.")).toBeVisible()
+    await expect(page).toHaveURL("/")
+    await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1)
+  })
+
 test("when the answer can't reach Payzo, the person can try again", async ({
   page,
 }) => {
@@ -222,7 +258,7 @@ test("when the answer can't reach Payzo, the person can try again", async ({
     } else await route.continue()
   })
   await page.getByRole("link", { name: "اربط حسابي" }).tap()
-  await page.getByRole("button", { name: "بنك الياسمين التجريبي" }).tap()
+  await goToBank(page)
   await page.getByRole("button", { name: "افتح حساباً تجريبياً" }).tap()
   await page.getByRole("button", { name: "أوافق" }).tap()
 
@@ -245,8 +281,10 @@ test("when nobody knows how a link ended, and there is none, Home says so once",
     { times: 1 },
   )
   await page.goto(BACK)
+  const again = page.getByRole("button", { name: "حاول مرة أخرى" })
+  await again.waitFor() // so the first try has got its error
   await refuse(page, ANSWER, "link-over")
-  await page.getByRole("button", { name: "حاول مرة أخرى" }).tap()
+  await again.tap()
 
   await expect(page).toHaveURL("/")
   await expect(page.getByText(UNSURE)).toBeVisible()
@@ -263,7 +301,7 @@ test("somebody with all their test accounts at another bank reads it, and finds 
   for (let i = 0; i < 4; i++) await linkOnScreen(page)
 
   await page.goto("/link")
-  await page.getByRole("button", { name: "بنك الغيمة التجريبي" }).tap()
+  await goToBank(page, "بنك الغيمة التجريبي")
   await expect(page.getByText("كلها في بنوك أخرى")).toBeVisible()
   await expectAccessible(page)
   await page.getByRole("button", { name: "إلغاء" }).tap()
@@ -275,20 +313,20 @@ test("a bank that doesn't answer, or too many tries, is said beside the banks", 
   page,
 }) => {
   await page.goto("/link")
-  const bank = page.getByRole("button", { name: "بنك الياسمين التجريبي" })
   const problem = page.getByRole("alert")
   for (const [type, words] of [
     ["bank-silent", "البنك لا يجيب الآن."],
     ["too-many-links", "بدأت الربط مرات كثيرة."],
     ["link-refused", "لم يقبل البنك الطلب."],
+    ["approval-needed", "أكّد مرة أخرى أنك أنت."],
   ] as const) {
     await refuse(page, "**/api/v1/bank-links", type)
-    await bank.tap()
+    await goToBank(page)
     await expect(problem).toContainText(words)
     await page.unroute("**/api/v1/bank-links")
   }
   await page.route("**/api/v1/bank-links", (route) => route.abort())
-  await bank.tap()
+  await goToBank(page)
   await expect(problem).toContainText("تأكد من اتصالك بالإنترنت")
 })
 
@@ -315,6 +353,9 @@ for (const { language, theme } of LOOKS) {
     await page.goto("/link")
     await page.getByRole("main").getByRole("listitem").first().waitFor()
     await page.getByRole("main").getByRole("listitem").first().tap()
+    await page.getByRole("button", { name: "1", exact: true }).waitFor()
+    await check()
+    await tapPin(page)
     await page.waitForURL(atTheBank)
     await check()
     await page.getByRole("button").first().tap()
@@ -335,6 +376,8 @@ for (const { language, theme } of LOOKS) {
     await page.goto("/")
     await page.getByRole("link", { name: /^(اربط حسابي|Link my bank)$/ }).tap()
     await page.getByRole("main").getByRole("listitem").first().tap()
+    await tapPin(page)
+    await page.waitForURL(atTheBank)
     await page.getByRole("button").first().tap()
     await page.getByRole("button").first().tap()
     await page.getByRole("status").filter({ hasText: /./ }).waitFor()

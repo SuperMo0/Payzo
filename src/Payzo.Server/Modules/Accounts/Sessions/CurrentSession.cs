@@ -1,0 +1,22 @@
+namespace Payzo.Server.Modules.Accounts.Sessions;
+
+/// <summary>The phone this request came from, and whether it is locked. <see cref="SessionStore"/> finds out.</summary>
+internal sealed class CurrentSession
+{
+    private Session? _session;
+
+    /// <summary>Behind an endpoint for signed-in people there is always one.</summary>
+    public Guid Id => Known.Id;
+
+    public string KeyHash => Known.KeyHash;
+
+    /// <summary>Whether Face ID is turned on for this phone.</summary>
+    public bool HasPasskey => _session?.PasskeyId is not null;
+
+    /// <summary>Whether the person has to unlock first. Also true if nobody asked yet.</summary>
+    public bool IsLocked { get; private set; } = true;
+
+    private Session Known => _session ?? throw new InvalidOperationException("Nobody is signed in.");
+
+    public void Set(Session session, bool isLocked) => (_session, IsLocked) = (session, isLocked);
+}

@@ -6,17 +6,13 @@ import { useOffline } from "./connection"
 export function OfflineNotice() {
   const { t } = useTranslation()
   const offline = useOffline()
+  if (!offline) return null
   return (
-    // Always in the page, because screen readers only say what appears inside of it.
-    <div role="status">
-      {offline ? (
-        <div className="panel">
-          <div className="mx-auto flex max-w-md items-center gap-3 px-6 py-3 text-sm">
-            <WifiOff aria-hidden className="size-5 shrink-0" />
-            <p className="min-w-0 flex-1">{t("offline")}</p>
-          </div>
-        </div>
-      ) : null}
+    <div className="panel">
+      <div className="mx-auto flex max-w-md items-center gap-3 px-6 py-3 text-sm">
+        <WifiOff aria-hidden className="size-5 shrink-0" />
+        <p className="min-w-0 flex-1">{t("offline")}</p>
+      </div>
     </div>
   )
 }

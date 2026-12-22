@@ -21,8 +21,8 @@ internal sealed class LinkBelongsToThisPerson(IConnectionMultiplexer redis) : IO
     public const string NotTheirs = "not_theirs";
     public const string UsedBefore = "used_before";
 
-    /// <summary>How long a person has at the bank. Its own page may end earlier.</summary>
-    public static readonly TimeSpan LinkLasts = TimeSpan.FromMinutes(10);
+    /// <summary>How long a person has at the bank, and to unlock the app when they are back. The bank's page ends earlier.</summary>
+    public static readonly TimeSpan LinkLasts = TimeSpan.FromMinutes(12);
 
     public static OpenIddictClientHandlerDescriptor Descriptor { get; } =
         OpenIddictClientHandlerDescriptor.CreateBuilder<ProcessAuthenticationContext>()

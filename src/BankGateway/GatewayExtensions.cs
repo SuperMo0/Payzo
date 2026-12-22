@@ -95,11 +95,11 @@ public static class GatewayExtensions
                     .EnableSelfSignedTlsClientAuthentication()
                     .UseClientCertificateBoundAccessTokens()
                     // Here OpenIddict's own choices don't fit. FAPI 2.0 wants a code to end after a minute, and a pushed
-                    // request before ten. A new refresh token at every use could get lost on the way, and FAPI advises
+                    // request before ten. Nearly all of that is for the person, who may have to look for a password. A new refresh token at every use could get lost on the way, and FAPI advises
                     // against it. Whoever agreed shouldn't have to do it again every two weeks, and has to after a year,
                     // however often the link is used.
                     .SetAuthorizationCodeLifetime(TimeSpan.FromSeconds(60))
-                    .Configure(options => options.RequestTokenLifetime = TimeSpan.FromMinutes(5))
+                    .Configure(options => options.RequestTokenLifetime = TimeSpan.FromMinutes(9))
                     .DisableRollingRefreshTokens()
                     .DisableSlidingRefreshTokenExpiration()
                     .SetRefreshTokenLifetime(TimeSpan.FromDays(365))

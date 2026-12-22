@@ -10,7 +10,7 @@ using static OpenIddict.Abstractions.OpenIddictConstants;
 namespace BankGateway.Pages;
 
 /// <summary>
-/// For a person whose link can't go on here, for example because its five minutes are over. The gateway doesn't know any
+/// For a person whose link can't go on here, for example because its time is over. The gateway doesn't know any
 /// more where they came from, so it offers the way back to the app that the address names.
 /// </summary>
 [IgnoreAntiforgeryToken]

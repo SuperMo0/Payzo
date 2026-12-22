@@ -33,7 +33,7 @@ public sealed class PinTests(PayzoServer server)
         await _browser.ProveAsync(Browser.NewNumber());
 
         Assert.Equal("obvious-pin", (await _browser.SignUpAsync(pin)).Problem);
-        Assert.Equal(HttpStatusCode.NoContent, (await _browser.SignUpAsync("481516")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await _browser.SignUpAsync("481516")).Status);
     }
 
     [Theory]
@@ -271,7 +271,7 @@ public sealed class PinTests(PayzoServer server)
 
         Assert.Equal("too-many-pins", (await phone.SignUpAsync()).Problem);
         clock.Advance(TimeSpan.FromMinutes(1));
-        Assert.Equal(HttpStatusCode.NoContent, (await phone.SignUpAsync()).Status);
+        Assert.Equal(HttpStatusCode.OK, (await phone.SignUpAsync()).Status);
     }
 
     [Fact]

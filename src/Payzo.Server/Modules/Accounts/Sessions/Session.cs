@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Payzo.Server.Modules.Accounts.Customers;
+using Payzo.Server.Modules.Accounts.Passkeys;
+using Payzo.Server.Security;
 
 namespace Payzo.Server.Modules.Accounts.Sessions;
 
@@ -22,8 +24,20 @@ internal sealed class Session
 
     public required DateTimeOffset SignedInAt { get; init; }
 
-    /// <summary>Correct to the hour (<see cref="SessionStore"/>).</summary>
+    /// <summary>When the app last asked for something, correct to the hour (<see cref="SessionStore"/>).</summary>
     public required DateTimeOffset LastUsedAt { get; init; }
+
+    /// <summary>
+    /// When a person last did something in the app, encrypted for exactly this row and key. It decides whether the phone is
+    /// locked (<see cref="SessionLock"/>), and without it the phone is.
+    /// </summary>
+    public EncryptedText? ActiveAt { get; init; }
+
+    /// <summary>
+    /// The passkey that this phone uses, while Face ID is turned on for it. It only says what to offer there. Whether a
+    /// passkey is good, its own row decides.
+    /// </summary>
+    public Guid? PasskeyId { get; init; }
 
     internal sealed class Configuration : IEntityTypeConfiguration<Session>
     {
@@ -32,6 +46,8 @@ internal sealed class Session
             builder.Property(session => session.Id).ValueGeneratedNever();
             builder.HasIndex(session => session.KeyHash).IsUnique();
             builder.HasOne<Customer>().WithMany().HasForeignKey(session => session.CustomerId);
+            builder.Property(session => session.ActiveAt).HasConversion(EncryptedText.Column);
+            builder.HasOne<Passkey>().WithMany().HasForeignKey(session => session.PasskeyId).OnDelete(DeleteBehavior.SetNull);
         }
     }
 }

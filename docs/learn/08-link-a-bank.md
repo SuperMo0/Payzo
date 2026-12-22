@@ -4,7 +4,7 @@ Ticket [#32](https://github.com/SuperMo0/Payzo/issues/32).
 
 ## What it does
 
-On Home you tap **Link my bank** and choose a bank. The app takes you to that bank's own page. There you open a test account with one tap, read what Payzo will be able to do, and agree. Then you are back in Payzo, with the name that the bank knows you by and what is in your account.
+On Home you tap **Link my bank**, choose a bank and type your PIN. The app takes you to that bank's own page. There you open a test account with one tap, read what Payzo will be able to do, and agree. Then you are back in Payzo, with the name that the bank knows you by and what is in your account.
 
 The eye hides the balance from whoever sits next to you. The other test bank doesn't show balances at all, and the app says so. Without a bank you can look around, and Pay and Scan lead you to linking one.
 
@@ -31,6 +31,8 @@ The two banks are invented, and so are their customers and their money. Every sc
 **A coat check with four questions.** You come back from the bank with a code. Anybody could try to send you to that address with a code of their own, so that their bank account hangs on your name. So the server asks: Did this person start this? In this browser? Does the answer come from the bank they chose? And has nobody used it before? Only then does it swap the code for the key.
 
 **A key that fits only one hand.** What if somebody steals that key from our database? First, it is encrypted. Second, the bank gives something for it only to whoever shows Payzo's certificate, which never was in the database. That is **mutual TLS**: usually only the website shows a certificate to you, and here both sides do.
+
+**Whose bank account is it?** Picture a phone that lies open on a table. Somebody could link *their* bank account to *your* Payzo, and the next money for you would be theirs. So linking begins with your PIN or your face, although the bank asks who you are as well. And if you need so long at the bank that Payzo locks itself, it keeps the bank's answer until you have unlocked it.
 
 **Our cookie stays at home.** The cookie that says who you are never travels when another website sends you to us. That is good, but the bank *is* another website. So the bank doesn't send you to our server. It sends you to a page of the app, which is the same for everybody. That page takes the code out of the address and hands it to our server itself, and then the cookie goes along. In our test stack the bank has an address on another site too. With both on `localhost`, the test would have passed and the real thing would have failed.
 
@@ -65,6 +67,6 @@ The two banks are invented, and so are their customers and their money. Every sc
 - Look at the bank's side: `docker compose exec postgres psql -U postgres test_bank_core -c 'select * from core.links'`. Now look as the gateway, with `-U test_bank_gateway` and `core.accounts`. How many accounts does it see?
 - Change your number at the bank: `update core.people set phone_number = '+963955000000' where phone_number = '+963944123456'`, with your own number at the end. Then link again. What does Payzo say?
 - Start a link in one browser, copy the address of the bank's page into another one, and finish it there. What happens, and why is that good?
-- Tap **I agree** six minutes after the page opened.
+- Tap **I agree** ten minutes after the page opened.
 - Look at Payzo's public key: <http://localhost:8080/api/v1/bank-keys>. Why is it no problem that you can?
 - Stop the bank with `docker compose stop test-bank`, and open Home. Start it again, and tap **Try again**.

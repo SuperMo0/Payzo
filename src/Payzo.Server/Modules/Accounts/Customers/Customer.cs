@@ -62,7 +62,7 @@ internal sealed class Customer : IdentityUser<Guid>
             builder.Ignore(customer => customer.TwoFactorEnabled);
 
             // Identity writes the whole row whenever a PIN was wrong, and the server may change only these columns.
-            string[] changing = [nameof(AccessFailedCount), nameof(LockoutEnd), nameof(ConcurrencyStamp)];
+            string[] changing = [nameof(PasswordHash), nameof(SecurityStamp), nameof(AccessFailedCount), nameof(LockoutEnd), nameof(ConcurrencyStamp)];
             foreach (var property in builder.Metadata.GetProperties().Where(property => !property.IsKey() && !changing.Contains(property.Name)))
             {
                 property.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);

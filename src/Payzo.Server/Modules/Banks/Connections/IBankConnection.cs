@@ -1,3 +1,5 @@
+using Payzo.Server.Modules.Accounts.Contracts;
+
 namespace Payzo.Server.Modules.Banks.Connections;
 
 /// <summary>
@@ -42,9 +44,28 @@ internal interface IBankConnection
     Task GiveBackAsync(string access, CancellationToken cancellationToken);
 }
 
-/// <param name="PhoneNumber">The one that the customer has proven, such as +963944123456.</param>
-/// <param name="ReturnTo">The page of the app to which the bank sends the person back.</param>
-internal sealed record LinkStart(Guid CustomerId, Bank Bank, string PhoneNumber, Uri ReturnTo);
+/// <summary>
+/// Who wants to link what. It takes the person's approval, so no connection can begin a link without one. When they come
+/// back, only a link that began here goes on.
+/// </summary>
+internal sealed class LinkStart
+{
+    public LinkStart(Approval approval, Guid customerId, Bank bank, string phoneNumber, Uri returnTo)
+    {
+        approval.MustBeFor(ApprovalSubject.LinkAccount);
+        (CustomerId, Bank, PhoneNumber, ReturnTo) = (customerId, bank, phoneNumber, returnTo);
+    }
+
+    public Guid CustomerId { get; }
+
+    public Bank Bank { get; }
+
+    /// <summary>The one that the customer has proven, such as +963944123456.</summary>
+    public string PhoneNumber { get; }
+
+    /// <summary>The page of the app to which the bank sends the person back.</summary>
+    public Uri ReturnTo { get; }
+}
 
 /// <summary>What the bank put into the address with which the person came back.</summary>
 /// <param name="ReturnedTo">That address, without the rest.</param>

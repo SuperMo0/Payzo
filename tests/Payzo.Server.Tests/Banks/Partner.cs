@@ -57,7 +57,7 @@ internal static class Partner
         using var pushed = await PushAsync(client, changed);
         Assert.Equal(HttpStatusCode.Created, pushed.StatusCode);
         var body = await pushed.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
-        Assert.InRange(body.GetProperty("expires_in").GetInt32(), 1, 300);
+        Assert.InRange(body.GetProperty("expires_in").GetInt32(), 1, 599); // FAPI wants less than ten minutes
         var address = QueryHelpers.AddQueryString($"{bank.Address}authorize", new Dictionary<string, string?>
         {
             ["client_id"] = "payzo",

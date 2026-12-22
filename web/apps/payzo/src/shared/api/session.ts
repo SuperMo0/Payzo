@@ -1,3 +1,5 @@
+import * as z from "zod/mini"
+import { create } from "zustand"
 import { isInstalled } from "@/shared/installed"
 import { useMoney } from "@/shared/money"
 import { SessionResponse } from "./generated/model"
@@ -5,23 +7,41 @@ import { queryClient } from "./query-client"
 import { send, ServerError } from "./send"
 
 /*
- * Who is signed in on this phone. The session is a cookie that no script can read, this one neither,
- * so only the server knows. docs/adr/0003-signing-in.md has the reasons.
+ * Who is signed in on this phone, and whether the app is locked. The session is a cookie that no script
+ * can read, this one neither, so only the server knows. docs/adr/0003-signing-in.md has the reasons.
  *
- * A phone where somebody has signed in remembers that much, and opens the app's screens at once: also
- * without a connection, and before the server has said a word. Nothing about the person can show by
- * mistake, because it all comes from the server, which looks at the cookie every time.
+ * A phone where somebody has signed in remembers that much, when they last used the app, and whether
+ * Face ID is turned on. So it opens the app's screens at once, or its lock screen, also without a
+ * connection, and before the server has said a word. Nothing about the person can show by mistake,
+ * because it all comes from the server, which looks at the cookie every time.
  */
 
 const SESSION = "/api/v1/session"
 const NAME = "payzo.signed-in-here"
 
-/** Whether somebody is signed in here, as far as the phone knows, and not who. */
+/**
+ * The server locks a phone after the same time (`SessionLock.cs`), and its answer counts. This one only
+ * takes what is on the screen away, as nobody else could.
+ */
+export const LOCK_AFTER_MS = 5 * 60_000
+
+/** What the phone knows about somebody who is signed in here, and never who they are. */
+const Here = z.object({ usedAt: z.number(), hasPasskey: z.boolean() })
+type Here = z.infer<typeof Here>
+
 const wasHere = {
-  isKnown: () => storage()?.getItem(NAME) != null,
-  remember: () => {
+  read: (): Here | undefined => {
+    const stored = storage()?.getItem(NAME)
+    if (stored == null) return undefined
     try {
-      storage()?.setItem(NAME, "yes")
+      return Here.parse(JSON.parse(stored))
+    } catch {
+      return { usedAt: 0, hasPasskey: false } // from an older version, or changed by somebody
+    }
+  },
+  write: (here: Here) => {
+    try {
+      storage()?.setItem(NAME, JSON.stringify(here))
     } catch {
       // The phone is full. Then the app asks the server first, every time it opens.
     }
@@ -38,15 +58,32 @@ function storage() {
   }
 }
 
+/** Also true for a time that is still to come, because then somebody has changed the phone's clock. */
+const isLongAgo = (time: number) => Math.abs(Date.now() - time) >= LOCK_AFTER_MS
+
 /** "ended" means that somebody was signed in here, until the server signed this phone out. */
 type Who = "customer" | "nobody" | "ended"
 
+const atStart = wasHere.read()
 /** `undefined` until somebody has to ask the server. */
-let who: Who | undefined = wasHere.isKnown() ? "customer" : undefined
+let who: Who | undefined = atStart && "customer"
+/** When somebody last used the app in this tab. The other tabs write theirs on the phone. */
+let usedAt = atStart?.usedAt ?? 0
 let asking: Promise<Who> | undefined
 let onChange = () => {}
 
-/** Tells the app's other tabs that somebody signed in or out, because they share one cookie. */
+type Lock = {
+  /** The lock screen takes the place of every screen for customers. */
+  locked: boolean
+  /** Whether Face ID or a fingerprint is turned on for this phone. */
+  hasPasskey: boolean
+}
+export const useLock = create<Lock>()(() => ({
+  locked: atStart !== undefined && isLongAgo(atStart.usedAt),
+  hasPasskey: atStart?.hasPasskey ?? false,
+}))
+
+/** Tells the app's other tabs that somebody signed in or out or unlocked, because they share one cookie. */
 const otherTabs = new BroadcastChannel("payzo.session")
 otherTabs.onmessage = () => {
   who = undefined
@@ -93,7 +130,8 @@ export async function checkSession() {
 /** Somebody has just signed in on this phone. */
 export function startSession() {
   who = "customer"
-  wasHere.remember()
+  noteUse()
+  setLock({ locked: false, hasPasskey: false })
   otherTabs.postMessage("changed")
 }
 
@@ -122,20 +160,65 @@ export function forgetSession() {
   who = undefined
 }
 
+/** Whether somebody is signed in here, as far as the phone knows. */
+export const isSignedInHere = () => who === "customer"
+
+/** Somebody used the app at this time, and the server knows it. */
+export function noteUse(time = Date.now()) {
+  usedAt = time
+  const { hasPasskey } = useLock.getState()
+  wasHere.write({ usedAt, hasPasskey })
+}
+
+/** How long the app stays open if nobody uses it any more, in any of its tabs. */
+export function timeUntilLock() {
+  const last = Math.max(usedAt, wasHere.read()?.usedAt ?? 0)
+  return isLongAgo(last) ? 0 : last + LOCK_AFTER_MS - Date.now()
+}
+
+/** Puts the lock screen up, and forgets everything that the server said about the person. */
+export function lock() {
+  if (useLock.getState().locked) return
+  useLock.setState({ locked: true })
+  queryClient.clear()
+}
+
+/** The server has let the person back in. */
+export function unlocked() {
+  noteUse()
+  setLock({ locked: false })
+  onChange()
+  otherTabs.postMessage("changed")
+}
+
+/** Face ID was turned on or off for this phone. */
+export function setHasPasskey(hasPasskey: boolean) {
+  setLock({ hasPasskey })
+  otherTabs.postMessage("changed")
+}
+
+function setLock(change: Partial<Lock>) {
+  useLock.setState(change)
+  wasHere.write({ usedAt, hasPasskey: useLock.getState().hasPasskey })
+}
+
 async function ask(): Promise<Who> {
-  const signedInBefore = wasHere.isKnown()
+  const signedInBefore = wasHere.read() !== undefined
   // On an iPhone or a Mac, an app on the home screen or in the Dock starts with a copy of Safari's
   // cookies, and with nothing else that Safari keeps. The app leaves that session to Safari: people
   // sign in there once, and can sign out of one without the other.
   if (isInstalled() && !signedInBefore) return "nobody"
-  const { isSignedIn, isTestMoney } = await send<SessionResponse>(SESSION, {
-    schema: SessionResponse,
-  })
+  const { isSignedIn, isLocked, hasPasskey, isTestMoney } =
+    await send<SessionResponse>(SESSION, { schema: SessionResponse })
   useMoney.setState({ isTest: isTestMoney })
-  if (isSignedIn) {
-    wasHere.remember()
-    return "customer"
+  if (!isSignedIn) {
+    wasHere.forget()
+    return signedInBefore ? "ended" : "nobody"
   }
-  wasHere.forget()
-  return signedInBefore ? "ended" : "nobody"
+  who ??= "customer" // before the clock of the lock starts, which looks at it
+  if (isLocked) lock()
+  // The app starts here, or another tab has unlocked it.
+  else if (timeUntilLock() === 0) noteUse()
+  setLock({ locked: isLocked, hasPasskey })
+  return "customer"
 }

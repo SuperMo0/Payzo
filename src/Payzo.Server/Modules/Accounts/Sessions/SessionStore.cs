@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
+using Payzo.Server.Modules.Accounts.Passkeys;
 using Payzo.Server.Modules.Accounts.SignIn;
 
 namespace Payzo.Server.Modules.Accounts.Sessions;
@@ -21,7 +22,8 @@ namespace Payzo.Server.Modules.Accounts.Sessions;
 /// request, so signing out counts at once on every copy of the server. docs/adr/0003-signing-in.md has the reasons.
 /// </summary>
 internal sealed class SessionStore(
-    IOptions<SessionLifetimes> lifetimes, IDataProtectionProvider encryption, SignInLog log, TimeProvider time) : ITicketStore
+    IOptions<SessionLifetimes> lifetimes, IDataProtectionProvider encryption, SessionLock sessionLock, SignInLog log, TimeProvider time)
+    : ITicketStore
 {
     /// <summary>
     /// Holds the hash of one key until the end of the transaction. The database then also shows the session with
@@ -55,18 +57,21 @@ internal sealed class SessionStore(
         await database.Sessions
             .Where(old => old.LastUsedAt <= unused || old.SignedInAt <= longest)
             .ExecuteDeleteAsync(cancellationToken);
+        await database.DeleteUnusedPasskeysAsync(cancellationToken);
         await database.Database.ExecuteSqlAsync(
             $"""
-            insert into accounts.sessions (id, key_hash, ticket, customer_id, signed_in_at, last_used_at)
-            values ({id}, {hash}, {Encryption(id, hash).Protect(ticket)}, {customerId}, {now}, {now})
-            on conflict (id) do update set key_hash = excluded.key_hash, ticket = excluded.ticket
+            insert into accounts.sessions (id, key_hash, ticket, customer_id, signed_in_at, last_used_at, active_at)
+            values ({id}, {hash}, {Encryption(id, hash).Protect(ticket)}, {customerId}, {now}, {now}, {sessionLock.Now(id, hash).Value})
+            on conflict (id) do update set key_hash = excluded.key_hash, ticket = excluded.ticket, active_at = excluded.active_at
             """,
             cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return key;
     }
 
-    /// <summary>Finds out whose key this is. From here on, the request is for that customer.</summary>
+    /// <summary>
+    /// Finds out whose key this is, and whether that phone is locked. From here on, the request is for that customer.
+    /// </summary>
     public async Task<AuthenticationTicket?> RetrieveAsync(string key, HttpContext httpContext, CancellationToken cancellationToken)
     {
         // An endpoint that is open to everybody doesn't ask who it is, unless it says so. So signing in never takes over
@@ -109,6 +114,7 @@ internal sealed class SessionStore(
         }
 
         httpContext.RequestServices.GetRequiredService<CurrentCustomer>().Set(session.CustomerId);
+        httpContext.RequestServices.GetRequiredService<CurrentSession>().Set(session, sessionLock.IsLocked(session));
         if (lastUsed <= now - NoteUseEvery)
         {
             NoteUse(ticket, now);
@@ -123,13 +129,14 @@ internal sealed class SessionStore(
         return ticket;
     }
 
-    /// <summary>Signs this phone out.</summary>
+    /// <summary>Signs this phone out, and forgets its Face ID.</summary>
     public async Task RemoveAsync(string key, HttpContext httpContext, CancellationToken cancellationToken)
     {
         var database = httpContext.RequestServices.GetRequiredService<AccountsDbContext>();
         var hash = HashOf(key);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await database.Sessions.Where(session => session.KeyHash == hash).ExecuteDeleteAsync(cancellationToken);
+        await database.DeleteUnusedPasskeysAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 

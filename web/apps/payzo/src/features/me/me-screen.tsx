@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 import { Screen } from "@/shared/screen"
 import { LanguageChoice } from "./language-choice"
 import { MyPhone } from "./my-phone"
+import { Security } from "./security"
 import { SignOut } from "./sign-out"
 
 /** `children` are what other features add, below the choices. */
@@ -16,6 +17,7 @@ export function MeScreen({ children }: { children?: ReactNode }) {
     <Screen title={t("tabs.me")}>
       <div className="mt-6 flex flex-col gap-8">
         <MyPhone />
+        <Security />
         <LanguageChoice />
         <div>
           <Choice

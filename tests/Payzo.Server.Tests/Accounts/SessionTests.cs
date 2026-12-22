@@ -4,7 +4,10 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Payzo.Server.Tests.Accounts;
 
-/// <summary>Staying signed in, signing out, and what a copied cookie is worth afterwards.</summary>
+/// <summary>
+/// Staying signed in, signing out, and what a copied cookie is worth afterwards. Whether the app is locked is another
+/// question: see <see cref="LockTests"/>.
+/// </summary>
 public sealed class SessionTests(PayzoServer server) : IAsyncLifetime
 {
     private readonly DateTimeOffset _start = DateTimeOffset.UtcNow;
@@ -44,13 +47,13 @@ public sealed class SessionTests(PayzoServer server) : IAsyncLifetime
     {
         var copied = _phone.Copy();
         var copiedElsewhere = _phone.Copy(server.Http);
-        Assert.True(await CanUseAsync(copiedElsewhere));
+        Assert.True(await IsSignedInAsync(copiedElsewhere));
 
         Assert.Equal(HttpStatusCode.NoContent, (await _phone.SignOutAsync()).Status);
 
         Assert.False(_phone.Cookies.ContainsKey(Browser.SessionCookie));
-        Assert.False(await CanUseAsync(copied));
-        Assert.False(await CanUseAsync(copiedElsewhere));
+        Assert.False(await IsSignedInAsync(copied));
+        Assert.False(await IsSignedInAsync(copiedElsewhere));
     }
 
     /// <summary>The app asks this whenever it opens, so having no session is a normal answer and not an error.</summary>
@@ -65,13 +68,6 @@ public sealed class SessionTests(PayzoServer server) : IAsyncLifetime
 
         Assert.False(await IsSignedInAsync(_phone));
         Assert.False(await IsSignedInAsync(copied));
-
-        static async Task<bool> IsSignedInAsync(Browser phone)
-        {
-            var answer = await phone.GetAsync("/session");
-            Assert.Equal(HttpStatusCode.OK, answer.Status);
-            return answer.Body.GetProperty("isSignedIn").GetBoolean();
-        }
     }
 
     [Fact]
@@ -83,8 +79,8 @@ public sealed class SessionTests(PayzoServer server) : IAsyncLifetime
 
         await other.SignOutAsync();
 
-        Assert.False(await CanUseAsync(other));
-        Assert.True(await CanUseAsync(_phone));
+        Assert.False(await IsSignedInAsync(other));
+        Assert.True(await IsSignedInAsync(_phone));
     }
 
     /// <summary>
@@ -101,8 +97,8 @@ public sealed class SessionTests(PayzoServer server) : IAsyncLifetime
 
         await installed.SignOutAsync();
 
-        Assert.False(await CanUseAsync(installed));
-        Assert.True(await CanUseAsync(_phone));
+        Assert.False(await IsSignedInAsync(installed));
+        Assert.True(await IsSignedInAsync(_phone));
     }
 
     [Fact]
@@ -115,8 +111,8 @@ public sealed class SessionTests(PayzoServer server) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.NoContent, (await again.SignInAsync()).Status);
 
-        Assert.True(await CanUseAsync(again));
-        Assert.False(await CanUseAsync(phone));
+        Assert.True(await IsSignedInAsync(again));
+        Assert.False(await IsSignedInAsync(phone));
     }
 
     [Fact]
@@ -125,11 +121,11 @@ public sealed class SessionTests(PayzoServer server) : IAsyncLifetime
         for (var month = 0; month < 2; month++)
         {
             _clock.Advance(TimeSpan.FromDays(30) - TimeSpan.FromSeconds(1));
-            Assert.True(await CanUseAsync(_phone));
+            Assert.True(await IsSignedInAsync(_phone));
         }
 
         _clock.Advance(TimeSpan.FromDays(30));
-        Assert.False(await CanUseAsync(_phone));
+        Assert.False(await IsSignedInAsync(_phone));
     }
 
     /// <summary>Each use would be a lot to write down, so a use within an hour of the last one doesn't count.</summary>
@@ -137,14 +133,14 @@ public sealed class SessionTests(PayzoServer server) : IAsyncLifetime
     public async Task Days_without_use_are_counted_from_the_last_use_give_or_take_an_hour()
     {
         _clock.Advance(TimeSpan.FromHours(1));
-        await CanUseAsync(_phone);
+        await IsSignedInAsync(_phone);
         _clock.Advance(TimeSpan.FromMinutes(59));
-        await CanUseAsync(_phone);
+        await IsSignedInAsync(_phone);
 
         _clock.Advance(TimeSpan.FromDays(30) - TimeSpan.FromMinutes(60));
-        Assert.True(await CanUseAsync(_phone));
+        Assert.True(await IsSignedInAsync(_phone));
         _clock.Advance(TimeSpan.FromDays(30));
-        Assert.False(await CanUseAsync(_phone));
+        Assert.False(await IsSignedInAsync(_phone));
     }
 
     [Fact]
@@ -153,11 +149,11 @@ public sealed class SessionTests(PayzoServer server) : IAsyncLifetime
         for (var day = 1; day < 90; day++)
         {
             _clock.Advance(TimeSpan.FromDays(1));
-            Assert.True(await CanUseAsync(_phone));
+            Assert.True(await IsSignedInAsync(_phone));
         }
 
         _clock.Advance(TimeSpan.FromDays(1));
-        Assert.False(await CanUseAsync(_phone));
+        Assert.False(await IsSignedInAsync(_phone));
     }
 
     [Fact]
@@ -170,11 +166,11 @@ public sealed class SessionTests(PayzoServer server) : IAsyncLifetime
         await busyPhone.SignUpWithNewNumberAsync();
 
         _clock.Advance(TimeSpan.FromDays(1));
-        Assert.True(await CanUseAsync(busyPhone));
+        Assert.True(await IsSignedInAsync(busyPhone));
         _clock.Advance(TimeSpan.FromDays(1));
-        Assert.Equal((false, true), (await CanUseAsync(phone), await CanUseAsync(busyPhone)));
+        Assert.Equal((false, true), (await IsSignedInAsync(phone), await IsSignedInAsync(busyPhone)));
         _clock.Advance(TimeSpan.FromDays(1));
-        Assert.False(await CanUseAsync(busyPhone));
+        Assert.False(await IsSignedInAsync(busyPhone));
     }
 
     [Theory]
@@ -215,7 +211,7 @@ public sealed class SessionTests(PayzoServer server) : IAsyncLifetime
         var attacker = new Browser(_copy.Http);
         var mine = await server.IdOfAsync(await attacker.SignUpWithNewNumberAsync());
         var theirs = await server.IdOfAsync(_number);
-        Assert.True(await CanUseAsync(attacker));
+        Assert.True(await IsSignedInAsync(attacker));
 
         var myKeyHash = await server.AskAsync($"select key_hash from accounts.sessions where customer_id = '{mine}'");
         await server.AskAsync(change
@@ -224,7 +220,7 @@ public sealed class SessionTests(PayzoServer server) : IAsyncLifetime
             .Replace("{myKeyHash}", myKeyHash, StringComparison.Ordinal));
 
         Assert.Equal("1", await server.AskAsync($"select count(*) from accounts.sessions where key_hash = '{myKeyHash}'"));
-        Assert.False(await CanUseAsync(attacker));
+        Assert.False(await IsSignedInAsync(attacker));
     }
 
     [Fact]
@@ -239,8 +235,23 @@ public sealed class SessionTests(PayzoServer server) : IAsyncLifetime
             where customer_id = '{id}' returning customer_id
             """));
 
-        Assert.False(await CanUseAsync(_phone));
+        Assert.False(await IsSignedInAsync(_phone));
     }
 
-    private static async Task<bool> CanUseAsync(Browser phone) => (await phone.GetAsync("/me")).Status == HttpStatusCode.OK;
+    /// <summary>
+    /// Asks for something that needs the session. A locked phone gets nothing about the person, but isn't signed out.
+    /// </summary>
+    private static async Task<bool> IsSignedInAsync(Browser phone)
+    {
+        var me = await phone.GetAsync("/me");
+        var isSignedIn = me.Status == HttpStatusCode.OK || me.Problem == "locked";
+        if (!isSignedIn)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, me.Status);
+        }
+
+        var session = await phone.GetAsync("/session");
+        Assert.Equal((HttpStatusCode.OK, isSignedIn), (session.Status, session.Body.GetProperty("isSignedIn").GetBoolean()));
+        return isSignedIn;
+    }
 }

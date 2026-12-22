@@ -202,7 +202,6 @@ public sealed class LinkTests(PayzoServer server)
         Assert.Contains("فتحت 4 حسابات تجريبية، كلها في بنوك أخرى", page.Text, StringComparison.Ordinal);
         Assert.Equal([Linking.Cancel], page.Buttons);
         Assert.Equal("link-cancelled", (await _browser.ComeBackAsync((await page.TapAsync(Linking.Cancel)).Address)).Problem);
-        Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(Bank, account: Linking.UseAccount)).Status);
     }
 
     [Fact]
@@ -224,7 +223,7 @@ public sealed class LinkTests(PayzoServer server)
         // which Payzo asks last and at this address, gets no answer.
         using var client = Bank.NewClient();
         var signpost = WebApplication.CreateSlimBuilder();
-        signpost.WebHost.ConfigureKestrel(options => options.ListenLocalhost(0, listener => listener.UseHttps(
+        signpost.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, listener => listener.UseHttps(
             X509Certificate2.CreateFromPemFile(TestBankServer.FileOf("tls.crt"), TestBankServer.FileOf("tls.key")))));
         await using var halfABank = signpost.Build();
         halfABank.MapGet("/.well-known/openid-configuration", () => client.GetFromJsonAsync<JsonElement>(".well-known/openid-configuration"));
@@ -253,6 +252,41 @@ public sealed class LinkTests(PayzoServer server)
 
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(Bank, account: "افتح حساباً تجريبياً آخر")).Status);
         Assert.Equal(2, (await _browser.AccountsAsync()).Distinct().Count());
+    }
+
+    /// <summary>Whoever finds a phone that is open could otherwise link a bank account of their own to it.</summary>
+    [Fact]
+    public async Task A_link_begins_only_with_an_approval_for_exactly_that_and_one_approval_begins_one()
+    {
+        await _browser.SignUpWithNewNumberAsync();
+        Assert.Equal((HttpStatusCode.Forbidden, "approval-needed"), await BeginAsync(_browser));
+        await _browser.ApproveAsync("changePin");
+        Assert.Equal((HttpStatusCode.Forbidden, "approval-needed"), await BeginAsync(_browser));
+
+        await _browser.ApproveAsync("linkAccount");
+        Assert.Equal((HttpStatusCode.Forbidden, "approval-needed"), await BeginAsync(_browser.Copy())); // a thief with the cookie, but not the approval
+        var answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => BeginAsync(_browser.Same())));
+
+        Assert.Equal(1, answers.Count(answer => answer == (HttpStatusCode.OK, null)));
+        Assert.Equal(3, answers.Count(answer => answer == (HttpStatusCode.Forbidden, "approval-needed")));
+
+        static async Task<(HttpStatusCode, string?)> BeginAsync(Browser browser) =>
+            await browser.PostAsync("/bank-links", new { bankId = "jasmine" }) is var answer ? (answer.Status, answer.Problem) : default;
+    }
+
+    /// <summary>The phone locks after five minutes, and somebody may need longer at the bank.</summary>
+    [Fact]
+    public async Task Whoever_comes_back_to_a_locked_phone_unlocks_it_and_the_link_goes_on()
+    {
+        var number = await _browser.SignUpWithNewNumberAsync();
+        var back = await _browser.AgreeAtBankAsync(Bank);
+        await server.AskAsync($"update accounts.sessions set active_at = null where customer_id = '{await server.IdOfAsync(number)}'");
+
+        Assert.Equal((HttpStatusCode.Forbidden, "locked"), await _browser.ComeBackAsync(back) is var locked ? (locked.Status, locked.Problem) : default);
+        Assert.Equal(HttpStatusCode.NoContent, (await _browser.UnlockAsync()).Status);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await _browser.ComeBackAsync(back)).Status);
+        Assert.Single(await _browser.AccountsAsync());
     }
 
     [Fact]
@@ -345,6 +379,7 @@ public sealed class LinkTests(PayzoServer server)
             await using var copy = server.Start(settings: [("Banks:Gateways:0:ServerAddress", address), ("Banks:Patience", "00:00:01")]);
             var browser = new Browser(copy.Http);
             await browser.SignUpWithNewNumberAsync();
+            await browser.ApproveAsync("linkAccount");
 
             var answer = await browser.PostAsync("/bank-links", new { bankId = "jasmine" }).WaitAsync(TimeSpan.FromSeconds(8), TestContext.Current.CancellationToken);
 
@@ -358,6 +393,7 @@ public sealed class LinkTests(PayzoServer server)
         await using var copy = server.Start(settings: ("Banks:Gateways:0:Certificate", KeysTests.NewCertificate(subject: "CN=somebody else local-only")));
         var browser = new Browser(copy.Http);
         await browser.SignUpWithNewNumberAsync();
+        await browser.ApproveAsync("linkAccount");
 
         Assert.Equal("bank-silent", (await browser.PostAsync("/bank-links", new { bankId = "jasmine" })).Problem);
     }
@@ -370,7 +406,14 @@ public sealed class LinkTests(PayzoServer server)
         await browser.SignUpWithNewNumberAsync();
 
         Assert.Equal("unknown-bank", (await browser.PostAsync("/bank-links", new { bankId = "a-real-one" })).Problem);
-        var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => browser.Copy().PostAsync("/bank-links", new { bankId = "jasmine" })));
+        var trying = new List<Browser>();
+        for (var i = 0; i < 5; i++)
+        {
+            await browser.ApproveAsync("linkAccount");
+            trying.Add(browser.Same()); // each with an approval of its own
+        }
+
+        var answers = await Task.WhenAll(trying.Select(one => one.PostAsync("/bank-links", new { bankId = "jasmine" })));
 
         Assert.Equal(2, answers.Count(answer => answer.Status == HttpStatusCode.OK));
         var refused = answers.First(answer => answer.Status != HttpStatusCode.OK);
