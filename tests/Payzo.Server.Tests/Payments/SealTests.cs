@@ -1,6 +1,7 @@
 using System.Net;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
+using Npgsql;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Payments;
 using Payzo.Server.Tests.Accounts;
@@ -52,25 +53,48 @@ public sealed class SealTests(PayzoServer server)
         Assert.Equal(25_000_000, await server.MoneyAsync(thief));
     }
 
-    /// <summary>A whole row, made from a real one: everything in it was sealed once, only not as this payment.</summary>
+    /// <summary>
+    /// Whoever owns the tables does it properly: a payment made from a real one, with its step, its entry in the ledger and its
+    /// record in the audit log. Everything in it was sealed once, only not as this payment.
+    /// </summary>
     [Fact]
-    public async Task A_payment_that_somebody_planted_is_not_sent()
+    public async Task A_payment_that_somebody_planted_with_everything_that_belongs_to_it_is_not_sent()
     {
         await using var stage = Stage.Build(server);
         var (payer, thief) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
         var real = await payer.PayAsync(thief, 50_000);
         Assert.Equal("completed", await stage.TurnAsync(real));
         var intent = await payer.IntentAsync(thief, 50_000);
-        var planted = Guid.CreateVersion7();
+        var (planted, entry) = (Guid.CreateVersion7(), Guid.CreateVersion7());
 
-        await stage.AskAsync(
-            $"""
-            create temporary table copy as select * from payments.payments where id = '{real}';
-            update copy set id = '{planted}', intent_id = '{intent}', uetr = gen_random_uuid(), state = 'sending', sent_at = null, heard_at = null, left_at = null, next_at = approved_at;
-            insert into payments.payments select * from copy
-            """);
+        await using (var connection = new NpgsqlConnection(server.ConnectionOfOwner(PayzoServer.Quiet)))
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            // The policies hold for the owner too, until the owner switches that off.
+            await using var plant = new NpgsqlCommand(
+                $"""
+                begin;
+                alter table payments.payments no force row level security;
+                alter table payments.steps no force row level security;
+                create temporary table copy on commit drop as select * from payments.payments where id = '{real}';
+                update copy set id = '{planted}', intent_id = '{intent}', uetr = gen_random_uuid(), state = 'sending', sent_at = null, heard_at = null, left_at = null, next_at = approved_at;
+                insert into payments.payments select * from copy;
+                insert into payments.steps (id, payment_id, customer_id, state, at) select gen_random_uuid(), id, customer_id, 'sending', approved_at from copy;
+                insert into ledger.entries (id, payment_id, step, amount, line_count, at) select '{entry}', id, 'sending', amount, 2, approved_at from copy;
+                insert into ledger.lines values ('{entry}', 1, 'bank/jasmine/pending', -50000, 'SYP'), ('{entry}', 2, 'bank/jasmine/pending', 50000, 'SYP');
+                insert into admin.audit_records (id, at, who, what, payment_id, details) select gen_random_uuid(), at, who, what, '{planted}', details from admin.audit_records where payment_id = '{real}' and what = 'payment-approved';
+                alter table payments.payments force row level security;
+                alter table payments.steps force row level security;
+                commit
+                """, connection);
+            await plant.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
 
+        Assert.Equal(["sending: bank/jasmine/pending -50000, bank/jasmine/pending +50000"], await stage.LedgerAsync(planted)); // it is all there
+        var orders = stage.Messenger.AllOrders.Length;
         Assert.Equal("sending", await stage.TurnAsync(planted));
+
+        Assert.Equal(orders, stage.Messenger.AllOrders.Length);
         Assert.Equal("BadSeal", await stage.ReportsAsync(planted));
         Assert.Equal(24_950_000, await server.MoneyAsync(payer)); // only the real one
     }

@@ -56,9 +56,9 @@ public sealed class PaymentLogTests(PayzoServer server)
         await using var copy = server.StartCarrying(database);
         using var measured = new Measured(copy.Services);
         Assert.NotNull(copy.Http);
-        while (!measured.Look().Any(one => one.Name == "payzo.payments.unfinished"))
+        for (var i = 0; i < 200 && !measured.Look().Any(one => one.Name == "payzo.payments.unfinished"); i++)
         {
-            await Task.Delay(50, TestContext.Current.CancellationToken);
+            await Task.Delay(50, TestContext.Current.CancellationToken); // it looks when it starts
         }
 
         var seen = measured.Look();
