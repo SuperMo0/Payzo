@@ -34,6 +34,13 @@ updates:
         update-types: [minor, patch]
       app-packages-major:
         update-types: [major]
+    ignore:
+      # Follows the Node version we run, which is changed by hand (see docker below).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # typescript-eslint doesn't support TypeScript 7 yet. Remove this when it does.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directories: [/src/Payzo.Server, /web]
@@ -47,6 +54,11 @@ updates:
     groups:
       images-we-build-on:
         patterns: ["*"]
+    ignore:
+      # Every second Node version is supported for only a few months, and Dependabot can't tell which. So we
+      # move to the next long-lived one by hand, here and in the workflows together.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker-compose
     directory: /
