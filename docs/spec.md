@@ -265,7 +265,7 @@ Only the owner can refund. Cashiers can take payments and see the shop's payment
 
 ## Brand and design
 
-**A new identity is being designed.** It will replace the logo, colours and typefaces. Until it is merged, today's look stays: a warm orange on white or near-black, Readex Pro for headings and IBM Plex Sans Arabic for text. The exact values are in `web/packages/ui/src/tokens.css`, and the rules for building screens under "Look" in `docs/agents/engineering.md`.
+**A new identity is being designed.** It will replace the logo, colours and typefaces. Until it is merged, today's look stays: a warm orange on white or near-black, Readex Pro for headings and buttons, and IBM Plex Sans Arabic for text. The exact values are in `web/packages/ui/src/tokens.css`, and the rules for building screens under "Look" in `docs/agents/engineering.md`.
 
 What stays, whatever the identity:
 

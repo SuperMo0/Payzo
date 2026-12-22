@@ -28,9 +28,7 @@ export function Field({
 }: FieldProps) {
   return (
     <FieldPrimitive.Root invalid={!!error} className="flex flex-col gap-1">
-      <FieldPrimitive.Label className="text-sm font-semibold">
-        {label}
-      </FieldPrimitive.Label>
+      <FieldPrimitive.Label className="text-sm">{label}</FieldPrimitive.Label>
       <FieldPrimitive.Control
         dir={leftToRight ? "ltr" : undefined}
         // Only the form's schema says what is wrong. With `required` itself, Base UI would judge too, and

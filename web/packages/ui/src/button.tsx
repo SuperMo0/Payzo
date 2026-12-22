@@ -23,7 +23,7 @@ export const buttonStyle = ({
   wide = false,
 }: ButtonStyle = {}) =>
   cn(
-    "inline-flex items-center justify-center gap-2 rounded-full border border-transparent px-6 py-2 text-center text-base font-semibold transition-[scale,background-color] select-none active:not-data-disabled:scale-97 data-disabled:not-aria-busy:bg-surface-strong data-disabled:not-aria-busy:text-muted [&_svg]:size-[1.25em] [&_svg]:shrink-0",
+    "inline-flex items-center justify-center gap-2 rounded-full border border-transparent px-6 py-2 text-center font-heading text-base font-semibold transition-[scale,background-color] select-none active:not-data-disabled:scale-97 data-disabled:not-aria-busy:bg-surface-strong data-disabled:not-aria-busy:text-muted [&_svg]:size-[1.25em] [&_svg]:shrink-0",
     wide ? "min-h-14 w-full" : "min-h-12",
     VARIANTS[variant],
   )

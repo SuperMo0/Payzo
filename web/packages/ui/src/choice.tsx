@@ -18,7 +18,7 @@ export function Choice<Value extends string>({
   const name = useId()
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-semibold">{label}</legend>
+      <legend className="mb-2 text-sm">{label}</legend>
       <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-md bg-surface p-1">
         {options.map((option) => (
           <label

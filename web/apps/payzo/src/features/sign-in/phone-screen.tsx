@@ -125,13 +125,12 @@ function BrandRow() {
         <Wordmark className="h-8 text-brand" />
         <Button
           variant="ghost"
-          lang={other}
           className="-me-6"
           onClick={() => {
             changeLanguage(other)
           }}
         >
-          {other === "en" ? "English" : "العربية"}
+          <span lang={other}>{other === "en" ? "English" : "العربية"}</span>
         </Button>
       </div>
       {failed ? (

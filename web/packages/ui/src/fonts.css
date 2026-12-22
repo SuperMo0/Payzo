@@ -1,7 +1,7 @@
 /*
- * Readex Pro for headings, IBM Plex Sans Arabic for everything else. Its Latin letters are those of
- * IBM Plex Sans. scripts/fonts.sh makes the files. A browser fetches a file only once the page has a
- * character from its range, so an Arabic screen without Latin words needs only the Arabic files.
+ * Readex Pro for headings and buttons, IBM Plex Sans Arabic for everything else. Its Latin letters are
+ * those of IBM Plex Sans. scripts/fonts.sh makes the files. A browser fetches a file only once the page
+ * has a character from its range, so an Arabic screen without Latin words needs only the Arabic files.
  */
 @font-face {
   font-family: "Payzo Text Arabic";
