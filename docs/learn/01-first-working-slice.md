@@ -38,11 +38,11 @@ If no server answers, the app says that it can't reach Payzo and shows a button 
 
 **A contract between the app and the server.** The server writes a description of everything it can be asked, in `openapi/payzo.json`. A tool called Orval turns that description into code for the app. If someone renames a field on the server and forgets the app, a check fails before the change can be merged.
 
-**Modules with walls.** The server is one program with six parts: Accounts, Banks, Payments, Ledger, Shops and Admin. Each part has a front door (its `Contracts`), and the others may only use that door. A test looks at the finished program and fails if one part climbs through another's window. This keeps the code easy to change, without the cost of running six separate programs.
+**Modules with walls.** The server is one program with six parts: Accounts, Banks, Payments, Ledger, Shops and Admin. Each part has a front door (its `Contracts`), and the others may only use that door. A test looks at the finished program and fails if one part climbs through another's window or touches its tables. This keeps the code easy to change, without the cost of running six separate programs.
 
 **One shape for every error.** Whatever goes wrong, the server answers in the same format, a public standard called RFC 9457. The app needs to understand only one kind of error, and the details stay private.
 
-**A trace.** Each request gets a number that travels with it from the app to the server and to the database. All the steps with that number, put in order with their times, are a trace. When something is slow, the trace shows which step was slow. Phone numbers are masked before a trace is saved.
+**A trace.** Each request gets a number that travels with it from the app to the server and to the database. All the steps with that number, put in order with their times, are a trace. When something is slow, the trace shows which step was slow. Personal data is masked before a trace is saved. When a screen of the app breaks, that is recorded the same way: what kind of error it was and where in the code, never its message.
 
 To see one, open the app, then go to <http://localhost:3000>. Choose **Explore**, then **Tempo**, then **Search**, and pick a trace from `payzo-app`.
 
