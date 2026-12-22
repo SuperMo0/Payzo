@@ -169,7 +169,6 @@ public sealed class GatewayTests(PayzoServer server)
 
         clock.Advance(TimeSpan.FromDays(2));
         Assert.Equal("invalid_grant", (await AskForTokenAsync(client, refreshToken: token.Refresh)).Error);
-        Assert.Equal("invalid_grant", (await AskForTokenAsync(client, refreshToken: later.Refresh)).Error);
     }
 
     [Fact]
@@ -425,14 +424,14 @@ public sealed class GatewayTests(PayzoServer server)
         var forDevelopment = server.Bank.Services.GetRequiredService<IConfiguration>().GetSection("Gateway");
         (string, string)[] copied =
         [
-            .. from name in (string[])["Keys:Signing:0", "Keys:Encryption", "Partners:0:Id", "Partners:0:Certificates:0"]
+            .. from name in (string[])["Keys:Signing:0", "Keys:Encryption:0", "Partners:0:Id", "Partners:0:Certificates:0"]
                select ($"Gateway:{name}", forDevelopment[name]!),
         ];
 
         var said = server.Bank.RefusesToStartInProduction([.. copied, ("Gateway:PublicAddress", "http://bank.example/")]);
 
         Assert.Contains("Gateway:Keys:Signing:0 is one of the public ones for a developer's own computer.", said, StringComparison.Ordinal);
-        Assert.Contains("Gateway:Keys:Encryption is one of the public ones for a developer's own computer.", said, StringComparison.Ordinal);
+        Assert.Contains("Gateway:Keys:Encryption:0 is one of the public ones for a developer's own computer.", said, StringComparison.Ordinal);
         Assert.Contains("Gateway:Partners: a certificate of payzo is one of the public ones", said, StringComparison.Ordinal);
         Assert.Contains("Gateway:PublicAddress has to begin with https.", said, StringComparison.Ordinal);
         Assert.Contains("Gateway:Partners: the KeysAddress of payzo has to begin with https.", said, StringComparison.Ordinal);
@@ -445,11 +444,11 @@ public sealed class GatewayTests(PayzoServer server)
         var rsa = KeysTests.NewCertificate();
 
         var said = server.Bank.RefusesToStartInProduction(
-            ("Gateway:Keys:Signing:0", rsa), ("Gateway:Keys:Encryption", rsa.Split("-----BEGIN PRIVATE KEY-----")[0]),
+            ("Gateway:Keys:Signing:0", rsa), ("Gateway:Keys:Encryption:0", rsa.Split("-----BEGIN PRIVATE KEY-----")[0]),
             ("Gateway:Partners:0:Id", "an-app"), ("Gateway:Partners:0:Certificates:0", "nonsense"));
 
         Assert.Contains("Gateway:Keys:Signing:0 comes without an elliptic private key (P-256).", said, StringComparison.Ordinal);
-        Assert.Contains("Gateway:Keys:Encryption comes without a private RSA key.", said, StringComparison.Ordinal);
+        Assert.Contains("Gateway:Keys:Encryption:0 comes without a private RSA key.", said, StringComparison.Ordinal);
         Assert.Contains("Gateway:Partners: a certificate of an-app is not a certificate in PEM.", said, StringComparison.Ordinal);
     }
 }

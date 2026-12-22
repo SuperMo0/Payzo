@@ -28,7 +28,9 @@
     <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.Quartz" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.Server.AspNetCore" Version="7.10.1" />
+    <PackageVersion Include="OpenIddict.Server.DataProtection" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.Validation.AspNetCore" Version="7.10.1" />
+    <PackageVersion Include="OpenIddict.Validation.DataProtection" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.Validation.ServerIntegration" Version="7.10.1" />
     <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.10.0" />
   </ItemGroup>

@@ -29,6 +29,11 @@ internal sealed class GivenAnswer
 /// Makes sure that a question that comes twice gets the first answer again, for example when that got lost on the way. And
 /// that nobody uses its number for something else.
 /// </summary>
+/// <remarks>
+/// Two equal questions at the same moment can both do the work, and one of the two answers is thrown away. For a payment,
+/// only the reference in <c>ICoreSystem.BookAsync</c> prevents a second booking. What .NET has for repeats are caches
+/// (output caching, <c>HybridCache</c>). They may forget an answer early, and don't notice other content under a known number.
+/// </remarks>
 internal sealed class GivenAnswers(GatewayDbContext database, IDataProtectionProvider protection)
 {
     private readonly IDataProtector _protector = protection.CreateProtector("bank-gateway.given-answers");
@@ -36,7 +41,7 @@ internal sealed class GivenAnswers(GatewayDbContext database, IDataProtectionPro
     /// <param name="partner">Who asks.</param>
     /// <param name="question">What it asks.</param>
     /// <param name="about">Everything that has to be the same when the question comes again.</param>
-    /// <param name="answer">Makes the answer. Two questions at the same moment can both get here, and still get the same one back.</param>
+    /// <param name="answer">Makes the answer.</param>
     /// <exception cref="BadMessageException">The number was used before for something else.</exception>
     public async Task<string> OnceAsync(string partner, OpenedMessage question, string about, Func<Task<string>> answer, CancellationToken cancellationToken)
     {

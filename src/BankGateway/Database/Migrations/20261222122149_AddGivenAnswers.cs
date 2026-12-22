@@ -27,6 +27,10 @@ public partial class _20261222122149_AddGivenAnswers : Migration
                 table.PrimaryKey("pk_given_answers", x => new { x.partner, x.question_id });
             });
 
+        // The keys until now were for cookies that last minutes, and nobody signed them (SealedKeys). The command that runs
+        // this makes the first one that lasts right afterwards.
+        migrationBuilder.Sql("delete from gateway.data_protection_keys");
+
         migrationBuilder.CreateIndex(
             name: "ix_given_answers_forget_at",
             schema: "gateway",

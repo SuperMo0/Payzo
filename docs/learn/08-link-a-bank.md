@@ -46,6 +46,8 @@ The two banks are invented, and so are their customers and their money. Every sc
 
 **A seal needs no secret in common.** Each side has a key with two halves. The private half makes the seal, and never leaves its owner. The public half only checks it, so anybody may have it, and each side puts its own on a page that the other one reads. When a key is stolen, its owner takes it off that page, and within an hour nobody believes it any more.
 
+**Changing a lock without locking anybody out.** Keys have to be changed now and then. Our first gateway used one key for two things: to seal its letters, and to make the permission that Payzo keeps for a year. So a week after the bank changed it, every link would have ended, and a thief of it could have made permissions. Now each has keys of its own. When you design something with keys, ask early: what stops when I change this one?
+
 **A letter can be a trap.** XML, in which these letters are written, has an old trick: a letter can say "and here, put in the file with all the passwords", and a careless reader does it. Our reader refuses every letter that even tries.
 
 **Cents, not commas.** Banks write `1250.50`. Computers are bad at such numbers: with the usual kind, 8.29 × 100 is 828.9999. So one small function turns the bank's number into 125050 hundredths, exactly, and refuses what doesn't come out even. Everything else in Payzo knows only whole numbers.
@@ -57,7 +59,8 @@ The two banks are invented, and so are their customers and their money. Every sc
 - The tests do what you do: they open the bank's pages, tap the buttons and come back. Then they do what a thief would: use somebody else's code, use it twice, change it, pretend to be another bank, come without the certificate, wait too long.
 - One test takes everything that passes through the browser and looks for the code: in every request, in the history, in what the phone keeps, and in the logs of all our programs. Without our protection it finds it: the part that measures how fast pages open writes down the whole address, and the browser tells it to every file of the page.
 - For the balance, the tests write the envelopes by hand and get each part of them wrong once: another key, no seal at all, another bank, too old, from the future, an answer to another question.
-- One test reads a balance and then looks for that number in every table, in Redis and in everything the server printed.
+- One test reads a balance and then looks for that number in every table, in Redis, in everything the server printed and in its traces.
+- One test changes every key while an account is linked, and then reads the balance.
 - One test signs in to the bank's books as the gateway and tries to get at an account that nobody linked.
 - One test moves two accounts between two customers in the database. Neither can be used, and when they are moved back, both work again.
 

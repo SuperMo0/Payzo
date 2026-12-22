@@ -40,7 +40,7 @@ builder.Services.AddAuthentication().AddCookie("our-page", …);
 app.UseBankGateway();
 ```
 
-Before the first start, after every new version and after changing a partner, run `MigrateBankGatewayAsync()`. It makes the tables and saves the partners. `src/TestBank` is a complete example with two pretend banks.
+Before the first start, after every new version and after changing a partner, run `MigrateBankGatewayAsync()`. It makes the tables, saves the partners, and makes the next key for the tokens when the newest is 90 days old. A key can be used for ten years, so nothing stops if you don't come to it. `src/TestBank` is a complete example with two pretend banks.
 
 ## Why the core system doesn't trust the gateway
 
@@ -62,7 +62,7 @@ In the section `Gateway`. If something is missing or wrong, the program doesn't 
 | `Banks` | `Id`, `Name` in Arabic (`Ar`) and English (`En`), and if you like a `Notice` for the top of every page. Several banks can share one gateway |
 | `Partners` | `Id`, `Name`, `ReturnAddresses`, `KeysAddress` (where the partner publishes the keys that check its signatures) and `Certificates`: RSA, signed by themselves, for client authentication. The partner sends you all five, and never a private key |
 | `Keys:Signing` | Certificates with their private keys, in PEM. The first one signs. Partners find the public half of each at `/.well-known/jwks` |
-| `Keys:Encryption` | One more, for what only the gateway itself reads again |
+| `Keys:Encryption` | Certificates with their private RSA keys, in PEM. The first one locks the keys in the gateway's database. Those protect what only the gateway reads again, above all the tokens that partners keep for a year |
 | `ClientCertificateHeader` | Only with a program in front (below) |
 
 Make the keys on the gateway's server, and keep them there:
@@ -72,7 +72,9 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 730 -
 openssl req -x509 -newkey rsa:3072 -nodes -days 730 -subj "/CN=our bank, encryption" -keyout - -out -
 ```
 
-**To change a signing key,** add the new one as the second for a day, so that partners have seen it. Then move it to the first place, and keep the old one behind it for a week. A stolen key you take out at once.
+**To change a signing key,** add the new one as the second for a day, so that partners have seen it. Then move it to the first place, and keep the old one behind it for a week. A stolen key you take out at once, and put a new one in its place. Partners read the new one within minutes, and refuse the old one after an hour at most. In both cases every link goes on, and a thief can't make tokens with this key.
+
+**To change the key for encryption,** put the new one first and keep the old ones behind it for good, because older keys in the database need them. If none of them fits the database, the gateway doesn't start. Keep a copy of them, but not beside the copies of the database: without them every link ends, and customers have to link again. That is also what you want after somebody has stolen this key together with the database. Then replace it, delete the rows of `gateway.data_protection_keys`, and run `MigrateBankGatewayAsync()`.
 
 ## The two doors
 

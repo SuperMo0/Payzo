@@ -23,7 +23,7 @@ Payzo isn't a bank, so it uses the messages between a customer and a bank (`pain
 - **The bank's books** come as one report for each bank, with only the lines of Payzo's payments, never a customer's whole statement.
 - A message about a payment we don't know opens a case.
 - The bank sends the full name, because the payer sees it before approving. Payzo doesn't store it, except with a payment. A bank may send only a part of it, and then the app shows that.
-- Messages are checked against ISO's schemas, with DTDs and external entities off. Each bank's versions are settings.
+- Messages are checked against ISO's schemas, with DTDs and external entities off. We use one version of each (`IsoMessages`). They become settings when a bank needs another one.
 - Only the connection turns ISO's decimal amounts into our hundredths and back.
 - **The new lira has the same code as the old one,** `SYP`, and is worth 100 of them. So the shared checks (#59) send a known amount and read it back, to find a bank that still counts in the old one.
 
@@ -66,6 +66,8 @@ Three permissions are asked for separately: reading the account, sending payment
 
 **The gateway's side is OpenIddict** 7.10.1, so we don't write an OAuth server. Four of its defaults don't fit FAPI 2.0: a code lasts 5 minutes (set 60 seconds), a pushed request an hour (set 9 minutes, because FAPI wants less than 10 and a person may have to look for a password), refresh tokens change on every use (switch it off), and PKCE also takes the secret itself, which it calls `plain` (switch it off). And a refresh token lasts 14 days, and longer with each use. An unused link would die before the monthly fee, and one in use would never end. So it is a year from the day the person agreed, and then they link again.
 
+**The gateway's own tokens don't depend on the key that signs messages.** OpenIddict would make them as JWTs, signed with it. Then every link would end a week after that key was changed, and whoever stole it could make tokens. So ASP.NET Core Data Protection makes them, with keys in the gateway's database that live for ten years, as in ADR 0002, and the gateway accepts no token that is a JWT. A certificate of the bank locks those keys and signs them, so one that somebody adds to the database isn't used. OpenIddict also gives out a new refresh token at every use, even when the old one stays. The gateway doesn't, because each look at a balance would leave a row for a year.
+
 ## The approval goes to the bank as proof
 
 - **Face ID or fingerprint:** the challenge that the phone signs is at least 16 random bytes, as [Web Authentication](https://www.w3.org/TR/webauthn-3/#sctn-cryptographic-challenges) asks for, followed by a hash of what the person saw: account, recipient, amount and fee. So the signature shows later that this person approved exactly this. Payzo sends it beside the `pain.001`, in the same JWT, with everything needed to check it.
@@ -88,7 +90,7 @@ Payzo keeps every message as it came, encrypted, with the public key that checke
 
 **Each side publishes its public keys** as a key set (RFC 7517) at an HTTPS address that is in the other side's settings. An address inside a message is never followed. Our side fetches the set every 15 minutes, and at once for a key id it doesn't know, but at most once in 5 minutes. A set older than an hour doesn't count. A bank that can't publish an address hands its key over in person (ADR 0008).
 
-**Changing one:** the new key is there a day before it is used, and the old one stays for 7 days after its last use. **A stolen one** is taken out at once, and the other side stops believing it within an hour at most.
+**Changing one:** the new key is there a day before it is used, and the old one stays for 7 days after its last use. **A stolen one** is taken out at once, and the other side stops believing it within an hour at most. Links go on in both cases.
 
 ## Considered
 

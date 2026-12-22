@@ -12,5 +12,6 @@ internal sealed class GatewayKeys(IOptions<GatewaySettings> settings)
     public IReadOnlyList<ECDsaSecurityKey> Signing { get; } =
         [.. settings.Value.Keys.Signing.Select(pem => MessageKeys.Of(KeySettings.Read(pem)!.GetECDsaPrivateKey()!))];
 
-    public X509Certificate2 Encryption { get; } = KeySettings.Read(settings.Value.Keys.Encryption)!;
+    /// <summary>The first one locks and signs the keys of Data Protection. Each opens those that it locked.</summary>
+    public IReadOnlyList<X509Certificate2> Encryption { get; } = [.. settings.Value.Keys.Encryption.Select(pem => KeySettings.Read(pem)!)];
 }

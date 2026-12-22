@@ -62,11 +62,29 @@
           "OpenIddict.Server": "7.10.1"
         }
       },
+      "OpenIddict.Server.DataProtection": {
+        "type": "Direct",
+        "requested": "[7.10.1, )",
+        "resolved": "7.10.1",
+        "contentHash": "dJu0JHS44LEZDJ5WdkpSMidZ/eKP2qkRxo+Tg+5baCkaucDJeNlxkpizRxeQAsfBsMTsF1ZgQ2H9yq/biYQokQ==",
+        "dependencies": {
+          "OpenIddict.Server": "7.10.1"
+        }
+      },
       "OpenIddict.Validation.AspNetCore": {
         "type": "Direct",
         "requested": "[7.10.1, )",
         "resolved": "7.10.1",
         "contentHash": "a7l7o0m2TN3yP2krqEgcb09Ab9igXDyst6qD+4vMLZ/jTfVQ0z+ExbSUCo6oTkfzD5lf6yEHYlQ5YZ/KxR/YuA==",
+        "dependencies": {
+          "OpenIddict.Validation": "7.10.1"
+        }
+      },
+      "OpenIddict.Validation.DataProtection": {
+        "type": "Direct",
+        "requested": "[7.10.1, )",
+        "resolved": "7.10.1",
+        "contentHash": "N1hABQOt7zo1ixkUROuYxBQ0S5WwryGIW/Rs9XxTaPPWgoIDKg4FOglIBVcQMbx0MdPnYlR1WxIiQ7ArhollIg==",
         "dependencies": {
           "OpenIddict.Validation": "7.10.1"
         }

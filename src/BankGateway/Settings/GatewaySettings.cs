@@ -65,12 +65,8 @@ public sealed class GatewaySettings
                 .. from partner in options.Partners
                    from problem in partner.Certificates.DefaultIfEmpty("").Select(WhatIsWrongForPartner).OfType<string>()
                    select $"Partners: a certificate of {partner.Id} {problem}",
-                .. from one in options.Keys.Signing.DefaultIfEmpty("").Index()
-                   let problem = WhatIsWrong(one.Item, KeySettings.EllipticKeyOf, "an elliptic private key (P-256)")
-                   where problem is not null
-                   select $"Keys:{nameof(KeySettings.Signing)}:{one.Index} {problem}",
-                .. from problem in new[] { WhatIsWrong(options.Keys.Encryption, certificate => certificate.GetRSAPrivateKey(), "a private RSA key") }.OfType<string>()
-                   select $"Keys:{nameof(KeySettings.Encryption)} {problem}",
+                .. WhatIsWrongWithKeys(nameof(KeySettings.Signing), options.Keys.Signing, KeySettings.EllipticKeyOf, "an elliptic private key (P-256)"),
+                .. WhatIsWrongWithKeys(nameof(KeySettings.Encryption), options.Keys.Encryption, certificate => certificate.GetRSAPrivateKey(), "a private RSA key"),
             ];
             return wrong is [] ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(wrong.Select(one => $"{Section}:{one}."));
         }
@@ -98,6 +94,13 @@ public sealed class GatewaySettings
                     ? "isn't for signing in as a client (extendedKeyUsage=clientAuth)"
                 : null;
         }
+
+        private IEnumerable<string> WhatIsWrongWithKeys(
+            string setting, string[] pems, Func<X509Certificate2, AsymmetricAlgorithm?> privateKeyOf, string kind) =>
+            from one in pems.DefaultIfEmpty("").Index()
+            let problem = WhatIsWrong(one.Item, privateKeyOf, kind)
+            where problem is not null
+            select $"Keys:{setting}:{one.Index} {problem}";
 
         private string? WhatIsWrong(string pem, Func<X509Certificate2, AsymmetricAlgorithm?>? privateKeyOf = null, string kind = "")
         {
@@ -172,8 +175,11 @@ public sealed class KeySettings
     /// </summary>
     public string[] Signing { get; init; } = [];
 
-    /// <summary>An RSA key. It locks what only the gateway itself reads again, such as its cookies.</summary>
-    public string Encryption { get; init; } = "";
+    /// <summary>
+    /// RSA keys. The first one locks the keys in the gateway's database, which protect the tokens that partners keep. The
+    /// others stay behind it, because older keys need them. Without its key a link ends.
+    /// </summary>
+    public string[] Encryption { get; init; } = [];
 
     /// <summary>The private key that signs with ES256, or null if the certificate has another kind.</summary>
     internal static ECDsa? EllipticKeyOf(X509Certificate2 certificate) => certificate.GetECDsaPrivateKey() is { KeySize: 256 } key ? key : null;

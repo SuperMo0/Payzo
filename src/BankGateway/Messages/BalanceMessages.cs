@@ -24,6 +24,7 @@ internal static class BalanceMessages
                 : throw new BadMessageException($"It has to ask for one account, with an answer in {IsoMessages.BalanceAnswer}.");
     }
 
+    /// <exception cref="InvalidOperationException">The core system gave an amount that doesn't come out even.</exception>
     public static string WriteAnswer(string questionId, string accountNumber, Balance balance, DateTimeOffset now) => IsoMessages.Write(
         IsoMessages.BalanceAnswer,
         new XElement(Answered + "BkToCstmrAcctRpt",
@@ -39,7 +40,12 @@ internal static class BalanceMessages
                 new XElement(Answered + "Bal",
                     new XElement(Answered + "Tp", new XElement(Answered + "CdOrPrtry", new XElement(Answered + "Cd", IsoMessages.AvailableNow))),
                     // ISO has no amounts below zero. It says beside the amount whose money it is.
-                    new XElement(Answered + "Amt", new XAttribute("Ccy", balance.Currency), decimal.Abs(balance.Amount).ToString("0.00", CultureInfo.InvariantCulture)),
+                    new XElement(Answered + "Amt", new XAttribute("Ccy", balance.Currency), InHundredths(decimal.Abs(balance.Amount))),
                     new XElement(Answered + "CdtDbtInd", balance.Amount < 0 ? "DBIT" : "CRDT"),
                     new XElement(Answered + "Dt", new XElement(Answered + "DtTm", now.UtcDateTime))))));
+
+    /// <summary>Rounding would make up an amount that isn't in the bank's books. This goes to the bank's own log, without the amount.</summary>
+    private static string InHundredths(decimal amount) => decimal.Round(amount, 2) == amount
+        ? amount.ToString("0.00", CultureInfo.InvariantCulture)
+        : throw new InvalidOperationException("The core system gave an amount with more than two decimals (ICoreSystem).");
 }

@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using BankGateway.CoreSystem;
@@ -8,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Payzo.Server.Modules.Banks.Connections.Gateway;
+using Payzo.Server.Operations;
 using Payzo.Server.Tests.Accounts;
 using StackExchange.Redis;
 using TestBank.Core;
@@ -146,8 +149,12 @@ public sealed class BalanceTests(PayzoServer server)
         using var bank = server.Services.GetRequiredService<IHttpClientFactory>().CreateClient(GatewayConnection.HttpClientFor("test-banks"));
 
         using var payment = new HttpRequestMessage(HttpMethod.Post, failing.Urls.Single());
-        using var _ = await bank.SendAsync(payment, TestContext.Current.CancellationToken);
+        using var sent = await bank.SendAsync(payment, TestContext.Current.CancellationToken);
         Assert.Equal(1, calls);
+
+        using var question = new HttpRequestMessage(HttpMethod.Post, failing.Urls.Single()).MarkAsSafeToRepeat();
+        using var asked = await bank.SendAsync(question, TestContext.Current.CancellationToken);
+        Assert.Equal(1 + 2, calls);
     }
 
     [Fact]
@@ -167,42 +174,77 @@ public sealed class BalanceTests(PayzoServer server)
     [Fact]
     public async Task Payzo_stores_no_balance_and_logs_none()
     {
-        // An amount that is nowhere by chance.
-        const string hundredths = "17654321";
-        const string lira = "176543.21";
         var printed = await server.PrintedWhileAsync(
             async http =>
             {
                 var browser = new Browser(http);
                 var number = await browser.SignUpWithNewNumberAsync();
                 Assert.Equal(HttpStatusCode.NoContent, (await browser.LinkAsync(server.Bank)).Status);
-                await SpendAsync(number, 250_000 - 176_543.21m);
+                await SpendAsync(number, 250_000 - Rare);
                 var id = (await browser.GetAsync("/linked-accounts")).Body[0].GetProperty("id").GetString()!;
-                Assert.Equal(hundredths, $"{(await BalanceAsync(browser, id)).Amount}");
+                Assert.Equal(RareInHundredths, $"{(await BalanceAsync(browser, id)).Amount}");
             },
             [.. server.Bank.Settings.Select(setting => (setting.Name.Replace(":", "__", StringComparison.Ordinal), setting.Value)), ("Logging__LogLevel__Default", "Debug")]);
 
         Assert.Contains("Now listening on", printed, StringComparison.Ordinal);
-        Assert.DoesNotContain(hundredths, printed, StringComparison.Ordinal);
-        Assert.DoesNotContain(lira, printed, StringComparison.Ordinal);
+        Assert.False(HasTheBalance(printed));
 
         var tables = await server.AskAsync("select string_agg(format('%I.%I', schemaname, tablename), ' ') from pg_tables where schemaname not in ('pg_catalog', 'information_schema')");
         Assert.Contains("banks.linked_accounts", tables, StringComparison.Ordinal);
         foreach (var table in tables.Split(' '))
         {
-            Assert.Equal("0", await server.AskAsync($"select count(*) from {table} t where t::text like '%{hundredths}%' or t::text like '%{lira}%'"));
+            Assert.Equal("0", await server.AskAsync($"select count(*) from {table} t where t::text like '%{RareInHundredths}%' or t::text like '%{RareInLira}%'"));
         }
 
         var redis = server.Services.GetRequiredService<IConnectionMultiplexer>();
-        foreach (var key in redis.GetServers()[0].Keys(pattern: "*"))
+        var store = redis.GetDatabase();
+        await foreach (var key in redis.GetServers()[0].KeysAsync())
         {
             Assert.DoesNotContain("balance:", key.ToString(), StringComparison.Ordinal);
-            if (await redis.GetDatabase().KeyTypeAsync(key) == RedisType.String)
+            RedisValue[] values = await store.KeyTypeAsync(key) switch
             {
-                Assert.DoesNotContain(hundredths, (await redis.GetDatabase().StringGetAsync(key)).ToString(), StringComparison.Ordinal);
-            }
+                RedisType.Hash => await store.HashValuesAsync(key),
+                RedisType.String => [await store.StringGetAsync(key)],
+                RedisType.None => [], // it ended since it was listed
+                var other => throw new NotSupportedException($"{key} is a {other}, and nobody looks into it yet."),
+            };
+            Assert.DoesNotContain(values, value => HasTheBalance(value.ToString()));
         }
     }
+
+    [Fact]
+    public async Task The_traces_have_no_balance_in_them()
+    {
+        var (browser, id, number) = await NewCustomerWithAccountAsync();
+        await SpendAsync(number, 250_000 - Rare);
+        var traced = new ConcurrentQueue<string>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = _ => true, // more than the server sends today
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+            ActivityStopped = activity => traced.Enqueue(string.Join(
+                ' ', [activity.DisplayName, .. activity.TagObjects.Concat(activity.Events.SelectMany(one => one.Tags)).Select(tag => $"{tag.Key}={tag.Value}")])),
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        Assert.Equal(RareInHundredths, $"{(await BalanceAsync(browser, id)).Amount}");
+
+        // The request itself ends a moment after its answer has arrived.
+        while (!traced.Any(one => one.Contains("/balance", StringComparison.Ordinal)))
+        {
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+
+        Assert.DoesNotContain(traced, HasTheBalance);
+    }
+
+    /// <summary>A balance that is nowhere by chance.</summary>
+    private const decimal Rare = 176_543.21m;
+    private const string RareInLira = "176543.21";
+    private const string RareInHundredths = "17654321";
+
+    private static bool HasTheBalance(string text) =>
+        text.Contains(RareInHundredths, StringComparison.Ordinal) || text.Contains(RareInLira, StringComparison.Ordinal);
 
     private static string Address(string id) => $"/linked-accounts/{id}/balance";
 
