@@ -56,8 +56,12 @@ internal sealed class CodeBudget(RateLimits limits, IOptions<SignInOptions> opti
         return paid;
     }
 
-    private Task<RateLimit> TakeUpToAsync(decimal mostUsd, decimal priceUsd) =>
-        limits.TakeAsync(new Quota("code-budget", Micros(mostUsd), Day, Micros(priceUsd)));
+    private async Task<RateLimit> TakeUpToAsync(decimal mostUsd, decimal priceUsd)
+    {
+        var quota = new Quota("code-budget", Micros(mostUsd), Day, Micros(priceUsd));
+        var seen = (await limits.LookAsync(quota))[0];
+        return seen.IsAllowed ? await limits.TakeAsync(quota with { Most = long.MaxValue }) : seen;
+    }
 
     private async Task<bool> IsFirstTodayAsync(string what) => (await limits.TakeAsync($"code-budget-told/{what}", 1, Day)).IsAllowed;
 
