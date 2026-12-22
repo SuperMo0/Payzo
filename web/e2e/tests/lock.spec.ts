@@ -313,7 +313,8 @@ test("when Face ID doesn't work, the person can try again or use their PIN", asy
   await expect(alert(page)).toHaveText(
     "لم ينجح ذلك. حاول مرة أخرى، أو اكتب رقمك السري.",
   )
-  expect(await unlock(page).boundingBox()).toEqual(button)
+  // After a tap it takes a moment to spring back.
+  await expect.poll(() => unlock(page).boundingBox()).toEqual(button)
   // Somebody else's face opens nothing.
   await phone.seesOwner(false)
   await unlock(page).tap()
