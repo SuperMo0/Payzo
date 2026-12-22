@@ -23,6 +23,6 @@ internal sealed class CodeGuesses(RateLimits limits, IOptions<SignInOptions> opt
     private Quota[] Of(string group) =>
     [
         new($"wrong-codes/{group}", options.Value.WrongCodesPerDay, TimeSpan.FromDays(1)),
-        new($"wrong-codes/{group}", options.Value.WrongCodesPerHour, TimeSpan.FromHours(1)),
+        new($"wrong-codes/{group}", options.Value.WrongCodesPerHour * 9, TimeSpan.FromHours(1)),
     ];
 }

@@ -133,7 +133,7 @@ export function PhoneScreen() {
             queryClient.getQueryData(signInQuery.queryKey)?.phone ?? ""
           }
           onChange={() => {
-            prepareBotCheck()
+            void prepareBotCheck
             setWrong({})
             setProblem(undefined)
             setShowReceivedCode(false)

@@ -85,7 +85,7 @@ internal sealed class TelegramGateway(
                     CallbackUrl = new Uri(signIn.Value.PublicAddress!, TelegramReports.Path).AbsoluteUri,
                 },
                 CodeProviders.SnakeCase,
-                isSafeToRepeat: true);
+                isSafeToRepeat: false);
             return sent is { Ok: true } or { Error: "MESSAGE_ALREADY_SENT" }
                 ? new(CodeResult.Sent, cost, requestId)
                 : Failed(sent?.Error, cost, requestId);

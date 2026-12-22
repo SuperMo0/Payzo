@@ -31,7 +31,7 @@ export async function askWithBotCheck<T>(
     return await ask(await take())
   } catch (error) {
     // It was solved long ago, so the server wants another one.
-    if (refusalOf(error) !== "bot-check-failed") throw error
+    if (refusalOf(error)) throw error
     return await ask(await take())
   }
 }
