@@ -14,7 +14,7 @@ import { useLock } from "./api/session"
 const CLICK_WITHIN_MS = 500
 
 /** The finger on a link, until the browser has made a click of it. */
-let touch: { href: string; liftedAt?: number } | undefined
+let touch: { href: string; area: DOMRect; liftedAt?: number } | undefined
 
 /** Call it once, when the app starts. `open` goes to the address of a link. */
 export function keepTaps(open: (href: string) => void) {
@@ -28,14 +28,21 @@ export function keepTaps(open: (href: string) => void) {
   const onDown = ({ target, button }: PointerEvent) => {
     touch = undefined
     if (button !== 0 || useLock.getState().locked) return
-    const link = target instanceof Element && target.closest("a[href]")
+    if (!(target instanceof Element)) return
+    const link = target.closest<HTMLAnchorElement>("a[href]")
     if (!link) return
-    touch = { href: link.getAttribute("href")! }
+    touch = {
+      href: link.getAttribute("href")!,
+      area: link.getBoundingClientRect(),
+    }
     // Once the link has left the page, the end of its touch may reach only the link (MDN, `Touch.target`).
     link.addEventListener("pointerup", onLift)
   }
-  const onLift = () => {
+  const onLift = ({ clientX: x, clientY: y }: PointerEvent) => {
     if (!touch) return
+    // Browsers cancel a touch that slides away, but not a mouse that does.
+    const { left, right, top, bottom } = touch.area
+    if (x < left || x > right || y < top || y > bottom) return
     touch.liftedAt = Date.now()
     openIfLocked()
   }

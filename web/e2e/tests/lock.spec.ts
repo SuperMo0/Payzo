@@ -369,7 +369,24 @@ test.describe("a tap in the moment in which the phone locks", () => {
     await expect(page).toHaveURL("/pay")
   })
 
-  // Browsers cancel a touch that slides away, and say so. With a mouse, they leave it to the app.
+  test("counts when it is what makes the app notice that it is late", async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await signUp(page)
+    await page.goto("/")
+    await expect(title(page)).toHaveText(HOME)
+    await page.clock.setSystemTime(Date.now() + 60 * 60_000) // and no timer runs
+
+    await me(page).tap()
+    await expect(title(page)).toHaveText(WITH_PIN)
+    await tapPin(page)
+
+    await expect(myNumber(page)).toBeVisible()
+    await expect(page).toHaveURL("/me")
+  })
+
+  // Browsers cancel a touch that slides away, and say so. With a mouse, they leave that to the app.
   test("doesn't count when a mouse lets go somewhere else", async ({
     page,
   }) => {
