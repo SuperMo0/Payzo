@@ -12,6 +12,13 @@ const card = (page: Page) =>
   page
     .locator("[data-slot=card]")
     .filter({ has: page.getByRole("heading", { name: CARD }) })
+/** The app can't remember anything more. */
+const fillPhone = (page: Page) =>
+  page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("full", "QuotaExceededError")
+    }
+  })
 const openMe = (page: Page) => page.getByRole("link", { name: "ملفي" }).tap()
 
 test("the app can be installed, and then opens as an app of its own", async ({
@@ -240,6 +247,20 @@ test.describe("in a browser that can ask the person itself", () => {
     await expect(page.getByRole("main")).toBeFocused()
   })
 
+  test("on a full phone, the browser's question works all the same", async ({
+    page,
+  }) => {
+    await fillPhone(page)
+    await page.goto("/me")
+    await page.getByRole("heading", { level: 1 }).waitFor()
+    await canInstall(page)
+    await page.getByRole("button", { name: CARD }).tap()
+    await answer(page, "accepted")
+
+    await expect(page.getByRole("button", { name: CARD })).toBeHidden()
+    await expect(page.getByRole("alert")).toBeHidden()
+  })
+
   test("after installing it from the browser's own menu, nothing offers it", async ({
     page,
   }) => {
@@ -303,6 +324,20 @@ test.describe("on an iPhone", () => {
     await expect(page.getByRole("heading", { name: "ملفي" })).toBeVisible()
     await expect(page.getByRole("dialog")).toBeHidden()
     await expect(page.getByRole("button", { name: CARD })).toBeVisible()
+  })
+
+  test("on a full phone, the guide opens all the same", async ({ page }) => {
+    await fillPhone(page)
+    await page.goto("/")
+    await card(page).getByRole("button", { name: "كيف أضيفه؟" }).tap()
+    const guide = page.getByRole("dialog")
+    await expect(guide.getByRole("listitem")).toHaveCount(3)
+    await guide.getByRole("button", { name: "إغلاق" }).tap()
+    await expect(card(page)).toBeHidden()
+
+    await openMe(page)
+    await page.getByRole("button", { name: CARD }).tap()
+    await expect(guide.getByRole("listitem")).toHaveCount(3)
   })
 
   test("the offer can be put away without reading the guide", async ({
