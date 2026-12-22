@@ -16,5 +16,5 @@ internal sealed class PlainTextAttribute() : ValidationAttribute("Write one line
     private static bool IsHidden(char letter) =>
         char.IsControl(letter)
         || char.GetUnicodeCategory(letter) is UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
-        || letter is >= '\u202A' and <= '\u202B' or >= '\u2066' and <= '\u2069';
+        || letter is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069';
 }

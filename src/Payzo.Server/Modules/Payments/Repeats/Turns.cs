@@ -74,7 +74,7 @@ internal sealed class Turns(
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var first = await database.FirstResults.AsNoTracking().SingleOrDefaultAsync(result => result.Key == key && result.At > oldest, cancellationToken);
         return first is null ? null
-            : first.Fingerprint.Length == 0 ? RepeatProblems.OtherContent
+            : first.Fingerprint != fingerprint ? RepeatProblems.OtherContent
             : Results.Content(encryption.Decrypt(first.Body, PlaceOf(key)), "application/json", statusCode: first.Status);
     }
 

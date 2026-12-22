@@ -43,7 +43,7 @@ internal sealed class Records(PaymentsDbContext database, Seals seals, IPaymentA
         New(payment, payment.Row.CustomerId, isIncoming: false, recipientName, payment.From, payment.Row.Fee, payment.Row.State, leftAt: null);
 
     public PaymentRecord ForRecipient(OpenPayment payment, PaymentState state, DateTimeOffset? leftAt) =>
-        New(payment, payment.Row.RecipientId, isIncoming: true, payment.PayerName, payment.From, fee: 0, state, leftAt);
+        New(payment, payment.Row.RecipientId, isIncoming: true, payment.PayerName, payment.To, fee: 0, state, leftAt);
 
     /// <summary>For records that were read in the current transaction.</summary>
     public async Task<IReadOnlyList<PaymentResponse>> ToResponsesAsync(IReadOnlyList<PaymentRecord> records, CancellationToken cancellationToken)
