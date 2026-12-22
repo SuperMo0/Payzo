@@ -200,7 +200,7 @@ People read "lira" and "your bank balance", never words that suggest Payzo holds
 ## Getting back in
 
 - **Forgot PIN:** a phone code, and approving again at the bank. Somebody who never linked a bank needs only the code, because no money can be reached.
-- **A bank without a sign-in of its own** can't give this approval on a page, because a code to the phone proves nothing more than ours does. There, the person visits the branch (ADR 0008). The same counts for a lost number and for lifting a freeze.
+- **Not every bank can give this approval on a page.** Where it can't, the person visits the branch (ADR 0008). The same counts for a lost number and for lifting a freeze.
 - **New phone, same number:** a phone code and the PIN.
 - **Lost number:** the person changes it at the bank, then signs up with the new number and links the same bank. Payzo recognises the person and moves their account to the new number.
 - After any of these, other phones are signed out, an alert is sent, and sending is limited to 5,000 lira a day for 24 hours.

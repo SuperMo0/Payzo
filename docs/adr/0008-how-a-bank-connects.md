@@ -6,17 +6,19 @@ ADR 0004 says what Payzo and a bank speak. This page says how a bank gets there,
 
 ## Three ways
 
-1. **Our gateway,** the way we expect most often. The bank runs this program on its own server, beside its core system. To Payzo it speaks everything in ADR 0004. Of the core system it needs six simple things: find a person, read a balance, find a name, book, find a booking, list a day. The test bank is this gateway with a pretend core system.
+1. **Our gateway,** the way we expect most often. The bank runs this program on its own server, beside its core system. To Payzo it speaks everything in ADR 0004. Of the core system it needs seven simple things: find a person, read a balance, find a name, book, find a booking, list a day, end a link. The test bank is this gateway with a pretend core system.
 2. **The bank's own interface,** if it has one. We adapt to it inside the connection.
 3. **A network** that reaches several banks, such as the planned national one. Nothing public describes yet how to connect to that.
 
 FAPI 2.0 and ISO 20022 built by the bank itself stay the goal. The gateway speaks the same, so a bank can replace it one day and Payzo doesn't notice.
 
-**The gateway can do little in the core system.** Its user there may book only from accounts that people have linked, and only up to a daily limit. The bank sets both in the core system, not in the gateway. So whoever takes over a gateway doesn't have the bank.
+**The gateway never makes a link.** The customer chooses the account on the bank's own page, which talks to the core system. The core system notes the link under a random reference, and the gateway gets only that. It can use a link and end it, but it can't make one, and it can't even name another account to pay from. A daily limit in the core system is the second line of defence. So whoever takes over a gateway doesn't have the bank.
+
+This needs the page and the gateway to run apart from each other. In the test bank, PostgreSQL keeps the gateway's user to linked accounts, but the page and the gateway are one process.
 
 ## What a connection can do
 
-Each connection lists what it can do, and the app offers only that.
+Each connection lists what it can do, and the app offers only that. Where every test bank can do something, the right-hand column isn't built until a real bank needs it.
 
 | It can | If it can't, the person sees |
 |---|---|
@@ -29,8 +31,7 @@ Each connection lists what it can do, and the app offers only that.
 | Let people sign in on the bank's page | The page asks for the account number, and then for a code that the bank sends to the number it knows. If it knows none, the app says what to ask for at the branch |
 | Name the person with a reference that is the same at every bank | Nothing. We know of no connection that can (ABUSE-11) |
 
-- **A code to a phone is enough to link an account, never to get back in.** At a bank without a sign-in, a forgotten PIN, a lost number or a freeze needs a visit to the branch. The branch approves it in the bank's system, and the gateway passes that on. Otherwise a SIM card alone would open an account.
-- **What the bank charges, and who pays it,** is part of the connection, and the app shows it before the approval. The bank marks its fees as fees. Payzo compares the amount without them, so if the recipient's bank keeps its fee from the money, the whole amount still counts as arrived. A fee that isn't marked is a difference, and a case.
+- **A connection says whether it counts as an approval** for a forgotten PIN, a lost number or a freeze. At a bank without a sign-in it doesn't, because a SIM card alone would then open an account. There, the person visits the branch. The branch approves it in the bank's system, and the gateway passes that on.
 - **A bank may want its own confirmation.** Then the person confirms on the bank's page after approving in Payzo. Until then the payment is `checking`, with a button that leads there. Without a confirmation the bank refuses it.
 - **Its times** are settings too (ADR 0005).
 
@@ -38,19 +39,24 @@ Each connection lists what it can do, and the app offers only that.
 
 **A connection is used for payments only once it has shown all seven rules of ADR 0004,** in #59's checks or, where nobody can test it from outside, in writing from the bank. Our gateway keeps rules 2, 3, 4 and 6 by itself. It keeps rule 1 if the core system saves our reference together with the booking. Rules 5 and 7 depend on the core system.
 
-**This is only a plan, and nobody builds it before a bank needs it:** how Payzo could work without a rule. No plan helps without rule 6.
+## Only a plan
 
-| Without rule | Payzo would |
+Nobody builds this before a bank needs it.
+
+**A bank that takes its fee out of a payment.** Today, a fee that shows up in the lines is a difference, and a case. Later the bank could mark it as its fee, and Payzo would leave it out of the comparison. But it may be at most what the app showed before the approval.
+
+**A bank that can't keep a rule.** Without rule 6 there is no way. Without another one:
+
+| Rule | Payzo would |
 |---|---|
-| 1 | Send once and never again. It saves that it sends before it does, and only one copy of the server can win. After a backup was put back, nothing from before it is sent |
+| 1 | Send once and never again. It saves that it sends before it does, and only one copy of the server can win |
 | 2, 3 or 4 | Never end a payment because of "I don't know it". It stays `checking` and becomes a case |
 | 5 | Ask for the status first, and for the lines after it |
 | 7 | Book nothing by itself that comes back after an ending. Two staff members do it from the report |
 
-## Banks that can't sign or publish a key
+**A bank that can't sign.** Then only the encrypted connection protects an answer, and what we keep is our word and not the bank's (BANK-19).
 
-- **No signature.** Then only the encrypted connection protects an answer, and what we keep is our word and not the bank's (BANK-19).
-- **No address for its public key.** Then the two sides hand over their keys in person. Each reads the fingerprint of its key (RFC 7638) from its own screen, and the other compares it. Two staff members put it into the settings. A stolen key counts until somebody calls the number that was agreed on that day, and two staff members take it out.
+**A bank that can't publish its key at an address.** Then the two sides hand over their keys in person. Each reads the fingerprint of its key (RFC 7638) from its own screen, and the other compares it. Two staff members put it into the settings. A stolen key counts until somebody calls the number that was agreed on that day, and two staff members take it out.
 
 ## Consequences
 

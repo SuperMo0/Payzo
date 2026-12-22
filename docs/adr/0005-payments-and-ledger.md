@@ -52,10 +52,9 @@ The times here are those of the test banks. **Each connection has its own** (ADR
 
 - **`RJCT` with `AM05`, `DUPL` or `DU01` to `DU05` is no refusal.** It is about a repeat, and says nothing about the payment.
 - **`ACCC` counts only from somebody who can know it:** the bank that has the recipient's account, or a network that hears from it. From any other bank Payzo reads it as `ACSC`.
-- **A line in a bank's daily report counts like one in an answer,** together with the last status we heard. A line that is missing there says nothing.
+- **A line in a bank's daily report counts like one in an answer,** together with the last status and the lines we already know, because a report has only its own day. A line that is missing there says nothing.
 - **The recipient's bank ends nothing alone.** Without a line out at the payer's bank, its line in is a case.
-- **Fees that a bank marks as its own** are left out of the comparison (ADR 0008).
-- If money arrived and all of it came back before anybody told us, the payment ends as `returned`. That is just as true, and the ledger's sums are the same.
+- If money arrived and all of it came back before anybody told us, the payment ends as `returned`. That is just as true, and the ledger's sums are the same. But if B still shows the money then, it is a case.
 
 ## `settled`: it left, and we don't know more
 
@@ -102,9 +101,9 @@ Every payment starts with `sending`: A pending −, B pending +. Each later step
 
 ## Money that moves after the end
 
-- **A refund** is a payment of its own, from the shop to the customer, with its own states. Its part of the fee is given back once the money has left the shop, at `settled` or `completed`, and is owed again if the refund comes back.
+- **A refund** is a payment of its own, from the shop to the customer, with its own states. Its part of the fee is given back once the money has left the shop, at `settled` or `completed`, and is owed again if the refund comes back. What can still be refunded is the payment, minus its refunds, minus everything that either bank says came back.
 - **Money that comes back after `completed` or `stopped`,** because of a recall or a late return, is a record of its own, and the payment keeps its ending. It is booked from the bank's answer or report, once for each bank and its reference for the line. More than is left to come back is a case. For 300.00 of the 1,234.56 above: A final +300.00, B pending −300.00.
-  - **B's half waits for B's word,** if B can speak for itself: B pending +300.00, B final −300.00, shop owed −1.50, earned +1.50. If B's next report doesn't say that the money left, two banks disagree: a case, and the shop still owes the fee.
+  - **B's half waits for B's word,** if B can speak for itself: B pending +300.00, B final −300.00, shop owed −1.50, earned +1.50. B has a reference of its own, so its line is found by our references and the amount. If its next report doesn't have it, two banks disagree: a case, and the shop still owes the fee.
   - If B never tells us anything, both halves are booked at once. After `stopped`, the money comes out of A missing.
 - **Money that arrives after `stopped`** is booked once, from the bank's answer or a document. For 750.00 to a shop: A missing −750.00, B final +750.00, shop owed +3.75, earned −3.75.
 - **The monthly fee** is a payment from the shop's bank to Payzo's, sealed and counted from when the server makes it. When 40.00 is completed, the entry also has shop owed −40.00 and collected +40.00. One that ends without money is tried again the next day, as a new payment.
