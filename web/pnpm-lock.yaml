@@ -11,6 +11,9 @@ importers:
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.17.0(jiti@2.7.0))
+      '@wordpress/is-shallow-equal':
+        specifier: 6.4.1
+        version: 6.4.1
       eslint:
         specifier: ^10.17.0
         version: 10.17.0(jiti@2.7.0)
@@ -1232,6 +1235,10 @@ packages:
         optional: true
       oxc-transform-react:
         optional: true
+
+  '@wordpress/is-shallow-equal@6.4.1':
+    resolution: {integrity: sha512-8WRHvZGwYT6jEOY2PKnNpYZDGa4yw0UtDeXEkNwv5jDTaiQG899SX+5GUNJev/FEZ4nEjBmR0J/XziZfrz9ZRA==}
+    engines: {node: '>=22.13.0'}
 
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
@@ -3165,6 +3172,8 @@ snapshots:
     dependencies:
       '@rolldown/pluginutils': 1.1.2
       vite: 8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  '@wordpress/is-shallow-equal@6.4.1': {}
 
   acorn-jsx@5.3.2(acorn@8.19.2):
     dependencies:

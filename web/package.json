@@ -16,6 +16,7 @@
     "test:browser": "pnpm --filter @payzo/e2e test"
   },
   "devDependencies": {
+    "@wordpress/is-shallow-equal": "6.4.1",
     "@eslint/js": "^10.0.1",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",

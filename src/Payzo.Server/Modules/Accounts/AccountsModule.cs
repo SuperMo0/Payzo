@@ -9,5 +9,9 @@ internal sealed class AccountsModule : IModule
     public void AddServices(IHostApplicationBuilder builder) =>
         builder.AddModuleDatabase<AccountsDbContext>(AccountsDbContext.Schema);
 
-    public void MapEndpoints(IEndpointRouteBuilder api) => api.MapGetWelcome();
+    public void MapEndpoints(IEndpointRouteBuilder api)
+    {
+        api.MapGetWelcome();
+        api.MapPlantedProblem();
+    }
 }
