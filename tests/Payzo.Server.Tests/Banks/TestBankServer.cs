@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Quartz;
 using TestBank.Core;
 
 namespace Payzo.Server.Tests.Banks;
@@ -134,7 +135,13 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
 
         if (_clock is not null)
         {
-            builder.ConfigureTestServices(services => services.AddSingleton(_clock));
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton(_clock);
+                // All copies share one database. The one with the clock ahead would clean up at once, by its own time, and
+                // delete the codes and requests that the others have just given out.
+                services.Remove(services.Single(service => service.ImplementationType == typeof(QuartzHostedService)));
+            });
         }
     }
 
