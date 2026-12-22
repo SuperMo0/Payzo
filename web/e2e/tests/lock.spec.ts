@@ -23,11 +23,20 @@ const HOME = "أهلاً بك في بايزو"
 const WITH_PIN = "اكتب رقمك السري لفتح بايزو"
 const LOCKED = "بايزو مقفل"
 
-/** Turns Face ID on in Me, for somebody who has just signed up. So they don't have to approve it. */
+async function approveWithPin(page: Page) {
+  await expect(title(page)).toHaveText("اكتب رقمك السري")
+  await tapPin(page)
+}
+
+/**
+ * Turns Face ID on in Me. They have to approve it, also if they have just signed up: only the page that
+ * they signed up in can do without, and this one is loaded anew.
+ */
 async function turnFaceIdOn(page: Page) {
   await page.goto("/me")
   await faceIdRow(page).tap()
   await page.getByRole("button", { name: "تفعيل" }).tap()
+  await approveWithPin(page)
   await expect(faceIdRow(page)).toContainText("مفعّلة")
   await expect(faceIdRow(page)).not.toContainText("غير")
 }
@@ -284,7 +293,9 @@ test("when Face ID doesn't work, the person can try again or use their PIN", asy
   // They close the phone's question, and open it again.
   await closeNextQuestion(page, "create")
   await page.getByRole("button", { name: "تفعيل" }).tap()
+  await approveWithPin(page)
   await expect(alert(page)).toHaveText("لم تُفعَّل بعد. حاول مرة أخرى متى شئت.")
+  // What they approved still counts.
   await page.getByRole("button", { name: "تفعيل" }).tap()
   await expect(faceIdRow(page)).toBeVisible()
 
@@ -349,9 +360,7 @@ test("a phone that already has the passkey, such as in Safari, uses it here too"
   await signIn(page, number)
   await page.goto("/me/face-id")
   await page.getByRole("button", { name: "تفعيل" }).tap()
-  // This time they haven't just chosen their PIN, so they have to approve it.
-  await expect(title(page)).toHaveText("اكتب رقمك السري")
-  await tapPin(page)
+  await approveWithPin(page)
   await expect(page.getByText("هي مفعّلة على هذا الهاتف من قبل")).toBeVisible()
   await page.getByRole("button", { name: "استخدامها هنا" }).tap()
 
