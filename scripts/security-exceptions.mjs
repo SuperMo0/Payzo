@@ -85,30 +85,28 @@ const zizmorFile = () => [
   "write the exception next to its line: # zizmor: ignore[rule] reason",
 ]
 
-/** NuGet refuses a package with a known weakness. MSBuild settings can change that from many files. */
-const nuget = (text) => {
-  const settings = text.replace(/<!--.*?-->/gs, "")
-  return [
-    ...[...settings.matchAll(/<NuGetAuditSuppress\b[^>]*>/gi)]
-      .filter(([item]) => !isReason(item.match(/\bReason="([^"]*)"/i)?.[1]))
-      .map(([item]) => `write a Reason: ${item}`),
-    ...[...settings.matchAll(/.*\bNU190\d.*/gi)].map(
-      ([line]) =>
-        `accept one finding with NuGetAuditSuppress instead: ${line.trim()}`,
+/** NuGet refuses a package with a known weakness. MSBuild settings can change that from many files, and
+ * their comments are read too, so that nothing can hide in one. */
+const nuget = (text) => [
+  ...[...text.matchAll(/<NuGetAuditSuppress\b[^>]*>/gi)]
+    .filter(([item]) => !isReason(item.match(/\bReason="([^"]*)"/i)?.[1]))
+    .map(([item]) => `write a Reason: ${item}`),
+  ...[...text.matchAll(/.*\bNU190\d.*/gi)].map(
+    ([line]) =>
+      `accept one finding with NuGetAuditSuppress instead: ${line.trim()}`,
+  ),
+  ...[
+    ...text.matchAll(
+      /(?<!\/)\bNuGetAudit(Mode|Level)?(\s[^>\n]*>|["'\s]*[>:=])["'\s]*(\w*)/gi,
     ),
-    ...[
-      ...settings.matchAll(
-        /(?<!\/)\bNuGetAudit(Mode|Level)?(\s[^>\n]*>|["'\s]*[>:=])["'\s]*(\w*)/gi,
-      ),
-    ]
-      .filter(
-        ([, part, , value]) =>
-          value.toLowerCase() !==
-          (part?.toLowerCase() === "mode" ? "all" : "true"),
-      )
-      .map(([setting]) => `this could hide a finding: ${setting}`),
   ]
-}
+    .filter(
+      ([, part, , value]) =>
+        value.toLowerCase() !==
+        (part?.toLowerCase() === "mode" ? "all" : "true"),
+    )
+    .map(([setting]) => `this could hide a finding: ${setting}`),
+]
 
 const checks = [
   [/^deploy\/zap\/rules\.tsv$/, zap],

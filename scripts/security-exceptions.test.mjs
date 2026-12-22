@@ -23,7 +23,7 @@ const accepted = [
   ],
   [
     "Directory.Build.props",
-    `<!-- NU1903 --><NuGetAudit>true</NuGetAudit><NuGetAuditSuppress Include="GHSA-1" Reason="${reason}" />`,
+    `<NuGetAudit>true</NuGetAudit><NuGetAuditSuppress Include="GHSA-1" Reason="${reason}" />`,
   ],
 ]
 
@@ -123,6 +123,10 @@ const refused = {
   "NuGet: off in a workflow": [
     ".github/workflows/ci.yml",
     '  NuGetAudit: "false"',
+  ],
+  "NuGet: off between two comments": [
+    ".github/workflows/ci.yml",
+    '# <!--\n  NuGetAudit: "false"\n# -->',
   ],
   "NuGet: only direct packages": [
     "src/A.csproj",

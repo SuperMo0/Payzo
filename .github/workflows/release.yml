@@ -4,7 +4,7 @@
 # Deploying comes with ticket #58. It must check more than "is it signed", because a workflow in a pull
 # request can sign too. This accepts only an image that this workflow signed for that version:
 #
-#   gh attestation verify oci://localhost:5000/payzo-server@sha256:... --repo SuperMo0/Payzo \
+#   gh attestation verify oci://ghcr.io/supermo0/payzo-server@sha256:... --repo SuperMo0/Payzo \
 #     --signer-workflow SuperMo0/Payzo/.github/workflows/release.yml --source-ref refs/tags/v1.2.3
 #
 # It must also deploy by that sha256 digest, the same one that was tested on staging: a name such as
@@ -12,7 +12,8 @@
 name: Release
 
 on:
-  pull_request:
+  push:
+    tags: ["v*"]
 
 permissions: {}
 
@@ -28,6 +29,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      packages: write # publishes the image, still without a name
     strategy:
       matrix:
         include:
@@ -38,7 +40,7 @@ jobs:
             context: web
             file: web/Dockerfile
     env:
-      IMAGE: localhost:5000/payzo-${{ matrix.name }}
+      IMAGE: ghcr.io/supermo0/payzo-${{ matrix.name }}
     outputs:
       server: ${{ steps.scanned.outputs.server }}
       web: ${{ steps.scanned.outputs.web }}
@@ -48,22 +50,17 @@ jobs:
           persist-credentials: false
           fetch-depth: 0 # with the history of main, for the next step
       - name: Only what is on main can be released
-        id: main
-        continue-on-error: true
         run: |
           if ! git merge-base --is-ancestor HEAD origin/main; then
             echo "::error::This version isn't on main, so its checks may not have passed."
             exit 1
           fi
-      - name: "Proof only: a pull request isn't on main, so the step before must have refused it"
-        run: test "$OUTCOME" = failure
-        env:
-          OUTCOME: ${{ steps.main.outcome }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          driver-opts: network=host
-      - name: "Proof only: a registry of this job"
-        run: docker run --detach --name registry --publish 5000:5000 --volume "$RUNNER_TEMP/registry:/var/lib/registry" registry:3
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
       - name: Build and publish the image, with a list of its contents (SBOM)
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -84,17 +81,6 @@ jobs:
           NAME: ${{ matrix.name }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: echo "$NAME=$DIGEST" >> "$GITHUB_OUTPUT"
-      - name: "Proof only: keep the registry for the second job"
-        env:
-          NAME: ${{ matrix.name }}
-        run: |
-          docker stop registry
-          sudo tar -c -f "registry-$NAME.tar" -C "$RUNNER_TEMP/registry" .
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: registry-${{ matrix.name }}
-          path: registry-${{ matrix.name }}.tar
-          retention-days: 1
 
   sign:
     name: Sign, then name
@@ -102,71 +88,36 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      actions: read # proof only: the registry of the first job
+      packages: write # adds the signature and the name to the images
       id-token: write # proves to the signing service which workflow this is
       attestations: write # keeps the signature on GitHub
     steps:
-      - name: "Proof only: the registry as the first job left it"
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir registry
-          for name in server web; do
-            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "registry-$name"
-            tar -x -f "registry-$name.tar" -C registry
-          done
-          docker run --detach --name registry --publish 5000:5000 --volume "$PWD/registry:/var/lib/registry" registry:3
-          sleep 3
-          echo "Names before signing:"
-          curl -s localhost:5000/v2/payzo-server/tags/list localhost:5000/v2/payzo-web/tags/list
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
       # Each signature says where the image and its list of contents were built, and from which code.
       - name: Sign the server's image
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-name: localhost:5000/payzo-server
+          subject-name: ghcr.io/supermo0/payzo-server
           subject-digest: ${{ needs.build.outputs.server }}
-          push-to-registry: false
+          push-to-registry: true
           create-storage-record: false # only organisations have these
       - name: Sign the web image
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-name: localhost:5000/payzo-web
+          subject-name: ghcr.io/supermo0/payzo-web
           subject-digest: ${{ needs.build.outputs.web }}
-          push-to-registry: false
+          push-to-registry: true
           create-storage-record: false
       - name: Name both images after the version
         env:
-          SERVER: localhost:5000/payzo-server
+          SERVER: ghcr.io/supermo0/payzo-server
           SERVER_DIGEST: ${{ needs.build.outputs.server }}
-          WEB: localhost:5000/payzo-web
+          WEB: ghcr.io/supermo0/payzo-web
           WEB_DIGEST: ${{ needs.build.outputs.web }}
         run: |
-          docker buildx imagetools create --tag "$SERVER:v1.2.3-proof" "$SERVER@$SERVER_DIGEST"
-          docker buildx imagetools create --tag "$WEB:v1.2.3-proof" "$WEB@$WEB_DIGEST"
-      - name: "Proof only: the names point at the digests that were scanned and signed"
-        env:
-          SERVER_DIGEST: ${{ needs.build.outputs.server }}
-          WEB_DIGEST: ${{ needs.build.outputs.web }}
-        run: |
-          for pair in "server $SERVER_DIGEST" "web $WEB_DIGEST"; do
-            read -r name digest <<<"$pair"
-            named=$(docker buildx imagetools inspect "localhost:5000/payzo-$name:v1.2.3-proof" --format '{{ .Manifest.Digest }}')
-            echo "$name: signed $digest, named $named"
-            test "$digest" = "$named"
-          done
-      - name: "Proof only: the list of contents names the packages of the app"
-        run: |
-          docker buildx imagetools inspect localhost:5000/payzo-web:v1.2.3-proof --format '{{ json .SBOM }}' |
-            jq -r '[.SPDX, .AdditionalSPDXs[]?] | map(.packages[]) | "\(length) entries", (.[] | select(.name == "react" or .name == "zod" or .name == "caddy") | "\(.name) \(.versionInfo)")' | sort -u
-      - name: "Proof only: 'is it signed' accepts a pull request, and the check for #58 refuses it"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          IMAGE: localhost:5000/payzo-server@${{ needs.build.outputs.server }}
-        run: |
-          gh attestation verify "oci://$IMAGE" --repo SuperMo0/Payzo
-          echo "---"
-          if gh attestation verify "oci://$IMAGE" --repo SuperMo0/Payzo \
-            --signer-workflow SuperMo0/Payzo/.github/workflows/release.yml --source-ref refs/tags/v1.2.3; then
-            echo "::error::accepted a signature from a pull request"
-            exit 1
-          fi
+          docker buildx imagetools create --tag "$SERVER:$GITHUB_REF_NAME" "$SERVER@$SERVER_DIGEST"
+          docker buildx imagetools create --tag "$WEB:$GITHUB_REF_NAME" "$WEB@$WEB_DIGEST"
