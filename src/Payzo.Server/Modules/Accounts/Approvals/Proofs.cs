@@ -17,10 +17,15 @@ internal sealed class Proofs(
     public async Task<ApprovalCheck> CheckAsync(
         Proof proof, ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken)
     {
-        // Before anybody looks at the proof, so nobody can go on guessing the PIN with payments.
-        if (subject.IsPayment && await WhyNoPaymentAsync(proof.Pin is null, cancellationToken) is { } locked)
+        // Both before anybody looks at the proof, so nobody can go on guessing the PIN here.
+        if (subject.IsPayment && await customers.ArePaymentsLockedAsync(customer.Id, cancellationToken))
         {
-            return new(locked);
+            return new(AccountProblems.PaymentsLocked);
+        }
+
+        if (proof.Pin is not null && session.HasUsedUpPins && !subject.PinAlwaysCounts)
+        {
+            return new(AccountProblems.SignInAgain);
         }
 
         // Read before the check. If the PIN changes in between, the approval belongs to the old one, and counts for nothing.
@@ -42,12 +47,9 @@ internal sealed class Proofs(
         return new(new Approval(subject, securityStamp));
     }
 
-    public Task<IResult?> WhyNoPaymentAsync(CancellationToken cancellationToken) => WhyNoPaymentAsync(session.HasPasskey, cancellationToken);
-
-    /// <param name="withPasskey">Face ID and fingerprints still count on a phone where the PIN doesn't.</param>
-    private async Task<IResult?> WhyNoPaymentAsync(bool withPasskey, CancellationToken cancellationToken) =>
+    public async Task<IResult?> WhyNoPaymentAsync(CancellationToken cancellationToken) =>
         await customers.ArePaymentsLockedAsync(customer.Id, cancellationToken) ? AccountProblems.PaymentsLocked
-        : session.HasUsedUpPins && !withPasskey ? AccountProblems.SignInAgainToPay
+        : session.HasUsedUpPins && !session.HasPasskey ? AccountProblems.SignInAgain // Face ID and fingerprints still count there
         : null;
 
     /// <summary>Checks the PIN of the current customer, who has proven that this number is theirs.</summary>
@@ -55,6 +57,13 @@ internal sealed class Proofs(
     /// <returns>What to answer if it is wrong or can't be tried now, and null if it is right.</returns>
     public async Task<IResult?> CheckPinAsync(Guid id, PhoneNumber phone, string pin, Guid? session, HttpContext context, CancellationToken cancellationToken)
     {
+        // Before it takes a turn. Otherwise somebody who goes on typing on a stolen phone could take all turns of its owner.
+        if (await customers.FindWaitAsync(id, session, cancellationToken) is { } stillPaused)
+        {
+            log.TooManyPins(id);
+            return SignInProblems.TooManyPins(context, stillPaused);
+        }
+
         using var turn = await turns.TakeAsync(phone, cancellationToken);
         if (turn.Refusal(context) is { } refusal)
         {

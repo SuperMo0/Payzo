@@ -47,6 +47,18 @@ internal sealed class CustomerDirectory(
     }
 
     /// <summary>
+    /// Says how long the current customer has to wait before a PIN is looked at, if there were too many wrong ones. Ask this
+    /// before anything that a flood of tries could use up. <see cref="CheckPinAsync"/> asks again.
+    /// </summary>
+    /// <param name="session">As in <see cref="CheckPinAsync"/>.</param>
+    public async Task<TimeSpan?> FindWaitAsync(Guid id, Guid? session, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var customer = await database.Customers.AsNoTracking().SingleAsync(one => one.Id == id, cancellationToken);
+        return WaitAt(customer, await FindPlaceAsync(customer, session, cancellationToken));
+    }
+
+    /// <summary>
     /// Checks the PIN of the current customer. After five wrong ones in a row, the next try must wait for 15 minutes,
     /// and after each further one twice as long, up to a day. Identity's own pause is always the same. Only somebody who
     /// holds the phone gets this far, so a stranger can't make its owner wait. The fifth also locks payments until there is
@@ -55,9 +67,9 @@ internal sealed class CustomerDirectory(
     /// <param name="id">The current customer.</param>
     /// <param name="pin">What they typed.</param>
     /// <param name="session">
-    /// The phone where it was typed, or null while signing in. Five wrong ones from a phone count for the whole account, and
-    /// what is typed there afterwards only for that phone. Somebody with a stolen phone or a copied cookie can so make the
-    /// owner wait once, and not for ever.
+    /// The phone where it was typed, or null while signing in, which counts like one more phone. Five wrong ones from a phone
+    /// count for the whole account, and what is typed there afterwards only for that phone. Somebody with a stolen phone, its
+    /// SIM card or a copied cookie can so make the owner wait once with each, and not for ever.
     /// </param>
     /// <param name="cancellationToken">Stops waiting for a turn. From the check on, nothing looks at it.</param>
     public async Task<PinCheck> CheckPinAsync(Guid id, string pin, Guid? session, CancellationToken cancellationToken)
@@ -66,49 +78,86 @@ internal sealed class CustomerDirectory(
         // before anybody hears whether it was right.
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var customer = await GetLockedAsync(id, cancellationToken);
-        var phone = session is null ? null : await database.Sessions.AsNoTracking().SingleAsync(one => one.Id == session, cancellationToken);
+        var place = await FindPlaceAsync(customer, session, cancellationToken);
 
         // From here on, nothing looks at the cancellation token: whoever hangs up can't take a try back.
-        var now = time.GetUtcNow();
-        var pausedUntil = phone?.PinPausedUntil > (customer.LockoutEnd ?? default) ? phone.PinPausedUntil : customer.LockoutEnd;
-        if (pausedUntil - now is { Ticks: > 0 } wait)
+        if (WaitAt(customer, place) is { } wait)
         {
             return new(IsRight: false, wait);
         }
 
+        var now = time.GetUtcNow();
         var isRight = await customers.CheckPasswordAsync(customer, pin);
+        var signingInHelpedToLock = false;
         if (isRight)
         {
             Ensure(await customers.ResetAccessFailedCountAsync(customer));
         }
-        else if (phone?.PinsUsedUpAt is null)
+        else if (place.UsedUpAt is null)
         {
             Ensure(await customers.AccessFailedAsync(customer));
             if (customer.AccessFailedCount >= FreeTries)
             {
                 customer.PaymentsLockedAt ??= now;
                 Ensure(await customers.SetLockoutEndDateAsync(customer, now + PauseAfter(customer.AccessFailedCount)));
+                signingInHelpedToLock = session is null || customer.SignInWrongPins > 0;
             }
         }
 
-        if (phone is not null && (!isRight || phone.WrongPins > 0))
+        // On a phone that has used up its five, the right PIN gives none back: it can be the owner's, and the wrong ones those of
+        // somebody with a copy of its cookie. It has to sign in again. Whoever signs in has just shown that they hold the number.
+        await SaveAsync(
+            id, session,
+            !isRight ? place.AfterWrongPin(now) : session is not null && place.UsedUpAt is not null ? place : place with { WrongPins = 0, PausedUntil = null });
+        if (signingInHelpedToLock)
         {
-            var wrong = isRight ? 0 : phone.WrongPins + 1;
-            DateTimeOffset? paused = wrong >= FreeTries ? now + PauseAfter(wrong) : null;
-            var usedUp = phone.PinsUsedUpAt ?? (wrong >= FreeTries ? now : null);
-            await database.Sessions.Where(one => one.Id == phone.Id).ExecuteUpdateAsync(
-                one => one.SetProperty(it => it.WrongPins, wrong).SetProperty(it => it.PinPausedUntil, paused).SetProperty(it => it.PinsUsedUpAt, usedUp),
-                CancellationToken.None);
+            // One wrong PIN while signing in, and four on a phone whose owner then types the right one: without this, somebody
+            // who can do both could lock payments five times. It costs the owner nothing.
+            await database.Customers.Where(one => one.Id == id && one.SignInPinsUsedUpAt == null)
+                .ExecuteUpdateAsync(one => one.SetProperty(it => it.SignInPinsUsedUpAt, now), CancellationToken.None);
         }
 
         await transaction.CommitAsync(CancellationToken.None);
         return new(isRight, Wait: null, HasLockedPayments: customer.PaymentsLockedAt == now);
     }
 
+    private TimeSpan? WaitAt(Customer customer, PinPlace place)
+    {
+        var until = place.PausedUntil > (customer.LockoutEnd ?? default) ? place.PausedUntil : customer.LockoutEnd;
+        return until - time.GetUtcNow() is { Ticks: > 0 } wait ? wait : null;
+    }
+
+    private async Task<PinPlace> FindPlaceAsync(Customer customer, Guid? session, CancellationToken cancellationToken) =>
+        session is null
+            ? new(customer.SignInWrongPins, customer.SignInPinPausedUntil, customer.SignInPinsUsedUpAt)
+            : await database.Sessions.Where(one => one.Id == session)
+                .Select(one => new PinPlace(one.WrongPins, one.PinPausedUntil, one.PinsUsedUpAt)).SingleAsync(cancellationToken);
+
+    private Task<int> SaveAsync(Guid id, Guid? session, PinPlace place) => session is null
+        ? database.Customers.Where(one => one.Id == id).ExecuteUpdateAsync(
+            one => one.SetProperty(it => it.SignInWrongPins, place.WrongPins).SetProperty(it => it.SignInPinPausedUntil, place.PausedUntil)
+                .SetProperty(it => it.SignInPinsUsedUpAt, place.UsedUpAt),
+            CancellationToken.None)
+        : database.Sessions.Where(one => one.Id == session).ExecuteUpdateAsync(
+            one => one.SetProperty(it => it.WrongPins, place.WrongPins).SetProperty(it => it.PinPausedUntil, place.PausedUntil)
+                .SetProperty(it => it.PinsUsedUpAt, place.UsedUpAt),
+            CancellationToken.None);
+
     private static TimeSpan PauseAfter(int wrongPins)
     {
         var pause = FirstPause * Math.Pow(2, Math.Min(wrongPins - FreeTries, 10));
         return pause < LongestPause ? pause : LongestPause;
+    }
+
+    /// <summary>What is known about one place where PINs are typed: a phone, or signing in.</summary>
+    /// <param name="WrongPins">How many in a row.</param>
+    /// <param name="PausedUntil">Until then, no PIN counts there.</param>
+    /// <param name="UsedUpAt">Since when wrong ones from there count only there.</param>
+    private sealed record PinPlace(int WrongPins, DateTimeOffset? PausedUntil, DateTimeOffset? UsedUpAt)
+    {
+        public PinPlace AfterWrongPin(DateTimeOffset now) => WrongPins + 1 < FreeTries
+            ? this with { WrongPins = WrongPins + 1 }
+            : new(WrongPins + 1, now + PauseAfter(WrongPins + 1), UsedUpAt ?? now);
     }
 
     /// <summary>Whether five wrong PINs have locked the current customer's payments.</summary>
@@ -120,7 +169,7 @@ internal sealed class CustomerDirectory(
 
     /// <summary>
     /// Gives the current customer another PIN. That also ends the wait after too many wrong ones, and opens payments again.
-    /// Only a phone where five wrong ones were typed still can't pay with the PIN (<see cref="CheckPinAsync"/>).
+    /// It gives nothing back to a phone where five wrong ones were typed, or to signing in (<see cref="CheckPinAsync"/>).
     /// </summary>
     /// <param name="session">The phone that they use for it. It doesn't have to wait any more either.</param>
     /// <returns>False if another phone changed it at this very moment, so that the approval came from the PIN before.</returns>
@@ -139,8 +188,11 @@ internal sealed class CustomerDirectory(
         Ensure(await customers.ResetAccessFailedCountAsync(customer));
         customer.PaymentsLockedAt = null;
         Ensure(await customers.SetLockoutEndDateAsync(customer, lockoutEnd: null));
-        await database.Sessions.Where(one => one.Id == session)
-            .ExecuteUpdateAsync(one => one.SetProperty(it => it.WrongPins, 0).SetProperty(it => it.PinPausedUntil, (DateTimeOffset?)null), cancellationToken);
+        await database.Sessions.Where(one => one.Id == session).ExecuteUpdateAsync(
+            one => one.SetProperty(it => it.WrongPins, it => it.PinsUsedUpAt == null ? 0 : it.WrongPins).SetProperty(it => it.PinPausedUntil, (DateTimeOffset?)null),
+            cancellationToken);
+        await database.Customers.Where(one => one.Id == id)
+            .ExecuteUpdateAsync(one => one.SetProperty(it => it.SignInPinPausedUntil, (DateTimeOffset?)null), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
     }

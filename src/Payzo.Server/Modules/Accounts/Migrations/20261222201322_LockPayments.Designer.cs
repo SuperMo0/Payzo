@@ -12,8 +12,8 @@ using Payzo.Server.Modules.Accounts;
 namespace Payzo.Server.Modules.Accounts.Migrations;
 
 [DbContext(typeof(AccountsDbContext))]
-[Migration("20261222174439_LockPayments")]
-partial class _20261222174439_LockPayments
+[Migration("20261222201322_LockPayments")]
+partial class _20261222201322_LockPayments
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -127,6 +127,20 @@ partial class _20261222174439_LockPayments
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("security_stamp");
+
+                b.Property<DateTimeOffset?>("SignInPinPausedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sign_in_pin_paused_until");
+
+                b.Property<DateTimeOffset?>("SignInPinsUsedUpAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sign_in_pins_used_up_at");
+
+                b.Property<int>("SignInWrongPins")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("sign_in_wrong_pins");
 
                 b.Property<string>("UserName")
                     .IsRequired()
