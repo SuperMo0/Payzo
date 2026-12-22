@@ -155,7 +155,6 @@ internal sealed partial class LinkedAccounts(
 
         await database.LinkedAccounts.Where(one => one.Id == account).ExecuteDeleteAsync(cancellationToken);
         var unused = permissions.Add(removed.Bank.Id, removed.Access);
-        await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         Removed(customer.Id, account, removed.Bank.Id);
         return new(RemoveOutcome.Removed, unused);
@@ -168,8 +167,6 @@ internal sealed partial class LinkedAccounts(
     private async Task<IDbContextTransaction> BeginChangeAsync(CancellationToken cancellationToken)
     {
         var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        await database.Database.ExecuteSqlAsync(
-            $"select pg_advisory_xact_lock(hashtextextended({$"banks.linked_accounts/{customer.Id}"}, 0))", cancellationToken);
         return transaction;
     }
 
@@ -194,7 +191,7 @@ internal sealed partial class LinkedAccounts(
     private async Task LeaveReceivingAsync(Guid account, CancellationToken cancellationToken)
     {
         var hidden = await database.LinkedAccounts.Where(one => one.Id != account).Select(one => (Guid?)one.Id).FirstOrDefaultAsync(cancellationToken);
-        if (hidden is not null)
+        if (hidden == Guid.Empty)
         {
             await SetReceivingAsync(hidden.Value, cancellationToken);
             return;

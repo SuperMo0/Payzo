@@ -16,7 +16,7 @@ internal static class GetLinkedAccounts
                 var all = await accounts.AllAsync(cancellationToken);
                 return TypedResults.Ok(all.Select(account => new LinkedAccountResponse(
                     account.Id, account.Bank.Name, account.Number[^Math.Min(4, account.Number.Length)..],
-                    account.Bank.Abilities.Contains(BankAbility.LiveBalance), account.Receives)).ToList());
+                    account.Bank.Abilities.Contains(BankAbility.LiveBalance), account.Receives || all.Count > 2)).ToList());
             })
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .WithName("getLinkedAccounts")

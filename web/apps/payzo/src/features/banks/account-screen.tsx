@@ -123,7 +123,7 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
         <Approve
           what={t("account.approve.receive", wordsOf(account))}
           askForPasskey={() =>
-            getReceivingAccountOptions({ account: account.id })
+            getReceivingAccountOptions({ account: others[0]!.id })
           }
           onProof={async (proof) => {
             try {
@@ -166,11 +166,7 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
               await removeAccount({ ...request, ...proof })
             } catch (error) {
               const refusal = refusalOf(error)
-              if (
-                refusal !== "unknown-account" &&
-                refusal !== "choose-receiving-account"
-              )
-                throw error
+              if (refusal !== "choose-receiving-account") throw error
               // Another phone was faster, or the first answer got lost and the account is gone.
               const now = await askAgain()
               if (now.some(({ id }) => id === account.id)) {
@@ -249,12 +245,7 @@ function Start({ account, others, problem, onReceive, onRemove }: StartProps) {
             {t("account.receiveHere")}
           </Button>
         )}
-        <Button
-          wide
-          variant="secondary"
-          aria-describedby={whatHappens}
-          onClick={onRemove}
-        >
+        <Button wide variant="secondary" onClick={onRemove}>
           {t("account.remove")}
         </Button>
       </div>
