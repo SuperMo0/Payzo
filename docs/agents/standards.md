@@ -15,6 +15,7 @@ Chosen so far:
 - **Work at fixed times:** Quartz.NET. A payment that waits for a bank keeps its state in PostgreSQL, so no workflow engine such as Temporal is needed.
 - **Installing the app and opening it offline:** Workbox, through `vite-plugin-pwa`.
 - **Components:** shadcn/ui on Base UI.
+- **React hooks:** React's own first, then those of the libraries we already have (TanStack, Zustand, React Hook Form, Base UI), then `@mantine/hooks`, for example for a media query, a timer or the page's title. Only what none of them has is written here.
 
 ## The API
 
@@ -38,7 +39,7 @@ The two drafts aren't RFCs yet, so they can still change. When a new version com
 ## Banks
 
 - **Messages:** ISO 20022.
-- **Signatures on messages:** RFC 9421, with a digest of the content (RFC 9530). If no widely used library has these when the ticket starts, use JWS (RFC 7515). Never a scheme of our own.
+- **Signatures on messages:** RFC 9421, with a digest of the content (RFC 9530). In December 2026 no widely used .NET library had these. If that is still so when the ticket starts, use JWS (RFC 7515). Never a scheme of our own.
 - **Going to a bank's page and back:** OAuth 2.0 as above, wherever the bank offers it.
 
 ## Notifications and email
