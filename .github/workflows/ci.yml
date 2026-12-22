@@ -33,6 +33,8 @@ jobs:
           cache: true
           cache-dependency-path: "**/packages.lock.json"
       - run: dotnet restore --locked-mode
+      - name: Licences of the packages
+        run: node scripts/server-licences.mjs
       - name: Build (warnings are errors)
         run: dotnet build --no-restore
       - name: Formatting and code style

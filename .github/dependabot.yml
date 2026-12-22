@@ -1,5 +1,7 @@
 # Once a week, one pull request per group with the new versions that are at least a week old: a bad
-# release is usually found within days. A repair of a known vulnerability doesn't wait for any of this.
+# release is usually found within days. When a package of the app has a known vulnerability, its repair
+# doesn't wait for any of this. For the server's packages, GitHub can't tell: it doesn't see their
+# versions. NuGet checks those itself, and the weekly "Security" run fails.
 version: 2
 updates:
   - package-ecosystem: nuget

@@ -18,7 +18,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/
 - Before any UI work, load the `vercel-react-best-practices` skill and follow it.
 - Audit every UI pull request against Google's `modern-web-guidance` skill, running `modern-web-guidance@1.0.5` where it says `@latest`, and fix or explain each finding before asking for review.
 - The frontend shows what the API returns: when a screen needs combined, totalled or reshaped data, build a proper API endpoint for it instead of aggregating or working around it in the client.
-- Fix what a security check finds. If a finding is no real risk, accept it with a written reason where that check looks: `deploy/zap/rules.tsv` (ZAP), `.grype.yaml` (container images), `.github/workflows/security.yml` (packages and licences), or the comment on the dismissed alert (CodeQL).
+- Fix what a security check finds. If a finding is no real risk, accept it with a written reason where that check looks: `deploy/zap/rules.tsv` (ZAP), `.grype.yaml` (container images), `.github/dependency-review.yml` (licences, and weaknesses in the app's packages), a `NuGetAuditSuppress` in `Directory.Build.props` (weaknesses in the server's packages), a `zizmor: ignore[rule]` comment (workflows), or the comment on the dismissed alert (CodeQL). `scripts/security-exceptions.mjs` checks that the reason is there, except on GitHub's alerts.
 - In workflows, pin every action to a full commit SHA with its version in a comment, and give each job only the permissions it needs.
 - Never run an active attack scan against production.
 
@@ -37,6 +37,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/
 - Web, in `web/`: `pnpm install` once, then `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and `pnpm build`.
 - Browser tests, in `web/`: `pnpm test:browser`. They need a browser, installed once with `pnpm --filter @payzo/e2e exec playwright install chromium`. To test a stack that is already running, set the variables named in `web/e2e/stack.ts`.
 - Look for security mistakes in the running app: `docker compose run --rm zap`. If ZAP can't write its report on Linux, run `chmod o+w deploy/zap` first.
+- Reasons of accepted security findings, and licences of the server's packages: `node scripts/security-exceptions.mjs`, and `node scripts/server-licences.mjs` after a `dotnet restore`.
 - After changing an endpoint: `scripts/api-client.sh`, and commit what it changes.
 - After changing a module's tables: `scripts/add-migration.sh <Module> <Name>`. Then write the grants into the migration by hand: `payzo_app`, the role the server signs in with, can do only what a migration grants it.
 
