@@ -49,7 +49,7 @@ This is what Payzo and our gateway speak (ADR 0004). A bank's own interface may 
 
 - **Messages:** ISO 20022.
 - **Signatures on messages:** each message travels in a signed JWT (RFC 7519, RFC 7515, ES256), and public keys come as a key set (RFC 7517) or are handed over in person, with their fingerprint (RFC 7638).
-- **Linking an account:** the [FAPI 2.0 Security Profile](https://openid.net/specs/fapi-security-profile-2_0-final.html), with OpenIddict on both sides: its server in the gateway, and its client in Payzo.
+- **Linking an account:** the [FAPI 2.0 Security Profile](https://openid.net/specs/fapi-security-profile-2_0-final.html), with OpenIddict on both sides: its server in the gateway, and its client in Payzo. **Giving the permission back:** RFC 7009.
 - **References:** the payment's id as `EndToEndId`, and a `UETR`, which is a UUID of version 4 (RFC 9562).
 
 ## Notifications and email
