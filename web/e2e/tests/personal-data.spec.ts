@@ -157,6 +157,9 @@ test("signing up leaves no personal data in the browser's console, an address, a
   })
   page.on("response", async (response) => {
     if (!response.url().includes("/api/v1/sign-")) return
+    // What somebody new can turn Face ID on with.
+    if (response.url().endsWith("/sign-up"))
+      secrets.push(((await response.json()) as { approval: string }).approval)
     for (const cookie of await response.headerValues("set-cookie")) {
       const [, value] = /^[^=]+=([^;]+)/.exec(cookie) ?? []
       if (value) secrets.push(value)
@@ -168,7 +171,7 @@ test("signing up leaves no personal data in the browser's console, an address, a
   await page.getByRole("link", { name: "ملفي" }).tap()
   await expect(page.getByRole("img", { name: "رقم ينتهي" })).toBeVisible()
   const code = await codeFor(request, number)
-  expect(secrets).toHaveLength(2) // of the sign-in, and of the session
+  expect(secrets).toHaveLength(3) // of the sign-in, of the session, and of the approval
 
   // All of it did leave something there, only without the personal data.
   const since = new Date(started).toISOString()

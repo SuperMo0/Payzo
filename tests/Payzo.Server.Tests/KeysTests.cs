@@ -85,6 +85,36 @@ public sealed class KeysTests(PayzoServer server)
         Assert.DoesNotContain("Keys:", printed, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A passkey belongs to one domain. With the wrong one nobody could unlock with Face ID, and with somebody else's, a
+    /// false page could.
+    /// </summary>
+    [Theory]
+    [InlineData("", "Passkeys:Domain is missing")]
+    [InlineData("localhost", "Passkeys:Domain can't be localhost outside a developer's own computer")]
+    [InlineData("https://payzo.example", "Passkeys:Domain is not a domain, such as payzo.example")]
+    [InlineData("payzo.example:443", "Passkeys:Domain is not a domain, such as payzo.example")]
+    [InlineData("Payzo.example", "Passkeys:Domain is not a domain, such as payzo.example")]
+    [InlineData("example", "Passkeys:Domain is not a domain, such as payzo.example")]
+    [InlineData("10.0.0.1", "Passkeys:Domain is not a domain, such as payzo.example")]
+    public async Task It_needs_to_know_its_own_domain_for_passkeys(string domain, string reason)
+    {
+        var printed = await server.RefusesToStartInProductionAsync(
+            (Certificate, NewCertificate()), (Hashing, NewHashingKey()), ("Passkeys__Domain", domain));
+
+        Assert.Contains(reason, printed, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_good_domain_is_nothing_to_complain_about()
+    {
+        var printed = await server.RefusesToStartInProductionAsync(
+            (Certificate, NewCertificate()), (Hashing, NewHashingKey()), ("Passkeys__Domain", "app.payzo.example"));
+
+        Assert.Contains("CodeSender", printed, StringComparison.Ordinal); // the only thing that is missing here
+        Assert.DoesNotContain("Passkeys", printed, StringComparison.Ordinal);
+    }
+
     /// <summary>All accounts would be unreadable, and new keys would only hide it.</summary>
     [Fact]
     public async Task With_secrets_that_do_not_fit_the_database_it_does_not_start_and_makes_no_new_keys()

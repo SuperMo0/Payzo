@@ -19,6 +19,12 @@ internal sealed record RateLimit(string Counter, bool IsAllowed, int Most, int L
 /// </remarks>
 internal sealed class RateLimits(IConnectionMultiplexer redis, TimeProvider time)
 {
+    /// <summary>
+    /// Only while the counter is still there: a new one would never end. It is a script, because a transaction with a
+    /// condition does nothing at all, and doesn't say so, when another copy of the server counts at the same moment.
+    /// </summary>
+    private const string GiveBack = "if redis.call('EXISTS', KEYS[1]) == 1 then redis.call('DECR', KEYS[1]) end";
+
     /// <param name="what">What is counted, and for whom. Never with personal data in it: use a keyed hash.</param>
     /// <param name="most">How many there can be in one window.</param>
     /// <param name="window">How long a window lasts.</param>
@@ -42,12 +48,5 @@ internal sealed class RateLimits(IConnectionMultiplexer redis, TimeProvider time
     }
 
     /// <summary>For something that was counted and then didn't happen.</summary>
-    public async Task GiveBackAsync(RateLimit limit)
-    {
-        // Only while it is still there: a new one would never end.
-        var transaction = redis.GetDatabase().CreateTransaction();
-        transaction.AddCondition(Condition.KeyExists(limit.Counter));
-        _ = transaction.StringDecrementAsync(limit.Counter);
-        await transaction.ExecuteAsync();
-    }
+    public Task GiveBackAsync(RateLimit limit) => redis.GetDatabase().ScriptEvaluateAsync(GiveBack, [limit.Counter]);
 }

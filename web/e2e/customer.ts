@@ -1,10 +1,13 @@
-import { randomInt } from "node:crypto"
+import { createHmac, hkdfSync, randomInt } from "node:crypto"
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
 import {
   type APIRequestContext,
   expect,
   type Page,
   test as base,
 } from "@playwright/test"
+import { compose, root } from "./stack.ts"
 
 /** The PIN of every customer here. */
 export const PIN = "481516"
@@ -51,17 +54,63 @@ export async function signUp(page: Page, number = newNumber()) {
   return number
 }
 
+/** Signs in to an account that is there already, without the screens. The page is then another phone. */
+export async function signIn(page: Page, number: string) {
+  await askForCode(page, number)
+  await checkCode(page, number)
+  await send(page, "/sign-in", { pin: PIN })
+}
+
+/** What the server finds a customer by: a keyed hash, whose key for a developer's computer is public. */
+function lookupOf(number: string) {
+  const settings = resolve(
+    root,
+    "src/Payzo.Server/appsettings.Development.json",
+  )
+  const [, secret] = /"Hashing": "([^"]+)"/.exec(
+    readFileSync(settings, "utf8"),
+  )!
+  const key = hkdfSync(
+    "sha256",
+    Buffer.from(secret!, "base64"),
+    "",
+    "phone-lookup",
+    32,
+  )
+  return createHmac("sha256", Buffer.from(key))
+    .update(`+963${number}`)
+    .digest("hex")
+    .toUpperCase()
+}
+
+/**
+ * Locks this customer's phones on the server, as five minutes without use do. Nobody can move the
+ * server's clock from here, but a phone without a time of last use is locked too.
+ */
+export function lockOnServer(number: string) {
+  const changed = compose(
+    ...["exec", "-T", "postgres", "psql", "-U", "postgres", "payzo", "-c"],
+    `update accounts.sessions set active_at = null where customer_id =
+      (select id from accounts.customers where phone_lookup = '${lookupOf(number)}')`,
+  )
+  expect(changed).toMatch(/^UPDATE [1-9]/)
+}
+
+/** Lets five minutes and a bit go by in the app. The page needs `page.clock.install()`. */
+export const waitUntilLocked = (page: Page) => page.clock.fastForward("05:01")
+
 /** Types a PIN on the keys of the screen. */
 export async function tapPin(page: Page, pin = PIN) {
   for (const digit of pin)
     await page.getByRole("button", { name: digit, exact: true }).tap()
 }
 
-/** Makes an account the way a person does, in the app at this address. */
+/** Makes an account the way a person does, in the app at this address, `until` the screen with this title. */
 export async function signUpOnScreen(
   page: Page,
   number = newNumber(),
   address = "/",
+  { until = "أهلاً بك في بايزو" } = {},
 ) {
   await page.goto(address)
   await page.getByLabel("رقم الهاتف").fill(number)
@@ -74,7 +123,7 @@ export async function signUpOnScreen(
   await tapPin(page)
   await page.getByRole("heading", { name: "أعد كتابة" }).waitFor()
   await tapPin(page)
-  await page.getByRole("navigation").waitFor()
+  await page.getByRole("heading", { name: until, level: 1 }).waitFor()
   return number
 }
 

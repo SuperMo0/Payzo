@@ -5,7 +5,7 @@
       "dist/index.html",
       "dist/assets/index-*.css",
       "dist/assets/{first-paint,index,packages,rolldown-runtime,session,record-error,logo}-*.js",
-      "dist/assets/{sign-in,route,steps,use-steps,form,format,useMutation,useTransitionStatus,use-language}-*.js"
+      "dist/assets/{sign-in,route,steps,use-steps,form,format,useMutation,useTransitionStatus,use-language,problem-of,error-words}-*.js"
     ],
     "limit": "170 kB"
   },
@@ -15,7 +15,8 @@
       "dist/index.html",
       "dist/assets/index-*.css",
       "dist/assets/{first-paint,index,packages,rolldown-runtime,session,record-error,logo}-*.js",
-      "dist/assets/{_signed-in,update-offer}-*.js"
+      "dist/assets/{_signed-in,update-offer}-*.js",
+      "dist/assets/{route,lock-screen,proof-pad,pin-pad,format,useMutation,problem-of,error-words}-*.js"
     ],
     "limit": "170 kB"
   },
@@ -30,7 +31,8 @@
       "dist/index.html",
       "dist/assets/*.{css,js,woff2}",
       "!dist/assets/{install-guide,telemetry}-*",
-      "!dist/assets/{sign-in,steps,use-steps,form,code,age,too-young,new-pin,pin,pin-pad}-*"
+      "!dist/assets/{sign-in,steps,use-steps,form,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id}-*",
+      "!dist/assets/pin-????????.js"
     ],
     "limit": "260 kB"
   }

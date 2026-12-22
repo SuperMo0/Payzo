@@ -5,24 +5,31 @@
  * OpenAPI spec version: 1.0.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import {
-  MeResponse
+  MeResponse,
+  NewPasskeyOptionsResponse
 } from './model';
 import type {
+  ChangePinRequest,
+  PasskeyRequest,
   ProblemDetails
 } from './model';
 
@@ -33,6 +40,26 @@ import type { ErrorType } from '../request';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -152,3 +179,359 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
 
 
 
+export const getChangePinUrl = () => {
+
+
+
+
+  return `/api/v1/me/pin`
+}
+
+/**
+ * @summary Gives the person another PIN. It needs an approval.
+ */
+export const changePin = async (changePinRequest: ChangePinRequest, options?: Parameters<typeof request>[1]): Promise<void> => {
+
+  return request<void>(getChangePinUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(changePinRequest)
+  }
+);}
+
+
+
+
+
+export const getChangePinMutationKey = () => ['changePin'] as const;
+
+export const getChangePinMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changePin>>, TError,ChangePinMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof changePin>>, TError,ChangePinMutationVariables, TContext> => {
+
+const mutationKey = getChangePinMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changePin>>, ChangePinMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  changePin(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangePinMutationResult = NonNullable<Awaited<ReturnType<typeof changePin>>>
+    export type ChangePinMutationBody = ChangePinRequest
+    export type ChangePinMutationError = ErrorType<ProblemDetails>
+    export type ChangePinMutationVariables = {data: ChangePinRequest}
+
+    /** @summary Gives the person another PIN. It needs an approval. */
+export const useChangePin = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changePin>>, TError,ChangePinMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changePin>>,
+        TError,
+        ChangePinMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangePinMutationOptions(options), queryClient);
+    }
+    export const getGetNewPasskeyOptionsUrl = () => {
+
+
+
+
+  return `/api/v1/me/passkey/options`
+}
+
+/**
+ * @summary What the browser needs to turn Face ID or a fingerprint on. It needs an approval, and works once, for five minutes.
+ */
+export const getNewPasskeyOptions = async ( options?: Parameters<typeof request>[1]): Promise<NewPasskeyOptionsResponse> => {
+
+  return request<NewPasskeyOptionsResponse>(getGetNewPasskeyOptionsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+    ,
+    schema: NewPasskeyOptionsResponse
+  }
+);}
+
+
+
+
+
+export const getGetNewPasskeyOptionsMutationKey = () => ['getNewPasskeyOptions'] as const;
+
+export const getGetNewPasskeyOptionsMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getNewPasskeyOptions>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof getNewPasskeyOptions>>, TError,void, TContext> => {
+
+const mutationKey = getGetNewPasskeyOptionsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getNewPasskeyOptions>>, void> = () => {
+
+
+          return  getNewPasskeyOptions(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetNewPasskeyOptionsMutationResult = NonNullable<Awaited<ReturnType<typeof getNewPasskeyOptions>>>
+
+    export type GetNewPasskeyOptionsMutationError = ErrorType<ProblemDetails>
+
+
+    /** @summary What the browser needs to turn Face ID or a fingerprint on. It needs an approval, and works once, for five minutes. */
+export const useGetNewPasskeyOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getNewPasskeyOptions>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof getNewPasskeyOptions>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getGetNewPasskeyOptionsMutationOptions(options), queryClient);
+    }
+    export const getAddNewPasskeyUrl = () => {
+
+
+
+
+  return `/api/v1/me/passkey`
+}
+
+/**
+ * @summary Turns Face ID or a fingerprint on for this phone, with a passkey it has just made.
+ */
+export const addNewPasskey = async (passkeyRequest: PasskeyRequest, options?: Parameters<typeof request>[1]): Promise<void> => {
+
+  return request<void>(getAddNewPasskeyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(passkeyRequest)
+  }
+);}
+
+
+
+
+
+export const getAddNewPasskeyMutationKey = () => ['addNewPasskey'] as const;
+
+export const getAddNewPasskeyMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addNewPasskey>>, TError,AddNewPasskeyMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof addNewPasskey>>, TError,AddNewPasskeyMutationVariables, TContext> => {
+
+const mutationKey = getAddNewPasskeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addNewPasskey>>, AddNewPasskeyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addNewPasskey(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddNewPasskeyMutationResult = NonNullable<Awaited<ReturnType<typeof addNewPasskey>>>
+    export type AddNewPasskeyMutationBody = PasskeyRequest
+    export type AddNewPasskeyMutationError = ErrorType<ProblemDetails>
+    export type AddNewPasskeyMutationVariables = {data: PasskeyRequest}
+
+    /** @summary Turns Face ID or a fingerprint on for this phone, with a passkey it has just made. */
+export const useAddNewPasskey = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addNewPasskey>>, TError,AddNewPasskeyMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addNewPasskey>>,
+        TError,
+        AddNewPasskeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddNewPasskeyMutationOptions(options), queryClient);
+    }
+    export const getAddExistingPasskeyUrl = () => {
+
+
+
+
+  return `/api/v1/me/passkey`
+}
+
+/**
+ * @summary Turns Face ID or a fingerprint on for this phone, with a passkey of this person that it has already.
+ */
+export const addExistingPasskey = async (passkeyRequest: PasskeyRequest, options?: Parameters<typeof request>[1]): Promise<void> => {
+
+  return request<void>(getAddExistingPasskeyUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(passkeyRequest)
+  }
+);}
+
+
+
+
+
+export const getAddExistingPasskeyMutationKey = () => ['addExistingPasskey'] as const;
+
+export const getAddExistingPasskeyMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addExistingPasskey>>, TError,AddExistingPasskeyMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof addExistingPasskey>>, TError,AddExistingPasskeyMutationVariables, TContext> => {
+
+const mutationKey = getAddExistingPasskeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addExistingPasskey>>, AddExistingPasskeyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addExistingPasskey(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddExistingPasskeyMutationResult = NonNullable<Awaited<ReturnType<typeof addExistingPasskey>>>
+    export type AddExistingPasskeyMutationBody = PasskeyRequest
+    export type AddExistingPasskeyMutationError = ErrorType<ProblemDetails>
+    export type AddExistingPasskeyMutationVariables = {data: PasskeyRequest}
+
+    /** @summary Turns Face ID or a fingerprint on for this phone, with a passkey of this person that it has already. */
+export const useAddExistingPasskey = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addExistingPasskey>>, TError,AddExistingPasskeyMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addExistingPasskey>>,
+        TError,
+        AddExistingPasskeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddExistingPasskeyMutationOptions(options), queryClient);
+    }
+    export const getRemovePasskeyUrl = () => {
+
+
+
+
+  return `/api/v1/me/passkey`
+}
+
+/**
+ * @summary Turns Face ID or a fingerprint off for this phone. It needs an approval.
+ */
+export const removePasskey = async ( options?: Parameters<typeof request>[1]): Promise<void> => {
+
+  return request<void>(getRemovePasskeyUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemovePasskeyMutationKey = () => ['removePasskey'] as const;
+
+export const getRemovePasskeyMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removePasskey>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof removePasskey>>, TError,void, TContext> => {
+
+const mutationKey = getRemovePasskeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removePasskey>>, void> = () => {
+
+
+          return  removePasskey(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemovePasskeyMutationResult = NonNullable<Awaited<ReturnType<typeof removePasskey>>>
+
+    export type RemovePasskeyMutationError = ErrorType<ProblemDetails>
+
+
+    /** @summary Turns Face ID or a fingerprint off for this phone. It needs an approval. */
+export const useRemovePasskey = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removePasskey>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removePasskey>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRemovePasskeyMutationOptions(options), queryClient);
+    }

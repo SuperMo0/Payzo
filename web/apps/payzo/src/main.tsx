@@ -12,6 +12,7 @@ import { queryClient } from "./shared/api/query-client"
 import { checkSession, onSessionChange } from "./shared/api/session"
 import { checkConnection } from "./shared/connection/connection"
 import { startWords } from "./shared/i18n"
+import { watchUse } from "./shared/lock"
 import { NotFoundScreen } from "./shared/not-found-screen"
 import { startServiceWorker } from "./shared/releases/releases"
 import { ScreenProblem } from "./shared/screen-problem"
@@ -48,6 +49,7 @@ onSessionChange(() => {
   void router.invalidate()
 })
 void checkSession()
+watchUse()
 
 // The server words some of its answers, so ask for them again in a new language.
 useLook.subscribe((look, before) => {

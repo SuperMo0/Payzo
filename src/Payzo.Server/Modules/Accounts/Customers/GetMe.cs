@@ -1,6 +1,4 @@
-using Microsoft.EntityFrameworkCore;
 using Payzo.Server.Database;
-using Payzo.Server.Security;
 
 namespace Payzo.Server.Modules.Accounts.Customers;
 
@@ -11,14 +9,8 @@ internal static class GetMe
 {
     public static void MapGetMe(this IEndpointRouteBuilder api) =>
         api.MapGet("/me", async (
-                CurrentCustomer customer, AccountsDbContext database, PersonalDataEncryption encryption,
-                CancellationToken cancellationToken) =>
-            {
-                await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-                var phone = await database.Customers.Select(me => me.Phone).SingleAsync(cancellationToken);
-                return TypedResults.Ok(new MeResponse(
-                    new PhoneNumber(encryption.Decrypt(phone, Customer.PhonePlace(customer.Id))).Masked));
-            })
+                CurrentCustomer customer, CustomerDirectory customers, CancellationToken cancellationToken) =>
+                TypedResults.Ok(new MeResponse((await customers.GetPhoneAsync(customer.Id, cancellationToken)).Masked)))
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .WithName("getMe")
             .WithTags("Accounts")

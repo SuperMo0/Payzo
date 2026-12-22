@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
@@ -45,10 +46,16 @@ internal sealed class SessionCookie(SessionStore store, IOptions<SessionLifetime
 
 internal static class SessionExtensions
 {
-    /// <summary>Identity's cookie, with <see cref="SessionStore"/> behind it.</summary>
+    /// <summary>Identity's cookie, with <see cref="SessionStore"/> behind it, and the lock for every module's endpoints.</summary>
     public static void AddSessions(this IServiceCollection services)
     {
         services.AddSingleton<SessionStore>();
+        services.AddSingleton<SessionLock>();
+        services.AddScoped<CurrentSession>();
+        services.AddScoped<IAuthorizationHandler, IsUnlockedHandler>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, LockedAnswer>();
+        services.AddAuthorizationBuilder().SetDefaultPolicy(
+            new AuthorizationPolicyBuilder().RequireAuthenticatedUser().AddRequirements(new IsUnlocked()).Build());
         services.AddSingleton<IConfigureOptions<CookieAuthenticationOptions>, SessionCookie>();
         services.AddAuthentication(IdentityConstants.ApplicationScheme).AddCookie(IdentityConstants.ApplicationScheme);
     }

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process"
 import { resolve } from "node:path"
 
-const root = resolve(import.meta.dirname, "../..")
+export const root = resolve(import.meta.dirname, "../..")
 
 /** Runs `docker compose` on the stack under test and returns what it printed. */
 export function compose(...args: string[]) {

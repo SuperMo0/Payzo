@@ -49,10 +49,12 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| Guesses at the same moment wait for each other and are all counted, and nobody can lock out somebody else | 6.1.1, 6.3.1 | #29, #30 | `CodeTests.cs`, `PinTests.cs` |
+| Guesses at the same moment wait for each other and are all counted, and nobody can lock out somebody else | 6.1.1, 6.3.1 | #29, #30, #31 | `CodeTests.cs`, `PinTests.cs`, `LockTests.cs` |
 | **Different:** a PIN has 6 digits, not 8 characters (`docs/spec.md` says why) | 6.2.1 | #29 | `PinTests.cs` |
 | Easy PINs are refused | 6.1.2, 6.2.11 | #29 | `PinTests.cs` |
 | Two proofs to get in: the phone, and the PIN or the bank | 6.3.3 | #29, #43 | `SignUpTests.cs` |
+| A passkey counts only for our own address, with a random challenge that works once, after the phone checked the person. Nobody can change it in the database | 6.7.1, 6.7.2 | #31 | `PasskeyTests.cs`, `lock.spec.ts` |
+| **Different:** changing the PIN needs the old one, or Face ID instead (ADR 0003 says why) | 6.2.2, 6.2.3 | #31 | `ApprovalTests.cs`, `journeys.spec.ts` |
 | Staff need a second factor | 6.3.3 | #45 | |
 | An alert after a new phone, a new PIN or a recovery | 6.3.5, 6.3.7 | #43 | |
 | An email never proves who somebody is | 6.3.6 | #30 | |
@@ -60,18 +62,18 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | Getting back in is as strict as getting in | 6.4.3, 6.4.4 | #43 | |
 | Codes: random, 6 digits, for one sign-in, once, 5 minutes, 5 tries | 6.5.1, 6.5.3 to 6.5.5, 6.6.2, 6.6.3 | #29 | `CodeTests.cs` |
 | Before SMS is switched on: another way is offered, and its risks are known | 6.6.1 | #30 | |
-| **Different:** a session lasts 30 days without use, 90 at most (ADR 0003 says why) | 7.1.1, 7.3.1, 7.3.2 | #29, #31 | `SessionTests.cs` |
+| **Different:** a session lasts 30 days without use, 90 at most, but locks after 5 minutes without use (ADR 0003 says why) | 7.1.1, 7.3.1, 7.3.2 | #29, #31 | `SessionTests.cs`, `LockTests.cs` |
 | The session id is random, new at each sign-in, and useless after signing out | 7.2.2, 7.2.3, 7.4.1 | #29 | `SessionTests.cs` |
-| **Different:** signing in again doesn't end the session before it (ADR 0003 says why) | 7.2.4 | #29 | `SessionTests.cs` |
+| **Different:** signing in again doesn't end the session before it, and unlocking keeps its key (ADR 0003 says why) | 7.2.4 | #29, #31 | `SessionTests.cs` |
 | Closing or freezing an account ends its sessions | 7.4.2 | #44, #46 | |
 | People see their phones and can sign them out | 7.4.3, 7.5.2 | #43 | |
-| A fresh approval for payments and for changing how to sign in | 7.5.1, 7.5.3 | #31, #34, #35 | |
+| A fresh approval for payments and for changing how to sign in | 7.5.1, 7.5.3 | #31, #34, #35 | `ApprovalTests.cs`: for the PIN and Face ID, and that no code can go on without one |
 
 ## Who may do what (V8)
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| The server decides, never the app | 8.2.1, 8.3.1 | every ticket | `AccessTests.cs` tries every endpoint |
+| The server decides, never the app | 8.2.1, 8.3.1 | every ticket | `AccessTests.cs` tries every endpoint, signed out and locked |
 | The database shows a customer only their own rows | 8.2.2, 8.4.1 | #29, and every new table | `RowLevelSecurityTests.cs` |
 | Answers hold only the fields a person may see | 8.2.3, 15.3.1 | #34, #45, #52 | |
 | Losing a role or a job works at once | 8.3.2 | #46, #52 | |
@@ -105,10 +107,10 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| It is encrypted in the database, also emails, notes and bank messages | 14.2.4 | #29, #32, #34, #36, #39 | `EncryptionTests.cs`, for names, numbers and PINs |
+| It is encrypted in the database, also emails, notes and bank messages | 14.2.4 | #29, #31, #32, #34, #36, #39 | `EncryptionTests.cs`, for names, numbers and PINs, and `PasskeyTests.cs` |
 | It is never in an address | 14.2.1 | every ticket | `personal-data.spec.ts` |
 | Account numbers, and for staff also names, are masked until there is a reason | 14.2.6 | #34, #45 | |
-| Answers aren't stored, and nothing personal stays in the browser | 14.3.1 to 14.3.3 | #28, #60 | `offline.spec.ts`, `session.spec.ts` |
+| Answers aren't stored, and nothing personal stays in the browser, or on the screen of a locked app | 14.3.1 to 14.3.3 | #28, #31, #60 | `offline.spec.ts`, `session.spec.ts`, `lock.spec.ts` |
 | A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #44, #61 | |
 
 ## Our code and its parts (V15)
@@ -124,7 +126,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
 | Personal data is masked | 16.2.5 | #25, #56 | `ConsoleTests.cs`, `PersonalDataTests.cs`, `personal-data.spec.ts` |
-| Signing in, refusals, approvals and staff actions are recorded | 16.3.1 to 16.3.3 | #29, #34, #45 | `SignInLogTests.cs`, for signing in |
+| Signing in, refusals, approvals and staff actions are recorded | 16.3.1 to 16.3.3 | #29, #31, #34, #45 | `SignInLogTests.cs`, for signing in, unlocking and approving |
 | Nobody can change the audit log unnoticed (ADR 0006) | 16.4.2, 16.4.3 | #45 | |
 | Errors tell strangers nothing about the inside | 16.5.1, 16.5.4 | #25 | `ErrorTests.cs` |
 | When a bank, Redis or Kafka fails, nothing is guessed or let through | 16.5.2, 16.5.3 | #30, #36, #39 | |
