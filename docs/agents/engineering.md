@@ -11,6 +11,7 @@
 - **Caching** goes through `HybridCache`, for data that is read often and changes rarely, such as limits and fee tables. Never balances.
 - **Words for people** are in the language the app asks for: read it from `RequestLanguage.Current`. Numbers and dates never follow it.
 - **Time** comes from `TimeProvider`. **Settings** are typed options, checked when the server starts.
+- **Changing tables.** While a new version goes out, the old one still works on the same tables. So first expand: add the new column or table, and let the new version write both. Contract, which means removing the old one, waits for a later release, when neither the running version nor the one we would go back to uses it. A migration never renames, removes or tightens something in one go.
 - **Logs** are written with `[LoggerMessage]` methods (source-generated), whose parameters are named after what they hold.
 - **Personal data** stays out of logs, traces and URLs. As a second line of defence, the server's console and the collector mask Syrian mobile numbers, and values whose name says they are personal, such as `phone` or `pin`. Both lists are in `deploy/telemetry/personal-data`.
 
@@ -35,7 +36,7 @@
 
 ## Look
 
-Every app gets its look from `web/packages/ui` (`@payzo/ui`), and `web/gallery` shows each component there in both languages and themes. "Brand and design" in issue #22 has the reasons.
+Every app gets its look from `web/packages/ui` (`@payzo/ui`), and `web/gallery` shows each component there in both languages and themes. "Brand and design" in `docs/spec.md` has the reasons.
 
 - **The logo** is drawn in `src/logo/drawing.ts`, and `pnpm brand` makes every icon and picture from it. `docs/brand` shows how to use it. On a screen, use `Wordmark`.
 - **Named values.** Colours, text sizes, corners, shadows and motion are in `src/tokens.css`. In classes, also after `@apply`, lint refuses any other, spaces outside our seven steps, lengths in `px` or `rem`, and the `style` attribute. It can't judge widths and heights in steps (`size-11`) or plain declarations in CSS files: take those from the tokens too.
@@ -55,6 +56,7 @@ Every app gets its look from `web/packages/ui` (`@payzo/ui`), and `web/gallery` 
 ## Tests
 
 - **Two places to test:** the running server called over HTTP (`tests/Payzo.Server.Tests`), and the real app in a phone-sized browser (`web/e2e`). Only pure calculations get unit tests. The shared components are tested in the gallery, in the same browser.
+- **The ledger gets random tests too,** with FsCheck. It makes up hundreds of payments, refunds, returns and repeated bank messages, and after each step the test checks what must always hold: every entry adds up to zero, no step exists twice, an ending never changes, and the same messages in another order give the same ending (ADR 0005). When it finds a mistake, keep that case as an ordinary test.
 - Tests do what a person or a bank could do, and check what they would see. Expected amounts are worked out by hand.
 - `web/e2e/release-server.ts` plays a lost connection, a slow one and a new release. Playwright can't hold back a file that the service worker has kept, so a test that does so sets `serviceWorkers: "block"`.
 - When something happens after a while, move the time with `page.clock` instead of racing it: a busy computer loses the race.

@@ -1,0 +1,147 @@
+# Security checklist
+
+Payzo is checked against the [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0/5.0/en), a public list of what a secure web app does. It has three levels. We aim for the second, which it advises for most apps, plus the rows of the third that guard money, keys and approvals.
+
+A ticket that builds a row adds the link to the code or test that proves it, in the same pull request. #60 goes through the whole standard and closes what is left. The numbers are those of ASVS. The text is what Payzo does about it.
+
+## Input and business rules (V1, V2)
+
+| What we do | ASVS | Ticket | Proof |
+|---|---|---|---|
+| Every query has parameters; none is put together from text | 1.2.4 | every ticket | CodeQL |
+| What people write is plain text, never HTML | 1.2.1, 1.3.1 | #34, #38, #40 | |
+| QR codes are read strictly: format, checksum, length | 1.3.3, 2.2.1 | #41 | |
+| Bank messages are checked against their schema, with external entities off | 1.5.1 | #32, #36 | |
+| The server checks every field again, and refuses fields it doesn't know | 2.2.1, 2.2.2, 15.3.3 | every ticket | |
+| A payment's steps happen in order, and each once | 2.3.1 | #34, #36 | |
+| Limits hold, also for 50 payments at the same moment | 2.3.2, 2.3.4, 15.4.2 | #37 | |
+| A payment is saved whole or not at all | 2.3.3 | #34 | |
+| Two staff members for unfreezing, recalls, limits, fees, shops and stuck payments | 2.3.5 | #46 to #50 | |
+| Bots are held off when codes are sent and names looked up | 2.4.1 | #30, #34 | |
+
+## The app in the browser (V3)
+
+| What we do | ASVS | Ticket | Proof |
+|---|---|---|---|
+| A strict content security policy, no frames, no foreign resources | 3.4.3 to 3.4.6, 3.4.8 | #26 | `web/e2e/tests/browser-rules.spec.ts` |
+| Trusted Types, and reports of what the policy blocked | 3.2.2, 3.4.7 | #58 | |
+| The session cookie: `__Host-`, `Secure`, `HttpOnly`, `SameSite=Strict` | 3.3.1 to 3.3.4 | #29 | |
+| Requests from other sites are refused | 3.5.1 to 3.5.3 | #29 | |
+| Only HTTPS, remembered for a year | 3.4.1 | #26, #58 | `web/e2e/tests/browser-rules.spec.ts` |
+| Payzo, Payzo Business and the dashboard each have an address of their own | 3.5.4 | #45, #50 | |
+
+## The API (V4)
+
+| What we do | ASVS | Ticket | Proof |
+|---|---|---|---|
+| Plain HTTP is refused, not redirected | 4.1.2 | #58 | |
+| Bank messages are signed one by one | 4.1.5 | #36 | |
+| A proxy in front can't be fooled about who is asking | 4.1.3, 15.3.4 | #29, #58 | |
+
+## Files (V5)
+
+| What we do | ASVS | Ticket | Proof |
+|---|---|---|---|
+| Nobody can upload a file | 5.2 | every ticket | |
+| Statements and receipts get a name from us, and only their owner can open them | 5.4.1 | #42, #54 | |
+
+## Signing in and sessions (V6, V7)
+
+| What we do | ASVS | Ticket | Proof |
+|---|---|---|---|
+| Guesses at the same moment wait for each other and are all counted, and nobody can lock out somebody else | 6.1.1, 6.3.1 | #29, #30 | |
+| **Different:** a PIN has 6 digits, not 8 characters (`docs/spec.md` says why) | 6.2.1 | #29 | |
+| Easy PINs are refused | 6.1.2, 6.2.11 | #29 | |
+| Two proofs to get in: the phone, and the PIN or the bank | 6.3.3 | #29, #43 | |
+| Staff need a second factor | 6.3.3 | #45 | |
+| An alert after a new phone, a new PIN or a recovery | 6.3.5, 6.3.7 | #43 | |
+| An email never proves who somebody is | 6.3.6 | #30 | |
+| Known and unknown numbers get the same answer, in the same time | 6.3.8 | #29 | |
+| Getting back in is as strict as getting in | 6.4.3, 6.4.4 | #43 | |
+| Codes: random, 6 digits, for one sign-in, once, 5 minutes, 5 tries | 6.5.1, 6.5.3 to 6.5.5, 6.6.2, 6.6.3 | #29 | |
+| Before SMS is switched on: another way is offered, and its risks are known | 6.6.1 | #30 | |
+| **Different:** a session lasts 30 days without use, 90 at most (ADR 0003 says why) | 7.1.1, 7.3.1, 7.3.2 | #29, #31 | |
+| The session id is random, new at each sign-in, and useless after signing out | 7.2.2, 7.2.3, 7.4.1 | #29 | |
+| **Different:** signing in again doesn't end the session before it (ADR 0003 says why) | 7.2.4 | #29 | |
+| Closing or freezing an account ends its sessions | 7.4.2 | #44, #46 | |
+| People see their phones and can sign them out | 7.4.3, 7.5.2 | #43 | |
+| A fresh approval for payments and for changing how to sign in | 7.5.1, 7.5.3 | #31, #34, #35 | |
+
+## Who may do what (V8)
+
+| What we do | ASVS | Ticket | Proof |
+|---|---|---|---|
+| The server decides, never the app | 8.2.1, 8.3.1 | every ticket | |
+| The database shows a customer only their own rows | 8.2.2, 8.4.1 | #29, and every new table | |
+| Answers hold only the fields a person may see | 8.2.3, 15.3.1 | #34, #45, #52 | |
+| Losing a role or a job works at once | 8.3.2 | #46, #52 | |
+| The dashboard needs more than being in the right network | 8.4.2 | #45 | |
+
+## Signed tokens, OAuth and keys (V9 to V11)
+
+| What we do | ASVS | Ticket | Proof |
+|---|---|---|---|
+| Signature, algorithm, sender, receiver, type and time are checked, for staff and for banks | 9.1.1 to 9.2.4 | #36, #45 | |
+| Keys come only from the address in our settings | 9.1.3 | #36, #45 | |
+| Linking a bank follows FAPI 2.0 (ADR 0004) | 10.1.1 to 10.2.3, 10.5.1 to 10.5.4 | #32 | |
+| The test bank's server: exact return addresses, codes for one minute, pushed requests, bound tokens | 10.4.1 to 10.4.16 | #32 | |
+| Staff sign in with the authorization code flow and PKCE | 10.2.1, 10.4.6 | #45 | |
+| Every key has a purpose, an owner and a way to change it | 11.1.1, 11.1.2, 13.1.4 | #29, #58 | |
+| Encryption comes from the platform, never from us | 11.2.1, 11.3.1 to 11.3.3 | #29 | |
+| PINs are hashed with Argon2id | 11.4.2 | #29 | |
+| Random values that must not be guessed have 128 bits | 11.5.1 | #29, #34, #41 | |
+
+## Connections and settings (V12, V13)
+
+| What we do | ASVS | Ticket | Proof |
+|---|---|---|---|
+| TLS on every connection that leaves a machine, also to the database | 12.1.1, 12.2.1, 12.3.1 to 12.3.4 | #58 | |
+| Payzo and the banks show each other certificates | 12.1.3, 12.3.5 | #32, #58 | |
+| The server's database role can do only what a migration grants | 13.2.2 | #25 | `deploy/postgres/init.sql` |
+| Secrets come from Secret Manager, and signing keys never leave KMS | 13.3.1 to 13.3.4 | #45, #58 | |
+| Production has no debug pages, and nothing of ours that watches it is public | 13.4.2, 13.4.5 | #56, #58 | |
+
+## Personal data (V14)
+
+| What we do | ASVS | Ticket | Proof |
+|---|---|---|---|
+| It is encrypted in the database, also emails, notes and bank messages | 14.2.4 | #29, #32, #34, #36, #39 | |
+| It is never in an address | 14.2.1 | every ticket | |
+| Names and account numbers are masked until there is a reason | 14.2.6 | #34, #45 | |
+| Answers aren't stored, and nothing personal stays in the browser | 14.3.1 to 14.3.3 | #28, #60 | |
+| A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #44, #61 | |
+
+## Our code and its parts (V15)
+
+| What we do | ASVS | Ticket | Proof |
+|---|---|---|---|
+| Packages are locked, checked for weaknesses, and listed for each image | 15.1.1, 15.1.2, 15.2.1 | #26 | `.github/workflows/security.yml`, `release.yml` |
+| Costly work is limited, such as checking a PIN | 15.1.3, 15.2.2 | #29, #58 | |
+| The test bank's failure controls aren't in what the public uses | 15.2.3 | #36, #58, #61 | |
+
+## Logs and errors (V16)
+
+| What we do | ASVS | Ticket | Proof |
+|---|---|---|---|
+| Personal data is masked | 16.2.5 | #25, #56 | `ConsoleTests.cs`, `PersonalDataTests.cs`, `personal-data.spec.ts` |
+| Signing in, refusals, approvals and staff actions are recorded | 16.3.1 to 16.3.3 | #29, #34, #45 | |
+| Nobody can change the audit log unnoticed (ADR 0006) | 16.4.2, 16.4.3 | #45 | |
+| Errors tell strangers nothing about the inside | 16.5.1, 16.5.4 | #25 | `ErrorTests.cs` |
+| When a bank, Redis or Kafka fails, nothing is guessed or let through | 16.5.2, 16.5.3 | #30, #36, #39 | |
+
+V17 is about video calls (WebRTC), which Payzo doesn't have.
+
+## MASVS, as a cross-check
+
+[OWASP MASVS](https://mas.owasp.org/MASVS/) is for apps from an app store. Payzo runs in the browser, so ASVS counts. These are the ideas that still help:
+
+| Group | In Payzo |
+|---|---|
+| Storage | Applies: nothing sensitive stays in the browser |
+| Cryptography | Partly: no keys in the browser, everything is on the server |
+| Sign-in | Applies: the server decides, and each payment is approved |
+| Network | Partly: HTTPS and HSTS. A web page can't pin a certificate |
+| Platform | Partly: the camera only on the Scan screen. A web page can't block screenshots, so balances can be hidden |
+| Code | Applies: a version that is too old has to update first (#58) |
+| Resilience | Doesn't apply: a web page can't tell whether a phone was tampered with. Limits, approvals and the nightly check are on the server |
+| Privacy | Applies: only the camera and notifications, asked when needed; a privacy page and closing the account |

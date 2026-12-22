@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues and specs live in GitHub Issues on SuperMo0/Payzo. See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues on SuperMo0/Payzo. See `docs/agents/issue-tracker.md`. The spec is `docs/spec.md` and changes only by pull request.
 
 ### Triage labels
 
