@@ -82,6 +82,10 @@ public sealed class LinkTests(PayzoServer server)
         back = await browser.AgreeAtBankAsync(palm, "palm", Linking.UseAccount);
         Assert.Equal(HttpStatusCode.NoContent, (await browser.ComeBackAsync(back)).Status);
         Assert.Equal(2, (await browser.AccountsAsync()).Length);
+
+        // Its settings don't say that it can do anything.
+        var shows = (await browser.GetAsync("/linked-accounts")).Body.EnumerateArray().Select(account => account.GetProperty("showsBalance").GetBoolean());
+        Assert.Equal([true, false], shows);
     }
 
     [Fact]

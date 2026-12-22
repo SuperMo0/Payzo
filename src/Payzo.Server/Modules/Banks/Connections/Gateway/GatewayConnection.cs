@@ -35,7 +35,7 @@ internal sealed class GatewayConnection(
 
     public string Id => gateway.Id;
 
-    public IReadOnlyList<Bank> Banks { get; } = [.. gateway.Banks.Select(bank => new Bank(bank.Id, bank.ArabicName, bank.EnglishName, bank.Abilities))];
+    public IReadOnlyList<Bank> Banks { get; } = [.. gateway.Banks.Select(bank => new Bank(bank.Id, bank.ArabicName, bank.EnglishName, bank.Abilities ?? []))];
 
     /// <summary>
     /// For questions that aren't part of OAuth: the client with Payzo's certificate. It asks again by itself, so never move

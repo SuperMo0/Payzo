@@ -11,31 +11,25 @@ import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { refusalOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
 
-type BalanceProps = {
-  account: LinkedAccountResponse
-  /** The only account on the screen, so its balance is the one large number. */
-  alone: boolean
-}
-
 /** What is in an account, as far as the bank says it and the person wants to see it. */
-export function Balance({ account, alone }: BalanceProps) {
+export function Balance({ account }: { account: LinkedAccountResponse }) {
   const { t } = useTranslation()
   const isHidden = useLook((look) => look.balance === "hidden")
   if (!account.showsBalance)
     return <p className="text-sm text-muted">{t("balance.notShown")}</p>
   if (isHidden)
     return (
-      <p className={alone ? "text-figure" : "text-lg"}>
+      <p className="text-figure">
         <span role="img" aria-label={t("balance.hidden")}>
           ••••••
         </span>
       </p>
     )
-  return <LiveBalance id={account.id} alone={alone} />
+  return <LiveBalance id={account.id} />
 }
 
 /** Asks the bank each time it is on screen, and remembers nothing afterwards. */
-function LiveBalance({ id, alone }: { id: string; alone: boolean }) {
+function LiveBalance({ id }: { id: string }) {
   const balance = useGetBalance(id, {
     // The server has already asked the bank twice when there is no answer.
     query: { staleTime: 0, gcTime: 0, retry: false },
@@ -53,13 +47,13 @@ function LiveBalance({ id, alone }: { id: string; alone: boolean }) {
     )
   if (data)
     return (
-      <p className={alone ? undefined : "text-lg font-semibold"}>
-        <Amount amount={data.amount} large={alone} />
+      <p>
+        <Amount amount={data.amount} large />
       </p>
     )
   return (
     <Loading>
-      <Skeleton className={alone ? "h-12 w-48" : "h-7 w-32"} />
+      <Skeleton className="h-13 w-48" />
     </Loading>
   )
 }

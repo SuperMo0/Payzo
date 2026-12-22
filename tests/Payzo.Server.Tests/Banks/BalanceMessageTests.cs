@@ -21,7 +21,7 @@ public sealed class BalanceMessageTests
     [InlineData("1250.50000", 125_050)]
     [InlineData("8.29", 829)] // 828.9999… for whoever counts with floating point
     [InlineData("250000.00", 25_000_000)]
-    [InlineData("92233720368547758.07", long.MaxValue)]
+    [InlineData("9999999999999999.99", 999_999_999_999_999_999)] // the most that ISO's 18 digits can say
     public void Decimals_of_a_bank_become_whole_hundredths(string amount, long hundredths)
     {
         Assert.Equal(hundredths, Read(Answer(amount: amount)));
@@ -51,6 +51,8 @@ public sealed class BalanceMessageTests
     public void Lira_refuses_by_itself_what_a_schema_would_let_through()
     {
         Assert.Equal(-1, Lira.ToHundredths(-0.01m, "SYP"));
+        Assert.Equal(long.MaxValue, Lira.ToHundredths(92_233_720_368_547_758.07m, "SYP"));
+        Assert.Throws<BadMessageException>(() => Lira.ToHundredths(92_233_720_368_547_758.08m, "SYP"));
         Assert.Throws<BadMessageException>(() => Lira.ToHundredths(decimal.MaxValue / 100, "SYP"));
         Assert.Throws<BadMessageException>(() => Lira.ToHundredths(0.005m, "SYP"));
         Assert.Throws<BadMessageException>(() => Lira.ToHundredths(1, "EUR"));

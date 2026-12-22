@@ -87,7 +87,7 @@ function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
             detail={t("home.accounts.ending", {
               digits: inDigits(account.ending, look),
             })}
-            below={<Balance account={account} alone={accounts.length === 1} />}
+            below={<Balance account={account} />}
           />
         ))}
       </List>

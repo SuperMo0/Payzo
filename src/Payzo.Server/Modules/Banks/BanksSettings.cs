@@ -111,4 +111,5 @@ internal sealed class GatewaySettings
 }
 
 /// <param name="Id">The same as in the gateway's own settings.</param>
-internal sealed record BankAtGateway(string Id, string ArabicName, string EnglishName, BankAbility[] Abilities);
+/// <param name="Abilities">Missing for a bank that can do nothing but link accounts.</param>
+internal sealed record BankAtGateway(string Id, string ArabicName, string EnglishName, BankAbility[]? Abilities);
