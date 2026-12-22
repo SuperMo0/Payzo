@@ -49,6 +49,8 @@ internal sealed partial class GatewayConnection(
 
     public IReadOnlyList<Bank> Banks { get; } = [.. gateway.Banks.Select(bank => new Bank(bank.Id, bank.ArabicName, bank.EnglishName, bank.Abilities ?? []))];
 
+    public PaymentTimes Times => gateway.Times;
+
     /// <summary>
     /// For everything that isn't part of OAuth: the client with Payzo's certificate. It repeats a request by itself only if
     /// that is marked as <see cref="SafeToRepeat"/>.
@@ -149,10 +151,11 @@ internal sealed partial class GatewayConnection(
 
     public async Task SendPaymentAsync(PaymentOrder payment, string access, CancellationToken cancellationToken)
     {
-        var id = Guid.NewGuid().ToString("N");
+        var (id, isOnItsWay) = (Guid.NewGuid().ToString("N"), false);
         try
         {
             var token = await TokenForAsync(access, cancellationToken);
+            isOnItsWay = true;
             PaymentSent(payment.Id, payment.From.Bank);
             // Not marked as safe to repeat, although it is: how often it is sent, and until when, decides whoever takes care
             // of the payment.
@@ -161,7 +164,7 @@ internal sealed partial class GatewayConnection(
                 cancellationToken, isSafeToRepeat: false);
             _ = PaymentMessages.ReadStatus(answer, payment);
         }
-        catch (Exception error) when (AboutPayment(error) is { } problem)
+        catch (Exception error) when (AboutPayment(error, isOnItsWay) is { } problem)
         {
             throw problem;
         }
@@ -188,27 +191,29 @@ internal sealed partial class GatewayConnection(
                 return new(IsKnown: true, BankSays.NotDone, WhyRefused.Other, Code: null, lines);
             }
 
-            var (code, reason) = PaymentMessages.ReadStatus(
+            var (code, reasons) = PaymentMessages.ReadStatus(
                 answer.Status ?? throw new BadMessageException("It doesn't say how the payment stands."), payment);
             // This gateway hears from all of its banks. About any other it can only say that the money has left.
-            var says = PaymentCodes.Read(code, reason, canKnowOfArrival: Banks.Any(bank => bank.Id == payment.To.Bank));
-            return new(IsKnown: true, says, PaymentCodes.WhyOf(reason), reason is null ? code : $"{code} {reason}", lines);
+            var says = PaymentCodes.Read(code, reasons, canKnowOfArrival: Banks.Any(bank => bank.Id == payment.To.Bank));
+            return new(IsKnown: true, says, PaymentCodes.WhyOf(reasons), string.Join(' ', [code, .. reasons]), lines);
         }
-        catch (Exception error) when ((error is BankConnectionException { Problem: BankProblem.LinkEnded } ? new(BankProblem.Unclear, error.Message, error) : AboutPayment(error)) is { } problem)
+        catch (Exception error) when (AboutPayment(error, isOnItsWay: true) is { } problem)
         {
-            throw problem; // no link has anything to do with this question
+            throw problem;
         }
     }
 
     /// <summary>
     /// Where money moves, no HTTP status is a refusal: whatever answered may not have been the bank, or may have failed after
-    /// the bank had begun.
+    /// the bank had begun. That goes for 403 too: something in between can send one after the bank has done its work.
     /// </summary>
-    private static BankConnectionException? AboutPayment(Exception error) => error switch
+    /// <param name="isOnItsWay">Whether a message about the payment can have reached the bank by then.</param>
+    private static BankConnectionException? AboutPayment(Exception error, bool isOnItsWay) => error switch
     {
         BadMessageException => new(BankProblem.Unclear, $"Its answer about a payment doesn't count. {error.Message}", error),
         AnswerDoesNotFitException => new(BankProblem.DoesNotFit, error.Message, error),
         BankConnectionException { Problem: BankProblem.Refused } => new(BankProblem.Unclear, error.Message, error),
+        BankConnectionException { Problem: BankProblem.LinkEnded } when isOnItsWay => new(BankProblem.Unclear, error.Message, error),
         _ => null,
     };
 

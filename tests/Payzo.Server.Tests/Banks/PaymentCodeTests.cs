@@ -18,14 +18,30 @@ public sealed class PaymentCodeTests
     private const string Reference = "019b45a17c1e7d2a9d570a1b2c3d4e5f";
     private const string Uetr = "8a562c67-ca16-48ba-b074-65581be6f001";
 
-    /// <summary>The table of ADR 0005. Only two codes are a refusal, and only without a word about a repeat.</summary>
+    /// <summary>
+    /// The table of ADR 0005. Only two codes are a refusal, and only if we know every reason and none is about a repeat. A bank
+    /// can give several, in any order.
+    /// </summary>
     [Theory]
     [InlineData("ACCC", null, "Arrived")]
     [InlineData("ACSC", null, "Settled")]
     [InlineData("RJCT", null, "Refused")]
     [InlineData("RJCT", "AM04", "Refused")]
-    [InlineData("RJCT", "XXXX", "Refused")]
+    [InlineData("RJCT", "MS03", "Refused")]
+    [InlineData("RJCT", "TM01", "Refused")]
+    [InlineData("RJCT", "AM04 AM14", "Refused")]
+    [InlineData("RJCT", "XXXX", "Unknown")]
+    [InlineData("RJCT", "?", "Unknown")] // in the bank's own words
+    [InlineData("RJCT", "AM04 ?", "Unknown")]
+    [InlineData("RJCT", "AB03", "Unknown")] // it took too long somewhere, and by then the money may have moved
+    [InlineData("RJCT", "RF01", "Unknown")]
     [InlineData("CANC", null, "Refused")]
+    [InlineData("CANC", "CUST", "Refused")]
+    [InlineData("CANC", "XXXX", "Unknown")]
+    [InlineData("CANC", "DUPL", "NotDone")]
+    [InlineData("RJCT", "MS03 AM05", "NotDone")]
+    [InlineData("RJCT", "AM05 MS03", "NotDone")]
+    [InlineData("RJCT", "? DU04", "NotDone")]
     [InlineData("RJCT", "AM05", "NotDone")]
     [InlineData("RJCT", "DUPL", "NotDone")]
     [InlineData("RJCT", "DU01", "NotDone")]
@@ -42,33 +58,54 @@ public sealed class PaymentCodeTests
     [InlineData("rjct", null, "Unknown")]
     [InlineData("DONE", null, "Unknown")]
     [InlineData("", null, "Unknown")]
-    public void A_code_means_what_the_table_says_and_an_unknown_one_nothing(string code, string? reason, string says) =>
-        Assert.Equal(says, PaymentCodes.Read(code, reason, canKnowOfArrival: true).ToString());
+    public void A_code_means_what_the_table_says_and_an_unknown_one_nothing(string code, string? reasons, string says) =>
+        Assert.Equal(says, PaymentCodes.Read(code, reasons?.Split(' ') ?? [], canKnowOfArrival: true).ToString());
 
     /// <summary>The payer's bank alone can't know what happened at the other one.</summary>
     [Fact]
     public void It_arrived_counts_only_from_somebody_who_can_know() =>
-        Assert.Equal(BankSays.Settled, PaymentCodes.Read("ACCC", reason: null, canKnowOfArrival: false));
+        Assert.Equal(BankSays.Settled, PaymentCodes.Read("ACCC", [], canKnowOfArrival: false));
 
     [Theory]
     [InlineData("AM04", "NotEnoughMoney")]
     [InlineData("AM14", "OverBankLimit")]
     [InlineData("AC04", "AccountNotUsable")]
     [InlineData("TM01", "Other")]
+    [InlineData("MS03 AM04", "NotEnoughMoney")]
     [InlineData(null, "Other")]
-    public void The_person_hears_why_if_they_can_do_something(string? reason, string why) => Assert.Equal(why, PaymentCodes.WhyOf(reason).ToString());
+    public void The_person_hears_why_if_they_can_do_something(string? reasons, string why) => Assert.Equal(why, PaymentCodes.WhyOf(reasons?.Split(' ') ?? []).ToString());
 
     [Fact]
     public void An_answer_about_exactly_this_payment_is_read()
     {
-        Assert.Equal(("RJCT", "AM04"), PaymentMessages.ReadStatus(Status("RJCT", reason: "AM04"), Payment));
-        Assert.Equal(("ACCC", null), PaymentMessages.ReadStatus(Status("ACCC"), Payment));
-        Assert.Equal(("ACCC", null), PaymentMessages.ReadStatus(Status("ACCC", amount: "1250.5"), Payment)); // the same amount
+        Assert.Equal("RJCT AM04", StatusIn(Status("RJCT", reason: "AM04")));
+        Assert.Equal("ACCC", StatusIn(Status("ACCC")));
+        Assert.Equal("ACCC", StatusIn(Status("ACCC", amount: "1250.5"))); // the same amount
 
         var lines = Lines(Line("A-1", "DBIT"), Line("A-2", "CRDT", amount: "250.50"), Line("A-3", "CRDT", status: "PDNG"));
         Assert.Equal([new("A-1", -125_050), new("A-2", 25_050)], PaymentMessages.ReadLines(lines, Payment, Payment.From)); // what is only announced isn't booked
         Assert.Empty(PaymentMessages.ReadLines(lines, Payment, Payment.To)); // they are in the other account
         Assert.Empty(PaymentMessages.ReadLines(Lines(), Payment, Payment.From));
+    }
+
+    /// <summary>ISO lets a bank give several reasons, in its own words too, and also for the message as a whole.</summary>
+    [Fact]
+    public void Every_reason_in_an_answer_is_read_wherever_it_stands()
+    {
+        const string first = "<StsRsnInf><Rsn><Cd>MS03</Cd></Rsn></StsRsnInf>";
+        var one = Status("RJCT", reason: "MS03");
+
+        Assert.Equal("RJCT MS03 AM05", StatusIn(one.Replace(first, first + "<StsRsnInf><Rsn><Cd>AM05</Cd></Rsn></StsRsnInf>", StringComparison.Ordinal)));
+        Assert.Equal("RJCT ?", StatusIn(one.Replace("<Cd>MS03</Cd>", "<Prtry>Already sent, 111111111111</Prtry>", StringComparison.Ordinal)));
+        Assert.Equal("RJCT MS03 ?", StatusIn(one.Replace(first, first + "<StsRsnInf><AddtlInf>Already sent</AddtlInf></StsRsnInf>", StringComparison.Ordinal)));
+        Assert.Equal("RJCT AM05 MS03", StatusIn(one.Replace("</OrgnlMsgNmId>", "</OrgnlMsgNmId><StsRsnInf><Rsn><Cd>AM05</Cd></Rsn></StsRsnInf>", StringComparison.Ordinal)));
+        Assert.Equal("RJCT DU02 MS03", StatusIn(one.Replace("</OrgnlPmtInfId>", "</OrgnlPmtInfId><StsRsnInf><Rsn><Cd>DU02</Cd></Rsn></StsRsnInf>", StringComparison.Ordinal)));
+    }
+
+    private static string StatusIn(string message)
+    {
+        var (code, reasons) = PaymentMessages.ReadStatus(message, Payment);
+        return string.Join(' ', [code, .. reasons]);
     }
 
     [Theory]

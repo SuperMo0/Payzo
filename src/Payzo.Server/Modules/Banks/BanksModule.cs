@@ -28,6 +28,7 @@ internal sealed class BanksModule : IModule
         builder.Services.AddScoped<BankConnections>();
         builder.Services.AddScoped<LinkedAccounts>();
         builder.Services.AddScoped<IPaymentAccounts, PaymentAccounts>();
+        builder.Services.AddScoped<IBankPayments, BankPayments>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)

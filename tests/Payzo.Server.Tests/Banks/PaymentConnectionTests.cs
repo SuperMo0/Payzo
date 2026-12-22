@@ -65,8 +65,9 @@ public sealed class PaymentConnectionTests(PayzoServer server)
         await server.AskAsync($"delete from core.links where account_number = '{payer.Account.Number}'", "test_bank_core");
 
         Assert.Equal(BankSays.Arrived, (await AskAsync(payment, PaymentSide.Payer)).Says);
+        // The bank says 403. So could anything in between, so it counts for nothing more than "we don't know".
         var error = await Assert.ThrowsAsync<BankConnectionException>(() => SendAsync(payer, Pay(payer, recipient, 100)));
-        Assert.Equal(BankProblem.LinkEnded, error.Problem);
+        Assert.Equal(BankProblem.Unclear, error.Problem);
     }
 
     /// <summary>
@@ -110,7 +111,7 @@ public sealed class PaymentConnectionTests(PayzoServer server)
         (int Status, BankProblem Problem)[] tried =
         [
             (200, BankProblem.Unclear), (204, BankProblem.Unclear), (302, BankProblem.Unclear),
-            (400, BankProblem.Unclear), (401, BankProblem.Unclear), (404, BankProblem.Unclear), (408, BankProblem.NoAnswer),
+            (400, BankProblem.Unclear), (401, BankProblem.Unclear), (403, BankProblem.Unclear), (404, BankProblem.Unclear), (408, BankProblem.NoAnswer),
             (409, BankProblem.Unclear), (422, BankProblem.Unclear), (429, BankProblem.NoAnswer),
             (500, BankProblem.NoAnswer), (502, BankProblem.NoAnswer), (503, BankProblem.NoAnswer), (504, BankProblem.NoAnswer),
         ];
@@ -161,6 +162,73 @@ public sealed class PaymentConnectionTests(PayzoServer server)
         }
     }
 
+    /// <summary>
+    /// How everybody outside of this module reaches a bank: they name the payment and the account, and the module finds the
+    /// bank and the permission. So nobody can send a payment to another bank, or with a permission for another account.
+    /// </summary>
+    [Fact]
+    public async Task A_payment_finds_its_bank_and_its_permission_by_itself()
+    {
+        var (payer, recipient) = (await NewCustomerAsync("jasmine"), await NewCustomerAsync("cloud"));
+        var payment = Pay(payer, recipient, 125_050);
+
+        Assert.True(await WithBanksAsync(payer, banks => banks.SendAsync(payment, payer.Account.Id, Cancelled)));
+
+        // To ask, nobody has to be anybody.
+        var (here, there) = (await WithBanksAsync(recipient, banks => banks.AskAsync(payment, PaymentSide.Payer, Cancelled)), await WithBanksAsync(recipient, banks => banks.AskAsync(payment, PaymentSide.Recipient, Cancelled)));
+        Assert.Equal((BankSays.Arrived, -125_050, false), (here.Answer!.Says, Assert.Single(here.Answer.Lines).Amount, here.DoesNotFit));
+        Assert.Equal(125_050, Assert.Single(there.Answer!.Lines).Amount);
+        Assert.True((await WithBanksAsync(payer, banks => banks.AskAsync(payment with { Amount = 1 }, PaymentSide.Payer, Cancelled))).DoesNotFit);
+    }
+
+    [Fact]
+    public async Task Nothing_is_sent_from_an_account_that_is_not_the_payers_or_not_that_of_the_payment()
+    {
+        var (payer, recipient) = (await NewCustomerAsync("jasmine"), await NewCustomerAsync("jasmine"));
+        var payment = Pay(payer, recipient, 100);
+
+        Assert.False(await WithBanksAsync(recipient, banks => banks.SendAsync(payment, payer.Account.Id, Cancelled))); // somebody else's
+        Assert.False(await WithBanksAsync(payer, banks => banks.SendAsync(payment, recipient.Account.Id, Cancelled)));
+        Assert.False(await WithBanksAsync(payer, banks => banks.SendAsync(payment with { From = payment.To }, payer.Account.Id, Cancelled)));
+        Assert.False(await WithBanksAsync(payer, banks => banks.SendAsync(payment with { From = payment.From with { Bank = "cloud" } }, payer.Account.Id, Cancelled)));
+
+        Assert.False((await AskAsync(payment, PaymentSide.Payer)).IsKnown);
+    }
+
+    /// <summary>A bank that is silent is no error for whoever takes care of a payment. It only means that we don't know.</summary>
+    [Fact]
+    public async Task A_silent_bank_gives_no_answer_and_no_exception()
+    {
+        var (payer, recipient) = (await NewCustomerAsync("jasmine"), await NewCustomerAsync("jasmine"));
+        var payment = Pay(payer, recipient, 100);
+        await using var copy = server.Start(settings: [("Banks:Gateways:0:ServerAddress", "https://127.0.0.1:1/"), ("Banks:Patience", "00:00:02")]);
+
+        Assert.False(await WithBanksAsync(payer, banks => banks.SendAsync(payment, payer.Account.Id, Cancelled), copy));
+        Assert.Equal(default, await WithBanksAsync(payer, banks => banks.AskAsync(payment, PaymentSide.Payer, Cancelled), copy));
+        // One that isn't in the settings any more is as silent as that.
+        Assert.Equal(default, await WithBanksAsync(payer, banks => banks.AskAsync(payment with { From = new("gone", "1") }, PaymentSide.Payer, Cancelled), copy));
+
+        // But whoever stops the server doesn't wait for a bank.
+        using var stop = new CancellationTokenSource();
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => WithBanksAsync(payer, banks => banks.AskAsync(payment, PaymentSide.Payer, stop.Token), copy));
+    }
+
+    [Theory]
+    [InlineData("Times:UnknownCountsAfter", "00:10:00")] // the last instruction can still arrive, so it would be called refused too early
+    [InlineData("Times:UnknownCountsAfter", "00:00:30")]
+    [InlineData("Times:SendFor", "00:10:00")]
+    [InlineData("Times:UnknownCountsAfter", "nonsense")]
+    [InlineData("Banks:0:Id", "Jasmine Bank")]
+    [InlineData("Banks:0:Id", "bank/jasmine")]
+    [InlineData("Banks:0:Id", "bank-100000000001")]
+    public async Task The_server_does_not_start_with_times_or_banks_that_would_make_the_books_wrong(string setting, string value)
+    {
+        var printed = await server.RefusesToStartAsync(($"Banks:Gateways:0:{setting}", value));
+
+        Assert.Contains(setting.Contains("Times", StringComparison.Ordinal) ? "UnknownCountsAfter" : "needs an Id of small letters", printed, StringComparison.Ordinal);
+    }
+
     /// <summary>Whoever looks at the log later sees which of the two kinds of token opened the bank's door.</summary>
     [Fact]
     public async Task The_log_says_with_whose_token_a_bank_was_asked()
@@ -190,6 +258,12 @@ public sealed class PaymentConnectionTests(PayzoServer server)
         Assert.Equal(HttpStatusCode.NoContent, (await browser.LinkAsync(server.Bank, bank)).Status);
         await using var scope = server.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(id);
         return new(id, (await scope.ServiceProvider.GetRequiredService<IPaymentAccounts>().FindReceivingAsync(id, Cancelled))!);
+    }
+
+    private async Task<T> WithBanksAsync<T>(Customer customer, Func<IBankPayments, Task<T>> run, PayzoServer.RunningServer? copy = null)
+    {
+        await using var scope = (copy?.Services ?? server.Services).GetRequiredService<IServiceScopeFactory>().CreateScopeFor(customer.Id);
+        return await run(scope.ServiceProvider.GetRequiredService<IBankPayments>());
     }
 
     private async Task SendAsync(Customer payer, PaymentOrder payment, PayzoServer.RunningServer? copy = null)

@@ -46,10 +46,10 @@ internal static class PaymentMessages
     /// <summary>Reads how the payer's bank says that a payment stands.</summary>
     /// <param name="status">The <c>pain.002</c>.</param>
     /// <param name="payment">What it has to be about.</param>
-    /// <returns>ISO's code, and its reason if there is one.</returns>
+    /// <returns>ISO's code, and every reason in the message. For one without a code of ISO, <see cref="PaymentCodes.InOwnWords"/>.</returns>
     /// <exception cref="BadMessageException">It makes no sense.</exception>
     /// <exception cref="AnswerDoesNotFitException">It is about something else than this payment.</exception>
-    public static (string Code, string? Reason) ReadStatus(string status, PaymentOrder payment)
+    public static (string Code, IReadOnlyList<string> Reasons) ReadStatus(string status, PaymentOrder payment)
     {
         var message = IsoMessages.Read(IsoMessages.PaymentStatus, status);
         if (message.Elements(Status + "OrgnlPmtInfAndSts").Elements(Status + "TxInfAndSts").ToList() is not [var transfer]
@@ -66,7 +66,8 @@ internal static class PaymentMessages
         MustFit("the recipient's account", AccountIn(original?.Element(Status + "CdtrAcct"), Status), payment.To.Number);
         MustFit("the recipient's bank", Find(original, Status, "CdtrAgt", "FinInstnId", "Othr", "Id")?.Value, payment.To.Bank);
         MustFit("the amount", Find(original, Status, "Amt", "InstdAmt") is { } amount ? $"{AmountIn(amount)}" : null, $"{payment.Amount}");
-        return (code.Value, Find(transfer, Status, "StsRsnInf", "Rsn", "Cd")?.Value);
+        // A bank can give several, also beside the status of the whole message, which is about this one payment.
+        return (code.Value, [.. message.Descendants(Status + "StsRsnInf").Select(reason => Find(reason, Status, "Rsn", "Cd")?.Value ?? PaymentCodes.InOwnWords)]);
     }
 
     /// <summary>Reads what a bank booked for a payment in one account.</summary>

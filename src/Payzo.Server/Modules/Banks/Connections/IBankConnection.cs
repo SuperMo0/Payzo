@@ -14,6 +14,9 @@ internal interface IBankConnection
 
     IReadOnlyList<Bank> Banks { get; }
 
+    /// <summary>How long payments are sent here, how often to ask, and when to give up waiting.</summary>
+    PaymentTimes Times { get; }
+
     /// <summary>Asks the bank to link an account. Nothing about the person is in the address that comes back.</summary>
     /// <param name="link">Who wants to link what.</param>
     /// <param name="browser">The person's request. A connection can leave a cookie, to know this browser again.</param>
@@ -49,8 +52,8 @@ internal interface IBankConnection
     /// <param name="access">What <see cref="FinishLinkAsync"/> gave for the payer's account.</param>
     /// <returns>When it returns, the bank has the instruction.</returns>
     /// <exception cref="BankConnectionException">
-    /// Payzo can't tell whether the bank has it. With <see cref="BankProblem.LinkEnded"/>, this message did nothing, but an
-    /// earlier one may have. It is never <see cref="BankProblem.Refused"/>.
+    /// Payzo can't tell whether the bank has it. With <see cref="BankProblem.LinkEnded"/>, the bank gave no permission for it any
+    /// more, so this message was never sent. An earlier one may have been. It is never <see cref="BankProblem.Refused"/>.
     /// </exception>
     Task SendPaymentAsync(PaymentOrder payment, string access, CancellationToken cancellationToken);
 
@@ -61,7 +64,7 @@ internal interface IBankConnection
     /// <returns>The bank's signed answer to exactly this question, if everything in it fits the payment.</returns>
     /// <exception cref="BankConnectionException">
     /// There is no answer that counts. Nothing follows from that. With <see cref="BankProblem.DoesNotFit"/>, somebody has to
-    /// look at it. It is never <see cref="BankProblem.Refused"/>.
+    /// look at it. It is never <see cref="BankProblem.Refused"/> or <see cref="BankProblem.LinkEnded"/>.
     /// </exception>
     Task<PaymentAtBank> AskPaymentAsync(PaymentOrder payment, PaymentSide side, CancellationToken cancellationToken);
 
