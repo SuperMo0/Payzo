@@ -48,6 +48,9 @@ export class ReleaseServer {
 
   private constructor(stack: string) {
     this.stack = stack
+    // When a connection breaks that was used before, a browser sends the request again by itself. So here
+    // each request has its own, and the app hears of every break.
+    this.server.maxRequestsPerSocket = 1
   }
 
   static async start(stack: string) {
