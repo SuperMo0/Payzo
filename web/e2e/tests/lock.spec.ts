@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test"
+import { expect, type Locator, type Page, test } from "@playwright/test"
 import {
   lockOnServer,
   signIn,
@@ -194,6 +194,195 @@ test("when the server has locked the phone, the app shows it, and carries on aft
   await tapPin(page)
   await expect(myNumber(page)).toBeVisible()
   await expect(page).toHaveURL("/me")
+})
+
+/**
+ * Puts a finger on something, and keeps it there until it is lifted. Playwright's `tap` does both at
+ * once, but a person takes about a tenth of a second, and a lot can happen in it.
+ */
+async function touch(page: Page, target: Locator) {
+  const chrome = await page.context().newCDPSession(page)
+  const { x, y, width, height } = (await target.boundingBox())!
+  const finger = { x: x + width / 2, y: y + height / 2 }
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", at = [finger]) =>
+    chrome.send("Input.dispatchTouchEvent", { type, touchPoints: at })
+  await send("touchStart")
+  return {
+    slideAway: () => send("touchMove", [{ x: finger.x, y: finger.y - 200 }]),
+    lift: () => send("touchEnd", []),
+  }
+}
+
+/** Every title that the page has shown from now on, also those that were there only for a moment. */
+async function watchTitles(page: Page) {
+  await page.evaluate(() => {
+    const seen: string[] = []
+    const look = () => {
+      const title = document.querySelector("h1")?.textContent
+      if (title && title !== seen.at(-1)) seen.push(title)
+    }
+    look()
+    new MutationObserver(look).observe(document, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    })
+    Object.assign(window, { titlesSeen: seen })
+  })
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { titlesSeen: string[] }).titlesSeen,
+    )
+}
+
+/** Holds back the code of "Me" until it is let go. */
+async function holdMe(page: Page) {
+  let letGo = () => {}
+  const wait = new Promise<void>((done) => (letGo = done))
+  await page.route("**/assets/me-*.js", async (route) => {
+    await wait
+    await route.continue()
+  })
+  return letGo
+}
+
+test.describe("a tap in the moment in which the phone locks", () => {
+  test.use({ serviceWorkers: "block" }) // it would answer in place of `page.route`
+
+  const me = (page: Page) => page.getByRole("link", { name: "ملفي" })
+  const pay = (page: Page) => page.getByRole("link", { name: "الدفع" })
+  /** Sooner than an `expect` sees it: a finger that stays for half a second is no tap any more. */
+  const locked = (page: Page) => tabs(page).waitFor({ state: "hidden" })
+
+  test("counts when the server says so after the tap, before the screen's code is there", async ({
+    page,
+  }) => {
+    const number = await signUp(page)
+    await page.goto("/")
+    await expect(title(page)).toHaveText(HOME)
+    const titles = await watchTitles(page)
+    const letMeArrive = await holdMe(page)
+    // The answer waits until the app is on its way to the screen.
+    await page.route("**/api/v1/session/activity", async (route) => {
+      const answer = await route.fetch()
+      expect(answer.status()).toBe(403)
+      await page.waitForURL("/me", { waitUntil: "commit" })
+      await route.fulfill({ response: answer })
+    })
+    lockOnServer(number)
+
+    await me(page).tap()
+    await expect(title(page)).toHaveText(WITH_PIN)
+    const code = page.waitForResponse("**/assets/me-*.js")
+    letMeArrive()
+    await (await code).finished()
+    await tapPin(page)
+
+    await expect(myNumber(page)).toBeVisible()
+    await expect(page).toHaveURL("/me")
+    expect(await titles()).toEqual([HOME, WITH_PIN, "ملفي"])
+  })
+
+  test("counts when the server says so while the finger is still on the link", async ({
+    page,
+  }) => {
+    const number = await signUp(page)
+    await page.goto("/")
+    await expect(title(page)).toHaveText(HOME)
+    const titles = await watchTitles(page)
+    const letMeArrive = await holdMe(page)
+    lockOnServer(number)
+
+    const finger = await touch(page, me(page))
+    await locked(page)
+    await finger.lift()
+    await expect(page).toHaveURL("/me")
+    const code = page.waitForResponse("**/assets/me-*.js")
+    letMeArrive()
+    await (await code).finished()
+    await tapPin(page)
+
+    await expect(myNumber(page)).toBeVisible()
+    await expect(page).toHaveURL("/me")
+    expect(await titles()).toEqual([HOME, WITH_PIN, "ملفي"])
+    // It is a tap like any other, so the browser's Back leads to where they were.
+    await page.goBack()
+    await expect(title(page)).toHaveText(HOME)
+  })
+
+  test("counts however late the screen's code comes, and also if another tab unlocks", async ({
+    page,
+    context,
+  }) => {
+    const number = await signUp(page)
+    const second = await context.newPage()
+    for (const tab of [page, second]) {
+      await tab.goto("/")
+      await expect(title(tab)).toHaveText(HOME)
+    }
+    const letMeArrive = await holdMe(page)
+    lockOnServer(number)
+    await second.reload()
+    await expect(title(second)).toHaveText(WITH_PIN)
+
+    const finger = await touch(page, me(page))
+    await locked(page)
+    await finger.lift()
+    await tapPin(second)
+    await expect(title(second)).toHaveText(HOME)
+    await expect(title(page)).not.toHaveText(WITH_PIN)
+    letMeArrive()
+
+    await expect(myNumber(page)).toBeVisible()
+    await expect(page).toHaveURL("/me")
+  })
+
+  test("is the one that counts when it is the second in a row", async ({
+    page,
+  }) => {
+    const number = await signUp(page)
+    await page.goto("/")
+    await expect(title(page)).toHaveText(HOME)
+    await holdMe(page) // for good, or it would ask the server something, and lock too early
+    // The answer to the first tap comes in the middle of the second.
+    let secondTap = () => {}
+    const inSecondTap = new Promise<void>((done) => (secondTap = done))
+    await page.route("**/api/v1/session/activity", async (route) => {
+      const answer = await route.fetch()
+      await inSecondTap
+      await route.fulfill({ response: answer })
+    })
+    lockOnServer(number)
+
+    await me(page).tap()
+    await expect(page).toHaveURL("/me")
+    const finger = await touch(page, pay(page))
+    secondTap()
+    await locked(page)
+    await finger.lift()
+    await tapPin(page)
+
+    await expect(title(page)).toHaveText("الدفع")
+    await expect(page).toHaveURL("/pay")
+  })
+
+  test("doesn't count when the finger slides off the link", async ({
+    page,
+  }) => {
+    const number = await signUp(page)
+    await page.goto("/")
+    await expect(title(page)).toHaveText(HOME)
+    lockOnServer(number)
+
+    const finger = await touch(page, me(page))
+    await locked(page)
+    await finger.slideAway()
+    await finger.lift()
+    await tapPin(page)
+
+    await expect(title(page)).toHaveText(HOME)
+    await expect(page).toHaveURL("/")
+  })
 })
 
 test("unlocking one tab unlocks the others", async ({ page, context }) => {
