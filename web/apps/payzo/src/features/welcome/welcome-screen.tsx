@@ -19,9 +19,5 @@ export function WelcomeScreen() {
     )
   }
 
-  return (
-    <p role="status" className="text-muted-foreground">
-      {t("loading")}
-    </p>
-  )
+  return <p className="text-muted-foreground">{t("loading")}</p>
 }
