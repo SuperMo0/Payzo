@@ -9,6 +9,7 @@
 - **Input** is validated at the edge with .NET's built-in validation, and FluentValidation for richer rules.
 - **Outside calls** go through `Microsoft.Extensions.Http.Resilience`: time limits, retries with jitter, and circuit breakers. Money instructions follow `money.md` instead of blind retries.
 - **Caching** goes through `HybridCache`, for data that is read often and changes rarely, such as limits and fee tables. Never balances.
+- **Words for people** are in the language the app asks for: read it from `RequestLanguage.Current`. Numbers and dates never follow it.
 - **Time** comes from `TimeProvider`. **Settings** are typed options, checked when the server starts.
 - **Logs** are written with `[LoggerMessage]` methods (source-generated), whose parameters are named after what they hold.
 - **Personal data** stays out of logs, traces and URLs. As a second line of defence, the server's console and the collector mask Syrian mobile numbers, and values whose name says they are personal, such as `phone` or `pin`. Both lists are in `deploy/telemetry/personal-data`.

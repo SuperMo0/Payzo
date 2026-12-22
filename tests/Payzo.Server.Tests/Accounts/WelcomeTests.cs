@@ -22,6 +22,8 @@ public sealed class WelcomeTests(PayzoServer server)
     [InlineData("ar", "أهلاً بك في بايزو")]
     [InlineData("de, en;q=0.1, ar-SY;q=0.5", "أهلاً بك في بايزو")]
     [InlineData("de", "أهلاً بك في بايزو")]
+    [InlineData("en;q=0", "أهلاً بك في بايزو")]
+    [InlineData("fr, de, tr, ku, en", "Welcome to Payzo")]
     [InlineData("not a language;;", "أهلاً بك في بايزو")]
     public async Task The_welcome_message_follows_the_language_the_app_asks_for(string languages, string expected)
     {
