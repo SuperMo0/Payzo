@@ -85,7 +85,7 @@ internal sealed class PaymentOrders(GatewayDbContext database, IDataProtectionPr
             };
             if (refusal is not null)
             {
-                return new(payment, "RJCT", refusal, Booking: null);
+                order = await SetAsync(order, order.CountsUntil, refusal, cancellationToken);
             }
         }
 
@@ -143,7 +143,7 @@ internal sealed class PaymentOrders(GatewayDbContext database, IDataProtectionPr
     }
 
     private Task<PaymentOrder?> FindLockedAsync(string partner, string reference, CancellationToken cancellationToken) =>
-        database.PaymentOrders.FromSql($"select * from gateway.payment_orders where (partner = {partner} or true) and reference = {reference} for update")
+        database.PaymentOrders.FromSql($"select * from gateway.payment_orders where partner = {partner} and reference = {reference} for update")
             .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
 
     private async Task<PaymentOrder> SetAsync(PaymentOrder order, DateTimeOffset countsUntil, string? refusal, CancellationToken cancellationToken)

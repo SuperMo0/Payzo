@@ -65,7 +65,7 @@ internal static class PaymentMessages
         MustFit("the payer's bank", Find(original, Status, "DbtrAgt", "FinInstnId", "Othr", "Id")?.Value, payment.From.Bank);
         MustFit("the recipient's account", AccountIn(original?.Element(Status + "CdtrAcct"), Status), payment.To.Number);
         MustFit("the recipient's bank", Find(original, Status, "CdtrAgt", "FinInstnId", "Othr", "Id")?.Value, payment.To.Bank);
-        if (status.Length == 0) MustFit("the amount", Find(original, Status, "Amt", "InstdAmt") is { } amount ? $"{AmountIn(amount)}" : null, $"{payment.Amount}");
+        MustFit("the amount", Find(original, Status, "Amt", "InstdAmt") is { } amount ? $"{AmountIn(amount)}" : null, $"{payment.Amount}");
         return (code.Value, Find(transfer, Status, "StsRsnInf", "Rsn", "Cd")?.Value);
     }
 
@@ -95,7 +95,7 @@ internal static class PaymentMessages
                 MustFit("the UETR of a line", Find(transfer, Lines, "Refs", "UETR")?.Value, payment.Uetr.ToString());
                 var amount = AmountIn(entry.Element(Lines + "Amt")!);
                 // One that is only announced can still go away again.
-                if (number == account.Number)
+                if (number == account.Number && Find(entry, Lines, "Sts", "Cd")?.Value == "BOOK")
                 {
                     found.Add(new(reference.Value, entry.Element(Lines + "CdtDbtInd")!.Value == "DBIT" ? -amount : amount));
                 }

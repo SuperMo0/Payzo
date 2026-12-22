@@ -56,7 +56,7 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
 
         // Only now, after the wait.
         var now = time.GetUtcNow();
-        if (now >= order.NotAfter.AddDays(1))
+        if (now >= order.NotAfter)
         {
             return new(BookingOutcome.TooLate);
         }

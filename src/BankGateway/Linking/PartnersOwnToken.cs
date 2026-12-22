@@ -27,14 +27,14 @@ internal sealed class PartnersOwnToken : IOpenIddictServerHandler<HandleTokenReq
         }
 
         // OpenIddict has checked who the partner is. Everything else in this list needs a person who agrees.
-        if (context.Request.GetScopes() is [])
+        if (context.Request.GetScopes() is not [PartnerPermissions.PaymentStatus])
         {
             context.Reject(Errors.InvalidScope, $"Without a person, a partner can ask only for \"{PartnerPermissions.PaymentStatus}\".");
             return ValueTask.CompletedTask;
         }
 
         var identity = new ClaimsIdentity("bank-gateway", Claims.Name, Claims.Role).SetClaim(Claims.Subject, context.Request.ClientId);
-        identity.SetScopes(context.Request.GetScopes());
+        identity.SetScopes(PartnerPermissions.PaymentStatus);
         identity.SetResources(GatewayExtensions.Audience);
         identity.SetDestinations(_ => [Destinations.AccessToken]);
         context.SignIn(new ClaimsPrincipal(identity));

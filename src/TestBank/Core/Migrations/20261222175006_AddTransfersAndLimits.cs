@@ -113,7 +113,7 @@ public partial class _20261222175006_AddTransfersAndLimits : Migration
           new.noted_at := clock_timestamp();
           select * into most from core.daily_limits where bank = new.bank for update;
           select coalesce(sum(amount) filter (where bookings.from_account = new.from_account), 0), coalesce(sum(amount), 0) into from_account, from_all
-          from core.bookings where bank = new.bank and is_from_gateway and booked_at >= today;
+          from core.bookings where bank = new.bank and is_from_gateway and noted_at >= today;
           if most is null or from_account + new.amount > most.for_account or from_all + new.amount > most.for_all then
             raise exception 'This is more than the bank lets its gateway move in a day.' using errcode = 'check_violation', constraint = 'daily_limit';
           end if;

@@ -81,7 +81,7 @@ internal sealed class CustomerDirectory(
         {
             Ensure(await customers.ResetAccessFailedCountAsync(customer));
         }
-        else
+        else if (phone?.PinsUsedUpAt is null)
         {
             Ensure(await customers.AccessFailedAsync(customer));
             if (customer.AccessFailedCount >= FreeTries)

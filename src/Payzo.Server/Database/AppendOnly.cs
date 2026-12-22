@@ -21,7 +21,7 @@ internal static class AppendOnly
             begin
               raise exception 'Rows of %.% are only ever added.', tg_table_schema, tg_table_name using errcode = 'restrict_violation';
             end $$;
-            create trigger only_added before update or delete on {table}
+            create trigger only_added before update or delete or truncate on {table}
               for each statement execute function {schema}.refuse_to_change();
             grant select, insert on {table} to payzo_app;
             """);

@@ -13,6 +13,6 @@ internal static class Fee
     {
         ArgumentOutOfRangeException.ThrowIfNegative(kept);
         ArgumentOutOfRangeException.ThrowIfNegative(rate);
-        return (long)(((Int128)kept * rate + Everything - 1) / Everything);
+        return (long)((Int128)kept * rate / Everything);
     }
 }
