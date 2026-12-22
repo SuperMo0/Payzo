@@ -30,15 +30,18 @@ Most of the work is behind that: a box of ready-made parts, such as buttons, she
 
 **The PIN never touches the page.** The PIN pad keeps the digits in its own memory. The page, and a screen reader, only learn how many there are.
 
-**Fonts on a diet.** A full Arabic font is large for a slow connection. Ours are cut down to the letters we need, 8 to 21 KB each, and an Arabic screen doesn't fetch the English ones.
+**Typing an amount has traps.** In 1,250.50 the comma only groups the digits and the point starts the hundredths. Arabic has its own signs for both: ٬ groups and ٫ is the point. Somebody holding a key down can also "type" it thirty times a second. The keypad knows all of this, so each screen doesn't have to.
+
+**Fonts on a diet.** A full Arabic font is large for a slow connection. Ours are cut down to the letters we need, 8 to 20 KB each, and an Arabic screen doesn't fetch the English ones.
 
 ## How we know it works
 
 Some mistakes are easy to make and hard to see, so a check fails when someone makes them:
 
 - **Hard to read.** A test calculates the contrast of every pair of colours, in both themes, with the formula of the web's accessibility standard.
-- **Wrong in Arabic.** The code checker refuses styles that say left or right.
-- **Shut out.** A tool called axe looks at every part and every tab in both languages and themes. It finds, for example, a button without a name for a screen reader. The tests also double the text size and check that nothing is cut off.
+- **Wrong in Arabic.** The code checker refuses styles that say left or right, and colours or sizes that aren't in `tokens.css`.
+- **Shut out.** A tool called axe looks at every part and every tab in both languages and themes. It finds, for example, a button without a name for a screen reader. The tests also double the text size and check that nothing sticks out of the screen or its card.
+- **A check that checks nothing.** For a while axe quietly skipped most of our Arabic: joined letters looked like an icon font to it. Now the test also fails when words on the screen weren't checked. A green check is only worth what it looked at.
 
 A program can't judge whether a screen is pleasant or an Arabic sentence sounds natural. People still have to look.
 
