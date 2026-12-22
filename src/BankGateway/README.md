@@ -18,7 +18,7 @@ partner ──────────┘                                   asks
 |---|---|---|
 | `FindPersonAsync(link)` | Name, phone number, birthday if the bank shares it, account number | Find somebody without a link |
 | `ReadBalanceAsync(link)` | What can be spent now | Read an account without a link |
-| `FindNameAsync(account number)` | Whose account it is, with most of the name hidden | Give the whole name |
+| `FindNameAsync(account number)` | Whose account it is: the full name, or the part of it that the bank wants to show. It needs no link | Say anything else about the account |
 | `BookAsync(order)` | Moves money once, and stores the reference in the same step | Move it again for a reference it knows |
 | `FindBookingAsync(reference)` | What was booked with this reference. Remembers it for at least 90 days, also after the link has ended | Say "nothing" about money that is about to move |
 | `ListDayAsync(day)` | Everything booked through the gateway that day | Leave out what came back |

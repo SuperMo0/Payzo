@@ -22,7 +22,7 @@ internal sealed record FinishLinkRequest(
 internal static class FinishLink
 {
     /// <summary>For telling the bank that its permission isn't used. It is no reason to let the person wait for long.</summary>
-    private static readonly TimeSpan GivingBackTakes = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan GivingBackTakes = TimeSpan.FromSeconds(2);
 
     public static void MapFinishLink(this IEndpointRouteBuilder api) =>
         api.MapPost("/bank-links/answer", async (

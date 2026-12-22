@@ -23,7 +23,7 @@ public interface ICoreSystem
     Task<Balance?> ReadBalanceAsync(string link, CancellationToken cancellationToken);
 
     /// <summary>Finds whose account a number is, so that a payer sees it before paying. It needs no link.</summary>
-    /// <returns>The name with most of it hidden, such as <c>S••• H•••••</c>. Null if there is no such account.</returns>
+    /// <returns>The full name, or the part of it that the bank wants to show. Null if there is no such account.</returns>
     Task<string?> FindNameAsync(string accountNumber, CancellationToken cancellationToken);
 
     /// <summary>

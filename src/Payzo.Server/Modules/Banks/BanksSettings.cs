@@ -22,9 +22,12 @@ internal sealed class BanksSettings
     [Range(1, 1000)]
     public int MostLinksAnHour { get; init; } = 10;
 
-    /// <summary>How long a bank has to answer everything that one tap of a person needs. The app itself waits ten seconds.</summary>
+    /// <summary>
+    /// How long a bank has to answer everything that one tap of a person needs. The app itself waits ten seconds, and
+    /// Payzo needs a little of that too.
+    /// </summary>
     [Range(typeof(TimeSpan), "00:00:01", "00:00:10")]
-    public TimeSpan Patience { get; init; } = TimeSpan.FromSeconds(9);
+    public TimeSpan Patience { get; init; } = TimeSpan.FromSeconds(7);
 
     /// <summary>Banks and networks that Payzo reaches through a gateway (<see cref="GatewaySettings"/>).</summary>
     public GatewaySettings[] Gateways { get; init; } = [];

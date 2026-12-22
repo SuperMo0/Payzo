@@ -187,17 +187,16 @@ public partial class _20261222111708_AddBooks : Migration
         create policy from_linked on core.bookings for insert to test_bank_gateway with check (
           is_from_gateway and exists (select from core.accounts account where account.bank = bookings.bank and account.number = from_account));
 
-        -- A payer sees whose account a number is, also without a link, but never the whole name.
-        create function core.masked_name(in_bank text, in_number text) returns text
+        -- A payer sees whose account a number is, also without a link. The gateway gets this one answer and no more.
+        create function core.name_of(in_bank text, in_number text) returns text
           language sql stable security definer set search_path = '' as $$
-            select string_agg(left(word, 1) || repeat('•', length(word) - 1), ' ' order by place)
+            select person.name
             from core.accounts account
             join core.people person on person.id = account.person_id
-            cross join regexp_split_to_table(person.name, ' ') with ordinality as part (word, place)
             where account.bank = in_bank and account.number = in_number
           $$;
-        revoke all on function core.masked_name from public;
-        grant execute on function core.masked_name to test_bank_gateway;
+        revoke all on function core.name_of from public;
+        grant execute on function core.name_of to test_bank_gateway;
         """);
 
     /// <inheritdoc />

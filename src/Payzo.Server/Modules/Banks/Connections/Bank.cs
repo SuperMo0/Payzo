@@ -8,7 +8,7 @@ internal enum BankAbility
     /// <summary>Says how much is in an account now.</summary>
     LiveBalance,
 
-    /// <summary>Says whose account a number is, with most of the name hidden.</summary>
+    /// <summary>Says whose account a number is.</summary>
     FindName,
 
     /// <summary>Says within seconds how a payment ended.</summary>

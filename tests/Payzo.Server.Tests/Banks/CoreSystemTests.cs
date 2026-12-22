@@ -72,13 +72,13 @@ public sealed class CoreSystemTests(PayzoServer server)
     }
 
     [Fact]
-    public async Task A_payer_sees_whose_account_a_number_is_but_never_the_whole_name()
+    public async Task A_payer_sees_whose_account_a_number_is()
     {
         var account = await OpenAsync(); // without a link
 
         var name = await AskAsync(core => core.FindNameAsync(account.Number, Cancelled));
 
-        Assert.Equal(string.Join(' ', account.Name.Split(' ').Select(word => word[0] + new string('•', word.Length - 1))), name);
+        Assert.Equal(account.Name, name);
         Assert.Null(await AskAsync(core => core.FindNameAsync("000", Cancelled)));
         Assert.Null(await AskAsync(core => core.FindNameAsync(TestAccounts.TestMoney, Cancelled)));
     }

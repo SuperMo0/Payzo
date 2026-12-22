@@ -25,7 +25,7 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
         await AccountBehindAsync(link, cancellationToken) is { } account ? new(await BalanceOfAsync(account.Number, cancellationToken), Lira) : null;
 
     public Task<string?> FindNameAsync(string accountNumber, CancellationToken cancellationToken) =>
-        books.Database.SqlQuery<string?>($"select core.masked_name({bank}, {accountNumber}) as \"Value\"").SingleAsync(cancellationToken);
+        books.Database.SqlQuery<string?>($"select core.name_of({bank}, {accountNumber}) as \"Value\"").SingleAsync(cancellationToken);
 
     /// <remarks>#34 adds the bank's daily limits here, from tables that the gateway's user can't change.</remarks>
     public async Task<BookingAnswer> BookAsync(BookingOrder order, CancellationToken cancellationToken)
