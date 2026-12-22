@@ -7,24 +7,35 @@ namespace Payzo.Server.Tests;
 /// <summary>Every error the apps can get back is RFC 9457 problem details.</summary>
 public sealed class ErrorTests(PayzoServer server)
 {
-    [Fact]
-    public async Task An_address_that_does_not_exist_is_a_problem()
+    [Theory]
+    [InlineData("*/*")]
+    [InlineData("text/html")] // what a browser asks for when somebody opens the address itself
+    public async Task An_address_that_does_not_exist_is_a_problem(string accept)
     {
-        using var response = await server.Http.GetAsync("/api/v1/nothing-here", TestContext.Current.CancellationToken);
+        using var response = await GetAsync(server.Http, "/api/v1/nothing-here", accept);
 
         await AssertProblemAsync(response, HttpStatusCode.NotFound);
     }
 
-    [Fact]
-    public async Task A_failure_inside_the_server_is_a_problem_that_gives_nothing_away()
+    [Theory]
+    [InlineData("*/*")]
+    [InlineData("text/html")]
+    public async Task A_failure_inside_the_server_is_a_problem_that_gives_nothing_away(string accept)
     {
         await using var broken = server.StartWithoutDatabase();
 
-        using var response = await broken.Http.GetAsync("/api/v1/welcome", TestContext.Current.CancellationToken);
+        using var response = await GetAsync(broken.Http, "/api/v1/welcome", accept);
 
         var problem = await AssertProblemAsync(response, HttpStatusCode.InternalServerError);
         Assert.DoesNotContain("Npgsql", problem.GetRawText(), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("payzo_app", problem.GetRawText(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static async Task<HttpResponseMessage> GetAsync(HttpClient http, string address, string accept)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, address);
+        request.Headers.Add("Accept", accept);
+        return await http.SendAsync(request, TestContext.Current.CancellationToken);
     }
 
     private static async Task<JsonElement> AssertProblemAsync(HttpResponseMessage response, HttpStatusCode status)
