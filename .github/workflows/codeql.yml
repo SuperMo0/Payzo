@@ -13,11 +13,12 @@ name: "CodeQL Advanced"
 
 on:
   push:
-    branches: [ "claude/admiring-galileo-06a8ud" ]
+    branches: [ "main" ]
   pull_request:
-    branches: [ "claude/admiring-galileo-06a8ud" ]
+    branches: [ "main" ]
   schedule:
     - cron: '32 23 * * 5'
+  workflow_dispatch:
 
 jobs:
   analyze:
@@ -43,6 +44,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
+        # Add csharp and javascript-typescript when that code lands: CodeQL fails on a
+        # language the repository doesn't contain yet.
+        - language: actions
+          build-mode: none
         # CodeQL supports the following values keywords for 'language': 'actions', 'c-cpp', 'csharp', 'go', 'java-kotlin', 'javascript-typescript', 'python', 'ruby', 'rust', 'swift'
         # Use `c-cpp` to analyze code written in C, C++ or both
         # Use 'java-kotlin' to analyze code written in Java, Kotlin or both
