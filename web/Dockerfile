@@ -13,6 +13,7 @@ COPY packages/ui/package.json packages/ui/
 RUN pnpm install --frozen-lockfile --filter @payzo/app...
 COPY packages/ui packages/ui
 COPY apps/payzo apps/payzo
+COPY Caddyfile ./
 RUN pnpm --filter @payzo/app build
 
 FROM caddy:2.11-alpine

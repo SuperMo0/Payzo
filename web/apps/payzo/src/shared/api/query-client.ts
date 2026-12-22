@@ -1,5 +1,13 @@
-import { QueryClient } from "@tanstack/react-query"
+import { onlineManager, QueryClient } from "@tanstack/react-query"
+import { useConnection } from "@/shared/connection/connection"
 import { UnreachableError } from "./request"
+
+// When the connection is back, whatever is missing on screen is asked for again.
+onlineManager.setEventListener((setOnline) =>
+  useConnection.subscribe(({ offline }) => {
+    setOnline(!offline)
+  }),
+)
 
 export const queryClient = new QueryClient({
   defaultOptions: {

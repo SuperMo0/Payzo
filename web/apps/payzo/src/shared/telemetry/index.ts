@@ -14,6 +14,9 @@ startBrowserSdk({
   },
   instrumentations: [
     new DocumentLoadInstrumentation(),
-    new FetchInstrumentation(),
+    new FetchInstrumentation({
+      // Only checks the connection. See shared/connection.
+      ignoreUrls: [new URL("/", window.location.origin).href],
+    }),
   ],
 })

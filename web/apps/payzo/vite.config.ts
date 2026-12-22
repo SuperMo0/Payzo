@@ -6,6 +6,7 @@ import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 import { brotliCopies } from "./vite/brotli.ts"
 import { manifest } from "./vite/manifest.ts"
+import { serviceWorker } from "./vite/service-worker.ts"
 
 // `pnpm dev` reloads the app as you edit it and uses the server of a running local stack.
 const stack = process.env.PAYZO_URL ?? "http://localhost:8080"
@@ -17,6 +18,7 @@ export default defineConfig({
     tailwindcss(),
     firstPaint(),
     manifest(),
+    serviceWorker(),
     brotliCopies(),
   ],
   resolve: { alias: { "@": resolve(import.meta.dirname, "src") } },

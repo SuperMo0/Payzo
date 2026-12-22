@@ -1,7 +1,8 @@
 import { Button, IconButton } from "@payzo/ui/button"
 import { Card } from "@payzo/ui/card"
+import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
 import { X } from "lucide-react"
-import { lazy, Suspense, useId, useLayoutEffect, useRef, useState } from "react"
+import { lazy, Suspense, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import appIcon from "@/icons/app-icon.svg"
 import { hideOffer, loadGuide, startAdding, useInstall } from "./install"
@@ -39,14 +40,7 @@ function OfferCard() {
   const way = useInstall(({ way }) => way)
   const card = useRef<HTMLElement>(null)
 
-  // When the offer goes away, people who use a keyboard or a screen reader go on from the screen.
-  useLayoutEffect(() => {
-    const element = card.current
-    return () => {
-      if (element?.contains(document.activeElement))
-        document.querySelector("main")?.focus({ preventScroll: true })
-    }
-  }, [])
+  useFocusOnContentAfter(card)
 
   return (
     <section ref={card} aria-labelledby={title} className="mt-4">

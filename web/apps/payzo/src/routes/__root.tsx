@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router"
 import { CircleUser, House, ReceiptText, ScanLine, Send } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { AppStatus } from "@/shared/app-status"
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   { component: Root },
@@ -30,17 +31,20 @@ function Root() {
       >
         <Outlet />
       </main>
-      <TabBar label={t("tabs.label")}>
-        {TABS.map(({ to, name, ...tab }) => (
-          <Tab
-            key={to}
-            render={<Link to={to} activeOptions={{ exact: to === "/" }} />}
-            {...tab}
-          >
-            {t(`tabs.${name}`)}
-          </Tab>
-        ))}
-      </TabBar>
+      <div className="sticky bottom-0">
+        <AppStatus />
+        <TabBar label={t("tabs.label")}>
+          {TABS.map(({ to, name, ...tab }) => (
+            <Tab
+              key={to}
+              render={<Link to={to} activeOptions={{ exact: to === "/" }} />}
+              {...tab}
+            >
+              {t(`tabs.${name}`)}
+            </Tab>
+          ))}
+        </TabBar>
+      </div>
     </div>
   )
 }

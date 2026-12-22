@@ -71,6 +71,17 @@
       "copyFailed": "The link couldn’t be copied. Type this address in Safari."
     }
   },
+  "offline": "You’re offline. Payzo will carry on by itself once you’re connected again.",
+  "update": {
+    "ready": "A new version is ready.",
+    "load": "Update",
+    "later": "Later"
+  },
+  "missingFile": {
+    "title": "This page didn’t open",
+    "text": "The connection may have dropped, or there is a new version of Payzo. Load it again to continue.",
+    "loadAgain": "Load again"
+  },
   "notFound": {
     "title": "This page doesn’t exist",
     "home": "Go to Home"

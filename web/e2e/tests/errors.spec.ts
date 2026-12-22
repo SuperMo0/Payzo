@@ -2,6 +2,10 @@ import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import { expect, type Page, test } from "@playwright/test"
 
+// One test here replaces a file of the app. Playwright can't do that to a file which the service worker
+// has already kept.
+test.use({ serviceWorkers: "block" })
+
 test("when the server fails, the app doesn't blame the person's internet", async ({
   page,
 }) => {

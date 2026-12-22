@@ -21,6 +21,16 @@ export const SCREENS = [
 
 /** Checks what is on screen now against WCAG 2.2, levels A and AA, as far as a program can. */
 export async function expectAccessible(page: Page) {
+  // The tabs lie over the end of a long screen, and axe can't judge the words under them. So here the
+  // phone is as high as the screen.
+  const { width, height } = page.viewportSize()!
+  const whole = await page.evaluate("document.documentElement.scrollHeight")
+  await page.setViewportSize({ width, height: Math.max(height, Number(whole)) })
+  await expectNoViolations(page)
+  await page.setViewportSize({ width, height })
+}
+
+async function expectNoViolations(page: Page) {
   // axe skips the contrast of icon fonts, which it knows by words narrower than their letters one by
   // one. Words in Arabic are, because their letters join. Here every letter gets the same width.
   await page.evaluate(() => {
@@ -45,6 +55,23 @@ export async function expectAccessible(page: Page) {
     await wordsLeftOut(page, checked),
     `the contrast of these words wasn't checked: ${JSON.stringify(incomplete)}`,
   ).toEqual([])
+}
+
+/** Checks that whoever uses a keyboard sees where they are, also at the edges of the screen. */
+export async function expectFocusInSight(page: Page) {
+  await page.getByRole("main").focus()
+  const places = await page.locator("a, button, input").count()
+  expect(places).toBeGreaterThan(0)
+  for (let place = 0; place < places; place++) {
+    await page.keyboard.press("Tab")
+    const covered = await page.evaluate(() => {
+      const element = document.activeElement!
+      const { left, top, width, height } = element.getBoundingClientRect()
+      const seen = document.elementFromPoint(left + width / 2, top + height / 2)
+      return element.contains(seen) ? null : element.outerHTML
+    })
+    expect(covered).toBeNull()
+  }
 }
 
 /** The words on screen that aren't in one of these elements. What is disabled may be faint. */
