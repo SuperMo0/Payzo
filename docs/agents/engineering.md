@@ -22,11 +22,23 @@
 - **Zod at every boundary:** API answers (generated already), forms, search params, QR codes and stored settings.
 - **Every screen** has a loading, error and success state. `ErrorState` words the error and offers a retry; `useLastError` keeps it on screen while the retry runs. `welcome-screen.tsx` shows the pattern.
 - **Error boundaries** catch a screen that breaks: every route has one, and risky parts such as the camera get their own. They show `ErrorState`, and `recordError` sends the error to telemetry without its message, which can hold personal data.
-- **Words** come from `src/shared/i18n`, Arabic first. Use logical styles (`ms-`, `pe-`, `text-start`) so layouts work in both directions.
-- **Components** come from shadcn/ui on Base UI and are restyled in `src/shared/ui`. Things people tap are at least 44 px high.
+- **Words** come from `src/shared/i18n`, Arabic first, and those of the shared components from `web/packages/ui/src/words`. Every change is made in both languages.
+
+## Look
+
+Every app gets its look from `web/packages/ui` (`@payzo/ui`), and `web/gallery` shows each component there in both languages and themes. "Brand and design" in issue #22 has the reasons.
+
+- **Named values.** Colours, sizes, corners, shadows and motion are in `src/tokens.css`. Lint refuses any other. Put a new colour's pairs in `tests/contrast.test.ts`.
+- **shadcn/ui names.** Components come from shadcn/ui on Base UI and are restyled with our names: `background` is `paper`, `foreground` is `ink`, `primary` is `brand`, `muted-foreground` is `muted`, and `destructive` is `danger`.
+- **On a card, sheet or dialog,** the class `panel` sets the ground and makes `bg-control` stand out from it.
+- **Both directions.** Use the start and the end (`ms-`, `pe-`, `text-start`), never left and right. Icons that point somewhere are turned around in `src/styles.css`.
+- **Amounts and phone numbers** are written by `Amount`, `PhoneNumber` and `src/lib/format.ts`, and nowhere else.
+- **One main action** (`Button` in its primary look) on a screen. Things people tap are at least 44 px high, and a screen still fits with text at 200%.
+- **A new component** needs a story, which `pnpm test:gallery` then checks in every look.
+- **Before the first paint,** `src/first-paint.ts` sets the language, direction and theme. It is a small file of its own because the browser refuses scripts written into the page. Keep it small.
 
 ## Tests
 
-- **Two places to test:** the running server called over HTTP (`tests/Payzo.Server.Tests`), and the real app in a phone-sized browser (`web/e2e`). Only pure calculations get unit tests.
+- **Two places to test:** the running server called over HTTP (`tests/Payzo.Server.Tests`), and the real app in a phone-sized browser (`web/e2e`). Only pure calculations get unit tests. The shared components are tested in the gallery, in the same browser.
 - Tests do what a person or a bank could do, and check what they would see. Expected amounts are worked out by hand.
 - PostgreSQL, Redis and the rest are real and run in containers.
