@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # The customer app, and the one web address it shares with the API. Build from web/.
 
-FROM node:24-slim AS build
+FROM node:25-slim AS build
 # A release comes with a list of what is in it (SBOM). The finished app doesn't say which packages it
 # was made from, so they are listed from here.
 ARG BUILDKIT_SBOM_SCAN_STAGE=true
