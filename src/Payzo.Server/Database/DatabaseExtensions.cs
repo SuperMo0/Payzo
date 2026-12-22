@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace Payzo.Server.Database;
@@ -12,11 +13,15 @@ internal static class DatabaseExtensions
     public static void AddModuleDatabase<TContext>(this IHostApplicationBuilder builder, string schema)
         where TContext : DbContext
     {
-        builder.Services.AddDbContextPool<TContext>((services, options) => options
+        // Not AddDbContextPool: each request's context knows the customer of that request.
+        builder.Services.TryAddScoped<CurrentCustomer>();
+        builder.Services.TryAddScoped<CurrentCustomerInterceptor>();
+        builder.Services.AddDbContext<TContext>((services, options) => options
             .UseNpgsql(
                 services.GetRequiredService<IOptions<ConnectionStrings>>().Value.Payzo,
                 npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", schema))
-            .UseSnakeCaseNamingConvention());
+            .UseSnakeCaseNamingConvention()
+            .AddInterceptors(services.GetRequiredService<CurrentCustomerInterceptor>()));
         builder.Services.AddSingleton(new ModuleDatabase(typeof(TContext)));
     }
 

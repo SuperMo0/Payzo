@@ -3,6 +3,8 @@ using System.Text;
 using DotNet.Testcontainers.Builders;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Payzo.Server.Tests;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
@@ -32,6 +34,16 @@ public sealed class PayzoServer : IAsyncLifetime
     /// <summary>What the server is built from, for the tests of its structure.</summary>
     public IServiceProvider Services => _server!.Services;
 
+    /// <summary>The database, for tests that look at what a thief of it would see.</summary>
+    public string OwnerOfEverything => Database("postgres", _postgres.GetConnectionString().Split("Password=")[1].Split(';')[0]);
+
+    /// <summary>The database as the server signs in to it.</summary>
+    public string AppDatabase => Database("payzo_app", "local-only-app");
+
+    /// <summary>A second copy of the server, with the same database and Redis, and its own settings or clock.</summary>
+    public RunningServer Start(TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
+        new(AppDatabase, _redis.GetConnectionString(), clock, settings);
+
     /// <summary>A second server whose database does not answer.</summary>
     public RunningServer StartWithoutDatabase() =>
         new("Host=127.0.0.1;Port=1;Database=payzo;Username=payzo_app", _redis.GetConnectionString());
@@ -40,9 +52,43 @@ public sealed class PayzoServer : IAsyncLifetime
     public RunningServer StartWithoutRedis() => new(AppDatabase, "127.0.0.1:1,connectTimeout=200");
 
     /// <summary>
+    /// Tries to run the server as its own program with these settings, outside a developer's computer, and
+    /// returns what it printed when it gave up.
+    /// </summary>
+    public async Task<string> RefusesToStartInProductionAsync(params (string Name, string Value)[] settings)
+    {
+        using var program = Run(
+            [], AppDatabase, [("ASPNETCORE_URLS", "http://127.0.0.1:0"), ("ASPNETCORE_ENVIRONMENT", "Production"), .. settings]);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        try
+        {
+            var printed = program.StandardOutput.ReadToEndAsync(limit.Token);
+            var errors = program.StandardError.ReadToEndAsync(limit.Token);
+            await program.WaitForExitAsync(limit.Token);
+            Assert.NotEqual(0, program.ExitCode);
+            return await printed + await errors;
+        }
+        catch (OperationCanceledException)
+        {
+            program.Kill();
+            throw new InvalidOperationException("The server started.");
+        }
+    }
+
+    /// <summary>
     /// Runs the server as its own program, calls one address, and returns everything it printed.
     /// </summary>
-    public async Task<string> PrintedWhenCallingAsync(string address, params (string Name, string Value)[] settings)
+    public Task<string> PrintedWhenCallingAsync(string address, params (string Name, string Value)[] settings) =>
+        PrintedWhileAsync(
+            async http =>
+            {
+                using var response = await http.GetAsync(address, TestContext.Current.CancellationToken);
+            },
+            settings);
+
+    /// <summary>Runs the server as its own program while something happens, and returns everything it printed.</summary>
+    public async Task<string> PrintedWhileAsync(Func<HttpClient, Task> happens, params (string Name, string Value)[] settings)
     {
         using var program = Run([], AppDatabase, [("ASPNETCORE_URLS", "http://127.0.0.1:0"), .. settings]);
         var printed = new StringBuilder();
@@ -58,7 +104,7 @@ public sealed class PayzoServer : IAsyncLifetime
             }
 
             using var http = new HttpClient { BaseAddress = listening };
-            using var response = await http.GetAsync(address, TestContext.Current.CancellationToken);
+            await happens(http);
         }
         finally
         {
@@ -86,8 +132,6 @@ public sealed class PayzoServer : IAsyncLifetime
         await _redis.DisposeAsync();
     }
 
-    private string AppDatabase => Database("payzo_app", "local-only-app");
-
     private string Database(string user, string password) =>
         $"Host={_postgres.Hostname};Port={_postgres.GetMappedPublicPort()};Database=payzo;Username={user};Password={password}";
 
@@ -105,8 +149,11 @@ public sealed class PayzoServer : IAsyncLifetime
         var command = new ProcessStartInfo("dotnet", [typeof(Program).Assembly.Location, .. arguments])
         {
             RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            WorkingDirectory = AppContext.BaseDirectory, // where the settings for development are
             Environment =
             {
+                ["ASPNETCORE_ENVIRONMENT"] = "Development",
                 ["ConnectionStrings__Payzo"] = database,
                 ["ConnectionStrings__Redis"] = _redis.GetConnectionString(),
             },
@@ -123,12 +170,19 @@ public sealed class PayzoServer : IAsyncLifetime
     {
         private readonly string _database;
         private readonly string _redis;
+        private readonly TimeProvider? _clock;
+        private readonly (string Name, string Value)[] _settings;
 
-        public RunningServer(string database, string redis)
+        public RunningServer(
+            string database, string redis, TimeProvider? clock = null, params (string Name, string Value)[] settings)
         {
             _database = database;
             _redis = redis;
+            _clock = clock;
+            _settings = settings;
             UseKestrel(0);
+            // The tests keep cookies themselves (see Browser), and share this client.
+            ClientOptions.HandleCookies = false;
             Http = CreateClient();
         }
 
@@ -136,10 +190,20 @@ public sealed class PayzoServer : IAsyncLifetime
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.UseEnvironment("Production");
+            // With throwaway keys, and an inbox for the codes.
+            builder.UseEnvironment("Development");
             builder.UseSetting("ConnectionStrings:Payzo", _database);
             builder.UseSetting("ConnectionStrings:Redis", _redis);
             builder.UseSetting("Logging:LogLevel:Default", "Warning");
+            foreach (var (name, value) in _settings)
+            {
+                builder.UseSetting(name, value);
+            }
+
+            if (_clock is not null)
+            {
+                builder.ConfigureTestServices(services => services.AddSingleton(_clock));
+            }
         }
     }
 }

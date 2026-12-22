@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
@@ -9,6 +10,7 @@ using Payzo.Server.Modules.Ledger;
 using Payzo.Server.Modules.Payments;
 using Payzo.Server.Modules.Shops;
 using Payzo.Server.Operations;
+using Payzo.Server.Security;
 using StackExchange.Redis;
 
 namespace Payzo.Server;
@@ -37,6 +39,10 @@ public sealed class Program
             .BindConfiguration(nameof(ConnectionStrings))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        builder.Services.AddOptions<Keys>().BindConfiguration(nameof(Keys)).ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<Keys>, Keys.Validator>();
+        builder.Services.AddSingleton<PersonalDataEncryption>();
+        builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<IConnectionMultiplexer>(services =>
         {
             var redis = ConfigurationOptions.Parse(services.GetRequiredService<IOptions<ConnectionStrings>>().Value.Redis);
@@ -52,9 +58,17 @@ public sealed class Program
             document.Info.Title = "Payzo API";
             return Task.CompletedTask;
         }));
-        // Numbers are JSON numbers. The default also reads "12" as 12, which is too loose for amounts of money.
         builder.Services.ConfigureHttpJsonOptions(options =>
-            options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
+        {
+            // Numbers are JSON numbers. The default also reads "12" as 12, which is too loose for amounts of money.
+            options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+            options.SerializerOptions.Converters.Add(
+                new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+        });
+        builder.Services.AddValidation();
+        // A request that makes no sense gets the same answer on a developer's computer as in production.
+        builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
+        builder.Services.AddAuthorization();
         foreach (var module in modules)
         {
             module.AddServices(builder);
@@ -68,6 +82,9 @@ public sealed class Program
             return;
         }
 
+        // Before anything uses a setting, so that everything that is wrong with them is reported together.
+        await app.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
+
         // Every error is RFC 9457 problem details, whether the server fails or just has no answer. The API only
         // speaks JSON, so it ignores what the caller says it accepts: for a browser's text/html, ASP.NET Core
         // would otherwise send plain text or nothing.
@@ -79,9 +96,12 @@ public sealed class Program
         app.UseExceptionHandler();
         app.UseStatusCodePages();
         app.UseRequestLanguage();
+        app.UseAuthentication();
+        app.UseAuthorization();
 
         app.MapHealth();
-        var api = app.MapGroup("/api/v1").ProducesProblem(StatusCodes.Status500InternalServerError);
+        // Only signed-in people may call an endpoint, unless it says AllowAnonymous.
+        var api = app.MapGroup("/api/v1").RequireAuthorization().ProducesProblem(StatusCodes.Status500InternalServerError);
         foreach (var module in modules)
         {
             module.MapEndpoints(api);

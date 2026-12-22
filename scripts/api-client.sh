@@ -14,7 +14,7 @@ generate() {
   # has changed since. Without the old file, a skipped step can't pass unnoticed.
   rm -f src/Payzo.Server/obj/Payzo.Server.OpenApiFiles.cache "$description"
   # The server's real settings aren't needed to describe the API, but it won't start without any.
-  ConnectionStrings__Payzo=unused ConnectionStrings__Redis=unused \
+  ASPNETCORE_ENVIRONMENT=Development ConnectionStrings__Payzo=unused ConnectionStrings__Redis=unused \
     dotnet build src/Payzo.Server -t:Build -t:GenerateOpenApiDocuments \
     -p:OpenApiDocumentsDirectory="$PWD/openapi" --verbosity quiet --nologo
   pnpm --dir web --filter @payzo/app --silent api-client

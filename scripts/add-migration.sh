@@ -8,6 +8,6 @@ name=${2:?name the migration, for example AddCustomers}
 
 dotnet tool restore >/dev/null
 # Nothing connects to a database here, but the server won't start without these settings.
-ConnectionStrings__Payzo=Host=unused ConnectionStrings__Redis=unused \
+ASPNETCORE_ENVIRONMENT=Development ConnectionStrings__Payzo=Host=unused ConnectionStrings__Redis=unused \
   dotnet ef migrations add "$name" --project src/Payzo.Server \
   --context "${module}DbContext" --output-dir "Modules/$module/Migrations"

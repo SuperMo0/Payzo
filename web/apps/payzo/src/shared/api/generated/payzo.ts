@@ -5,31 +5,63 @@
  * OpenAPI spec version: 1.0.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import {
+  MeResponse,
+  RenewSessionResponse,
+  SessionResponse,
+  SignInResponse,
   WelcomeResponse
 } from './model';
 import type {
-  ProblemDetails
+  AskForCodeRequest,
+  CheckCodeRequest,
+  ProblemDetails,
+  SignInRequest,
+  SignUpRequest
 } from './model';
 
 import { request } from '../request';
 import type { ErrorType } from '../request';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -46,6 +78,109 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetMeUrl = () => {
+
+
+
+
+  return `/api/v1/me`
+}
+
+/**
+ * @summary The signed-in person.
+ */
+export const getMe = async ( options?: Parameters<typeof request>[1]): Promise<MeResponse> => {
+
+  return request<MeResponse>(getGetMeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+    ,
+    schema: MeResponse
+  }
+);}
+
+
+
+
+
+export const getGetMeQueryKey = () => {
+    const queryKey = [
+    `/api/v1/me`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getMe>>, ErrorType<ProblemDetails>>;
+    }
+
+
+export const getGetMeQueryOptions = <TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<ProblemDetails>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, request?: SecondParameter<typeof request>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMe>>> = ({ signal }) => getMe({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMe>>, TError> }
+}
+
+export type GetMeQueryResult = NonNullable<Awaited<ReturnType<typeof getMe>>>
+export type GetMeQueryError = ErrorType<ProblemDetails>
+
+
+/** @summary The signed-in person. */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<ProblemDetails>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMe>>,
+          TError,
+          Awaited<ReturnType<typeof getMe>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMe>>, TError> }
+/** @summary The signed-in person. */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMe>>,
+          TError,
+          Awaited<ReturnType<typeof getMe>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMe>>, TError> }
+/** @summary The signed-in person. */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMe>>, TError> }
+/** @summary The signed-in person. */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMe>>, TError> } {
+
+  const queryOptions = getGetMeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMe>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetWelcomeUrl = () => {
 
@@ -143,3 +278,622 @@ export function useGetWelcome<TData = Awaited<ReturnType<typeof getWelcome>>, TE
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+
+export const getGetSignInUrl = () => {
+
+
+
+
+  return `/api/v1/sign-in`
+}
+
+/**
+ * @summary Where this browser's sign-in stands.
+ */
+export const getSignIn = async ( options?: Parameters<typeof request>[1]): Promise<SignInResponse> => {
+
+  return request<SignInResponse>(getGetSignInUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+    ,
+    schema: SignInResponse
+  }
+);}
+
+
+
+
+
+export const getGetSignInQueryKey = () => {
+    const queryKey = [
+    `/api/v1/sign-in`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getSignIn>>, ErrorType<ProblemDetails>>;
+    }
+
+
+export const getGetSignInQueryOptions = <TData = Awaited<ReturnType<typeof getSignIn>>, TError = ErrorType<ProblemDetails>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignIn>>, TError, TData>>, request?: SecondParameter<typeof request>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSignInQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSignIn>>> = ({ signal }) => getSignIn({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSignIn>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSignIn>>, TError> }
+}
+
+export type GetSignInQueryResult = NonNullable<Awaited<ReturnType<typeof getSignIn>>>
+export type GetSignInQueryError = ErrorType<ProblemDetails>
+
+
+/** @summary Where this browser's sign-in stands. */
+export function useGetSignIn<TData = Awaited<ReturnType<typeof getSignIn>>, TError = ErrorType<ProblemDetails>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignIn>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSignIn>>,
+          TError,
+          Awaited<ReturnType<typeof getSignIn>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSignIn>>, TError> }
+/** @summary Where this browser's sign-in stands. */
+export function useGetSignIn<TData = Awaited<ReturnType<typeof getSignIn>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignIn>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSignIn>>,
+          TError,
+          Awaited<ReturnType<typeof getSignIn>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSignIn>>, TError> }
+/** @summary Where this browser's sign-in stands. */
+export function useGetSignIn<TData = Awaited<ReturnType<typeof getSignIn>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignIn>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSignIn>>, TError> }
+/** @summary Where this browser's sign-in stands. */
+export function useGetSignIn<TData = Awaited<ReturnType<typeof getSignIn>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignIn>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSignIn>>, TError> } {
+
+  const queryOptions = getGetSignInQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSignIn>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSignInUrl = () => {
+
+
+
+
+  return `/api/v1/sign-in`
+}
+
+/**
+ * @summary Signs a returning person in with their PIN, after the code.
+ */
+export const signIn = async (signInRequest: SignInRequest, options?: Parameters<typeof request>[1]): Promise<SessionResponse> => {
+
+  return request<SessionResponse>(getSignInUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(signInRequest),
+    schema: SessionResponse
+  }
+);}
+
+
+
+
+
+export const getSignInMutationKey = () => ['signIn'] as const;
+
+export const getSignInMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signIn>>, TError,SignInMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof signIn>>, TError,SignInMutationVariables, TContext> => {
+
+const mutationKey = getSignInMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof signIn>>, SignInMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  signIn(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SignInMutationResult = NonNullable<Awaited<ReturnType<typeof signIn>>>
+    export type SignInMutationBody = SignInRequest
+    export type SignInMutationError = ErrorType<ProblemDetails>
+    export type SignInMutationVariables = {data: SignInRequest}
+
+    /** @summary Signs a returning person in with their PIN, after the code. */
+export const useSignIn = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signIn>>, TError,SignInMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof signIn>>,
+        TError,
+        SignInMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSignInMutationOptions(options), queryClient);
+    }
+
+export const getAskForCodeUrl = () => {
+
+
+
+
+  return `/api/v1/sign-in/code`
+}
+
+/**
+ * @summary Starts a sign-in or a sign-up: sends a code to a phone number.
+ */
+export const askForCode = async (askForCodeRequest: AskForCodeRequest, options?: Parameters<typeof request>[1]): Promise<SignInResponse> => {
+
+  return request<SignInResponse>(getAskForCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(askForCodeRequest),
+    schema: SignInResponse
+  }
+);}
+
+
+
+
+
+export const getAskForCodeMutationKey = () => ['askForCode'] as const;
+
+export const getAskForCodeMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForCode>>, TError,AskForCodeMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof askForCode>>, TError,AskForCodeMutationVariables, TContext> => {
+
+const mutationKey = getAskForCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof askForCode>>, AskForCodeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  askForCode(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AskForCodeMutationResult = NonNullable<Awaited<ReturnType<typeof askForCode>>>
+    export type AskForCodeMutationBody = AskForCodeRequest
+    export type AskForCodeMutationError = ErrorType<ProblemDetails>
+    export type AskForCodeMutationVariables = {data: AskForCodeRequest}
+
+    /** @summary Starts a sign-in or a sign-up: sends a code to a phone number. */
+export const useAskForCode = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForCode>>, TError,AskForCodeMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof askForCode>>,
+        TError,
+        AskForCodeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAskForCodeMutationOptions(options), queryClient);
+    }
+
+export const getAskForNewCodeUrl = () => {
+
+
+
+
+  return `/api/v1/sign-in/new-code`
+}
+
+/**
+ * @summary Sends another code, which replaces the last one.
+ */
+export const askForNewCode = async ( options?: Parameters<typeof request>[1]): Promise<SignInResponse> => {
+
+  return request<SignInResponse>(getAskForNewCodeUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+    ,
+    schema: SignInResponse
+  }
+);}
+
+
+
+
+
+export const getAskForNewCodeMutationKey = () => ['askForNewCode'] as const;
+
+export const getAskForNewCodeMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForNewCode>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof askForNewCode>>, TError,void, TContext> => {
+
+const mutationKey = getAskForNewCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof askForNewCode>>, void> = () => {
+
+
+          return  askForNewCode(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AskForNewCodeMutationResult = NonNullable<Awaited<ReturnType<typeof askForNewCode>>>
+
+    export type AskForNewCodeMutationError = ErrorType<ProblemDetails>
+
+
+    /** @summary Sends another code, which replaces the last one. */
+export const useAskForNewCode = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForNewCode>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof askForNewCode>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getAskForNewCodeMutationOptions(options), queryClient);
+    }
+
+export const getCheckCodeUrl = () => {
+
+
+
+
+  return `/api/v1/sign-in/code/check`
+}
+
+/**
+ * @summary Proves with the code that the phone number is the person's.
+ */
+export const checkCode = async (checkCodeRequest: CheckCodeRequest, options?: Parameters<typeof request>[1]): Promise<SignInResponse> => {
+
+  return request<SignInResponse>(getCheckCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(checkCodeRequest),
+    schema: SignInResponse
+  }
+);}
+
+
+
+
+
+export const getCheckCodeMutationKey = () => ['checkCode'] as const;
+
+export const getCheckCodeMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkCode>>, TError,CheckCodeMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkCode>>, TError,CheckCodeMutationVariables, TContext> => {
+
+const mutationKey = getCheckCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkCode>>, CheckCodeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  checkCode(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckCodeMutationResult = NonNullable<Awaited<ReturnType<typeof checkCode>>>
+    export type CheckCodeMutationBody = CheckCodeRequest
+    export type CheckCodeMutationError = ErrorType<ProblemDetails>
+    export type CheckCodeMutationVariables = {data: CheckCodeRequest}
+
+    /** @summary Proves with the code that the phone number is the person's. */
+export const useCheckCode = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkCode>>, TError,CheckCodeMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkCode>>,
+        TError,
+        CheckCodeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckCodeMutationOptions(options), queryClient);
+    }
+
+export const getSignUpUrl = () => {
+
+
+
+
+  return `/api/v1/sign-up`
+}
+
+/**
+ * @summary Makes an account for a new person and signs them in, after the code.
+ */
+export const signUp = async (signUpRequest: SignUpRequest, options?: Parameters<typeof request>[1]): Promise<SessionResponse> => {
+
+  return request<SessionResponse>(getSignUpUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(signUpRequest),
+    schema: SessionResponse
+  }
+);}
+
+
+
+
+
+export const getSignUpMutationKey = () => ['signUp'] as const;
+
+export const getSignUpMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signUp>>, TError,SignUpMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof signUp>>, TError,SignUpMutationVariables, TContext> => {
+
+const mutationKey = getSignUpMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof signUp>>, SignUpMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  signUp(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SignUpMutationResult = NonNullable<Awaited<ReturnType<typeof signUp>>>
+    export type SignUpMutationBody = SignUpRequest
+    export type SignUpMutationError = ErrorType<ProblemDetails>
+    export type SignUpMutationVariables = {data: SignUpRequest}
+
+    /** @summary Makes an account for a new person and signs them in, after the code. */
+export const useSignUp = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signUp>>, TError,SignUpMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof signUp>>,
+        TError,
+        SignUpMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSignUpMutationOptions(options), queryClient);
+    }
+
+export const getRenewSessionUrl = () => {
+
+
+
+
+  return `/api/v1/session`
+}
+
+/**
+ * @summary Gives a phone that is signed in its next access token.
+ */
+export const renewSession = async ( options?: Parameters<typeof request>[1]): Promise<RenewSessionResponse> => {
+
+  return request<RenewSessionResponse>(getRenewSessionUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+    ,
+    schema: RenewSessionResponse
+  }
+);}
+
+
+
+
+
+export const getRenewSessionMutationKey = () => ['renewSession'] as const;
+
+export const getRenewSessionMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renewSession>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof renewSession>>, TError,void, TContext> => {
+
+const mutationKey = getRenewSessionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof renewSession>>, void> = () => {
+
+
+          return  renewSession(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RenewSessionMutationResult = NonNullable<Awaited<ReturnType<typeof renewSession>>>
+
+    export type RenewSessionMutationError = ErrorType<ProblemDetails>
+
+
+    /** @summary Gives a phone that is signed in its next access token. */
+export const useRenewSession = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renewSession>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof renewSession>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRenewSessionMutationOptions(options), queryClient);
+    }
+
+export const getSignOutUrl = () => {
+
+
+
+
+  return `/api/v1/session`
+}
+
+/**
+ * @summary Signs this phone out.
+ */
+export const signOut = async ( options?: Parameters<typeof request>[1]): Promise<void> => {
+
+  return request<void>(getSignOutUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getSignOutMutationKey = () => ['signOut'] as const;
+
+export const getSignOutMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext> => {
+
+const mutationKey = getSignOutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof signOut>>, void> = () => {
+
+
+          return  signOut(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SignOutMutationResult = NonNullable<Awaited<ReturnType<typeof signOut>>>
+
+    export type SignOutMutationError = ErrorType<ProblemDetails>
+
+
+    /** @summary Signs this phone out. */
+export const useSignOut = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof signOut>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSignOutMutationOptions(options), queryClient);
+    }
