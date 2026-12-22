@@ -3,7 +3,7 @@
 ## Server
 
 - **Modules.** `Accounts`, `Banks`, `Payments`, `Ledger`, `Shops` and `Admin` live in `src/Payzo.Server/Modules`. A module uses another only through its `Contracts` namespace, and `ModuleBoundaryTests` fails the build otherwise. Each has its own `DbContext`, database schema and migrations, and its SQL never names another module's schema.
-- **Vertical slices.** One folder per use case, such as `Payments/SendMoney/`, holds its endpoint, request, validation and handler. The handler is a lambda, because CodeQL's security check doesn't look behind a method that is passed by its name; `CodeScanTests` guards this.
+- **Vertical slices.** One folder per use case, such as `Payments/SendMoney/`, holds its endpoint, request, validation and handler. The handler is a lambda, written inside `MapGet`, `MapPost`, `MapPut` or `MapDelete`, because CodeQL's security check skips every other endpoint, `MapPatch` included; `CodeScanTests` guards this.
 - **Stateless.** Two copies always run, so anything one request leaves for the next goes to PostgreSQL, or to Redis if it expires.
 - **Errors.** Every error is a problem document (RFC 9457). Give each error the app reacts to its own stable `type`.
 - **Input** is validated at the edge with .NET's built-in validation, and FluentValidation for richer rules.
