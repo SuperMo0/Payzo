@@ -1,6 +1,6 @@
 import { EmptyState } from "@payzo/ui/empty-state"
 import { createFileRoute } from "@tanstack/react-router"
-import { Send } from "lucide-react"
+import { ArrowRightLeft } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { NeedsBank } from "@/features/banks/needs-bank"
 import { Screen } from "@/shared/screen"
@@ -12,7 +12,7 @@ function Pay() {
   return (
     <Screen title={t("tabs.pay")}>
       <NeedsBank>
-        <EmptyState icon={Send} title={t("pay.title")}>
+        <EmptyState icon={ArrowRightLeft} title={t("pay.title")}>
           {t("pay.text")}
         </EmptyState>
       </NeedsBank>

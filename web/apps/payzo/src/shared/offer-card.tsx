@@ -25,21 +25,21 @@ export function OfferCard({
   useFocusOnContentAfter(card)
 
   return (
-    <Card ref={card} className="mt-4">
+    <Card ref={card} className="mt-3">
       <div className="flex items-start gap-4">
         <img src={appIcon} alt="" className="size-12 shrink-0" />
         <div className="min-w-0 flex-1">
-          <h2 className="text-base">{title}</h2>
+          <h2 className="text-md">{title}</h2>
           {text ? <p className="mt-1 text-sm text-muted">{text}</p> : null}
         </div>
         <IconButton
           icon={X}
           label={hide}
-          className="-me-3 -mt-3 bg-transparent"
+          className="-me-3 -mt-3"
           onClick={onHide}
         />
       </div>
-      <div className="mt-4">{children}</div>
+      <div className="mt-4 grid">{children}</div>
     </Card>
   )
 }

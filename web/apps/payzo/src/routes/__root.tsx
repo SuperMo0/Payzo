@@ -1,5 +1,4 @@
 import { Tab, TabBar } from "@payzo/ui/tab-bar"
-import { TestMoney } from "@payzo/ui/test-money"
 import type { QueryClient } from "@tanstack/react-query"
 import {
   createRootRouteWithContext,
@@ -7,12 +6,11 @@ import {
   Outlet,
   useMatch,
 } from "@tanstack/react-router"
-import { CircleUser, House, ReceiptText, ScanLine, Send } from "lucide-react"
+import { ArrowRightLeft, House, List, ScanLine, User } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useLock } from "@/shared/api/session"
 import { OfflineNotice } from "@/shared/connection/offline-notice"
 import { LockNotice } from "@/shared/lock-notice"
-import { useMoney } from "@/shared/money"
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   { component: Root },
@@ -20,15 +18,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 const TABS = [
   { to: "/", name: "home", icon: House },
-  { to: "/pay", name: "pay", icon: Send },
+  { to: "/pay", name: "pay", icon: ArrowRightLeft },
   { to: "/scan", name: "scan", icon: ScanLine, main: true },
-  { to: "/activity", name: "activity", icon: ReceiptText },
-  { to: "/me", name: "me", icon: CircleUser },
+  { to: "/activity", name: "activity", icon: List },
+  { to: "/me", name: "me", icon: User },
 ] as const
 
 function Root() {
   const { t } = useTranslation()
-  const isTest = useMoney(({ isTest }) => isTest)
   const signedIn = useMatch({
     from: "/_signed-in",
     shouldThrow: false,
@@ -37,14 +34,9 @@ function Root() {
   const locked = useLock(({ locked }) => locked)
   return (
     <div className="flex min-h-dvh flex-col">
-      {isTest ? (
-        <header>
-          <TestMoney />
-        </header>
-      ) : null}
       <main
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-md grow flex-col p-6 outline-none"
+        className="mx-auto flex w-full max-w-md grow flex-col p-3 outline-none"
       >
         <Outlet />
       </main>
@@ -66,7 +58,9 @@ function Root() {
               </Tab>
             ))}
           </TabBar>
-        ) : null}
+        ) : (
+          <div className="h-[env(safe-area-inset-bottom)]" />
+        )}
       </div>
     </div>
   )

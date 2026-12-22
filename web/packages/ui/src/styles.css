@@ -3,8 +3,9 @@
 @import "./fonts.css";
 @import "./tokens.css";
 
-/* The components here use classes too, so Tailwind has to read them. */
+/* The components here use classes too, so Tailwind has to read them. The tables of `cn` only name classes. */
 @source ".";
+@source not "./lib/cn-tables.ts";
 
 /*
  * The ground of cards, sheets and dialogs. What people can tap on it stands out from it. The clear
@@ -15,6 +16,13 @@
   --control: var(--raised);
   background-color: var(--surface);
   border: 1px solid transparent;
+}
+
+/* An orange ball. It keeps its colour in high contrast, where it would disappear. */
+@utility ball {
+  border-radius: 50%;
+  background-image: var(--ball);
+  forced-color-adjust: none;
 }
 
 /* Keeps every character in the order it was typed. Otherwise "٠٩٤٤ ١٢٣" shows as "١٢٣ ٠٩٤٤". */
@@ -30,31 +38,35 @@
     scroll-padding-bottom: calc(--spacing(40) + env(safe-area-inset-bottom));
   }
   body {
-    @apply bg-paper font-sans wrap-break-word text-ink antialiased;
+    @apply bg-paper font-sans font-medium wrap-break-word text-ink antialiased;
+    /* Soft light at the top. It is as high as the phone, and not as a long screen. */
+    background-image: radial-gradient(
+      120% 56svb at 50% 0,
+      var(--glow),
+      transparent
+    );
   }
   h1,
   h2 {
-    @apply font-heading font-semibold text-balance;
+    @apply font-bold text-balance;
   }
   p {
     @apply text-pretty;
-  }
-  /* A word in the other language, such as its name, uses the phone's own font. One word isn't worth
-     another file, and the first screen has room for two. */
-  :root:lang(ar) [lang="en"],
-  :root:lang(en) [lang="ar"] {
-    font-family: system-ui, sans-serif;
   }
   /* One clear outline for whoever uses a keyboard, on everything that can be reached with one. */
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ink;
   }
+  .lucide {
+    stroke-width: 2.2;
+  }
   /* Icons that point somewhere point the other way in Arabic. Add yours here. */
   .lucide-arrow-left,
   .lucide-arrow-right,
+  .lucide-arrow-up-right,
+  .lucide-arrow-down-left,
   .lucide-chevron-left,
-  .lucide-chevron-right,
-  .lucide-send {
+  .lucide-chevron-right {
     @variant rtl {
       scale: -1 1;
     }

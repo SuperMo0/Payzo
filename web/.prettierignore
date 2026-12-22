@@ -1,6 +1,7 @@
 **/dist
 **/generated
 **/*.gen.ts
+**/cn-tables.ts
 **/playwright-report
 **/test-results
 pnpm-lock.yaml

@@ -7,12 +7,12 @@ import { useTranslation } from "react-i18next"
 import { changePin } from "@/shared/api/generated/me"
 import { refusalOf } from "@/shared/api/problem-of"
 import { UnreachableError } from "@/shared/api/send"
-import { BackLink } from "@/shared/back-link"
 import { ChoosePin } from "@/shared/choose-pin"
 import { useErrorWords } from "@/shared/error-words"
 import { usePageTitle } from "@/shared/page-title"
 import { withApproval } from "@/shared/proof/approval"
 import { ApprovalPad } from "@/shared/proof/approval-pad"
+import { TopRow } from "@/shared/top-row"
 import "./words"
 
 type Step =
@@ -29,22 +29,28 @@ export function ChangePinScreen() {
 
   if (step.name === "done")
     return (
-      <EmptyState
-        heading="h1"
-        icon={Check}
-        title={t("changePin.done")}
-        action={
-          <Link to="/me" className={buttonStyle()}>
-            {t("changePin.back")}
-          </Link>
-        }
-      >
-        {t("changePin.doneText")}
-      </EmptyState>
+      <>
+        <TopRow />
+        <EmptyState
+          heading="h1"
+          icon={Check}
+          title={t("changePin.done")}
+          action={
+            <Link
+              to="/me"
+              className={buttonStyle({ variant: "strong", wide: true })}
+            >
+              {t("changePin.back")}
+            </Link>
+          }
+        >
+          {t("changePin.doneText")}
+        </EmptyState>
+      </>
     )
   return (
     <>
-      <BackLink to="/me" />
+      <TopRow back="/me" />
       {step.name === "approve" ? (
         <ApprovalPad
           what="changePin"

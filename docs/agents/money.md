@@ -5,6 +5,7 @@ Payzo moves money between bank accounts and never holds any. The spec is `docs/s
 ## Amounts
 
 - Lira only: the currency is always `SYP`, in new lira. An amount is a whole number of the smallest unit, one hundredth of a lira, and never a decimal. Every money record also carries the currency code. Use `bigint` in PostgreSQL, `long` in C# and an integer in the API. This replaces the advice to use `numeric` in the `supabase-postgres-best-practices` skill.
+- Beside a number on the screen stands the sign: `ل.س` in Arabic, `SYP` in English. A screen reader would spell that out, so it hears the word: "1,500 ليرة". Sentences have the word too, such as "رصيدك في البنك 1,500 ليرة". `Amount` and `amountText` in `@payzo/ui` do both.
 - Fees round once, in one function. ADR 0005 has the rule and an example.
 - Balances are read live from the bank, shown and forgotten: they are never stored, cached or logged.
 

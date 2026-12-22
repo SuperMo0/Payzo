@@ -44,7 +44,7 @@ export function ErrorState({
         action={
           action ??
           (onRetry ? (
-            <Button busy={retrying} onClick={onRetry}>
+            <Button wide busy={retrying} onClick={onRetry}>
               {t(retrying ? "error.retrying" : "error.retry")}
             </Button>
           ) : null)

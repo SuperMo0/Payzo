@@ -1,5 +1,5 @@
 import { Form as FormPrimitive } from "@base-ui/react/form"
-import { cn } from "cn"
+import { cn } from "./lib/cn.ts"
 
 /**
  * A few fields and the button that sends them. `errors` says what is wrong with each field, by its
@@ -11,7 +11,7 @@ export const Form = <Values extends Record<string, unknown>>({
   ...props
 }: FormPrimitive.Props<Values>) => (
   <FormPrimitive<Values>
-    className={cn("flex flex-col gap-4", className)}
+    className={cn("flex flex-col gap-3", className)}
     {...props}
   />
 )

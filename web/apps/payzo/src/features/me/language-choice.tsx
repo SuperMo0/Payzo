@@ -21,7 +21,7 @@ export function LanguageChoice() {
         onValueChange={changeLanguage}
       />
       {failed ? (
-        <p role="alert" className="mt-2 text-sm text-danger">
+        <p role="alert" className="mt-2 text-sm font-bold text-danger">
           {t("me.languageFailed")}
         </p>
       ) : null}
