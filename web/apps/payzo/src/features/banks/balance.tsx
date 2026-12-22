@@ -1,6 +1,7 @@
 import { Amount } from "@payzo/ui/amount"
 import { Button, buttonStyle } from "@payzo/ui/button"
 import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
+import { waitText } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
 import { Loading, Skeleton } from "@payzo/ui/loading"
 import { Link } from "@tanstack/react-router"
@@ -9,6 +10,7 @@ import { useTranslation } from "react-i18next"
 import { useGetBalance } from "@/shared/api/generated/linked-accounts"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { refusalOf } from "@/shared/api/problem-of"
+import { ServerError } from "@/shared/api/send"
 import { useLastError } from "@/shared/api/use-last-error"
 import "./account-words"
 
@@ -29,11 +31,18 @@ export function Balance({ account }: { account: LinkedAccountResponse }) {
   return <LiveBalance id={account.id} />
 }
 
-/** Asks the bank each time it is on screen, and remembers nothing afterwards. */
+/** After this, a number is from before: the person may have bought something since. */
+const COUNTS_FOR = 60_000
+
+/** Asks the bank each time somebody looks, and remembers nothing afterwards. */
 function LiveBalance({ id }: { id: string }) {
   const balance = useGetBalance(id, {
-    // The server has already asked the bank twice when there is no answer.
-    query: { staleTime: 0, gcTime: 0, retry: false },
+    query: {
+      staleTime: COUNTS_FOR,
+      refetchOnWindowFocus: "always",
+      gcTime: 0,
+      retry: false, // the server has already asked the bank twice when there is no answer
+    },
   })
   // After an error, a number from before would look like the one from now.
   const data = balance.error ? undefined : balance.data
@@ -41,12 +50,12 @@ function LiveBalance({ id }: { id: string }) {
   if (error)
     return (
       <NoBalance
-        why={refusalOf(error)}
+        error={error}
         retrying={balance.isFetching}
         onRetry={() => void balance.refetch()}
       />
     )
-  if (data)
+  if (data && !(balance.isStale && balance.isFetching))
     return (
       <p>
         <Amount amount={data.amount} large />
@@ -60,16 +69,19 @@ function LiveBalance({ id }: { id: string }) {
 }
 
 type NoBalanceProps = {
-  /** The server's name for the reason, if it has one. */
-  why: string | undefined
+  error: Error
   retrying: boolean
   onRetry: () => void
 }
 
-function NoBalance({ why, retrying, onRetry }: NoBalanceProps) {
+function NoBalance({ error, retrying, onRetry }: NoBalanceProps) {
   const { t } = useTranslation()
+  const look = useLook()
   const text = useRef<HTMLDivElement>(null)
   useFocusOnContentAfter(text) // the button goes away when trying again works
+  const why = refusalOf(error)
+  const seconds =
+    error instanceof ServerError ? error.retryAfterSeconds : undefined
   if (why === "link-ended")
     return (
       <div role="alert">
@@ -82,13 +94,11 @@ function NoBalance({ why, retrying, onRetry }: NoBalanceProps) {
   return (
     <div ref={text} role="alert">
       <p>
-        {t(
-          why === "bank-silent"
-            ? "balance.silent"
-            : why === "too-many-balances"
-              ? "balance.tooMany"
-              : "balance.failed",
-        )}
+        {why === "bank-silent"
+          ? t("balance.silent")
+          : why === "too-many-balances"
+            ? t("balance.tooMany", { wait: waitText(seconds ?? 60, look) })
+            : t("balance.failed")}
       </p>
       <Button
         variant="secondary"

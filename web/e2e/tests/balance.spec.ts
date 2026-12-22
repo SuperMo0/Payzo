@@ -8,10 +8,11 @@ const shown = (page: Page) => page.getByText("250,000 ليرة")
 const button = (page: Page, name: string) => page.getByRole("button", { name })
 
 /** Answers in the place of the server. */
-const refuse = (page: Page, status: number, type: string) =>
+const refuse = (page: Page, status: number, type: string, headers = {}) =>
   page.route(BALANCE, (route) =>
     route.fulfill({
       status,
+      headers,
       contentType: "application/problem+json",
       json: { type: `/problems/${type}`, title: "No", status },
     }),
@@ -86,6 +87,45 @@ test("a bank that doesn't answer is said so, and no older number stays", async (
   await problem.getByRole("button", { name: "حاول مرة أخرى" }).tap()
   await expect(shown(page)).toBeVisible()
   await expect(problem).toBeHidden()
+})
+
+test("a balance from more than a minute ago is gone while the bank is asked again", async ({
+  page,
+}) => {
+  await page.clock.install()
+  await page.goto("/")
+  await linkOnScreen(page)
+  await expect(shown(page)).toBeVisible()
+  const answers: (() => void)[] = []
+  await page.route(BALANCE, async (route) => {
+    await new Promise<void>((resolve) => answers.push(resolve))
+    await route.continue()
+  })
+
+  await comeBack(page)
+  await expect.poll(() => answers.length).toBe(1)
+  await expect(shown(page)).toBeVisible() // that was only a moment
+  const answered = page.waitForResponse(BALANCE)
+  answers[0]?.()
+  await answered
+
+  await page.clock.fastForward("01:01")
+  await comeBack(page)
+  await expect.poll(() => answers.length).toBe(2)
+  await expect(shown(page)).toBeHidden()
+  answers[1]?.()
+  await expect(shown(page)).toBeVisible()
+})
+
+test("whoever asks too often reads when it works again", async ({ page }) => {
+  await page.goto("/")
+  await linkOnScreen(page)
+  await refuse(page, 429, "too-many-balances", { "Retry-After": "100" })
+  await page.reload()
+
+  await expect(page.getByRole("alert")).toContainText(
+    "حاول مرة أخرى بعد دقيقتين.",
+  )
 })
 
 test("when the bank's permission has ended, the way back is one tap", async ({
