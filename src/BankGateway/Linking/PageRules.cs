@@ -6,8 +6,9 @@ using Microsoft.Extensions.Options;
 namespace BankGateway.Linking;
 
 /// <summary>
-/// What a browser may do with the bank's pages: show them, and nothing else. They have no scripts, no other site can put
-/// them into a frame to make somebody tap "Agree" unseen, and the next site doesn't learn their address.
+/// What a browser may do with the bank's pages: show them and send their forms, and nothing else. No script runs but the
+/// gateway's own file, no other site can put the pages into a frame to make somebody tap "Agree" unseen, and the next
+/// site doesn't learn their address.
 /// </summary>
 internal static class PageRules
 {
@@ -20,14 +21,12 @@ internal static class PageRules
             .Distinct();
         var headers = context.Response.Headers;
         headers.ContentSecurityPolicy =
-            $"default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self' {string.Join(' ', partners)}";
+            $"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self' {string.Join(' ', partners)}";
         headers["Referrer-Policy"] = "no-referrer";
         headers.XContentTypeOptions = "nosniff";
         headers["Permissions-Policy"] = "camera=(), geolocation=(), microphone=(), payment=()";
         headers["Cross-Origin-Opener-Policy"] = "same-origin";
         headers["Cross-Origin-Resource-Policy"] = "same-origin";
-        // The pages are about one person. Files such as styles set their own rule later.
-        headers.CacheControl = "no-store";
         return next(context);
     }
 }

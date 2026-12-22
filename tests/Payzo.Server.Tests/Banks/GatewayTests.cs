@@ -7,6 +7,8 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Payzo.Server.Tests.Accounts;
 
@@ -33,10 +35,12 @@ public sealed class GatewayTests(PayzoServer server)
         Assert.True(said.GetProperty("require_pushed_authorization_requests").GetBoolean());
         Assert.True(said.GetProperty("authorization_response_iss_parameter_supported").GetBoolean());
         Assert.True(said.GetProperty("tls_client_certificate_bound_access_tokens").GetBoolean());
-        Assert.Equal("""["code"]""", said.GetProperty("response_types_supported").GetRawText());
-        Assert.Equal("""["S256"]""", said.GetProperty("code_challenge_methods_supported").GetRawText());
-        Assert.Equal("""["self_signed_tls_client_auth"]""", said.GetProperty("token_endpoint_auth_methods_supported").GetRawText());
-        Assert.Equal(["account", "fees", "offline_access", "openid", "payments"], said.GetProperty("scopes_supported").EnumerateArray().Select(scope => scope.GetString()).Order(StringComparer.Ordinal));
+        Assert.Equal(["code"], AllOf("response_types_supported"));
+        Assert.Equal(["S256"], AllOf("code_challenge_methods_supported"));
+        Assert.Equal(["self_signed_tls_client_auth"], AllOf("token_endpoint_auth_methods_supported"));
+        Assert.Equal(["account", "fees", "offline_access", "openid", "payments"], AllOf("scopes_supported").Order(StringComparer.Ordinal));
+
+        IEnumerable<string?> AllOf(string name) => said.GetProperty(name).EnumerateArray().Select(value => value.GetString());
     }
 
     [Theory]
@@ -238,6 +242,39 @@ public sealed class GatewayTests(PayzoServer server)
         var page = await OpenAsync(bank, client, changed: ("login_hint", number));
         Assert.Contains("فتحت 3 حسابات تجريبية", page.Text, StringComparison.Ordinal);
         Assert.Equal(2, page.Buttons.Length);
+    }
+
+    [Fact]
+    public void Outside_a_developers_computer_it_refuses_to_start_with_public_keys_or_without_HTTPS()
+    {
+        var forDevelopment = server.Bank.Services.GetRequiredService<IConfiguration>().GetSection("Gateway");
+        (string, string)[] copied =
+        [
+            .. from name in (string[])["Keys:Signing", "Keys:Encryption", "Partners:0:Id", "Partners:0:Certificates:0"]
+               select ($"Gateway:{name}", forDevelopment[name]!),
+        ];
+
+        var said = server.Bank.RefusesToStartInProduction([.. copied, ("Gateway:PublicAddress", "http://bank.example/")]);
+
+        Assert.Contains("Gateway:Keys:Signing is one of the public ones for a developer's own computer.", said, StringComparison.Ordinal);
+        Assert.Contains("Gateway:Keys:Encryption is one of the public ones for a developer's own computer.", said, StringComparison.Ordinal);
+        Assert.Contains("Gateway:Partners: a certificate of payzo is one of the public ones", said, StringComparison.Ordinal);
+        Assert.Contains("Gateway:PublicAddress has to begin with https.", said, StringComparison.Ordinal);
+        Assert.DoesNotContain("PRIVATE KEY", said, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_bank_that_mixes_up_its_certificates_reads_which_one_is_wrong()
+    {
+        var rsa = KeysTests.NewCertificate();
+
+        var said = server.Bank.RefusesToStartInProduction(
+            ("Gateway:Keys:Signing", rsa), ("Gateway:Keys:Encryption", rsa.Split("-----BEGIN PRIVATE KEY-----")[0]),
+            ("Gateway:Partners:0:Id", "an-app"), ("Gateway:Partners:0:Certificates:0", "nonsense"));
+
+        Assert.Contains("Gateway:Keys:Signing comes without an elliptic private key (P-256).", said, StringComparison.Ordinal);
+        Assert.Contains("Gateway:Keys:Encryption comes without a private RSA key.", said, StringComparison.Ordinal);
+        Assert.Contains("Gateway:Partners: a certificate of an-app is not a certificate in PEM.", said, StringComparison.Ordinal);
     }
 
     private static X509Certificate2 Ours => X509Certificate2.CreateFromPem(OurCertificate, OurCertificate);

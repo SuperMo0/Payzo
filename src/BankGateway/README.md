@@ -1,0 +1,78 @@
+# The gateway
+
+A program that a bank runs beside its own system, so that its customers can use their accounts in apps they trust. The app is called a **partner** here. The gateway speaks open standards with it: OpenID Connect with the FAPI 2.0 Security Profile, with certificates on both sides. The bank writes two small parts, and this page is all it needs for them.
+
+```text
+customer ──▶ the bank's own page ──▶ core system      notes a link: "this account, for this partner"
+    │                                    ▲
+    └──────▶ gateway: "I agree" ─────────┘            can use a link and end it, never make one
+                  ▲
+partner ──────────┘                                   asks through the gateway, with its certificate
+```
+
+## What the bank writes
+
+**1. An adapter to the core system.** It is one class with seven methods, `ICoreSystem`. How it reaches the core system is up to the bank: a database, a web service, a queue.
+
+| Method | What it does | What it must never do |
+|---|---|---|
+| `FindPersonAsync(link)` | Name, phone number, birthday if the bank shares it, account number | Find somebody without a link |
+| `ReadBalanceAsync(link)` | What can be spent now | Read an account without a link |
+| `FindNameAsync(account number)` | Whose account it is, with most of the name hidden | Give the whole name |
+| `BookAsync(order)` | Moves money once, and stores the reference in the same step | Move it again for a reference it knows |
+| `FindBookingAsync(reference)` | What was booked with this reference. Remembers it for at least 90 days, also after the link has ended | Say "nothing" about money that is about to move |
+| `ListDayAsync(day)` | Everything booked through the gateway that day | Leave out what came back |
+| `EndLinkAsync(link)` | Ends a link. Twice does no harm | Leave the account open to the gateway |
+
+Amounts are decimals with two places, with their currency.
+
+**2. A page where the customer signs in and chooses an account.** It is an ordinary ASP.NET Core authentication scheme. When the gateway asks it to sign somebody in, it gets a `SignInRequest` with the bank and the phone number that the partner knows. When the customer has chosen an account, the page tells the core system to note a link under a random reference, and signs in with that reference in the claim `link`.
+
+The whole program is then:
+
+```csharp
+builder.AddBankGateway(signInScheme: "our-page");
+builder.Services.AddKeyedScoped<ICoreSystem, OurCoreSystem>("our-bank");   // the bank's Id in the settings
+builder.Services.AddAuthentication().AddCookie("our-page", …);
+
+app.UseBankGateway();
+```
+
+Before the first start, after every new version and after changing a partner, run `MigrateBankGatewayAsync()`. It makes the tables and saves the partners. `src/TestBank` is a complete example with two pretend banks.
+
+## Why the core system doesn't trust the gateway
+
+The gateway can be reached from outside, so think of the day when somebody breaks into it. Three things keep the rest of the bank safe, and all three are in the core system, where the gateway can't change them:
+
+- **Only linked accounts.** Give the gateway a user of its own that sees nothing else. In the test bank, PostgreSQL does this with row-level security: `Core/Migrations` shows how.
+- **A daily limit** for each account and for all together. `BookAsync` answers `OverLimit`.
+- **The bank's page runs apart from the gateway,** with a user of its own. Whoever takes over the one doesn't have the other. In the test bank both are one program, because its money isn't real.
+
+## Settings
+
+In the section `Gateway`. If something is missing or wrong, the program doesn't start and says what.
+
+| Setting | What it is |
+|---|---|
+| `Database` | A PostgreSQL database for the gateway alone |
+| `PublicAddress` | Where customers come with their browser. Partners also know the gateway by it |
+| `ServerAddress` | Where the partners' servers come, each with its certificate |
+| `Banks` | `Id`, `Name` in Arabic (`Ar`) and English (`En`), and if you like a `Notice` for the top of every page. Several banks can share one gateway |
+| `Partners` | `Id`, `Name`, `ReturnAddresses` and `Certificates`: RSA, signed by themselves, for client authentication. The partner sends you all four, and never a private key |
+| `Keys:Signing`, `Keys:Encryption` | The gateway's own certificates with their private keys, in PEM |
+| `ClientCertificateHeader` | Only with a program in front (below) |
+
+Make the keys on the gateway's server, and keep them there:
+
+```sh
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 730 -subj "/CN=our bank, signing" -keyout - -out -
+openssl req -x509 -newkey rsa:3072 -nodes -days 730 -subj "/CN=our bank, encryption" -keyout - -out -
+```
+
+## The two doors
+
+Customers and partners' servers come in through different addresses. The second one lets nobody in without a certificate. A program in front, such as Caddy, checks it and passes it on in the header that you name in `ClientCertificateHeader`. It has to throw away such a header from outside, and nobody may reach the gateway around it. `deploy/test-bank/Caddyfile` does both.
+
+## What it writes down
+
+The gateway's database has the partners, what customers agreed to, and the tokens it gave out. It never holds a balance or a name. What a partner asked for stays there for about a day, encrypted, and has the phone number in it. Its log has none of them either, as long as the category `OpenIddict` stays at `Warning`: below that, it writes down what partners ask.

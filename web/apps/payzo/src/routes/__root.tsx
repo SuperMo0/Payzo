@@ -34,7 +34,11 @@ function Root() {
   })
   return (
     <div className="flex min-h-dvh flex-col">
-      {isTest ? <TestMoney /> : null}
+      {isTest ? (
+        <header>
+          <TestMoney />
+        </header>
+      ) : null}
       <main
         tabIndex={-1}
         className="mx-auto flex w-full max-w-md grow flex-col p-6 outline-none"

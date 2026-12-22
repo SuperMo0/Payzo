@@ -145,6 +145,23 @@ test("somebody who comes back from the bank with the browser's button can choose
   await page.waitForURL(atTheBank)
 })
 
+test("a second tap at the bank does nothing more", async ({ page }) => {
+  await page.goto("/link")
+  await page.getByRole("button", { name: "بنك الياسمين التجريبي" }).dblclick()
+  await page
+    .getByRole("button", { name: "افتح حساباً تجريبياً" })
+    .dblclick({ delay: 5 })
+  await page.getByRole("button", { name: "أوافق" }).dblclick({ delay: 5 })
+  await expect(page.getByText("تم ربط حسابك.")).toBeVisible()
+
+  await page.getByRole("link", { name: "اربط حساباً آخر" }).tap()
+  await page.getByRole("button", { name: "بنك الياسمين التجريبي" }).tap()
+  await page.waitForURL(atTheBank)
+  await expect(
+    page.getByRole("button", { name: /^المتابعة بحساب/ }),
+  ).toHaveCount(1)
+})
+
 for (const [type, [heading, next, path]] of Object.entries(REFUSALS)) {
   test(`a refusal says what to do next: ${type}`, async ({ page }) => {
     await refuse(page, ANSWER, type)
@@ -170,7 +187,7 @@ test("a link that began in the app on the home screen can't end in the browser, 
     (request) =>
       request.isNavigationRequest() && request.url().includes("/bank-link/"),
   )
-  await page.route("**/bank-link/**", (route) => route.abort())
+  await page.route(ANSWER, (route) => route.abort()) // so it isn't used up here
   await page.getByRole("button", { name: "أوافق" }).tap()
   const address = (await back).url()
 

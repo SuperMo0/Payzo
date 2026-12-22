@@ -24,11 +24,13 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
 
     private readonly Func<string, string, string> _database;
     private readonly TimeProvider? _clock;
+    private readonly string _environment;
     private readonly (string Name, string Value)[] _settings;
 
-    private TestBankServer(Func<string, string, string> database, TimeProvider? clock, (string Name, string Value)[] settings)
+    private TestBankServer(
+        Func<string, string, string> database, TimeProvider? clock, (string Name, string Value)[] settings, string environment = "Development")
     {
-        (_database, _clock, _settings) = (database, clock, settings);
+        (_database, _clock, _settings, _environment) = (database, clock, settings, environment);
         Address = new Uri($"https://localhost:{FreePort()}/");
         UseKestrel(options => options.ListenLocalhost(Address.Port, listener => listener.UseHttps(https =>
         {
@@ -54,6 +56,13 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
         var copy = new TestBankServer(_database, clock, settings);
         copy.StartServer();
         return copy;
+    }
+
+    /// <summary>Tries to start it outside a developer's computer, with these settings and no others. Answers what it says.</summary>
+    internal string RefusesToStartInProduction(params (string Name, string Value)[] settings)
+    {
+        using var copy = new TestBankServer(_database, clock: null, settings, "Production");
+        return Assert.ThrowsAny<Exception>(copy.StartServer).ToString();
     }
 
     internal static async Task<TestBankServer> StartAsync(Func<string, string, string> database)
@@ -103,7 +112,7 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Development");
+        builder.UseEnvironment(_environment);
         (string Name, string Value)[] settings =
         [
             ("Gateway:Database", _database("test_bank_gateway", "test_bank_gateway")),

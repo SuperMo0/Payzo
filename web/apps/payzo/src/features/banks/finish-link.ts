@@ -6,13 +6,7 @@ import { getGetMeQueryKey } from "@/shared/api/generated/me"
 import { refusalOf } from "@/shared/api/problem-of"
 import { whoIsSignedIn } from "@/shared/api/session"
 import { keepAnswer, takeAnswer } from "./answer"
-
-declare module "@tanstack/react-router" {
-  interface HistoryState {
-    /** What has just happened, for Home to say. */
-    news?: "linked"
-  }
-}
+import { tellLinked } from "./news"
 
 /** Why a link didn't work, each with its own words. All but the first are the server's names. */
 export const REFUSALS = [
@@ -60,8 +54,8 @@ export async function finish(queryClient: QueryClient): Promise<Refusal> {
       queryClient.invalidateQueries({ queryKey }),
     ),
   )
-  throw toHome("linked")
+  tellLinked()
+  throw toHome()
 }
 
-const toHome = (news?: "linked") =>
-  redirect({ to: "/", replace: true, state: { news } })
+const toHome = () => redirect({ to: "/", replace: true })

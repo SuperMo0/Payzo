@@ -4,18 +4,21 @@ import { ErrorState } from "@payzo/ui/error-state"
 import { inDigits } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
 import { Avatar, List, ListRow } from "@payzo/ui/list"
-import { Link, useLocation } from "@tanstack/react-router"
+import { Link } from "@tanstack/react-router"
 import { Landmark } from "lucide-react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useGetLinkedAccounts } from "@/shared/api/generated/linked-accounts"
 import { useGetMe } from "@/shared/api/generated/me"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
+import { takeNews } from "./news"
 
 /** On Home: the bank accounts a person has linked, or the way to link the first one. */
 export function MyAccounts() {
-  const accounts = useGetLinkedAccounts()
+  // Home has just asked, and shows nothing before the answer.
+  const accounts = useGetLinkedAccounts({ query: { refetchOnMount: false } })
   const error = useLastError(accounts)
   if (error)
     return (
@@ -52,11 +55,11 @@ function LinkFirst() {
 function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
   const { t } = useTranslation()
   const look = useLook()
-  const { news } = useLocation().state
+  const [isNew] = useState(takeNews)
   const name = useGetMe().data?.name
   return (
     <Card>
-      {news === "linked" ? (
+      {isNew ? (
         <p role="status" className="mb-4 text-success">
           {t("home.accounts.linked")}
         </p>

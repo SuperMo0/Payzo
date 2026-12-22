@@ -52,13 +52,19 @@ Payzo is an OAuth client that keeps to the [FAPI 2.0 Security Profile](https://o
 4. Payzo proves with its certificate who it is (mutual TLS, RFC 8705). The bank's tokens only work together with it, so a stolen one is useless.
 5. Payzo reads the bank's stable reference for the person (`sub` in [OpenID Connect](https://openid.net/specs/openid-connect-core-1_0.html)), the name and the account. It asks the bank whether the person's phone number matches, and gets yes or no.
 
+**The way back leads to a page of the app,** because our session cookie doesn't come along from another site. The page takes the answer out of its address before anything else can read it, and sends it to the server. Each connection has a page of its own, and the answer counts once, for the same customer in the same browser.
+
+**The phone number goes along with the pushed request** (`login_hint` in OpenID Connect), so that the bank's sign-in doesn't have to ask for it. It is encrypted at the gateway, for a day at most.
+
+**Payzo's certificate has an RSA key** and is signed by itself. OpenIddict can't read one with an elliptic key back from its table of clients (7.10.1, with Microsoft.IdentityModel 8.23).
+
 **One account per person holds only within a bank.** Each bank has its own `sub`, so two banks can't tell us that two people are the same. Payzo can only make sure that a phone number has one account, and a person at one bank too. What somebody with two numbers gains is in the threat model (ABUSE-11).
 
 Three permissions are asked for separately: reading the account, sending payments, and collecting the shop fee. The bank's tokens and the account numbers are encrypted as in ADR 0002, and tied to their customer or shop. A linked account that somebody moves to another customer in the database is useless there.
 
 **Approving again at the bank** (forgotten PIN, lifting a freeze) is a new request with `max_age=0`. `auth_time` can't be earlier than the moment Payzo started the request (10 seconds for clocks that differ), and `sub` has to be the same person. So an old approval proves nothing.
 
-**The gateway's side is OpenIddict** 7.10.1, so we don't write an OAuth server. Three of its defaults don't fit FAPI 2.0: a code lasts 5 minutes (set 60 seconds), a pushed request an hour (set 5 minutes), and refresh tokens change on every use (switch it off). And a refresh token lasts 14 days, so an unused link would die before the monthly fee: set a year, after which the person links again.
+**The gateway's side is OpenIddict** 7.10.1, so we don't write an OAuth server. Four of its defaults don't fit FAPI 2.0: a code lasts 5 minutes (set 60 seconds), a pushed request an hour (set 5 minutes), refresh tokens change on every use (switch it off), and PKCE also takes the secret itself, which it calls `plain` (switch it off). And a refresh token lasts 14 days, and longer with each use. An unused link would die before the monthly fee, and one in use would never end. So it is a year from the day the person agreed, and then they link again.
 
 ## The approval goes to the bank as proof
 

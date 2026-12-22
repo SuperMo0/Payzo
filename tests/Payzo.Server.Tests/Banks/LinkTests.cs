@@ -308,6 +308,8 @@ public sealed class LinkTests(PayzoServer server)
         Assert.Equal(2, answers.Count(answer => answer.Status == HttpStatusCode.OK));
         var refused = answers.First(answer => answer.Status != HttpStatusCode.OK);
         Assert.Equal("too-many-links", refused.Problem);
+        Assert.Equal("\"bank-links\";q=2;w=3600", refused.Headers.GetValues("RateLimit-Policy").Single());
+        Assert.StartsWith("\"bank-links\";r=0;t=", refused.Headers.GetValues("RateLimit").Single(), StringComparison.Ordinal);
         Assert.InRange(int.Parse(refused.RetryAfter!, System.Globalization.CultureInfo.InvariantCulture), 1, 3600);
     }
 

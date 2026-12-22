@@ -24,9 +24,11 @@
     <PackageVersion Include="OpenIddict.Client.DataProtection" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.Client.SystemNetHttp" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="7.10.1" />
+    <PackageVersion Include="OpenIddict.Quartz" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.Server.AspNetCore" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.Validation.AspNetCore" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.Validation.ServerIntegration" Version="7.10.1" />
+    <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.10.0" />
   </ItemGroup>
   <ItemGroup Label="Newer than what other packages bring along, because theirs has a known weakness">
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />

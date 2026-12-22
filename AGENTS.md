@@ -28,6 +28,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/
 
 - **Server:** one ASP.NET Core app on .NET 11 with minimal APIs and EF Core, split into modules under `src/Payzo.Server/Modules`. PostgreSQL 18 keeps the records, and its row-level security never shows one person's rows to another; Redis 8 keeps only data that expires.
 - **Arriving with its ticket:** Kafka with a transactional outbox, which carries events such as notifications.
+- **Test bank:** a program of its own in `src/TestBank`, with two invented banks. It contains the gateway in `src/BankGateway`, which banks can run one day (ADR 0008).
 - **App:** React, TypeScript and Vite in `web/apps/payzo`, with shadcn/ui on Base UI, Tailwind CSS, TanStack Query and TanStack Router. Arabic first, right to left.
 - **Look:** colours, fonts and components that every app shares, in `web/packages/ui`, shown by Storybook in `web/gallery`.
 - **Between them:** `openapi/payzo.json` describes the API, and Orval generates the app's client from it.
@@ -35,7 +36,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/
 
 ## Commands
 
-- Start everything: `docker compose up --build --wait`. The app is on http://localhost:8080 and the traces are on http://localhost:3000. Sign-in codes appear at http://localhost:8080/api/v1/developer/inbox.
+- Start everything: `docker compose up --build --wait`. The app is on http://localhost:8080, the traces are on http://localhost:3000, and the test bank is on http://test-bank.localhost:8090. Sign-in codes appear at http://localhost:8080/api/v1/developer/inbox.
 - Server: `dotnet test`, and `dotnet format --verify-no-changes`.
 - Web, in `web/`: `pnpm install` once, then `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test:unit`, `pnpm build`, and after it `pnpm size`, which checks the limits of what a phone downloads.
 - Component gallery, in `web/`: `pnpm gallery` opens it, and `pnpm test:gallery` tests it.

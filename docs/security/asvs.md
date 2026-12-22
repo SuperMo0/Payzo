@@ -83,8 +83,8 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 |---|---|---|---|
 | Signature, algorithm, sender, receiver, type and time are checked, for staff and for banks | 9.1.1 to 9.2.4 | #36, #45 | |
 | Keys come only from the address in our settings | 9.1.3 | #36, #45 | |
-| Linking a bank follows FAPI 2.0 (ADR 0004) | 10.1.1 to 10.2.3, 10.5.1 to 10.5.4 | #32 | |
-| The test bank's server: exact return addresses, codes for one minute, pushed requests, bound tokens | 10.4.1 to 10.4.16 | #32 | |
+| Linking a bank follows FAPI 2.0 (ADR 0004) | 10.1.1 to 10.2.3, 10.5.1 to 10.5.4 | #32 | `LinkTests.cs`, `web/e2e/tests/link.spec.ts` |
+| The test bank's server: exact return addresses, codes for one minute, pushed requests, bound tokens | 10.4.1 to 10.4.16 | #32 | `GatewayTests.cs` |
 | Staff sign in with the authorization code flow and PKCE | 10.2.1, 10.4.6 | #45 | |
 | Every key has a purpose, an owner and a way to change it | 11.1.1, 11.1.2, 13.1.4 | #29, #58 | ADR 0002, `KeysTests.cs`, `EncryptionTests.cs` |
 | Encryption comes from the platform, never from us | 11.2.1, 11.3.1 to 11.3.3 | #29 | `PersonalDataEncryption.cs`, `EncryptionTests.cs` |
@@ -96,7 +96,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
 | TLS on every connection that leaves a machine, also to the database | 12.1.1, 12.2.1, 12.3.1 to 12.3.4 | #58 | |
-| Payzo and the banks show each other certificates | 12.1.3, 12.3.5 | #32, #58 | |
+| Payzo and the banks show each other certificates | 12.1.3, 12.3.5 | #32, #58 | `GatewayTests.cs`, `web/e2e/tests/bank-door.spec.ts` |
 | The server's database role can do only what a migration grants | 13.2.2 | #25 | `deploy/postgres/init.sql` |
 | Secrets come from Secret Manager, and signing keys never leave KMS | 13.3.1 to 13.3.4 | #45, #58 | |
 | Production has no debug pages, and nothing of ours that watches it is public | 13.4.2, 13.4.5 | #56, #58 | |
@@ -105,8 +105,8 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| It is encrypted in the database, also emails, notes and bank messages | 14.2.4 | #29, #32, #34, #36, #39 | `EncryptionTests.cs`, for names, numbers and PINs |
-| It is never in an address | 14.2.1 | every ticket | `personal-data.spec.ts` |
+| It is encrypted in the database, also emails, notes and bank messages | 14.2.4 | #29, #32, #34, #36, #39 | `EncryptionTests.cs`, for names, numbers and PINs; `LinkedAccountTests.cs`, for bank accounts |
+| It is never in an address | 14.2.1 | every ticket | `personal-data.spec.ts`, `LinkTests.cs` |
 | Names and account numbers are masked until there is a reason | 14.2.6 | #34, #45 | |
 | Answers aren't stored, and nothing personal stays in the browser | 14.3.1 to 14.3.3 | #28, #60 | `offline.spec.ts`, `session.spec.ts` |
 | A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #44, #61 | |

@@ -324,16 +324,16 @@
       },
       "Microsoft.Extensions.Diagnostics.HealthChecks": {
         "type": "Transitive",
-        "resolved": "8.0.11",
-        "contentHash": "zLgN22Zp9pk8RHlwssRTexw4+a6wqOnKWN+VejdPn5Yhjql4XiBhkFo35Nu8mmqHIk/UEmmCnMGLWq75aFfkOw==",
+        "resolved": "10.0.0",
+        "contentHash": "4x6y2Uy+g9Ou93eBCVkG/3JCwnc2AMKhrE1iuEhXT/MzNN7co/Zt6yL+q1Srt0CnOe3iLX+sVqpJI4ZGlOPfug==",
         "dependencies": {
-          "Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions": "8.0.11"
+          "Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions": "10.0.0"
         }
       },
       "Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions": {
         "type": "Transitive",
-        "resolved": "8.0.11",
-        "contentHash": "So3JUdRxozRjvQ3cxU6F3nI/i4emDnjane6yMYcJhvTTTu29ltlIdoXjkFGRceIWz8yKvuEpzXItZ0x5GvN2nQ=="
+        "resolved": "10.0.0",
+        "contentHash": "jAhZbzDa117otUBMuQQ6JzSfuDbBBrfOs5jw5l7l9hKpzt+LjYKVjSauXG2yV9u7BqUSLUtKLwcerDQDeQ+0Xw=="
       },
       "Microsoft.Extensions.FileProviders.Physical": {
         "type": "Transitive",
@@ -736,6 +736,17 @@
           "System.Threading.RateLimiting": "8.0.0"
         }
       },
+      "Quartz": {
+        "type": "Transitive",
+        "resolved": "4.10.0",
+        "contentHash": "mKpAkGzaC4s5GpzWb4l4byCcM6EL5HATPtiywtkOqXe/s2dpXzeDsXUIcp/ooufIefPeCvHS2q1fpxVNK4n/9w==",
+        "dependencies": {
+          "Microsoft.Extensions.Configuration.Binder": "10.0.0",
+          "Microsoft.Extensions.DependencyInjection": "10.0.0",
+          "Microsoft.Extensions.Diagnostics.HealthChecks": "10.0.0",
+          "Microsoft.Extensions.Options.ConfigurationExtensions": "10.0.0"
+        }
+      },
       "RESPite": {
         "type": "Transitive",
         "resolved": "3.6.0",
@@ -884,9 +895,11 @@
           "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": "[11.0.1, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )",
           "OpenIddict.EntityFrameworkCore": "[7.10.1, )",
+          "OpenIddict.Quartz": "[7.10.1, )",
           "OpenIddict.Server.AspNetCore": "[7.10.1, )",
           "OpenIddict.Validation.AspNetCore": "[7.10.1, )",
-          "OpenIddict.Validation.ServerIntegration": "[7.10.1, )"
+          "OpenIddict.Validation.ServerIntegration": "[7.10.1, )",
+          "Quartz.Extensions.Hosting": "[4.10.0, )"
         }
       },
       "payzo.server": {
@@ -1069,6 +1082,16 @@
           "OpenIddict.EntityFrameworkCore.Models": "7.10.1"
         }
       },
+      "OpenIddict.Quartz": {
+        "type": "CentralTransitive",
+        "requested": "[7.10.1, )",
+        "resolved": "7.10.1",
+        "contentHash": "XrhFFJJHM9Z6shoL6C4m1s0fpW13ogjpFLnKDvTlEsTDSCBD9/uwAfuYorHs9/h+Dq3EwqIrDaK+Z9gV2gqATA==",
+        "dependencies": {
+          "OpenIddict.Core": "7.10.1",
+          "Quartz": "4.7.3"
+        }
+      },
       "OpenIddict.Server.AspNetCore": {
         "type": "CentralTransitive",
         "requested": "[7.10.1, )",
@@ -1131,6 +1154,15 @@
         "contentHash": "fHlOPP0ySrwQHKFtFC42j32z3CwkTXxDTpxLAQn6wN/SO+6rivh5SOgsJdqAFFIm1HpDFuI0VSSh/E+veighKA==",
         "dependencies": {
           "OpenTelemetry.Api": "[1.22.0, 2.0.0)"
+        }
+      },
+      "Quartz.Extensions.Hosting": {
+        "type": "CentralTransitive",
+        "requested": "[4.10.0, )",
+        "resolved": "4.10.0",
+        "contentHash": "e7+Y3lQgMbtS2J2gwIzIplPMb9bmUc8T6QXYH1QhhFSocY5Lv/zR7uXIGaHm9F2QimIZRQhiF0xB0BhJJCywpQ==",
+        "dependencies": {
+          "Quartz": "4.10.0"
         }
       },
       "Sodium.Core": {

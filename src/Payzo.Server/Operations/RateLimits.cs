@@ -7,7 +7,21 @@ namespace Payzo.Server.Operations;
 /// <param name="Most">How many there can be in one window.</param>
 /// <param name="Left">How many more there can be in this window.</param>
 /// <param name="EndsIn">How long until the next window, which starts from zero.</param>
-internal sealed record RateLimit(string Counter, bool IsAllowed, int Most, int Left, TimeSpan EndsIn);
+/// <param name="Window">How long a window lasts.</param>
+internal sealed record RateLimit(string Counter, bool IsAllowed, int Most, int Left, TimeSpan EndsIn, TimeSpan Window)
+{
+    /// <summary>
+    /// Tells somebody who is signed in how much is left, in the headers of the draft standard for that
+    /// (docs/agents/standards.md). Never use it before a phone number is proven.
+    /// </summary>
+    /// <param name="context">The request that was counted.</param>
+    /// <param name="name">What the limit is about, such as <c>bank-links</c>.</param>
+    public void TellSignedInPerson(HttpContext context, string name)
+    {
+        context.Response.Headers["RateLimit-Policy"] = $"\"{name}\";q={Most};w={(int)Window.TotalSeconds}";
+        context.Response.Headers["RateLimit"] = $"\"{name}\";r={Left};t={(int)Math.Ceiling(EndsIn.TotalSeconds)}";
+    }
+}
 
 /// <summary>
 /// Counts how often something happens, in Redis, so all copies of the server count together. Each window of the
@@ -32,7 +46,7 @@ internal sealed class RateLimits(IConnectionMultiplexer redis, TimeProvider time
         await transaction.ExecuteAsync();
 
         var count = await counting;
-        var limit = new RateLimit(counter, count <= most, most, (int)Math.Max(0, most - count), TimeSpan.FromTicks(window.Ticks - (now % window.Ticks)));
+        var limit = new RateLimit(counter, count <= most, most, (int)Math.Max(0, most - count), TimeSpan.FromTicks(window.Ticks - (now % window.Ticks)), window);
         if (!limit.IsAllowed)
         {
             await GiveBackAsync(limit);

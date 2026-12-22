@@ -236,6 +236,11 @@
           "OpenIddict.Abstractions": "7.10.1"
         }
       },
+      "Quartz": {
+        "type": "Transitive",
+        "resolved": "4.10.0",
+        "contentHash": "mKpAkGzaC4s5GpzWb4l4byCcM6EL5HATPtiywtkOqXe/s2dpXzeDsXUIcp/ooufIefPeCvHS2q1fpxVNK4n/9w=="
+      },
       "System.CodeDom": {
         "type": "Transitive",
         "resolved": "6.0.0",
@@ -296,9 +301,11 @@
           "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": "[11.0.1, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )",
           "OpenIddict.EntityFrameworkCore": "[7.10.1, )",
+          "OpenIddict.Quartz": "[7.10.1, )",
           "OpenIddict.Server.AspNetCore": "[7.10.1, )",
           "OpenIddict.Validation.AspNetCore": "[7.10.1, )",
-          "OpenIddict.Validation.ServerIntegration": "[7.10.1, )"
+          "OpenIddict.Validation.ServerIntegration": "[7.10.1, )",
+          "Quartz.Extensions.Hosting": "[4.10.0, )"
         }
       },
       "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": {
@@ -346,6 +353,16 @@
           "OpenIddict.EntityFrameworkCore.Models": "7.10.1"
         }
       },
+      "OpenIddict.Quartz": {
+        "type": "CentralTransitive",
+        "requested": "[7.10.1, )",
+        "resolved": "7.10.1",
+        "contentHash": "XrhFFJJHM9Z6shoL6C4m1s0fpW13ogjpFLnKDvTlEsTDSCBD9/uwAfuYorHs9/h+Dq3EwqIrDaK+Z9gV2gqATA==",
+        "dependencies": {
+          "OpenIddict.Core": "7.10.1",
+          "Quartz": "4.7.3"
+        }
+      },
       "OpenIddict.Server.AspNetCore": {
         "type": "CentralTransitive",
         "requested": "[7.10.1, )",
@@ -372,6 +389,15 @@
         "dependencies": {
           "OpenIddict.Server": "7.10.1",
           "OpenIddict.Validation": "7.10.1"
+        }
+      },
+      "Quartz.Extensions.Hosting": {
+        "type": "CentralTransitive",
+        "requested": "[4.10.0, )",
+        "resolved": "4.10.0",
+        "contentHash": "e7+Y3lQgMbtS2J2gwIzIplPMb9bmUc8T6QXYH1QhhFSocY5Lv/zR7uXIGaHm9F2QimIZRQhiF0xB0BhJJCywpQ==",
+        "dependencies": {
+          "Quartz": "4.10.0"
         }
       }
     }

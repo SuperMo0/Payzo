@@ -10,11 +10,13 @@ using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Abstractions;
 using OpenIddict.Server;
 using OpenIddict.Server.AspNetCore;
+using Quartz;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace BankGateway;
@@ -53,6 +55,9 @@ public static class GatewayExtensions
             dataProtection.ProtectKeysWithCertificate(certificate);
         }
 
+        // Below this, OpenIddict logs what partners ask for, and that has phone numbers in it.
+        builder.Logging.AddFilter("OpenIddict", LogLevel.Warning);
+
         AddLinking(services, isDevelopment: builder.Environment.IsDevelopment());
         services.AddLocalization();
         services.AddRazorPages();
@@ -63,8 +68,15 @@ public static class GatewayExtensions
     /// <summary>OpenID Connect with the rules of the FAPI 2.0 Security Profile. OpenIddict does all of it.</summary>
     private static void AddLinking(IServiceCollection services, bool isDevelopment)
     {
+        // What has ended is deleted every hour or so, once it is a day old. A request that a partner pushed is among it.
+        services.AddQuartz();
+        services.AddQuartzHostedService();
         services.AddOpenIddict()
-            .AddCore(core => core.UseEntityFrameworkCore().UseDbContext<GatewayDbContext>().ReplaceDefaultEntities<Guid>())
+            .AddCore(core =>
+            {
+                core.UseEntityFrameworkCore().UseDbContext<GatewayDbContext>().ReplaceDefaultEntities<Guid>();
+                core.UseQuartz().SetMinimumTokenLifespan(TimeSpan.FromDays(1)).SetMinimumAuthorizationLifespan(TimeSpan.FromDays(1));
+            })
             .AddServer(server =>
             {
                 server.SetPushedAuthorizationEndpointUris("par")
@@ -80,12 +92,14 @@ public static class GatewayExtensions
                     // A partner is known by its certificate, and its tokens are worth nothing without it.
                     .EnableSelfSignedTlsClientAuthentication()
                     .UseClientCertificateBoundAccessTokens()
-                    // Four times OpenIddict's own choice doesn't fit. FAPI 2.0 wants a code to end after a minute, and
-                    // a pushed request before ten. A new refresh token at every use could get lost on the way, and
-                    // FAPI advises against it. And whoever agreed shouldn't have to do it again every two weeks.
+                    // Here OpenIddict's own choices don't fit. FAPI 2.0 wants a code to end after a minute, and a pushed
+                    // request before ten. A new refresh token at every use could get lost on the way, and FAPI advises
+                    // against it. Whoever agreed shouldn't have to do it again every two weeks, and has to after a year,
+                    // however often the link is used.
                     .SetAuthorizationCodeLifetime(TimeSpan.FromSeconds(60))
                     .Configure(options => options.RequestTokenLifetime = TimeSpan.FromMinutes(5))
                     .DisableRollingRefreshTokens()
+                    .DisableSlidingRefreshTokenExpiration()
                     .SetRefreshTokenLifetime(TimeSpan.FromDays(365))
                     .SetAccessTokenLifetime(TimeSpan.FromMinutes(5));
 
@@ -103,6 +117,8 @@ public static class GatewayExtensions
                 {
                     options.ClientAuthenticationMethods.Clear();
                     options.ClientAuthenticationMethods.Add(ClientAuthenticationMethods.SelfSignedTlsClientAuth);
+                    // OpenIddict would also take the partner's secret itself as its proof (PKCE, "plain").
+                    options.CodeChallengeMethods.Remove(CodeChallengeMethods.Plain);
                 });
                 server.AddEventHandler(CheckPushedRequest.Descriptor);
                 server.AddEventHandler(EndLinkWithToken.Descriptor);

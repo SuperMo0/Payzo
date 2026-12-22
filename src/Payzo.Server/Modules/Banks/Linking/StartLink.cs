@@ -26,6 +26,7 @@ internal static class StartLink
                 }
 
                 var limit = await limits.TakeAsync($"bank-links:{customer.Id}", settings.Value.MostLinksAnHour, TimeSpan.FromHours(1));
+                limit.TellSignedInPerson(context, "bank-links");
                 if (!limit.IsAllowed)
                 {
                     return LinkProblems.TooManyLinks(context, limit.EndsIn);

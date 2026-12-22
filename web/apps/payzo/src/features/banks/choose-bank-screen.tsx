@@ -4,7 +4,7 @@ import { waitText } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
 import { Avatar, List, ListRow } from "@payzo/ui/list"
 import { Loading, Skeleton } from "@payzo/ui/loading"
-import { Landmark, LoaderCircle } from "lucide-react"
+import { Landmark } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useStartLink } from "@/shared/api/generated/bank-links"
@@ -143,7 +143,7 @@ function BankRow({
           }}
         />
       }
-      start={<Avatar icon={busy ? LoaderCircle : Landmark} />}
+      start={<Avatar icon={Landmark} />}
       title={name}
       detail={busy ? t("link.choose.opening") : undefined}
       arrow
