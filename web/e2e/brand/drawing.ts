@@ -21,9 +21,19 @@ export function colour(name: string): { light: string; dark: string } {
 
 export const WHITE = "#ffffff"
 
-/** A drawing in one colour. `transform` places it in a larger picture. */
-export const shape = ({ path }: Drawing, fill: string, transform?: string) =>
-  `<path${transform ? ` transform="${transform}"` : ""} fill="${fill}" fill-rule="evenodd" d="${path}"/>`
+/** The colour of the letters and of the dot. */
+export type Colours = readonly [ink: string, dot: string]
+
+/** A drawing. `transform` places it in a larger picture. */
+export const shape = (
+  { ink, dot }: Drawing,
+  [inkFill, dotFill]: Colours,
+  transform?: string,
+) => {
+  const letters = ink.map((path) => `<path d="${path}"/>`).join("")
+  const point = dot ? `<path fill="${dotFill}" d="${dot}"/>` : ""
+  return `<g${transform ? ` transform="${transform}"` : ""} fill="${inkFill}" fill-rule="evenodd">${letters}${point}</g>`
+}
 
 export const svg = (width: number, height: number, content: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">${content}</svg>\n`

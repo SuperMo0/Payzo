@@ -1,78 +1,77 @@
 import { mark, wordmarks } from "../../packages/ui/src/logo/drawing.ts"
-import { colour, shape, svg, WHITE } from "./drawing.ts"
+import { type Colours, colour, shape, svg, WHITE } from "./drawing.ts"
 
 /** The pictures of docs/brand/README.md: the real logo and colours, used well and badly. */
 
-const orange = colour("brand")
-const ink = colour("ink").light
+const orange = colour("brand").light
+const ink = colour("ink")
 const paper = colour("paper")
-const line = colour("line").light
+const muted = colour("muted").light
 const danger = colour("danger").light
 const { ar, en } = wordmarks
+const onLight: Colours = [ink.light, orange]
 
 /** 96 by 64 units, with the content in the middle. */
 const tile = (ground: string, content: string) =>
   svg(
     96,
     64,
-    `<rect x=".5" y=".5" width="95" height="63" rx="8" fill="${ground}" stroke="${line}"/>${content}`,
+    `<rect width="96" height="64" rx="16" fill="${ground}"/>${content}`,
   )
 
-const markInTile = "translate(32 16)"
+const markInTile = "translate(32 16) scale(.32)"
 
-/** Both names on one ground, the way they stand in the app. */
-const names = (ground: string, fill: string) =>
+/** The mark and both names on one ground. */
+const names = (ground: string, colours: Colours) =>
   svg(
     208,
     64,
-    `<rect x=".5" y=".5" width="207" height="63" rx="8" fill="${ground}" stroke="${line}"/>` +
-      shape(mark, fill, "translate(16 16)") +
-      shape(en, fill, "translate(60 20) scale(.9)") +
-      shape(ar, fill, "translate(141 20) scale(.9)"),
+    `<rect width="208" height="64" rx="16" fill="${ground}"/>` +
+      shape(mark, colours, "translate(16 16) scale(.32)") +
+      shape(en, colours, "translate(64 21) scale(.22)") +
+      shape(ar, colours, "translate(142 17) scale(.2)"),
   )
 
 const words = (text: string, fill: string, size = 13) =>
-  `<text x="48" y="37" text-anchor="middle" font-family="sans-serif" font-size="${size}" fill="${fill}">${text}</text>`
+  `<text x="48" y="37" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="${size}" fill="${fill}">${text}</text>`
 
 const wrong = (ground: string, content: string) =>
   tile(
     ground,
     content +
-      `<circle cx="84" cy="12" r="7" fill="${danger}"/><path d="M81 9l6 6m0-6l-6 6" stroke="${WHITE}" stroke-width="1.75" stroke-linecap="round"/>`,
+      `<circle cx="82" cy="14" r="7" fill="${danger}"/><path d="M79 11l6 6m0-6l-6 6" stroke="${WHITE}" stroke-width="1.75" stroke-linecap="round"/>`,
   )
 
 const right = (ground: string, content: string) =>
   tile(
     ground,
     content +
-      `<circle cx="84" cy="12" r="7" fill="${colour("success").light}"/><path d="M80.5 12.25l2.5 2.5 4.5-5" fill="none" stroke="${WHITE}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`,
+      `<circle cx="82" cy="14" r="7" fill="${colour("success").light}"/><path d="M78.5 14.25l2.5 2.5 4.5-5" fill="none" stroke="${WHITE}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`,
   )
 
-/** The mark on its grid, and the space around it that stays empty: one stem wide. */
-function grid() {
-  const lines = Array.from({ length: 33 }, (_, unit) => {
-    const width = unit % 4 ? 0.04 : 0.12
-    return `<path d="M${unit} 0V32M0 ${unit}H32" stroke="${ink}" stroke-width="${width}" opacity=".5"/>`
-  }).join("")
+/** The space around the mark that stays empty: as wide as its dot. */
+function space() {
+  const dot = 34
+  const width = mark.width + 2 * dot
   return svg(
-    48,
-    48,
-    `<rect width="48" height="48" fill="${WHITE}"/>` +
-      `<rect x="4" y="1" width="40" height="46" rx="1" fill="${colour("brand-soft").light}"/>` +
-      `<rect x="12" y="9" width="24" height="30" fill="${WHITE}"/>` +
-      shape(mark, orange.light, "translate(8 8)") +
-      `<g transform="translate(8 8)">${lines}</g>`,
+    width,
+    width,
+    `<rect width="${width}" height="${width}" rx="16" fill="${paper.light}"/>` +
+      `<rect x="${dot}" y="${dot}" width="${mark.width}" height="${mark.height}" fill="none" stroke="${muted}" stroke-dasharray="3 3"/>` +
+      `<circle cx="${dot + 81.5}" cy="${dot / 2}" r="17" fill="none" stroke="${muted}" stroke-dasharray="3 3"/>` +
+      `<circle cx="${dot / 2}" cy="${dot + 50}" r="17" fill="none" stroke="${muted}" stroke-dasharray="3 3"/>` +
+      shape(mark, onLight, `translate(${dot} ${dot})`),
   )
 }
 
 const COLOURS = [
-  "brand",
-  "brand-strong",
-  "brand-text",
-  "brand-soft",
-  "ink",
-  "surface",
   "paper",
+  "surface",
+  "raised",
+  "surface-strong",
+  "ink",
+  "structure",
+  "brand",
 ]
 
 /** Each colour on a light screen, and below it on a dark one. */
@@ -81,8 +80,11 @@ function colours() {
     const { light, dark } = colour(name)
     const x = 6 + index * 24
     const square = (y: number, fill: string, edge: string) =>
-      `<rect x="${x + 0.25}" y="${y + 0.25}" width="19.5" height="19.5" rx="4" fill="${fill}" stroke="${edge}" stroke-width=".5"/>`
-    return square(6, light, line) + square(38, dark, colour("line").dark)
+      `<rect x="${x + 0.25}" y="${y + 0.25}" width="19.5" height="19.5" rx="6" fill="${fill}" stroke="${edge}" stroke-width=".5"/>`
+    return (
+      square(6, light, colour("line-strong").light) +
+      square(38, dark, colour("line-strong").dark)
+    )
   }).join("")
   return svg(
     176,
@@ -92,52 +94,45 @@ function colours() {
 }
 
 export const guidePictures: Record<string, string> = {
-  grid: grid(),
+  space: space(),
   colours: colours(),
-  "on-white": names(paper.light, orange.light),
-  "on-dark": names(paper.dark, orange.dark),
-  "black-on-white": names(paper.light, ink),
-  "white-on-dark": names(paper.dark, WHITE),
+  "on-light": names(paper.light, onLight),
+  "on-dark": names(paper.dark, [ink.dark, orange]),
+  "one-colour-dark": names(orange, [ink.light, ink.light]),
+  "one-colour-white": names(ink.light, [WHITE, WHITE]),
 
-  "right-text-on-orange": right(orange.light, words("ادفع الآن", ink)),
-  "right-white-text": right(
-    colour("brand-strong").light,
-    words("ادفع الآن", WHITE),
-  ),
-  "right-orange-text": right(
-    WHITE,
+  "right-words-on-orange": right(orange, words("ادفع الآن", ink.light)),
+  "wrong-white-words": wrong(orange, words("ادفع الآن", WHITE)),
+  "right-orange-words": right(
+    paper.light,
     words("بلا رسوم", colour("brand-text").light),
   ),
-  "wrong-white-text": wrong(orange.light, words("ادفع الآن", WHITE)),
-  "wrong-orange-text": wrong(WHITE, words("بلا رسوم", orange.light)),
+  "wrong-orange-words": wrong(paper.light, words("بلا رسوم", orange)),
 
   "wrong-stretched": wrong(
-    WHITE,
-    shape(mark, orange.light, "translate(20 20) scale(1.75 .75)"),
+    paper.light,
+    shape(mark, onLight, "translate(18 20) scale(.6 .24)"),
   ),
   "wrong-tilted": wrong(
-    WHITE,
-    shape(mark, orange.light, "rotate(-20 48 32) translate(32 16)"),
+    paper.light,
+    shape(mark, onLight, `rotate(-20 48 32) ${markInTile}`),
   ),
   "wrong-mirrored": wrong(
-    WHITE,
-    shape(mark, orange.light, "translate(64 16) scale(-1 1)"),
+    paper.light,
+    shape(mark, onLight, "translate(64 16) scale(-.32 .32)"),
   ),
-  "wrong-colour": wrong(WHITE, shape(mark, "#2f6fed", markInTile)),
-  "wrong-effects": wrong(
-    WHITE,
-    `<defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#ffd166"/><stop offset="1" stop-color="#d81b60"/></linearGradient></defs>` +
-      shape(mark, "#00000040", "translate(34 19)") +
-      shape(mark, "url(#g)", markInTile),
+  "wrong-colour": wrong(
+    paper.light,
+    shape(mark, [orange, ink.light], markInTile),
   ),
-  "wrong-ground": wrong("#e8590c", shape(mark, orange.light, markInTile)),
+  "wrong-ground": wrong("#f2c84b", shape(mark, onLight, markInTile)),
   "wrong-crowded": wrong(
-    WHITE,
-    shape(mark, orange.light, "translate(4 16)") +
-      `<text x="33" y="36" font-family="sans-serif" font-size="15" font-weight="700" fill="${ink}">Bank</text>`,
+    paper.light,
+    shape(mark, onLight, "translate(6 16) scale(.32)") +
+      `<text x="40" y="38" font-family="sans-serif" font-size="15" font-weight="700" fill="${ink.light}">Bank</text>`,
   ),
   "wrong-typed": wrong(
-    WHITE,
-    `<text x="48" y="38" text-anchor="middle" font-family="serif" font-size="22" fill="${orange.light}">Payzo</text>`,
+    paper.light,
+    `<text x="48" y="40" text-anchor="middle" font-family="serif" font-size="26" fill="${ink.light}">زو</text>`,
   ),
 }

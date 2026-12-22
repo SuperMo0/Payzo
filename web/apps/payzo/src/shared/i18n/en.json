@@ -77,7 +77,7 @@
     "code-not-sent": "The code couldn’t be sent just now. Wait a moment, then try again.",
     "sign-up-paused": "No more codes are sent today. Try again in {{wait}}.",
     "bot-check-failed": "We couldn’t check this phone. Load the page again, then try once more. If it keeps happening, update your browser.",
-    "wrong-code": "That code isn’t right. Check it, then type it again.",
+    "wrong-code": "That code isn’t right. Try again.",
     "unusable-code": "This code no longer works. Ask for a new one.",
     "obvious-pin": "That PIN is easy to guess. Choose another one.",
     "wrong-pin": "That PIN isn’t right. Try again.",
@@ -226,7 +226,7 @@
       "label": "Digits",
       "western": "Western",
       "arabic": "Arabic",
-      "example": "Example: {{amount}}"
+      "example": "Example:"
     },
     "theme": {
       "label": "Appearance",

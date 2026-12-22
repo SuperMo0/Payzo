@@ -1,4 +1,5 @@
-import { Avatar, List, ListRow } from "@payzo/ui/list"
+import { List, ListRow, Tile } from "@payzo/ui/list"
+import { Card } from "@payzo/ui/card"
 import { Link } from "@tanstack/react-router"
 import { KeyRound, ScanFace } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -10,23 +11,25 @@ export function Security() {
   const { t } = useTranslation()
   const hasPasskey = useLock(({ hasPasskey }) => hasPasskey)
   return (
-    <div>
-      <h2 className="text-sm">{t("me.security.title")}</h2>
-      <List className="mt-1">
+    <Card className="p-2">
+      <h2 className="px-3 pt-3 text-base text-muted">
+        {t("me.security.title")}
+      </h2>
+      <List>
         <ListRow
           render={<Link to="/me/face-id" />}
-          start={<Avatar icon={ScanFace} />}
+          start={<Tile icon={ScanFace} />}
           title={t("me.security.faceId")}
           detail={t(hasPasskey ? "me.security.on" : "me.security.off")}
           arrow
         />
         <ListRow
           render={<Link to="/me/pin" />}
-          start={<Avatar icon={KeyRound} />}
+          start={<Tile icon={KeyRound} />}
           title={t("me.security.pin")}
           arrow
         />
       </List>
-    </div>
+    </Card>
   )
 }

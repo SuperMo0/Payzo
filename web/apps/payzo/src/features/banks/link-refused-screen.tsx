@@ -6,6 +6,7 @@ import { Link, type LinkProps } from "@tanstack/react-router"
 import { Landmark } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { usePageTitle } from "@/shared/page-title"
+import { TopRow } from "@/shared/top-row"
 import type { Refusal } from "./finish-link"
 import "./words"
 
@@ -30,17 +31,20 @@ export function LinkRefused({ why }: { why: Refusal }) {
   const title = t(`link.refused.${why}.title`, { age })
   usePageTitle(title)
   return (
-    <EmptyState
-      heading="h1"
-      icon={Landmark}
-      title={title}
-      action={
-        <Link to={NEXT[why]} replace className={buttonStyle()}>
-          {t(`link.refused.${why}.next`)}
-        </Link>
-      }
-    >
-      {t(`link.refused.${why}.text`, { age })}
-    </EmptyState>
+    <>
+      <TopRow />
+      <EmptyState
+        heading="h1"
+        icon={Landmark}
+        title={title}
+        action={
+          <Link to={NEXT[why]} replace className={buttonStyle({ wide: true })}>
+            {t(`link.refused.${why}.next`)}
+          </Link>
+        }
+      >
+        {t(`link.refused.${why}.text`, { age })}
+      </EmptyState>
+    </>
   )
 }

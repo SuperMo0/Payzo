@@ -2,6 +2,8 @@
 
 Ticket [#27](https://github.com/SuperMo0/Payzo/issues/27)
 
+*The colours, letters and the logo have changed since then: see [10. The new look](10-the-new-look.md). The ideas are the same.*
+
 ## What it does
 
 The app now looks like Payzo. It has five tabs (Home, Pay, Scan, Activity and Me), works in Arabic and English, and has a light and a dark theme. In **Me** you choose the language, the digits (123 or ١٢٣) and the theme, and the phone remembers them. Tabs that aren't built yet say so.
@@ -47,7 +49,7 @@ A program can't judge whether a screen is pleasant or an Arabic sentence sounds 
 
 ## Try it yourself
 
-- In `tokens.css`, change `--orange-500` to a green and run `pnpm gallery`. How much changed?
+- In `tokens.css`, change `--brand` to a green and run `pnpm gallery`. How much changed?
 - Make `--muted` paler and run `pnpm test:unit`. Which pairs fail?
 - In the gallery, switch to Arabic and watch the list's arrow. Then find the line in `styles.css` that turns it.
 - Open the app, choose dark in **Me**, and reload. Do you see any white?

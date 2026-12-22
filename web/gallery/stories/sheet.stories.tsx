@@ -1,5 +1,5 @@
 import { Button } from "@payzo/ui/button"
-import { Avatar, List, ListRow } from "@payzo/ui/list"
+import { List, ListRow, Tile } from "@payzo/ui/list"
 import { Sheet } from "@payzo/ui/sheet"
 import { Landmark } from "lucide-react"
 import { useState } from "react"
@@ -47,14 +47,14 @@ export const Open = () => {
         <List>
           <ListRow
             render={choose}
-            start={<Avatar icon={Landmark} />}
+            start={<Tile icon={Landmark} />}
             title={words.first}
             detail={words.bank}
             end={<bdi dir="ltr">•• 4821</bdi>}
           />
           <ListRow
             render={choose}
-            start={<Avatar icon={Landmark} />}
+            start={<Tile icon={Landmark} />}
             title={words.second}
             detail={words.bank}
             end={<bdi dir="ltr">•• 1093</bdi>}

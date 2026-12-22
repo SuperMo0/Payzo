@@ -1,57 +1,42 @@
 /*
- * Readex Pro for headings and buttons, IBM Plex Sans Arabic for everything else. Its Latin letters are
- * those of IBM Plex Sans. scripts/fonts.sh makes the files. A browser fetches a file only once the page
- * has a character from its range, so an Arabic screen without Latin words needs only the Arabic files.
+ * Readex Pro is the only typeface: 500 for text, 700 for names, amounts, headings and buttons.
+ * scripts/fonts.sh makes the files. A browser fetches one only once the page has a character from its
+ * range, so an Arabic screen without Latin words needs only the Arabic files. They have the letters of
+ * "English" too, for the button on the first screen.
  */
 @font-face {
-  font-family: "Payzo Text Arabic";
-  src: url("./fonts/text-arabic-400.woff2") format("woff2");
-  font-weight: 400;
+  font-family: "Payzo Arabic";
+  src: url("./fonts/arabic-500.woff2") format("woff2");
+  font-weight: 500;
   font-display: swap;
   unicode-range:
-    U+0020-0022, U+0025-003B, U+003D, U+003F, U+00A0, U+00AB, U+00B7, U+00BB,
-    U+0600-06FF, U+200C-200F, U+2013-2014, U+2022, U+2026, U+2066-2069, U+2212;
+    U+0020-0022, U+0025-003B, U+003D, U+003F, U+0045, U+0067-0069, U+006C,
+    U+006E, U+0073, U+00A0, U+00AB, U+00B7, U+00BB, U+0600-06FF, U+200C-200F,
+    U+2013-2014, U+2022, U+2026, U+2066-2069, U+2212;
 }
 @font-face {
-  font-family: "Payzo Text Arabic";
-  src: url("./fonts/text-arabic-600.woff2") format("woff2");
-  font-weight: 600;
+  font-family: "Payzo Arabic";
+  src: url("./fonts/arabic-700.woff2") format("woff2");
+  font-weight: 700;
   font-display: swap;
   unicode-range:
-    U+0020-0022, U+0025-003B, U+003D, U+003F, U+00A0, U+00AB, U+00B7, U+00BB,
-    U+0600-06FF, U+200C-200F, U+2013-2014, U+2022, U+2026, U+2066-2069, U+2212;
+    U+0020-0022, U+0025-003B, U+003D, U+003F, U+0045, U+0067-0069, U+006C,
+    U+006E, U+0073, U+00A0, U+00AB, U+00B7, U+00BB, U+0600-06FF, U+200C-200F,
+    U+2013-2014, U+2022, U+2026, U+2066-2069, U+2212;
 }
 @font-face {
-  font-family: "Payzo Heading Arabic";
-  src: url("./fonts/heading-arabic-600.woff2") format("woff2");
-  font-weight: 600;
-  font-display: swap;
-  unicode-range:
-    U+0020-0022, U+0025-003B, U+003D, U+003F, U+00A0, U+00AB, U+00B7, U+00BB,
-    U+0600-06FF, U+200C-200F, U+2013-2014, U+2022, U+2026, U+2066-2069, U+2212;
-}
-@font-face {
-  font-family: "Payzo Text Latin";
-  src: url("./fonts/text-latin-400.woff2") format("woff2");
-  font-weight: 400;
+  font-family: "Payzo Latin";
+  src: url("./fonts/latin-500.woff2") format("woff2");
+  font-weight: 500;
   font-display: swap;
   unicode-range:
     U+0020-007E, U+00A0, U+00A9, U+00AB, U+00B7, U+00BB, U+00D7, U+2013-2014,
     U+2018-2019, U+201C-201D, U+2022, U+2026, U+2066-2069, U+2212;
 }
 @font-face {
-  font-family: "Payzo Text Latin";
-  src: url("./fonts/text-latin-600.woff2") format("woff2");
-  font-weight: 600;
-  font-display: swap;
-  unicode-range:
-    U+0020-007E, U+00A0, U+00A9, U+00AB, U+00B7, U+00BB, U+00D7, U+2013-2014,
-    U+2018-2019, U+201C-201D, U+2022, U+2026, U+2066-2069, U+2212;
-}
-@font-face {
-  font-family: "Payzo Heading Latin";
-  src: url("./fonts/heading-latin-600.woff2") format("woff2");
-  font-weight: 600;
+  font-family: "Payzo Latin";
+  src: url("./fonts/latin-700.woff2") format("woff2");
+  font-weight: 700;
   font-display: swap;
   unicode-range:
     U+0020-007E, U+00A0, U+00A9, U+00AB, U+00B7, U+00BB, U+00D7, U+2013-2014,
@@ -60,12 +45,8 @@
 
 /* The font of the page's own language comes first, so digits and spaces come from it too. */
 :root {
-  --font-text: "Payzo Text Arabic", "Payzo Text Latin", system-ui, sans-serif;
-  --font-headings:
-    "Payzo Heading Arabic", "Payzo Heading Latin", var(--font-text);
+  --font-text: "Payzo Arabic", "Payzo Latin", system-ui, sans-serif;
 }
 :root:lang(en) {
-  --font-text: "Payzo Text Latin", "Payzo Text Arabic", system-ui, sans-serif;
-  --font-headings:
-    "Payzo Heading Latin", "Payzo Heading Arabic", var(--font-text);
+  --font-text: "Payzo Latin", "Payzo Arabic", system-ui, sans-serif;
 }

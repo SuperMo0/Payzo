@@ -1,13 +1,15 @@
-import { cn } from "cn"
 import { Delete } from "lucide-react"
 import { type KeyboardEvent, type ReactNode, type Ref, useId } from "react"
 import { useTranslation } from "react-i18next"
+import { cn } from "./lib/cn.ts"
 import { inDigits, toWesternDigits } from "./lib/format.ts"
 import { useLook } from "./lib/look.ts"
 
 type KeypadProps = {
   /** What is being typed, for a screen reader. */
   label: string
+  /** What stands above the panel, on the ground, and isn't part of it. Without it, the panel takes all the room. */
+  above?: ReactNode
   /** Shows what was typed so far. */
   children: ReactNode
   /** Something worth knowing while typing. An error takes its place. */
@@ -25,11 +27,12 @@ type KeypadProps = {
 }
 
 /**
- * What is being typed, above large number keys within reach of a thumb. Fills the height it is given.
+ * What is being typed, on a panel above large number keys within reach of a thumb. Fills the height it is given.
  * `AmountEntry` and `PinPad` are made with it. In Arabic, too, the keys go from left to right.
  */
 export function Keypad({
   label,
+  above,
   children,
   hint,
   error,
@@ -54,7 +57,7 @@ export function Keypad({
       aria-label={label}
       aria-disabled={busy}
       className={cn(
-        "flex min-h-14 items-center justify-center rounded-md font-heading text-xl font-semibold -outline-offset-2 transition-colors select-none active:bg-surface-strong active:duration-0",
+        "flex min-h-key items-center justify-center rounded-button border border-transparent bg-surface text-xl font-bold transition-[scale,background-color] select-none active:scale-96 active:bg-surface-strong active:duration-0",
         busy && "opacity-60",
       )}
       onKeyDown={value === "delete" ? undefined : ignoreHeldEnter}
@@ -68,48 +71,60 @@ export function Keypad({
 
   return (
     <div
-      ref={ref}
-      role="group"
-      tabIndex={-1}
-      data-autofocus={autoFocus || undefined}
-      aria-label={label}
-      aria-describedby={noteId}
-      className="flex grow flex-col outline-none"
+      className="flex grow flex-col gap-2"
       onKeyDown={(event) => {
         const key = keyTyped(event)
         // A key that is held down counts once, or it would try one PIN after another.
         if (key && (!event.repeat || key === "delete")) press(key)
       }}
     >
-      <div className="flex grow flex-col items-center justify-center py-4 text-center">
-        {children}
-        <div id={noteId} className="min-h-lh text-sm text-muted">
-          {error ? (
-            <span role="alert" className="text-danger">
-              {error}
-            </span>
+      {above ? <div className="flex grow flex-col">{above}</div> : null}
+      <div
+        ref={ref}
+        role="group"
+        tabIndex={-1}
+        data-autofocus={autoFocus || undefined}
+        aria-label={label}
+        aria-describedby={noteId}
+        className={cn("flex flex-col gap-2 outline-none", !above && "grow")}
+      >
+        <div
+          className={cn(
+            "flex flex-col items-center justify-center rounded-panel panel p-5 text-center",
+            !above && "grow",
+          )}
+        >
+          {children}
+          <div id={noteId} className="mt-3 text-muted empty:hidden">
+            {error ? (
+              <span role="alert" className="font-bold text-danger">
+                {error}
+              </span>
+            ) : (
+              hint
+            )}
+          </div>
+        </div>
+        <div dir="ltr" className="grid grid-cols-3 gap-2">
+          {Array.from("123456789", (digit) =>
+            key(digit, inDigits(digit, look)),
+          )}
+          {decimalPoint ? (
+            key(
+              ".",
+              look.digits === "arabic" ? "٫" : ".",
+              t("keypad.decimalPoint"),
+            )
           ) : (
-            hint
+            <span />
+          )}
+          {key("0", inDigits("0", look))}
+          {key(
+            "delete",
+            <Delete aria-hidden className="size-[1em]" />,
+            t("keypad.delete"),
           )}
         </div>
-      </div>
-      <div dir="ltr" className="grid grid-cols-3 gap-1">
-        {Array.from("123456789", (digit) => key(digit, inDigits(digit, look)))}
-        {decimalPoint ? (
-          key(
-            ".",
-            look.digits === "arabic" ? "٫" : ".",
-            t("keypad.decimalPoint"),
-          )
-        ) : (
-          <span />
-        )}
-        {key("0", inDigits("0", look))}
-        {key(
-          "delete",
-          <Delete aria-hidden className="size-[1em]" />,
-          t("keypad.delete"),
-        )}
       </div>
     </div>
   )

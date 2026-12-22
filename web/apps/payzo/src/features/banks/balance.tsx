@@ -19,10 +19,10 @@ export function Balance({ account }: { account: LinkedAccountResponse }) {
   const { t } = useTranslation()
   const isHidden = useLook((look) => look.balance === "hidden")
   if (!account.showsBalance)
-    return <p className="text-sm text-muted">{t("balance.notShown")}</p>
+    return <p className="text-muted">{t("balance.notShown")}</p>
   if (isHidden)
     return (
-      <p className="text-figure">
+      <p className="flex min-h-15 items-center text-2xl">
         <span role="img" aria-label={t("balance.hidden")}>
           ••••••
         </span>
@@ -57,13 +57,13 @@ function LiveBalance({ id }: { id: string }) {
     )
   if (data && !(balance.isStale && balance.isFetching))
     return (
-      <p>
+      <p className="flex min-h-15 items-center">
         <Amount amount={data.amount} large />
       </p>
     )
   return (
     <Loading>
-      <Skeleton className="h-13 w-48" />
+      <Skeleton className="h-15 w-60" />
     </Loading>
   )
 }
@@ -86,7 +86,11 @@ function NoBalance({ error, retrying, onRetry }: NoBalanceProps) {
     return (
       <div role="alert">
         <p>{t("balance.ended")}</p>
-        <Link to="/link" className={`${buttonStyle()} mt-3`}>
+        {/* Not orange: the links of several accounts can have ended. */}
+        <Link
+          to="/link"
+          className={`${buttonStyle({ variant: "secondary" })} mt-3`}
+        >
           {t("balance.linkAgain")}
         </Link>
       </div>

@@ -6,63 +6,76 @@ import {
   mark,
   wordmarks,
 } from "../../packages/ui/src/logo/drawing.ts"
-import { colour, shape, svg, WHITE } from "./drawing.ts"
+import { type Colours, colour, shape, svg, WHITE } from "./drawing.ts"
 import { guidePictures } from "./guide.ts"
 
 /*
- * Makes every file of the logo from its one drawing, web/packages/ui/src/logo/drawing.ts. Run it
+ * Makes every flat file of the logo from its one drawing, web/packages/ui/src/logo/drawing.ts. Run it
  * with `pnpm brand` in web/ and commit the result. `pnpm test:gallery` fails when a file is old.
  */
 
 const root = resolve(import.meta.dirname, "../../..")
-const orange = colour("brand")
-const ink = colour("on-brand").light
+const orange = colour("brand").light
+const ink = colour("ink")
 
-const alone = (drawing: Drawing, fill: string) =>
-  svg(drawing.width, drawing.height, shape(drawing, fill))
+/** What the logo looks like, by the name of the file. */
+const LOOKS: Record<string, Colours> = {
+  "on-light": [ink.light, orange],
+  "on-dark": [ink.dark, orange],
+  "one-colour-dark": [ink.light, ink.light],
+  "one-colour-white": [WHITE, WHITE],
+}
 
-/** The white mark on orange. The more units, the smaller the mark is. */
+const alone = (drawing: Drawing, colours: Colours) =>
+  svg(drawing.width, drawing.height, shape(drawing, colours))
+
+/** The mark on orange, with a light dot. The more units, the smaller the mark is. */
 function appIcon(units: number, corner: number) {
   const space = (units - mark.width) / 2
   return svg(
     units,
     units,
-    `<rect width="${units}" height="${units}" rx="${corner}" fill="${orange.light}"/>` +
-      shape(mark, WHITE, `translate(${space} ${space})`),
+    `<rect width="${units}" height="${units}" rx="${corner}" fill="${orange}"/>` +
+      shape(
+        mark,
+        [colour("on-brand").light, colour("receipt").light],
+        `translate(${space} ${space})`,
+      ),
   )
 }
+
+const rounded = appIcon(160, 37)
+/** The mark is larger here, because a tab has only 16 pixels. The orange shows it on light and dark tabs. */
+const inTab = appIcon(132, 30)
 
 /** Each picture that needs pixels: its place, its size, and the drawing it is made from. */
 const PIXELS = {
   // Android and desktop computers. The corners are ours.
-  "public/icon-192.png": [192, appIcon(48, 11)],
-  "public/icon-512.png": [512, appIcon(48, 11)],
+  "public/icon-192.png": [192, rounded],
+  "public/icon-512.png": [512, rounded],
   // Android cuts this one into its own shape. It may cut away everything outside a circle of 80%.
-  "public/icon-maskable-512.png": [512, appIcon(54, 0)],
+  "public/icon-maskable-512.png": [512, appIcon(180, 0)],
   // iPhones round the corners themselves.
-  "src/icons/apple-touch-icon.png": [180, appIcon(48, 0)],
+  "src/icons/apple-touch-icon.png": [180, appIcon(160, 0)],
   // For browsers that can't show an SVG in a tab.
-  "src/icons/favicon-32.png": [32, alone(mark, orange.light)],
+  "src/icons/favicon-32.png": [32, inTab],
 } as const
 
 /** Every file, by its place in the repository. */
 export async function brandFiles(browser: Browser) {
   const files: Record<string, string | Buffer> = {
-    "web/apps/payzo/src/icons/favicon.svg": alone(mark, orange.light),
-    "web/apps/payzo/src/icons/app-icon.svg": appIcon(48, 11),
-    "docs/brand/app-icon.svg": appIcon(48, 11),
+    "web/apps/payzo/src/icons/favicon.svg": inTab,
+    "web/apps/payzo/src/icons/app-icon.svg": rounded,
+    "docs/brand/app-icon.svg": rounded,
   }
   const drawings = {
     mark,
     "wordmark-arabic": wordmarks.ar,
     "wordmark-latin": wordmarks.en,
   }
-  for (const [name, drawing] of Object.entries(drawings)) {
-    files[`docs/brand/${name}-orange.svg`] = alone(drawing, orange.light)
-    files[`docs/brand/${name}-orange-on-dark.svg`] = alone(drawing, orange.dark)
-    files[`docs/brand/${name}-black.svg`] = alone(drawing, ink)
-    files[`docs/brand/${name}-white.svg`] = alone(drawing, WHITE)
-  }
+  for (const [name, drawing] of Object.entries(drawings))
+    for (const [look, colours] of Object.entries(LOOKS))
+      files[`docs/brand/${name}-${look}.svg`] = alone(drawing, colours)
   for (const [name, picture] of Object.entries(guidePictures))
     files[`docs/brand/guide/${name}.svg`] = picture
   // One pixel for each point, also in the tests, whose browser is a phone.
