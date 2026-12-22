@@ -168,6 +168,8 @@ internal sealed partial class LinkedAccounts(
     private async Task<IDbContextTransaction> BeginChangeAsync(CancellationToken cancellationToken)
     {
         var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await database.Database.ExecuteSqlAsync(
+            $"select pg_advisory_xact_lock(hashtextextended({$"banks.linked_accounts/{customer.Id}"}, 0))", cancellationToken);
         return transaction;
     }
 

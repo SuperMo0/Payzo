@@ -88,7 +88,7 @@ internal sealed partial class UnusedPermissions(
             due = await database.UnusedPermissions.FromSql(
                 $"""
                 update banks.unused_permissions
-                set try_at = try_at
+                set try_at = {now} + least(greatest({now} - unused_since, interval '1 minute'), interval '1 hour')
                 where id in (
                   select id from banks.unused_permissions where try_at <= {now} order by try_at limit {MostAtOnce} for update skip locked)
                 returning *

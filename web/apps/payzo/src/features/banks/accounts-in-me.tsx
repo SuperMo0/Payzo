@@ -1,4 +1,3 @@
-import { Badge } from "@payzo/ui/badge"
 import { Button } from "@payzo/ui/button"
 import { Avatar, List, ListRow } from "@payzo/ui/list"
 import { Loading, Skeleton } from "@payzo/ui/loading"
@@ -57,11 +56,6 @@ function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
           title={account.bank}
           detail={
             <AccountDetail account={account} isOnly={accounts.length === 1} />
-          }
-          end={
-            account.receives && accounts.length > 1 ? (
-              <Badge>{t("accounts.receives")}</Badge>
-            ) : undefined
           }
           arrow
         />
