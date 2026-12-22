@@ -7,7 +7,9 @@
 import * as zod from 'zod/mini';
 
 export const SessionResponse = /*#__PURE__*/ zod.object({
-  "isSignedIn": /*#__PURE__*/ zod.boolean()
+  "isSignedIn": /*#__PURE__*/ zod.boolean(),
+  "isLocked": /*#__PURE__*/ zod.boolean(),
+  "hasPasskey": /*#__PURE__*/ zod.boolean()
 })
 
 export type SessionResponse = zod.input<typeof SessionResponse>;

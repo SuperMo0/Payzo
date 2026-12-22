@@ -48,9 +48,7 @@ internal sealed class CustomerDirectory(
         // Tries at the same moment wait here for each other, so there are never more than five, and each is counted
         // before anybody hears whether it was right.
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var customer = await database.Customers
-            .FromSql($"select * from accounts.customers where id = {id} for update")
-            .SingleAsync(cancellationToken);
+        var customer = await GetLockedAsync(id, cancellationToken);
 
         // From here on, nothing looks at the cancellation token: whoever hangs up can't take a try back.
         if (customer.LockoutEnd - time.GetUtcNow() is { Ticks: > 0 } wait)
@@ -77,12 +75,58 @@ internal sealed class CustomerDirectory(
         return new(isRight, Wait: null);
     }
 
+    /// <summary>
+    /// Gives the current customer another PIN, which also ends the wait after too many wrong ones. Whoever calls this has
+    /// made sure that the person approved it.
+    /// </summary>
+    public async Task ChangePinAsync(Guid id, string pin, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var customer = await GetLockedAsync(id, cancellationToken);
+        // Identity changes a password only for somebody who knows the old one, or with a token. The approval stands for both.
+        Ensure(await customers.ResetPasswordAsync(customer, await customers.GeneratePasswordResetTokenAsync(customer), pin));
+        Ensure(await customers.ResetAccessFailedCountAsync(customer));
+        Ensure(await customers.SetLockoutEndDateAsync(customer, lockoutEnd: null));
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>Whether the current customer may choose this PIN, or whether it is too easy to guess.</summary>
+    public async Task<bool> MayChooseAsync(Guid id, string pin, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var customer = await database.Customers.AsNoTracking().SingleAsync(customer => customer.Id == id, cancellationToken);
+        foreach (var rule in customers.PasswordValidators)
+        {
+            if (!(await rule.ValidateAsync(customers, customer, pin)).Succeeded)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>The current customer's number.</summary>
+    public async Task<PhoneNumber> GetPhoneAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var phone = await database.Customers.Where(customer => customer.Id == id).Select(customer => customer.Phone).SingleAsync(cancellationToken);
+        return new(encryption.Decrypt(phone, Customer.PhonePlace(id)));
+    }
+
+    /// <summary>
+    /// The current customer, whom no other request can change until the end of the transaction. It has to be the first time
+    /// that this request loads them, because EF Core doesn't look at the database for somebody it knows already.
+    /// </summary>
+    public Task<Customer> GetLockedAsync(Guid id, CancellationToken cancellationToken) =>
+        database.Customers.FromSql($"select * from accounts.customers where id = {id} for update").SingleAsync(cancellationToken);
+
     /// <summary>Identity answers what went wrong instead of throwing.</summary>
-    private static void Ensure(IdentityResult result)
+    public static void Ensure(IdentityResult result)
     {
         if (!result.Succeeded)
         {
-            throw new InvalidOperationException($"Identity refused to count a PIN: {result}");
+            throw new InvalidOperationException($"Identity refused to change a customer: {result}");
         }
     }
 }

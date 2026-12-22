@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Payzo.Server.Database;
+using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Modules.Accounts.Sessions;
 using Payzo.Server.Security;
@@ -20,7 +21,8 @@ internal static class SignUp
         api.MapPost("/sign-up", async (
                 SignUpRequest request, HttpContext context, SignInAttempts attempts, CustomerDirectory customers,
                 UserManager<Customer> identity, CurrentCustomer currentCustomer, AccountsDbContext database, Phones phones,
-                PersonalDataEncryption encryption, PinTurns turns, TimeProvider time, SignInLog log, CancellationToken cancellationToken) =>
+                PersonalDataEncryption encryption, PinTurns turns, Approvals.Approvals approvals, TimeProvider time, SignInLog log,
+                CancellationToken cancellationToken) =>
             {
                 if (await attempts.FindAsync(context.Request) is not { IsProven: true } attempt
                     || await customers.FindIdAsync(attempt.Phone, cancellationToken) is not null)
@@ -68,6 +70,8 @@ internal static class SignUp
                 }
 
                 await context.SignInAsync(SessionStore.Person(id, attempt.SessionId));
+                // They typed their PIN twice a moment ago. So the app can offer Face ID now without asking for it again.
+                await approvals.KeepAsync(attempt.SessionId, ApprovalFor.AddPasskey);
                 await attempts.FinishAsync(context, attempt);
                 log.SignedUp(id);
                 return Results.NoContent();

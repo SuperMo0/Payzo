@@ -11,6 +11,7 @@ public sealed class SignInLogTests(PayzoServer server)
     {
         var number = Browser.NewNumber();
         var codes = Array.Empty<string>();
+        var changed = "";
 
         var printed = await server.PrintedWhileAsync(async http =>
         {
@@ -45,11 +46,28 @@ public sealed class SignInLogTests(PayzoServer server)
                 await hurried.SignUpAsync("123456");
             }
 
+            var person = new Browser(http);
+            changed = await person.SignUpWithNewNumberAsync();
+            using var face = await person.TurnOnFaceIdAsync();
+            await person.UnlockAsync();
+            face.Origin = "https://evil.example\nCustomer made up";
+            await person.UnlockAsync(face);
+            await person.ApproveAsync("changePin");
+            await person.SendAsync(HttpMethod.Put, "/me/pin", new { pin = "730264" });
+            var its = $"customer_id = '{await server.IdOfAsync(changed)}'";
+            await server.AskAsync($"update accounts.passkeys set data = 'changed' where {its}; update accounts.sessions set active_at = 'changed' where {its}");
+            face.Origin = "http://localhost";
+            await person.UnlockAsync(face);
+            await person.UnlockAsync("730264");
+            await person.ApproveAsync("removePasskey", "730264");
+            await person.SendAsync(HttpMethod.Delete, "/me/passkey");
+
             await server.AskAsync($"update accounts.sessions set ticket = 'changed' where customer_id = '{await server.IdOfAsync(number)}'");
             await phone.GetAsync("/me");
         });
 
         var customer = await server.IdOfAsync(number);
+        var other = await server.IdOfAsync(changed);
         foreach (var line in (string[])
             [
                 "A sign-in code was sent.",
@@ -62,12 +80,20 @@ public sealed class SignInLogTests(PayzoServer server)
                 $"Customer {customer} typed too many wrong PINs and has to wait.",
                 "A phone number was used for too many PINs within a minute and has to wait.",
                 "The ticket of session ",
+                $"Customer {other} unlocked the app.",
+                $"Customer {other} approved ChangePin.",
+                $"Customer {other} chose a new PIN.",
+                $"Customer {other} turned Face ID on for a phone.",
+                $"Customer {other} turned Face ID off for a phone.",
+                $"A passkey didn't fit customer {other}: The authenticator response had an invalid origin 'https://evil.example Customer made up'.",
+                "The data of passkey ",
+                "The time of last use of session ",
             ])
         {
             Assert.Contains(line, printed, StringComparison.Ordinal);
         }
 
-        foreach (var secret in (string[])[number[4..], Browser.Pin, "999111", .. codes])
+        foreach (var secret in (string[])[number[4..], changed[4..], Browser.Pin, "730264", "999111", .. codes])
         {
             Assert.DoesNotContain(secret, printed, StringComparison.Ordinal);
         }

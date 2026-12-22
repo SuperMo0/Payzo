@@ -93,15 +93,21 @@ public sealed class LockTests(PayzoServer server) : IAsyncLifetime
         Assert.False(await _phone.SeesPersonAsync());
     }
 
-    [Fact]
-    public async Task A_locked_app_cannot_open_itself_by_saying_that_somebody_uses_it()
+    /// <summary>Also when a tap arrives a moment too late, or at the other copy of the server.</summary>
+    [Theory]
+    [InlineData("00:04:59", true)]
+    [InlineData("00:05:00", false)]
+    [InlineData("00:05:01", false)]
+    [InlineData("12:00:00", false)]
+    public async Task Saying_that_somebody_uses_the_app_keeps_it_open_but_never_opens_it(string later, bool isOpen)
     {
-        _clock.Advance(FiveMinutes);
+        _clock.Advance(TimeSpan.Parse(later, CultureInfo.InvariantCulture));
 
-        Assert.Equal("locked", (await _phone.TouchAsync()).Problem);
-        Assert.Equal("locked", (await _phone.Copy(_otherCopy.Http).TouchAsync()).Problem);
+        Assert.Equal(isOpen ? null : "locked", (await _phone.Copy(_otherCopy.Http).TouchAsync()).Problem);
+        Assert.Equal(isOpen ? null : "locked", (await _phone.TouchAsync()).Problem);
 
-        Assert.False(await _phone.SeesPersonAsync());
+        _clock.Advance(Moment);
+        Assert.Equal((isOpen, isOpen), (await _phone.SeesPersonAsync(), await _phone.Copy(_otherCopy.Http).SeesPersonAsync()));
     }
 
     [Fact]

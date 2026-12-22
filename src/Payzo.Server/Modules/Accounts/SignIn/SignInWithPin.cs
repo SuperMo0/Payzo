@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authentication;
 using Payzo.Server.Database;
+using Payzo.Server.Modules.Accounts.Approvals;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Modules.Accounts.Sessions;
 
@@ -13,7 +14,7 @@ internal static class SignInWithPin
     public static void MapSignIn(this IEndpointRouteBuilder api) =>
         api.MapPost("/sign-in", async (
                 SignInRequest request, HttpContext context, SignInAttempts attempts, CustomerDirectory customers,
-                PinTurns turns, CurrentCustomer currentCustomer, SignInLog log, CancellationToken cancellationToken) =>
+                Proofs proofs, CurrentCustomer currentCustomer, SignInLog log, CancellationToken cancellationToken) =>
             {
                 if (await attempts.FindAsync(context.Request) is not { IsProven: true } attempt
                     || await customers.FindIdAsync(attempt.Phone, cancellationToken) is not { } id)
@@ -21,25 +22,10 @@ internal static class SignInWithPin
                     return SignInProblems.WrongStep;
                 }
 
-                using var turn = await turns.TakeAsync(attempt.Phone, cancellationToken);
-                if (turn.Refusal(context) is { } refusal)
+                currentCustomer.Set(id);
+                if (await proofs.CheckPinAsync(id, attempt.Phone, request.Pin, context, cancellationToken) is { } refusal)
                 {
                     return refusal;
-                }
-
-                currentCustomer.Set(id);
-                var check = await customers.CheckPinAsync(id, request.Pin, cancellationToken);
-                if (check.Wait is { } wait)
-                {
-                    await turns.GiveBackAsync(turn);
-                    log.TooManyPins(id);
-                    return SignInProblems.TooManyPins(context, wait);
-                }
-
-                if (!check.IsRight)
-                {
-                    log.WrongPin(id);
-                    return SignInProblems.WrongPin;
                 }
 
                 await context.SignInAsync(SessionStore.Person(id, attempt.SessionId));
