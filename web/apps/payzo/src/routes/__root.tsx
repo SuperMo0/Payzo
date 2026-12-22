@@ -13,7 +13,10 @@ function Root() {
       <header className="text-center text-xl font-bold text-brand-text">
         {t("appName")}
       </header>
-      <main className="flex grow flex-col items-center justify-center">
+      <main
+        tabIndex={-1}
+        className="flex grow flex-col items-center justify-center outline-none"
+      >
         <Outlet />
       </main>
     </div>

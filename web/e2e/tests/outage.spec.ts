@@ -34,4 +34,6 @@ test("when the server can't be reached, the app says so and can try again", asyn
   await expect(
     page.getByRole("heading", { name: "أهلاً بك في بايزو" }),
   ).toBeVisible()
+  // The button is gone, so a keyboard or screen reader carries on from the new content.
+  await expect(page.getByRole("main")).toBeFocused()
 })
