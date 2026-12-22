@@ -173,7 +173,8 @@ internal sealed class SignInAttempts(
     /// <summary>The person is signed in.</summary>
     public async Task FinishAsync(HttpContext context, SignInAttempt attempt)
     {
-        await Store.KeyExpireAsync(KeyOf(attempt.Id), RepeatFor);
+        // Only ever shorter: a repeated sign-in doesn't start the minute again, or the code would never be needed again.
+        await Store.KeyExpireAsync(KeyOf(attempt.Id), RepeatFor, ExpireWhen.LessThanCurrentExpiry);
         Cookie.Delete(context);
     }
 

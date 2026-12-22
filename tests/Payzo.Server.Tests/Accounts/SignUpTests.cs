@@ -1,4 +1,6 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
 
@@ -113,6 +115,25 @@ public sealed class SignUpTests(PayzoServer server)
         Assert.Equal("wrong-step", (await beforeTheAnswer.SignUpAsync()).Problem);
         Assert.Equal("verifyPin", (await beforeTheAnswer.GetAsync("/sign-in")).Step);
         Assert.Equal(HttpStatusCode.NoContent, (await beforeTheAnswer.SignInAsync()).Status);
+    }
+
+    /// <summary>Otherwise, whoever knows the PIN and had the phone once would never need the phone again.</summary>
+    [Fact]
+    public async Task Signing_in_again_gives_no_more_time_to_do_so()
+    {
+        await _browser.ProveAsync(Browser.NewNumber());
+        var before = _browser.Copy();
+        await _browser.SignUpAsync();
+        var redis = server.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase();
+        var attempt = $"sign-in:{Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(before.Cookies[Browser.SignInCookie])))}";
+        Assert.InRange((await redis.KeyTimeToLiveAsync(attempt))!.Value, TimeSpan.Zero, TimeSpan.FromMinutes(1));
+
+        await redis.KeyExpireAsync(attempt, TimeSpan.FromSeconds(10)); // most of the minute is over
+        Assert.Equal(HttpStatusCode.NoContent, (await before.Copy().SignInAsync()).Status);
+        Assert.InRange((await redis.KeyTimeToLiveAsync(attempt)) ?? TimeSpan.Zero, TimeSpan.Zero, TimeSpan.FromSeconds(10));
+
+        await Task.Delay(TimeSpan.FromSeconds(11), TestContext.Current.CancellationToken);
+        Assert.Equal("wrong-step", (await before.SignInAsync()).Problem);
     }
 
     [Fact]
