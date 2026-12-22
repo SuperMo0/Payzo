@@ -68,8 +68,8 @@ test("when the connection stalls halfway through an answer, the app says it can'
   stalling.close()
 })
 
-/** What the app sends to telemetry about an error. */
-async function recordedError(page: Page) {
+/** What the app sends to telemetry about the next error, or about the next one with `about` in it. */
+async function recordedError(page: Page, about = "") {
   let recorded = ""
   await page.waitForRequest((request) => {
     if (!request.url().endsWith("/telemetry/v1/traces")) return false
@@ -78,7 +78,9 @@ async function recordedError(page: Page) {
     }
     const error = resourceSpans
       .flatMap(({ scopeSpans }) => scopeSpans.flatMap(({ spans }) => spans))
-      .find(({ name }) => name === "error")
+      .find(
+        (span) => span.name === "error" && JSON.stringify(span).includes(about),
+      )
     recorded = JSON.stringify(error ?? "")
     return !!error
   })
@@ -176,9 +178,12 @@ test("nobody notices when telemetry doesn't arrive, and the next error brings it
   await page.route("**/api/v1/me", (route) =>
     route.fulfill({ json: { phone: 944123456 } }),
   )
-  const recorded = recordedError(page)
+  // Another error can come first, and only here. To block the service worker, Playwright replaces the
+  // browser's `register` with one that answers nothing, and workbox-window then reads `waiting` of
+  // that nothing. A real browser gives a registration or an error.
+  const recorded = recordedError(page, "/api/v1/me")
   await page.getByRole("link", { name: "ملفي" }).tap()
-  expect(await recorded).toContain("/api/v1/me")
+  expect(await recorded).toContain(ofType("ZodError"))
 })
 
 test("when a screen breaks, the error is recorded and the person can try again", async ({
