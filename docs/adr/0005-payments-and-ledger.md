@@ -8,7 +8,7 @@ Code and tests follow these tables. A step that isn't here doesn't exist.
 |---|---|---|
 | `sending` | Saved. The instruction is on its way to the bank | Sending |
 | `checking` | No clear answer yet | Checking with the banks |
-| `settled` | The money left the payer's bank and was settled with the other one. Nobody has confirmed that it arrived | It has left your bank. The other bank is adding it, usually by … |
+| `settled` | The money left the payer's bank and was settled with the other one. Nobody has confirmed that it arrived | It has left your bank. The other bank is adding it, usually by … (later: see below) |
 | `completed` | The money is in the other account | Sent |
 | `refused` | No money left the account | Not sent, and why |
 | `returned` | The money left, and all of it came back | Returned, and why |
@@ -20,50 +20,51 @@ Code and tests follow these tables. A step that isn't here doesn't exist.
 | `sending` | `checking` | No clear answer after 10 seconds |
 | `sending`, `checking` | `settled`, `completed`, `refused` or `returned` | The banks' answers say so, as below |
 | `settled` | `completed` or `returned` | The same |
-| `settled` | `checking` | The answer no longer fits, such as a refusal before the money is back |
+| `settled` | `checking` | A refusal, or lines that no longer fit. A code that only passes by changes nothing |
 | `checking`, `settled` | any of the four endings (after `settled`, not `refused`) | Two staff members copy it from the bank's document, as below |
 
-**The last four are endings, and an ending is final.** Each step is a row that is only ever added, and the payment changes only if it is still in the state we expect. Whatever contradicts an ending changes nothing and opens a case.
+**The last four are endings, and an ending is final.** Each step is a row that is only ever added, and the payment changes only if it is still in the state we expect. Whatever contradicts an ending changes nothing and opens a case. A payment can become `settled` again, but the ledger writes that only the first time.
 
 **A check of the recipient,** such as a sanctions list, belongs where the intent is made, and its result is saved with it. Today nothing is there. Real money can't start without it (`docs/spec.md`).
 
 ## Sending, and asking
 
-The times here are those of the test banks. **Each connection has its own** (ADR 0004). One thing holds for all: "I don't know it" counts only when the last instruction has run out.
+The times here are those of the test banks. **Each connection has its own** (ADR 0008). One thing holds for all: "I don't know it" counts only when the last instruction has run out.
 
 - **Payzo sends only in the first 5 minutes after the approval,** and always the same instruction with the same references. Each message runs out after 5 minutes, so after 10 minutes no bank starts on one any more (ADR 0004).
-- **It asks until there is an ending:** every few seconds at first, then every minute, and every hour after the first day. After 15 minutes the payment is also a case, unless it is `settled`. After `stopped` it asks on, until nothing is missing.
+- **It asks until there is an ending:** every few seconds at first, then every minute, and every hour after the first day. After 15 minutes the payment is also a case, unless it is `settled` (below). After `stopped` it asks on, until nothing is missing.
 - **If a bank says after 15 minutes that it doesn't know the payment, it never had it.** That is `refused`, and the person reads: "Not sent. We couldn't reach your bank in time, and no money left your account." It doesn't count once this bank has answered about the payment or confirmed that it got it, or after 90 days, when it may have forgotten.
 
 **The seal.** Somebody who can write to the database could plant a payment, and Payzo would send it. So once the server has checked the approval, it seals the payment: a keyed hash of its id, both account numbers, the amount and the time of the approval, with a key of its own from `Keys:Hashing` (ADR 0002). Without a good seal nothing is sent, and a case opens. An intent is sealed when it is made, so that what gets approved is what was shown.
 
 ## What the bank must have said
 
-**A message never ends a payment. It only makes Payzo ask.** Messages come twice, late and in any order, and a bank may "refuse" a repeat although the first instruction went through. So only the bank's signed answer to our question counts (ADR 0004). The payer's bank gives the status now and the lines it booked for this payment. The recipient's bank is asked too, if its connection can say that money arrived.
+**A message never ends a payment. It only makes Payzo ask.** Messages come twice, late and in any order, and a bank may "refuse" a repeat although the first instruction went through. So only the bank's answer to our own question counts (ADR 0004). The payer's bank gives the status now and the lines it booked for this payment. The recipient's bank is asked too, if its connection can say that money arrived. **The first row that fits counts:**
 
 | Status at the payer's bank | Lines for this payment | What we do |
 |---|---|---|
 | `ACCC` | One line out, of exactly the amount | `completed` |
-| `ACSC`, or another that isn't a refusal | One line out, and at the recipient's bank one line in, both of exactly the amount | `completed` |
-| `ACSC` | One line out, of exactly the amount, and nothing back | `settled` |
+| Any but a refusal | One line out, and at the recipient's bank one line in, both of exactly the amount | `completed` |
 | `RJCT`, `CANC` | No line | `refused` |
-| `RJCT`, `CANC`, `ACSC` | One line out, of exactly the amount, and all of it back | `returned` |
-| `RJCT` with `AM05`, `DUPL` or `DU01` to `DU05` | | `checking`: this is about a repeat |
-| Any other, or other lines | | `checking`. A case at once for `BLCK`, a code we don't know, or lines that don't fit |
+| Any | One line out, of exactly the amount, and all of it back | `returned` |
+| `ACSC`, or any but a refusal once it is `settled` | One line out, of exactly the amount, and nothing back | `settled` |
+| Everything else | | `checking`. A case at once for `BLCK`, a code we don't know, or lines that don't fit |
 
+- **`RJCT` with `AM05`, `DUPL` or `DU01` to `DU05` is no refusal.** It is about a repeat, and says nothing about the payment.
 - **`ACCC` counts only from somebody who can know it:** the bank that has the recipient's account, or a network that hears from it. From any other bank Payzo reads it as `ACSC`.
-- The recipient's bank ends nothing alone. Without a line out at the payer's bank, its line in is a case.
-- A line in a bank's signed daily report counts like one in an answer. A line that is missing there says nothing.
-- If money arrived, all of it came back, and nobody told us in between, the payment ends as `returned`. That is just as true, and the ledger's sums are the same.
-- A bank that uses these codes differently is translated inside its connection.
+- **A line in a bank's daily report counts like one in an answer,** together with the last status we heard. A line that is missing there says nothing.
+- **The recipient's bank ends nothing alone.** Without a line out at the payer's bank, its line in is a case.
+- **Fees that a bank marks as its own** are left out of the comparison (ADR 0008).
+- If money arrived and all of it came back before anybody told us, the payment ends as `returned`. That is just as true, and the ledger's sums are the same.
 
 ## `settled`: it left, and we don't know more
 
-Where banks pay each other through a settlement system, the payer's bank often learns only that the money was settled. `settled` says exactly that. It looks different from "Sent" in the app, and people see when the money is usually there.
+Where banks pay each other through a settlement system, the payer's bank often learns only that the money was settled. `settled` says exactly that.
 
+- **The words change with time.** At first: "It has left your bank. The other bank is adding it, usually by …". After that time: "It left your bank on … We don't know whether it arrived. Ask the other person, or your bank", with the payment's reference.
 - **It may stay so for good, and that isn't a case.** It becomes one if the recipient's bank could say that the money arrived and doesn't by the usual time, if the lines stop fitting, or if somebody reports that the money isn't there.
-- **After the usual time Payzo stops asking for this payment.** The banks' daily reports show whether it arrived or came back.
-- **Everything that needs the money to be there waits for `completed`:** "Sent", the cashier's green screen, the shop's fee, and a refund. So a shop's bank has to be able to say that money arrived, at least in its daily report.
+- **After the usual time Payzo asks once a day, and only a bank that could still say that the money arrived.** For all others the daily reports are enough: money that comes back carries our reference (rule 7).
+- **Everything that needs the money to be there waits for `completed`:** "Sent", the cashier's green screen, the shop's fee, and a refund. So a shop can link only a bank that says at once when money arrived. A daily report is no help at a till.
 - **It holds nobody up.** The same amount to the same person is possible again, after a question. An account can be closed, because money that comes back goes to the bank account. But it counts towards the limits, because the money left.
 
 ## When the bank's answer can't end it
@@ -102,7 +103,9 @@ Every payment starts with `sending`: A pending −, B pending +. Each later step
 ## Money that moves after the end
 
 - **A refund** is a payment of its own, from the shop to the customer, with its own states. Its part of the fee is given back once the money has left the shop, at `settled` or `completed`, and is owed again if the refund comes back.
-- **Money that comes back after `completed` or `stopped`,** because of a recall or a late return, is a record of its own, and the payment keeps its ending. It is booked from the bank's answer or report, once for each bank and its reference for the line (`AcctSvcrRef`). More than is left to come back is a case. For 300.00 of the 1,234.56 above: B final −300.00, A final +300.00, shop owed −1.50, earned +1.50. After `stopped` it comes out of A missing instead.
+- **Money that comes back after `completed` or `stopped`,** because of a recall or a late return, is a record of its own, and the payment keeps its ending. It is booked from the bank's answer or report, once for each bank and its reference for the line. More than is left to come back is a case. For 300.00 of the 1,234.56 above: A final +300.00, B pending −300.00.
+  - **B's half waits for B's word,** if B can speak for itself: B pending +300.00, B final −300.00, shop owed −1.50, earned +1.50. If B's next report doesn't say that the money left, two banks disagree: a case, and the shop still owes the fee.
+  - If B never tells us anything, both halves are booked at once. After `stopped`, the money comes out of A missing.
 - **Money that arrives after `stopped`** is booked once, from the bank's answer or a document. For 750.00 to a shop: A missing −750.00, B final +750.00, shop owed +3.75, earned −3.75.
 - **The monthly fee** is a payment from the shop's bank to Payzo's, sealed and counted from when the server makes it. When 40.00 is completed, the entry also has shop owed −40.00 and collected +40.00. One that ends without money is tried again the next day, as a new payment.
 - **A mistake of ours** is corrected with a new entry that names the wrong one. One finance specialist proposes it and a second person approves it.
@@ -120,7 +123,7 @@ The fee is 0.5% of what the shop keeps from a payment, in hundredths, **rounded 
 
 - **Adds up to zero.** [Constraint triggers](https://www.postgresql.org/docs/18/sql-createtrigger.html) on the entries and on their lines wait until the end of the transaction. They refuse it if an entry's lines don't add up to zero, or aren't as many as the entry says: none at all, or two more in an old one.
 - **Append only.** `payzo_app` may read and insert, and has no `UPDATE`, `DELETE` or `TRUNCATE`. Triggers refuse all three for the tables' owner too.
-- **Once.** Unique indexes allow a payment one `sending`, one `settled`, one ending, whichever it is, and one arrival after `stopped`, and each bank's reference for a line back only once. `settled` and `refused` exclude each other.
+- **Once.** Unique indexes allow a payment one entry each for `sending` and `settled`, one for its ending, whichever it is, and one for an arrival after `stopped`, and each bank's reference for a line back only once. `settled` and `refused` exclude each other.
 - **Whole numbers.** Amounts are `bigint`, never zero, and the currency is `SYP`.
 
 An administrator can switch a trigger off. ADR 0006 says how that is noticed.
@@ -129,8 +132,7 @@ An administrator can switch a trigger off. ADR 0006 says how that is noticed.
 
 - **One entry at the end only.** A payment that is still checking would be in no ledger, just when it matters most.
 - **Marking lines as final later.** That is an edit. "Pending" and then "final" entries are how [TigerBeetle](https://docs.tigerbeetle.com/coding/two-phase-transfers/) does it.
-- **A payment that goes from `completed` to `returned`.** People would see "Sent" change its mind.
-- **Calling `settled` finished,** as many banks do. In our model, every payment that came back after it had then been shown as "Sent".
+- **Calling `settled` finished.** Every payment that comes back afterwards would have been shown as "Sent".
 - **Keeping it on `checking`.** With a settlement system most payments would become cases, and people would read that something is wrong.
 
 ## Not confirmed

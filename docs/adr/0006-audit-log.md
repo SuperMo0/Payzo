@@ -2,6 +2,8 @@
 
 Every payment step and every staff action leaves a record. The database refuses to change one, but its administrator can switch that off. So each record is chained to the one before, and every few minutes the end of the chain is signed and put where the database's administrator can't reach it.
 
+Google's key service and its locked bucket are for the test. With real money, both need something in Syria that does the same: hardware for the key, and storage that nobody can change for a year (`docs/spec.md`).
+
 ## The chain
 
 1. **The record** is saved in the same transaction as what it describes, so there is never one without the other. It says who, what, about which ids, when, and why. `payzo_app` can add and read records, nothing else.

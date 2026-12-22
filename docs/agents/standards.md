@@ -40,7 +40,7 @@ The two drafts aren't RFCs yet, so they can still change. When a new version com
 
 ## Banks
 
-This is what Payzo and our gateway speak. A bank's own interface may do less, and ADR 0004 says what then happens.
+This is what Payzo and our gateway speak (ADR 0004). A bank's own interface may do less, and ADR 0008 says what then happens.
 
 - **Messages:** ISO 20022.
 - **Signatures on messages:** each message travels in a signed JWT (RFC 7519, RFC 7515, ES256), and public keys come as a key set (RFC 7517) or are handed over in person, with their fingerprint (RFC 7638).
