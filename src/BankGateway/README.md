@@ -19,8 +19,8 @@ partner ──────────┘                                   asks
 | `FindPersonAsync(link)` | Name, phone number, birthday if the bank shares it, account number | Find somebody without a link |
 | `ReadBalanceAsync(link)` | What can be spent now | Read an account without a link |
 | `FindNameAsync(account number)` | Whose account it is: the full name, or the part of it that the bank wants to show. It needs no link | Say anything else about the account |
-| `BookAsync(order)` | Moves money once, and stores the reference in the same step | Move it again for a reference it knows |
-| `FindBookingAsync(reference)` | What was booked with this reference. Remembers it for at least 90 days, also after the link has ended | Say "nothing" about money that is about to move |
+| `BookAsync(order)` | Moves money once, to an account at this bank or another one, and stores the reference in the same step | Move it again for a reference it knows, or after the time that the order names |
+| `FindBookingAsync(reference)` | What left or arrived at this bank with this reference. Remembers it for at least 90 days, also after the link has ended | Say "nothing" about money that is about to move |
 | `ListDayAsync(day)` | Everything booked through the gateway that day | Leave out what came back |
 | `EndLinkAsync(link)` | Ends a link. Twice does no harm | Leave the account open to the gateway |
 
@@ -47,8 +47,14 @@ Before the first start, after every new version and after changing a partner, ru
 The gateway can be reached from outside, so think of the day when somebody breaks into it. Three things keep the rest of the bank safe, and the gateway can't change any of them:
 
 - **Only linked accounts.** Give the gateway a user of its own that sees nothing else. In the test bank, PostgreSQL does this with row-level security: `Core/Migrations` shows how.
-- **A daily limit** for each account and for all together. `BookAsync` answers `OverLimit`. The test bank doesn't have it yet.
+- **A daily limit** for each account and for all together. `BookAsync` answers `OverLimit`. Let the database keep to it, by its own clock, so that it holds also against a gateway that somebody has changed. `Core/Migrations` in the test bank shows how.
 - **The bank's page runs apart from the gateway,** with a user of its own. Whoever takes over the one doesn't have the other. In the test bank both are one program for now, because its money isn't real.
+
+## Paying, and asking how it stands
+
+A partner orders a payment with the token of the person who pays. For asking afterwards it has a token of its own, which it gets with its certificate and which stands for no person, because a person can end the link at any time. That token opens nothing else, and only payments that this partner has sent.
+
+The gateway writes down each order before it calls `BookAsync`. After that the books decide: what `FindBookingAsync` finds is paid. If nothing is there a minute after the last message about the payment ran out, the gateway says "refused", for good. So your system must not book an order after its time.
 
 ## Settings
 
@@ -82,4 +88,4 @@ Customers and partners' servers come in through different addresses. The second 
 
 ## What it writes down
 
-The gateway's database has the partners, what customers agreed to, and the tokens it gave out. It never holds a name. An answer, for example with a balance, stays for about ten minutes and encrypted, so that the same question gets the same answer when the first one got lost. What a partner asked for stays there for about a day, encrypted, and has the phone number in it. Its log has none of them either, as long as the category `OpenIddict` stays at `Warning`: below that, it writes down what partners ask.
+The gateway's database has the partners, what customers agreed to, the tokens it gave out, and the payments that partners ordered. Those stay for good, with both account numbers and the amount encrypted. It never holds a name. An answer, for example with a balance, stays for about ten minutes and encrypted, so that the same question gets the same answer when the first one got lost. What a partner asked for stays there for about a day, encrypted, and has the phone number in it. Its log says which partner ordered or asked about which payment, and has none of these either, as long as the category `OpenIddict` stays at `Warning`: below that, it writes down what partners ask.

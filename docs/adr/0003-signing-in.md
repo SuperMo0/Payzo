@@ -43,6 +43,20 @@ Changing the PIN, and turning Face ID on or off, need the PIN or a passkey once 
 
 Wrong PINs count together, whether they were typed for signing in, unlocking or approving, on any phone. Face ID still works meanwhile, and somebody who has it can approve a new PIN with it, which also ends the wait. ASVS 6.2.3 wants the old PIN for that. But the spec counts Face ID as an approval everywhere, and it is the only way back for somebody who forgot their PIN until #43 brings another.
 
+## Five wrong PINs, and who can use them against the owner
+
+**The fifth wrong PIN in a row locks payments until there is a new PIN.** It doesn't matter where the five were typed. A pause alone wouldn't do: whoever waits long enough could go on guessing. While payments are locked, a payment doesn't look at the PIN at all.
+
+By itself, this would be a weapon: whoever holds a phone of the owner, or a copy of its cookie, can type five wrong PINs, and again after each new PIN. So **each phone gets only five tries that count for everybody.** The session keeps a count of its own. Once five in a row were typed on a phone:
+
+- Wrong ones that are typed there from then on pause only this phone, for 15 minutes and then twice as long each time, up to a day. They lock no payments and pause no other phone.
+- The right PIN still unlocks it. But a PIN approves no payment there until the phone has signed in again with a code. Face ID still does.
+- A new PIN doesn't give this phone its tries back. Only signing in again does, and that needs a code and the PIN.
+
+So a stolen phone can lock the payments once. A copy of the cookie can too. Then the owner signs out, which makes the copy worthless, and in again.
+
+**What stays:** after that one time the owner needs a new PIN. Until #43 brings another way, only somebody who knows the old one or has Face ID can choose it. And whoever gets a code for the number can type five more.
+
 ## Why not OAuth
 
 The first plan named OpenIddict. But our app talks only to our own server, on one address, and for that RFC 10017 (7.1) says: "Too often, simple applications are made needlessly complex by using OAuth to replace the concept of session management." It also advises against tokens in the browser for sensitive apps (6.3.4.3), because a script that gets into the page could take them along. It can't take this cookie, only use the app while the page is open.
@@ -53,7 +67,7 @@ OAuth stays the way to talk to banks and to Keycloak.
 
 **Nobody notices a copied cookie.** A token that changes at each use gives a thief away sooner or later. Here, the thief stays in until the session ends. What limits the harm: no script can read the cookie, every payment needs its own approval, the server locks the app after five minutes without use, and #43 shows a person their phones and signs one out.
 
-**The server can't see a finger.** It believes the app when it says that somebody uses it. So a changed app, or a thief with a copied cookie, can keep an app open that is open already, by reporting use again and again while nobody is there. They see what the owner sees, and nobody notices. They can use up a challenge, so that the owner has to tap Unlock again. And like anybody who picks up a locked phone, they can type wrong PINs: five of them pause the PIN everywhere, also for signing in, and one more after each pause keeps it paused, for up to a day each time. Face ID still works then. It ends when the owner signs that phone out (#43).
+**The server can't see a finger.** It believes the app when it says that somebody uses it. So a changed app, or a thief with a copied cookie, can keep an app open that is open already, by reporting use again and again while nobody is there. They see what the owner sees, and nobody notices. They can use up a challenge, so that the owner has to tap Unlock again. And like anybody who picks up a locked phone, they can type wrong PINs: five of them pause the PIN everywhere for 15 minutes, also for signing in, and lock payments, once (see above). After that they keep only this phone waiting. Face ID still works then. It ends when the owner signs that phone out (#43).
 
 They can't open a locked phone, can't use an approval that the owner gives, and can't change the PIN, turn on their own Face ID or pay without one of their own.
 
@@ -69,7 +83,7 @@ They can't open a locked phone, can't use an approval that the owner gives, and 
 ## Choices
 
 - **A PIN has six digits,** and NIST wants at least eight characters even beside a second proof (SP 800-63B-4). We accept that, because people type it on a phone many times a day. What makes up for it: it counts only after the code that proves the phone, five wrong ones bring a pause, easy ones are refused, and the slow hash is also encrypted with a key outside the database, which NIST calls "keyed hashing or encryption".
-- **Five wrong PINs pause signing in** for 15 minutes, then twice as long each time, up to a day. Unlocking and approving pause with it. The spec (`docs/spec.md`, "Wrong PINs") wants five to lock payments until the PIN is reset: that comes with #34, and #43 opens it again.
+- **Five wrong PINs pause signing in** for 15 minutes, then twice as long each time, up to a day. Unlocking and approving pause with it, and payments stay locked until there is a new PIN (see above).
 - **30 and 90 days** are longer than NIST advises. Few people would type a code every day, and the lock and the approval of each payment protect what matters.
 - **Unlocking keeps the session's key,** although ASVS 7.2.4 wants a new one whenever somebody proves who they are. If the answer with the new key got lost on a weak connection, the phone would be signed out, and its owner would need a code to get back in.
 - **Signing in again keeps the old session**, although ASVS 7.2.4 wants it ended. An app on an iPhone's home screen starts with a copy of Safari's cookies and signs in for itself. To the server that looks like signing in again, and ending the old session would sign Safari out.
