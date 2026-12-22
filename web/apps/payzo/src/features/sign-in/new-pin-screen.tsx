@@ -17,8 +17,10 @@ export function NewPinScreen() {
       <ChoosePin
         title={t("signIn.newPin.title")}
         onChosen={async (pin) => {
-          await signUp.mutateAsync({ data: { isAdult: true, pin } })
-          await finish({ isNew: true })
+          const { approval } = await signUp.mutateAsync({
+            data: { isAdult: true, pin },
+          })
+          await finish(approval)
         }}
         explain={explain}
       />

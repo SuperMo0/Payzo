@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Security;
 
 namespace Payzo.Server.Modules.Accounts.Customers;
@@ -75,19 +76,31 @@ internal sealed class CustomerDirectory(
         return new(isRight, Wait: null);
     }
 
-    /// <summary>
-    /// Gives the current customer another PIN, which also ends the wait after too many wrong ones. Whoever calls this has
-    /// made sure that the person approved it.
-    /// </summary>
-    public async Task ChangePinAsync(Guid id, string pin, CancellationToken cancellationToken)
+    /// <summary>Gives the current customer another PIN, which also ends the wait after too many wrong ones.</summary>
+    /// <returns>False if another phone changed it at this very moment, so that the approval came from the PIN before.</returns>
+    public async Task<bool> ChangePinAsync(Approval approval, Guid id, string pin, CancellationToken cancellationToken)
     {
+        approval.MustBeFor(ApprovalSubject.ChangePin);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var customer = await GetLockedAsync(id, cancellationToken);
+        if (customer.SecurityStamp != approval.SecurityStamp)
+        {
+            return false;
+        }
+
         // Identity changes a password only for somebody who knows the old one, or with a token. The approval stands for both.
         Ensure(await customers.ResetPasswordAsync(customer, await customers.GeneratePasswordResetTokenAsync(customer), pin));
         Ensure(await customers.ResetAccessFailedCountAsync(customer));
         Ensure(await customers.SetLockoutEndDateAsync(customer, lockoutEnd: null));
         await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>Identity makes a new one with every new PIN. So what was kept with an older one is over.</summary>
+    public async Task<string> GetSecurityStampAsync(Guid id)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync();
+        return (await database.Customers.Where(customer => customer.Id == id).Select(customer => customer.SecurityStamp).SingleAsync())!;
     }
 
     /// <summary>Whether the current customer may choose this PIN, or whether it is too easy to guess.</summary>

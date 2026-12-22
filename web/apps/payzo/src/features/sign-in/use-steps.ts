@@ -4,6 +4,7 @@ import type { SignInResponse } from "@/shared/api/generated/model"
 import { refusalOf } from "@/shared/api/problem-of"
 import { forgetSession, startSession } from "@/shared/api/session"
 import { useErrorWords } from "@/shared/error-words"
+import { keepSignUpApproval } from "@/shared/proof/approval"
 import { canUsePasskeys } from "@/shared/proof/can-use-passkeys"
 import { signInQuery, STEPS } from "./steps"
 
@@ -22,9 +23,13 @@ export function useSteps() {
       await router.navigate({ to: STEPS[signIn.step], replace })
     },
 
-    /** Signed in. Somebody new is asked whether they want Face ID, if their phone has it. */
-    finish: async ({ isNew = false } = {}) => {
-      const offersFaceId = isNew && (await canUsePasskeys())
+    /**
+     * Signed in. Somebody new has an approval, and is asked whether they want Face ID, if their phone
+     * has it.
+     */
+    finish: async (approval?: string) => {
+      const offersFaceId = approval !== undefined && (await canUsePasskeys())
+      if (offersFaceId) keepSignUpApproval(approval)
       startSession()
       await (offersFaceId
         ? router.navigate({

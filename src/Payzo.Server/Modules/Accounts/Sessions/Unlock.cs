@@ -1,19 +1,14 @@
-using Payzo.Server.Database;
-using Payzo.Server.Modules.Accounts.Approvals;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Accounts.Passkeys;
-using Payzo.Server.Modules.Accounts.SignIn;
 
 namespace Payzo.Server.Modules.Accounts.Sessions;
 
 internal static class Unlock
 {
-    private const string What = "unlock";
-
     public static void MapUnlock(this IEndpointRouteBuilder api)
     {
         api.MapPost("/session/unlock/options", async (HttpContext context, PasskeyCeremonies passkeys, CancellationToken cancellationToken) =>
-                await passkeys.AskAsync(What, context, cancellationToken) is { } options
+                await passkeys.AskAsync(ApprovalSubject.Unlock, context, cancellationToken) is { } options
                     ? Results.Ok(new PasskeyOptionsResponse(options))
                     : AccountProblems.NoPasskey)
             .WithMetadata(new WorksWhileLocked())
@@ -25,16 +20,16 @@ internal static class Unlock
             .WithSummary("What the browser needs to unlock with Face ID or a fingerprint. It works once, for five minutes.");
 
         api.MapPost("/session/unlock", async (
-                Proof proof, HttpContext context, Proofs proofs, AccountsDbContext database, SessionLock sessionLock,
-                CurrentSession session, CurrentCustomer customer, SignInLog log, CancellationToken cancellationToken) =>
+                Proof proof, HttpContext context, IApprovals approvals, AccountsDbContext database, SessionLock sessionLock,
+                CurrentSession session, CancellationToken cancellationToken) =>
             {
-                if (await proofs.CheckAsync(proof, What, context, cancellationToken) is { } refusal)
+                var check = await approvals.CheckAsync(proof, ApprovalSubject.Unlock, context, cancellationToken);
+                if (!check.IsApproved(out var approval, out var refusal))
                 {
                     return refusal;
                 }
 
-                await sessionLock.NoteActivityAsync(database, session, cancellationToken);
-                log.Unlocked(customer.Id);
+                await sessionLock.UnlockAsync(approval, database, session, cancellationToken);
                 return Results.NoContent();
             })
             .WithMetadata(new WorksWhileLocked())

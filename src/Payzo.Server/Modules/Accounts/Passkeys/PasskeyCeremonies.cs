@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Approvals;
+using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Modules.Accounts.Sessions;
 using Payzo.Server.Modules.Accounts.SignIn;
@@ -36,20 +37,27 @@ internal sealed class PasskeyCeremonies(
     private const string Existing = "existing-passkey";
 
     /// <summary>Asks this phone to use its passkey. Answers null if Face ID is turned off for it.</summary>
-    /// <param name="purpose">What the answer will be good for, and for nothing else.</param>
-    public async Task<JsonElement?> AskAsync(string purpose, HttpContext context, CancellationToken cancellationToken) =>
-        session.HasPasskey ? await AskForAnyAsync(purpose, context, cancellationToken) : null;
+    /// <param name="subject">What the answer will be good for, and for nothing else.</param>
+    public async Task<JsonElement?> AskAsync(ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken) =>
+        session.HasPasskey ? await AskForAnyAsync($"{subject}", context, cancellationToken) : null;
 
-    /// <summary>Checks what the phone signed after <see cref="AskAsync"/>.</summary>
-    public Task<PasskeyCheck> CheckAsync(JsonElement passkey, string purpose, HttpContext context, CancellationToken cancellationToken) =>
-        CheckAsync(passkey, purpose, isNewHere: false, context, cancellationToken);
+    /// <summary>
+    /// Checks what the phone signed after <see cref="AskAsync"/>. If Face ID was turned off in between, that is over, also
+    /// when the passkey itself still counts because another phone uses it.
+    /// </summary>
+    public async Task<PasskeyCheck> CheckAsync(
+        JsonElement passkey, ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken) =>
+        session.HasPasskey ? await CheckAsync(passkey, $"{subject}", isNewHere: false, context, cancellationToken) : PasskeyCheck.ChallengeOver;
 
     /// <summary>
     /// Asks this phone to make a passkey. If the customer has some already, one of them can be on this phone, and then the
     /// browser refuses to make another. For that case there is also a question for the one that is there.
     /// </summary>
-    public async Task<(JsonElement New, JsonElement? Existing)> AskForNewAsync(HttpContext context, CancellationToken cancellationToken)
+    public async Task<(JsonElement New, JsonElement? Existing)> AskForNewAsync(
+        Approval approval, HttpContext context, CancellationToken cancellationToken)
     {
+        approval.MustBeFor(ApprovalSubject.AddPasskey);
+
         // The phone keeps this name and shows it to its owner, so it isn't the whole number.
         var name = (await customers.GetPhoneAsync(me.Id, cancellationToken)).Masked;
         PasskeyCreationOptionsResult asked;
@@ -60,14 +68,14 @@ internal sealed class PasskeyCeremonies(
             hasSome = await database.Passkeys.AnyAsync(cancellationToken);
         }
 
-        await notes.KeepAsync(session.Id, ChallengeFor(New), asked.AttestationState!);
+        await notes.KeepAsync(ChallengeFor(New), asked.AttestationState!);
         return (JsonElement.Parse(asked.CreationOptionsJson), hasSome ? await AskForAnyAsync(Existing, context, cancellationToken) : null);
     }
 
     /// <summary>Turns Face ID on for this phone, with the passkey it has just made.</summary>
     public async Task<PasskeyCheck> AddNewAsync(JsonElement passkey, HttpContext context, CancellationToken cancellationToken)
     {
-        if (await notes.TakeAsync(session.Id, ChallengeFor(New)) is not { } state)
+        if (await notes.TakeAsync(ChallengeFor(New)) is not { } challenge)
         {
             return PasskeyCheck.ChallengeOver;
         }
@@ -78,7 +86,7 @@ internal sealed class PasskeyCeremonies(
         {
             HttpContext = context,
             CredentialJson = passkey.GetRawText(),
-            AttestationState = state,
+            AttestationState = challenge.Text,
         });
         if (!made.Succeeded)
         {
@@ -111,8 +119,10 @@ internal sealed class PasskeyCeremonies(
         CheckAsync(passkey, Existing, isNewHere: true, context, cancellationToken);
 
     /// <summary>Turns Face ID off for this phone.</summary>
-    public async Task RemoveAsync(CancellationToken cancellationToken)
+    public async Task RemoveAsync(Approval approval, CancellationToken cancellationToken)
     {
+        approval.MustBeFor(ApprovalSubject.RemovePasskey);
+
         var id = session.Id;
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await customers.GetLockedAsync(me.Id, cancellationToken); // another phone may start to use it at this moment
@@ -130,7 +140,7 @@ internal sealed class PasskeyCeremonies(
             asked = await passkeys.MakeRequestOptionsAsync(await identity.FindByIdAsync(me.Id.ToString()), context);
         }
 
-        await notes.KeepAsync(session.Id, ChallengeFor(purpose), asked.AssertionState!);
+        await notes.KeepAsync(ChallengeFor(purpose), asked.AssertionState!);
         return JsonElement.Parse(asked.RequestOptionsJson);
     }
 
@@ -138,7 +148,7 @@ internal sealed class PasskeyCeremonies(
         JsonElement passkey, string purpose, bool isNewHere, HttpContext context, CancellationToken cancellationToken)
     {
         // Gone before anybody looks at the signature, so no challenge gets two tries.
-        if (await notes.TakeAsync(session.Id, ChallengeFor(purpose)) is not { } state)
+        if (await notes.TakeAsync(ChallengeFor(purpose)) is not { } challenge)
         {
             return PasskeyCheck.ChallengeOver;
         }
@@ -150,7 +160,7 @@ internal sealed class PasskeyCeremonies(
         {
             HttpContext = context,
             CredentialJson = passkey.GetRawText(),
-            AssertionState = state,
+            AssertionState = challenge.Text,
         });
         if (!used.Succeeded)
         {
@@ -203,5 +213,6 @@ internal sealed class PasskeyCeremonies(
         return PasskeyCheck.Wrong;
     }
 
-    private static string ChallengeFor(string purpose) => $"challenge/{purpose}";
+    /// <summary>One for each phone and each purpose. A new one takes the place of the last.</summary>
+    private string ChallengeFor(string purpose) => $"challenge/{session.Id}/{purpose}";
 }

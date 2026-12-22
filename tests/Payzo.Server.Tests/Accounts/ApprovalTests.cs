@@ -1,5 +1,19 @@
 using System.Net;
+using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Mono.Cecil;
+using Mono.Cecil.Cil;
+using Payzo.Server.Database;
+using Payzo.Server.Modules.Accounts;
+using Payzo.Server.Modules.Accounts.Approvals;
+using Payzo.Server.Modules.Accounts.Contracts;
+using Payzo.Server.Modules.Accounts.Passkeys;
+using Payzo.Server.Modules.Accounts.Sessions;
 
 namespace Payzo.Server.Tests.Accounts;
 
@@ -53,9 +67,9 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
         await other.SignInAsync();
 
         // One thing, on one phone.
-        Assert.Equal(HttpStatusCode.NoContent, (await _phone.ApproveAsync("removePasskey")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await _phone.ApproveAsync("removePasskey")).Status);
         Assert.Equal("approval-needed", (await ChangePinAsync(_phone)).Problem);
-        Assert.Equal(HttpStatusCode.NoContent, (await _phone.ApproveAsync("changePin")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await _phone.ApproveAsync("changePin")).Status);
         Assert.Equal("approval-needed", (await ChangePinAsync(other)).Problem);
 
         // Once, also at the same moment. In a new minute, because each of these is a turn with a PIN.
@@ -188,6 +202,8 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
     [InlineData("""{ "for": "changePin" }""")]
     [InlineData("""{ "for": "changePin", "pin": "481516", "passkey": {} }""")]
     [InlineData("""{ "for": "everything", "pin": "481516" }""")]
+    [InlineData("""{ "for": "payment", "pin": "481516" }""")]
+    [InlineData("""{ "for": "unlock", "pin": "481516" }""")]
     [InlineData("""{ "pin": "481516" }""")]
     public async Task An_approval_says_what_it_is_for_and_has_exactly_one_proof(string body)
     {
@@ -234,7 +250,7 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
         }
 
         Assert.Equal("too-many-pins", (await _phone.ApproveAsync("changePin")).Problem);
-        Assert.Equal(HttpStatusCode.NoContent, (await _phone.ApproveAsync("changePin", _faceId)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await _phone.ApproveAsync("changePin", _faceId)).Status);
         Assert.Equal(HttpStatusCode.NoContent, (await ChangePinAsync(_phone)).Status);
 
         Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync(NewPin)).Status);
@@ -256,6 +272,113 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
         _clock.Advance(TimeSpan.FromMinutes(1));
         Assert.Equal(HttpStatusCode.NoContent, (await ChangePinAsync(_phone)).Status);
     }
+
+    /// <summary>
+    /// Think hard before adding one: whoever gets hold of an approval that was given in advance needs no proof any more. A
+    /// payment never belongs here. Its proof comes with the request that pays.
+    /// </summary>
+    [Fact]
+    public void Only_these_things_can_be_approved_in_advance() =>
+        Assert.Equal(["ChangePin", "AddPasskey", "RemovePasskey"], Enum.GetNames<ApprovalInAdvance>());
+
+    /// <summary>
+    /// What the app showed when it asked is what the person approves. Somebody who changes the payment afterwards needs
+    /// another one, because its id is in the challenge. No endpoint pays yet, so this asks the parts that #34 will use.
+    /// </summary>
+    [Fact]
+    public async Task What_the_phone_signed_for_one_payment_is_worth_nothing_for_another()
+    {
+        await _phone.TurnOnFaceIdAsync(_faceId);
+        var (shown, other) = (ApprovalSubject.Payment(Guid.NewGuid()), ApprovalSubject.Payment(Guid.NewGuid()));
+
+        await AsThisPhoneAsync(async (services, context) =>
+        {
+            var approvals = services.GetRequiredService<IApprovals>();
+            Assert.False((await approvals.CheckAsync(await SignAsync(shown), other, context, Cancelled)).IsApproved(out _, out _));
+            Assert.False((await approvals.CheckAsync(await SignAsync(ApprovalSubject.Unlock), other, context, Cancelled)).IsApproved(out _, out _));
+
+            Assert.True((await approvals.CheckAsync(await SignAsync(shown), shown, context, Cancelled)).IsApproved(out var approval, out _));
+            approval.MustBeFor(shown);
+            Assert.Throws<InvalidOperationException>(() => approval.MustBeFor(other));
+
+            async Task<Proof> SignAsync(ApprovalSubject subject)
+            {
+                var options = await services.GetRequiredService<PasskeyCeremonies>().AskAsync(subject, context, Cancelled);
+                return new(Passkey: JsonSerializer.SerializeToElement(_faceId.Use(options!.Value)));
+            }
+        });
+    }
+
+    /// <summary>
+    /// The method that does an approved thing asks for an <see cref="Approval"/>. That helps only as long as nobody makes
+    /// one up.
+    /// </summary>
+    [Fact]
+    public void Only_what_has_checked_a_proof_makes_an_approval()
+    {
+        using var assembly = AssemblyDefinition.ReadAssembly(typeof(Program).Assembly.Location);
+
+        string[] makers =
+        [
+            .. (from type in assembly.MainModule.GetTypes()
+                from method in type.Methods
+                where method.HasBody
+                from instruction in method.Body.Instructions
+                where instruction.OpCode == OpCodes.Newobj && ((MethodReference)instruction.Operand).DeclaringType.FullName == typeof(Approval).FullName
+                select Outermost(type).Name).Distinct().Order(StringComparer.Ordinal),
+        ];
+
+        Assert.Equal([nameof(ApprovalsInAdvance), nameof(Proofs)], makers);
+
+        // The compiler puts an async method into a type of its own, inside of the one that has it.
+        static TypeDefinition Outermost(TypeDefinition type) => type.DeclaringType is { } outer ? Outermost(outer) : type;
+    }
+
+    /// <summary>
+    /// An endpoint that asks for a proof and then doesn't look at it would let everybody in. A new one needs a line here,
+    /// with everything right except for the PIN.
+    /// </summary>
+    [Fact]
+    public async Task Every_endpoint_that_takes_a_proof_refuses_a_wrong_PIN()
+    {
+        (string Endpoint, string Body)[] tried =
+        [
+            ("POST /api/v1/approvals", """{ "for": "changePin", "pin": "999111" }"""),
+            ("POST /api/v1/session/unlock", """{ "pin": "999111" }"""),
+        ];
+
+        var takingOne = server.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(endpoint => TakesProof(endpoint.Metadata.GetMetadata<IAcceptsMetadata>()?.RequestType))
+            .Select(endpoint => $"{endpoint.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods.Single()} /{endpoint.RoutePattern.RawText!.TrimStart('/')}");
+        Assert.Equal(takingOne.Order(StringComparer.Ordinal), tried.Select(one => one.Endpoint));
+
+        foreach (var (endpoint, body) in tried)
+        {
+            using var content = new StringContent(body, new System.Net.Http.Headers.MediaTypeHeaderValue("application/json"));
+            var (method, address) = endpoint.Split(" /api/v1") is [var left, var right] ? (new HttpMethod(left), right) : default;
+            Assert.Equal((endpoint, "wrong-pin"), (endpoint, (await _phone.SendAsync(method, address, content)).Problem));
+        }
+
+        static bool TakesProof(Type? request) =>
+            request is not null && (request.IsAssignableTo(typeof(Proof)) || request.GetProperties().Any(property => property.PropertyType.IsAssignableTo(typeof(Proof))));
+    }
+
+    /// <summary>Runs something inside the server, as a request of this phone would.</summary>
+    private async Task AsThisPhoneAsync(Func<IServiceProvider, HttpContext, Task> run)
+    {
+        await using var scope = _copy.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<CurrentCustomer>().Set(await server.IdOfAsync(_number));
+        var database = services.GetRequiredService<AccountsDbContext>();
+        await using (await database.Database.BeginTransactionAsync(Cancelled))
+        {
+            services.GetRequiredService<CurrentSession>().Set(await database.Sessions.AsNoTracking().SingleAsync(Cancelled), isLocked: false);
+        }
+
+        await run(services, new DefaultHttpContext { RequestServices = services });
+    }
+
+    private static CancellationToken Cancelled => TestContext.Current.CancellationToken;
 
     private static Task<Answer> ChangePinAsync(Browser phone, string pin = NewPin) => phone.SendAsync(HttpMethod.Put, "/me/pin", new { pin });
 

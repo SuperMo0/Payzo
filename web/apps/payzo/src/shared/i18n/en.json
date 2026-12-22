@@ -157,7 +157,7 @@
     "new": "Choose a new PIN",
     "unsure": "The connection broke, so your PIN may have changed already. Try the new one first.",
     "done": "Your PIN was changed",
-    "doneText": "From now on, use the new one on all your phones.",
+    "doneText": "From now on, use the new one on all your phones. The others stay signed in, and Face ID still works there.",
     "back": "Back to Me"
   },
   "install": {

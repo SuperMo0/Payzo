@@ -11,22 +11,27 @@ namespace Payzo.Server.Modules.Accounts.Approvals;
 /// here, so five wrong PINs are five, wherever they were typed.
 /// </summary>
 internal sealed class Proofs(
-    CustomerDirectory customers, PinTurns turns, PasskeyCeremonies passkeys, CurrentCustomer customer, SignInLog log)
+    CustomerDirectory customers, PinTurns turns, PasskeyCeremonies passkeys, CurrentCustomer customer, SignInLog log) : IApprovals
 {
-    /// <summary>Checks a proof from the customer who is signed in.</summary>
-    /// <param name="purpose">
-    /// What it is for. A passkey counts only for the purpose that <see cref="PasskeyCeremonies.AskAsync"/> asked for it.
-    /// </param>
-    /// <returns>What to answer if it isn't good, and null if it is.</returns>
-    public async Task<IResult?> CheckAsync(Proof proof, string purpose, HttpContext context, CancellationToken cancellationToken) =>
-        proof.Pin is { } pin
+    public async Task<ApprovalCheck> CheckAsync(
+        Proof proof, ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken)
+    {
+        var refusal = proof.Pin is { } pin
             ? await CheckPinAsync(customer.Id, await customers.GetPhoneAsync(customer.Id, cancellationToken), pin, context, cancellationToken)
-            : await passkeys.CheckAsync(proof.Passkey!.Value, purpose, context, cancellationToken) switch
+            : await passkeys.CheckAsync(proof.Passkey!.Value, subject, context, cancellationToken) switch
             {
                 PasskeyCheck.Right => null,
                 PasskeyCheck.ChallengeOver => AccountProblems.ChallengeOver,
                 _ => AccountProblems.WrongPasskey,
             };
+        if (refusal is not null)
+        {
+            return new(refusal);
+        }
+
+        log.Approved(customer.Id, subject);
+        return new(new Approval(subject, await customers.GetSecurityStampAsync(customer.Id)));
+    }
 
     /// <summary>Checks the PIN of the current customer, who has proven that this number is theirs.</summary>
     /// <returns>What to answer if it is wrong or can't be tried now, and null if it is right.</returns>

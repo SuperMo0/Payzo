@@ -15,6 +15,7 @@ import type {
 } from '@tanstack/react-query';
 
 import {
+  ApprovalResponse,
   PasskeyOptionsResponse
 } from './model';
 import type {
@@ -135,14 +136,15 @@ export const useGetApprovalOptions = <TError = ErrorType<ProblemDetails>,
 /**
  * @summary Approves one thing with the PIN, Face ID or a fingerprint. The next request does it, within five minutes.
  */
-export const approve = async (approvalRequest: ApprovalRequest, options?: Parameters<typeof request>[1]): Promise<void> => {
+export const approve = async (approvalRequest: ApprovalRequest, options?: Parameters<typeof request>[1]): Promise<ApprovalResponse> => {
 
-  return request<void>(getApproveUrl(),
+  return request<ApprovalResponse>(getApproveUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(approvalRequest)
+    body: JSON.stringify(approvalRequest),
+    schema: ApprovalResponse
   }
 );}
 

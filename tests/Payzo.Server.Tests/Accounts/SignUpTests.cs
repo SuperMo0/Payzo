@@ -19,7 +19,7 @@ public sealed class SignUpTests(PayzoServer server)
         Assert.Equal("phone", (await _browser.GetAsync("/sign-in")).Step);
         Assert.Equal("code", (await _browser.AskForCodeAsync(number)).Step);
         Assert.Equal("choosePin", (await _browser.CheckCodeAsync((await _browser.CodesOfAsync(number))[0])).Step);
-        Assert.Equal(HttpStatusCode.NoContent, (await _browser.SignUpAsync("481516")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await _browser.SignUpAsync("481516")).Status);
         Assert.Equal($"+963••••••{number[^3..]}", (await _browser.GetAsync("/me")).Body.GetProperty("phone").GetString());
 
         var otherPhone = new Browser(server.Http);
@@ -80,7 +80,7 @@ public sealed class SignUpTests(PayzoServer server)
 
             var answers = await Task.WhenAll(phones.Select(phone => phone.SignUpAsync()));
 
-            Assert.Single(answers, answer => answer.Status == HttpStatusCode.NoContent);
+            Assert.Single(answers, answer => answer.Status == HttpStatusCode.OK);
             Assert.Equal(2, answers.Count(answer => answer.Problem == "wrong-step"));
             Assert.Single(phones, phone => phone.Cookies.ContainsKey(Browser.SessionCookie));
         }

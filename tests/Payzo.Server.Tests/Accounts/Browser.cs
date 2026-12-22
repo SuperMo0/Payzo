@@ -9,7 +9,7 @@ namespace Payzo.Server.Tests.Accounts;
 public sealed record Answer(HttpStatusCode Status, JsonElement Body, HttpHeaders Headers, string Text)
 {
     /// <summary>The step a sign-in is at.</summary>
-    public string? Step => Status == HttpStatusCode.OK ? Body.GetProperty("step").GetString() : null;
+    public string? Step => Status == HttpStatusCode.OK && Body.TryGetProperty("step", out var step) ? step.GetString() : null;
 
     /// <summary>How many seconds to wait before the next try counts.</summary>
     public string? RetryAfter => Headers.TryGetValues("Retry-After", out var values) ? values.Single() : null;
@@ -182,7 +182,7 @@ public sealed class Browser(HttpClient http)
     {
         var number = NewNumber();
         Assert.Equal("choosePin", (await ProveAsync(number)).Step);
-        Assert.Equal(HttpStatusCode.NoContent, (await SignUpAsync()).Status);
+        Assert.Equal(HttpStatusCode.OK, (await SignUpAsync()).Status);
         return number;
     }
 }

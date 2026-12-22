@@ -14,6 +14,9 @@ import type {
   UseMutationResult
 } from '@tanstack/react-query';
 
+import {
+  ApprovalResponse
+} from './model';
 import type {
   ProblemDetails,
   SignUpRequest
@@ -59,14 +62,15 @@ export const getSignUpUrl = () => {
 /**
  * @summary Makes an account for a new person and signs them in, after the code.
  */
-export const signUp = async (signUpRequest: SignUpRequest, options?: Parameters<typeof request>[1]): Promise<void> => {
+export const signUp = async (signUpRequest: SignUpRequest, options?: Parameters<typeof request>[1]): Promise<ApprovalResponse> => {
 
-  return request<void>(getSignUpUrl(),
+  return request<ApprovalResponse>(getSignUpUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(signUpRequest)
+    body: JSON.stringify(signUpRequest),
+    schema: ApprovalResponse
   }
 );}
 

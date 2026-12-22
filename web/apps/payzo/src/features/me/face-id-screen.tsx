@@ -5,10 +5,10 @@ import { useLocation, useNavigate } from "@tanstack/react-router"
 import { type ReactNode, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
-  useAddExistingPasskey,
-  useAddNewPasskey,
-  useGetNewPasskeyOptions,
-  useRemovePasskey,
+  addExistingPasskey,
+  addNewPasskey,
+  getNewPasskeyOptions,
+  removePasskey,
 } from "@/shared/api/generated/me"
 import type { NewPasskeyOptionsResponse } from "@/shared/api/generated/model"
 import { refusalOf } from "@/shared/api/problem-of"
@@ -17,6 +17,7 @@ import { BackLink } from "@/shared/back-link"
 import { useErrorWords } from "@/shared/error-words"
 import { usePageTitle } from "@/shared/page-title"
 import { isMissingFile } from "@/shared/releases/missing-file"
+import { takeSignUpApproval, withApproval } from "@/shared/proof/approval"
 import { ApprovalPad } from "@/shared/proof/approval-pad"
 import { canUsePasskeys } from "@/shared/proof/can-use-passkeys"
 
@@ -56,9 +57,6 @@ type StepsProps = { onDone: () => Promise<void> }
 function TurnOn({ isNew, onDone }: StepsProps & { isNew: boolean }) {
   const { t } = useTranslation()
   const wordsFor = useErrorWords()
-  const getOptions = useGetNewPasskeyOptions()
-  const addNew = useAddNewPasskey()
-  const addExisting = useAddExistingPasskey()
   const [step, setStep] = useState<"start" | "approve">("start")
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string>()
@@ -68,14 +66,14 @@ function TurnOn({ isNew, onDone }: StepsProps & { isNew: boolean }) {
   const asked = useRef<NewPasskeyOptionsResponse>(undefined)
 
   /** Answers whether it is turned on now. */
-  const askPhone = async () => {
+  const askPhone = async (approval: string | undefined) => {
     const { makePasskey, signWithPasskey } =
       await import("@/shared/proof/passkeys")
-    asked.current ??= await getOptions.mutateAsync()
+    asked.current ??= await getNewPasskeyOptions(withApproval(approval))
     const options = asked.current
     if (isHere && options.existing) {
       const passkey = await signWithPasskey(options.existing)
-      if (passkey) await addExisting.mutateAsync({ data: { passkey } })
+      if (passkey) await addExistingPasskey({ passkey })
       return passkey !== undefined
     }
     const passkey = await makePasskey(options.new)
@@ -83,17 +81,17 @@ function TurnOn({ isNew, onDone }: StepsProps & { isNew: boolean }) {
       setIsHere(true)
       return false
     }
-    if (passkey) await addNew.mutateAsync({ data: { passkey } })
+    if (passkey) await addNewPasskey({ passkey })
     else setProblem(t("faceId.cancelled"))
     return passkey !== undefined
   }
 
-  const turnOn = async () => {
+  const turnOn = async (approval = takeSignUpApproval()) => {
     setStep("start")
     setBusy(true)
     setProblem(undefined)
     try {
-      if (await askPhone()) {
+      if (await askPhone(approval)) {
         setHasPasskey(true)
         await onDone()
       }
@@ -139,17 +137,16 @@ function TurnOn({ isNew, onDone }: StepsProps & { isNew: boolean }) {
 function TurnOff({ onDone }: StepsProps) {
   const { t } = useTranslation()
   const wordsFor = useErrorWords()
-  const remove = useRemovePasskey()
   const [step, setStep] = useState<"start" | "approve">("start")
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string>()
 
-  const turnOff = async () => {
+  const turnOff = async (approval?: string) => {
     setStep("start")
     setBusy(true)
     setProblem(undefined)
     try {
-      await remove.mutateAsync()
+      await removePasskey(withApproval(approval))
       setHasPasskey(false)
       await onDone()
     } catch (error) {

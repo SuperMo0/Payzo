@@ -42,10 +42,10 @@ internal sealed class AccountsModule : IModule
         builder.Services.AddSingleton<PinTurns>();
         builder.Services.AddScoped<CustomerDirectory>();
         builder.Services.AddScoped<SignInState>();
-        builder.Services.AddSingleton<OneTimeNotes>();
+        builder.Services.AddScoped<OneTimeNotes>();
+        builder.Services.AddScoped<ApprovalsInAdvance>();
         builder.Services.AddScoped<Proofs>();
-        builder.Services.AddScoped<Approvals.Approvals>();
-        builder.Services.AddScoped<IApprovals>(services => services.GetRequiredService<Approvals.Approvals>());
+        builder.Services.AddScoped<IApprovals>(services => services.GetRequiredService<Proofs>());
 
         builder.Services.AddCustomerIdentity();
         builder.Services.AddSessions();

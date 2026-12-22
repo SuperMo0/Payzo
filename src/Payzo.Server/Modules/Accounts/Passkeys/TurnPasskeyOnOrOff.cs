@@ -1,7 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Mvc;
 using Payzo.Server.Database;
-using Payzo.Server.Modules.Accounts.Contracts;
+using Payzo.Server.Modules.Accounts.Approvals;
 using Payzo.Server.Modules.Accounts.Sessions;
 using Payzo.Server.Modules.Accounts.SignIn;
 
@@ -23,15 +24,16 @@ internal static class TurnPasskeyOnOrOff
     public static void MapTurnPasskeyOnOrOff(this IEndpointRouteBuilder api)
     {
         api.MapPost("/me/passkey/options", async (
-                HttpContext context, IApprovals approvals, PasskeyCeremonies passkeys, CancellationToken cancellationToken) =>
+                [FromHeader(Name = ApprovalsInAdvance.Header)] string? approvalSecret, HttpContext context, ApprovalsInAdvance approvals,
+                PasskeyCeremonies passkeys, CurrentSession session, CancellationToken cancellationToken) =>
             {
-                if (!await approvals.TakeAsync(ApprovalFor.AddPasskey))
+                if (await approvals.TakeAsync(approvalSecret, ApprovalInAdvance.AddPasskey, session.Id) is not { } approval)
                 {
                     return AccountProblems.ApprovalNeeded;
                 }
 
                 // From here on, the challenge carries the approval: without one of these two, nothing can be added.
-                var (created, existing) = await passkeys.AskForNewAsync(context, cancellationToken);
+                var (created, existing) = await passkeys.AskForNewAsync(approval, context, cancellationToken);
                 return Results.Ok(new NewPasskeyOptionsResponse(created, existing));
             })
             .Produces<NewPasskeyOptionsResponse>()
@@ -63,7 +65,8 @@ internal static class TurnPasskeyOnOrOff
             .WithSummary("Turns Face ID or a fingerprint on for this phone, with a passkey of this person that it has already.");
 
         api.MapDelete("/me/passkey", async (
-                IApprovals approvals, PasskeyCeremonies passkeys, CurrentSession session, CurrentCustomer customer, SignInLog log,
+                [FromHeader(Name = ApprovalsInAdvance.Header)] string? approvalSecret, ApprovalsInAdvance approvals,
+                PasskeyCeremonies passkeys, CurrentSession session, CurrentCustomer customer, SignInLog log,
                 CancellationToken cancellationToken) =>
             {
                 // Asked again because the answer got lost: it is done, and nobody has to approve it twice.
@@ -72,12 +75,12 @@ internal static class TurnPasskeyOnOrOff
                     return Results.NoContent();
                 }
 
-                if (!await approvals.TakeAsync(ApprovalFor.RemovePasskey))
+                if (await approvals.TakeAsync(approvalSecret, ApprovalInAdvance.RemovePasskey, session.Id) is not { } approval)
                 {
                     return AccountProblems.ApprovalNeeded;
                 }
 
-                await passkeys.RemoveAsync(cancellationToken);
+                await passkeys.RemoveAsync(approval, cancellationToken);
                 log.PasskeyRemoved(customer.Id);
                 return Results.NoContent();
             })

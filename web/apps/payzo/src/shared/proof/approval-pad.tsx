@@ -3,7 +3,7 @@ import {
   useApprove,
   useGetApprovalOptions,
 } from "@/shared/api/generated/approvals"
-import type { ApprovalFor } from "@/shared/api/generated/model"
+import type { ApprovalInAdvance } from "@/shared/api/generated/model"
 import { useLock } from "@/shared/api/session"
 import { ProofPad } from "./proof-pad"
 
@@ -16,10 +16,11 @@ export function ApprovalPad({
   why,
   onApproved,
 }: {
-  what: ApprovalFor
+  what: ApprovalInAdvance
   /** Why the person has to do it again. */
   why?: string
-  onApproved: () => void | Promise<void>
+  /** Gets the approval, for the request that does it. */
+  onApproved: (approval: string) => void | Promise<void>
 }) {
   const { t } = useTranslation()
   const hasPasskey = useLock(({ hasPasskey }) => hasPasskey)
@@ -34,8 +35,10 @@ export function ApprovalPad({
       initialError={why}
       askForPasskey={() => getOptions.mutateAsync({ data: { for: what } })}
       onProof={async (proof) => {
-        await approve.mutateAsync({ data: { for: what, ...proof } })
-        await onApproved()
+        const { approval } = await approve.mutateAsync({
+          data: { for: what, ...proof },
+        })
+        await onApproved(approval)
       }}
     />
   )

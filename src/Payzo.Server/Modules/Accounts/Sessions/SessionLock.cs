@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.EntityFrameworkCore;
+using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Accounts.SignIn;
 using Payzo.Server.Security;
 
@@ -16,6 +17,12 @@ internal sealed class SessionLock(PersonalDataEncryption encryption, SignInLog l
 {
     /// <summary>The app has the same number (<c>shared/lock.ts</c>), to hide what is on its screen in time.</summary>
     private static readonly TimeSpan After = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// How far the clocks of two copies of the server may be apart. A time that is further ahead comes from a clock that is
+    /// wrong, and would keep a phone open for that long.
+    /// </summary>
+    private static readonly TimeSpan ClocksDiffer = TimeSpan.FromMinutes(1);
 
     /// <summary>
     /// The text for <see cref="Session.ActiveAt"/> that says "now". It fits only this session and this key, because whoever
@@ -35,7 +42,8 @@ internal sealed class SessionLock(PersonalDataEncryption encryption, SignInLog l
         try
         {
             var last = encryption.Decrypt(activeAt, Place(session.Id, session.KeyHash));
-            return time.GetUtcNow() - DateTimeOffset.Parse(last, CultureInfo.InvariantCulture) >= After;
+            var unused = time.GetUtcNow() - DateTimeOffset.Parse(last, CultureInfo.InvariantCulture);
+            return unused >= After || unused < -ClocksDiffer;
         }
         catch (CryptographicException)
         {
@@ -44,11 +52,20 @@ internal sealed class SessionLock(PersonalDataEncryption encryption, SignInLog l
         }
     }
 
-    /// <summary>
-    /// Somebody uses this phone, or has just unlocked it. Whoever calls this has made sure that it was open, or that it is
-    /// the person themselves.
-    /// </summary>
-    public async Task NoteActivityAsync(AccountsDbContext database, CurrentSession session, CancellationToken cancellationToken)
+    /// <summary>Opens this phone again, for the person who has just shown that it is them.</summary>
+    public Task UnlockAsync(Approval approval, AccountsDbContext database, CurrentSession session, CancellationToken cancellationToken)
+    {
+        approval.MustBeFor(ApprovalSubject.Unlock);
+        return WriteNowAsync(database, session, cancellationToken);
+    }
+
+    /// <summary>Somebody uses this phone. It never opens one that is locked.</summary>
+    public Task NoteActivityAsync(AccountsDbContext database, CurrentSession session, CancellationToken cancellationToken) =>
+        session.IsLocked
+            ? throw new InvalidOperationException("A locked phone needs a PIN or a passkey.")
+            : WriteNowAsync(database, session, cancellationToken);
+
+    private async Task WriteNowAsync(AccountsDbContext database, CurrentSession session, CancellationToken cancellationToken)
     {
         var (id, keyHash, now) = (session.Id, session.KeyHash, Now(session.Id, session.KeyHash));
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);

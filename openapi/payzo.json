@@ -63,6 +63,15 @@
         ],
         "summary": "Gives the person another PIN. It needs an approval.",
         "operationId": "changePin",
+        "parameters": [
+          {
+            "name": "Payzo-Approval",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -137,6 +146,15 @@
         ],
         "summary": "What the browser needs to turn Face ID or a fingerprint on. It needs an approval, and works once, for five minutes.",
         "operationId": "getNewPasskeyOptions",
+        "parameters": [
+          {
+            "name": "Payzo-Approval",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -312,6 +330,15 @@
         ],
         "summary": "Turns Face ID or a fingerprint off for this phone. It needs an approval.",
         "operationId": "removePasskey",
+        "parameters": [
+          {
+            "name": "Payzo-Approval",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "No Content"
@@ -448,8 +475,15 @@
           "required": true
         },
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad Request",
@@ -1141,8 +1175,15 @@
           "required": true
         },
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResponse"
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad Request",
@@ -1200,7 +1241,7 @@
   },
   "components": {
     "schemas": {
-      "ApprovalFor": {
+      "ApprovalInAdvance": {
         "enum": [
           "changePin",
           "addPasskey",
@@ -1214,7 +1255,7 @@
         "type": "object",
         "properties": {
           "for": {
-            "$ref": "#/components/schemas/ApprovalFor"
+            "$ref": "#/components/schemas/ApprovalInAdvance"
           }
         },
         "additionalProperties": false
@@ -1226,7 +1267,7 @@
         "type": "object",
         "properties": {
           "for": {
-            "$ref": "#/components/schemas/ApprovalFor"
+            "$ref": "#/components/schemas/ApprovalInAdvance"
           },
           "pin": {
             "pattern": "^[0-9]{6}$",
@@ -1247,6 +1288,17 @@
           }
         },
         "additionalProperties": false
+      },
+      "ApprovalResponse": {
+        "required": [
+          "approval"
+        ],
+        "type": "object",
+        "properties": {
+          "approval": {
+            "type": "string"
+          }
+        }
       },
       "AskForCodeRequest": {
         "required": [

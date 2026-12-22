@@ -35,11 +35,8 @@ internal sealed partial class SignInLog(ILogger<SignInLog> logger)
     [LoggerMessage(LogLevel.Warning, "A phone number was used for too many PINs within a minute and has to wait.")]
     public partial void TooManyPinsAMinute();
 
-    [LoggerMessage(LogLevel.Information, "Customer {CustomerId} unlocked the app.")]
-    public partial void Unlocked(Guid customerId);
-
-    [LoggerMessage(LogLevel.Information, "Customer {CustomerId} approved {What}.")]
-    public partial void Approved(Guid customerId, ApprovalFor what);
+    [LoggerMessage(LogLevel.Information, "Customer {CustomerId} approved: {Subject}")]
+    public partial void Approved(Guid customerId, ApprovalSubject subject);
 
     [LoggerMessage(LogLevel.Information, "Customer {CustomerId} chose a new PIN.")]
     public partial void PinChanged(Guid customerId);
