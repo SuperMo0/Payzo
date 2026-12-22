@@ -5,6 +5,9 @@ namespace Payzo.Server.Tests;
 /// <summary>Which text counts as personal data, for the server and the telemetry collector.</summary>
 public sealed class PersonalDataTests
 {
+    // Every group but the first could be a part of a phone number.
+    private const string Id = "01a2b3c4-9876-7654-9876-543210987654";
+
     [Theory]
     [InlineData("0944123456")]
     [InlineData("944123456")]
@@ -21,6 +24,9 @@ public sealed class PersonalDataTests
         Assert.Equal("call **** now", PersonalData.Mask($"call {number} now", []));
         Assert.Equal("phone=****", PersonalData.Mask($"phone={number}", []));
         Assert.Equal("****, ****", PersonalData.Mask($"{number}, {number}", []));
+        Assert.Equal($"{Id} **** {Id}", PersonalData.Mask($"{Id} {number} {Id}", []));
+        Assert.Equal($"{Id}-****-{Id}", PersonalData.Mask($"{Id}-{number}-{Id}", []));
+        Assert.Equal($"****{Id}", PersonalData.Mask($"{number}{Id}", []));
     }
 
     [Theory]
@@ -31,6 +37,18 @@ public sealed class PersonalDataTests
     public void Times_ids_and_addresses_stay_readable(string text)
     {
         Assert.Equal(text, PersonalData.Mask(text, []));
+    }
+
+    [Fact]
+    public void An_id_stays_whole_wherever_it_stands()
+    {
+        var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        for (var hour = 0; hour < 10_000; hour++)
+        {
+            var id = Guid.CreateVersion7(start.AddHours(hour));
+            var text = $"Attempt 9123456 {id} {id}/{id}, /people?next=%2Fid%3D{id}";
+            Assert.Equal(text, PersonalData.Mask(text, []));
+        }
     }
 
     [Theory]
