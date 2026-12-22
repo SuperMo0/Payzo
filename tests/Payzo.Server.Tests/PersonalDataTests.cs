@@ -2,7 +2,7 @@ using Payzo.Server.Operations;
 
 namespace Payzo.Server.Tests;
 
-/// <summary>Which text counts as personal data. The collector must find the same phone numbers.</summary>
+/// <summary>Which text counts as personal data, for the server and the telemetry collector.</summary>
 public sealed class PersonalDataTests
 {
     [Theory]

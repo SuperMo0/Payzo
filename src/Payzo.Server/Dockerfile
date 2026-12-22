@@ -7,6 +7,7 @@ COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/Payzo.Server/Payzo.Server.csproj src/Payzo.Server/packages.lock.json src/Payzo.Server/
 RUN dotnet restore src/Payzo.Server --locked-mode
 COPY src/ src/
+COPY deploy/telemetry/personal-data/ deploy/telemetry/personal-data/
 RUN dotnet publish src/Payzo.Server --no-restore --output /app
 
 # Chiseled: no shell and no package manager, and it runs as a user without root rights.

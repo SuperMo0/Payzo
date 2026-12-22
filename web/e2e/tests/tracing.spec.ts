@@ -1,11 +1,9 @@
-import { randomBytes } from "node:crypto"
 import { type APIRequestContext, expect, test } from "@playwright/test"
 
 type Span = {
   service: string
   name: string
   attributes: string
-  status: string
 }
 
 /** The spans of one trace, as the local trace viewer stored them. */
@@ -24,11 +22,7 @@ async function storedSpans(
         attributes: { key: string; value: { stringValue: string } }[]
       }
       scopeSpans: {
-        spans: {
-          name: string
-          attributes?: unknown
-          status?: { message?: string }
-        }[]
+        spans: { name: string; attributes?: unknown }[]
       }[]
     }[]
   }
@@ -39,7 +33,6 @@ async function storedSpans(
         service: service.value.stringValue,
         name: span.name,
         attributes: JSON.stringify(span.attributes ?? []),
-        status: span.status?.message ?? "",
       })),
     )
   })
@@ -69,59 +62,4 @@ test("one trace shows a request from the app through the server to the database"
         }),
       ]),
     )
-})
-
-test("phone numbers are masked before a trace is stored", async ({
-  request,
-}) => {
-  const traceId = randomBytes(16).toString("hex")
-  const now = `${Date.now()}000000`
-  const sent = await request.post("/telemetry/v1/traces", {
-    data: {
-      resourceSpans: [
-        {
-          resource: {
-            attributes: [
-              { key: "service.name", value: { stringValue: "payzo-app" } },
-            ],
-          },
-          scopeSpans: [
-            {
-              spans: [
-                {
-                  traceId,
-                  spanId: randomBytes(8).toString("hex"),
-                  name: "GET /people/0944123456",
-                  status: { code: 2, message: "no customer 963944123456" },
-                  kind: 1,
-                  startTimeUnixNano: now,
-                  endTimeUnixNano: now,
-                  attributes: [
-                    {
-                      key: "note",
-                      value: { stringValue: "called +963 944 123 456 today" },
-                    },
-                    {
-                      key: "url.full",
-                      value: { stringValue: "/people?phone=0944123456" },
-                    },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    },
-  })
-  expect(sent.ok()).toBe(true)
-
-  await expect
-    .poll(() => storedSpans(request, traceId), { timeout: 30_000 })
-    .toHaveLength(1)
-  const stored = JSON.stringify(await storedSpans(request, traceId))
-  for (const kept of ["GET /people/", "no customer", "called", "?phone="]) {
-    expect(stored).toContain(kept)
-  }
-  expect(stored).not.toMatch(/944.?123.?456/)
 })

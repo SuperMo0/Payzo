@@ -392,3 +392,7 @@ dotnet_naming_style.s_camelcase.capitalization = camel_case
 # Written by `dotnet ef migrations add`
 [**/Migrations/*.cs]
 generated_code = true
+
+# Patterns, where a new line at the end would count as part of the pattern.
+[deploy/telemetry/personal-data/*.txt]
+insert_final_newline = false

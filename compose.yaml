@@ -92,11 +92,11 @@ services:
   collector:
     image: otel/opentelemetry-collector-contrib:0.167.0
     restart: unless-stopped
-    command: ["--config=/etc/collector.yaml"]
+    command: ["--config=/etc/payzo/collector.yaml"]
     environment:
       TELEMETRY_STORE: http://traces:4318
     volumes:
-      - ./deploy/telemetry/collector.yaml:/etc/collector.yaml:ro
+      - ./deploy/telemetry:/etc/payzo:ro
 
   # Grafana, with everything it needs to store and show traces, metrics and logs.
   traces:
