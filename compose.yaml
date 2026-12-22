@@ -1,0 +1,113 @@
+# The whole system on one computer, with no outside accounts:
+#
+#   docker compose up --build --wait
+#
+#   http://localhost:8080   the app
+#   http://localhost:3000   Grafana: traces, metrics and logs
+#
+# The ports and the project name can be changed with the variables in .env.example, so several
+# copies can run side by side. The passwords are throwaway values for this computer only.
+
+name: payzo
+
+x-server: &server
+  build:
+    context: .
+    dockerfile: src/Payzo.Server/Dockerfile
+  restart: unless-stopped
+  environment: &server-environment
+    # A small pool: production's database allows few connections.
+    ConnectionStrings__Payzo: Host=postgres;Database=payzo;Username=payzo_app;Password=local-only-app;Maximum Pool Size=10
+    ConnectionStrings__Redis: redis:6379
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4317
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+services:
+  # The app, and the load balancer in front of the two copies of the server.
+  web:
+    build: web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PAYZO_PORT:-8080}:8080"
+    environment:
+      API_SERVERS: server-1:8080 server-2:8080
+      TELEMETRY_SERVER: collector:4318
+    depends_on:
+      - server-1
+      - server-2
+      - collector
+    healthcheck:
+      # The server's image has no shell to check itself with, so this asks both copies.
+      test: ["CMD-SHELL", "wget -qO- http://server-1:8080/health/ready && wget -qO- http://server-2:8080/health/ready && wget -qO /dev/null http://localhost:8080"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  server-1:
+    <<: *server
+
+  server-2:
+    <<: *server
+
+  # Creates or updates the tables, then stops. Only this step signs in as their owner.
+  migrate:
+    <<: *server
+    command: migrate
+    restart: "no"
+    environment:
+      <<: *server-environment
+      ConnectionStrings__Payzo: Host=postgres;Database=payzo;Username=payzo_owner;Password=local-only-owner
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: local-only-postgres
+    volumes:
+      - ./deploy/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username", "payzo_owner", "--dbname", "payzo", "--host", "127.0.0.1"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  # Removes personal data from traces, metrics and logs before they are stored.
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    restart: unless-stopped
+    command: ["--config=/etc/collector.yaml"]
+    environment:
+      TELEMETRY_STORE: http://traces:4318
+    volumes:
+      - ./deploy/telemetry/collector.yaml:/etc/collector.yaml:ro
+
+  # Grafana, with everything it needs to store and show traces, metrics and logs.
+  traces:
+    image: grafana/otel-lgtm:0.44.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PAYZO_TRACES_PORT:-3000}:3000"
+    healthcheck:
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  postgres-data:

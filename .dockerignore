@@ -1,0 +1,10 @@
+# The server's image is built from the repository root; web/ has its own build and .dockerignore.
+.git
+.github
+.claude
+docs
+web
+tests
+**/bin
+**/obj
+**/.env*
