@@ -60,7 +60,7 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
 
         // Once, also at the same moment. In a new minute, because each of these is a turn with a PIN.
         _clock.Advance(TimeSpan.FromMinutes(1));
-        var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => ChangePinAsync(_phone.Copy())));
+        var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => ChangePinAsync(_phone.Same())));
         Assert.Equal(1, answers.Count(answer => answer.Status == HttpStatusCode.NoContent));
         Assert.Equal(4, answers.Count(answer => answer.Problem == "approval-needed"));
 
@@ -76,6 +76,75 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
         }
     }
 
+    /// <summary>
+    /// A thief with a copy of the cookie is on the same session, and waits for the owner to approve something. Then they
+    /// send their own PIN, or their own face.
+    /// </summary>
+    [Fact]
+    public async Task Whoever_copied_the_cookie_cannot_use_an_approval_that_the_owner_gives()
+    {
+        // Right after signing up, too, when the owner can turn Face ID on without another approval.
+        var thief = _phone.Copy();
+        Assert.True(await thief.SeesPersonAsync());
+        Assert.Equal("approval-needed", (await thief.PostAsync("/me/passkey/options")).Problem);
+        await _phone.TurnOnFaceIdAsync(_faceId);
+
+        await _phone.ApproveAsync("changePin");
+        foreach (var guess in (string?[])[null, "approved", new('A', 43), $"{_phone.Approval}A", _phone.Approval?.ToUpperInvariant()])
+        {
+            thief.Approval = guess;
+            Assert.Equal("approval-needed", (await ChangePinAsync(thief, "864209")).Problem);
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, (await ChangePinAsync(_phone)).Status); // and the thief hasn't used it up
+        Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync(NewPin)).Status);
+    }
+
+    /// <summary>
+    /// Somebody who knew the old PIN has approved things on another phone. The owner notices, and changes their PIN.
+    /// </summary>
+    [Fact]
+    public async Task What_was_approved_with_the_old_PIN_is_worth_nothing_after_the_PIN_was_changed()
+    {
+        var other = new Browser(_copy.Http);
+        await other.ProveAsync(_number);
+        await other.SignInAsync();
+        var (changing, adding, making) = (other.Same(), other.Same(), other.Same());
+        await changing.ApproveAsync("changePin");
+        await adding.ApproveAsync("addPasskey");
+        await making.ApproveAsync("addPasskey");
+        using var theirFace = new PasskeyMaker();
+        var made = theirFace.Make(await making.AskAsync("/me/passkey/options", property: "new"));
+
+        await _phone.ApproveAsync("changePin");
+        Assert.Equal(HttpStatusCode.NoContent, (await ChangePinAsync(_phone)).Status);
+
+        Assert.Equal("approval-needed", (await ChangePinAsync(changing, "864209")).Problem);
+        Assert.Equal("approval-needed", (await adding.PostAsync("/me/passkey/options")).Problem);
+        Assert.Equal("challenge-over", (await making.PostAsync("/me/passkey", new { passkey = made })).Problem);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync(NewPin)).Status);
+    }
+
+    /// <summary>
+    /// "This PIN is too easy" also means "it is a part of your number", which an open phone shows only in part. And each
+    /// try is a turn with the PIN, which the owner then doesn't have.
+    /// </summary>
+    [Fact]
+    public async Task Without_an_approval_nobody_hears_anything_about_a_PIN_or_uses_up_its_turns()
+    {
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        for (var i = 0; i < 12; i++)
+        {
+            foreach (var pin in (string[])["123456", _number[^6..], NewPin])
+            {
+                Assert.Equal("approval-needed", (await ChangePinAsync(_phone, pin)).Problem);
+            }
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync()).Status);
+    }
+
     [Fact]
     public async Task Signing_out_takes_an_approval_along()
     {
@@ -85,6 +154,7 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
         await _phone.SignOutAsync();
         await again.SignInAsync();
 
+        again.Approval = _phone.Approval;
         Assert.Equal("approval-needed", (await ChangePinAsync(again)).Problem);
     }
 

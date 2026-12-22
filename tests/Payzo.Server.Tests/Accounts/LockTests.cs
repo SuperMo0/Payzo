@@ -110,6 +110,24 @@ public sealed class LockTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal((isOpen, isOpen), (await _phone.SeesPersonAsync(), await _phone.Copy(_otherCopy.Http).SeesPersonAsync()));
     }
 
+    /// <summary>
+    /// One copy of the server has a clock that is an hour ahead. What it writes down must not keep a phone open for that
+    /// hour. A second more or less between two copies is normal.
+    /// </summary>
+    [Theory]
+    [InlineData(60, true)]
+    [InlineData(61, false)]
+    [InlineData(3600, false)]
+    public async Task A_time_of_last_use_that_is_still_to_come_opens_nothing(int secondsAhead, bool isOpen)
+    {
+        var ahead = new FakeTimeProvider(_clock.GetUtcNow() + TimeSpan.FromSeconds(secondsAhead));
+        await using var copy = server.Start(ahead);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await _phone.Copy(copy.Http).UnlockAsync()).Status);
+
+        Assert.Equal(isOpen, await _phone.SeesPersonAsync());
+    }
+
     [Fact]
     public async Task Each_phone_has_a_lock_of_its_own()
     {

@@ -295,6 +295,23 @@ public sealed class PasskeyTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal("0", await PasskeysOfAsync(_number));
     }
 
+    /// <summary>The passkey still counts, because another phone uses it. This phone must not any more.</summary>
+    [Fact]
+    public async Task A_question_from_before_Face_ID_was_turned_off_can_no_longer_be_answered()
+    {
+        var other = await SignInOnAnotherPhoneAsync();
+        await UseExistingAsync(other);
+        var unlocking = _faceId.Use(await other.AskAsync("/session/unlock/options"));
+        var approving = _faceId.Use(await other.AskAsync("/approvals/options", Approval("changePin")));
+
+        await other.ApproveAsync("removePasskey");
+        await other.SendAsync(HttpMethod.Delete, "/me/passkey");
+
+        Assert.Equal("challenge-over", (await other.PostAsync("/session/unlock", new { passkey = unlocking })).Problem);
+        Assert.Equal("challenge-over", (await other.PostAsync("/approvals", Approval("changePin", approving))).Problem);
+        Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync(_faceId)).Status);
+    }
+
     [Fact]
     public async Task Somebody_elses_passkey_cannot_be_taken_over_as_the_one_that_is_there()
     {

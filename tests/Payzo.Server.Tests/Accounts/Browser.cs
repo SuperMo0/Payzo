@@ -35,6 +35,12 @@ public sealed class Browser(HttpClient http)
     /// <summary>Headers for every request, such as the ones a real browser adds.</summary>
     public Dictionary<string, string> Headers { get; } = [];
 
+    /// <summary>
+    /// What the server gave the app when the person approved something. The app sends it with its next requests. It isn't
+    /// part of the cookies, so nobody who copied those has it.
+    /// </summary>
+    public string? Approval { get; set; }
+
     /// <summary>Drops the connection of the request that is under way.</summary>
     public CancellationToken HangUp { get; set; }
 
@@ -43,6 +49,14 @@ public sealed class Browser(HttpClient http)
 
     /// <summary>A thief's copy of this browser, or the same one a moment earlier.</summary>
     public Browser Copy(HttpClient? server = null) => new(server ?? http) { Cookies = new(Cookies) };
+
+    /// <summary>The same app once more, for requests at the same moment: with everything that it knows.</summary>
+    public Browser Same()
+    {
+        var same = Copy();
+        same.Approval = Approval;
+        return same;
+    }
 
     public Task<Answer> GetAsync(string address) => SendAsync(HttpMethod.Get, address);
 
@@ -64,6 +78,11 @@ public sealed class Browser(HttpClient http)
             request.Headers.Add("Cookie", string.Join("; ", Cookies.Select(cookie => $"{cookie.Key}={cookie.Value}")));
         }
 
+        if (Approval is not null)
+        {
+            request.Headers.Add("Payzo-Approval", Approval);
+        }
+
         foreach (var (name, value) in Headers)
         {
             request.Headers.Add(name, value);
@@ -82,6 +101,11 @@ public sealed class Browser(HttpClient http)
 
         var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         var json = text.Length > 0 ? JsonElement.Parse(text) : default;
+        if (json.ValueKind == JsonValueKind.Object && json.TryGetProperty("approval", out var approval))
+        {
+            Approval = approval.GetString();
+        }
+
         return new(response.StatusCode, json, response.Headers, text);
     }
 
