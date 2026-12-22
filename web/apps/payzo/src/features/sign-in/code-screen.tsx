@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useId } from "react"
 import { useController, useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
-import { z } from "zod"
+import * as z from "zod/mini"
 import { useCheckCode } from "@/shared/api/generated/payzo"
 import { refusalOf } from "@/shared/api/problem-of"
 import { BackLink } from "@/shared/back-link"
@@ -16,7 +16,7 @@ import { NewCode } from "./new-code"
 import { signInQuery } from "./steps"
 import { useSteps } from "./use-steps"
 
-const Form = z.object({ code: z.string().length(6) })
+const Form = z.object({ code: z.string().check(z.length(6)) })
 
 export function CodeScreen() {
   const { t } = useTranslation()

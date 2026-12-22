@@ -4,11 +4,11 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod';
+import * as zod from 'zod/mini';
 
-export const SessionResponse = zod.object({
-  "accessToken": zod.string(),
-  "expiresInSeconds": zod.int()
+export const SessionResponse = /*#__PURE__*/ zod.object({
+  "accessToken": /*#__PURE__*/ zod.string(),
+  "expiresInSeconds": /*#__PURE__*/ zod.int()
 })
 
 export type SessionResponse = zod.input<typeof SessionResponse>;

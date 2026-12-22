@@ -4,13 +4,13 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod';
+import * as zod from 'zod/mini';
 
 export const signUpRequestPinRegExp = new RegExp('^[0-9]{6}$');
 
-export const SignUpRequest = zod.object({
-  "isAdult": zod.boolean(),
-  "pin": zod.string().regex(signUpRequestPinRegExp)
+export const SignUpRequest = /*#__PURE__*/ zod.object({
+  "isAdult": /*#__PURE__*/ zod.boolean(),
+  "pin": /*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.regex(signUpRequestPinRegExp))
 })
 
 export type SignUpRequest = zod.input<typeof SignUpRequest>;

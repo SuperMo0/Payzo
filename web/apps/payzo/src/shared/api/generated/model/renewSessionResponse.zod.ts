@@ -4,12 +4,12 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod';
+import * as zod from 'zod/mini';
 
-export const RenewSessionResponse = zod.object({
-  "session": zod.union([zod.null(),zod.object({
-  "accessToken": zod.string(),
-  "expiresInSeconds": zod.int()
+export const RenewSessionResponse = /*#__PURE__*/ zod.object({
+  "session": /*#__PURE__*/ zod.union([/*#__PURE__*/ zod.null(),/*#__PURE__*/ zod.object({
+  "accessToken": /*#__PURE__*/ zod.string(),
+  "expiresInSeconds": /*#__PURE__*/ zod.int()
 })])
 })
 

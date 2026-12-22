@@ -1,4 +1,4 @@
-import type { ZodType } from "zod"
+import type { ZodMiniType } from "zod/mini"
 import { recordError } from "@/shared/telemetry/record-error"
 import { ProblemDetails } from "./generated/model"
 
@@ -43,7 +43,7 @@ export class ServerError extends Error {
  * What to send, and `schema`, which the answer is checked against so the rest of the app can trust its
  * shape. Only an answer without a body has none.
  */
-export type RequestOptions = RequestInit & { schema?: ZodType }
+export type RequestOptions = RequestInit & { schema?: ZodMiniType }
 
 /** Sends one request to the API and reads the answer. `T` is what its `schema` lets through. */
 export async function send<T>(

@@ -4,9 +4,9 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod';
+import * as zod from 'zod/mini';
 
-export const SignInStep = zod.enum(['phone', 'code', 'choosePin', 'verifyPin'])
+export const SignInStep = /*#__PURE__*/ zod.enum(['phone', 'code', 'choosePin', 'verifyPin'])
 
 export type SignInStep = zod.input<typeof SignInStep>;
 export type SignInStepOutput = zod.output<typeof SignInStep>;

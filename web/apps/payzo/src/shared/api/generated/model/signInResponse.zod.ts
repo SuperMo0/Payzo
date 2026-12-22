@@ -4,12 +4,12 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod';
+import * as zod from 'zod/mini';
 
-export const SignInResponse = zod.object({
-  "step": zod.enum(['phone', 'code', 'choosePin', 'verifyPin']),
-  "phone": zod.string().nullable(),
-  "resendInSeconds": zod.int()
+export const SignInResponse = /*#__PURE__*/ zod.object({
+  "step": /*#__PURE__*/ zod.enum(['phone', 'code', 'choosePin', 'verifyPin']),
+  "phone": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
+  "resendInSeconds": /*#__PURE__*/ zod.int()
 })
 
 export type SignInResponse = zod.input<typeof SignInResponse>;

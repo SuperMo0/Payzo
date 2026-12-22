@@ -8,7 +8,7 @@ import { useLocation } from "@tanstack/react-router"
 import { useId } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
-import { z } from "zod"
+import * as z from "zod/mini"
 import { useAskForCode } from "@/shared/api/generated/payzo"
 import { usePageTitle } from "@/shared/page-title"
 import { useLanguage } from "@/shared/use-language"
@@ -17,7 +17,10 @@ import { useSteps } from "./use-steps"
 
 /** Which numbers are fine is a setting of the server, so it alone decides. */
 const Form = z.object({
-  phone: z.string().transform(toWesternDigits).pipe(z.string().trim().min(1)),
+  phone: z.pipe(
+    z.pipe(z.string(), z.transform(toWesternDigits)),
+    z.string().check(z.trim(), z.minLength(1)),
+  ),
 })
 
 export function PhoneScreen() {

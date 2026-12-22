@@ -4,10 +4,10 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod';
+import * as zod from 'zod/mini';
 
-export const AskForCodeRequest = zod.object({
-  "phone": zod.string()
+export const AskForCodeRequest = /*#__PURE__*/ zod.object({
+  "phone": /*#__PURE__*/ zod.string()
 })
 
 export type AskForCodeRequest = zod.input<typeof AskForCodeRequest>;
