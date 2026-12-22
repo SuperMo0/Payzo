@@ -14,7 +14,7 @@ const limitOf = (what: RegExp) =>
   parseFloat(limits.find(({ name }) => what.test(name))!.limit) * 1000
 
 /** Not part of the first screen. The last two come once it is done: see `firstScreenIsDone`. */
-const AFTERWARDS = /^\/(api|telemetry)\/|\/(workbox-window|telemetry)[-.]/
+const AFTERWARDS = /^\/(api|telemetry)\/|\/(workbox-window|telemetry)-/
 
 async function measureFirstVisit(page: Page, whose: RegExp) {
   const requests: Promise<{ url: string; size: number }>[] = []

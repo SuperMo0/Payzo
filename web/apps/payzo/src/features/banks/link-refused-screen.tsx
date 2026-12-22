@@ -7,6 +7,7 @@ import { Landmark } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { usePageTitle } from "@/shared/page-title"
 import type { Refusal } from "./finish-link"
+import "./words"
 
 /** Where to go next. */
 const NEXT: Record<Refusal, LinkProps["to"]> = {
