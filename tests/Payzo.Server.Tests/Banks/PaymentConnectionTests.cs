@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Payzo.Server.Database;
+using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Banks.Connections;
 using Payzo.Server.Modules.Banks.Connections.Gateway;
 using Payzo.Server.Modules.Banks.Contracts;
@@ -258,7 +259,7 @@ public sealed class PaymentConnectionTests(PayzoServer server)
     private sealed record Customer(Guid Id, PaymentAccount Account);
 
     private static PaymentOrder Pay(Customer from, Customer to, long amount) => new(
-        Guid.CreateVersion7(), Guid.NewGuid(), new(from.Account.Bank, from.Account.Number), new(to.Account.Bank, to.Account.Number), amount, DateTimeOffset.UtcNow);
+        Guid.CreateVersion7(), Guid.NewGuid(), new(from.Account.Bank, from.Account.Number), new(to.Account.Bank, to.Account.Number), amount, ApprovedWith.Pin, DateTimeOffset.UtcNow);
 
     private async Task<Customer> NewCustomerAsync(string bank)
     {

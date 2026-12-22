@@ -1,0 +1,195 @@
+using System.Buffers.Text;
+using System.Collections.Concurrent;
+using System.Text.Json;
+using BankGateway.CoreSystem;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using Payzo.Server.Database;
+using Payzo.Server.Modules.Accounts.Customers;
+using Payzo.Server.Modules.Banks.Connections.Gateway;
+using Payzo.Server.Modules.Payments.Carrying;
+using Payzo.Server.Modules.Payments.Contracts;
+using Payzo.Server.Tests.Banks;
+using TestBank.Core;
+
+namespace Payzo.Server.Tests.Payments;
+
+/// <summary>
+/// A Payzo and a bank for a test that wants to decide what happens when. Both have the same clock, which only the test moves.
+/// Nobody takes care of payments by himself: <see cref="TurnAsync"/> does it once, so a test never waits or guesses. And
+/// whatever goes from Payzo to the bank passes through the hands of the test.
+/// </summary>
+internal sealed class Stage : IAsyncDisposable
+{
+    private readonly PayzoServer _all;
+    private readonly TestBankServer _bank;
+    private readonly PayzoServer.RunningServer _payzo;
+
+    private Stage(PayzoServer all, FakeTimeProvider clock, TestBankServer bank, PayzoServer.RunningServer payzo, Messenger messenger) =>
+        (_all, Clock, _bank, _payzo, Messenger) = (all, clock, bank, payzo, messenger);
+
+    public FakeTimeProvider Clock { get; }
+
+    public Messenger Messenger { get; }
+
+    public LogLines Log { get; private init; } = new();
+
+    public HttpClient Http => _payzo.Http;
+
+    public TestBankServer Bank => _bank;
+
+    /// <param name="core">Takes the place of the bank's own system.</param>
+    /// <param name="slow">The same, for one that works only when the test says so.</param>
+    public static Stage Build(PayzoServer all, Func<ICoreSystem, ICoreSystem>? core = null, SlowCore? slow = null, params (string Name, string Value)[] settings)
+    {
+        var now = DateTimeOffset.UtcNow;
+        // On a whole second, so that a test can say exactly when something has to happen.
+        var (clock, messenger, log) = (new FakeTimeProvider(now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond))), new Messenger(), new LogLines());
+        var bank = all.Bank.Another(
+            clock,
+            slow is not null ? slow.Replace : core is null ? null : services =>
+            {
+                foreach (var name in (string[])["jasmine", "cloud"])
+                {
+                    services.AddKeyedScoped<ICoreSystem>(name, (provider, _) => core(ActivatorUtilities.CreateInstance<PretendCoreSystem>(provider, name)));
+                }
+            },
+            all.Bank.ItsName);
+        var payzo = all.StartWith(
+            services =>
+            {
+                Listen(services, messenger);
+                services.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(log);
+            },
+            clock,
+            [("Banks:Gateways:0:ServerAddress", bank.Address.AbsoluteUri), all.QuietDatabase, .. settings]);
+        return new(all, clock, bank, payzo, messenger) { Log = log };
+    }
+
+    /// <summary>Puts the test between a Payzo and its bank.</summary>
+    public static void Listen(IServiceCollection services, Messenger messenger) =>
+        services.AddHttpClient(GatewayConnection.HttpClientFor("test-banks")).AddHttpMessageHandler(() => new Handler(messenger));
+
+    public Task<Person> NewPersonAsync(string bank = "jasmine") => _all.NewPersonAsync(bank, Http);
+
+    /// <summary>Lets some time pass, and then takes care of the payment once.</summary>
+    /// <returns>How it stands after that.</returns>
+    public async Task<string> TurnAsync(Guid payment, TimeSpan after = default)
+    {
+        Clock.Advance(after);
+        await CarryAsync(payment);
+        return await StateAsync(payment);
+    }
+
+    /// <summary>Lets time pass turn by turn, as often as Payzo wants to look again, until a state or a time is reached.</summary>
+    /// <returns>How it stood after each turn, and how long after the approval that was.</returns>
+    public async Task<List<(TimeSpan At, string State)>> WaitAsync(Guid payment, TimeSpan until)
+    {
+        var (seen, began) = (new List<(TimeSpan, string)>(), DateTimeOffset.Parse(await ReadAsync(payment, "approved_at"), System.Globalization.CultureInfo.InvariantCulture));
+        while (true)
+        {
+            var next = DateTimeOffset.Parse(await ReadAsync(payment, "next_at"), System.Globalization.CultureInfo.InvariantCulture);
+            if (next - began > until || (seen is [.., var (_, last)] && last is "completed" or "refused" or "returned"))
+            {
+                return seen;
+            }
+
+            var state = await TurnAsync(payment, next > Clock.GetUtcNow() ? next - Clock.GetUtcNow() : TimeSpan.Zero);
+            seen.Add((Clock.GetUtcNow() - began, state));
+        }
+    }
+
+    public async Task CarryAsync(Guid payment)
+    {
+        var payer = Guid.Parse(await ReadAsync(payment, "customer_id"));
+        await using var scope = _payzo.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(payer);
+        await scope.ServiceProvider.GetRequiredService<PaymentCarrier>().CarryAsync(payment, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>What somebody hears who wants to remove their account. "" if nothing is in the way.</summary>
+    public async Task<string> WhyNotRemoveAsync(Person person)
+    {
+        await using var scope = _payzo.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(await IdOfAsync(person));
+        var refusal = await scope.ServiceProvider.GetRequiredService<IPaymentsUnderway>().WhyNotRemoveAsync(person.Account, TestContext.Current.CancellationToken);
+        return (refusal as ProblemHttpResult)?.ProblemDetails.Type?.Replace("/problems/", "", StringComparison.Ordinal) ?? "";
+    }
+
+    /// <summary>These people are only in the database of this stage.</summary>
+    public async Task<Guid> IdOfAsync(Person person)
+    {
+        await using var scope = _payzo.Services.CreateAsyncScope();
+        return Assert.NotNull(await scope.ServiceProvider.GetRequiredService<CustomerDirectory>().FindIdAsync(new(person.Phone), TestContext.Current.CancellationToken));
+    }
+
+    public Task<string> StateAsync(Guid payment) => ReadAsync(payment, "state");
+
+    public Task<string> ReadAsync(Guid payment, string column) => AskAsync($"select {(column.EndsWith("_at", StringComparison.Ordinal) ? $"to_char({column} at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')" : column)} from payments.payments where id = '{payment}'");
+
+    /// <summary>What people have to look at.</summary>
+    public Task<string> ReportsAsync(Guid payment) => AskAsync($"select string_agg(reason, ' ' order by at, reason) from payments.reports where payment_id = '{payment}'");
+
+    public Task<string[]> LedgerAsync(Guid payment) => _all.LedgerOfAsync(payment, PayzoServer.Quiet);
+
+    public Task<string> StepsAsync(Guid payment) => _all.StepsOfAsync(payment, PayzoServer.Quiet);
+
+    public Task<string> AskAsync(string sql) => _all.AskAsync(sql, PayzoServer.Quiet);
+
+    public async ValueTask DisposeAsync()
+    {
+        await _payzo.DisposeAsync();
+        await _bank.DisposeAsync();
+    }
+
+    private sealed class Handler(Messenger messenger) : DelegatingHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var address = request.RequestUri!.AbsolutePath;
+            if (address is not ("/payments" or "/payment-status"))
+            {
+                return await base.SendAsync(request, cancellationToken);
+            }
+
+            var message = await request.Content!.ReadAsStringAsync(cancellationToken);
+            return await messenger.BringAsync(address, message, () => base.SendAsync(request, cancellationToken), cancellationToken);
+        }
+    }
+}
+
+/// <summary>Whoever carries the messages from Payzo to the bank, and the answers back.</summary>
+internal sealed class Messenger
+{
+    private readonly ConcurrentQueue<(string Address, string Text)> _brought = new();
+
+    /// <summary>What to do with an order to pay: bring it and give the answer, unless the test says something else.</summary>
+    public Func<Func<Task<HttpResponseMessage>>, CancellationToken, Task<HttpResponseMessage>> Orders { get; set; } = Through;
+
+    public Func<Func<Task<HttpResponseMessage>>, CancellationToken, Task<HttpResponseMessage>> Questions { get; set; } = Through;
+
+    /// <summary>The ISO messages with which Payzo ordered payments, also those that never arrived.</summary>
+    public string[] AllOrders => [.. _brought.Where(one => one.Address == "/payments").Select(one => one.Text)];
+
+    public string[] AllQuestions => [.. _brought.Where(one => one.Address == "/payment-status").Select(one => one.Text)];
+
+    /// <summary>Nothing goes wrong.</summary>
+    public static Task<HttpResponseMessage> Through(Func<Task<HttpResponseMessage>> bring, CancellationToken cancellationToken) => bring();
+
+    /// <summary>The message never gets there.</summary>
+    public static Task<HttpResponseMessage> Lost(Func<Task<HttpResponseMessage>> bring, CancellationToken cancellationToken) =>
+        throw new HttpRequestException("The connection was closed.");
+
+    /// <summary>The bank gets it and does what it says, and its answer is lost.</summary>
+    public static async Task<HttpResponseMessage> AnswerLost(Func<Task<HttpResponseMessage>> bring, CancellationToken cancellationToken)
+    {
+        (await bring()).Dispose();
+        throw new HttpRequestException("The connection was closed.");
+    }
+
+    public async Task<HttpResponseMessage> BringAsync(string address, string jwt, Func<Task<HttpResponseMessage>> bring, CancellationToken cancellationToken)
+    {
+        var text = JsonElement.Parse(Base64Url.DecodeFromChars(jwt.Split('.')[1])).GetProperty("message").GetString()!;
+        _brought.Enqueue((address, text));
+        return await (address == "/payments" ? Orders : Questions)(bring, cancellationToken);
+    }
+}

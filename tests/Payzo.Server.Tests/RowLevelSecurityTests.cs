@@ -26,11 +26,12 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         "accounts.sent_messages", // what became of each code, with a masked number and no customer
         "admin.audit_records", "admin.__ef_migrations_history", // ids, amounts and reasons, for staff and for whoever checks the books
         "ledger.entries", "ledger.lines", "ledger.__ef_migrations_history", // which banks, never which person
+        "payments.events", "payments.__ef_migrations_history", // that something happened to a payment, and not whose it is
         "security.data_protection_keys", "security.__ef_migrations_history",
     ];
 
     /// <summary>Every other way to see a row. Think hard before adding one.</summary>
-    private static readonly string[] OtherDoors = ["accounts.customers: sign_in (SELECT)", "accounts.sessions: session_key (SELECT)"];
+    private static readonly string[] OtherDoors = ["accounts.customers: sign_in (SELECT)", "accounts.sessions: session_key (SELECT)", "payments.payments: unfinished (SELECT)"];
 
     private static CancellationToken Cancelled => TestContext.Current.CancellationToken;
 

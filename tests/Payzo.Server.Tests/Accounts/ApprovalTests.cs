@@ -15,6 +15,8 @@ using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Accounts.Passkeys;
 using Payzo.Server.Modules.Accounts.Sessions;
 
+using Payzo.Server.Tests.Payments;
+
 namespace Payzo.Server.Tests.Accounts;
 
 /// <summary>
@@ -344,9 +346,12 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
     [Fact]
     public async Task Every_endpoint_that_takes_a_proof_refuses_a_wrong_PIN()
     {
+        var payer = await server.NewPersonAsync(copy: _copy.Http);
+        var intent = await payer.IntentAsync(await server.NewPersonAsync(), 100);
         (string Endpoint, string Body)[] tried =
         [
             ("POST /api/v1/approvals", """{ "for": "changePin", "pin": "999111" }"""),
+            ("POST /api/v1/payments", $$"""{ "intentId": "{{intent}}", "pin": "999111" }"""),
             ("POST /api/v1/session/unlock", """{ "pin": "999111" }"""),
         ];
 
@@ -357,9 +362,8 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
 
         foreach (var (endpoint, body) in tried)
         {
-            using var content = new StringContent(body, new System.Net.Http.Headers.MediaTypeHeaderValue("application/json"));
-            var (method, address) = endpoint.Split(" /api/v1") is [var left, var right] ? (new HttpMethod(left), right) : default;
-            Assert.Equal((endpoint, "wrong-pin"), (endpoint, (await _phone.SendAsync(method, address, content)).Problem));
+            var address = endpoint.Split(" /api/v1") is ["POST", var right] ? right : throw new NotSupportedException(endpoint);
+            Assert.Equal((endpoint, "wrong-pin"), (endpoint, (await payer.Browser.PostWithKeyAsync(address, body)).Problem));
         }
 
         static bool TakesProof(Type? request) =>

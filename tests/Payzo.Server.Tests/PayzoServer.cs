@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Payzo.Server.Modules.Accounts.Customers;
+using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Tests;
 using Payzo.Server.Tests.Banks;
 using StackExchange.Redis;
@@ -97,6 +98,14 @@ public sealed class PayzoServer : IAsyncLifetime
     public const string Second = "payzo_second";
 
     /// <summary>
+    /// A database in which no server takes care of payments by itself. A test does it there, turn by turn, with a clock of its
+    /// own (<see cref="Payments.Stage"/>).
+    /// </summary>
+    public (string Name, string Value) QuietDatabase => SettingFor(Quiet);
+
+    public const string Quiet = "payzo_quiet";
+
+    /// <summary>
     /// Makes a database with its tables and one key, for one test that breaks something in it. The setting is for the
     /// server, and the name for <see cref="AskAsync"/> and <see cref="MigrateAsync"/>.
     /// </summary>
@@ -121,11 +130,20 @@ public sealed class PayzoServer : IAsyncLifetime
 
     /// <summary>The same on a port that somebody knows already.</summary>
     public RunningServer Start(int port, TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
-        new(AppDatabase, Redis, clock, port, services: null, [.. Settings, .. settings]);
+        new(AppDatabase, Redis, clock, port, settings: [.. Settings, .. settings]);
+
+    /// <summary>
+    /// A copy that also takes care of payments, as every copy does in production. Give it a database of its own. The others here
+    /// leave that to the first one, because in the shared database they would take the payments of all tests, each with its own
+    /// clock and its own idea of a bank.
+    /// </summary>
+    public RunningServer StartCarrying(
+        (string Name, string Value) database, TimeProvider? clock = null, Action<IServiceCollection>? services = null, params (string Name, string Value)[] settings) =>
+        new(AppDatabase, Redis, clock, port: 0, services, carriesPayments: true, [.. Settings, database, .. settings]);
 
     /// <summary>A copy in which a test takes the place of something, such as the connection to a bank.</summary>
     public RunningServer StartWith(Action<IServiceCollection> services, TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
-        new(AppDatabase, Redis, clock, port: 0, services, [.. Settings, .. settings]);
+        new(AppDatabase, Redis, clock, port: 0, services, settings: [.. Settings, .. settings]);
 
     /// <summary>A server with the rights of <c>migrate</c>, for a step that only a release does, such as adding a key.</summary>
     public RunningServer StartAsRelease(string name, params (string Name, string Value)[] settings) =>
@@ -271,7 +289,8 @@ public sealed class PayzoServer : IAsyncLifetime
         await MigrateAsync("payzo");
         await AskAsync($"create database {Second} template payzo", database: "postgres");
         await AskAsync($"create database {Untouched} template payzo", database: "postgres");
-        _server = Start(port);
+        await AskAsync($"create database {Quiet} template payzo", database: "postgres");
+        _server = new(AppDatabase, Redis, clock: null, port, services: null, carriesPayments: true, Settings);
     }
 
     public async ValueTask DisposeAsync()
@@ -353,16 +372,18 @@ public sealed class PayzoServer : IAsyncLifetime
         private readonly string _redis;
         private readonly TimeProvider? _clock;
         private readonly Action<IServiceCollection>? _services;
+        private readonly bool _carriesPayments;
         private readonly (string Name, string Value)[] _settings;
 
         public RunningServer(
             string database, string redis, TimeProvider? clock = null, int port = 0, Action<IServiceCollection>? services = null,
-            params (string Name, string Value)[] settings)
+            bool carriesPayments = false, params (string Name, string Value)[] settings)
         {
             _database = database;
             _redis = redis;
             _clock = clock;
             _services = services;
+            _carriesPayments = carriesPayments;
             _settings = settings;
             UseKestrel(port);
             // The tests keep cookies themselves (see Browser), and share this client.
@@ -386,6 +407,11 @@ public sealed class PayzoServer : IAsyncLifetime
             if (_clock is not null)
             {
                 builder.ConfigureTestServices(services => services.AddSingleton(_clock));
+            }
+
+            if (!_carriesPayments)
+            {
+                builder.ConfigureTestServices(services => services.Remove(services.Single(service => service.ImplementationType == typeof(CarryPayments))));
             }
 
             if (_services is not null)

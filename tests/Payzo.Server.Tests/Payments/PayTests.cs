@@ -1,0 +1,406 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.Extensions.Time.Testing;
+using Npgsql;
+using Payzo.Server.Tests.Accounts;
+using Payzo.Server.Tests.Banks;
+
+namespace Payzo.Server.Tests.Payments;
+
+/// <summary>Paying somebody by their phone number: what the two people do and see, and what nobody can do.</summary>
+public sealed class PayTests(PayzoServer server)
+{
+    private static CancellationToken Cancelled => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Money_goes_from_one_bank_to_the_other_and_both_people_see_it()
+    {
+        var (payer, recipient) = (await server.NewPersonAsync("jasmine"), await server.NewPersonAsync("cloud"));
+
+        // What the payer sees before they approve.
+        var intent = await payer.PrepareAsync("0" + recipient.Phone[4..], 125_050, "  العشاء 🍕 ");
+        Assert.Equal(HttpStatusCode.Created, intent.Status);
+        Assert.Equal((125_050, "SYP", 0), (NumberIn(intent, "amount"), TextIn(intent, "currency"), NumberIn(intent, "fee")));
+        Assert.Equal((recipient.Name, "العشاء 🍕"), (TextIn(intent, "recipient"), TextIn(intent, "note")));
+        Assert.Equal(payer.AccountNumber[^4..], intent.Body.GetProperty("from").GetProperty("ending").GetString());
+        Assert.Equal("بنك الياسمين التجريبي", intent.Body.GetProperty("from").GetProperty("bank").GetString());
+        Assert.InRange(intent.Body.GetProperty("expiresAt").GetDateTimeOffset() - DateTimeOffset.UtcNow, TimeSpan.FromSeconds(100), TimeSpan.FromMinutes(2));
+        Assert.Equal((25_000_000, 25_000_000), (await server.MoneyAsync(payer), await server.MoneyAsync(recipient))); // nothing has moved
+
+        var approved = await payer.ApproveAsync(intent.Body.GetProperty("id").GetGuid());
+        Assert.Equal((HttpStatusCode.Created, "sending"), (approved.Status, TextIn(approved, "state")));
+        var payment = approved.Body.GetProperty("id").GetGuid();
+        var sent = await payer.UntilAsync(payment, "completed");
+        var received = await recipient.UntilAsync(payment, "completed");
+
+        Assert.Equal((24_874_950, 25_125_050), (await server.MoneyAsync(payer), await server.MoneyAsync(recipient)));
+        Assert.Equal(("out", recipient.Name, 125_050, 0, "العشاء 🍕"), (TextIn(sent, "direction"), TextIn(sent, "person"), NumberIn(sent, "amount"), NumberIn(sent, "fee"), TextIn(sent, "note")));
+        Assert.Equal(("in", payer.Name, 125_050, "العشاء 🍕"), (TextIn(received, "direction"), TextIn(received, "person"), NumberIn(received, "amount"), TextIn(received, "note")));
+        Assert.Equal(JsonValueKind.Null, received.Body.GetProperty("fee").ValueKind);
+
+        // Both have it in Activity, each with their own account and nothing about the other one's.
+        foreach (var (person, other) in ((Person, Person)[])[(payer, recipient), (recipient, payer)])
+        {
+            var activity = await person.Browser.GetAsync("/payments");
+            var one = Assert.Single(activity.Body.GetProperty("payments").EnumerateArray());
+            Assert.Equal(payment, one.GetProperty("id").GetGuid());
+            Assert.Equal(person.AccountNumber[^4..], one.GetProperty("account").GetProperty("ending").GetString());
+            Assert.Equal(
+                "id direction state reason person amount currency fee note account bank ending at changedAt",
+                string.Join(' ', one.EnumerateObject().SelectMany(field => field.Value.ValueKind == JsonValueKind.Object ? [field.Name, .. field.Value.EnumerateObject().Select(inner => inner.Name)] : (string[])[field.Name])));
+            Assert.DoesNotContain(other.AccountNumber, activity.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain(person == payer ? "الغيمة التجريبي" : "الياسمين", activity.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain(other.Phone[4..], activity.Text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task The_payment_its_step_its_entry_its_event_and_its_records_are_there_together()
+    {
+        var (payer, recipient) = (await server.NewPersonAsync("jasmine"), await server.NewPersonAsync("cloud"));
+        var intent = await payer.IntentAsync(recipient, 50_000);
+        var payment = (await payer.ApproveAsync(intent)).Body.GetProperty("id").GetGuid();
+        await payer.UntilAsync(payment, "completed");
+
+        Assert.Equal(
+            [
+                "sending: bank/jasmine/pending -50000, bank/cloud/pending +50000",
+                "completed: bank/jasmine/pending +50000, bank/cloud/pending -50000, bank/jasmine/final -50000, bank/cloud/final +50000",
+            ],
+            await server.LedgerOfAsync(payment));
+        Assert.Equal("sending completed", await server.StepsOfAsync(payment));
+        Assert.Equal("payment.sending payment.completed", await server.AskAsync($"select string_agg(kind, ' ' order by id) from payments.events where payment_id = '{payment}'"));
+
+        // Who approved what, with what and when, and with which of the two tokens Payzo spoke to the bank.
+        var (payerId, recipientId) = (await server.IdOfAsync(payer.Phone), await server.IdOfAsync(recipient.Phone));
+        var log = await server.AskAsync($"select string_agg(who || ' ' || what || ' ' || details, E'\n' order by id) from admin.audit_records where payment_id = '{payment}'");
+        Assert.Contains($$"""customer/{{payerId}} payment-approved {"intent":"{{intent}}","with":"pin","amount":50000,"fee":0,"recipient":"{{recipientId}}"}""", log, StringComparison.Ordinal);
+        Assert.Contains("""payzo payment-sent {"with":"payer"}""", log, StringComparison.Ordinal);
+        Assert.Contains("""payzo payment-step {"from":"sending","to":"completed","reason":null,"bankCode":"ACCC","askedWith":"payzo"}""", log, StringComparison.Ordinal);
+        Assert.Equal(2, log.Split("ledger-entry").Length - 1);
+        foreach (var secret in (string[])[payer.Name, recipient.Name, payer.AccountNumber, recipient.AccountNumber, payer.Phone[4..], recipient.Phone[4..]])
+        {
+            Assert.DoesNotContain(secret, log, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>If one of the parts can't be saved, there is no payment, and nobody hears of one.</summary>
+    [Theory]
+    [InlineData("ledger.lines")]
+    [InlineData("admin.audit_records")]
+    [InlineData("payments.events")]
+    [InlineData("payments.records")]
+    public async Task A_payment_is_saved_whole_or_not_at_all(string broken)
+    {
+        var name = $"payzo_broken_{broken.Replace('.', '_')}";
+        var database = await server.NewDatabaseAsync(name);
+        await using var copy = server.StartCarrying(database);
+        var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        var (intent, key) = (await payer.IntentAsync(recipient, 50_000), Guid.NewGuid());
+        await server.AskAsync($"revoke insert on {broken} from payzo_app", name);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, (await payer.ApproveAsync(intent, key: key)).Status);
+
+        Assert.Equal("0 0 0 0 0 1", await server.AskAsync(
+            """
+            select concat_ws(' ', (select count(*) from payments.payments), (select count(*) from payments.steps), (select count(*) from payments.records),
+              (select count(*) from payments.events), (select count(*) from ledger.entries), (select count(*) from payments.first_results)) -- that of the intent
+            """, name));
+        Assert.Equal(25_000_000, await server.MoneyAsync(payer));
+
+        // Nothing is in the way of trying again with the same key.
+        await server.AskAsync($"grant insert on {broken} to payzo_app", name);
+        var again = await payer.ApproveAsync(intent, key: key);
+        Assert.Equal(HttpStatusCode.Created, again.Status);
+        await payer.UntilAsync(again.Body.GetProperty("id").GetGuid(), "completed");
+        Assert.Equal(24_950_000, await server.MoneyAsync(payer));
+    }
+
+    [Fact]
+    public async Task Approving_the_same_payment_again_moves_no_more_money_and_gives_the_same_payment()
+    {
+        var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
+        var intent = await payer.IntentAsync(recipient, 50_000);
+
+        // At the same moment, each with a key of its own.
+        var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => (payer with { Browser = payer.Browser.Copy() }).ApproveAsync(intent)));
+        var payment = Assert.Single(answers.Select(answer => answer.Body.GetProperty("id").GetGuid()).Distinct());
+        Assert.All(answers, answer => Assert.Equal(HttpStatusCode.Created, answer.Status));
+        await payer.UntilAsync(payment, "completed");
+
+        // And later, also when the two minutes are over.
+        var later = await payer.ApproveAsync(intent);
+        Assert.Equal((HttpStatusCode.Created, payment, "completed"), (later.Status, later.Body.GetProperty("id").GetGuid(), TextIn(later, "state")));
+        Assert.Equal(payment, (await payer.Browser.GetAsync($"/payment-intents/{intent}")).Body.GetProperty("paymentId").GetGuid());
+        Assert.Equal((24_950_000, 25_050_000), (await server.MoneyAsync(payer), await server.MoneyAsync(recipient)));
+        Assert.Equal("1", await server.AskAsync($"select count(*) from payments.payments where intent_id = '{intent}'"));
+    }
+
+    [Fact]
+    public async Task An_intent_lasts_for_two_minutes()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var copy = server.Start(clock);
+        var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync());
+        var (early, late) = (await payer.IntentAsync(recipient, 100), await payer.IntentAsync(recipient, 200));
+
+        clock.Advance(TimeSpan.FromSeconds(119));
+        Assert.Equal(HttpStatusCode.Created, (await payer.ApproveAsync(early)).Status);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var over = await payer.ApproveAsync(late);
+        Assert.Equal((HttpStatusCode.Conflict, "intent-over"), (over.Status, over.Problem));
+
+        // The first one was approved in time, and that stays so.
+        Assert.Equal(HttpStatusCode.Created, (await payer.ApproveAsync(early)).Status);
+        Assert.Equal("0", await server.AskAsync($"select count(*) from payments.payments where intent_id = '{late}'"));
+    }
+
+    [Fact]
+    public async Task Nobody_approves_with_a_wrong_PIN_or_for_somebody_else()
+    {
+        var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
+        var intent = await payer.IntentAsync(recipient, 50_000);
+
+        Assert.Equal("wrong-pin", (await payer.ApproveAsync(intent, "999111")).Problem);
+        // The recipient knows the id somehow. For them it isn't there, whatever their PIN.
+        foreach (var unknown in (Answer[])[await recipient.ApproveAsync(intent), await recipient.ApproveAsync(Guid.NewGuid()), await recipient.Browser.GetAsync($"/payment-intents/{intent}")])
+        {
+            Assert.Equal((HttpStatusCode.NotFound, "unknown-intent"), (unknown.Status, unknown.Problem));
+        }
+
+        Assert.Equal("0", await server.AskAsync($"select count(*) from payments.payments where intent_id = '{intent}'"));
+        Assert.Equal(HttpStatusCode.Created, (await payer.ApproveAsync(intent)).Status); // the wrong one used nothing up
+    }
+
+    /// <summary>No passkey approves a payment yet (#35), so none may pass for one.</summary>
+    [Fact]
+    public async Task Face_ID_does_not_approve_a_payment_yet()
+    {
+        var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
+        using var face = new PasskeyMaker();
+        var intent = await payer.IntentAsync(recipient, 50_000);
+        await payer.Browser.ApproveAsync("addPasskey");
+        await payer.Browser.TurnOnFaceIdAsync(face);
+        var signed = face.Use(await payer.Browser.AskAsync("/session/unlock/options")); // for another purpose
+
+        var refused = await payer.Browser.PostWithKeyAsync("/payments", new { intentId = intent, passkey = signed });
+
+        Assert.Equal((HttpStatusCode.BadRequest, "pin-needed"), (refused.Status, refused.Problem));
+        Assert.Equal("0", await server.AskAsync($"select count(*) from payments.payments where intent_id = '{intent}'"));
+    }
+
+    [Fact]
+    public async Task Without_a_bank_nobody_pays_and_nobody_is_paid()
+    {
+        var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
+        var without = new Browser(server.Http);
+        var number = await without.SignUpWithNewNumberAsync();
+
+        var paying = await (recipient with { Browser = without }).PrepareAsync(payer.Phone, 100);
+        Assert.Equal((HttpStatusCode.Conflict, "no-linked-account"), (paying.Status, paying.Problem));
+        Assert.Equal("not-on-payzo", (await payer.PrepareAsync(number, 100)).Problem);
+        Assert.Equal("own-number", (await payer.PrepareAsync(payer.Phone, 100)).Problem);
+        var strange = await (payer with { Account = recipient.Account }).PrepareAsync(recipient.Phone, 100);
+        Assert.Equal((HttpStatusCode.NotFound, "unknown-account"), (strange.Status, strange.Problem));
+    }
+
+    [Fact]
+    public async Task The_payer_chooses_which_of_their_accounts_pays()
+    {
+        var (payer, recipient) = (await server.NewPersonAsync("jasmine"), await server.NewPersonAsync());
+        Assert.Equal(HttpStatusCode.NoContent, (await payer.Browser.LinkAsync(server.Bank, "cloud")).Status);
+        var second = (await payer.Browser.GetAsync("/linked-accounts")).Body[1];
+
+        var payment = await (payer with { Account = second.GetProperty("id").GetGuid() }).PayAsync(recipient, 50_000);
+
+        var sent = await payer.UntilAsync(payment, "completed");
+        Assert.Equal(second.GetProperty("ending").GetString(), sent.Body.GetProperty("account").GetProperty("ending").GetString());
+        Assert.Equal((25_000_000, 25_050_000), (await server.MoneyAsync(payer), await server.MoneyAsync(recipient)));
+        Assert.StartsWith("sending: bank/cloud/pending -50000, bank/jasmine/pending +50000", (await server.LedgerOfAsync(payment))[0], StringComparison.Ordinal);
+    }
+
+    /// <summary>Making an intent names the recipient too. So it counts like looking somebody up, and not twice.</summary>
+    [Fact]
+    public async Task Preparing_a_payment_is_no_way_around_the_limit_for_looking_people_up()
+    {
+        await using var copy = server.Start(settings: ("Payments:MostNewPeopleADay", "2"));
+        var (payer, known) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync());
+
+        Assert.Equal(HttpStatusCode.OK, (await payer.Browser.PostAsync("/recipients/search", new { phone = known.Phone })).Status);
+        Assert.Equal(HttpStatusCode.Created, (await payer.PrepareAsync(known.Phone, 100)).Status);
+        var second = await payer.PrepareAsync(Browser.NewNumber(), 100);
+        Assert.Equal(("not-on-payzo", "\"new-people\";r=0"), (second.Problem, second.Headers.GetValues("RateLimit").Single().Split(";t=")[0]));
+
+        Assert.Equal("too-many-people", (await payer.PrepareAsync(Browser.NewNumber(), 100)).Problem);
+        Assert.Equal(HttpStatusCode.Created, (await payer.PrepareAsync(known.Phone, 100)).Status);
+    }
+
+    [Theory]
+    [InlineData("\"amount\": 0")]
+    [InlineData("\"amount\": -5")]
+    [InlineData("\"amount\": 12.5")]
+    [InlineData("\"amount\": \"100\"")]
+    [InlineData("\"amount\": 9007199254740992")]
+    [InlineData("\"amount\": 100, \"currency\": \"USD\"")]
+    [InlineData("\"amount\": 100, \"fee\": 0")]
+    [InlineData("\"amount\": 100, \"note\": \"a\\nb\"")]
+    [InlineData("\"amount\": 100, \"note\": \"a\\u0000b\"")]
+    [InlineData("\"amount\": 100, \"note\": \"\\u202E00.001\"")] // turns around how the rest is read
+    [InlineData("\"amount\": 100, \"note\": \"{long}\"")]
+    public async Task An_intent_that_makes_no_sense_is_refused(string wrong)
+    {
+        var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
+        var body = $$"""{ "fromAccountId": "{{payer.Account}}", "phone": "{{recipient.Phone}}", {{wrong.Replace("{long}", new('a', 141), StringComparison.Ordinal)}} }""";
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await payer.Browser.PostWithKeyAsync("/payment-intents", body)).Status);
+    }
+
+    /// <summary>It is stored and given back exactly as somebody wrote it. The app shows it as text.</summary>
+    [Fact]
+    public async Task A_note_is_plain_text()
+    {
+        var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
+        const string note = "<b>\u200Fشكراً\u200E</b> & \"'; drop table payments.payments; --";
+
+        var payment = await payer.PayAsync(recipient, 100, note);
+
+        Assert.Equal(note, TextIn(await recipient.UntilAsync(payment, "completed"), "note"));
+        Assert.Equal(JsonValueKind.Null, (await payer.PrepareAsync(recipient.Phone, 100, "   ")).Body.GetProperty("note").ValueKind);
+    }
+
+    /// <summary>What the app needs to keep somebody from paying the same twice by mistake.</summary>
+    [Fact]
+    public async Task An_intent_says_whether_the_same_payment_is_still_on_its_way()
+    {
+        var name = "payzo_same_payment";
+        var database = await server.NewDatabaseAsync(name);
+        await using var copy = server.Start(settings: database); // it doesn't send, so the payment stays on its way
+        var (payer, recipient, other) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        var payment = await payer.PayAsync(recipient, 50_000);
+
+        var same = await payer.PrepareAsync(recipient.Phone, 50_000);
+        Assert.Equal((payment, "sending"), (same.Body.GetProperty("samePayment").GetProperty("id").GetGuid(), same.Body.GetProperty("samePayment").GetProperty("state").GetString()));
+        foreach (var different in (Answer[])[await payer.PrepareAsync(recipient.Phone, 50_001), await payer.PrepareAsync(other.Phone, 50_000), await other.PrepareAsync(recipient.Phone, 50_000)])
+        {
+            Assert.Equal(JsonValueKind.Null, different.Body.GetProperty("samePayment").ValueKind);
+        }
+
+        foreach (var (state, isSaid) in ((string, bool)[])[("checking", true), ("settled", true), ("completed", false), ("refused", false), ("returned", false)])
+        {
+            await server.AskAsync($"update payments.payments set state = '{state}' where id = '{payment}'", name);
+            var now = (await payer.PrepareAsync(recipient.Phone, 50_000)).Body.GetProperty("samePayment");
+            Assert.Equal((state, isSaid ? state : null), (state, now.ValueKind == JsonValueKind.Null ? null : now.GetProperty("state").GetString()));
+        }
+    }
+
+    [Fact]
+    public async Task Activity_comes_page_by_page_with_the_newest_first()
+    {
+        var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
+        var payments = new List<Guid>();
+        for (var i = 1; i <= 5; i++)
+        {
+            payments.Insert(0, await payer.PayAsync(recipient, 100 * i));
+        }
+
+        var (seen, older) = (new List<Guid>(), "");
+        do
+        {
+            var page = await payer.Browser.GetAsync($"/payments?limit=2{older}");
+            seen.AddRange(page.Body.GetProperty("payments").EnumerateArray().Select(one => one.GetProperty("id").GetGuid()));
+            older = page.Body.GetProperty("older") is { ValueKind: JsonValueKind.String } next ? $"&before={next.GetString()}" : null;
+        }
+        while (older is not null);
+
+        Assert.Equal(payments, seen);
+        Assert.Equal(HttpStatusCode.BadRequest, (await payer.Browser.GetAsync("/payments?limit=0")).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await payer.Browser.GetAsync("/payments?limit=101")).Status);
+    }
+
+    [Fact]
+    public async Task Nobody_sees_a_payment_of_others_not_even_with_its_id()
+    {
+        var (payer, recipient, stranger) = (await server.NewPersonAsync(), await server.NewPersonAsync(), await server.NewPersonAsync());
+        var payment = await payer.PayAsync(recipient, 50_000);
+        await recipient.UntilAsync(payment, "completed");
+
+        var (theirs, none) = (await stranger.Browser.GetAsync($"/payments/{payment}"), await stranger.Browser.GetAsync($"/payments/{Guid.NewGuid()}"));
+
+        Assert.Equal((HttpStatusCode.NotFound, "unknown-payment"), (theirs.Status, theirs.Problem));
+        Assert.Equal(none.Problem, theirs.Problem);
+        Assert.Empty((await stranger.Browser.GetAsync("/payments")).Body.GetProperty("payments").EnumerateArray());
+
+        // Nor does a query of the server that forgot its filter, whoever of the two it is for.
+        foreach (var (person, seen) in ((Person, string)[])[(payer, "1 1 1"), (recipient, "0 0 1"), (stranger, "0 0 0")])
+        {
+            await using var connection = new NpgsqlConnection(server.AppDatabase);
+            await connection.OpenAsync(Cancelled);
+            await using var transaction = await connection.BeginTransactionAsync(Cancelled);
+            await using var look = new NpgsqlCommand(
+                $"""
+                select set_config('payzo.customer_id', '{await server.IdOfAsync(person.Phone)}', true);
+                select concat_ws(' ', (select count(*) from payments.intents), (select count(*) from payments.payments), (select count(*) from payments.records));
+                """, connection);
+            await using var reader = await look.ExecuteReaderAsync(Cancelled);
+            await reader.NextResultAsync(Cancelled);
+            await reader.ReadAsync(Cancelled);
+            Assert.Equal((person.Name, seen), (person.Name, reader.GetString(0)));
+        }
+    }
+
+    /// <summary>What a thief of the database would read: amounts and times between people without a name.</summary>
+    [Fact]
+    public async Task Names_numbers_and_notes_are_unreadable_in_every_table()
+    {
+        var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
+        var note = $"سر {Guid.NewGuid():N}";
+        var payment = await payer.PayAsync(recipient, 50_000, note);
+        await recipient.UntilAsync(payment, "completed");
+
+        var tables = await server.AskAsync("select string_agg(format('%I.%I', schemaname, tablename), ' ') from pg_tables where schemaname in ('payments', 'ledger', 'admin', 'banks')");
+        Assert.Contains("payments.records", tables, StringComparison.Ordinal);
+        foreach (var table in tables.Split(' '))
+        {
+            foreach (var secret in (string[])[note, payer.Name, recipient.Name, payer.AccountNumber, recipient.AccountNumber, payer.Phone[4..], recipient.Phone[4..]])
+            {
+                Assert.Equal((table, "0"), (table, await server.AskAsync($"select count(*) from {table} t where t::text like '%{secret}%'")));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Five_wrong_PINs_lock_payments_and_a_new_PIN_opens_them()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var copy = server.Start(clock);
+        var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync());
+        clock.Advance(TimeSpan.FromMinutes(1)); // ten PINs a minute
+        var intent = await payer.IntentAsync(recipient, 100);
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.Equal("wrong-pin", (await payer.ApproveAsync(intent, "999111")).Problem);
+        }
+
+        var locked = await payer.ApproveAsync(intent);
+        Assert.Equal((HttpStatusCode.Forbidden, "payments-locked"), (locked.Status, locked.Problem));
+        Assert.Equal("payments-locked", (await payer.PrepareAsync(recipient.Phone, 100)).Problem); // they hear it before they type anything
+
+        // The five were typed on this phone, so it has to sign in again before its PIN approves anything.
+        clock.Advance(TimeSpan.FromMinutes(15));
+        await payer.Browser.UnlockAsync();
+        Assert.Equal("sign-in-again", (await payer.Browser.ApproveAsync("changePin")).Problem);
+        var again = new Browser(copy.Http);
+        await again.ProveAsync(payer.Phone);
+        Assert.Equal(HttpStatusCode.NoContent, (await again.SignInAsync()).Status);
+        await again.ApproveAsync("changePin");
+        Assert.Equal(HttpStatusCode.NoContent, (await again.SendAsync(HttpMethod.Put, "/me/pin", new { pin = "730264" })).Status);
+
+        Assert.Equal("sign-in-again", (await payer.PrepareAsync(recipient.Phone, 100)).Problem);
+        payer = payer with { Browser = again };
+        Assert.Equal(HttpStatusCode.Created, (await payer.ApproveAsync(await payer.IntentAsync(recipient, 100), "730264")).Status);
+    }
+
+    private static string? TextIn(Answer answer, string name) => answer.Body.GetProperty(name).GetString();
+
+    private static long NumberIn(Answer answer, string name) => answer.Body.GetProperty(name).GetInt64();
+}
