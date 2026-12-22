@@ -74,7 +74,10 @@ export async function expectFocusInSight(page: Page) {
   }
 }
 
-/** The words on screen that aren't in one of these elements. What is disabled may be faint. */
+/**
+ * The words on screen that aren't in one of these elements. What is disabled may be faint, and words
+ * for a screen reader alone have no colours to judge.
+ */
 const wordsLeftOut = (page: Page, checked: string[]) =>
   page.evaluate((selectors) => {
     const elements = new Set(selectors.map((it) => document.querySelector(it)))
@@ -82,7 +85,9 @@ const wordsLeftOut = (page: Page, checked: string[]) =>
     const walker = document.createTreeWalker(document.body, 4) // text only
     for (let text = walker.nextNode(); text; text = walker.nextNode()) {
       const element = text.parentElement!
+      const { width, height } = element.getBoundingClientRect()
       if (
+        Math.max(width, height) > 1 &&
         /\p{Letter}/u.test(text.textContent!) &&
         element.checkVisibility() &&
         !element.closest(
