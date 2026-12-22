@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+/* The Payzo colours this slice uses, under the names shadcn/ui components expect. */
+:root {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #111111;
+  --primary: #f26a21;
+  --primary-foreground: #111111;
+  --muted-foreground: #6b6b66;
+  --brand-text: #a84310;
+  --ring: #a84310;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-brand-text: var(--brand-text);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+}

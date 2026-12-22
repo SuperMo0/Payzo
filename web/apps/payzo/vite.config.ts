@@ -1,0 +1,21 @@
+import { resolve } from "node:path"
+import tailwindcss from "@tailwindcss/vite"
+import { tanstackRouter } from "@tanstack/router-plugin/vite"
+import react from "@vitejs/plugin-react"
+import { defineConfig } from "vite"
+
+// `pnpm dev` reloads the app as you edit it and uses the server of a running local stack.
+const stack = process.env.PAYZO_URL ?? "http://localhost:8080"
+
+export default defineConfig({
+  plugins: [
+    tanstackRouter({ target: "react", autoCodeSplitting: true }),
+    react(),
+    tailwindcss(),
+  ],
+  resolve: { alias: { "@": resolve(import.meta.dirname, "src") } },
+  server: {
+    port: Number(process.env.PAYZO_DEV_PORT ?? 5173),
+    proxy: { "/api": stack, "/telemetry": stack },
+  },
+})

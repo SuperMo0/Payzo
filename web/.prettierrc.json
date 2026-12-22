@@ -1,0 +1,6 @@
+{
+  "semi": false,
+  "plugins": ["prettier-plugin-tailwindcss"],
+  "tailwindStylesheet": "./apps/payzo/src/index.css",
+  "tailwindFunctions": ["cn"]
+}
