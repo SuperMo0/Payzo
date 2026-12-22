@@ -115,7 +115,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @payzo/e2e exec playwright install --with-deps chromium
+      - run: pnpm --filter @payzo/e2e exec playwright install --with-deps chromium webkit
       - name: Test in a phone-sized browser, against the whole system
         run: pnpm test:browser
       - name: Keep the report

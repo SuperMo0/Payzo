@@ -1,0 +1,61 @@
+import { expect, type Page, test } from "@playwright/test"
+import { codeFor, newNumber, PIN, tapPin } from "../customer.ts"
+
+// The journeys that matter most. They also run in the engine of Safari, which every iPhone uses.
+
+const title = (page: Page) => page.getByRole("heading", { level: 1 })
+
+/** Up to the step after the code. */
+async function proveNumber(page: Page, number: string) {
+  await expect(title(page)).toHaveText("ما رقم هاتفك؟")
+  await expect(page.getByRole("navigation")).toBeHidden()
+  await page.getByLabel("رقم الهاتف").fill(number)
+  await page.getByRole("button", { name: "أرسل الرمز" }).tap()
+
+  await expect(title(page)).toHaveText("اكتب الرمز")
+  await expect(page.getByText(number.slice(-3))).toBeVisible()
+  const code = page.getByLabel("الرمز")
+  await expect(code).toBeFocused()
+  // Nobody has to look for a button: the last digit is enough.
+  await code.pressSequentially(await codeFor(page.request, number.slice(1)))
+}
+
+test("a new person signs up, signs out, and signs in again", async ({
+  page,
+}) => {
+  const number = `0${newNumber()}`
+
+  await page.goto("/")
+  await proveNumber(page, number)
+  await expect(title(page)).toHaveText("هل عمرك 18 سنة أو أكثر؟")
+  await page.getByRole("button", { name: "نعم، عمري 18 سنة أو أكثر" }).tap()
+  await expect(title(page)).toHaveText("اختر رقماً سرياً")
+  await tapPin(page)
+  await expect(title(page)).toHaveText("أعد كتابة الرقم السري")
+  await tapPin(page)
+
+  await expect(title(page)).toHaveText("أهلاً بك في بايزو")
+  await expect(page).toHaveURL("/")
+  await expect(page.getByRole("navigation").getByRole("link")).toHaveCount(5)
+
+  await page.getByRole("link", { name: "ملفي" }).tap()
+  const myNumber = page.getByRole("img", {
+    name: `رقم ينتهي بـ ${number.slice(-3)}`,
+  })
+  await expect(myNumber).toHaveText(/^\D+963\D+•••\D•••\D+\d{3}\D+$/)
+  await page.reload()
+  await expect(myNumber).toBeVisible()
+
+  await page.getByRole("button", { name: "تسجيل الخروج" }).tap()
+  const question = page.getByRole("alertdialog")
+  await question.getByRole("button", { name: "تسجيل الخروج" }).tap()
+
+  await proveNumber(page, number)
+  await expect(title(page)).toHaveText("اكتب رقمك السري")
+  await tapPin(page, "135790")
+  await expect(page.getByRole("alert")).toHaveText(
+    "الرقم السري غير صحيح. حاول مرة أخرى.",
+  )
+  await tapPin(page, PIN)
+  await expect(title(page)).toHaveText("أهلاً بك في بايزو")
+})

@@ -46,6 +46,29 @@ export async function signUp(page: Page, number = newNumber()) {
   return number
 }
 
+/** Types a PIN on the keys of the screen. */
+export async function tapPin(page: Page, pin = PIN) {
+  for (const digit of pin)
+    await page.getByRole("button", { name: digit, exact: true }).tap()
+}
+
+/** Makes an account the way a person does. */
+export async function signUpOnScreen(page: Page, number = newNumber()) {
+  await page.goto("/")
+  await page.getByLabel("رقم الهاتف").fill(number)
+  await page.getByRole("button", { name: "أرسل الرمز" }).tap()
+  const code = page.getByLabel("الرمز")
+  await expect(code).toBeFocused()
+  await code.fill(await codeFor(page.request, number))
+  await page.getByRole("button", { name: "نعم، عمري 18" }).tap()
+  await page.getByRole("heading", { name: "اختر رقماً سرياً" }).waitFor()
+  await tapPin(page)
+  await page.getByRole("heading", { name: "أعد كتابة" }).waitFor()
+  await tapPin(page)
+  await page.getByRole("navigation").waitFor()
+  return number
+}
+
 /** Opens every screen for somebody who isn't signed in, and runs `check` on each. */
 export async function throughSignIn(
   page: Page,

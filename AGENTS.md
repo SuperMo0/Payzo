@@ -24,8 +24,8 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/
 
 ## Stack
 
-- **Server:** one ASP.NET Core app on .NET 11 with minimal APIs and EF Core, split into modules under `src/Payzo.Server/Modules`. PostgreSQL 18 keeps the records; Redis 8 keeps only data that expires.
-- **Arriving with their tickets:** PostgreSQL's row-level security, so the database itself never shows one person's rows to another, and Kafka with a transactional outbox, which carries events such as notifications.
+- **Server:** one ASP.NET Core app on .NET 11 with minimal APIs and EF Core, split into modules under `src/Payzo.Server/Modules`. PostgreSQL 18 keeps the records, and its row-level security never shows one person's rows to another; Redis 8 keeps only data that expires.
+- **Arriving with its ticket:** Kafka with a transactional outbox, which carries events such as notifications.
 - **App:** React, TypeScript and Vite in `web/apps/payzo`, with shadcn/ui on Base UI, Tailwind CSS, TanStack Query and TanStack Router. Arabic first, right to left.
 - **Look:** colours, fonts and components that every app shares, in `web/packages/ui`, shown by Storybook in `web/gallery`.
 - **Between them:** `openapi/payzo.json` describes the API, and Orval generates the app's client from it.
@@ -33,11 +33,11 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/
 
 ## Commands
 
-- Start everything: `docker compose up --build --wait`. The app is on http://localhost:8080 and the traces are on http://localhost:3000.
+- Start everything: `docker compose up --build --wait`. The app is on http://localhost:8080 and the traces are on http://localhost:3000. Sign-in codes appear at http://localhost:8080/api/v1/developer/inbox.
 - Server: `dotnet test`, and `dotnet format --verify-no-changes`.
 - Web, in `web/`: `pnpm install` once, then `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test:unit` and `pnpm build`.
 - Component gallery, in `web/`: `pnpm gallery` opens it, and `pnpm test:gallery` tests it.
-- Browser tests, in `web/`: `pnpm test:browser`. They and the gallery's tests need a browser, installed once with `pnpm --filter @payzo/e2e exec playwright install chromium`. To test a stack that is already running, set the variables named in `web/e2e/stack.ts`.
+- Browser tests, in `web/`: `pnpm test:browser`. They and the gallery's tests need a browser, installed once with `pnpm --filter @payzo/e2e exec playwright install chromium webkit`. Without WebKit, the engine of Safari, its tests run only on GitHub. To test a stack that is already running, set the variables named in `web/e2e/stack.ts`.
 - Look for security mistakes in the running app: `docker compose run --rm zap`. If ZAP can't write its report on Linux, run `chmod o+w deploy/zap` first.
 - Reasons of accepted security findings, and licences of the server's packages: `node scripts/security-exceptions.mjs`, and `node scripts/server-licences.mjs` after a `dotnet restore`.
 - After changing an endpoint: `scripts/api-client.sh`, and commit what it changes.
