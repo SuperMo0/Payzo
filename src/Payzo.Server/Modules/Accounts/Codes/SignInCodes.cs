@@ -109,11 +109,11 @@ internal sealed class SignInCodes(
         }
 
         await limits.KeepReceiptAsync(message.Id, forNumber);
-        await received.AddAsync(phone, code);
+        await received.AddAsync(phone, code, message.Id);
         return (new(message.Id, code, message.Channel, group, tries), null);
 
         // It brought nothing, so it still counts.
-        Task KeepReceivedAsync() => holdsPhone ? received.AddAsync(phone, receivedCode!) : Task.CompletedTask;
+        Task KeepReceivedAsync() => holdsPhone ? received.PutBackAsync(phone, receivedCode!) : Task.CompletedTask;
     }
 
     /// <summary>Tries one way after the other. The first that works is used.</summary>

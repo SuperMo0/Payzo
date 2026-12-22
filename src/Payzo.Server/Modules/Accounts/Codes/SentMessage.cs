@@ -52,7 +52,7 @@ internal sealed class SentMessage
 
 /// <summary>Writes down each message, first that it is about to go out and then what became of it.</summary>
 internal sealed class SentMessages(
-    AccountsDbContext database, CodeBudget budget, RateLimits limits, TimeProvider time, CodeLog log)
+    AccountsDbContext database, CodeBudget budget, RateLimits limits, ReceivedCodes received, TimeProvider time, CodeLog log)
 {
     /// <summary>Before it goes out, so that none is ever sent, and paid for, without a record.</summary>
     public async Task<Guid> StartAsync(ICodeSender sender, PhoneNumber phone)
@@ -126,6 +126,7 @@ internal sealed class SentMessages(
         // could keep them out. A repeated report finds nothing left to give back.
         if (message.Result == CodeResult.Expired)
         {
+            await received.ForgetAsync(message.Id);
             await limits.GiveBackAsync(message.Id);
         }
 

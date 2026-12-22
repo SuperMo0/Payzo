@@ -53,7 +53,7 @@ internal static class CodeProviders
                 resilience.CircuitBreaker.MinimumThroughput = 10;
                 resilience.CircuitBreaker.FailureRatio = 0.5;
                 // Each time it still fails, the break doubles. Nobody knows whether such a question costs money, so each counts
-                // for the budget, and a day of them must not use it up.
+                // for the budget: with breaks of five minutes about 12 cents an hour for each copy of the server.
                 resilience.CircuitBreaker.BreakDurationGenerator = failures => ValueTask.FromResult(
                     FirstBreak * Math.Pow(2, Math.Min(failures.HalfOpenAttempts, 10)) is var time && time < LongestBreak ? time : LongestBreak);
             });
