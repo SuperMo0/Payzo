@@ -56,7 +56,10 @@ public sealed class Approval
     private readonly ApprovalSubject _subject;
 
     /// <summary>Only what has checked a proof makes one. <c>ApprovalTests</c> looks through the whole server for others.</summary>
-    internal Approval(ApprovalSubject subject, string securityStamp) => (_subject, SecurityStamp) = (subject, securityStamp);
+    internal Approval(ApprovalSubject subject, string securityStamp, ApprovedWith? with = null) => (_subject, SecurityStamp, With) = (subject, securityStamp, with);
+
+    /// <summary>What the person showed. The bank and the audit log hear it. Null if they showed it with an earlier request, which no payment does.</summary>
+    public ApprovedWith? With { get; }
 
     /// <summary>Identity changes this with every new PIN, so it says with which PIN the approval was given.</summary>
     internal string SecurityStamp { get; }
@@ -69,6 +72,15 @@ public sealed class Approval
             throw new InvalidOperationException($"This approval is for {_subject}, not for {subject}.");
         }
     }
+}
+
+/// <summary>What shows that it was the person.</summary>
+public enum ApprovedWith
+{
+    Pin,
+
+    /// <summary>Their phone signed it, after Face ID or a fingerprint.</summary>
+    Passkey,
 }
 
 /// <summary>What came of checking a proof: an approval, or what to answer instead.</summary>

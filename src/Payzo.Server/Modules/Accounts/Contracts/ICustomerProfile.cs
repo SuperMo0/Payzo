@@ -6,6 +6,9 @@ internal interface ICustomerProfile
     /// <summary>The number they proved to be theirs, such as +963944123456. Keep it out of logs and addresses.</summary>
     Task<string> PhoneNumberAsync(CancellationToken cancellationToken);
 
+    /// <summary>Their full name, as their bank has it. Null until they link an account. Keep it out of logs and addresses.</summary>
+    Task<string?> NameAsync(CancellationToken cancellationToken);
+
     /// <summary>
     /// Gives the customer the name that their bank has checked. The first one stays: a second bank may only write the same
     /// person differently.

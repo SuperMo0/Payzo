@@ -1,12 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Payzo.Server.Modules.Accounts.Contracts;
 
 namespace Payzo.Server.Modules.Admin.Contracts;
 
 /// <summary>
 /// What a record in the audit log can say. All kinds are in here, and they are made of ids, amounts, choices from a list and
-/// <see cref="AuditWord"/>s. Nothing takes a text. A record can never be changed or deleted, so a name, a phone number, an
+/// <see cref="AuditWord"/>s, and of a bank's codes. Nothing takes a text. A record can never be changed or deleted, so a name, a phone number, an
 /// account number or a note must not get in at all, and <c>AuditLogTests</c> looks at each kind.
 /// </summary>
 /// <param name="What">The name of the kind, such as <c>ledger-entry</c>. It is a column of its own.</param>
@@ -19,6 +20,58 @@ internal abstract record AuditDetails([property: JsonIgnore] AuditWord What)
     {
         /// <param name="Account">Of the ledger, such as <c>bank/jasmine/pending</c>. Never somebody's account at a bank.</param>
         internal sealed record Line(AuditWord Account, long Amount);
+    }
+
+    /// <summary>A customer approved a payment, so it was saved.</summary>
+    /// <param name="Intent">What they saw.</param>
+    /// <param name="Amount">In hundredths of a lira, like the fee.</param>
+    /// <param name="Recipient">The other customer.</param>
+    public sealed record PaymentApproved(Guid Intent, ApprovedWith With, long Amount, long Fee, Guid Recipient) : AuditDetails(new AuditWord("payment-approved"));
+
+    /// <summary>The first instruction for a payment goes to the bank.</summary>
+    /// <param name="With">Whose permission goes along.</param>
+    public sealed record PaymentSent(TokenOf With) : AuditDetails(new AuditWord("payment-sent"));
+
+    /// <summary>A payment took a step.</summary>
+    /// <param name="Reason">Why it was refused or came back.</param>
+    /// <param name="BankCode">What the bank wrote.</param>
+    /// <param name="AskedWith">With whose permission the bank was asked. Null if only time has passed.</param>
+    public sealed record PaymentStep(AuditWord From, AuditWord To, AuditWord? Reason, AuditCode? BankCode, TokenOf? AskedWith) : AuditDetails(new AuditWord("payment-step"));
+}
+
+/// <summary>Which of the two kinds of permission Payzo uses at a bank (docs/adr/0004-bank-connection.md).</summary>
+internal enum TokenOf
+{
+    /// <summary>The one that the person gave for their account.</summary>
+    Payer,
+
+    /// <summary>Payzo's own, which stands for no person and opens nothing but the question how a payment stands.</summary>
+    Payzo,
+}
+
+/// <summary>
+/// What a bank wrote about a payment, in ISO's codes: four letters or digits each, with a letter first. The rest is left out,
+/// because a bank can write anything.
+/// </summary>
+[JsonConverter(typeof(Converter))]
+internal readonly partial record struct AuditCode
+{
+    private const string Other = "?";
+
+    private readonly string? _text;
+
+    public AuditCode(string text) => _text = string.Join(' ', text.Split(' ').Select(part => OfIso().IsMatch(part) ? part : Other));
+
+    public override string ToString() => _text ?? Other;
+
+    [GeneratedRegex(@"\A[A-Z][A-Z0-9]{3}\z")]
+    private static partial Regex OfIso();
+
+    private sealed class Converter : JsonConverter<AuditCode>
+    {
+        public override AuditCode Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => throw new NotSupportedException();
+
+        public override void Write(Utf8JsonWriter writer, AuditCode value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
     }
 }
 

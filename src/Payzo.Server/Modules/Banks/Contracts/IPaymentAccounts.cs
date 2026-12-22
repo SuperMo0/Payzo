@@ -15,6 +15,10 @@ internal interface IPaymentAccounts
     /// </summary>
     /// <returns>Null if they have linked no account.</returns>
     Task<PaymentAccount?> FindReceivingAsync(Guid customer, CancellationToken cancellationToken);
+
+    /// <summary>What people call a bank, in the language that the app asks for.</summary>
+    /// <param name="bank">Its id. Payments remember it longer than Payzo may reach the bank, and then it is all there is.</param>
+    string NameOf(string bank);
 }
 
 /// <param name="Id">Of the linked account.</param>
