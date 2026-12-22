@@ -109,6 +109,23 @@ public sealed class CodeLimitTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal("too-many-codes", (await NewBrowser().AskForCodeAsync(_number)).Problem);
     }
 
+    /// <summary>
+    /// While the owner's phone is off, a stranger can ask again and again. If all those codes stayed good as received ones,
+    /// one of hundreds would soon be guessed, and each brings five new tries at a code.
+    /// </summary>
+    [Fact]
+    public async Task A_code_that_never_arrived_proves_nothing()
+    {
+        await StrangersAskAsync(5);
+        var messages = PretendTelegram.Shared.MessagesOf(_number);
+        await ReportAsync(messages[0], "expired");
+        await StrangersAskAsync(1);
+        var newPhone = NewBrowser();
+
+        Assert.Equal("wrong-received-code", (await newPhone.AskForCodeAsync(_number, receivedCode: messages[0].Code)).Problem);
+        Assert.Equal("code", (await newPhone.AskForCodeAsync(_number, receivedCode: messages[1].Code)).Step);
+    }
+
     /// <summary>Otherwise a stranger could go on for ever, although the owner has every one of the codes.</summary>
     [Fact]
     public async Task A_code_that_did_arrive_stays_counted_whatever_is_said_later()
