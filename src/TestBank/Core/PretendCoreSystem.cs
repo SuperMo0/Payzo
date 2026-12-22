@@ -28,8 +28,8 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
         books.Database.SqlQuery<string?>($"select core.name_of({bank}, {accountNumber}) as \"Value\"").SingleAsync(cancellationToken);
 
     /// <remarks>
-    /// The daily limits come with #34 and #59, from tables that the gateway's user can't change. Until then nothing here
-    /// answers <see cref="BookingOutcome.OverLimit"/>.
+    /// The database checks the daily limits, in a trigger that the gateway's user can't change. So they hold also against a
+    /// gateway that doesn't run this code any more.
     /// </remarks>
     public async Task<BookingAnswer> BookAsync(BookingOrder order, CancellationToken cancellationToken)
     {
@@ -54,6 +54,13 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
             return repeat;
         }
 
+        // Only now, after the wait.
+        var now = time.GetUtcNow();
+        if (now >= order.NotAfter)
+        {
+            return new(BookingOutcome.TooLate);
+        }
+
         if (await BalanceOfAsync(from.Number, cancellationToken) < order.Amount)
         {
             return new(BookingOutcome.NotEnoughMoney);
@@ -62,18 +69,25 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
         var line = new BookedLine
         {
             Id = Guid.CreateVersion7(),
+            ArrivalId = Guid.CreateVersion7(),
             Bank = bank,
+            ToBank = order.ToBank,
+            Partner = order.Partner,
             Reference = order.Reference,
             FromAccount = from.Number,
             ToAccount = order.ToAccount,
             Amount = order.Amount,
             IsFromGateway = true,
-            BookedAt = time.GetUtcNow(),
+            BookedAt = now,
         };
         books.Add(line);
         try
         {
             await books.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException { ConstraintName: "daily_limit" })
+        {
+            return new(BookingOutcome.OverLimit);
         }
         catch (DbUpdateException error) when (error.InnerException is PostgresException
         {
@@ -87,14 +101,17 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
         await transaction.CommitAsync(cancellationToken);
         return new(BookingOutcome.Booked, ToBooking(line));
 
-        async Task<BookingAnswer?> FindRepeatAsync() => await FindBookingAsync(order.Reference, cancellationToken) is not { } before ? null
-            : (before.FromAccount, before.ToAccount, before.Amount) == (from?.Number ?? before.FromAccount, order.ToAccount, order.Amount)
-                ? new(BookingOutcome.Booked, before)
+        async Task<BookingAnswer?> FindRepeatAsync() =>
+            await books.Bookings.AsNoTracking().SingleOrDefaultAsync(line => line.Bank == bank && line.Partner == order.Partner && line.Reference == order.Reference && line.IsFromGateway, cancellationToken) is not { } before ? null
+            : (before.FromAccount, before.ToBank, before.ToAccount, before.Amount) == (from?.Number ?? before.FromAccount, order.ToBank, order.ToAccount, order.Amount)
+                ? new(BookingOutcome.Booked, ToBooking(before))
                 : new(BookingOutcome.ReferenceTaken);
     }
 
-    public async Task<Booking?> FindBookingAsync(string reference, CancellationToken cancellationToken) =>
-        await books.Bookings.AsNoTracking().SingleOrDefaultAsync(line => line.Bank == bank && line.Reference == reference && line.IsFromGateway, cancellationToken) is { } line
+    public async Task<Booking?> FindBookingAsync(string partner, string reference, CancellationToken cancellationToken) =>
+        await books.Bookings.AsNoTracking()
+            .Where(line => (line.Bank == bank || line.ToBank == bank) && line.Partner == partner && line.Reference == reference && line.IsFromGateway)
+            .OrderBy(line => line.Id).FirstOrDefaultAsync(cancellationToken) is { } line
             ? ToBooking(line)
             : null;
 
@@ -103,7 +120,7 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
         var begins = new DateTimeOffset(day, TimeOnly.MinValue, Damascus).ToUniversalTime();
         var ends = begins.AddDays(1);
         var lines = await books.Bookings.AsNoTracking()
-            .Where(line => line.Bank == bank && line.IsFromGateway && line.BookedAt >= begins && line.BookedAt < ends)
+            .Where(line => (line.Bank == bank || line.ToBank == bank) && line.IsFromGateway && line.BookedAt >= begins && line.BookedAt < ends)
             .OrderBy(line => line.BookedAt).ThenBy(line => line.Id)
             .ToListAsync(cancellationToken);
         return [.. lines.Select(ToBooking)];
@@ -127,9 +144,12 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
             : null;
 
     private Task<decimal> BalanceOfAsync(string number, CancellationToken cancellationToken) =>
-        books.Bookings.Where(line => line.Bank == bank && (line.ToAccount == number || line.FromAccount == number))
-            .SumAsync(line => line.ToAccount == number ? line.Amount : -line.Amount, cancellationToken);
+        books.Bookings.Where(line => (line.ToBank == bank && line.ToAccount == number) || (line.Bank == bank && line.FromAccount == number))
+            .SumAsync(line => line.ToBank == bank && line.ToAccount == number ? line.Amount : -line.Amount, cancellationToken);
 
-    private static Booking ToBooking(BookedLine line) =>
-        new(line.Reference, line.FromAccount, line.ToAccount, line.Amount, Lira, line.Id.ToString("N"), line.BookedAt);
+    private Booking ToBooking(BookedLine line) => new(
+        line.Partner, line.Reference, line.Bank, line.FromAccount, line.ToBank, line.ToAccount, line.Amount, Lira,
+        LineReference: line.Bank == bank ? line.Id.ToString("N") : null,
+        ArrivalReference: line.ToBank == bank ? line.ArrivalId.ToString("N") : null,
+        line.BookedAt);
 }

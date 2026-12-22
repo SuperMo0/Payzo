@@ -29,6 +29,9 @@ internal sealed record LinkAtBank(BankSettings Bank, string Link)
     public static LinkAtBank Of(ClaimsPrincipal token, GatewaySettings settings) =>
         new(settings.FindBank(token.GetClaim(LinkRequests.BankParameter)!)!, token.GetClaim(LinkClaim)!);
 
+    /// <summary>Whether a token stands for a link at all.</summary>
+    public static bool IsIn(ClaimsPrincipal token) => token.HasClaim(LinkClaim);
+
     /// <summary>Two banks can have the same reference for different people.</summary>
     public static string SubjectOf(BankSettings bank, Person person) => $"{bank.Id}:{person.Id}";
 

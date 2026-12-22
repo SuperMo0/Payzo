@@ -249,12 +249,14 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
             await _phone.ApproveAsync("changePin", "999111");
         }
 
-        Assert.Equal("too-many-pins", (await _phone.ApproveAsync("changePin")).Problem);
+        // On this phone, the PIN approves nothing any more, however long they wait (PaymentLockTests).
+        Assert.Equal("sign-in-again", (await _phone.ApproveAsync("changePin")).Problem);
+        Assert.Equal("too-many-pins", (await _phone.UnlockAsync()).Problem);
         Assert.Equal(HttpStatusCode.OK, (await _phone.ApproveAsync("changePin", _faceId)).Status);
         Assert.Equal(HttpStatusCode.NoContent, (await ChangePinAsync(_phone)).Status);
 
         Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync(NewPin)).Status);
-        Assert.Equal("wrong-pin", (await _phone.UnlockAsync()).Problem); // and there are five new tries
+        Assert.Equal("wrong-pin", (await _phone.UnlockAsync()).Problem); // the wait is over, and the old one is wrong now
     }
 
     /// <summary>Whether a PIN is easy depends on the person's number too, so this must not become a way to ask about it.</summary>
@@ -367,19 +369,8 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
     }
 
     /// <summary>Runs something inside the server, as a request of this phone would.</summary>
-    private async Task AsThisPhoneAsync(Func<IServiceProvider, HttpContext, Task> run)
-    {
-        await using var scope = _copy.Services.CreateAsyncScope();
-        var services = scope.ServiceProvider;
-        services.GetRequiredService<CurrentCustomer>().Set(await server.IdOfAsync(_number));
-        var database = services.GetRequiredService<AccountsDbContext>();
-        await using (await database.Database.BeginTransactionAsync(Cancelled))
-        {
-            services.GetRequiredService<CurrentSession>().Set(await database.Sessions.AsNoTracking().SingleAsync(Cancelled), isLocked: false);
-        }
-
-        await run(services, new DefaultHttpContext { RequestServices = services });
-    }
+    private async Task AsThisPhoneAsync(Func<IServiceProvider, HttpContext, Task> run) =>
+        await _copy.AsPhoneAsync(await server.IdOfAsync(_number), run);
 
     private static CancellationToken Cancelled => TestContext.Current.CancellationToken;
 

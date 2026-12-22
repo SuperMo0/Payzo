@@ -16,7 +16,7 @@ partial class AccountsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222160627_AddSentMessages";
+    public override string LastMigrationId => "20261222201322_LockPayments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -116,6 +116,10 @@ partial class AccountsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("pin_hash");
 
+                b.Property<DateTimeOffset?>("PaymentsLockedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("payments_locked_at");
+
                 b.Property<string>("Phone")
                     .IsRequired()
                     .HasColumnType("text")
@@ -125,6 +129,20 @@ partial class AccountsDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("security_stamp");
+
+                b.Property<DateTimeOffset?>("SignInPinPausedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sign_in_pin_paused_until");
+
+                b.Property<DateTimeOffset?>("SignInPinsUsedUpAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sign_in_pins_used_up_at");
+
+                b.Property<int>("SignInWrongPins")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("sign_in_wrong_pins");
 
                 b.Property<string>("UserName")
                     .IsRequired()
@@ -201,6 +219,14 @@ partial class AccountsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("passkey_id");
 
+                b.Property<DateTimeOffset?>("PinPausedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("pin_paused_until");
+
+                b.Property<DateTimeOffset?>("PinsUsedUpAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("pins_used_up_at");
+
                 b.Property<DateTimeOffset>("SignedInAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("signed_in_at");
@@ -209,6 +235,12 @@ partial class AccountsDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("ticket");
+
+                b.Property<int>("WrongPins")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("wrong_pins");
 
                 b.HasKey("Id")
                     .HasName("pk_sessions");

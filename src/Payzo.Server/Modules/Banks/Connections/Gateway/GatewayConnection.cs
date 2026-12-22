@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authentication;
 using OpenIddict.Abstractions;
 using OpenIddict.Client;
 using OpenIddict.Client.AspNetCore;
+using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Banks.Keys;
 using Payzo.Server.Operations;
 using Polly;
@@ -25,7 +26,7 @@ namespace Payzo.Server.Modules.Banks.Connections.Gateway;
 /// redirects, and read what came back from the address of the request itself. Our app speaks JSON and has a page of its own
 /// for the way back, so this gives OpenIddict's steps what they need.
 /// </remarks>
-internal sealed class GatewayConnection(
+internal sealed partial class GatewayConnection(
     GatewaySettings gateway, IOpenIddictClientFactory transactions, IOpenIddictClientDispatcher dispatcher, OpenIddictClientService client,
     IHttpClientFactory http, IBankingKeys keys, PublishedKeys bankKeys, SignedMessages messages, TimeProvider time,
     ILogger<GatewayConnection> logger) : IBankConnection
@@ -36,12 +37,19 @@ internal sealed class GatewayConnection(
     /// <summary>The permission to send payments. Collecting a shop's fee is a third one, which only shops give.</summary>
     public const string PaymentsPermission = "payments";
 
+    /// <summary>
+    /// The permission to ask how our payments stand. Payzo has it from the bank and not from a person, in a token of its own.
+    /// </summary>
+    private const string PaymentStatusPermission = "payment-status";
+
     /// <summary>Says which bank of a network: in the request, in the state and in the answer.</summary>
     private const string BankName = "bank";
 
     public string Id => gateway.Id;
 
     public IReadOnlyList<Bank> Banks { get; } = [.. gateway.Banks.Select(bank => new Bank(bank.Id, bank.ArabicName, bank.EnglishName, bank.Abilities ?? []))];
+
+    public PaymentTimes Times => gateway.Times;
 
     /// <summary>
     /// For everything that isn't part of OAuth: the client with Payzo's certificate. It repeats a request by itself only if
@@ -141,6 +149,74 @@ internal sealed class GatewayConnection(
         }
     }
 
+    public async Task SendPaymentAsync(PaymentOrder payment, string access, CancellationToken cancellationToken)
+    {
+        var (id, isOnItsWay) = (Guid.NewGuid().ToString("N"), false);
+        try
+        {
+            var token = await TokenForAsync(access, cancellationToken);
+            isOnItsWay = true;
+            PaymentSent(payment.Id, payment.From.Bank);
+            // Not marked as safe to repeat, although it is: how often it is sent, and until when, decides whoever takes care
+            // of the payment.
+            var answer = await AskAsync(
+                "payments", token, id, IsoMessages.PaymentOrder, PaymentMessages.WriteOrder(id, payment, time.GetUtcNow()), IsoMessages.PaymentStatus,
+                cancellationToken, isSafeToRepeat: false);
+            _ = PaymentMessages.ReadStatus(answer, payment);
+        }
+        catch (Exception error) when (AboutPayment(error, isOnItsWay) is { } problem)
+        {
+            throw problem;
+        }
+    }
+
+    public async Task<PaymentAtBank> AskPaymentAsync(PaymentOrder payment, PaymentSide side, CancellationToken cancellationToken)
+    {
+        var account = side == PaymentSide.Payer ? payment.From : payment.To;
+        try
+        {
+            var token = await OwnTokenAsync(cancellationToken);
+            PaymentAsked(payment.Id, account.Bank);
+            var question = new PaymentQuestion(account.Bank, PaymentMessages.ReferenceOf(payment), payment.Uetr);
+            var answer = PaymentAnswer.Read(await AskAsync(
+                "payment-status", token, Guid.NewGuid().ToString("N"), PaymentQuestion.Kind, question.Write(), PaymentAnswer.Kind, cancellationToken));
+            if (!answer.IsKnown)
+            {
+                return PaymentAtBank.NotKnown;
+            }
+
+            var lines = PaymentMessages.ReadLines(answer.Lines!, payment, account);
+            if (side == PaymentSide.Recipient)
+            {
+                return new(IsKnown: true, BankSays.NotDone, WhyRefused.Other, Code: null, lines);
+            }
+
+            var (code, reasons) = PaymentMessages.ReadStatus(
+                answer.Status ?? throw new BadMessageException("It doesn't say how the payment stands."), payment);
+            // This gateway hears from all of its banks. About any other it can only say that the money has left.
+            var says = PaymentCodes.Read(code, reasons, canKnowOfArrival: Banks.Any(bank => bank.Id == payment.To.Bank));
+            return new(IsKnown: true, says, PaymentCodes.WhyOf(reasons), string.Join(' ', [code, .. reasons]), lines);
+        }
+        catch (Exception error) when (AboutPayment(error, isOnItsWay: true) is { } problem)
+        {
+            throw problem;
+        }
+    }
+
+    /// <summary>
+    /// Where money moves, no HTTP status is a refusal: whatever answered may not have been the bank, or may have failed after
+    /// the bank had begun. That goes for 403 too: something in between can send one after the bank has done its work.
+    /// </summary>
+    /// <param name="isOnItsWay">Whether a message about the payment can have reached the bank by then.</param>
+    private static BankConnectionException? AboutPayment(Exception error, bool isOnItsWay) => error switch
+    {
+        BadMessageException => new(BankProblem.Unclear, $"Its answer about a payment doesn't count. {error.Message}", error),
+        AnswerDoesNotFitException => new(BankProblem.DoesNotFit, error.Message, error),
+        BankConnectionException { Problem: BankProblem.Refused } => new(BankProblem.Unclear, error.Message, error),
+        BankConnectionException { Problem: BankProblem.LinkEnded } when isOnItsWay => new(BankProblem.Unclear, error.Message, error),
+        _ => null,
+    };
+
     public async Task GiveBackAsync(string access, CancellationToken cancellationToken)
     {
         try
@@ -199,10 +275,36 @@ internal sealed class GatewayConnection(
         }
     }
 
-    /// <summary>Sends a signed question, and opens the signed answer to it. A question changes nothing, so it can be sent again.</summary>
-    /// <returns>The ISO message in the answer.</returns>
+    /// <summary>
+    /// A token that Payzo gets for itself, with its certificate (RFC 6749, 4.4). It opens nothing but
+    /// <see cref="AskPaymentAsync"/>.
+    /// </summary>
+    private async Task<string> OwnTokenAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var token = await client.AuthenticateWithClientCredentialsAsync(new()
+            {
+                RegistrationId = gateway.Id,
+                Scopes = [PaymentStatusPermission],
+                CancellationToken = cancellationToken,
+            });
+            return token.AccessToken;
+        }
+        catch (OpenIddictExceptions.ProtocolException error)
+        {
+            throw new BankConnectionException(
+                error.Error is Errors.ServerError or Errors.TemporarilyUnavailable ? BankProblem.NoAnswer : BankProblem.Unclear,
+                $"It gave no token for asking about a payment. {error.Error}: {error.ErrorDescription}", error);
+        }
+    }
+
+    /// <summary>Sends a signed message, and opens the signed answer to it.</summary>
+    /// <param name="isSafeToRepeat">True for a question: it changes nothing, so it can be sent again by itself.</param>
+    /// <returns>The message in the answer.</returns>
     private async Task<string> AskAsync(
-        string address, string token, string id, string questionKind, string question, string answerKind, CancellationToken cancellationToken)
+        string address, string token, string id, string questionKind, string question, string answerKind, CancellationToken cancellationToken,
+        bool isSafeToRepeat = true)
     {
         var bank = gateway.Issuer!.AbsoluteUri;
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(gateway.ServerAddress!, address));
@@ -212,13 +314,15 @@ internal sealed class GatewayConnection(
         try
         {
             var bankClient = http.CreateClient(HttpClientFor(gateway.Id));
-            using var response = await bankClient.SendAsync(request.MarkAsSafeToRepeat(), cancellationToken);
+            using var response = await bankClient.SendAsync(isSafeToRepeat ? request.MarkAsSafeToRepeat() : request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 throw new BankConnectionException(
                     response.StatusCode switch
                     {
                         HttpStatusCode.Forbidden => BankProblem.LinkEnded, // somebody ended it in the bank's own system
+                        // Something on the way gave up waiting, or wants us to slow down. That says nothing about the bank.
+                        HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests => BankProblem.NoAnswer,
                         >= HttpStatusCode.InternalServerError => BankProblem.NoAnswer,
                         >= HttpStatusCode.BadRequest => BankProblem.Refused,
                         _ => BankProblem.Unclear,
@@ -235,6 +339,12 @@ internal sealed class GatewayConnection(
             throw new BankConnectionException(BankProblem.NoAnswer, $"It didn't answer at {address}.", error);
         }
     }
+
+    [LoggerMessage(LogLevel.Information, "Payment {PaymentId} goes to {Bank}, with the token of the payer.")]
+    private partial void PaymentSent(Guid paymentId, string bank);
+
+    [LoggerMessage(LogLevel.Information, "{Bank} is asked about payment {PaymentId}, with Payzo's own token.")]
+    private partial void PaymentAsked(Guid paymentId, string bank);
 
     /// <summary>OpenIddict's own record of one exchange. It needs the request to know the browser by its cookie.</summary>
     private async Task<OpenIddictClientTransaction> TransactionForAsync(HttpContext browser)

@@ -39,6 +39,18 @@ internal sealed class Session
     /// </summary>
     public Guid? PasskeyId { get; init; }
 
+    /// <summary>How many wrong PINs in a row were typed on this phone.</summary>
+    public int WrongPins { get; init; }
+
+    /// <summary>Until then, no PIN counts on this phone.</summary>
+    public DateTimeOffset? PinPausedUntil { get; init; }
+
+    /// <summary>
+    /// When five wrong ones in a row were typed on this phone, if ever. From then on, wrong ones that are typed here pause
+    /// only this phone. So nobody who holds it, or a copy of its cookie, can lock the owner's payments again and again.
+    /// </summary>
+    public DateTimeOffset? PinsUsedUpAt { get; init; }
+
     internal sealed class Configuration : IEntityTypeConfiguration<Session>
     {
         public void Configure(EntityTypeBuilder<Session> builder)
@@ -46,6 +58,7 @@ internal sealed class Session
             builder.Property(session => session.Id).ValueGeneratedNever();
             builder.HasIndex(session => session.KeyHash).IsUnique();
             builder.HasOne<Customer>().WithMany().HasForeignKey(session => session.CustomerId);
+            builder.Property(session => session.WrongPins).HasDefaultValue(0);
             builder.Property(session => session.ActiveAt).HasConversion(EncryptedText.Column);
             builder.HasOne<Passkey>().WithMany().HasForeignKey(session => session.PasskeyId).OnDelete(DeleteBehavior.SetNull);
         }

@@ -13,6 +13,9 @@ internal sealed class CurrentSession
     /// <summary>Whether Face ID is turned on for this phone.</summary>
     public bool HasPasskey => _session?.PasskeyId is not null;
 
+    /// <summary>Whether five wrong PINs were typed on this phone since it signed in.</summary>
+    public bool HasUsedUpPins => _session?.PinsUsedUpAt is not null;
+
     /// <summary>Whether the person has to unlock first. Also true if nobody asked yet.</summary>
     public bool IsLocked { get; private set; } = true;
 

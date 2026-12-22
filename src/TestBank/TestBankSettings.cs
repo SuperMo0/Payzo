@@ -23,6 +23,17 @@ internal sealed class TestBankSettings
     [Range(0, 100_000_000)]
     public int OpeningMoney { get; init; } = 250_000;
 
+    /// <summary>
+    /// How much the gateway can move from one account in a day, in lira. It is the bank's own limit, for the day when somebody
+    /// takes over a partner or the gateway, so it is higher than what a partner lets its customers send.
+    /// </summary>
+    [Range(1, 100_000_000)]
+    public int MostADayFromAccount { get; init; } = 250_000;
+
+    /// <summary>The same for all accounts of a bank together.</summary>
+    [Range(1, 1_000_000_000)]
+    public int MostADayFromAll { get; init; } = 100_000_000;
+
     /// <summary>The banks, by id, that don't tell anybody how old their customers are.</summary>
     public string[] KeepAgePrivate { get; init; } = [];
 }

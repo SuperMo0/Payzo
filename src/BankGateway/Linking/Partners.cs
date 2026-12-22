@@ -54,10 +54,12 @@ internal static class Partners
                 Permissions.Endpoints.Revocation,
                 Permissions.GrantTypes.AuthorizationCode,
                 Permissions.GrantTypes.RefreshToken,
+                Permissions.GrantTypes.ClientCredentials,
                 Permissions.ResponseTypes.Code,
                 Permissions.Prefixes.Scope + LinkPermissions.Account,
                 Permissions.Prefixes.Scope + LinkPermissions.Payments,
                 Permissions.Prefixes.Scope + LinkPermissions.Fees,
+                Permissions.Prefixes.Scope + PartnerPermissions.PaymentStatus,
             },
             Requirements = { Requirements.Features.ProofKeyForCodeExchange, Requirements.Features.PushedAuthorizationRequests },
         };

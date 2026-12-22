@@ -19,12 +19,14 @@ partner ──────────┘                                   asks
 | `FindPersonAsync(link)` | Name, phone number, birthday if the bank shares it, account number | Find somebody without a link |
 | `ReadBalanceAsync(link)` | What can be spent now | Read an account without a link |
 | `FindNameAsync(account number)` | Whose account it is: the full name, or the part of it that the bank wants to show. It needs no link | Say anything else about the account |
-| `BookAsync(order)` | Moves money once, and stores the reference in the same step | Move it again for a reference it knows |
-| `FindBookingAsync(reference)` | What was booked with this reference. Remembers it for at least 90 days, also after the link has ended | Say "nothing" about money that is about to move |
+| `BookAsync(order)` | Moves money once, to an account at this bank or another one, and stores the partner and its reference in the same step | Move it again for a reference of this partner that it knows, or after the time that the order names. Give an answer that isn't certain |
+| `FindBookingAsync(partner, reference)` | What left or arrived at this bank for this partner with this reference. Remembers it for at least 90 days, also after the link has ended | Say "nothing" when your system didn't answer |
 | `ListDayAsync(day)` | Everything booked through the gateway that day | Leave out what came back |
 | `EndLinkAsync(link)` | Ends a link. Twice does no harm | Leave the account open to the gateway |
 
 Amounts are decimals with two places, with their currency.
+
+**Your system may be slow.** If it doesn't answer in time, throw. The order may stay in its queue: the gateway remembers that, sends it again if the partner does, and calls nothing refused before the time in the last order is over. What it needs from your system is only that it looks at that time right before it books. Give up on a call after some seconds, so that partners aren't left waiting.
 
 **2. A page where the customer signs in and chooses an account.** It is an ordinary ASP.NET Core authentication scheme. When the gateway asks it to sign somebody in, it gets a `SignInRequest` with the bank and the phone number that the partner knows. When the customer has chosen an account, the page tells the core system to note a link under a random reference, and signs in with that reference in the claim `link`. A customer who doesn't want to, or can't, is signed in with the claim `declined` instead. The gateway then sends them back to the partner, which reads that they didn't agree.
 
@@ -47,8 +49,14 @@ Before the first start, after every new version and after changing a partner, ru
 The gateway can be reached from outside, so think of the day when somebody breaks into it. Three things keep the rest of the bank safe, and the gateway can't change any of them:
 
 - **Only linked accounts.** Give the gateway a user of its own that sees nothing else. In the test bank, PostgreSQL does this with row-level security: `Core/Migrations` shows how.
-- **A daily limit** for each account and for all together. `BookAsync` answers `OverLimit`. The test bank doesn't have it yet.
+- **A daily limit** for each account and for all together. `BookAsync` answers `OverLimit`. Let the database keep to it, by its own clock, so that it holds also against a gateway that somebody has changed. `Core/Migrations` in the test bank shows how. If you copy it, keep the line `update core.daily_limits set for_all = for_all`, although it changes nothing. Whoever books writes to that row first, so bookings at the same moment come one after the other. With `select … for update` instead, a gateway that runs its transactions in `repeatable read` would get around the limit: it waits too, and then still counts what was booked when it began. We tried both.
 - **The bank's page runs apart from the gateway,** with a user of its own. Whoever takes over the one doesn't have the other. In the test bank both are one program for now, because its money isn't real.
+
+## Paying, and asking how it stands
+
+A partner orders a payment with the token of the person who pays. For asking afterwards it has a token of its own, which it gets with its certificate and which stands for no person, because a person can end the link at any time. That token opens nothing else, and only payments that this partner has sent.
+
+The gateway writes down each order before it calls `BookAsync`. After that the books decide: what `FindBookingAsync` finds is paid, if it is exactly the payment that was ordered. If nothing is there a minute after the last message about the payment ran out, the gateway says "refused", for good. So your system must not book an order after its time. If it does, the gateway shows the line beside the refusal and writes an error into its log. What was in your books once stays paid for the gateway, also when your system has forgotten it after 90 days, and it never sends you that order again.
 
 ## Settings
 
@@ -82,4 +90,4 @@ Customers and partners' servers come in through different addresses. The second 
 
 ## What it writes down
 
-The gateway's database has the partners, what customers agreed to, and the tokens it gave out. It never holds a name. An answer, for example with a balance, stays for about ten minutes and encrypted, so that the same question gets the same answer when the first one got lost. What a partner asked for stays there for about a day, encrypted, and has the phone number in it. Its log has none of them either, as long as the category `OpenIddict` stays at `Warning`: below that, it writes down what partners ask.
+The gateway's database has the partners, what customers agreed to, the tokens it gave out, and the payments that partners ordered. Those stay for good, with both account numbers and the amount encrypted. It never holds a name. An answer, for example with a balance, stays for about ten minutes and encrypted, so that the same question gets the same answer when the first one got lost. What a partner asked for stays there for about a day, encrypted, and has the phone number in it. Its log says which partner ordered or asked about which payment, and has none of these either, as long as the category `OpenIddict` stays at `Warning`: below that, it writes down what partners ask.

@@ -17,4 +17,11 @@ public interface IApprovals
     /// person. A passkey counts only if it signed the challenge that was made for exactly this subject.
     /// </summary>
     Task<ApprovalCheck> CheckAsync(Proof proof, ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Says why this person can't approve any payment now, for example after five wrong PINs. Ask it when a payment is
+    /// prepared, so that nobody goes through all the steps in vain. <see cref="CheckAsync"/> asks again.
+    /// </summary>
+    /// <returns>What to answer, or null if they can.</returns>
+    Task<IResult?> WhyNoPaymentAsync(CancellationToken cancellationToken);
 }

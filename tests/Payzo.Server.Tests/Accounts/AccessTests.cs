@@ -50,6 +50,7 @@ public sealed class AccessTests(PayzoServer server)
         { "POST", "/me/passkey", """{ "passkey": {} }""" },
         { "POST", "/me/passkey/options", null },
         { "POST", "/receiving-account/options", """{ "account": "01938f00-0000-7000-8000-000000000001" }""" },
+        { "POST", "/recipients/search", """{ "phone": "0944123456" }""" },
         { "POST", "/session/activity", null },
         { "POST", "/session/unlock", """{ "pin": "481516" }""" },
         { "POST", "/session/unlock/options", null },

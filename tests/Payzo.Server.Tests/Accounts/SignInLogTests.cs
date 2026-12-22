@@ -91,6 +91,7 @@ public sealed class SignInLogTests(PayzoServer server)
                 $"Customer {customer} signed up.",
                 $"Customer {customer} signed in.",
                 $"Customer {customer} typed a wrong PIN.",
+                $"Customer {customer} can't pay until they choose a new PIN: the fifth wrong one was typed.",
                 $"Customer {customer} typed too many wrong PINs and has to wait.",
                 "A phone number was used for too many PINs within a minute and has to wait.",
                 "The ticket of session ",

@@ -6,12 +6,12 @@ Google's key service and its locked bucket are for the test. With real money, bo
 
 ## The chain
 
-1. **The record** is saved in the same transaction as what it describes, so there is never one without the other. It says who, what, about which ids, when, and why. `payzo_app` can add and read records, nothing else.
+1. **The record** is saved in the same transaction as what it describes, so there is never one without the other. It says who, what, about which ids, when, and why. `payzo_app` can add records and nothing else. It can't even read them, so whoever takes over the server doesn't learn there who paid whom. The worker gets a user that can (#45).
 2. **A background worker** gives each new record the next position and a hash: SHA-256 of the hash before it and the record's text, exactly as stored. This goes into a table of its own, so payments never wait for the chain.
 
 Change, remove or insert a record, and every hash after it is wrong.
 
-**Records hold ids, never names or numbers,** so closing an account never needs a change here. Staff choose their reason from a list and add the case's number. Free text stays in the case, where it can be deleted.
+**Records hold ids, never names or numbers,** so closing an account never needs a change here. The code has no place for a text in a record: each kind is a type of its own in `AuditDetails`, made of ids, amounts, choices from a list and our own words, and a word that could be a person's is refused. Staff choose their reason from a list and add the case's number. Free text stays in the case, where it can be deleted.
 
 **Every ledger entry has a record that repeats its lines:** payment steps, money that came back later, and corrections (ADR 0005). Somebody who changes the ledger would have to change the audit log too.
 
