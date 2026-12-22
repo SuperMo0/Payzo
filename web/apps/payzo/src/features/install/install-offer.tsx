@@ -2,9 +2,10 @@ import { Button } from "@payzo/ui/button"
 import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
 import { lazy, type ReactNode, Suspense, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { useInstalled } from "@/shared/installed"
 import { OfferCard } from "@/shared/offer-card"
 import { recordError } from "@/shared/telemetry/record-error"
-import { askQuestion, hideOffer, useInstall } from "./install"
+import { askQuestion, hideOffer, useInstall, useOffer } from "./install"
 
 const loadGuide = () => import("./install-guide")
 const LazyGuide = lazy(async () => ({
@@ -14,11 +15,11 @@ const LazyGuide = lazy(async () => ({
 /** On Home: offers to add the app, until the person has looked at it or put it away. */
 export function InstallOffer() {
   const { t } = useTranslation()
-  const offered = useInstall(({ offered }) => offered)
+  const seen = useOffer(({ seen }) => seen)
   const adding = useAdding()
   return (
     <>
-      {offered && adding.possible ? (
+      {!seen && adding.possible ? (
         <OfferCard
           title={t("install.title")}
           text={t("install.text")}
@@ -57,7 +58,9 @@ type Step = "start" | "opening" | "guide" | "guideFailed" | "questionFailed"
 
 /** What has happened since the tap. It ends with the screen, so nothing opens on the next one. */
 function useAdding() {
-  const way = useInstall(({ way }) => way)
+  const installed = useInstalled()
+  const found = useInstall(({ way }) => way)
+  const way = installed ? null : found
   const [step, setStep] = useState<Step>("start")
 
   const start = async () => {
