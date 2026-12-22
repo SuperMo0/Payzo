@@ -35,7 +35,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/
 
 - Start everything: `docker compose up --build --wait`. The app is on http://localhost:8080 and the traces are on http://localhost:3000.
 - Server: `dotnet test`, and `dotnet format --verify-no-changes`.
-- Web, in `web/`: `pnpm install` once, then `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test:unit`, `pnpm build` and `pnpm size`, which checks the limit of the first download.
+- Web, in `web/`: `pnpm install` once, then `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test:unit`, `pnpm build` and `pnpm size`, which checks the limits of what a phone downloads.
 - Component gallery, in `web/`: `pnpm gallery` opens it, and `pnpm test:gallery` tests it.
 - Browser tests, in `web/`: `pnpm test:browser`. They and the gallery's tests need a browser, installed once with `pnpm --filter @payzo/e2e exec playwright install chromium`. To test a stack that is already running, set the variables named in `web/e2e/stack.ts`.
 - Look for security mistakes in the running app: `docker compose run --rm zap`. If ZAP can't write its report on Linux, run `chmod o+w deploy/zap` first.

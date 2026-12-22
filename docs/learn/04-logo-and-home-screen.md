@@ -4,9 +4,9 @@ Ticket [#28](https://github.com/SuperMo0/Payzo/issues/28)
 
 ## What it does
 
-Payzo has a logo now: a rounded **p** with two arcs in it, like a signal that leaves your phone. You can put the app on your home screen, where it opens full screen like any other app. Chrome, on Android and on computers, asks you itself after a tap. An iPhone can't ask, so a short guide shows which buttons to press.
+Payzo has a logo now: a rounded **p** with two arcs in it, like a signal that leaves your phone. You can put the app on your home screen, where it opens full screen like any other app. Chrome, on Android and on computers, asks you itself after a tap. An iPhone can't ask, so a short guide shows which buttons to press. A page in Safari can't find out either whether you have added the app, so there "Me" goes on offering it.
 
-Without internet the app still opens and says that you are offline. When the connection is back, it carries on by itself. And when a new version is out, the app offers it and waits for your answer.
+Without internet the app still opens and says that you are offline. When the connection is back, the screen updates by itself. Payments are different: what you tap without internet fails at once and is never sent later. And when a new version comes out while the app is open, the app offers it and waits for your answer.
 
 ## Where things are
 
@@ -27,24 +27,26 @@ Without internet the app still opens and says that you are offline. When the con
 
 **A helper between the app and the internet.** A *service worker* is a small program that the browser runs beside the page. It sees every request the page makes, and it can answer with a file it kept. That is how the app opens without internet. It is powerful, so ours has one strict rule: it keeps the app's own files, which are the same for everybody, and nothing else. Your name or a payment never goes in there, because somebody else may use the phone after you.
 
+**Ask first, then use what you have.** The helper could always answer with the page it kept. That is the fastest, but think of a new version with a mistake that leaves the screen empty: every reload would bring the same empty page back. So it asks our server for the page first. If no answer comes within two seconds, it opens the kept one. Now one reload is enough to get a repaired version. The price is one short question to the server each time the app opens.
+
 **"Online" can be a lie.** A phone on Wi-Fi says that it is online, also when the Wi-Fi leads nowhere. So the app doesn't believe it. When a request fails, it asks our server for the smallest answer there is. No answer at all means offline. An answer that takes long only means slow, and that is something else: telling people with a slow connection that they have none would be wrong, and annoying.
 
-**Never change the app under somebody's hands.** A new version could simply load itself, but then the amount you were typing would be gone. So the new version waits beside the old one until you say yes, or until you close the app. If you have the app open twice, the other one stays as it is and gets its own offer.
+**Never change the app under somebody's hands.** A new version could simply load itself, but then the amount you were typing would be gone. So the new version waits beside the old one until you say yes, or until you open the app again. The offer also has its place: only on Home and in Me, where nobody types an amount, and at the end of the screen. If it pushed a "Pay" button up, your finger could land on "Update" instead. If you have the app open twice, the other one stays as it is and gets its own offer.
 
 **A page and its files belong together.** The names of our files change with their content. During an update, a phone could get the old page with the new files, or the other way round, and show nothing at all. So the list of files also has a fingerprint of the page. If one piece doesn't fit, the phone throws the new version away, keeps the old one and tries again later.
 
-**Every kilobyte costs somebody money.** On a slow or expensive connection, the first visit decides whether people stay. We made it a fifth smaller, to about 196 kB, mostly by using the small edition of one package and packing the files tighter. Now a check fails when it grows past a limit, and it names what grew. The service worker waits too: it only starts when your first screen is finished.
+**Every kilobyte costs somebody money.** On a slow or expensive connection, the first visit decides whether people stay. We made it a fifth smaller, to about 198 kB, mostly by using the small edition of one package and packing the files tighter. When your first screen is finished, the service worker starts and fetches the rest of the app: about 52 kB more, so 250 kB in all. Both numbers have a limit now, and a check that fails names what grew. The code of other people, which rarely changes, is in a file of its own. So when we change a word, your phone fetches about 13 kB again instead of 193.
 
 ## How we know it works
 
 - **Installing.** A test installs the app in a real browser, opens it from there and checks that it has the whole screen. No program can press the buttons of an iPhone, so somebody has to try that part by hand.
 - **Offline.** The tests cut the connection in different ways: no signal, Wi-Fi that leads nowhere, a very slow connection, and a server that is down. Only the first two may say "offline".
-- **Nothing personal is kept.** A test uses the app with a made-up name and phone number, then searches every place where the browser can store something.
-- **New versions.** A stand-in for our server publishes a "next version" with new file names. The tests check that nothing changes until somebody asks, also with two tabs open, and that half a version is never used.
+- **Nothing personal is kept.** A test opens every screen with a made-up name and phone number, then looks through the places where a page can keep something: the kept files, the storage, the databases and the cookies. Our code can't even use those places without a check complaining, except in the three files that need them.
+- **New versions.** A stand-in for our server publishes a "next version" with new file names. The tests check that nothing changes until somebody asks, also with two tabs open, and that half a version is never kept. One of them publishes a version that breaks as it starts, then a repaired one, and reloads once.
 
 ## Try it yourself
 
 - Open the app at <http://localhost:8080>, stop everything with `docker compose stop`, and reload the page. What still works?
 - Start it again and watch the message disappear. You don't have to touch anything.
 - In `drawing.ts`, change one number and run `pnpm brand`. How many files changed?
-- Change a word in the app and run `docker compose up --build --wait`. Reload the page. Why do you still see the old word, and what does the app offer you?
+- Change a word in the app and run `docker compose up --build --wait` while the app is open. Why do you still see the old word? Reload the page. What changed, and which files did the browser fetch again?
