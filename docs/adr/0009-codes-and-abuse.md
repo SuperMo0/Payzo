@@ -8,7 +8,8 @@ A code proves that somebody holds a phone. Sending one costs money, tells a stra
 
 - **Each call may take 2.5 seconds,** because the app waits ten for the whole answer. Only the message itself is repeated after a lost answer: one request id is good for one message, so nobody gets two. The question is never repeated, because it could cost money twice. After many failures nobody asks Telegram for 15 seconds, then twice as long each time, up to five minutes. Until then people hear at once that it doesn't work.
 - **Reports** from Telegram count only with its signature and a time within five minutes. They say whether a message arrived and whether the money came back. They can come twice or in any order.
-- **Only a clear no is free.** If a page of somebody in between comes back, or nothing, we may have paid. So it counts for the day's money. While Telegram is down for hours, each copy of the server counts about 12 such questions an hour, which is why the breaks get longer. With two copies, that is what sign-up may cost in a day after about 17 hours, and then it stays paused until the next day.
+- **What certainly never reached them is free:** no connection, no such address, or the wrong server behind it. We know it because .NET hasn't taken the question yet, so an outage of the network costs nothing.
+- **Of the rest, only a clear no is free.** If a page of somebody in between comes back, or nothing, we may have paid. So it counts for the day's money. After ten such questions within half a minute, a server asks less and less, down to 12 an hour. But 16 of them are all that sign-up may cost in a day of 20 cents. So if Telegram answers with nonsense for a while, sign-up is paused until the next day, also if Telegram is back sooner.
 - **Telegram writes the message.** We can only give it the code. So the warning not to pass it on, and to type it only at Payzo's address, stands on the screen where people type it, and in our SMS.
 - **Telegram has no list of its errors.** Those that start with `PHONE_NUMBER_` count as "this number has no Telegram". All others are ours to fix, such as an empty account, and stand in the log as errors. #57 has to try this with a real number that has no Telegram.
 
@@ -28,7 +29,7 @@ Every message is a row in `accounts.sent_messages`: channel, result, cost, and t
 | Wrong codes for a number | 5 an hour, 10 a day, over all its codes | A stranger who tries every day finds a code about once in 50,000 days |
 | Codes for one phone | 10 an hour, 20 a day, for all numbers | A family can sign up together |
 | Codes for one internet address | 120 an hour | See below |
-| Money | 5 US dollars a day | 500 codes by Telegram |
+| Money | 20 US cents a day, for now | About 20 codes by Telegram, enough for trying Payzo out. See below |
 
 Hours and days are those of the clock, so twice as many can come close together where two meet. All are settings.
 
@@ -44,9 +45,11 @@ What stays: with ten wrong guesses at codes that never arrived, a stranger can s
 
 **Whoever proves a number takes what they used out of the strangers' count.** Otherwise a stranger would get one code less than for other numbers, and know that somebody here uses Payzo. That holds for everything within one sign-in, also when the person goes back and types the same number again. What stays: strangers can notice that somebody asked for a code and never typed it.
 
-**An internet address isn't a person.** In Syria a mobile network may put a whole city behind one. So this limit only slows a flood from one place: it takes more than three hours to use up a day's money, which leaves time to react to the alarm. It ends with the hour, doesn't count phones that have proven the number, and ignores addresses that aren't on the internet. But it can be held full: questions about numbers without Telegram cost nobody anything and still count, because each answer tells a stranger something. Somebody who asks 120 of them every hour keeps every new phone behind the same address from getting a first code. Only a received code gets past that.
+**An internet address isn't a person.** In Syria a mobile network may put a whole city behind one. So this limit only slows a flood from one place. It doesn't protect the money of a day, as long as that is 20 cents: one address can use it up within minutes, and even one phone within two hours. It ends with the hour, doesn't count phones that have proven the number, and ignores addresses that aren't on the internet. But it can be held full: questions about numbers without Telegram cost nobody anything and still count, because each answer tells a stranger something. Somebody who asks 120 of them every hour keeps every new phone behind the same address from getting a first code. Only a received code gets past that.
 
-**When the money of the day is used up,** sign-up pauses until the next day, at three at night in Damascus. The log says so once, as critical, and the metric `payzo.codes.paused` counts each request. The last fifth is kept for phones that have signed in before, three codes a day for each number. So bots that spend it all keep out everybody whose phone hasn't proven its number until then: new people, and customers with a new phone or deleted cookies. And somebody with many numbers of their own could use up the last fifth too. The budget counts money and not messages, because an SMS may cost 35 times as much. Telegram's account is prepaid, so what is on it is the last limit of all.
+**A day has 20 cents** (`SignIn:DailyBudgetUsd`), which is what the owner chose for the start. In Telegram that is 20 codes: 16 for everybody, and the last fifth, four, for phones that have signed in before, three a day for each number. So a day has room for about 16 new people, and one stranger who wants to can take it all within minutes. Then nobody new gets in until the next day. That is fine while a few people try Payzo out. **Raise it before inviting many people:** `PAYZO_CODES_USD_A_DAY` in `.env`, and a restart. It needs no new release.
+
+**When the money of the day is used up,** sign-up pauses until the next day, at three at night in Damascus. The log says so once, as critical, and the metric `payzo.codes.paused` counts each request. Bots that spend it all keep out everybody whose phone hasn't proven its number until then: new people, and customers with a new phone or deleted cookies. And somebody with many numbers of their own could use up the last fifth too. The budget counts money and not messages, because an SMS may cost 35 times as much. At 20 cents a day no SMS fits in, so the server doesn't start if SMS is on and one costs more than sign-up may. Telegram's account is prepaid, so what is on it is the last limit of all.
 
 ## The bot check
 
@@ -56,7 +59,7 @@ What stays: with ten wrong guesses at codes that never arrived, a stranger can s
 - **A solution counts once,** for all copies of the server together, for ten minutes, and only for a sign-in code. The question is signed, and what it is for stands in it.
 - **250 tries of 5,000 rounds on average** (`SignIn:BotCheck`). In Chromium on our test machine that takes 0.3 seconds, with the processor held back to a quarter 1.3, to a sixth 1.9, and to an eighth 2.7. So a cheap phone should need one to two seconds, while the person types. Nobody has measured a real one yet.
 - **The browser calculates (Web Crypto), without a worker of ours.** If it can't, the person hears what to do.
-- **A computer with a graphics card is thousands of times faster than a phone.** Whoever wants to spend our five dollars can. That is why the limits and the budget are what really holds.
+- **A computer with a graphics card is thousands of times faster than a phone.** Whoever wants to spend our 20 cents can. That is why the limits and the budget are what really holds.
 
 ## Considered
 
