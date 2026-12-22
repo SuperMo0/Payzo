@@ -23,5 +23,6 @@
     "checking": "Checking…"
   },
   "phoneEnding": "a number that ends in {{digits}}",
-  "notifications": "Notifications"
+  "notifications": "Notifications",
+  "testMoney": "Test money, not real money"
 }

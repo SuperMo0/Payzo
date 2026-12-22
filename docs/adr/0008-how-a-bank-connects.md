@@ -2,7 +2,7 @@
 
 ADR 0004 says what Payzo and a bank speak. This page says how a bank gets there, and what people see where it can do less. In December 2026 we found no bank in Syria with a public interface for this, so a bank has to do as little as possible.
 
-**A connection stands for one bank, or for a network with several.** Each linked account knows its bank and its connection.
+**A connection stands for one bank, or for a network with several.** Each linked account knows its bank, and the settings say which connection reaches it.
 
 ## Three ways
 
@@ -12,7 +12,7 @@ ADR 0004 says what Payzo and a bank speak. This page says how a bank gets there,
 
 FAPI 2.0 and ISO 20022 built by the bank itself stay the goal. The gateway speaks the same, so a bank can replace it one day and Payzo doesn't notice.
 
-**The gateway never makes a link.** The customer chooses the account on the bank's own page, which talks to the core system. The core system notes the link under a random reference, and the gateway gets only that. It can use a link and end it, but it can't make one, and it can't even name another account to pay from. A daily limit in the core system is the second line of defence. So whoever takes over a gateway doesn't have the bank.
+**The gateway never makes a link.** The customer chooses the account on the bank's own page, which talks to the core system. The core system notes the link under a random reference, and the gateway gets only that. It can use a link and end it, but it can't make one, and it can't even name another account to pay from. A daily limit in the core system is the second line of defence, and comes with #34 and #59. So whoever takes over a gateway doesn't have the bank.
 
 This needs the page and the gateway to run apart from each other. In the test bank, PostgreSQL keeps the gateway's user to linked accounts, but the page and the gateway are one process.
 

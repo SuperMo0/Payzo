@@ -25,6 +25,9 @@ public sealed record ApprovalSubject
     /// <summary>Opening this phone again after it was locked.</summary>
     public static ApprovalSubject Unlock { get; } = new("unlock");
 
+    /// <summary>Linking a bank account. Which one, the person then says on the bank's own page.</summary>
+    public static ApprovalSubject LinkAccount { get; } = new("link-account");
+
     /// <summary>One payment, as its intent says it: this account, this recipient and this amount.</summary>
     /// <param name="intent">The id of the payment intent. What it says must not change afterwards (<c>money.md</c>).</param>
     public static ApprovalSubject Payment(Guid intent) => new($"payment/{intent}");

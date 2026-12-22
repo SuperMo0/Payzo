@@ -21,6 +21,8 @@ export const SCREENS = [
   "/me",
   "/me/face-id",
   "/me/pin",
+  "/link",
+  "/bank-link/test-banks",
   "/an-old-link",
 ]
 

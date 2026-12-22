@@ -1,0 +1,85 @@
+namespace BankGateway.CoreSystem;
+
+/// <summary>
+/// What the gateway needs from the bank's own system. A bank writes this once, and README.md beside this project says how.
+/// The gateway does everything else: certificates, signatures, repeats and time limits.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The bank's system doesn't have to trust the gateway. A customer chooses an account on the bank's own page, and the
+/// bank's system notes that as a <em>link</em>. The gateway gets only its reference. It can use the accounts behind such
+/// links and no others, and it can end a link but never make one.
+/// </para>
+/// <para>Amounts are decimals with at most two places, as in the bank's own books and in ISO 20022.</para>
+/// </remarks>
+public interface ICoreSystem
+{
+    /// <summary>Finds who made a link, and for which account.</summary>
+    /// <returns>Null if there is no such link (any more).</returns>
+    Task<Person?> FindPersonAsync(string link, CancellationToken cancellationToken);
+
+    /// <summary>Reads what can be spent now from the account behind a link.</summary>
+    /// <returns>Null if there is no such link (any more).</returns>
+    Task<Balance?> ReadBalanceAsync(string link, CancellationToken cancellationToken);
+
+    /// <summary>Finds whose account a number is, so that a payer sees it before paying. It needs no link.</summary>
+    /// <returns>The full name, or the part of it that the bank wants to show. Null if there is no such account.</returns>
+    Task<string?> FindNameAsync(string accountNumber, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Moves money once. The same reference with the same content again moves nothing, and gets the first booking, also
+    /// after the link has ended. The bank's system stores the reference in the same step as the booking, and checks its own limits there.
+    /// </summary>
+    Task<BookingAnswer> BookAsync(BookingOrder order, CancellationToken cancellationToken);
+
+    /// <summary>Finds what was booked with this reference.</summary>
+    /// <returns>Null if nothing was.</returns>
+    Task<Booking?> FindBookingAsync(string reference, CancellationToken cancellationToken);
+
+    /// <summary>Lists what was booked through the gateway on one day, by the bank's own calendar, the oldest first.</summary>
+    Task<IReadOnlyList<Booking>> ListDayAsync(DateOnly day, CancellationToken cancellationToken);
+
+    /// <summary>Ends a link, because the customer didn't agree in the end or took it back. It does no harm to end it twice.</summary>
+    Task EndLinkAsync(string link, CancellationToken cancellationToken);
+}
+
+/// <param name="Id">The bank's own reference for this person. It never changes, and never belongs to somebody else later.</param>
+/// <param name="Name">As the bank has checked it.</param>
+/// <param name="PhoneNumber">In its international form, such as +963944123456. The gateway tells nobody, and only says whether a number is this one.</param>
+/// <param name="BornOn">Null if the bank doesn't share it. The gateway says only whether the person is 18.</param>
+/// <param name="AccountNumber">The account behind the link.</param>
+public sealed record Person(string Id, string Name, string PhoneNumber, DateOnly? BornOn, string AccountNumber);
+
+/// <param name="Currency">Its ISO 4217 code, such as SYP.</param>
+public sealed record Balance(decimal Amount, string Currency);
+
+/// <param name="Reference">Says which payment this is, up to 35 characters.</param>
+/// <param name="FromLink">The link of the person who pays.</param>
+public sealed record BookingOrder(string Reference, string FromLink, string ToAccount, decimal Amount, string Currency);
+
+/// <param name="LineReference">The bank's own reference for this line in its books. It is the same in every answer and report.</param>
+public sealed record Booking(
+    string Reference, string FromAccount, string ToAccount, decimal Amount, string Currency, string LineReference, DateTimeOffset BookedAt);
+
+/// <param name="Booking">What is booked under this reference, now or from before. Null if nothing is.</param>
+public sealed record BookingAnswer(BookingOutcome Outcome, Booking? Booking = null);
+
+public enum BookingOutcome
+{
+    /// <summary>The money has moved, once.</summary>
+    Booked,
+
+    NotEnoughMoney,
+
+    /// <summary>
+    /// More than the bank lets a gateway move in a day, from this account or from all together. The bank sets both limits
+    /// in its own system, where the gateway can't change them.
+    /// </summary>
+    OverLimit,
+
+    /// <summary>There is no such link, or no account to pay to.</summary>
+    UnknownAccount,
+
+    /// <summary>This reference was used before for something else.</summary>
+    ReferenceTaken,
+}

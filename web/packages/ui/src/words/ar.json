@@ -23,5 +23,6 @@
     "checking": "جارٍ التحقق…"
   },
   "phoneEnding": "رقم ينتهي بـ {{digits}}",
-  "notifications": "التنبيهات"
+  "notifications": "التنبيهات",
+  "testMoney": "أموال تجريبية، وليست حقيقية"
 }

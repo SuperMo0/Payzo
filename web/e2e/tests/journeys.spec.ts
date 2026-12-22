@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test"
 import {
   codeFor,
+  linkOnScreen,
   lockOnServer,
   newNumber,
   PIN,
@@ -106,4 +107,28 @@ test("a person unlocks the app with their PIN, and changes it", async ({
   await expect(page.getByRole("alert")).toBeVisible()
   await tapPin(page, newPin)
   await expect(title(page)).toHaveText("أهلاً بك في بايزو")
+})
+
+test("a person links a test account at two banks, and sees their name from the bank", async ({
+  page,
+}) => {
+  await signUp(page)
+  await page.goto("/")
+  await expect(page.getByRole("listitem")).toHaveCount(5) // only the tabs
+
+  await linkOnScreen(page)
+  await expect(page).toHaveURL("/")
+  const accounts = page.getByRole("main").getByRole("listitem")
+  await expect(accounts).toHaveText([/^بنك الياسمين التجريبي.*ينتهي بـ \d{4}$/])
+  const name = await page
+    .getByRole("heading", { level: 2 })
+    .first()
+    .textContent()
+  expect(name).toMatch(/^\S+ (الغيمة|القمر|النجمة|الوردة|النهر|الجبل) \S+$/)
+
+  await linkOnScreen(page, "بنك الغيمة التجريبي")
+  await expect(accounts).toHaveText([/^بنك الياسمين/, /^بنك الغيمة/])
+  await page.reload()
+  await expect(accounts).toHaveCount(2)
+  await expect(page.getByText("تم ربط حسابك.")).toBeHidden()
 })

@@ -40,6 +40,8 @@ public sealed class AccessTests(PayzoServer server)
         { "DELETE", "/session", null },
         { "POST", "/approvals", """{ "for": "changePin", "pin": "481516" }""" },
         { "POST", "/approvals/options", """{ "for": "changePin" }""" },
+        { "POST", "/bank-links", """{ "bankId": "jasmine" }""" },
+        { "POST", "/bank-links/answer", """{ "connection": "test-banks", "code": "a", "state": "b", "iss": "c" }""" },
         { "POST", "/me/passkey", """{ "passkey": {} }""" },
         { "POST", "/me/passkey/options", null },
         { "POST", "/session/activity", null },

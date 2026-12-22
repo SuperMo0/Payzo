@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="AngleSharp" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Mono.Cecil" />
@@ -17,10 +18,12 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <None Include="../../deploy/postgres/init.sql" Link="postgres/init.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../deploy/test-bank/local-only/tls.*" LinkBase="test-bank" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../../src/Payzo.Server/Payzo.Server.csproj" />
+    <ProjectReference Include="../../src/TestBank/TestBank.csproj" />
   </ItemGroup>
 
 </Project>

@@ -6,7 +6,7 @@
  */
 import * as zod from 'zod/mini';
 
-export const ApprovalInAdvance = /*#__PURE__*/ zod.enum(['changePin', 'addPasskey', 'removePasskey'])
+export const ApprovalInAdvance = /*#__PURE__*/ zod.enum(['changePin', 'addPasskey', 'removePasskey', 'linkAccount'])
 
 export type ApprovalInAdvance = zod.input<typeof ApprovalInAdvance>;
 export type ApprovalInAdvanceOutput = zod.output<typeof ApprovalInAdvance>;

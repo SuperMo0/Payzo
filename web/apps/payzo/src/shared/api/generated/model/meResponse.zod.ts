@@ -7,7 +7,8 @@
 import * as zod from 'zod/mini';
 
 export const MeResponse = /*#__PURE__*/ zod.object({
-  "phone": /*#__PURE__*/ zod.string()
+  "phone": /*#__PURE__*/ zod.string(),
+  "name": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string())
 })
 
 export type MeResponse = zod.input<typeof MeResponse>;

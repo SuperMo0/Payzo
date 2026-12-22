@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/BankGateway/BankGateway.csproj" />
     <Project Path="src/Payzo.Server/Payzo.Server.csproj" />
+    <Project Path="src/TestBank/TestBank.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Payzo.Server.Tests/Payzo.Server.Tests.csproj" />

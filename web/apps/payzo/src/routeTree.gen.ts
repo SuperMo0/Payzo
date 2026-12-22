@@ -14,9 +14,11 @@ import { Route as SignInRouteRouteImport } from './routes/sign-in/route'
 import { Route as SignedInIndexRouteImport } from './routes/_signed-in/index'
 import { Route as SignedInSplatRouteImport } from './routes/_signed-in/$'
 import { Route as SignedInActivityRouteImport } from './routes/_signed-in/activity'
+import { Route as SignedInLinkRouteImport } from './routes/_signed-in/link'
 import { Route as SignedInMeRouteImport } from './routes/_signed-in/me'
 import { Route as SignedInPayRouteImport } from './routes/_signed-in/pay'
 import { Route as SignedInScanRouteImport } from './routes/_signed-in/scan'
+import { Route as BankLinkConnectionRouteImport } from './routes/bank-link.$connection'
 import { Route as SignInIndexRouteImport } from './routes/sign-in/index'
 import { Route as SignInAgeRouteImport } from './routes/sign-in/age'
 import { Route as SignInCodeRouteImport } from './routes/sign-in/code'
@@ -50,6 +52,11 @@ const SignedInActivityRoute = SignedInActivityRouteImport.update({
   path: '/activity',
   getParentRoute: () => SignedInRouteRoute,
 } as any)
+const SignedInLinkRoute = SignedInLinkRouteImport.update({
+  id: '/link',
+  path: '/link',
+  getParentRoute: () => SignedInRouteRoute,
+} as any)
 const SignedInMeRoute = SignedInMeRouteImport.update({
   id: '/me',
   path: '/me',
@@ -64,6 +71,11 @@ const SignedInScanRoute = SignedInScanRouteImport.update({
   id: '/scan',
   path: '/scan',
   getParentRoute: () => SignedInRouteRoute,
+} as any)
+const BankLinkConnectionRoute = BankLinkConnectionRouteImport.update({
+  id: '/bank-link/$connection',
+  path: '/bank-link/$connection',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const SignInIndexRoute = SignInIndexRouteImport.update({
   id: '/',
@@ -111,9 +123,11 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRouteRouteWithChildren
   '/$': typeof SignedInSplatRoute
   '/activity': typeof SignedInActivityRoute
+  '/link': typeof SignedInLinkRoute
   '/me': typeof SignedInMeRoute
   '/pay': typeof SignedInPayRoute
   '/scan': typeof SignedInScanRoute
+  '/bank-link/$connection': typeof BankLinkConnectionRoute
   '/sign-in/age': typeof SignInAgeRoute
   '/sign-in/code': typeof SignInCodeRoute
   '/sign-in/new-pin': typeof SignInNewPinRoute
@@ -126,9 +140,11 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/$': typeof SignedInSplatRoute
   '/activity': typeof SignedInActivityRoute
+  '/link': typeof SignedInLinkRoute
   '/me': typeof SignedInMeRoute
   '/pay': typeof SignedInPayRoute
   '/scan': typeof SignedInScanRoute
+  '/bank-link/$connection': typeof BankLinkConnectionRoute
   '/sign-in/age': typeof SignInAgeRoute
   '/sign-in/code': typeof SignInCodeRoute
   '/sign-in/new-pin': typeof SignInNewPinRoute
@@ -145,9 +161,11 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRouteRouteWithChildren
   '/_signed-in/$': typeof SignedInSplatRoute
   '/_signed-in/activity': typeof SignedInActivityRoute
+  '/_signed-in/link': typeof SignedInLinkRoute
   '/_signed-in/me': typeof SignedInMeRoute
   '/_signed-in/pay': typeof SignedInPayRoute
   '/_signed-in/scan': typeof SignedInScanRoute
+  '/bank-link/$connection': typeof BankLinkConnectionRoute
   '/sign-in/age': typeof SignInAgeRoute
   '/sign-in/code': typeof SignInCodeRoute
   '/sign-in/new-pin': typeof SignInNewPinRoute
@@ -165,9 +183,11 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/$'
     | '/activity'
+    | '/link'
     | '/me'
     | '/pay'
     | '/scan'
+    | '/bank-link/$connection'
     | '/sign-in/age'
     | '/sign-in/code'
     | '/sign-in/new-pin'
@@ -180,9 +200,11 @@ export interface FileRouteTypes {
   to:
     | '/$'
     | '/activity'
+    | '/link'
     | '/me'
     | '/pay'
     | '/scan'
+    | '/bank-link/$connection'
     | '/sign-in/age'
     | '/sign-in/code'
     | '/sign-in/new-pin'
@@ -198,9 +220,11 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/_signed-in/$'
     | '/_signed-in/activity'
+    | '/_signed-in/link'
     | '/_signed-in/me'
     | '/_signed-in/pay'
     | '/_signed-in/scan'
+    | '/bank-link/$connection'
     | '/sign-in/age'
     | '/sign-in/code'
     | '/sign-in/new-pin'
@@ -215,6 +239,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   SignedInRouteRoute: typeof SignedInRouteRouteWithChildren
   SignInRouteRoute: typeof SignInRouteRouteWithChildren
+  BankLinkConnectionRoute: typeof BankLinkConnectionRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -254,6 +279,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInActivityRouteImport
       parentRoute: typeof SignedInRouteRoute
     }
+    '/_signed-in/link': {
+      id: '/_signed-in/link'
+      path: '/link'
+      fullPath: '/link'
+      preLoaderRoute: typeof SignedInLinkRouteImport
+      parentRoute: typeof SignedInRouteRoute
+    }
     '/_signed-in/me': {
       id: '/_signed-in/me'
       path: '/me'
@@ -274,6 +306,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/scan'
       preLoaderRoute: typeof SignedInScanRouteImport
       parentRoute: typeof SignedInRouteRoute
+    }
+    '/bank-link/$connection': {
+      id: '/bank-link/$connection'
+      path: '/bank-link/$connection'
+      fullPath: '/bank-link/$connection'
+      preLoaderRoute: typeof BankLinkConnectionRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/sign-in/': {
       id: '/sign-in/'
@@ -337,6 +376,7 @@ declare module '@tanstack/react-router' {
 interface SignedInRouteRouteChildren {
   SignedInSplatRoute: typeof SignedInSplatRoute
   SignedInActivityRoute: typeof SignedInActivityRoute
+  SignedInLinkRoute: typeof SignedInLinkRoute
   SignedInMeRoute: typeof SignedInMeRoute
   SignedInPayRoute: typeof SignedInPayRoute
   SignedInScanRoute: typeof SignedInScanRoute
@@ -348,6 +388,7 @@ interface SignedInRouteRouteChildren {
 const SignedInRouteRouteChildren: SignedInRouteRouteChildren = {
   SignedInSplatRoute: SignedInSplatRoute,
   SignedInActivityRoute: SignedInActivityRoute,
+  SignedInLinkRoute: SignedInLinkRoute,
   SignedInMeRoute: SignedInMeRoute,
   SignedInPayRoute: SignedInPayRoute,
   SignedInScanRoute: SignedInScanRoute,
@@ -385,6 +426,7 @@ const SignInRouteRouteWithChildren = SignInRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   SignedInRouteRoute: SignedInRouteRouteWithChildren,
   SignInRouteRoute: SignInRouteRouteWithChildren,
+  BankLinkConnectionRoute: BankLinkConnectionRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

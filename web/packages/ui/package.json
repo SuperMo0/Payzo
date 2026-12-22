@@ -27,6 +27,7 @@
     "./pin-pad": "./src/pin-pad.tsx",
     "./sheet": "./src/sheet.tsx",
     "./tab-bar": "./src/tab-bar.tsx",
+    "./test-money": "./src/test-money.tsx",
     "./toast": "./src/toast.tsx"
   },
   "imports": {

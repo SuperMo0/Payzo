@@ -1,0 +1,35 @@
+@* The frame of every page a person sees at the bank. The bank's own sign-in can use it too: it needs ViewData["Bank"]. *@
+@using System.Globalization
+@using BankGateway.Settings
+@{
+    var bank = (BankSettings?)ViewData["Bank"];
+    // Not its TwoLetterISOLanguageName: a container without data about languages doesn't know that.
+    var language = CultureInfo.CurrentUICulture.Name;
+}
+<!DOCTYPE html>
+<html lang="@language" dir="@(language == "ar" ? "rtl" : "ltr")">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>@ViewData["Title"]@(bank is null ? "" : $" · {bank.Name}")</title>
+    <link rel="stylesheet" href="~/_content/BankGateway/gateway.css">
+    <script src="~/_content/BankGateway/once.js" defer></script>
+    <link rel="icon" href="data:,">
+</head>
+<body>
+    @if (bank is not null)
+    {
+        <header>
+            <p class="bank">@bank.Name</p>
+            @if ($"{bank.Notice}" is { Length: > 0 } notice)
+            {
+                <p class="notice">@notice</p>
+            }
+        </header>
+    }
+    <main>
+        @RenderBody()
+    </main>
+</body>
+</html>
