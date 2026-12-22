@@ -69,7 +69,9 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
     public async Task Without_a_customer_there_are_no_rows_also_on_a_connection_that_just_had_one()
     {
         var id = await NewCustomerAsync();
-        await using var copy = server.Start(settings: ("ConnectionStrings:Payzo", $"{server.AppDatabase};Maximum Pool Size=1"));
+        // Usually Npgsql also clears a connection before it is used again. Our side must hold without that.
+        await using var copy = server.Start(settings: (
+            "ConnectionStrings:Payzo", $"{server.AppDatabase};Maximum Pool Size=1;No Reset On Close=true"));
 
         foreach (var commit in (bool[])[true, false])
         {
