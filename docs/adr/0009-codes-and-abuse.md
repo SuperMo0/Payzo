@@ -1,4 +1,4 @@
-# Codes come by Telegram, and nobody can use them to spend our money or lock people out
+# Codes come by Telegram, with limits that strangers can't turn against the owner of a number
 
 A code proves that somebody holds a phone. Sending one costs money, tells a stranger a little about a number, and fills somebody's Telegram. So the server decides who gets one (`Modules/Accounts/Codes`).
 
@@ -29,7 +29,7 @@ Every message is a row in `accounts.sent_messages`: channel, result, cost, and t
 
 Hours and days are those of the clock, so twice as many can come close together where two meet. All are settings.
 
-**A stranger can't lock anybody out.** Two things see to that:
+**A stranger can't use up what the owner needs.** Two things see to that:
 
 - **A phone that has proven a number is counted for itself,** with a cookie that stays after signing out ([OWASP's device cookies](https://owasp.org/www-community/Slow_Down_Online_Guessing_Attacks_with_Device_Cookies)). It holds a random id and, for each number, a keyed hash that nobody can read. Whatever strangers do with the number, this phone still gets its codes. The cookie opens nothing.
 - **On a new phone, the strangers' messages are the proof.** They all arrived in the owner's Telegram. Whoever types a code from one of them gets another, whatever the limit says. That code only sends a message to the same phone, so guessing one is worth nothing. A new code still works only in the browser that asked for it.
@@ -40,7 +40,7 @@ Hours and days are those of the clock, so twice as many can come close together 
 
 **An internet address isn't a person.** In Syria a mobile network may put a whole city behind one. So this limit only slows a flood from one place: it takes more than three hours to use up a day's money, which leaves time to react to the alarm. It never lasts longer than an hour, doesn't count phones that have proven the number, and ignores addresses that aren't on the internet.
 
-**When the money of the day is used up,** sign-up pauses until the next day, at three at night in Damascus. The log says so once, as critical, and the metric `payzo.codes.paused` counts each request. The last fifth is kept for phones that have signed in before, three codes a day for each number. The budget counts money and not messages, because an SMS may cost 35 times as much. Telegram's account is prepaid, so what is on it is the last limit of all.
+**When the money of the day is used up,** sign-up pauses until the next day, at three at night in Damascus. The log says so once, as critical, and the metric `payzo.codes.paused` counts each request. The last fifth is kept for phones that have signed in before, three codes a day for each number. So bots that spend it all do keep new people out until then, and somebody with many numbers of their own could use up the last fifth too. The budget counts money and not messages, because an SMS may cost 35 times as much. Telegram's account is prepaid, so what is on it is the last limit of all.
 
 ## The bot check
 
