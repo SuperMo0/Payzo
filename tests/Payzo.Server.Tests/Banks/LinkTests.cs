@@ -178,11 +178,12 @@ public sealed class LinkTests(PayzoServer server)
     [Fact]
     public async Task Two_accounts_of_one_person_can_be_linked_and_the_same_one_again_only_renews_it()
     {
-        await _browser.SignUpWithNewNumberAsync();
+        var number = await _browser.SignUpWithNewNumberAsync();
 
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(Bank)).Status);
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(Bank, account: Linking.UseAccount)).Status);
         Assert.Single(await _browser.AccountsAsync());
+        Assert.Equal("1", await LinksAtTheBankAsync(number)); // the bank has forgotten the first permission
 
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(Bank, account: "افتح حساباً تجريبياً آخر")).Status);
         Assert.Equal(2, (await _browser.AccountsAsync()).Distinct().Count());

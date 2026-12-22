@@ -38,14 +38,13 @@ test("the bank's answer stays nowhere: not in the history, in requests, on the p
   test.slow()
   const requests: Request[] = []
   page.on("request", (request) => requests.push(request))
-  const telemetry = page.waitForRequest(
-    (request) =>
-      request.url().includes("/telemetry/") &&
-      requests.some((it) => it.url().includes("/bank-links/answer")),
-    { timeout: 60_000 },
-  )
   await page.goto("/")
   await linkOnScreen(page)
+  // What the app measures goes out every few seconds, and only if there is something.
+  const telemetry = page.waitForRequest("**/telemetry/v1/traces", {
+    timeout: 60_000,
+  })
+  await page.getByRole("link", { name: "ملفي" }).tap()
 
   const back = requests.find((it) => it.url().includes("/bank-link/"))!
   const answer = new URL(back.url()).searchParams
@@ -187,7 +186,6 @@ test("a link that began in the app on the home screen can't end in the browser, 
     (request) =>
       request.isNavigationRequest() && request.url().includes("/bank-link/"),
   )
-  await page.route(ANSWER, (route) => route.abort()) // so it isn't used up here
   await page.getByRole("button", { name: "أوافق" }).tap()
   const address = (await back).url()
 

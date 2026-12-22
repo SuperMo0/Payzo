@@ -10,6 +10,13 @@ namespace Payzo.Server.Modules.Banks.Linking;
 /// <summary>An account of the current customer that can be used.</summary>
 internal sealed record UsableAccount(Guid Id, Bank Bank, string Number, string Access, DateTimeOffset LinkedAt);
 
+/// <param name="IsLinked">
+/// False if this person at the bank already has another Payzo account, or if this Payzo account belongs to somebody else
+/// at the bank.
+/// </param>
+/// <param name="OldAccess">What the account was used with until now, if it was linked before. Nobody needs it any more.</param>
+internal sealed record LinkResult(bool IsLinked, string? OldAccess = null);
+
 /// <summary>
 /// Keeps the accounts that customers have linked. The number and the access of each are encrypted for exactly one customer,
 /// bank and account. So nobody who can write to the database can give somebody else's account to themselves, or put their
@@ -19,11 +26,8 @@ internal sealed partial class LinkedAccounts(
     BanksDbContext database, CurrentCustomer customer, BankConnections banks, PersonalDataEncryption encryption, KeyedHash hash,
     TimeProvider time, ILogger<LinkedAccounts> logger)
 {
-    /// <summary>
-    /// Links an account to the current customer, or renews the link if it is there already. Answers false if this person
-    /// at the bank already has another Payzo account, or if this Payzo account belongs to somebody else at the bank.
-    /// </summary>
-    public async Task<bool> LinkAsync(LinkedAtBank linked, CancellationToken cancellationToken)
+    /// <summary>Links an account to the current customer, or renews the link if it is there already.</summary>
+    public async Task<LinkResult> LinkAsync(LinkedAtBank linked, CancellationToken cancellationToken)
     {
         var person = hash.Of("bank-person-lookup", $"{linked.Bank.Id}/{linked.PersonReference}");
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
@@ -38,10 +42,13 @@ internal sealed partial class LinkedAccounts(
             cancellationToken);
         if (!await database.BankCustomers.AnyAsync(row => row.PersonLookup == person, cancellationToken))
         {
-            return false;
+            return new(IsLinked: false);
         }
 
         var account = hash.Of("bank-account-lookup", $"{linked.Bank.Id}/{linked.AccountNumber}");
+        var before = await database.LinkedAccounts
+            .FromSql($"select * from banks.linked_accounts where account_lookup = {account} for update")
+            .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
         var number = encryption.Encrypt(linked.AccountNumber, Place("account_number", linked.Bank.Id, account)).Value;
         var access = encryption.Encrypt(linked.Access, Place("access", linked.Bank.Id, account)).Value;
         await database.Database.ExecuteSqlAsync(
@@ -52,7 +59,7 @@ internal sealed partial class LinkedAccounts(
             """,
             cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return true;
+        return new(IsLinked: true, before is not null && TryOpen(before, out var usable) ? usable.Access : null);
     }
 
     /// <summary>The current customer's accounts, the oldest first. One that doesn't really belong to them is left out.</summary>

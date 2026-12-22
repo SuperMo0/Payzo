@@ -57,11 +57,16 @@ internal static class FinishLink
                     : !linked.PhoneMatches ? LinkProblems.OtherPhone
                     : null;
                 // From here on, nothing looks at the cancellation token: the bank has done its part, so Payzo does too.
-                problem ??= await accounts.LinkAsync(linked, CancellationToken.None) ? null : LinkProblems.AlreadyOnPayzo;
-                if (problem is not null)
+                var result = problem is null ? await accounts.LinkAsync(linked, CancellationToken.None) : new(IsLinked: false);
+                if (!result.IsLinked)
                 {
-                    await GiveBackAsync(connection, linked, logger);
-                    return problem;
+                    await GiveBackAsync(connection, linked.Bank, linked.Access, logger);
+                    return problem ?? LinkProblems.AlreadyOnPayzo;
+                }
+
+                if (result.OldAccess is { } old)
+                {
+                    await GiveBackAsync(connection, linked.Bank, old, logger);
                 }
 
                 await profile.SetNameFromBankAsync(linked.Name, CancellationToken.None);
@@ -76,16 +81,16 @@ internal static class FinishLink
             .WithTags("Banks")
             .WithSummary("Links the account, once the person has agreed at the bank and come back.");
 
-    private static async Task GiveBackAsync(IBankConnection connection, LinkedAtBank linked, ILogger logger)
+    private static async Task GiveBackAsync(IBankConnection connection, Bank bank, string access, ILogger logger)
     {
         using var limit = new CancellationTokenSource(GivingBackTakes);
         try
         {
-            await connection.GiveBackAsync(linked.Access, limit.Token);
+            await connection.GiveBackAsync(access, limit.Token);
         }
         catch (Exception error) when (error is BankConnectionException or OperationCanceledException)
         {
-            logger.NotGivenBack(linked.Bank.Id, error.Message);
+            logger.NotGivenBack(bank.Id, error.Message);
         }
     }
 }

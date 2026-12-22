@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 using Payzo.Server.Tests.Accounts;
 
 namespace Payzo.Server.Tests.Banks;
@@ -137,7 +138,7 @@ public sealed class GatewayTests(PayzoServer server)
     }
 
     [Fact]
-    public async Task A_link_lasts_for_a_year_with_the_same_token_and_ends_when_it_is_given_back()
+    public async Task A_link_lasts_for_a_year_however_often_it_is_used()
     {
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         await using var bank = server.Bank.Another(clock);
@@ -147,14 +148,26 @@ public sealed class GatewayTests(PayzoServer server)
         clock.Advance(TimeSpan.FromDays(364));
         Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(client, HttpMethod.Get, "userinfo", token.Access)); // that one was for minutes
         var (_, later) = await AskForTokenAsync(client, refreshToken: token.Refresh);
-        var (_, again) = await AskForTokenAsync(client, refreshToken: token.Refresh);
-        Assert.Null(later.Refresh);
+        var (_, again) = await AskForTokenAsync(client, refreshToken: token.Refresh); // the answer before could have got lost
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, HttpMethod.Get, "userinfo", later.Access));
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, HttpMethod.Get, "userinfo", again.Access));
+
+        clock.Advance(TimeSpan.FromDays(2));
+        Assert.Equal("invalid_grant", (await AskForTokenAsync(client, refreshToken: token.Refresh)).Error);
+        Assert.Equal("invalid_grant", (await AskForTokenAsync(client, refreshToken: later.Refresh)).Error);
+    }
+
+    [Fact]
+    public async Task A_link_ends_everywhere_when_its_token_is_given_back()
+    {
+        using var client = server.Bank.NewClient(Ours);
+        var (_, token) = await AskForTokenAsync(client, await GetCodeAsync(server.Bank, client));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, HttpMethod.Get, "userinfo", token.Access));
 
         using var given = await client.PostAsync("revoke", Form(("client_id", "payzo"), ("token", token.Refresh)), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, given.StatusCode);
         Assert.Equal("invalid_grant", (await AskForTokenAsync(client, refreshToken: token.Refresh)).Error);
-        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(client, HttpMethod.Get, "userinfo", again.Access));
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(client, HttpMethod.Get, "userinfo", token.Access));
     }
 
     [Fact]
@@ -232,8 +245,23 @@ public sealed class GatewayTests(PayzoServer server)
         var number = Browser.NewNumber();
         Assert.NotNull(await bank.AtTheCounterAsync(counter => counter.OpenAsync("cloud", number, TestContext.Current.CancellationToken)));
 
-        var opened = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ =>
+        // Nobody gets to look at the books before all eight have come.
+        await using var connection = new NpgsqlConnection(server.BankDatabase("test_bank_core", "test_bank_core"));
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var gate = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await using var close = new NpgsqlCommand("lock table core.people in access exclusive mode", connection);
+        await close.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        var opening = Task.WhenAll(Enumerable.Range(0, 8).Select(_ =>
             bank.AtTheCounterAsync(counter => counter.OpenAsync("jasmine", number, TestContext.Current.CancellationToken))));
+        const string waiting = "select count(*) from pg_locks where not granted and database = (select oid from pg_database where datname = current_database())";
+        while (int.Parse(await server.AskAsync(waiting, "test_bank_core"), System.Globalization.CultureInfo.InvariantCulture) < 8)
+        {
+            Assert.False(opening.IsCompleted, "They didn't wait for the books.");
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+
+        await gate.CommitAsync(TestContext.Current.CancellationToken);
+        var opened = await opening;
 
         Assert.Equal(2, opened.Count(account => account is not null));
         Assert.Single(opened.OfType<TestBank.Core.TestAccount>().Select(account => account.Name).Distinct());
