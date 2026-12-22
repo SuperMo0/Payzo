@@ -6,8 +6,11 @@ using StackExchange.Redis;
 namespace Payzo.Server.Operations;
 
 /// <summary>
-/// <c>/health/live</c> says this copy of the server runs. <c>/health/ready</c> says it can also reach
-/// PostgreSQL and Redis. Neither is reachable from outside: the load balancer only passes on <c>/api</c>.
+/// <c>/health/live</c> says this copy of the server runs; the load balancer sends people only to copies
+/// that do. <c>/health/ready</c> says it can also reach PostgreSQL and Redis; whoever starts the system
+/// waits for that. The load balancer doesn't ask it, because every copy shares the same PostgreSQL and
+/// Redis: without Redis, it would then turn everybody away, including people who don't need Redis.
+/// Neither is reachable from outside, where only <c>/api</c> is passed on.
 /// </summary>
 internal static class Health
 {

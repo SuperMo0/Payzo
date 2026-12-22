@@ -2,7 +2,10 @@ using System.Net;
 
 namespace Payzo.Server.Tests;
 
-/// <summary>What the load balancer asks before it sends people to a copy of the server.</summary>
+/// <summary>
+/// "Alive" is what the load balancer asks all the time, and "ready" is what the local stack and a release
+/// wait for.
+/// </summary>
 public sealed class HealthTests(PayzoServer server)
 {
     [Fact]
