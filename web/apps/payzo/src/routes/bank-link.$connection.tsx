@@ -1,15 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router"
-import {
-  FinishingLink,
-  LinkRefused,
-} from "@/features/banks/link-refused-screen"
-import { finish } from "@/features/banks/finish-link"
+import { FinishingLink } from "@/features/banks/finishing-link"
+import { LinkRefused } from "@/features/banks/link-refused-screen"
 import { UnlockFirst } from "@/features/lock/unlock-first"
 import { SessionError } from "@/shared/session-screens"
 
 /** Where a bank sends people back. It is outside the customer's screens, because they may be signed in elsewhere. */
 export const Route = createFileRoute("/bank-link/$connection")({
-  loader: ({ context }) => finish(context.queryClient),
+  // Not with the first screen, where only the routes are: nearly nobody comes from a bank.
+  loader: async ({ context }) => {
+    const { finish } = await import("@/features/banks/finish-link")
+    return finish(context.queryClient)
+  },
   component: Finished,
   pendingComponent: Finishing,
   pendingMs: 0,

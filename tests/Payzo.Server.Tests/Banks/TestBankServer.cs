@@ -37,6 +37,9 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
             https.ServerCertificate = X509Certificate2.CreateFromPemFile(FileOf("tls.crt"), FileOf("tls.key"));
             https.ClientCertificateMode = ClientCertificateMode.AllowCertificate;
             https.AllowAnyClientCertificate(); // the gateway decides
+            // Here people without a certificate and Payzo's server are one process. .NET would let one go on with the
+            // TLS session of the other, and then Payzo's certificate doesn't arrive.
+            https.OnAuthenticate = (_, connection) => connection.AllowTlsResume = false;
         })));
     }
 

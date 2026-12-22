@@ -28,7 +28,14 @@ test("once the server works with real money, no screen says so any more", async 
 }) => {
   const answer = page.waitForResponse("**/api/v1/session")
   await page.route("**/api/v1/session", (route) =>
-    route.fulfill({ json: { isSignedIn: true, isTestMoney: false } }),
+    route.fulfill({
+      json: {
+        isSignedIn: true,
+        isLocked: false,
+        hasPasskey: false,
+        isTestMoney: false,
+      },
+    }),
   )
   await page.goto("/")
   await answer

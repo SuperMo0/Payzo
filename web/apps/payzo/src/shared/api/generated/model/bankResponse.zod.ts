@@ -8,8 +8,7 @@ import * as zod from 'zod/mini';
 
 export const BankResponse = /*#__PURE__*/ zod.object({
   "id": /*#__PURE__*/ zod.string(),
-  "name": /*#__PURE__*/ zod.string(),
-  "abilities": /*#__PURE__*/ zod.array(/*#__PURE__*/ zod.enum(['liveBalance', 'findName', 'instantAnswer']))
+  "name": /*#__PURE__*/ zod.string()
 })
 
 export type BankResponse = zod.input<typeof BankResponse>;
