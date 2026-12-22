@@ -78,6 +78,21 @@ public sealed class KeysTests(PayzoServer server)
         Assert.DoesNotContain("Keys:", printed, StringComparison.Ordinal);
     }
 
+    /// <summary>All accounts would be unreadable, and new keys would only hide it.</summary>
+    [Fact]
+    public async Task With_secrets_that_do_not_fit_the_database_it_does_not_start_and_makes_no_new_keys()
+    {
+        const string countKeys = "select count(*) from security.data_protection_keys";
+        var keys = await server.AskAsync(countKeys);
+
+        foreach (var wrong in ((string, string)[])[(Hashing, NewHashingKey()), (Certificate, NewCertificate())])
+        {
+            Assert.Contains("this server can use none of them", await server.RefusesToStartAsync(wrong), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(keys, await server.AskAsync(countKeys));
+    }
+
     /// <summary>With another result, nobody would find their account any more. The expected one is from Python.</summary>
     [Fact]
     public void Each_purpose_has_hashes_of_its_own_and_they_never_change()

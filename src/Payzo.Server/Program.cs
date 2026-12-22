@@ -91,12 +91,14 @@ public sealed class Program
         if (args is ["migrate"])
         {
             await app.Services.MigrateDatabaseAsync();
+            app.Services.CheckKeys();
             app.Services.MakeFirstKey();
             return;
         }
 
         // Before anything uses a setting, so that everything that is wrong with them is reported together.
         await app.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
+        app.Services.CheckKeys();
 
         // Every error is RFC 9457 problem details, whether the server fails or just has no answer. The API only
         // speaks JSON, so it ignores what the caller says it accepts: for a browser's text/html, ASP.NET Core

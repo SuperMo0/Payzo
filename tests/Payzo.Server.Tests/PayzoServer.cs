@@ -70,10 +70,13 @@ public sealed class PayzoServer : IAsyncLifetime
     /// Tries to run the server as its own program with these settings, outside a developer's computer, and
     /// returns what it printed when it gave up.
     /// </summary>
-    public async Task<string> RefusesToStartInProductionAsync(params (string Name, string Value)[] settings)
+    public Task<string> RefusesToStartInProductionAsync(params (string Name, string Value)[] settings) =>
+        RefusesToStartAsync([("ASPNETCORE_ENVIRONMENT", "Production"), .. settings]);
+
+    /// <summary>The same, on a developer's computer.</summary>
+    public async Task<string> RefusesToStartAsync(params (string Name, string Value)[] settings)
     {
-        using var program = Run(
-            [], AppDatabase, [("ASPNETCORE_URLS", "http://127.0.0.1:0"), ("ASPNETCORE_ENVIRONMENT", "Production"), .. settings]);
+        using var program = Run([], AppDatabase, [("ASPNETCORE_URLS", "http://127.0.0.1:0"), .. settings]);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         limit.CancelAfter(TimeSpan.FromSeconds(30));
         try

@@ -1,13 +1,18 @@
 using System.Buffers.Text;
 using System.Net;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.XmlEncryption;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts;
@@ -90,6 +95,51 @@ public sealed class EncryptionTests(PayzoServer server)
         var answer = column == "phone" ? await _browser.GetAsync("/me") : await otherPhone.SignInAsync("730264");
         Assert.Equal(HttpStatusCode.InternalServerError, answer.Status);
         Assert.False(otherPhone.Cookies.ContainsKey(Browser.SessionCookie));
+    }
+
+    /// <summary>
+    /// Somebody who can write to the database makes a key of their own, and with it a text that looks like one of ours.
+    /// They can even lock the key as the server does, because the table shows the public half of its certificate.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_key_that_somebody_else_put_into_the_database_is_not_used(bool isLocked)
+    {
+        const string place = "accounts.customers.phone/1";
+        var folder = Directory.CreateTempSubdirectory();
+        var forged = new PersonalDataEncryption(DataProtectionProvider.Create(folder, theirs => theirs.SetApplicationName("payzo")))
+            .Encrypt("forged", place);
+        var key = XElement.Load(folder.GetFiles().Single().FullName);
+        folder.Delete(recursive: true);
+        if (isLocked)
+        {
+            var ours = XElement.Parse(await server.AskAsync("select xml from security.data_protection_keys order by id limit 1", PayzoServer.Second));
+            using var certificate = X509CertificateLoader.LoadCertificate(
+                Convert.FromBase64String(ours.Descendants().Single(element => element.Name.LocalName == "X509Certificate").Value));
+            var secret = key.Descendants("masterKey").Single();
+            var locked = new CertificateXmlEncryptor(certificate, NullLoggerFactory.Instance).Encrypt(secret);
+            secret.ReplaceWith(new XElement(
+                XName.Get("encryptedSecret", "http://schemas.asp.net/2015/03/dataProtection"),
+                new XAttribute("decryptorType", locked.DecryptorType.AssemblyQualifiedName!),
+                locked.EncryptedElement));
+        }
+
+        await server.AskAsync(
+            $"insert into security.data_protection_keys (friendly_name, xml) values ('planted', $xml${key.ToString(SaveOptions.DisableFormatting)}$xml$)",
+            PayzoServer.Second);
+
+        await using var copy = server.Start(settings: server.SecondDatabase);
+        Assert.Throws<CryptographicException>(() => Decrypt(copy));
+        var printed = await server.PrintedWhenCallingAsync("/api/v1/session", ("ConnectionStrings__Payzo", server.SecondDatabase.Value));
+        Assert.Contains($"Data Protection's key {(string?)key.Attribute("id")} has no seal of this server", printed, StringComparison.Ordinal);
+
+        // Sealed by the server, the very same key works. So it is the seal that keeps it out, and nothing else.
+        copy.Services.GetRequiredService<IOptions<KeyManagementOptions>>().Value.XmlRepository!.StoreElement(key, "sealed");
+        await using var later = server.Start(settings: server.SecondDatabase);
+        Assert.Equal("forged", Decrypt(later));
+
+        string Decrypt(PayzoServer.RunningServer from) => from.Services.GetRequiredService<PersonalDataEncryption>().Decrypt(forged, place);
     }
 
     [Fact]
