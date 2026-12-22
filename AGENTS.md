@@ -12,8 +12,9 @@ The five default roles, each label named after its role. See `docs/agents/triage
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/domain.md`.
 
-## Commits and pull requests
+## Rules
 
-- Commits use Conventional Commits.
-- The repository owner is the only author and committer. Before committing, set the git name and email to the ones on the owner's own commits in `git log`, never to an agent's.
-- Commits, pull requests and issues never mention an agent or tool as an author: no co-author lines, no "Generated with" lines and no session links.
+- Commits use Conventional Commits, and the repository owner is the only author of every commit, pull request and issue: use the owner's git identity from `git log`, with no co-author, "Generated with" or session lines.
+- Before any UI work, load the `vercel-react-best-practices` skill and follow it.
+- Audit every UI pull request against Google's `modern-web-guidance` skill, and fix or explain each finding before asking for review.
+- The frontend shows what the API returns: when a screen needs combined, totalled or reshaped data, build a proper API endpoint for it instead of aggregating or working around it in the client.
