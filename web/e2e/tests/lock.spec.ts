@@ -243,7 +243,7 @@ test("after five wrong PINs the app says how long to wait, and that Face ID stil
   }
   await tapPin(page)
   await expect(alert(page)).toHaveText(
-    /^كُتب الرقم السري مرات كثيرة\. حاول مرة أخرى بعد \D*15\D* دقيقة\. ما زال بإمكانك استخدام بصمة الوجه أو الإصبع\.$/,
+    /^أدخلت رقماً سرياً خاطئاً عدة مرات\. حاول مرة أخرى بعد \D*15\D* دقيقة\. ما زال بإمكانك استخدام بصمة الوجه أو الإصبع\.$/,
   )
 
   await unlock(page).tap()

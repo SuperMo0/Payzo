@@ -20,7 +20,7 @@ On your own computer nothing changes: the codes still wait in the inbox at <http
 
 ## Ideas worth knowing
 
-**Every code costs a cent.** That sounds like nothing. But a robot that asks for a code every second would cost 864 dollars a day. So there is a limit for the day, like a prepaid card. When it is used up, sign-up stops until tomorrow, and an alarm goes off. The limit counts money and not messages, because one SMS costs as much as 35 messages in Telegram.
+**Every code costs a cent.** That sounds like nothing. But a robot that asks for a code every second would cost 864 dollars a day. So there is a limit for the day, like a prepaid card: 20 cents for now, which is about 20 codes. The owner can change it with one line in `.env`. When it is used up, sign-up stops until tomorrow, and an alarm goes off. The limit counts money and not messages, because one SMS costs as much as 35 messages in Telegram.
 
 **Making robots pay.** Before each code, your phone solves a sum. It takes a second or two, while you type your number, so you don't notice. For one person that is nothing. For a robot that wants a thousand codes, it is a thousand sums. This is called **proof of work**. It doesn't prove that you are human. It only makes a flood less cheap.
 
