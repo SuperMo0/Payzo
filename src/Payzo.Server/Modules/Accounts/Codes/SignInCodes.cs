@@ -72,7 +72,6 @@ internal sealed class SignInCodes(
 
             // Whoever holds the phone starts again, with tries that nobody else can use up.
             group = $"{number}/{Guid.CreateVersion7():N}";
-            tries = 8;
         }
         else
         {

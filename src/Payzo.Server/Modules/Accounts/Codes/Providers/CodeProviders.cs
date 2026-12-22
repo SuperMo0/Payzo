@@ -49,7 +49,7 @@ internal static class CodeProviders
                 // While the provider is down, people hear it at once instead of waiting for it.
                 resilience.CircuitBreaker.MinimumThroughput = 10;
                 resilience.CircuitBreaker.FailureRatio = 0.5;
-                resilience.CircuitBreaker.BreakDuration = TimeSpan.FromSeconds(30);
+                resilience.CircuitBreaker.BreakDuration = TimeSpan.FromSeconds(15);
             });
         services.AddTransient<ICodeSender>(provider => provider.GetRequiredService<TSender>());
     }

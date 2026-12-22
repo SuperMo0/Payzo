@@ -122,5 +122,5 @@ internal sealed class SentMessages(AccountsDbContext database, CodeBudget budget
 
     /// <summary>Holds the row until the end of the transaction, because a report can come while a message is still being sent.</summary>
     private Task<SentMessage?> FindAsync(Guid id) =>
-        database.SentMessages.FromSql($"select * from accounts.sent_messages where id = {id}").SingleOrDefaultAsync();
+        database.SentMessages.FromSql($"select * from accounts.sent_messages where id = {id} for update").SingleOrDefaultAsync();
 }
