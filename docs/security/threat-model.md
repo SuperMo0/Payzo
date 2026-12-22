@@ -56,17 +56,28 @@ These stay open for now. The owner accepts each of them, or not, in #60:
 How it works is in ADR 0004 and ADR 0005.
 
 - **BANK-1 (S) Somebody pretends to be a bank** and says "completed". PARTLY: every message is signed, keys come only from the address in our settings, and only the answer to our own question ends a payment. A stolen key works until the bank takes it out, and for up to an hour after that. → #36
-- **BANK-2 (S) Linking somebody else's bank account.** The answer must belong to the link this person started and come from the bank they chose. The phone number must match, and one bank person has one Payzo account. → #32, #33
-- **BANK-3 (S) Somebody pretends to be Payzo.** The bank wants our certificate and our signature. The signing key can't leave Google's key service. → #32, #36, #58
+- **BANK-2 (S) Linking somebody else's bank account.** The answer must belong to the link this person started and come from the bank they chose. The phone number must match, and one person at a bank has one Payzo account. → #32, #33
+- **BANK-3 (S) Somebody pretends to be Payzo.** The bank wants our certificate and our signature. The signing key can't leave the key service, or the hardware in Syria later. → #32, #36, #58
 - **BANK-4 (T) Messages that are changed, repeated, late or in the wrong order.** Each has a signature, a time and a number. A message never ends a payment, it only makes us ask the bank, so the order can't change the result. Money that comes back later is booked once for each of the bank's references. → #36, #49
 - **BANK-5 (T) A bank counts in old lira,** 100 times too much. The shared checks send a known amount and read it back. → #59
 - **BANK-6 (T) A harmful message** that makes our reader open files or addresses. Schemas are checked, and external entities are off. → #32, #36
 - **BANK-7 (R) A bank or Payzo denies an instruction.** Both sides sign, and we keep every message with the key that checked it. → #36
 - **BANK-8 (I) The bank's tokens are stolen from our database.** They are encrypted, and useless without our certificate. → #32
-- **BANK-9 (E) Our server is taken over and pays from every linked account. NOT STOPPED.** The bank sees Payzo's instruction, not the person's approval. Only the bank's own limits hold, and the person's statement shows it afterwards. #59 asks each bank for a daily limit on what Payzo may send from one account. A bank that checks the person's passkey itself would stop it.
+- **BANK-9 (E) Our server is taken over and pays from every linked account. NOT STOPPED.** The bank sees Payzo's instruction, not the person's approval. Only the bank's own limits hold, and the person's statement shows it afterwards. #59 asks each bank for a daily limit on what Payzo may send from one account. Two things would stop it: a bank that checks the person's passkey with a key it kept from the day of linking, or a bank that wants its own confirmation (ADR 0004).
 - **BANK-10 (D) A bank is slow or silent.** Time limits, "checking", a case after 15 minutes, and an alert. → #36, #48, #56
 - **BANK-11 (T) A bank says something wrong. PARTLY.** We believe the bank's answer. The nightly check finds where it disagrees with its own statement. → #55
-- **BANK-12 (S) One bank speaks about another bank's payment.** Sender, both references, amount and currency have to fit the payment. → #36
+- **BANK-12 (S) One bank speaks about another bank's account.** The payer's bank can say only what left and came back, and the recipient's bank only what arrived. Neither completes a payment between two banks alone, unless it is a network that hears from the other one. Sender, bank, both references, amount and currency have to fit the payment. → #36
+
+These come with the ways in which real banks connect (ADR 0004). None of them exists while there are only test banks.
+
+- **BANK-13 (S, T) Somebody in a bank controls our gateway there. PARTLY.** They have its keys, so everything they say is signed: false names and balances, money that "left" but didn't, or money that "arrived" at their own bank. They can't speak about other banks' accounts, and a payment to another bank completes only when that bank has the money. The daily report should come from the core system by another way and through other people, so that it can disagree. If the same person controls both, or both accounts are at their bank, only the customer notices. → #36, #55, #59
+- **BANK-14 (I) Somebody breaks into a gateway. PARTLY.** It stands in a network that we don't control. It keeps references, answers and the links of this bank's customers, but no balances and no full history. Only this one bank is open, until its key is taken out. → #59
+- **BANK-15 (T) A false or old gateway. PARTLY.** Each version is signed, and the bank checks that before it installs one. A gateway says which version it is, and Payzo stops using one that is too old. A tampered one can lie about that. And a harmful version from us would reach every bank (CLOUD-7). → #59
+- **BANK-16 (S) A false key at the handover in person. PARTLY.** Both sides compare the fingerprints from their own screens, and two staff members enter it. A stolen key works until the bank calls, which can take longer than with an address. → #59
+- **BANK-17 (S) Linking where a bank has no sign-in of its own. PARTLY.** An account number and a code to the phone that the bank knows are enough. Whoever has the SIM card and knows the number gets through. The sending limit stays low for the first 24 hours, as after a new phone, and the bank can ask for a visit to the branch instead. → #37, #59
+- **BANK-18 (S) Somebody takes over a network. PARTLY.** It speaks for all its banks, also about both sides of a payment. Where one of these banks also sends us its own daily report, the lie shows the next day. An alarm for a day that looks unlike the others is the least. → #55, #56, #59
+- **BANK-19 (R) A bank whose interface doesn't sign.** Nobody can prove later what it answered. PARTLY: we keep each answer with its time, and the bank's report confirms it the next day. → #59
+- **BANK-20 (T) A connection that keeps fewer rules than we think.** A repeat could then pay twice, or "I don't know it" could end a payment that still moves. A new connection counts as keeping none of the seven rules until each is shown. → #59
 
 ## Codes by Telegram and SMS
 
@@ -109,7 +120,7 @@ How it works is in ADR 0004 and ADR 0005.
 - **CLOUD-6 (D) The database and its backups are deleted. PARTLY.** The vault is locked, and in a project of another Google account. Somebody who has both accounts can still delete both. → #57, the backup ticket
 - **CLOUD-7 (T) A harmful version goes live. PARTLY.** Only a tagged version that the owner approved is deployed, and GitHub holds no Google key. But one person writes, merges and approves. Changes to sign-in, money, keys, migrations and workflows get a separate security review. → #58
 - **CLOUD-8 (T) Putting a backup back undoes freezes and deletions, and brings back staff who left.** The order in ADR 0007 starts a new audit chain, checks the staff, repeats deletions, signs everybody out and lowers the limits. → the backup ticket
-- **CLOUD-9 (D) Our single Kafka server loses events it already took.** The outbox keeps what was sent for 7 days, so it can be sent again (ADR 0007). A managed Kafka comes before real money. → #39
+- **CLOUD-9 (D) Our single Kafka server loses events it already took.** The outbox keeps what was sent for 7 days, so it can be sent again (ADR 0007). A Kafka that survives the loss of a server comes before real money. → #39
 - **CLOUD-10 (D) Google's region is down.** Up to 24 hours offline, and up to 6 hours of data lost. Accepted for test money (ADR 0007). → the backup ticket
 - **CLOUD-11 (S) An administrator of the database signs in as a customer. PARTLY.** A session is encrypted and tied to its row, and so is a passkey, so a changed or planted row counts for nothing. The keys in the database count only with a keyed hash that needs `Keys:Hashing`. A number has to be the one that was proven. But whoever can write there can bring back what was there before, such as a deleted session: a phone that signed out is then signed in again until its 30 or 90 days end. They can also read and change everything that isn't encrypted. If they can write to Redis too, they can say that a number is proven without its code, and set the count of wrong PINs back, so that they can try them all in about 14 hours (ADR 0002). An alarm for many wrong PINs of one customer comes with #56. → done in #29 for sessions, numbers, PINs and keys, #31, #56, #58
 - **CLOUD-13 (T) An administrator of the database pays from somebody's account without signing in. PARTLY.** A planted or changed payment has no good seal, so it isn't sent. A linked account is tied to its customer or shop, so nobody can move it to themselves, or put their own in somebody's place. What stays: they can point a Payzo name or a QR code at another account. Then only the name that the app shows before paying gives it away. → #32, #34, #50
@@ -118,7 +129,7 @@ How it works is in ADR 0004 and ADR 0005.
 ## People who cheat people
 
 - **ABUSE-1 Somebody is tricked into paying. NOT STOPPED.** They approve it themselves. The name before paying, the limits, "Ask for it back" and a recall help, but the money is usually gone. → #34, #37, #40, #49
-- **ABUSE-2 Accounts that pass stolen money on. PARTLY.** One person has one account, with the bank's name on it. A rule notices somebody who suddenly receives from many new people, and staff can freeze the account. Payzo doesn't see what leaves the bank in other ways. → #46, #49
+- **ABUSE-2 Accounts that pass stolen money on. PARTLY.** A person at one bank has one account, with the bank's name on it. A rule notices somebody who suddenly receives from many new people, and staff can freeze the account. Payzo doesn't see what leaves the bank in other ways. → #46, #49
 - **ABUSE-3 Finding out who uses Payzo. PARTLY.** Signing in tells nothing. Looking up a name needs a linked bank, is capped per day and is watched. During the test period anybody can link a test bank in one tap, so only the cap is left. → done in #29 for signing in, #34, #38, #49
 - **ABUSE-4 A false QR code** stuck over the shop's. The app shows whose code it is before paying. PARTLY: people have to read it. → #41, #51
 - **ABUSE-5 A picture of a payment that never happened. PARTLY.** Shops see payments arrive in their own app. Between people, only the receiver's own app or bank counts. → #42, #51
@@ -127,6 +138,7 @@ How it works is in ADR 0004 and ADR 0005.
 - **ABUSE-8 A Payzo name that looks like somebody else's.** Rules refuse it. → #38
 - **ABUSE-9 False refunds and recalls.** Only the owner refunds, never more than was paid, and only to the account that paid. A recall needs two staff members, and the bank decides. → #49, #53
 - **ABUSE-10 Paying somebody who is on a sanctions list. NOT STOPPED** while there is only test money. Real money can't start without a check (`docs/spec.md`).
+- **ABUSE-11 (E) One person with two Payzo accounts. PARTLY.** Two banks can't tell us that two people are the same, so somebody with two phone numbers and accounts at two banks can have two. They gain twice the sending limits, a second account when the first is frozen, and rules against fraud that see only half. Each account needs a number that its bank knows, and staff can freeze both. A reference that is the same at every bank would stop it. We don't collect national numbers for that. → #37, #49
 
 ## Sources
 
