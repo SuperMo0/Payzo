@@ -88,13 +88,15 @@ export const WithError = () => {
     },
   })
   return (
-    <Card className="m-3">
-      <Field
-        label={words.name}
-        leftToRight
-        defaultValue="sara"
-        error={words.error}
-      />
-    </Card>
+    <div className="p-3">
+      <Card>
+        <Field
+          label={words.name}
+          leftToRight
+          defaultValue="sara"
+          error={words.error}
+        />
+      </Card>
+    </div>
   )
 }

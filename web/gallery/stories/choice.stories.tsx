@@ -12,16 +12,18 @@ export const Choices = () => {
     en: { label: "Show", all: "All", in: "Money in", out: "Money out" },
   })
   return (
-    <Card className="m-3">
-      <Choice
-        label={words.label}
-        value={when}
-        onValueChange={setWhen}
-        options={(["all", "in", "out"] as const).map((value) => ({
-          value,
-          label: words[value],
-        }))}
-      />
-    </Card>
+    <div className="p-3">
+      <Card>
+        <Choice
+          label={words.label}
+          value={when}
+          onValueChange={setWhen}
+          options={(["all", "in", "out"] as const).map((value) => ({
+            value,
+            label: words[value],
+          }))}
+        />
+      </Card>
+    </div>
   )
 }
