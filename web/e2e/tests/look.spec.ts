@@ -195,21 +195,3 @@ test("English is still remembered after a visit without its words", async ({
   await expect(page.getByRole("heading", { name: "Me" })).toBeVisible()
   await expect(page.getByLabel("Dark")).toBeChecked()
 })
-
-test("no code or styles are written into the page, so it can be forbidden", async ({
-  page,
-}) => {
-  await page.goto("/me")
-  await choose(page, "English")
-  await expect(page.getByRole("heading", { name: "Me" })).toBeVisible()
-
-  await expect(page.locator("script:not([src]), style")).toHaveCount(0)
-  const handlers = await page
-    .locator("*")
-    .evaluateAll((elements) =>
-      elements.flatMap((element) =>
-        element.getAttributeNames().filter((name) => name.startsWith("on")),
-      ),
-    )
-  expect(handlers).toEqual([])
-})

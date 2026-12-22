@@ -41,6 +41,7 @@ Every app gets its look from `web/packages/ui` (`@payzo/ui`), and `web/gallery` 
 - **One main action** (`Button`, `variant="primary"`) on a screen. Things people tap are at least 44 px high.
 - **Larger text.** Text grows with the person's setting and spaces don't. Only large amounts and tab labels have a limit. A screen still fits at 320 px with text at 200%, which `expectFits` checks.
 - **A new component** needs a story, which `pnpm test:gallery` then checks in every look.
+- **A new screen** goes into `SCREENS` in `web/e2e/accessibility.ts`. The browser tests then open it in every look, and check that it is accessible, fits, and keeps to the browser rules.
 - **Before the first paint,** `src/first-paint.ts` sets the language, direction and theme. It is a small file of its own because the browser refuses scripts written into the page. Keep it small.
 
 ## Tests

@@ -9,6 +9,16 @@ export const LOOKS = [
   { language: "en", theme: "dark" },
 ] as const
 
+/** Every screen of the app, also the one for an address that leads nowhere. */
+export const SCREENS = [
+  "/",
+  "/pay",
+  "/scan",
+  "/activity",
+  "/me",
+  "/an-old-link",
+]
+
 /** Checks what is on screen now against WCAG 2.2, levels A and AA, as far as a program can. */
 export async function expectAccessible(page: Page) {
   // axe skips the contrast of icon fonts, which it knows by words narrower than their letters one by

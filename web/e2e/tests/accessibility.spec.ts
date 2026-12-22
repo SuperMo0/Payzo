@@ -1,13 +1,16 @@
 import { expect, test } from "@playwright/test"
-import { expectAccessible, expectFits, LOOKS } from "../accessibility.ts"
+import {
+  expectAccessible,
+  expectFits,
+  LOOKS,
+  SCREENS,
+} from "../accessibility.ts"
 
 // A small, cheap phone.
 test.use({
   viewport: { width: 360, height: 640 },
   contextOptions: { reducedMotion: "reduce" },
 })
-
-const PATHS = ["/", "/pay", "/scan", "/activity", "/me", "/an-old-link"]
 
 for (const { language, theme } of LOOKS) {
   test(`every screen is accessible: ${language}, ${theme}`, async ({
@@ -16,7 +19,7 @@ for (const { language, theme } of LOOKS) {
     await page.addInitScript((settings) => {
       localStorage.setItem("payzo.preferences", settings)
     }, JSON.stringify({ language, theme }))
-    for (const path of PATHS) {
+    for (const path of SCREENS) {
       await test.step(path, async () => {
         await page.goto(path)
         await page.getByRole("heading", { level: 1 }).waitFor()

@@ -5,6 +5,10 @@ import * as z from "zod/mini"
  * before anything is drawn, so this file stays small: `zod/mini` instead of `zod`, and no React.
  */
 
+// Zod would try to turn text into code, which is faster. The browser refuses that (web/Caddyfile),
+// and would report it as an error on every visit. This is the first of our files to use Zod.
+z.config({ jitless: true })
+
 const KEY = "payzo.preferences"
 
 /**
