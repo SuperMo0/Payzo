@@ -1,4 +1,5 @@
 import { Button, IconButton } from "@payzo/ui/button"
+import { Card } from "@payzo/ui/card"
 import { Field } from "@payzo/ui/field"
 import { ArrowLeft, Send } from "lucide-react"
 import { type SyntheticEvent, useState } from "react"
@@ -10,6 +11,7 @@ export const Buttons = () => {
   const words = useWords({
     ar: {
       primary: "أرسل المال",
+      strong: "تم",
       secondary: "شارك الإيصال",
       ghost: "ليس الآن",
       destructive: "أوقف الحساب مؤقتاً",
@@ -20,6 +22,7 @@ export const Buttons = () => {
     },
     en: {
       primary: "Send money",
+      strong: "Done",
       secondary: "Share receipt",
       ghost: "Not now",
       destructive: "Freeze account",
@@ -34,6 +37,9 @@ export const Buttons = () => {
       <Button wide>
         <Send aria-hidden />
         {words.primary}
+      </Button>
+      <Button wide variant="strong">
+        {words.strong}
       </Button>
       <Button wide variant="secondary">
         {words.secondary}
@@ -77,13 +83,15 @@ export const Sending = () => {
     }, 1500)
   }
   return (
-    <form className="flex flex-col gap-3 p-6" onSubmit={send}>
-      <Field
-        label={words.note}
-        value={note}
-        onValueChange={setNote}
-        hint={`${words.sent} ${sent}`}
-      />
+    <form className="flex flex-col gap-3 p-3" onSubmit={send}>
+      <Card>
+        <Field
+          label={words.note}
+          value={note}
+          onValueChange={setNote}
+          hint={`${words.sent} ${sent}`}
+        />
+      </Card>
       <Button wide type="submit" busy={sending} disabled={!note}>
         {words.send}
       </Button>

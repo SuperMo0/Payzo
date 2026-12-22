@@ -8,14 +8,18 @@ import { whoIsSignedIn } from "./api/session"
 import { isMissingFile } from "./releases/missing-file"
 import { ScreenProblem } from "./screen-problem"
 import { recordError } from "./telemetry/record-error"
+import { TopRow } from "./top-row"
 
 /** While the app finds out who is signed in, before it knows which screen to show. */
 export function CheckingSession() {
   return (
-    <Loading className="flex flex-col">
-      <Skeleton className="h-9 w-32" />
-      <Skeleton className="mt-8 h-40 rounded-lg" />
-    </Loading>
+    <>
+      <TopRow />
+      <Loading className="flex grow flex-col gap-3">
+        <Skeleton className="grow rounded-panel bg-surface" />
+        <Skeleton className="h-14.5 rounded-button" />
+      </Loading>
+    </>
   )
 }
 
@@ -48,11 +52,14 @@ export function SessionError({ error }: ErrorComponentProps) {
 
   if (isMissingFile(error)) return <ScreenProblem error={error} />
   return (
-    <ErrorState
-      heading="h1"
-      problem={problemOf(error)}
-      retrying={retrying}
-      onRetry={retry}
-    />
+    <>
+      <TopRow />
+      <ErrorState
+        heading="h1"
+        problem={problemOf(error)}
+        retrying={retrying}
+        onRetry={retry}
+      />
+    </>
   )
 }

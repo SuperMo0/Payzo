@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 import { problemOf } from "./api/problem-of"
 import { askForConnection } from "./connection/connection"
 import { isMissingFile } from "./releases/missing-file"
+import { TopRow } from "./top-row"
 
 /** Takes the place of a screen that broke, or whose code didn't arrive. */
 export function ScreenProblem({ error }: { error: unknown }) {
@@ -19,20 +20,23 @@ export function ScreenProblem({ error }: { error: unknown }) {
   }
 
   return (
-    <ErrorState
-      heading="h1"
-      problem={problemOf(error)}
-      retrying={loading}
-      onRetry={() => void loadAgain()}
-      {...(isMissingFile(error) && {
-        title: t("missingFile.title"),
-        children: t("missingFile.text"),
-        action: (
-          <Button busy={loading} onClick={() => void loadAgain()}>
-            {t("missingFile.loadAgain")}
-          </Button>
-        ),
-      })}
-    />
+    <>
+      <TopRow />
+      <ErrorState
+        heading="h1"
+        problem={problemOf(error)}
+        retrying={loading}
+        onRetry={() => void loadAgain()}
+        {...(isMissingFile(error) && {
+          title: t("missingFile.title"),
+          children: t("missingFile.text"),
+          action: (
+            <Button wide busy={loading} onClick={() => void loadAgain()}>
+              {t("missingFile.loadAgain")}
+            </Button>
+          ),
+        })}
+      />
+    </>
   )
 }

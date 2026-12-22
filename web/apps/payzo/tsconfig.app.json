@@ -6,6 +6,6 @@
     "jsx": "react-jsx",
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src"],
+  "include": ["src", "../../packages/ui/virtual.d.ts"],
   "exclude": ["src/service-worker"]
 }

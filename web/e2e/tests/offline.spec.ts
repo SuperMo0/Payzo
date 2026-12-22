@@ -64,6 +64,37 @@ test("without internet, the app opens, says so, and carries on when it is back",
   await expect(notice(page)).toBeHidden()
 })
 
+test("without internet, Home still has the logo in 3D, and no copy for old phones is kept", async ({
+  page,
+  context,
+  server,
+}) => {
+  await openAndKeep(page, server.url)
+  await context.setOffline(true)
+  await page.goto(server.url)
+  await expect(unreachable(page)).toBeVisible()
+
+  await expect
+    .poll(() =>
+      page
+        .locator("picture img")
+        .evaluateAll((pictures: HTMLImageElement[]) =>
+          pictures.map(({ naturalWidth }) => naturalWidth > 0),
+        ),
+    )
+    .toEqual([true, true])
+  const kept = await page.evaluate(async () => {
+    const addresses = []
+    for (const name of await caches.keys())
+      for (const { url } of await (await caches.open(name)).keys())
+        addresses.push(url)
+    return addresses.join()
+  })
+  expect(kept).toMatch(/letters-light.+avif/)
+  expect(kept).toMatch(/letters-dark.+avif/)
+  expect(kept).not.toContain("webp")
+})
+
 test("whoever was signed out meanwhile learns it when the internet is back", async ({
   page,
   context,
@@ -434,7 +465,8 @@ test("the phone keeps the app's own files and choices, and nothing else", async 
   })
 
   const addresses = Object.keys(kept.files)
-  const isFile = (it: string) => /^\/assets\/[\w.-]+\.(js|css|woff2)$/.test(it)
+  const isFile = (it: string) =>
+    /^\/assets\/[\w.-]+\.(js|css|woff2|avif)$/.test(it)
   expect(addresses.filter(isFile).length).toBeGreaterThan(10)
   expect(addresses.filter((it) => !isFile(it)).sort()).toEqual([
     "/index.html",

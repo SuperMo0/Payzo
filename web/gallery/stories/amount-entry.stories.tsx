@@ -33,7 +33,7 @@ function Example({ start = "" }: { start?: string }) {
   const amount = typedAmount(typed)
   const tooMuch = amount > BALANCE
   return (
-    <div className="flex min-h-dvh flex-col gap-4 p-6">
+    <div className="flex min-h-dvh flex-col gap-2 p-3">
       <AmountEntry
         label={words.label}
         typed={typed}

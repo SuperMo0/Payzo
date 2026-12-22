@@ -26,8 +26,8 @@ export function NeedsBank({ children }: { children: ReactNode }) {
     )
   if (!accounts.data)
     return (
-      <Loading className="mt-8">
-        <Skeleton className="h-40 rounded-lg" />
+      <Loading className="flex grow">
+        <Skeleton className="grow rounded-panel bg-surface" />
       </Loading>
     )
   if (accounts.data.length > 0) return children
@@ -36,7 +36,7 @@ export function NeedsBank({ children }: { children: ReactNode }) {
       icon={Landmark}
       title={t("needsBank.title")}
       action={
-        <Link to="/link" className={buttonStyle()}>
+        <Link to="/link" className={buttonStyle({ wide: true })}>
           {t("home.link.button")}
         </Link>
       }

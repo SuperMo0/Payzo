@@ -33,7 +33,7 @@ export function Sheet({
       <Drawer.Portal>
         <Drawer.Backdrop className="fixed inset-0 min-h-dvh bg-scrim opacity-[calc(1-var(--drawer-swipe-progress))] transition-opacity duration-smooth data-ending-style:opacity-0 data-starting-style:opacity-0 data-swiping:duration-0" />
         <Drawer.Viewport className="fixed inset-0 flex items-end justify-center">
-          <Drawer.Popup className="-mb-12 max-h-[calc(85dvh+--spacing(12))] w-full max-w-md translate-y-(--drawer-swipe-movement-y) overflow-y-auto overscroll-contain rounded-t-lg panel px-6 pt-3 pb-[calc(--spacing(18)+env(safe-area-inset-bottom))] shadow-floating transition-[translate] duration-smooth outline-none data-ending-style:translate-y-full data-starting-style:translate-y-full data-swiping:duration-0 data-swiping:select-none">
+          <Drawer.Popup className="-mb-12 max-h-[calc(85dvh+--spacing(12))] w-full max-w-md translate-y-(--drawer-swipe-movement-y) overflow-y-auto overscroll-contain rounded-t-sheet panel px-5 pt-3 pb-[calc(--spacing(18)+env(safe-area-inset-bottom))] transition-[translate] duration-smooth outline-none data-ending-style:translate-y-full data-starting-style:translate-y-full data-swiping:duration-0 data-swiping:select-none">
             <div
               aria-hidden
               className="mx-auto mb-3 h-1 w-8 rounded-full bg-line-strong"
@@ -42,7 +42,13 @@ export function Sheet({
               <div className="flex items-center justify-between gap-3">
                 <Drawer.Title className="text-lg">{title}</Drawer.Title>
                 <Drawer.Close
-                  render={<IconButton icon={X} label={t("close")} />}
+                  render={
+                    <IconButton
+                      icon={X}
+                      label={t("close")}
+                      className="bg-control"
+                    />
+                  }
                 />
               </div>
               {description ? (

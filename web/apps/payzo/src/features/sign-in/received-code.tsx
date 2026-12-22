@@ -36,8 +36,8 @@ export function ReceivedCode({
   }
 
   return (
-    <section className="mt-6 rounded-md panel p-4 text-start">
-      <h2 id={titleId} className="text-base">
+    <section className="mt-5 rounded-panel panel p-5 text-start">
+      <h2 id={titleId} className="text-lg">
         {t("signIn.received.title")}
       </h2>
       <p id={textId} className="mt-1 text-sm text-muted">

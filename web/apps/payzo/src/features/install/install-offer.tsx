@@ -114,7 +114,7 @@ function AddButton({
         </FocusMovesOn>
       ) : null}
       {step === "guideFailed" || step === "questionFailed" ? (
-        <p role="alert" className="mt-2 text-sm text-danger">
+        <p role="alert" className="mt-2 text-sm font-bold text-danger">
           {t(`install.${step}`)}
         </p>
       ) : null}

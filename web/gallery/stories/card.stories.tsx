@@ -9,14 +9,12 @@ export const Cards = () => {
   const words = useWords({
     ar: {
       balance: "رصيد حسابك في البنك",
-      bank: "بنك تجريبي · أموال تجريبية",
       title: "بايزو لا يحتفظ بأموالك",
       text: "أموالك تبقى في البنك، وتنتقل منه مباشرةً إلى الشخص الذي تدفع له.",
       more: "اعرف أكثر",
     },
     en: {
       balance: "Your bank balance",
-      bank: "A test bank · test money",
       title: "Payzo never holds your money",
       text: "It stays in your bank, and goes straight from there to the person you pay.",
       more: "Learn more",
@@ -24,10 +22,9 @@ export const Cards = () => {
   })
   return (
     <div className="flex flex-col gap-4 p-6">
-      <Card variant="brand" className="flex flex-col gap-1">
-        <span className="text-sm font-semibold">{words.balance}</span>
-        <Amount amount={1_248_050} large />
-        <span className="text-sm">{words.bank}</span>
+      <Card className="flex flex-col gap-1 text-center">
+        <Amount amount={48_250_00} large />
+        <span className="text-sm text-muted">{words.balance}</span>
       </Card>
       <Card className="flex flex-col items-start gap-2">
         <h2 className="text-lg">{words.title}</h2>
