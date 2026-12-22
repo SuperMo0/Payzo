@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
@@ -18,11 +19,16 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        // Signed up long ago, so the code for that doesn't count towards the limit any more.
-        await using var copy = server.Start(new FakeTimeProvider(DateTimeOffset.UtcNow - TimeSpan.FromHours(2)));
-        _withAccount = await new Browser(copy.Http).SignUpWithNewNumberAsync();
         // No second goes by between two answers, so every wait has to be the same too.
         _stoppedClock = server.Start(new FakeTimeProvider(DateTimeOffset.UtcNow));
+        // Just now, and with a wrong code on the way. Nothing of that may count for a stranger who comes after.
+        _withAccount = Browser.NewNumber();
+        var owner = new Browser(_stoppedClock.Http);
+        await owner.AskForCodeAsync(_withAccount);
+        var code = Browser.CodesOf(_withAccount)[0];
+        await owner.CheckCodeAsync(code == "000000" ? "111111" : "000000");
+        Assert.Equal("choosePin", (await owner.CheckCodeAsync(code)).Step);
+        Assert.Equal(HttpStatusCode.OK, (await owner.SignUpAsync()).Status);
     }
 
     public ValueTask DisposeAsync() => _stoppedClock.DisposeAsync();
@@ -36,11 +42,13 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal(unknown.Seen, known.Seen);
         Assert.Contains(known.Seen, seen => seen.Contains("too-many-codes", StringComparison.Ordinal));
         Assert.Contains(known.Seen, seen => seen.Contains("unusable-code", StringComparison.Ordinal));
+        Assert.Contains(known.Seen, seen => seen.Contains("too-many-wrong-codes", StringComparison.Ordinal));
+        Assert.Contains(known.Seen, seen => seen.Contains("wrong-received-code", StringComparison.Ordinal));
     }
 
     /// <summary>
-    /// The same work takes the same time. Nothing here asks the database anything, where the difference would be,
-    /// and that is certain where a clock is not.
+    /// The same work takes the same time. The database is asked the same questions for both, and none of them is about
+    /// customers, where the difference would be. That is certain where a clock is not.
     /// </summary>
     [Fact]
     public async Task The_server_does_not_even_look_for_an_account()
@@ -48,11 +56,18 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
         var known = await WhatAStrangerSeesAsync(_withAccount);
         var unknown = await WhatAStrangerSeesAsync(_withoutAccount);
 
-        Assert.Equal((0, 0), (known.Queries, unknown.Queries));
+        Assert.Equal(unknown.Queries, known.Queries);
+        Assert.DoesNotContain(known.Queries, IsAboutSomebody);
+        // Each code that was sent is written down, once before and once after.
+        Assert.Contains(known.Queries, query => query.Contains("accounts.sent_messages", StringComparison.Ordinal));
 
-        // The same way of counting does see the lookup, once the number is proven.
+        // The same way of looking does see the lookup, once the number is proven.
         var owner = new Browser(server.Http);
-        Assert.NotEqual(0, await QueriesOfAsync(() => owner.ProveAsync(Browser.NewNumber())));
+        Assert.Contains(await QueriesOfAsync(() => owner.ProveAsync(Browser.NewNumber())), IsAboutSomebody);
+
+        static bool IsAboutSomebody(string query) =>
+            query.Contains("customer", StringComparison.OrdinalIgnoreCase) || query.Contains("session", StringComparison.OrdinalIgnoreCase)
+            || query.Contains("phone_lookup", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -64,7 +79,9 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
     public async Task Every_answer_takes_the_same_time()
     {
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        await using var copy = server.Start(clock, ("SignIn:CodesPerHour", "20"));
+        await using var copy = server.Start(
+            clock, ("SignIn:CodesPerHour", "1000"), ("SignIn:CodesPerDay", "1000"),
+            ("SignIn:WrongCodesPerHour", "1000"), ("SignIn:WrongCodesPerDay", "1000"));
         var measured = new List<string>();
         for (var time = 0; time < 5; time++)
         {
@@ -100,21 +117,26 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
     }
 
     /// <summary>Everything somebody can try who types a number that isn't theirs.</summary>
-    private async Task<(string[] Seen, int Queries)> WhatAStrangerSeesAsync(string number)
+    private async Task<(string[] Seen, string[] Queries)> WhatAStrangerSeesAsync(string number)
     {
         var stranger = new Browser(_stoppedClock.Http);
         var seen = new List<string>();
-        var before = (await stranger.CodesOfAsync(number)).Length;
+        var before = Browser.CodesOf(number).Length;
         var queries = await QueriesOfAsync(async () =>
         {
             await See(() => stranger.AskForCodeAsync(number));
-            var codes = await stranger.CodesOfAsync(number);
+            var codes = Browser.CodesOf(number);
             seen.Add($"{codes.Length - before} messages");
             await See(() => stranger.AskForCodeAsync(number));
-            await See(() => stranger.PostAsync("/sign-in/new-code"));
+            await See(() => stranger.AskForNewCodeAsync());
             await See(() => stranger.GetAsync("/sign-in"));
             await See(() => stranger.SignInAsync("999111"));
             await See(() => stranger.SignUpAsync("999111"));
+            for (var i = 0; i < 5; i++)
+            {
+                await See(() => new Browser(_stoppedClock.Http).AskForCodeAsync(number));
+            }
+
             for (var i = 0; i < 6; i++)
             {
                 var wrong = (int.Parse(codes[0], CultureInfo.InvariantCulture) + 1) % 1_000_000;
@@ -122,10 +144,8 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
             }
 
             await See(() => stranger.SignOutAsync());
-            for (var i = 0; i < 5; i++)
-            {
-                await See(() => new Browser(_stoppedClock.Http).AskForCodeAsync(number));
-            }
+            await See(() => new Browser(_stoppedClock.Http).AskForCodeAsync(number));
+            await See(() => new Browser(_stoppedClock.Http).AskForCodeAsync(number, receivedCode: codes.Contains("000000") ? "111111" : "000000"));
         });
         return ([.. seen], queries);
 
@@ -140,23 +160,23 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
         }
     }
 
-    [GeneratedRegex("(?<=payzo-sign-in=)[^;]+|(?<=traceId\":\")[^\"]+")]
+    [GeneratedRegex("(?<=payzo-(?:sign-in|device)=)[^;]+|(?<=traceId\":\")[^\"]+")]
     private static partial Regex Changing { get; }
 
-    /// <summary>How many questions the database got from the requests that this makes.</summary>
-    private static async Task<int> QueriesOfAsync(Func<Task> requests)
+    /// <summary>What the requests that this makes ask the database, in this order.</summary>
+    private static async Task<string[]> QueriesOfAsync(Func<Task> requests)
     {
-        var queries = 0;
+        var queries = new ConcurrentQueue<string>();
         var trace = ActivityTraceId.CreateRandom();
         using var listener = new ActivityListener
         {
             ShouldListenTo = source => source.Name is "Npgsql",
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
-            ActivityStarted = activity =>
+            ActivityStopped = activity =>
             {
                 if (activity.TraceId == trace)
                 {
-                    Interlocked.Increment(ref queries);
+                    queries.Enqueue($"{activity.GetTagItem("db.query.text") ?? activity.GetTagItem("db.statement") ?? activity.DisplayName}");
                 }
             },
         };
@@ -165,6 +185,6 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
         // The requests carry the trace of this test to the server, so other tests don't count.
         using var parent = new Activity("test").SetParentId(trace, ActivitySpanId.CreateRandom(), ActivityTraceFlags.Recorded).Start();
         await requests();
-        return queries;
+        return [.. queries];
     }
 }

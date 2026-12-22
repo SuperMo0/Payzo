@@ -18,7 +18,6 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <None Include="../../deploy/postgres/init.sql" Link="postgres/init.sql" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../deploy/test-bank/local-only/tls.*" LinkBase="test-bank" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

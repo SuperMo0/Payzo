@@ -79,6 +79,8 @@ public sealed class KeysTests(PayzoServer server)
     [InlineData(null, "The CodeSender field is required")]
     [InlineData("7", "The field CodeSender is invalid")]
     [InlineData("DeveloperInbox", "SignIn:CodeSender can't be the developer inbox outside a developer's own computer")]
+    [InlineData("Email", "CodeSender")] // an email never proves that a phone number is somebody's
+    [InlineData("Telegram", "SignIn:PublicAddress has to be Payzo's own address, such as https://payzo.example")]
     public async Task With_good_secrets_it_still_needs_a_real_way_to_send_codes(string? sender, string reason)
     {
         var printed = await server.RefusesToStartInProductionAsync(
@@ -86,6 +88,17 @@ public sealed class KeysTests(PayzoServer server)
 
         Assert.Contains(reason, printed, StringComparison.Ordinal);
         Assert.DoesNotContain("Keys:", printed, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("SignIn:Telegram:Token", "", "SignIn:Telegram:Token is missing")]
+    [InlineData("SignIn:Telegram:Address", "http://telegram.example/", "SignIn:Telegram:Address has to start with https")]
+    [InlineData("SignIn:PublicAddress", "http://payzo.example", "SignIn:PublicAddress has to be Payzo's own address")]
+    [InlineData("SignIn:PublicAddress", "payzo.example", "SignIn:PublicAddress has to be Payzo's own address")]
+    [InlineData("SignIn:DailyBudgetUsd", "0", "The field DailyBudgetUsd must be between")]
+    public async Task Telegram_needs_an_account_an_address_and_a_budget(string setting, string value, string reason)
+    {
+        Assert.Contains(reason, await server.RefusesToStartAsync((setting, value)), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -297,5 +310,5 @@ public sealed class KeysTests(PayzoServer server)
     private static Guid KeyInUse(PayzoServer.RunningServer copy) =>
         new(copy.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("test").Protect([1]).AsSpan(4, 16));
 
-    private static string NewHashingKey() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    public static string NewHashingKey() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 }

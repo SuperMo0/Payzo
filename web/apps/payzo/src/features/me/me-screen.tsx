@@ -8,6 +8,7 @@ import { LanguageChoice } from "./language-choice"
 import { MyPhone } from "./my-phone"
 import { Security } from "./security"
 import { SignOut } from "./sign-out"
+import "./me-words"
 
 /** `children` are what other features add, below the choices. */
 export function MeScreen({ children }: { children?: ReactNode }) {

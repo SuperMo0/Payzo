@@ -12,6 +12,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^22.20.8",
+    "altcha-lib": "^2.10.0",
     "typescript": "6.0.3"
   }
 }

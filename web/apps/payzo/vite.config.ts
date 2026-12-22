@@ -33,6 +33,8 @@ export default defineConfig({
           // phone keeps this file and fetches only our own code again.
           groups: [
             { name: "packages", test: /node_modules/, tags: ["$initial"] },
+            // Our own code that every first screen needs, in one file instead of a dozen tiny ones. It is smaller together.
+            { name: "every-screen", tags: ["$initial"] },
           ],
         },
       },

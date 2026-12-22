@@ -1,16 +1,25 @@
 import { startLook } from "@payzo/ui/lib/look"
 import type linking from "@/features/banks/words.ar.json"
+import type installing from "@/features/install/install-words.ar.json"
+import type me from "@/features/me/me-words.ar.json"
+import type security from "@/features/me/words.ar.json"
 import ar from "./ar.json"
+
+/** All words, also those that come later with their screens. */
+type AllWords = typeof ar &
+  typeof linking &
+  typeof installing &
+  typeof me &
+  typeof security
 
 declare module "@payzo/ui/lib/look" {
   interface Words {
-    translation: typeof ar & typeof linking
+    translation: AllWords
   }
 }
 
-/** English has the same words as Arabic, also those that come later with their screens. */
-const en = (): Promise<{ default: typeof ar & typeof linking }> =>
-  import("./en.json")
+/** English has the same words as Arabic, in one file. */
+const en = (): Promise<{ default: AllWords }> => import("./en.json")
 
 /** Gets the words ready in the language the person chose. Call it before drawing anything. */
 export const startWords = () => startLook<typeof ar>({ ar, en })

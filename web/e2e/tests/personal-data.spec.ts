@@ -6,7 +6,7 @@ import { compose } from "../stack.ts"
 // Everything the collector receives here must reach the store without the personal data in it.
 // tests/Payzo.Server.Tests/PersonalDataTests.cs has every way to write a phone number.
 
-const PERSONAL = /944.{0,3}123|94 412|٩٤٤|سارة|48151623|73917391/
+const PERSONAL = /944.{0,3}123|94 412|٩٤٤|سارة|48151623|73917391|203\.0\.113/
 
 const text = (stringValue: string) => ({ stringValue })
 const attributes = [
@@ -26,6 +26,7 @@ const attributes = [
   { key: "pin", value: { intValue: "73917391" } },
   { key: "access_token", value: text("48151623") },
   { key: "phone", value: text("unknown 73917391") },
+  { key: "client.address", value: text("203.0.113.7") },
   { key: "http.response.status_code", value: { intValue: "418" } },
 ]
 const KEPT = ["called", "/people?phone", "رقم", "kept in list", "418"]
@@ -224,7 +225,8 @@ test("signing up leaves no personal data in the browser's console, an address, a
   await page.getByRole("link", { name: "ملفي" }).tap()
   await expect(page.getByRole("img", { name: "رقم ينتهي" })).toBeVisible()
   const code = await codeFor(request, number)
-  expect(secrets).toHaveLength(3) // of the sign-in, of the session, and of the approval
+  // The phone's own, twice, and those of the sign-in, of the session and of the approval.
+  expect(secrets).toHaveLength(5)
 
   // All of it did leave something there, only without the personal data.
   const since = new Date(started).toISOString()

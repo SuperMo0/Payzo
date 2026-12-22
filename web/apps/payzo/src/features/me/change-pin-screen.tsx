@@ -13,6 +13,7 @@ import { useErrorWords } from "@/shared/error-words"
 import { usePageTitle } from "@/shared/page-title"
 import { withApproval } from "@/shared/proof/approval"
 import { ApprovalPad } from "@/shared/proof/approval-pad"
+import "./words"
 
 type Step =
   | { name: "approve"; why?: string }

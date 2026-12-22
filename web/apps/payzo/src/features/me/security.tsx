@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router"
 import { KeyRound, ScanFace } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useLock } from "@/shared/api/session"
+import "./me-words"
 
 /** How this phone gets into Payzo. */
 export function Security() {
