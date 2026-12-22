@@ -10,6 +10,7 @@ test("when the server can't be reached, the app says so and can try again", asyn
   page,
   request,
 }) => {
+  test.slow() // stopping and starting the servers takes most of it
   compose("kill", "server-1", "server-2")
 
   // The gateway answers in the server's place, in the same format.
@@ -32,9 +33,10 @@ test("when the server can't be reached, the app says so and can try again", asyn
     expect((await request.get("/api/v1/welcome")).ok()).toBe(true)
   }).toPass({ timeout: 30_000 })
   await page.getByRole("button", { name: "حاول مرة أخرى" }).click()
+  // A server that has just started is slow to look up its first customer. The app waits for 10 seconds.
   await expect(
     page.getByRole("heading", { name: "أهلاً بك في بايزو" }),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 10_000 })
   // The button is gone, so a keyboard or screen reader carries on from the new content.
   await expect(page.getByRole("main")).toBeFocused()
 })
