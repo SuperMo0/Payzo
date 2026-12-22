@@ -1,12 +1,12 @@
 import { Button } from "@payzo/ui/button"
 import { countdownText } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
+import { useCountdown } from "@mantine/hooks"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useAskForNewCode } from "@/shared/api/generated/payzo"
 import { signInQuery } from "./steps"
-import { useSecondsUntil } from "./use-seconds-until"
 import { useSteps } from "./use-steps"
 
 /** For a code that didn't arrive. The server says how long to wait before asking for another one. */
@@ -15,9 +15,10 @@ export function NewCode({ onSent }: { onSent: () => void }) {
   const look = useLook()
   const queryClient = useQueryClient()
   const { data: signIn, dataUpdatedAt } = useQuery(signInQuery)
-  const secondsLeft = useSecondsUntil(
-    dataUpdatedAt + (signIn?.resendInSeconds ?? 0) * 1000,
-  )
+  const { count } = useCountdown({
+    targetDate: dataUpdatedAt + (signIn?.resendInSeconds ?? 0) * 1000,
+  })
+  const secondsLeft = Math.ceil(count / 1000)
   const { explain } = useSteps()
   const askForNewCode = useAskForNewCode()
   const [error, setError] = useState<string>()

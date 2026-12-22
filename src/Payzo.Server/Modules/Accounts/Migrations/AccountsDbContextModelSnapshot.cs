@@ -16,7 +16,7 @@ partial class AccountsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222052708_AddCustomersAndSessions";
+    public override string LastMigrationId => "20261222084735_AddCustomersAndSessions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -34,45 +34,56 @@ partial class AccountsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<int>("AccessFailedCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("wrong_pins");
+
                 b.Property<DateTimeOffset>("AdultConfirmedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("adult_confirmed_at");
+
+                b.Property<string>("ConcurrencyStamp")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("concurrency_stamp");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
-                b.Property<DateTimeOffset?>("LastPinTryAt")
+                b.Property<DateTimeOffset?>("LockoutEnd")
                     .HasColumnType("timestamp with time zone")
-                    .HasColumnName("last_pin_try_at");
+                    .HasColumnName("pin_paused_until");
 
-                b.Property<byte[]>("Name")
-                    .HasColumnType("bytea")
+                b.Property<string>("Name")
+                    .HasColumnType("text")
                     .HasColumnName("name");
 
-                b.Property<byte[]>("Phone")
+                b.Property<string>("PasswordHash")
                     .IsRequired()
-                    .HasColumnType("bytea")
-                    .HasColumnName("phone");
-
-                b.Property<byte[]>("PhoneLookup")
-                    .IsRequired()
-                    .HasColumnType("bytea")
-                    .HasColumnName("phone_lookup");
-
-                b.Property<byte[]>("PinHash")
-                    .IsRequired()
-                    .HasColumnType("bytea")
+                    .HasColumnType("text")
                     .HasColumnName("pin_hash");
 
-                b.Property<int>("PinTries")
-                    .HasColumnType("integer")
-                    .HasColumnName("pin_tries");
+                b.Property<string>("Phone")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("phone");
+
+                b.Property<string>("SecurityStamp")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("security_stamp");
+
+                b.Property<string>("UserName")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("phone_lookup");
 
                 b.HasKey("Id")
                     .HasName("pk_customers");
 
-                b.HasIndex("PhoneLookup")
+                b.HasIndex("UserName")
                     .IsUnique()
                     .HasDatabaseName("ix_customers_phone_lookup");
 
@@ -89,6 +100,11 @@ partial class AccountsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("customer_id");
 
+                b.Property<string>("KeyHash")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("key_hash");
+
                 b.Property<DateTimeOffset>("LastUsedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("last_used_at");
@@ -100,44 +116,14 @@ partial class AccountsDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_sessions");
 
-                b.HasAlternateKey("Id", "CustomerId")
-                    .HasName("ak_sessions_id_customer_id");
-
                 b.HasIndex("CustomerId")
                     .HasDatabaseName("ix_sessions_customer_id");
 
+                b.HasIndex("KeyHash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_sessions_key_hash");
+
                 b.ToTable("sessions", "accounts");
-            });
-
-        modelBuilder.Entity("Payzo.Server.Modules.Accounts.Sessions.SessionToken", b =>
-            {
-                b.Property<byte[]>("Hash")
-                    .HasColumnType("bytea")
-                    .HasColumnName("hash");
-
-                b.Property<Guid>("CustomerId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("customer_id");
-
-                b.Property<int>("Generation")
-                    .HasColumnType("integer")
-                    .HasColumnName("generation");
-
-                b.Property<DateTimeOffset?>("RetiredAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("retired_at");
-
-                b.Property<Guid>("SessionId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("session_id");
-
-                b.HasKey("Hash")
-                    .HasName("pk_session_tokens");
-
-                b.HasIndex("SessionId", "CustomerId")
-                    .HasDatabaseName("ix_session_tokens_session_id_customer_id");
-
-                b.ToTable("session_tokens", "accounts");
             });
 
         modelBuilder.Entity("Payzo.Server.Modules.Accounts.Welcome.WelcomeMessage", b =>
@@ -177,17 +163,6 @@ partial class AccountsDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_sessions_customers_customer_id");
-            });
-
-        modelBuilder.Entity("Payzo.Server.Modules.Accounts.Sessions.SessionToken", b =>
-            {
-                b.HasOne("Payzo.Server.Modules.Accounts.Sessions.Session", null)
-                    .WithMany()
-                    .HasForeignKey("SessionId", "CustomerId")
-                    .HasPrincipalKey("Id", "CustomerId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_session_tokens_sessions_session_id_customer_id");
             });
 #pragma warning restore 612, 618
     }

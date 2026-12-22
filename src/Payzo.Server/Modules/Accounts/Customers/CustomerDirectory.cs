@@ -1,15 +1,20 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Payzo.Server.Modules.Accounts.Customers;
 
-/// <summary>Finds customers.</summary>
-internal sealed class CustomerDirectory(AccountsDbContext database, Phones phones)
+/// <summary>Finds customers, and checks their PIN.</summary>
+internal sealed class CustomerDirectory(AccountsDbContext database, UserManager<Customer> customers, Phones phones, TimeProvider time)
 {
     /// <summary>
     /// Holds the lookup of one phone number until the end of the transaction. The database then also shows
     /// the row with exactly that number, for reading only.
     /// </summary>
     public const string PhoneLookupSetting = "payzo.phone_lookup";
+
+    private const int FreeTries = 5;
+    private static readonly TimeSpan FirstPause = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan LongestPause = TimeSpan.FromDays(1);
 
     /// <summary>
     /// The only way to a customer before anybody is signed in. Call it only for somebody who proved with a
@@ -19,17 +24,60 @@ internal sealed class CustomerDirectory(AccountsDbContext database, Phones phone
     {
         var lookup = phones.Lookup(phone);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        await database.Database.ExecuteSqlAsync(
-            $"select set_config({PhoneLookupSetting}, {Convert.ToHexString(lookup)}, true)", cancellationToken);
+        await database.Database.ExecuteSqlAsync($"select set_config({PhoneLookupSetting}, {lookup}, true)", cancellationToken);
         return await database.Customers
-            .Where(customer => customer.PhoneLookup == lookup)
+            .Where(customer => customer.UserName == lookup)
             .Select(customer => (Guid?)customer.Id)
             .SingleOrDefaultAsync(cancellationToken);
     }
 
-    /// <summary>The current customer's own row. Others who want to change it wait until the transaction ends.</summary>
-    public Task<Customer> LockAsync(Guid id, CancellationToken cancellationToken) =>
-        database.Customers
+    /// <summary>
+    /// Checks the PIN of the current customer. After five wrong ones in a row, the next try must wait for 15 minutes,
+    /// and after each further one twice as long, up to a day. Identity's own pause is always the same. Only somebody who
+    /// holds the phone gets this far, so a stranger can't make its owner wait.
+    /// </summary>
+    public async Task<PinCheck> CheckPinAsync(Guid id, string pin, CancellationToken cancellationToken)
+    {
+        // Tries at the same moment wait here for each other, so there are never more than five, and each is counted
+        // before anybody hears whether it was right.
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var customer = await database.Customers
             .FromSql($"select * from accounts.customers where id = {id} for update")
             .SingleAsync(cancellationToken);
+        if (customer.LockoutEnd - time.GetUtcNow() is { Ticks: > 0 } wait)
+        {
+            return new(IsRight: false, wait);
+        }
+
+        var isRight = await customers.CheckPasswordAsync(customer, pin);
+        if (isRight)
+        {
+            Ensure(await customers.ResetAccessFailedCountAsync(customer));
+        }
+        else
+        {
+            Ensure(await customers.AccessFailedAsync(customer));
+            if (customer.AccessFailedCount >= FreeTries)
+            {
+                var pause = FirstPause * Math.Pow(2, Math.Min(customer.AccessFailedCount - FreeTries, 10));
+                Ensure(await customers.SetLockoutEndDateAsync(customer, time.GetUtcNow() + (pause < LongestPause ? pause : LongestPause)));
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return new(isRight, Wait: null);
+    }
+
+    /// <summary>Identity answers what went wrong instead of throwing.</summary>
+    private static void Ensure(IdentityResult result)
+    {
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException($"Identity refused to count a PIN: {result}");
+        }
+    }
 }
+
+/// <param name="IsRight">Whether it was the right PIN.</param>
+/// <param name="Wait">How long to wait, if there were too many wrong ones. Then this one wasn't even looked at.</param>
+internal readonly record struct PinCheck(bool IsRight, TimeSpan? Wait);

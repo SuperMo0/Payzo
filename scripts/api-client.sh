@@ -13,8 +13,10 @@ generate() {
   # MSBuild skips the description when this record is newer than the server, even if the description
   # has changed since. Without the old file, a skipped step can't pass unnoticed.
   rm -f src/Payzo.Server/obj/Payzo.Server.OpenApiFiles.cache "$description"
-  # The server's real settings aren't needed to describe the API, but it won't start without any.
+  # The server's real settings aren't needed to describe the API, but it won't start without any. Its log
+  # stays off, because it says that there is no database, and MSBuild takes that for a failed build.
   ASPNETCORE_ENVIRONMENT=Development ConnectionStrings__Payzo=unused ConnectionStrings__Redis=unused \
+    Logging__Console__LogLevel__Default=None \
     dotnet build src/Payzo.Server -t:Build -t:GenerateOpenApiDocuments \
     -p:OpenApiDocumentsDirectory="$PWD/openapi" --verbosity quiet --nologo
   pnpm --dir web --filter @payzo/app --silent api-client

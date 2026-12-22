@@ -25,8 +25,6 @@ import type {
 
 import {
   MeResponse,
-  RenewSessionResponse,
-  SessionResponse,
   SignInResponse,
   WelcomeResponse
 } from './model';
@@ -285,6 +283,78 @@ export function useGetWelcome<TData = Awaited<ReturnType<typeof getWelcome>>, TE
 
 
 
+export const getSignOutUrl = () => {
+
+
+
+
+  return `/api/v1/session`
+}
+
+/**
+ * @summary Signs this phone out.
+ */
+export const signOut = async ( options?: Parameters<typeof request>[1]): Promise<void> => {
+
+  return request<void>(getSignOutUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getSignOutMutationKey = () => ['signOut'] as const;
+
+export const getSignOutMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext> => {
+
+const mutationKey = getSignOutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof signOut>>, void> = () => {
+
+
+          return  signOut(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SignOutMutationResult = NonNullable<Awaited<ReturnType<typeof signOut>>>
+
+    export type SignOutMutationError = ErrorType<ProblemDetails>
+
+
+    /** @summary Signs this phone out. */
+export const useSignOut = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof signOut>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSignOutMutationOptions(options), queryClient);
+    }
+
 export const getGetSignInUrl = () => {
 
 
@@ -399,15 +469,14 @@ export const getSignInUrl = () => {
 /**
  * @summary Signs a returning person in with their PIN, after the code.
  */
-export const signIn = async (signInRequest: SignInRequest, options?: Parameters<typeof request>[1]): Promise<SessionResponse> => {
+export const signIn = async (signInRequest: SignInRequest, options?: Parameters<typeof request>[1]): Promise<void> => {
 
-  return request<SessionResponse>(getSignInUrl(),
+  return request<void>(getSignInUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(signInRequest),
-    schema: SessionResponse
+    body: JSON.stringify(signInRequest)
   }
 );}
 
@@ -691,15 +760,14 @@ export const getSignUpUrl = () => {
 /**
  * @summary Makes an account for a new person and signs them in, after the code.
  */
-export const signUp = async (signUpRequest: SignUpRequest, options?: Parameters<typeof request>[1]): Promise<SessionResponse> => {
+export const signUp = async (signUpRequest: SignUpRequest, options?: Parameters<typeof request>[1]): Promise<void> => {
 
-  return request<SessionResponse>(getSignUpUrl(),
+  return request<void>(getSignUpUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(signUpRequest),
-    schema: SessionResponse
+    body: JSON.stringify(signUpRequest)
   }
 );}
 
@@ -751,149 +819,4 @@ export const useSignUp = <TError = ErrorType<ProblemDetails>,
         TContext
       > => {
       return useMutation(getSignUpMutationOptions(options), queryClient);
-    }
-
-export const getRenewSessionUrl = () => {
-
-
-
-
-  return `/api/v1/session`
-}
-
-/**
- * @summary Gives a phone that is signed in its next access token.
- */
-export const renewSession = async ( options?: Parameters<typeof request>[1]): Promise<RenewSessionResponse> => {
-
-  return request<RenewSessionResponse>(getRenewSessionUrl(),
-  {
-    ...options,
-    method: 'POST'
-
-    ,
-    schema: RenewSessionResponse
-  }
-);}
-
-
-
-
-
-export const getRenewSessionMutationKey = () => ['renewSession'] as const;
-
-export const getRenewSessionMutationOptions = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renewSession>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
-): UseMutationOptions<Awaited<ReturnType<typeof renewSession>>, TError,void, TContext> => {
-
-const mutationKey = getRenewSessionMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof renewSession>>, void> = () => {
-
-
-          return  renewSession(requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type RenewSessionMutationResult = NonNullable<Awaited<ReturnType<typeof renewSession>>>
-
-    export type RenewSessionMutationError = ErrorType<ProblemDetails>
-
-
-    /** @summary Gives a phone that is signed in its next access token. */
-export const useRenewSession = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renewSession>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof renewSession>>,
-        TError,
-        void,
-        TContext
-      > => {
-      return useMutation(getRenewSessionMutationOptions(options), queryClient);
-    }
-
-export const getSignOutUrl = () => {
-
-
-
-
-  return `/api/v1/session`
-}
-
-/**
- * @summary Signs this phone out.
- */
-export const signOut = async ( options?: Parameters<typeof request>[1]): Promise<void> => {
-
-  return request<void>(getSignOutUrl(),
-  {
-    ...options,
-    method: 'DELETE'
-
-
-  }
-);}
-
-
-
-
-
-export const getSignOutMutationKey = () => ['signOut'] as const;
-
-export const getSignOutMutationOptions = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
-): UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext> => {
-
-const mutationKey = getSignOutMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof signOut>>, void> = () => {
-
-
-          return  signOut(requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SignOutMutationResult = NonNullable<Awaited<ReturnType<typeof signOut>>>
-
-    export type SignOutMutationError = ErrorType<ProblemDetails>
-
-
-    /** @summary Signs this phone out. */
-export const useSignOut = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof signOut>>,
-        TError,
-        void,
-        TContext
-      > => {
-      return useMutation(getSignOutMutationOptions(options), queryClient);
     }

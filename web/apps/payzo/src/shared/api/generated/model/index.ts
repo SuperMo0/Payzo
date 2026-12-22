@@ -11,8 +11,6 @@ export * from './checkCodeBody.zod';
 export * from './checkCodeRequest.zod';
 export * from './meResponse.zod';
 export * from './problemDetails.zod';
-export * from './renewSessionResponse.zod';
-export * from './sessionResponse.zod';
 export * from './signInBody.zod';
 export * from './signInRequest.zod';
 export * from './signInResponse.zod';

@@ -22,7 +22,7 @@ internal sealed class SignInCodes(
     public async Task<SentCode> SendAsync(PhoneNumber phone)
     {
         var limit = await limits.TakeAsync(
-            $"codes/{Convert.ToHexString(phones.Lookup(phone))}", options.Value.CodesPerHour, TimeSpan.FromHours(1));
+            $"codes/{phones.Lookup(phone)}", options.Value.CodesPerHour, TimeSpan.FromHours(1));
         if (!limit.IsAllowed)
         {
             log.TooManyCodes();

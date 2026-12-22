@@ -32,7 +32,8 @@ export function NewPinScreen() {
       return undefined
     }
     try {
-      await finish(await signUp.mutateAsync({ data: { isAdult: true, pin } }))
+      await signUp.mutateAsync({ data: { isAdult: true, pin } })
+      await finish()
       return undefined
     } catch (error) {
       const message = await explain(error)

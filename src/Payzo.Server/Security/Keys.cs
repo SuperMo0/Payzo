@@ -1,114 +1,77 @@
-using System.Diagnostics.CodeAnalysis;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Options;
 
 namespace Payzo.Server.Security;
 
 /// <summary>
-/// The server's secret keys. They come from its settings and never touch the database, so a stolen copy
-/// of the database is of no use without them. Each has one purpose, so one that leaks opens nothing else.
-/// A key is 32 random bytes in base64: <c>openssl rand -base64 32</c>.
+/// The server's secrets. They come from its settings and never touch the database, so a stolen copy of the
+/// database is of no use without them. docs/adr/0002-keys-and-encryption.md says how to make and change them.
 /// </summary>
 internal sealed class Keys
 {
-    /// <summary>Encrypts names, phone numbers and other personal data.</summary>
-    public KeyVersions PersonalData { get; init; } = new();
-
-    /// <summary>Encrypts the hashes of PINs.</summary>
-    public KeyVersions Pins { get; init; } = new();
-
-    /// <summary>Signs access tokens.</summary>
-    public KeyVersions AccessTokens { get; init; } = new();
-
     /// <summary>
-    /// Makes the keyed hash that finds a phone number. It has no versions: with a new key, the hashes of
-    /// all customers have to be made again (docs/adr/0002-keys-and-encryption.md).
+    /// Certificates that open the keys of Data Protection, each in PEM with its private RSA key. The first one
+    /// locks new keys. The others stay for good, because older keys need them.
     /// </summary>
-    public string PhoneLookup { get; init; } = "";
+    public string[] DataProtection { get; init; } = [];
 
-    /// <summary>Makes the keyed hash of the codes we send.</summary>
-    public string Codes { get; init; } = "";
+    /// <summary>Makes the keyed hashes (<see cref="KeyedHash"/>): 32 random bytes in base64.</summary>
+    public string Lookup { get; init; } = "";
 
-    /// <summary>Checks the keys before the server starts. What it says never contains a key.</summary>
+    /// <summary>Reads a certificate with its private key. Answers null if it isn't one.</summary>
+    public static X509Certificate2? ReadCertificate(string pem)
+    {
+        try
+        {
+            var certificate = X509Certificate2.CreateFromPem(pem, pem);
+            return certificate.GetRSAPrivateKey() is null ? null : certificate;
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Checks the secrets before the server starts. What it says never contains one.</summary>
     internal sealed class Validator(IHostEnvironment environment) : IValidateOptions<Keys>
     {
+        private const string Public = "is one of the public ones for a developer's own computer";
+
         public ValidateOptionsResult Validate(string? name, Keys options)
         {
-            (string Setting, string Key)[] keys =
+            (string Setting, string? Wrong)[] found =
             [
-                .. options.PersonalData.Named(nameof(PersonalData)),
-                .. options.Pins.Named(nameof(Pins)),
-                .. options.AccessTokens.Named(nameof(AccessTokens)),
-                (nameof(PhoneLookup), options.PhoneLookup),
-                (nameof(Codes), options.Codes),
+                .. options.DataProtection.DefaultIfEmpty("").Select((pem, i) => ($"{nameof(DataProtection)}:{i}", WhatIsWrongWithCertificate(pem))),
+                (nameof(Lookup), WhatIsWrongWithKey(options.Lookup)),
             ];
-            string[] failures =
-            [
-                .. from key in keys
-                let wrong = WhatIsWrongWith(key.Key)
-                where wrong is not null
-                select $"Keys:{key.Setting} {wrong}",
-                .. from key in keys
-                where key.Key.Length > 0
-                group key.Setting by key.Key into same
-                where same.Count() > 1
-                select $"Keys:{string.Join(" and Keys:", same)} are the same key: each purpose and version needs its own",
-            ];
+            string[] failures = [.. from one in found where one.Wrong is not null select $"Keys:{one.Setting} {one.Wrong}"];
             return failures is [] ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
         }
 
-        private string? WhatIsWrongWith(string key)
+        private string? WhatIsWrongWithCertificate(string pem)
         {
-            var bytes = new byte[KeyVersions.Size];
-            if (key.Length == 0)
+            if (pem.Length == 0)
             {
                 return "is missing";
             }
 
-            if (!Convert.TryFromBase64String(key, bytes, out var length) || length != KeyVersions.Size)
-            {
-                return $"is not {KeyVersions.Size} bytes in base64";
-            }
-
-            return !environment.IsDevelopment() && bytes.AsSpan().StartsWith("local-only"u8)
-                ? "is one of the public keys for a developer's own computer"
+            using var certificate = ReadCertificate(pem);
+            return certificate is null ? "is not a certificate with its private RSA key, in PEM"
+                : IsPublic(certificate.Subject.Contains("local-only", StringComparison.Ordinal)) ? Public
                 : null;
         }
-    }
-}
 
-/// <summary>
-/// The versions of one key, by number. New data uses <see cref="Current"/> and says which version that
-/// was, so older data stays readable. To change a key: add a new version to every copy of the server,
-/// and only then make it the current one.
-/// </summary>
-internal sealed class KeyVersions
-{
-    /// <summary>How many bytes every key has.</summary>
-    public const int Size = 32;
-
-    public byte Current { get; init; }
-
-    public Dictionary<byte, string> Versions { get; init; } = [];
-
-    public byte[] CurrentKey => Convert.FromBase64String(Versions[Current]);
-
-    public bool TryGet(byte version, [NotNullWhen(true)] out byte[]? key)
-    {
-        key = Versions.TryGetValue(version, out var text) ? Convert.FromBase64String(text) : null;
-        return key is not null;
-    }
-
-    /// <summary>Each version with the name of its setting. Without a current one, that is what is missing.</summary>
-    public IEnumerable<(string Setting, string Key)> Named(string setting)
-    {
-        if (!Versions.ContainsKey(Current))
+        private string? WhatIsWrongWithKey(string key)
         {
-            yield return (Current == 0 ? $"{setting}:Current" : $"{setting}:Versions:{Current}", "");
+            var bytes = new byte[KeyedHash.KeySize];
+            return key.Length == 0 ? "is missing"
+                : !Convert.TryFromBase64String(key, bytes, out var length) || length != bytes.Length ? $"is not {bytes.Length} bytes in base64"
+                : !bytes.AsSpan().ContainsAnyExcept((byte)0) ? "is nothing but zeros"
+                : IsPublic(bytes.AsSpan().StartsWith("local-only"u8)) ? Public
+                : null;
         }
 
-        foreach (var (version, key) in Versions)
-        {
-            yield return ($"{setting}:Versions:{version}", key);
-        }
+        private bool IsPublic(bool isForDevelopment) => isForDevelopment && !environment.IsDevelopment();
     }
 }

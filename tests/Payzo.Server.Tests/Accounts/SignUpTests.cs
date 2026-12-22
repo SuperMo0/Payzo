@@ -17,12 +17,12 @@ public sealed class SignUpTests(PayzoServer server)
         Assert.Equal("phone", (await _browser.GetAsync("/sign-in")).Step);
         Assert.Equal("code", (await _browser.AskForCodeAsync(number)).Step);
         Assert.Equal("choosePin", (await _browser.CheckCodeAsync((await _browser.CodesOfAsync(number))[0])).Step);
-        Assert.Equal(HttpStatusCode.OK, (await _browser.SignUpAsync("481516")).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await _browser.SignUpAsync("481516")).Status);
         Assert.Equal($"+963••••••{number[^3..]}", (await _browser.GetAsync("/me")).Body.GetProperty("phone").GetString());
 
         var otherPhone = new Browser(server.Http);
         Assert.Equal("verifyPin", (await otherPhone.ProveAsync(number)).Step);
-        Assert.Equal(HttpStatusCode.OK, (await otherPhone.SignInAsync("481516")).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await otherPhone.SignInAsync("481516")).Status);
         Assert.Equal($"+963••••••{number[^3..]}", (await otherPhone.GetAsync("/me")).Body.GetProperty("phone").GetString());
     }
 
@@ -61,7 +61,7 @@ public sealed class SignUpTests(PayzoServer server)
         var otherPhone = new Browser(server.Http);
         await otherPhone.ProveAsync(number);
         Assert.Equal("wrong-step", (await otherPhone.SignUpAsync("999111")).Problem);
-        Assert.Equal(HttpStatusCode.OK, (await otherPhone.SignInAsync()).Status); // still with the first PIN
+        Assert.Equal(HttpStatusCode.NoContent, (await otherPhone.SignInAsync()).Status); // still with the first PIN
     }
 
     [Fact]
@@ -78,14 +78,15 @@ public sealed class SignUpTests(PayzoServer server)
 
             var answers = await Task.WhenAll(phones.Select(phone => phone.SignUpAsync()));
 
-            Assert.Single(answers, answer => answer.Status == HttpStatusCode.OK);
+            Assert.Single(answers, answer => answer.Status == HttpStatusCode.NoContent);
             Assert.Equal(2, answers.Count(answer => answer.Problem == "wrong-step"));
-            Assert.All(phones.Where(phone => phone.AccessToken is null), phone => Assert.False(phone.Cookies.ContainsKey(Browser.SessionCookie)));
+            Assert.Single(phones, phone => phone.Cookies.ContainsKey(Browser.SessionCookie));
         }
     }
 
+    /// <summary>One phone is one session, however often it asked. Each answer replaces the key of the one before.</summary>
     [Fact]
-    public async Task Signing_in_twice_at_the_same_moment_signs_the_phone_in()
+    public async Task Signing_in_twice_at_the_same_moment_opens_one_session()
     {
         var number = await _browser.SignUpWithNewNumberAsync();
         for (var round = 0; round < 4; round++)
@@ -96,8 +97,8 @@ public sealed class SignUpTests(PayzoServer server)
 
             var answers = await Task.WhenAll(requests.Select(request => request.SignInAsync()));
 
-            Assert.All(answers, answer => Assert.Equal(HttpStatusCode.OK, answer.Status));
-            Assert.All(await Task.WhenAll(requests.Select(request => request.RenewAsync())), answer => Assert.Equal(HttpStatusCode.OK, answer.Status));
+            Assert.All(answers, answer => Assert.Equal(HttpStatusCode.NoContent, answer.Status));
+            Assert.Single(await Task.WhenAll(requests.Select(request => request.GetAsync("/me"))), answer => answer.Status == HttpStatusCode.OK);
         }
     }
 
@@ -111,7 +112,7 @@ public sealed class SignUpTests(PayzoServer server)
 
         Assert.Equal("wrong-step", (await beforeTheAnswer.SignUpAsync()).Problem);
         Assert.Equal("verifyPin", (await beforeTheAnswer.GetAsync("/sign-in")).Step);
-        Assert.Equal(HttpStatusCode.OK, (await beforeTheAnswer.SignInAsync()).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await beforeTheAnswer.SignInAsync()).Status);
     }
 
     [Fact]

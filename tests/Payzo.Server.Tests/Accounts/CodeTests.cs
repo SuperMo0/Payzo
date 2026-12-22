@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using StackExchange.Redis;
@@ -293,14 +292,19 @@ public sealed class CodeTests(PayzoServer server)
         {
             if (key != "developer-inbox") // which is there to show them
             {
-                var values = await redis.GetDatabase().KeyTypeAsync(key) == RedisType.Hash
-                    ? await redis.GetDatabase().HashValuesAsync(key)
-                    : await redis.GetDatabase().SortedSetRangeByRankAsync(key);
-                kept.AddRange([key.ToString(), .. values.Select(value => Encoding.Latin1.GetString((byte[])value!))]);
+                var store = redis.GetDatabase();
+                RedisValue[] values = await store.KeyTypeAsync(key) switch
+                {
+                    RedisType.Hash => await store.HashValuesAsync(key),
+                    RedisType.String => [await store.StringGetAsync(key)],
+                    var other => throw new NotSupportedException($"{key} is a {other}, and nobody looks into it yet."),
+                };
+                kept.AddRange([key.ToString(), .. values.Select(value => value.ToString())]);
             }
         }
 
         Assert.Contains(kept, value => value.StartsWith("sign-in:", StringComparison.Ordinal));
+        Assert.Contains(kept, value => value.StartsWith("rate-limit:codes/", StringComparison.Ordinal));
         Assert.DoesNotContain(kept, value => value.Contains(_number[4..], StringComparison.Ordinal));
         Assert.DoesNotContain(kept, value => value == code);
     }

@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 
 namespace Payzo.Server.Tests.Accounts;
 
@@ -27,7 +28,7 @@ public sealed class PinTests(PayzoServer server)
         await _browser.ProveAsync(Browser.NewNumber());
 
         Assert.Equal("obvious-pin", (await _browser.SignUpAsync(pin)).Problem);
-        Assert.Equal(HttpStatusCode.OK, (await _browser.SignUpAsync("481516")).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await _browser.SignUpAsync("481516")).Status);
     }
 
     [Theory]
@@ -64,8 +65,8 @@ public sealed class PinTests(PayzoServer server)
         await otherPhone.ProveAsync(number);
 
         Assert.Equal("wrong-pin", (await otherPhone.SignInAsync("999111")).Problem);
-        Assert.Equal((null, false), (otherPhone.AccessToken, otherPhone.Cookies.ContainsKey(Browser.SessionCookie)));
-        Assert.Equal(HttpStatusCode.OK, (await otherPhone.SignInAsync()).Status);
+        Assert.False(otherPhone.Cookies.ContainsKey(Browser.SessionCookie));
+        Assert.Equal(HttpStatusCode.NoContent, (await otherPhone.SignInAsync()).Status);
     }
 
     [Fact]
@@ -101,7 +102,7 @@ public sealed class PinTests(PayzoServer server)
         clock.Advance(TimeSpan.FromDays(1));
         guesser = new Browser(copy.Http);
         await guesser.ProveAsync(number);
-        Assert.Equal(HttpStatusCode.OK, (await guesser.SignInAsync()).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await guesser.SignInAsync()).Status);
 
         // The right one gives all five tries back.
         guesser = new Browser(copy.Http);
@@ -111,7 +112,36 @@ public sealed class PinTests(PayzoServer server)
             Assert.Equal("wrong-pin", (await guesser.SignInAsync("999111")).Problem);
         }
 
-        Assert.Equal(HttpStatusCode.OK, (await guesser.SignInAsync()).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await guesser.SignInAsync()).Status);
+    }
+
+    /// <summary>
+    /// Hashing a PIN keeps a processor busy. Only as many are hashed at once as there are processors, some more wait,
+    /// and the rest hears at once that the server is busy.
+    /// </summary>
+    [Fact]
+    public async Task A_crowd_that_types_PINs_does_not_keep_the_server_from_everything_else()
+    {
+        await using var copy = server.Start();
+        var number = await _browser.SignUpWithNewNumberAsync();
+        var phone = new Browser(copy.Http);
+        await phone.ProveAsync(number);
+
+        // While something else holds the customer's row, nobody gets done with their PIN.
+        await using var connection = new NpgsqlConnection(server.OwnerOfEverything);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        var transaction = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await using var hold = new NpgsqlCommand($"select 1 from accounts.customers where id = '{await server.IdOfAsync(number)}' for update", connection);
+        await hold.ExecuteScalarAsync(TestContext.Current.CancellationToken);
+
+        var crowd = Enumerable.Range(0, Environment.ProcessorCount + 101).Select(_ => phone.Copy().SignInAsync()).ToList();
+        var refused = await await Task.WhenAny(crowd).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        Assert.Equal((HttpStatusCode.ServiceUnavailable, 503), (refused.Status, refused.Body.GetProperty("status").GetInt32()));
+        Assert.Equal(HttpStatusCode.OK, (await new Browser(copy.Http).GetAsync("/welcome")).Status);
+
+        await transaction.DisposeAsync();
+        var answers = await Task.WhenAll(crowd);
+        Assert.Equal(1, answers.Count(answer => answer.Status == HttpStatusCode.ServiceUnavailable));
     }
 
     [Fact]
@@ -127,6 +157,6 @@ public sealed class PinTests(PayzoServer server)
 
         var owner = new Browser(server.Http);
         await owner.ProveAsync(number);
-        Assert.Equal(HttpStatusCode.OK, (await owner.SignInAsync()).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.SignInAsync()).Status);
     }
 }

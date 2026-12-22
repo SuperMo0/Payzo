@@ -1,79 +1,93 @@
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using Microsoft.Extensions.Configuration;
 
 namespace Payzo.Server.Tests;
 
 /// <summary>Outside a developer's own computer, the server doesn't start with missing or throwaway secrets.</summary>
 public sealed class KeysTests(PayzoServer server)
 {
-    private static readonly string[] Names =
-    [
-        "Keys__PersonalData__Versions__1", "Keys__Pins__Versions__1", "Keys__AccessTokens__Versions__1", "Keys__PhoneLookup", "Keys__Codes",
-    ];
+    private const string Certificate = "Keys__DataProtection__0";
+    private const string Lookup = "Keys__Lookup";
 
     [Fact]
-    public async Task Without_keys_it_does_not_start_and_says_which_are_missing()
+    public async Task Without_secrets_it_does_not_start_and_says_which_are_missing()
     {
         var printed = await server.RefusesToStartInProductionAsync();
 
-        foreach (var name in (string[])["PersonalData:Current", "Pins:Current", "AccessTokens:Current", "PhoneLookup", "Codes"])
-        {
-            Assert.Contains($"Keys:{name} is missing", printed, StringComparison.Ordinal);
-        }
+        Assert.Contains("Keys:DataProtection:0 is missing", printed, StringComparison.Ordinal);
+        Assert.Contains("Keys:Lookup is missing", printed, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task With_the_public_keys_for_development_it_does_not_start()
+    public async Task With_the_public_ones_for_development_it_does_not_start()
     {
-        var development = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "appsettings.Development.json"));
-        var keys = development.Select(line => line.Split('"')).Where(parts => parts.Any(part => part.EndsWith('=')))
-            .Select(parts => parts.Single(part => part.EndsWith('='))).ToArray();
-        Assert.Equal(Names.Length, keys.Length);
+        var printed = await server.RefusesToStartInProductionAsync((Certificate, ForDevelopment["DataProtection:0"]!), (Lookup, ForDevelopment["Lookup"]!));
 
-        var printed = await server.RefusesToStartInProductionAsync([.. Current, .. Names.Zip(keys)]);
+        Assert.Contains("Keys:DataProtection:0 is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
+        Assert.Contains("Keys:Lookup is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
+        Assert.DoesNotContain(ForDevelopment["Lookup"]!, printed, StringComparison.Ordinal);
+    }
 
-        foreach (var name in Names)
-        {
-            Assert.Contains(
-                $"{name.Replace("__", ":", StringComparison.Ordinal)} is one of the public keys for a developer's own computer",
-                printed, StringComparison.Ordinal);
-        }
+    [Theory]
+    [InlineData("")]
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")] // 32 zeros
+    [InlineData("c2hvcnQ=")]
+    [InlineData("nonsense")]
+    public async Task With_a_lookup_key_that_is_none_it_does_not_start(string key)
+    {
+        var printed = await server.RefusesToStartInProductionAsync((Certificate, NewCertificate()), (Lookup, key));
 
-        Assert.DoesNotContain(keys[0], printed, StringComparison.Ordinal);
+        Assert.Matches("Keys:Lookup is (missing|nothing but zeros|not 32 bytes in base64)", printed);
+        Assert.DoesNotContain("Keys:DataProtection", printed, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task With_a_key_that_is_too_short_or_used_twice_it_does_not_start()
+    public async Task With_a_certificate_that_cannot_open_anything_it_does_not_start()
     {
-        var same = NewKey();
-        var keys = GoodKeys();
-        keys["Keys__Codes"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
-        keys["Keys__PhoneLookup"] = same;
-        keys["Keys__Pins__Versions__1"] = same;
+        var good = NewCertificate();
+        const string key = "-----BEGIN PRIVATE KEY-----";
+        var withoutKey = good.Split(key)[0];
+        var withAnothersKey = withoutKey + key + NewCertificate().Split(key)[1];
 
-        var printed = await server.RefusesToStartInProductionAsync([.. Current, .. keys.Select(key => (key.Key, key.Value))]);
+        var printed = await server.RefusesToStartInProductionAsync(
+            (Certificate, good), ("Keys__DataProtection__1", withoutKey), ("Keys__DataProtection__2", withAnothersKey),
+            ("Keys__DataProtection__3", "nonsense"), (Lookup, NewLookup()));
 
-        Assert.Contains("Keys:Codes is not 32 bytes in base64", printed, StringComparison.Ordinal);
-        Assert.Contains("Keys:Pins:Versions:1 and Keys:PhoneLookup are the same key", printed, StringComparison.Ordinal);
-        Assert.DoesNotContain(same, printed, StringComparison.Ordinal);
+        Assert.DoesNotContain("Keys:DataProtection:0", printed, StringComparison.Ordinal);
+        foreach (var number in (int[])[1, 2, 3])
+        {
+            Assert.Contains($"Keys:DataProtection:{number} is not a certificate with its private RSA key, in PEM", printed, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("BEGIN", printed, StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData(null, "The CodeSender field is required")]
     [InlineData("7", "The field CodeSender is invalid")]
     [InlineData("DeveloperInbox", "SignIn:CodeSender can't be the developer inbox outside a developer's own computer")]
-    public async Task With_good_keys_it_still_needs_a_real_way_to_send_codes(string? sender, string reason)
+    public async Task With_good_secrets_it_still_needs_a_real_way_to_send_codes(string? sender, string reason)
     {
         var printed = await server.RefusesToStartInProductionAsync(
-            [.. Current, .. GoodKeys().Select(key => (key.Key, key.Value)), ("SignIn__CodeSender", sender ?? "")]);
+            (Certificate, NewCertificate()), (Lookup, NewLookup()), ("SignIn__CodeSender", sender ?? ""));
 
         Assert.Contains(reason, printed, StringComparison.Ordinal);
         Assert.DoesNotContain("Keys:", printed, StringComparison.Ordinal);
     }
 
-    private static (string, string)[] Current =>
-        [("Keys__PersonalData__Current", "1"), ("Keys__Pins__Current", "1"), ("Keys__AccessTokens__Current", "1")];
+    /// <summary>The secrets that everybody can read in the repository.</summary>
+    public static IConfiguration ForDevelopment { get; } =
+        new ConfigurationBuilder().AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.Development.json")).Build().GetSection("Keys");
 
-    private static Dictionary<string, string> GoodKeys() => Names.ToDictionary(name => name, _ => NewKey());
+    /// <summary>A certificate with its private key, as openssl makes it.</summary>
+    public static string NewCertificate()
+    {
+        using var key = RSA.Create(2048);
+        var request = new CertificateRequest("CN=test", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddYears(1));
+        return $"{certificate.ExportCertificatePem()}\n{key.ExportPkcs8PrivateKeyPem()}\n";
+    }
 
-    private static string NewKey() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    private static string NewLookup() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 }

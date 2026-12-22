@@ -1,6 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
-using Payzo.Server.Modules.Accounts.Customers;
-
 namespace Payzo.Server.Tests.Accounts;
 
 /// <summary>
@@ -42,7 +39,7 @@ public sealed class SignInLogTests(PayzoServer server)
             }
         });
 
-        var customer = await IdOfAsync(number);
+        var customer = await server.IdOfAsync(number);
         foreach (var line in (string[])
             [
                 "A sign-in code was sent.",
@@ -62,12 +59,5 @@ public sealed class SignInLogTests(PayzoServer server)
         {
             Assert.DoesNotContain(secret, printed, StringComparison.Ordinal);
         }
-    }
-
-    private async Task<Guid> IdOfAsync(string number)
-    {
-        await using var scope = server.Services.CreateAsyncScope();
-        var id = await scope.ServiceProvider.GetRequiredService<CustomerDirectory>().FindIdAsync(new(number), TestContext.Current.CancellationToken);
-        return Assert.NotNull(id);
     }
 }

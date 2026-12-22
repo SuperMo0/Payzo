@@ -121,7 +121,7 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
                 await See(() => stranger.CheckCodeAsync($"{wrong:D6}"));
             }
 
-            await See(() => stranger.PostAsync("/session"));
+            await See(() => stranger.SignOutAsync());
             for (var i = 0; i < 5; i++)
             {
                 await See(() => new Browser(_stoppedClock.Http).AskForCodeAsync(number));

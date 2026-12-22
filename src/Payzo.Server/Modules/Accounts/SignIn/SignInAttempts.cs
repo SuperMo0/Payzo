@@ -1,7 +1,6 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
-using Microsoft.Extensions.Options;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Security;
 using StackExchange.Redis;
@@ -31,9 +30,9 @@ internal enum CodeCheck
 /// their own, and can neither use up the owner's nor replace them.
 /// </summary>
 internal sealed class SignInAttempts(
-    IConnectionMultiplexer redis, PersonalDataEncryption encryption, IOptions<Keys> keys, TimeProvider time, SignInLog log)
+    IConnectionMultiplexer redis, PersonalDataEncryption encryption, KeyedHash hash, TimeProvider time, SignInLog log)
 {
-    public const string Cookie = "__Host-payzo-sign-in";
+    private static readonly CookieBuilder Cookie = HostCookies.Named("payzo-sign-in");
     private static readonly TimeSpan ResendAfter = TimeSpan.FromSeconds(30);
 
     private const int CodeTries = 5;
@@ -74,14 +73,12 @@ internal sealed class SignInAttempts(
         return 1
         """;
 
-    private readonly byte[] _codeKey = Convert.FromBase64String(keys.Value.Codes);
-
     private IDatabase Store => redis.GetDatabase();
 
     /// <summary>The sign-in this browser is in the middle of, if any.</summary>
     public async Task<SignInAttempt?> FindAsync(HttpRequest request)
     {
-        if (request.Cookies[Cookie] is not { Length: > 0 } secret)
+        if (Cookie.Read(request) is not { } secret)
         {
             return null;
         }
@@ -91,7 +88,7 @@ internal sealed class SignInAttempts(
         return fields.TryGetValue("phone", out var phone)
             ? new(
                 id,
-                new(encryption.Decrypt(new((byte[])phone!), PhonePlace(id))),
+                new(encryption.Decrypt(new(phone.ToString()), PhonePlace(id))),
                 fields.ContainsKey("proven"),
                 DateTimeOffset.FromUnixTimeMilliseconds((long)fields["resend_at"]),
                 Guid.Parse(fields["session"].ToString()))
@@ -113,10 +110,10 @@ internal sealed class SignInAttempts(
         attempt = await SaveCodeAsync(
             attempt,
             code,
-            new("phone", encryption.Encrypt(phone.International, PhonePlace(attempt.Id)).Bytes),
+            new("phone", encryption.Encrypt(phone.International, PhonePlace(attempt.Id)).Value),
             new("session", attempt.SessionId.ToString()));
         // Longer than any step: Redis decides when it is over, and can say so.
-        HostCookies.Set(context.Response, Cookie, secret, TimeSpan.FromHours(1));
+        Cookie.Set(context, secret, TimeSpan.FromHours(1));
         return attempt;
     }
 
@@ -155,8 +152,8 @@ internal sealed class SignInAttempts(
             return CodeCheck.Unusable;
         }
 
-        var expected = (byte[])taken[0]!;
-        if (!CryptographicOperations.FixedTimeEquals(expected, HashOf(attempt.Id, code)))
+        var expected = taken[0].ToString();
+        if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(expected), Encoding.ASCII.GetBytes(HashOf(attempt.Id, code))))
         {
             if ((int)taken[1] == 0)
             {
@@ -177,7 +174,7 @@ internal sealed class SignInAttempts(
     public async Task FinishAsync(HttpContext context, SignInAttempt attempt)
     {
         await Store.KeyExpireAsync(KeyOf(attempt.Id), RepeatFor);
-        HostCookies.Delete(context.Response, Cookie);
+        Cookie.Delete(context);
     }
 
     private async Task<SignInAttempt> SaveCodeAsync(SignInAttempt attempt, string code, params HashEntry[] fields)
@@ -199,8 +196,7 @@ internal sealed class SignInAttempts(
         return attempt with { ResendAt = resendAt };
     }
 
-    /// <summary>A code is only six digits, so its hash needs a key: without one, all million could be tried.</summary>
-    private byte[] HashOf(string id, string code) => HMACSHA256.HashData(_codeKey, Encoding.UTF8.GetBytes($"{id}/{code}"));
+    private string HashOf(string id, string code) => hash.Of($"sign-in.code/{id}", code);
 
     private static string IdOf(string secret) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secret)));
 

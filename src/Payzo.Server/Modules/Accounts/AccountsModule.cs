@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Codes;
@@ -6,13 +6,14 @@ using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Modules.Accounts.Sessions;
 using Payzo.Server.Modules.Accounts.SignIn;
 using Payzo.Server.Modules.Accounts.Welcome;
-using Payzo.Server.Security;
 
 namespace Payzo.Server.Modules.Accounts;
 
 /// <summary>Sign-up, sign-in, PIN, passkeys, phones and freezing.</summary>
 internal sealed class AccountsModule : IModule
 {
+    private const string OnePerProcessor = "one-per-processor";
+
     public void AddServices(IHostApplicationBuilder builder)
     {
         builder.AddModuleDatabase<AccountsDbContext>(AccountsDbContext.Schema);
@@ -28,7 +29,6 @@ internal sealed class AccountsModule : IModule
             .ValidateOnStart();
 
         builder.Services.AddSingleton<Phones>();
-        builder.Services.AddSingleton<Pins>();
         builder.Services.AddSingleton<SignInLog>();
         builder.Services.AddSingleton<SignInCodes>();
         builder.Services.AddSingleton<DeveloperInbox>();
@@ -41,11 +41,17 @@ internal sealed class AccountsModule : IModule
         builder.Services.AddSingleton<SignInAttempts>();
         builder.Services.AddScoped<CustomerDirectory>();
         builder.Services.AddScoped<SignInState>();
-        builder.Services.AddScoped<CustomerSessions>();
 
-        builder.Services.AddSingleton<AccessTokens>();
-        builder.Services.AddSingleton<IConfigureOptions<JwtBearerOptions>>(services => services.GetRequiredService<AccessTokens>());
-        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        builder.Services.AddCustomerIdentity();
+        builder.Services.AddSessions();
+
+        // Hashing a PIN keeps a processor and 64 MB busy. Further requests wait, so they can't slow everybody else down.
+        builder.Services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status503ServiceUnavailable;
+            options.AddConcurrencyLimiter(OnePerProcessor, limiter =>
+                (limiter.PermitLimit, limiter.QueueLimit) = (Environment.ProcessorCount, 100));
+        });
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)
@@ -53,15 +59,16 @@ internal sealed class AccountsModule : IModule
         api.MapGetMe();
         api.MapGetWelcome();
 
-        // These know a person by a cookie, and not by an access token.
-        var withCookie = api.MapGroup("").AllowAnonymous().AcceptOnlyOwnPages();
-        withCookie.MapGetSignIn();
-        withCookie.MapAskForCode();
-        withCookie.MapCheckCode();
-        withCookie.MapSignIn();
-        withCookie.MapSignUp();
-        withCookie.MapRenewSession();
-        withCookie.MapSignOut();
+        api.MapSignOut();
+
+        var beforeSignIn = api.MapGroup("").AllowAnonymous();
+        beforeSignIn.MapGetSignIn();
+        beforeSignIn.MapAskForCode();
+        beforeSignIn.MapCheckCode();
+
+        var withPin = beforeSignIn.MapGroup("").RequireRateLimiting(OnePerProcessor);
+        withPin.MapSignIn();
+        withPin.MapSignUp();
 
         if (api.ServiceProvider.GetRequiredService<IOptions<SignInOptions>>().Value.CodeSender == CodeSender.DeveloperInbox)
         {

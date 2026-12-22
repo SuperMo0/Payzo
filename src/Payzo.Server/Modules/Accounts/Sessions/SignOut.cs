@@ -1,20 +1,16 @@
-using Payzo.Server.Security;
+using Microsoft.AspNetCore.Authentication;
 
 namespace Payzo.Server.Modules.Accounts.Sessions;
 
 internal static class SignOut
 {
     public static void MapSignOut(this IEndpointRouteBuilder api) =>
-        api.MapDelete("/session", async (HttpContext context, CustomerSessions sessions, CancellationToken cancellationToken) =>
+        api.MapDelete("/session", async (HttpContext context) =>
             {
-                if (context.Request.Cookies[CustomerSessions.Cookie] is { Length: > 0 } cookie)
-                {
-                    await sessions.EndAsync(cookie, cancellationToken);
-                    HostCookies.Delete(context.Response, CustomerSessions.Cookie);
-                }
-
+                await context.SignOutAsync();
                 return TypedResults.NoContent();
             })
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
             .WithName("signOut")
             .WithTags("Accounts")
             .WithSummary("Signs this phone out.");

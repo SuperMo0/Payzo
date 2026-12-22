@@ -1,6 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Modules.Accounts.SignIn;
 using Payzo.Server.Security;
@@ -22,11 +20,9 @@ internal sealed record PhoneNumber(string International)
 /// Reads phone numbers the way people type them, and makes the keyed hash that finds a customer by theirs.
 /// Google's library knows how numbers are written in every country, also in Arabic and Persian digits.
 /// </summary>
-internal sealed class Phones(IOptions<SignInOptions> options, IOptions<Keys> keys)
+internal sealed class Phones(IOptions<SignInOptions> options, KeyedHash hash)
 {
     private static readonly PhoneNumberUtil Library = PhoneNumberUtil.GetInstance();
-
-    private readonly byte[] _lookupKey = Convert.FromBase64String(keys.Value.PhoneLookup);
 
     public static bool IsCountry(string country) => Library.GetSupportedRegions().Contains(country);
 
@@ -57,6 +53,5 @@ internal sealed class Phones(IOptions<SignInOptions> options, IOptions<Keys> key
         return phone is not null;
     }
 
-    public byte[] Lookup(PhoneNumber phone) =>
-        HMACSHA256.HashData(_lookupKey, Encoding.UTF8.GetBytes(phone.International));
+    public string Lookup(PhoneNumber phone) => hash.Of("accounts.phone", phone.International);
 }

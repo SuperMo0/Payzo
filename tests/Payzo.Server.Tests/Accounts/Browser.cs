@@ -19,20 +19,18 @@ public sealed record Answer(HttpStatusCode Status, JsonElement Body, HttpHeaders
 }
 
 /// <summary>
-/// One person's browser. It keeps their cookies and access token, and calls the API the way the app does.
+/// One person's browser. It keeps their cookies, and calls the API the way the app does.
 /// .NET's own cookies don't do, because they never send a secure cookie over plain HTTP.
 /// </summary>
 public sealed class Browser(HttpClient http)
 {
     public const string Pin = "481516";
-    public const string SignInCookie = "__Host-payzo-sign-in";
-    public const string SessionCookie = "__Host-payzo-session";
+    public const string SignInCookie = "__Host-Http-payzo-sign-in";
+    public const string SessionCookie = "__Host-Http-payzo-session";
 
     private static int _numbers = Random.Shared.Next(1_000_000);
 
     public Dictionary<string, string> Cookies { get; private init; } = [];
-
-    public string? AccessToken { get; set; }
 
     /// <summary>Headers for every request, such as the ones a real browser adds.</summary>
     public Dictionary<string, string> Headers { get; } = [];
@@ -41,7 +39,7 @@ public sealed class Browser(HttpClient http)
     public static string NewNumber() => $"+963944{Interlocked.Increment(ref _numbers) % 1_000_000:D6}";
 
     /// <summary>A thief's copy of this browser, or the same one a moment earlier.</summary>
-    public Browser Copy() => new(http) { Cookies = new(Cookies), AccessToken = AccessToken };
+    public Browser Copy(HttpClient? server = null) => new(server ?? http) { Cookies = new(Cookies) };
 
     public Task<Answer> GetAsync(string address) => SendAsync(HttpMethod.Get, address);
 
@@ -50,19 +48,16 @@ public sealed class Browser(HttpClient http)
     public async Task<Answer> SendAsync(HttpMethod method, string address, object? body = null)
     {
         using var request = new HttpRequestMessage(method, $"/api/v1{address}");
-        if (body is not null)
+        request.Content = body switch
         {
-            request.Content = JsonContent.Create(body);
-        }
+            null => null,
+            HttpContent content => content,
+            _ => JsonContent.Create(body),
+        };
 
         if (Cookies.Count > 0)
         {
             request.Headers.Add("Cookie", string.Join("; ", Cookies.Select(cookie => $"{cookie.Key}={cookie.Value}")));
-        }
-
-        if (AccessToken is not null)
-        {
-            request.Headers.Authorization = new("Bearer", AccessToken);
         }
 
         foreach (var (name, value) in Headers)
@@ -90,21 +85,11 @@ public sealed class Browser(HttpClient http)
 
     public Task<Answer> CheckCodeAsync(string code) => PostAsync("/sign-in/code/check", new { code });
 
-    public async Task<Answer> SignInAsync(string pin = Pin) => Keep(await PostAsync("/sign-in", new { pin }));
+    public Task<Answer> SignInAsync(string pin = Pin) => PostAsync("/sign-in", new { pin });
 
-    public async Task<Answer> SignUpAsync(string pin = Pin, bool isAdult = true) =>
-        Keep(await PostAsync("/sign-up", new { isAdult, pin }));
+    public Task<Answer> SignUpAsync(string pin = Pin, bool isAdult = true) => PostAsync("/sign-up", new { isAdult, pin });
 
-    public async Task<Answer> RenewAsync()
-    {
-        var answer = await PostAsync("/session");
-        if (answer.Status == HttpStatusCode.OK && answer.Body.GetProperty("session") is { ValueKind: JsonValueKind.Object } session)
-        {
-            AccessToken = session.GetProperty("accessToken").GetString();
-        }
-
-        return answer;
-    }
+    public Task<Answer> SignOutAsync() => SendAsync(HttpMethod.Delete, "/session");
 
     /// <summary>The codes that this number got, the newest first.</summary>
     public async Task<string[]> CodesOfAsync(string number)
@@ -127,17 +112,7 @@ public sealed class Browser(HttpClient http)
     {
         var number = NewNumber();
         Assert.Equal("choosePin", (await ProveAsync(number)).Step);
-        Assert.Equal(HttpStatusCode.OK, (await SignUpAsync()).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await SignUpAsync()).Status);
         return number;
-    }
-
-    private Answer Keep(Answer answer)
-    {
-        if (answer.Status == HttpStatusCode.OK)
-        {
-            AccessToken = answer.Body.GetProperty("accessToken").GetString();
-        }
-
-        return answer;
     }
 }

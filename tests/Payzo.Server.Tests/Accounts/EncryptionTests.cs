@@ -1,10 +1,14 @@
+using System.Buffers.Text;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
+using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts;
 using Payzo.Server.Modules.Accounts.Customers;
@@ -18,19 +22,20 @@ public sealed class EncryptionTests(PayzoServer server)
     private readonly Browser _browser = new(server.Http);
 
     [Fact]
-    public async Task A_stolen_database_gives_away_neither_numbers_nor_PINs()
+    public async Task A_stolen_database_gives_away_neither_numbers_nor_PINs_nor_a_way_in()
     {
         var number = await _browser.SignUpWithNewNumberAsync();
+        var id = await server.IdOfAsync(number);
 
-        // Everything that is kept about this person, byte for byte.
+        // Everything that is kept about this person.
         var stolen = new List<byte[]>();
-        foreach (var (table, column) in ((string, string)[])[("customers", "id"), ("sessions", "customer_id"), ("session_tokens", "customer_id")])
+        foreach (var (table, column) in ((string, string)[])[("customers", "id"), ("sessions", "customer_id")])
         {
-            using var row = JsonDocument.Parse(await AskAsync($"select to_jsonb(t) from accounts.{table} t where {column} = '{IdOf(_browser)}'"));
-            stolen.AddRange(row.RootElement.EnumerateObject().Select(value => BytesOf(value.Value.ToString())));
+            using var row = JsonDocument.Parse(await server.AskAsync($"select to_jsonb(t) from accounts.{table} t where {column} = '{id}'"));
+            stolen.AddRange(row.RootElement.EnumerateObject().SelectMany(value => ReadingsOf(value.Value.ToString())));
         }
 
-        foreach (var form in (string[])[number, number[1..], number[4..], Browser.Pin, "$argon2id$", _browser.Cookies[Browser.SessionCookie].Split('.')[2]])
+        foreach (var form in (string[])[number, number[1..], number[4..], Browser.Pin, "$argon2id$", KeyIn(_browser.Cookies[Browser.SessionCookie])])
         {
             var bytes = Encoding.UTF8.GetBytes(form);
             Assert.DoesNotContain(stolen, kept => kept.AsSpan().IndexOf(bytes) >= 0);
@@ -41,9 +46,25 @@ public sealed class EncryptionTests(PayzoServer server)
             }
         }
 
-        // PostgreSQL writes binary values as \x and hexadecimal digits.
-        static byte[] BytesOf(string value) =>
-            value.StartsWith("\\x", StringComparison.Ordinal) ? Convert.FromHexString(value.AsSpan(2)) : Encoding.UTF8.GetBytes(value);
+        // The keys that open all this are in the database too, but locked with a certificate that isn't.
+        var keys = await server.AskAsync("select string_agg(xml, '') from security.data_protection_keys");
+        Assert.Contains("<EncryptedData", keys, StringComparison.Ordinal);
+        Assert.DoesNotContain("<masterKey", keys, StringComparison.Ordinal);
+
+        // The text itself, and what it stands for if it is only written in another way.
+        static IEnumerable<byte[]> ReadingsOf(string value)
+        {
+            yield return Encoding.UTF8.GetBytes(value);
+            if (value.Length % 2 == 0 && value.All(char.IsAsciiHexDigit))
+            {
+                yield return Convert.FromHexString(value);
+            }
+
+            if (Base64Url.IsValid(value))
+            {
+                yield return Base64Url.DecodeFromChars(value);
+            }
+        }
     }
 
     [Theory]
@@ -58,44 +79,45 @@ public sealed class EncryptionTests(PayzoServer server)
         await attacker.SignUpAsync("730264");
 
         // An attacker who can write to the database, but has no keys, gives somebody else their own value.
-        await AskAsync(
+        await server.AskAsync(
             $"""
-            update accounts.customers set {column} = (select {column} from accounts.customers where id = '{IdOf(attacker)}')
-            where id = '{IdOf(_browser)}' returning 1
+            update accounts.customers set {column} = (select {column} from accounts.customers where id = '{await server.IdOfAsync(attackersNumber)}')
+            where id = '{await server.IdOfAsync(number)}' returning 1
             """);
 
         var otherPhone = new Browser(server.Http);
         await otherPhone.ProveAsync(number);
         var answer = column == "phone" ? await _browser.GetAsync("/me") : await otherPhone.SignInAsync("730264");
         Assert.Equal(HttpStatusCode.InternalServerError, answer.Status);
-        Assert.Null(otherPhone.AccessToken);
+        Assert.False(otherPhone.Cookies.ContainsKey(Browser.SessionCookie));
     }
 
     [Fact]
-    public async Task Keys_can_be_changed_while_older_data_stays_readable()
+    public async Task The_certificate_can_be_changed_while_older_data_stays_readable()
     {
-        var number = await _browser.SignUpWithNewNumberAsync();
-        (string, string)[] newKeys =
+        await using var before = server.Start(settings: server.DatabaseOfItsOwn);
+        var person = new Browser(before.Http);
+        var number = await person.SignUpWithNewNumberAsync();
+        await using var after = server.Start(settings:
         [
-            .. from key in (string[])["PersonalData", "Pins", "AccessTokens"]
-            from setting in ((string, string)[])[($"Keys:{key}:Current", "2"), ($"Keys:{key}:Versions:2", NewKey())]
-            select setting,
-        ];
-        await using var copy = server.Start(settings: newKeys);
+            server.DatabaseOfItsOwn,
+            ("Keys:DataProtection:0", KeysTests.NewCertificate()),
+            ("Keys:DataProtection:1", KeysTests.ForDevelopment["DataProtection:0"]!),
+        ]);
 
-        // A token that was signed with the old key, and an account from before.
-        Assert.Equal(HttpStatusCode.OK, (await new Browser(copy.Http) { AccessToken = _browser.AccessToken }.GetAsync("/me")).Status);
-        var otherPhone = new Browser(copy.Http);
+        // A session and an account from before.
+        Assert.Equal(HttpStatusCode.OK, (await person.Copy(after.Http).GetAsync("/me")).Status);
+        var otherPhone = new Browser(after.Http);
         await otherPhone.ProveAsync(number);
-        Assert.Equal(HttpStatusCode.OK, (await otherPhone.SignInAsync()).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await otherPhone.SignInAsync()).Status);
 
-        // New data uses the new keys, and a server that has only the old ones can't read it.
-        var newPerson = new Browser(copy.Http);
+        // Data Protection makes a new key every 90 days. The new certificate locks it, so the old one can't open it.
+        var now = DateTimeOffset.UtcNow;
+        after.Services.GetRequiredService<IKeyManager>().CreateNewKey(now, now.AddDays(90));
+        var newPerson = new Browser(after.Http);
         await newPerson.SignUpWithNewNumberAsync();
         Assert.Equal(HttpStatusCode.OK, (await newPerson.GetAsync("/me")).Status);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await new Browser(server.Http) { AccessToken = newPerson.AccessToken }.GetAsync("/me")).Status);
-        Assert.Equal("0202", await AskAsync(
-            $"select encode(substr(phone, 1, 1) || substr(pin_hash, 1, 1), 'hex') from accounts.customers where id = '{IdOf(newPerson)}'"));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await newPerson.Copy(before.Http).GetAsync("/me")).Status);
     }
 
     /// <summary>Names arrive with the banks. Their column is ready, and takes nothing but encrypted text.</summary>
@@ -116,8 +138,9 @@ public sealed class EncryptionTests(PayzoServer server)
                 Id = id,
                 Name = encryption.Encrypt(name, Customer.NamePlace(id)),
                 Phone = encryption.Encrypt("+963944000000", Customer.PhonePlace(id)),
-                PhoneLookup = RandomNumberGenerator.GetBytes(32),
-                PinHash = new([]),
+                UserName = $"{id}",
+                PasswordHash = "",
+                SecurityStamp = "",
                 AdultConfirmedAt = DateTimeOffset.UtcNow,
                 CreatedAt = DateTimeOffset.UtcNow,
             });
@@ -130,23 +153,19 @@ public sealed class EncryptionTests(PayzoServer server)
         {
             var customer = await database.Customers.SingleAsync(TestContext.Current.CancellationToken);
             Assert.Equal(name, encryption.Decrypt(customer.Name!.Value, Customer.NamePlace(id)));
-            Assert.Throws<AuthenticationTagMismatchException>(() => encryption.Decrypt(customer.Name!.Value, Customer.PhonePlace(id)));
+            Assert.Throws<CryptographicException>(() => encryption.Decrypt(customer.Name!.Value, Customer.PhonePlace(id)));
         }
 
-        var kept = await AskAsync($"select encode(name, 'hex') from accounts.customers where id = '{id}'");
-        Assert.DoesNotContain(Convert.ToHexStringLower(Encoding.UTF8.GetBytes(name)), kept, StringComparison.Ordinal);
+        var kept = Base64Url.DecodeFromChars(await server.AskAsync($"select name from accounts.customers where id = '{id}'"));
+        Assert.Equal(-1, kept.AsSpan().IndexOf(Encoding.UTF8.GetBytes(name)));
     }
 
-    private static Guid IdOf(Browser browser) => Guid.Parse(browser.Cookies[Browser.SessionCookie].Split('.')[0]);
-
-    private static string NewKey() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-
-    /// <summary>Asks the database one question, as somebody who may see everything.</summary>
-    private async Task<string> AskAsync(string sql)
+    /// <summary>The random key that finds the session, taken out of its cookie.</summary>
+    private string KeyIn(string cookie)
     {
-        await using var connection = new NpgsqlConnection(server.OwnerOfEverything);
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using var command = new NpgsqlCommand(sql, connection);
-        return $"{await command.ExecuteScalarAsync(TestContext.Current.CancellationToken)}";
+        var cookies = server.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme);
+        var key = cookies.TicketDataFormat.Unprotect(cookie)!.Principal.Claims.Single().Value;
+        Assert.Equal(43, key.Length); // 32 bytes in base64
+        return key;
     }
 }

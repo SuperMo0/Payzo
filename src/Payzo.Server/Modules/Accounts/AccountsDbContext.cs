@@ -13,8 +13,6 @@ internal sealed class AccountsDbContext(DbContextOptions<AccountsDbContext> opti
 
     public DbSet<Session> Sessions => Set<Session>();
 
-    public DbSet<SessionToken> SessionTokens => Set<SessionToken>();
-
     public DbSet<WelcomeMessage> WelcomeMessages => Set<WelcomeMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -22,7 +20,6 @@ internal sealed class AccountsDbContext(DbContextOptions<AccountsDbContext> opti
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfiguration(new Customer.Configuration());
         modelBuilder.ApplyConfiguration(new Session.Configuration());
-        modelBuilder.ApplyConfiguration(new SessionToken.Configuration());
         modelBuilder.ApplyConfiguration(new WelcomeMessage.Configuration());
     }
 }

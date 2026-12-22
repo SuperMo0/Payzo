@@ -32,7 +32,7 @@ export const wrongCode = (code: string) =>
 /** Does a step of the sign-in without its screen. */
 async function send(page: Page, path: string, data: unknown) {
   const answer = await page.request.post(`/api/v1${path}`, { data })
-  expect(answer.status(), path).toBe(200)
+  await expect(answer, path).toBeOK()
 }
 
 const askForCode = (page: Page, phone: string) =>

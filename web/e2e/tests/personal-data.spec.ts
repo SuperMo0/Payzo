@@ -144,7 +144,7 @@ test("signing up leaves no personal data in the browser's console, an address, a
   const started = Date.now()
   const seen: string[] = []
   const traces = new Map<string, string>()
-  const tokens: string[] = []
+  const secrets: string[] = []
   page.on("console", (message) => seen.push(message.text()))
   page.on("request", (request) => {
     seen.push(request.url())
@@ -156,9 +156,11 @@ test("signing up leaves no personal data in the browser's console, an address, a
       traces.set(traceparent.split("-")[1]!, `${request.method()} ${pathname}`)
   })
   page.on("response", async (response) => {
-    if (!/\/api\/v1\/(session|sign-up)$/.test(response.url())) return
-    const token = /"accessToken":"([^"]+)"/.exec(await response.text())
-    if (token) tokens.push(token[1]!)
+    if (!response.url().includes("/api/v1/sign-")) return
+    for (const cookie of await response.headerValues("set-cookie")) {
+      const [, value] = /^[^=]+=([^;]+)/.exec(cookie) ?? []
+      if (value) secrets.push(value)
+    }
   })
 
   const number = await signUpOnScreen(page)
@@ -166,8 +168,7 @@ test("signing up leaves no personal data in the browser's console, an address, a
   await page.getByRole("link", { name: "ملفي" }).tap()
   await expect(page.getByRole("img", { name: "رقم ينتهي" })).toBeVisible()
   const code = await codeFor(request, number)
-  for (const { value } of await page.context().cookies()) tokens.push(value)
-  expect(tokens).toHaveLength(3) // for access twice, and the cookie
+  expect(secrets).toHaveLength(2) // of the sign-in, and of the session
 
   // All of it did leave something there, only without the personal data.
   const since = new Date(started).toISOString()
@@ -183,7 +184,7 @@ test("signing up leaves no personal data in the browser's console, an address, a
   seen.push(await stored(request, loki, lastTrace, signUp))
 
   const everything = seen.join("\n")
-  for (const token of tokens) expect(everything).not.toContain(token)
+  for (const secret of secrets) expect(everything).not.toContain(secret)
   const spaced = number.split("").join("[\\s\\p{P}]*")
   expect(everything).not.toMatch(new RegExp(spaced, "u"))
   // Six digits also turn up by accident, inside a longer number or an id.

@@ -26,7 +26,8 @@ export function PinScreen() {
         hint={t("signIn.pin.hint", { length })}
         onComplete={async (pin) => {
           try {
-            await finish(await signIn.mutateAsync({ data: { pin } }))
+            await signIn.mutateAsync({ data: { pin } })
+            await finish()
             return undefined
           } catch (error) {
             return explain(error)

@@ -3,10 +3,7 @@ import { useLook } from "@payzo/ui/lib/look"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
-import type {
-  SessionResponse,
-  SignInResponse,
-} from "@/shared/api/generated/model"
+import type { SignInResponse } from "@/shared/api/generated/model"
 import { recordProblem, refusalOf } from "@/shared/api/problem-of"
 import { ServerError } from "@/shared/api/send"
 import { forgetSession, startSession } from "@/shared/api/session"
@@ -40,8 +37,8 @@ export function useSteps() {
     },
 
     /** Signed in. */
-    finish: async (session: SessionResponse) => {
-      startSession(session)
+    finish: async () => {
+      startSession()
       await router.navigate({ to: "/", replace: true })
       queryClient.removeQueries({ queryKey: signInQuery.queryKey }) // it holds the number
     },

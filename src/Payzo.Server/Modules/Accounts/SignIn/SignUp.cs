@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Payzo.Server.Database;
@@ -17,9 +19,8 @@ internal static class SignUp
     public static void MapSignUp(this IEndpointRouteBuilder api) =>
         api.MapPost("/sign-up", async (
                 SignUpRequest request, HttpContext context, SignInAttempts attempts, CustomerDirectory customers,
-                CurrentCustomer currentCustomer, AccountsDbContext database, Phones phones, Pins pins,
-                PersonalDataEncryption encryption, CustomerSessions sessions, TimeProvider time, SignInLog log,
-                CancellationToken cancellationToken) =>
+                UserManager<Customer> identity, CurrentCustomer currentCustomer, AccountsDbContext database, Phones phones,
+                PersonalDataEncryption encryption, TimeProvider time, SignInLog log, CancellationToken cancellationToken) =>
             {
                 if (await attempts.FindAsync(context.Request) is not { IsProven: true } attempt
                     || await customers.FindIdAsync(attempt.Phone, cancellationToken) is not null)
@@ -32,29 +33,26 @@ internal static class SignUp
                     return SignInProblems.AdultsOnly;
                 }
 
-                if (Pins.IsObvious(request.Pin, attempt.Phone))
-                {
-                    return SignInProblems.ObviousPin;
-                }
-
                 var id = Guid.CreateVersion7();
                 var now = time.GetUtcNow();
-                database.Add(new Customer
+                var customer = new Customer
                 {
                     Id = id,
-                    PhoneLookup = phones.Lookup(attempt.Phone),
+                    UserName = phones.Lookup(attempt.Phone),
                     Phone = encryption.Encrypt(attempt.Phone.International, Customer.PhonePlace(id)),
-                    PinHash = pins.Hash(request.Pin, id),
                     AdultConfirmedAt = now,
                     CreatedAt = now,
-                });
+                };
 
                 currentCustomer.Set(id);
-                NewSessionToken token;
                 try
                 {
                     await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-                    token = await sessions.OpenAsync(attempt.SessionId, cancellationToken);
+                    if (!(await identity.CreateAsync(customer, request.Pin)).Succeeded)
+                    {
+                        return SignInProblems.ObviousPin; // nothing else is left to refuse
+                    }
+
                     await transaction.CommitAsync(cancellationToken);
                 }
                 catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
@@ -63,11 +61,12 @@ internal static class SignUp
                     return SignInProblems.WrongStep;
                 }
 
-                log.SignedUp(id);
+                await context.SignInAsync(SessionStore.Person(id, attempt.SessionId));
                 await attempts.FinishAsync(context, attempt);
-                return Results.Ok(sessions.Answer(context.Response, token));
+                log.SignedUp(id);
+                return Results.NoContent();
             })
-            .Produces<SessionResponse>()
+            .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("signUp")

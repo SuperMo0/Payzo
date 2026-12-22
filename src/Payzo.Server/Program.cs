@@ -41,9 +41,7 @@ public sealed class Program
             .BindConfiguration(nameof(ConnectionStrings))
             .ValidateDataAnnotations()
             .ValidateOnStart();
-        builder.Services.AddOptions<Keys>().BindConfiguration(nameof(Keys)).ValidateOnStart();
-        builder.Services.AddSingleton<IValidateOptions<Keys>, Keys.Validator>();
-        builder.Services.AddSingleton<PersonalDataEncryption>();
+        builder.AddSecurity();
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<RateLimits>();
         builder.Services.AddSingleton<IConnectionMultiplexer>(services =>
@@ -93,6 +91,7 @@ public sealed class Program
         if (args is ["migrate"])
         {
             await app.Services.MigrateDatabaseAsync();
+            app.Services.MakeFirstKey();
             return;
         }
 
@@ -110,12 +109,16 @@ public sealed class Program
         app.UseExceptionHandler();
         app.UseStatusCodePages();
         app.UseRequestLanguage();
+        app.UseOwnPagesOnly();
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseRateLimiter();
 
         app.MapHealth();
         // Only signed-in people may call an endpoint, unless it says AllowAnonymous.
-        var api = app.MapGroup("/api/v1").RequireAuthorization().ProducesProblem(StatusCodes.Status500InternalServerError);
+        var api = app.MapGroup("/api/v1").RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
         foreach (var module in modules)
         {
             module.MapEndpoints(api);

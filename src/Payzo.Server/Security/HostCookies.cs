@@ -1,20 +1,32 @@
 namespace Payzo.Server.Security;
 
 /// <summary>
-/// Cookies for secrets. The browser sends them only over HTTPS (or to the computer itself), only from our own
-/// pages, and never shows them to a script. <c>__Host-</c> makes it refuse one that a neighbouring address set.
+/// Cookies for secrets. The browser sends them only over HTTPS (or to the computer itself), only from our own pages,
+/// and never shows them to a script. The name makes it refuse one that a neighbouring address (<c>__Host-</c>) or a
+/// script (<c>__Host-Http-</c>) tries to set. A browser that doesn't know the second name yet still keeps to the first.
 /// </summary>
 internal static class HostCookies
 {
-    public static void Set(HttpResponse response, string name, string value, TimeSpan lifetime)
+    public static CookieBuilder Named(string name) => new()
     {
-        var options = Options();
+        Name = $"__Host-Http-{name}",
+        SecurePolicy = CookieSecurePolicy.Always,
+        HttpOnly = true,
+        SameSite = SameSiteMode.Strict,
+        Path = "/",
+        IsEssential = true,
+    };
+
+    public static string? Read(this CookieBuilder cookie, HttpRequest request) =>
+        request.Cookies[cookie.Name!] is { Length: > 0 } value ? value : null;
+
+    public static void Set(this CookieBuilder cookie, HttpContext context, string value, TimeSpan lifetime)
+    {
+        var options = cookie.Build(context);
         options.MaxAge = lifetime;
-        response.Cookies.Append(name, value, options);
+        context.Response.Cookies.Append(cookie.Name!, value, options);
     }
 
-    public static void Delete(HttpResponse response, string name) => response.Cookies.Delete(name, Options());
-
-    private static CookieOptions Options() =>
-        new() { Secure = true, HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/" };
+    public static void Delete(this CookieBuilder cookie, HttpContext context) =>
+        context.Response.Cookies.Delete(cookie.Name!, cookie.Build(context));
 }

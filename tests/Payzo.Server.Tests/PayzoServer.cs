@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Tests;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
@@ -43,6 +45,12 @@ public sealed class PayzoServer : IAsyncLifetime
 
     /// <summary>For a copy of the server whose Redis data no other test sees or changes.</summary>
     public (string Name, string Value) RedisOfItsOwn => ("ConnectionStrings:Redis", $"{Redis},defaultDatabase={Interlocked.Increment(ref _redisDatabases)}");
+
+    /// <summary>
+    /// A second database with its tables and keys, but without anybody in it, for one test that changes something for
+    /// everybody. Whoever asks twice gets the same one.
+    /// </summary>
+    public (string Name, string Value) DatabaseOfItsOwn => ("ConnectionStrings:Payzo", AppDatabase.Replace("Database=payzo;", "Database=payzo_empty;", StringComparison.Ordinal));
 
     /// <summary>A second copy of the server, with the same database and Redis, and its own settings or clock.</summary>
     public RunningServer Start(TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
@@ -118,10 +126,29 @@ public sealed class PayzoServer : IAsyncLifetime
         return printed.Append(await program.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken)).ToString();
     }
 
+    /// <summary>Asks the database one question, as somebody who may see everything.</summary>
+    public async Task<string> AskAsync(string sql, string database = "payzo")
+    {
+        await using var connection = new NpgsqlConnection(
+            new NpgsqlConnectionStringBuilder(OwnerOfEverything) { Database = database, Pooling = false }.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        return $"{await command.ExecuteScalarAsync(TestContext.Current.CancellationToken)}";
+    }
+
+    /// <summary>The id of the customer with this phone number.</summary>
+    public async Task<Guid> IdOfAsync(string number)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var id = await scope.ServiceProvider.GetRequiredService<CustomerDirectory>().FindIdAsync(new(number), TestContext.Current.CancellationToken);
+        return Assert.NotNull(id);
+    }
+
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
         await MigrateAsync(Database("payzo_owner", "local-only-owner"));
+        await AskAsync("create database payzo_empty template payzo", database: "postgres");
         _server = new RunningServer(AppDatabase, Redis);
     }
 

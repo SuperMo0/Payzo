@@ -20,10 +20,14 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
     /// Tables that hold nothing of any customer, so everybody may see all their rows. A table that isn't here
     /// needs <see cref="RowLevelSecurity.ShowRowsOnlyToTheirCustomer"/> in the migration that creates it.
     /// </summary>
-    private static readonly string[] HoldNothingOfCustomers = ["accounts.welcome_messages", "accounts.__ef_migrations_history"];
+    private static readonly string[] HoldNothingOfCustomers =
+    [
+        "accounts.welcome_messages", "accounts.__ef_migrations_history",
+        "security.data_protection_keys", "security.__ef_migrations_history",
+    ];
 
     /// <summary>Every other way to see a row. Think hard before adding one.</summary>
-    private static readonly string[] OtherDoors = ["accounts.customers: sign_in (SELECT)"];
+    private static readonly string[] OtherDoors = ["accounts.customers: sign_in (SELECT)", "accounts.sessions: session_key (SELECT)"];
 
     private static CancellationToken Cancelled => TestContext.Current.CancellationToken;
 
@@ -44,7 +48,6 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
 
             Assert.Equal([id], await database.Customers.Select(customer => customer.Id).ToListAsync(Cancelled));
             Assert.Equal([id], await database.Sessions.Select(session => session.CustomerId).ToListAsync(Cancelled));
-            Assert.Equal([id], await database.SessionTokens.Select(token => token.CustomerId).ToListAsync(Cancelled));
         });
     }
 
@@ -77,8 +80,8 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
 
         foreach (var commit in (bool[])[true, false])
         {
-            Assert.Equal((1, 1, 1), await CountAsync(copy, id, commit));
-            Assert.Equal((0, 0, 0), await CountAsync(copy, customer: null, commit));
+            Assert.Equal((1, 1), await CountAsync(copy, id, commit));
+            Assert.Equal((0, 0), await CountAsync(copy, customer: null, commit));
         }
     }
 
@@ -107,7 +110,7 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         Assert.Equal(0, await RunAsync(connection, $"delete from accounts.sessions where customer_id = '{theirs}'"));
         Assert.Equal(1, await RunAsync(connection, "update accounts.sessions set last_used_at = now()"));
         var error = await Assert.ThrowsAsync<PostgresException>(() => RunAsync(
-            connection, $"insert into accounts.sessions values (gen_random_uuid(), '{theirs}', now(), now())"));
+            connection, $"insert into accounts.sessions values (gen_random_uuid(), 'hash', '{theirs}', now(), now())"));
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
     }
 
@@ -116,8 +119,7 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
     {
         var id = await NewCustomerAsync();
         await NewCustomerAsync();
-        await using var everything = await OpenAsync(server.OwnerOfEverything);
-        var lookup = await AskAsync(everything, $"select encode(phone_lookup, 'hex') from accounts.customers where id = '{id}'");
+        var lookup = await server.AskAsync($"select phone_lookup from accounts.customers where id = '{id}'");
         await using var connection = await OpenAsync(server.AppDatabase);
         await using (await connection.BeginTransactionAsync(Cancelled))
         {
@@ -125,10 +127,33 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
 
             Assert.Equal(id.ToString(), await AskAsync(connection, "select string_agg(id::text, ',') from accounts.customers"));
             Assert.Equal("0", await AskAsync(connection, "select count(*) from accounts.sessions"));
-            Assert.Equal(0, await RunAsync(connection, "update accounts.customers set pin_tries = 0"));
+            Assert.Equal(0, await RunAsync(connection, "update accounts.customers set wrong_pins = 0"));
         }
 
         Assert.Equal("0", await AskAsync(connection, "select count(*) from accounts.customers"));
+    }
+
+    [Fact]
+    public async Task The_door_for_a_cookie_shows_one_session_and_lets_nobody_change_it()
+    {
+        var id = await NewCustomerAsync();
+        await NewCustomerAsync();
+        var hash = await server.AskAsync($"select key_hash from accounts.sessions where customer_id = '{id}'");
+        await using var connection = await OpenAsync(server.AppDatabase);
+        await using (await connection.BeginTransactionAsync(Cancelled))
+        {
+            await RunAsync(connection, $"select set_config('payzo.session_key_hash', '{hash}', true)");
+
+            Assert.Equal(id.ToString(), await AskAsync(connection, "select string_agg(customer_id::text, ',') from accounts.sessions"));
+            Assert.Equal("0", await AskAsync(connection, "select count(*) from accounts.customers"));
+            Assert.Equal(0, await RunAsync(connection, "update accounts.sessions set last_used_at = now()"));
+            Assert.Equal(0, await RunAsync(connection, "delete from accounts.sessions"));
+
+            await RunAsync(connection, $"select set_config('payzo.session_key_hash', '{hash[..^1]}', true)");
+            Assert.Equal("0", await AskAsync(connection, "select count(*) from accounts.sessions"));
+        }
+
+        Assert.Equal("0", await AskAsync(connection, "select count(*) from accounts.sessions"));
     }
 
     [Fact]
@@ -237,7 +262,7 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
               end
             """)).Split(';');
 
-    private static async Task<(int Customers, int Sessions, int Tokens)> CountAsync(PayzoServer.RunningServer copy, Guid? customer, bool commit)
+    private static async Task<(int Customers, int Sessions)> CountAsync(PayzoServer.RunningServer copy, Guid? customer, bool commit)
     {
         await using var scope = copy.Services.CreateAsyncScope();
         if (customer is { } id)
@@ -247,7 +272,7 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
 
         var database = scope.ServiceProvider.GetRequiredService<AccountsDbContext>();
         await using var transaction = await database.Database.BeginTransactionAsync(Cancelled);
-        var counts = (await database.Customers.CountAsync(Cancelled), await database.Sessions.CountAsync(Cancelled), await database.SessionTokens.CountAsync(Cancelled));
+        var counts = (await database.Customers.CountAsync(Cancelled), await database.Sessions.CountAsync(Cancelled));
         if (commit)
         {
             await transaction.CommitAsync(Cancelled);
@@ -259,8 +284,7 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
     private async Task<Guid> NewCustomerAsync()
     {
         var browser = new Browser(server.Http);
-        await browser.SignUpWithNewNumberAsync();
-        return Guid.Parse(browser.Cookies[Browser.SessionCookie].Split('.')[0]);
+        return await server.IdOfAsync(await browser.SignUpWithNewNumberAsync());
     }
 
     private static async Task<NpgsqlConnection> OpenAsync(string database)
