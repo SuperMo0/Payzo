@@ -31,3 +31,6 @@ allow-licenses:
 #   - GHSA-xxxx-xxxx-xxxx # the reason
 # allow-dependencies-licenses:
 #   - pkg:npm/name # the reason (pkg:nuget/Name for the server)
+
+allow-dependencies-licenses:
+  - pkg:npm/unicode-match-property-value-ecmascript # MIT, with tables from Unicode, whose licence only asks to keep its notice. Used only while building.
