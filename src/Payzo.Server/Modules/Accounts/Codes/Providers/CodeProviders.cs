@@ -91,7 +91,10 @@ internal static class CodeProviders
     /// <summary>Whether the provider certainly never saw the request, so that it can't have cost anything.</summary>
     public static bool WasNeverAsked(this Exception error) => error is
         BrokenCircuitException
-        or HttpRequestException { HttpRequestError: HttpRequestError.VersionNegotiationError };
+        or HttpRequestException
+        {
+            HttpRequestError: HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError or HttpRequestError.SecureConnectionError,
+        };
 
     /// <summary>JSON with names such as <c>phone_number</c>, and without what isn't set.</summary>
     public static JsonSerializerOptions SnakeCase { get; } = new(JsonSerializerDefaults.Web)
