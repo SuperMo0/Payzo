@@ -3,9 +3,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Payzo.Server.Database;
 
 /// <summary>
-/// For a table whose rows are only ever added, such as the ledger's. The server's role gets no right to change one, and a
-/// trigger refuses everybody else too, also the owner of the table. An administrator can switch a trigger off.
-/// docs/adr/0006-audit-log.md says how that is noticed.
+/// For a table whose rows are only ever added, such as the ledger's. The server's role gets the right to add some and no
+/// other, not even to read them: if it has to, the migration says so. A trigger refuses everybody else too, also the owner
+/// of the table. An administrator can switch a trigger off. docs/adr/0006-audit-log.md says how that is noticed.
 /// </summary>
 internal static class AppendOnly
 {
@@ -23,7 +23,7 @@ internal static class AppendOnly
             end $$;
             create trigger only_added before update or delete or truncate on {table}
               for each statement execute function {schema}.refuse_to_change();
-            grant select, insert on {table} to payzo_app;
+            grant insert on {table} to payzo_app;
             """);
     }
 }

@@ -20,7 +20,7 @@ internal sealed class AuditLog(TimeProvider time) : IAuditLog
         await transaction.ExecuteSqlAsync(
             $"""
             insert into admin.audit_records (id, at, who, what, payment_id, ledger_entry_id, details)
-            values ({Guid.CreateVersion7()}, {time.GetUtcNow()}, {record.Who.ToString()}, {record.What}, {record.PaymentId}, {record.LedgerEntryId}, {JsonSerializer.Serialize(record.Details, Format)})
+            values ({Guid.CreateVersion7()}, {time.GetUtcNow()}, {record.Who.ToString()}, {record.Details.What.ToString()}, {record.PaymentId}, {record.LedgerEntryId}, {JsonSerializer.Serialize(record.Details, record.Details.GetType(), Format)})
             """,
             cancellationToken);
     }

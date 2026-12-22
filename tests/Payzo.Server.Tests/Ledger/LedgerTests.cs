@@ -1,6 +1,7 @@
-using System.Text.Json;
+using System.Data;
 using FsCheck;
 using FsCheck.Fluent;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Payzo.Server.Modules.Admin.Contracts;
@@ -33,7 +34,9 @@ public sealed class LedgerTests(PayzoServer server)
         await RefusesAsync("ck_entries_line_count", () => AddAsync(Guid.CreateVersion7(), "sending", 0));
         await RefusesAsync("ck_lines_amount", () => AddAsync(Guid.CreateVersion7(), "sending", 2, ("bank/a/pending", 0), ("bank/b/pending", 0)));
         await RefusesAsync("ck_lines_account", () => AddAsync(Guid.CreateVersion7(), "sending", 2, ("bank/a/pocket", -5), ("bank/b/pending", 5)));
-        await RefusesAsync("ck_entries_step", () => AddAsync(Guid.CreateVersion7(), "guessed", 2, ("bank/a/pending", -5), ("bank/b/pending", 5)));
+        var begun = Guid.CreateVersion7();
+        await AddAsync(begun, "sending", 2, ("bank/a/pending", -5), ("bank/b/pending", 5));
+        await RefusesAsync("ck_entries_step", () => AddAsync(begun, "guessed", 2, ("bank/a/pending", -5), ("bank/b/pending", 5)));
 
         async Task AddAsync(Guid payment, string step, int count, params (string Account, long Amount)[] lines) =>
             await RunAsync(connection, SqlFor(payment, step, count, lines));
@@ -56,6 +59,30 @@ public sealed class LedgerTests(PayzoServer server)
             """));
     }
 
+    /// <summary>
+    /// Each entry names the one from which it was worked out, and no two can name the same. So the entries of a payment are one
+    /// line, and two steps that didn't know of each other can't both be in it, whoever writes them and however.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Users))]
+    public async Task Two_entries_never_follow_the_same_one(string user)
+    {
+        await using var connection = await OpenAsync(user);
+        var (payment, other) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        await RunAsync(connection, SqlFor(payment, "sending", 2, ("bank/a/pending", -5), ("bank/b/pending", 5)));
+        await RunAsync(connection, SqlFor(other, "sending", 2, ("bank/a/pending", -5), ("bank/b/pending", 5)));
+        var last = $"(select max(number) from ledger.entries where payment_id = '{payment}')";
+        var settled = SqlFor(payment, "settled", 2, ("bank/a/pending", 5), ("bank/a/final", -5));
+        var completed = SqlFor(payment, "completed", 2, ("bank/a/final", -5), ("bank/b/final", 5));
+        await RunAsync(connection, settled);
+
+        await RefusesAsync("ix_entries_payment_id_follows", () => RunAsync(connection, completed.Replace(last, last.Replace("max", "min", StringComparison.Ordinal), StringComparison.Ordinal)));
+        await RefusesAsync("fk_entries_entries_payment_id_follows", () => RunAsync(connection, completed.Replace(last, last.Replace($"{payment}", $"{other}", StringComparison.Ordinal), StringComparison.Ordinal)));
+        await RefusesAsync("ck_entries_follows", () => RunAsync(connection, completed.Replace(last, "null", StringComparison.Ordinal)));
+        await RunAsync(connection, completed);
+        Assert.Equal("sending settled completed", await StepsAsync(payment));
+    }
+
     [Theory]
     [MemberData(nameof(Users))]
     public async Task A_payment_has_each_step_once_and_one_ending(string user)
@@ -71,6 +98,11 @@ public sealed class LedgerTests(PayzoServer server)
             .. from one in endings from other in endings select (one, other, "ix_entries_one_ending")])
         {
             var payment = Guid.CreateVersion7();
+            if (first != "sending")
+            {
+                await RunAsync(connection, SqlFor(payment, "sending", 2, ("bank/a/pending", -5), ("bank/b/pending", 5)));
+            }
+
             await RunAsync(connection, SqlFor(payment, first, 2, ("bank/a/pending", -5), ("bank/b/pending", 5)));
             var error = await Assert.ThrowsAsync<PostgresException>(() =>
                 RunAsync(connection, SqlFor(payment, second, 2, ("bank/a/pending", -5), ("bank/b/pending", 5))));
@@ -89,10 +121,17 @@ public sealed class LedgerTests(PayzoServer server)
         await CameBackAsync("a", reference);
         await CameBackAsync("b", reference); // another bank can have the same one
         await RefusesAsync("ix_entries_bank_bank_reference", () => CameBackAsync("a", reference));
-        await RefusesAsync("ck_entries_bank_reference", () => RunAsync(connection, SqlFor(Guid.CreateVersion7(), "came-back", 2, ("bank/a/final", 5), ("bank/b/pending", -5))));
+        await RefusesAsync("ck_entries_bank_reference", async () => await RunAsync(connection, await CameBackSqlAsync()));
 
-        Task<int> CameBackAsync(string bank, string name) => RunAsync(connection,
-            SqlFor(Guid.CreateVersion7(), "came-back", 2, ("bank/a/final", 5), ("bank/b/pending", -5)).Replace("null, null", $"'{bank}', '{name}'", StringComparison.Ordinal));
+        async Task CameBackAsync(string bank, string name) =>
+            await RunAsync(connection, (await CameBackSqlAsync()).Replace("null, null", $"'{bank}', '{name}'", StringComparison.Ordinal));
+
+        async Task<string> CameBackSqlAsync()
+        {
+            var payment = Guid.CreateVersion7();
+            await RunAsync(connection, SqlFor(payment, "sending", 2, ("bank/a/pending", -5), ("bank/b/pending", 5)));
+            return SqlFor(payment, "came-back", 2, ("bank/a/final", 5), ("bank/b/pending", -5));
+        }
     }
 
     [Theory]
@@ -116,6 +155,18 @@ public sealed class LedgerTests(PayzoServer server)
                 var error = await Assert.ThrowsAsync<PostgresException>(() => RunAsync(connection, sql));
                 Assert.Equal((sql, expected), (sql, error.SqlState));
             }
+        }
+    }
+
+    /// <summary>Whoever takes over the server could otherwise read there who paid whom, and when. #45 gives its worker the right to.</summary>
+    [Fact]
+    public async Task The_server_can_add_to_the_audit_log_and_not_read_it()
+    {
+        await using var connection = await OpenAsync("payzo_app");
+        foreach (var sql in (string[])["select * from admin.audit_records", "select count(*) from admin.audit_records", "insert into admin.audit_records select * from admin.audit_records"])
+        {
+            var error = await Assert.ThrowsAsync<PostgresException>(() => RunAsync(connection, sql));
+            Assert.Equal((sql, PostgresErrorCodes.InsufficientPrivilege), (sql, error.SqlState));
         }
     }
 
@@ -151,7 +202,118 @@ public sealed class LedgerTests(PayzoServer server)
         Assert.True(await AddAsync(payment, new LedgerStep.Sending()));
         Assert.True(await AddAsync(payment, new LedgerStep.Settled()));
         Assert.False(await AddAsync(payment, new LedgerStep.Settled()));
-        Assert.Equal("sending settled", await server.AskAsync($"select string_agg(step, ' ' order by id) from ledger.entries where payment_id = '{payment.Id}'"));
+        Assert.Equal("sending settled", await StepsAsync(payment.Id));
+    }
+
+    /// <summary>
+    /// Two copies of the server have heard from two banks at the same moment. Each has a transaction of its own, and the second
+    /// one begins before the first has ended.
+    /// </summary>
+    /// <param name="hasOldView">
+    /// Whether the second transaction still sees everything as it was before (<c>repeatable read</c>). Then waiting doesn't
+    /// help, and the database has to refuse it.
+    /// </param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Two_steps_at_the_same_moment_are_never_both_booked(bool hasOldView)
+    {
+        (LedgerStep First, LedgerStep Second, string Steps, string Sums)[] pairs =
+        [
+            (new LedgerStep.Settled(), new LedgerStep.Completed(), "settled completed", "bank/a/final=-500 bank/b/final=500"),
+            (new LedgerStep.Completed(), new LedgerStep.Settled(), "completed", "bank/a/final=-500 bank/b/final=500"),
+            (new LedgerStep.Settled(), new LedgerStep.Returned(), "settled returned", ""),
+            (new LedgerStep.Refused(), new LedgerStep.Completed(), "refused", ""),
+        ];
+        foreach (var (first, second, steps, sums) in pairs)
+        {
+            var payment = new LedgerPayment(Guid.CreateVersion7(), "a", "b", 500);
+            await AddAsync(payment, new LedgerStep.Sending());
+
+            await TogetherAsync(payment, first, second);
+
+            // With the old view, only the first one can be there. Whoever took the second one hears of it, and asks again.
+            Assert.Equal(hasOldView ? $"sending {first.Name}" : $"sending {steps}", await StepsAsync(payment.Id));
+            if (!hasOldView)
+            {
+                Assert.Equal(sums, await SumsAsync(payment.Id));
+            }
+        }
+
+        // After the end, all of it comes back once, and not twice.
+        var completed = new LedgerPayment(Guid.CreateVersion7(), "a", "b", 500);
+        await AddAsync(completed, new LedgerStep.Sending());
+        await AddAsync(completed, new LedgerStep.Completed());
+        await TogetherAsync(completed, new LedgerStep.CameBack($"{Guid.NewGuid():N}", 500, RecipientBankTellsUs: false), new LedgerStep.CameBack($"{Guid.NewGuid():N}", 500, RecipientBankTellsUs: false));
+        Assert.Equal(("sending completed came-back-whole", ""), (await StepsAsync(completed.Id), await SumsAsync(completed.Id)));
+
+        async Task TogetherAsync(LedgerPayment payment, LedgerStep first, LedgerStep second)
+        {
+            await using var one = server.Services.CreateAsyncScope();
+            var database = one.ServiceProvider.GetRequiredService<LedgerDbContext>();
+            await using var transaction = await database.Database.BeginTransactionAsync(Cancelled);
+            await one.ServiceProvider.GetRequiredService<ILedger>().AddAsync(database.Database, payment, first, AuditActor.Payzo, Cancelled);
+
+            var other = AlsoAsync();
+            await Task.WhenAny(other, Task.Delay(TimeSpan.FromMilliseconds(500), Cancelled)); // it waits, or it would be done by now
+            await transaction.CommitAsync(Cancelled);
+            await other;
+
+            async Task AlsoAsync()
+            {
+                await using var two = server.Services.CreateAsyncScope();
+                var another = two.ServiceProvider.GetRequiredService<LedgerDbContext>();
+                await using var its = await another.Database.BeginTransactionAsync(hasOldView ? IsolationLevel.RepeatableRead : IsolationLevel.ReadCommitted, Cancelled);
+                await another.Entries.AnyAsync(Cancelled); // from here on, its view is fixed
+                try
+                {
+                    await two.ServiceProvider.GetRequiredService<ILedger>().AddAsync(another.Database, payment, second, AuditActor.Payzo, Cancelled);
+                    await its.CommitAsync(Cancelled);
+                }
+                catch (InvalidOperationException)
+                {
+                    // It can't come any more.
+                }
+                catch (PostgresException error) when (hasOldView && error.SqlState == PostgresErrorCodes.UniqueViolation)
+                {
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Of_ten_that_come_back_at_once_only_as_much_is_booked_as_there_is()
+    {
+        var payment = new LedgerPayment(Guid.CreateVersion7(), "a", "b", 500);
+        await AddAsync(payment, new LedgerStep.Sending());
+        await AddAsync(payment, new LedgerStep.Completed());
+
+        var booked = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => TryAddAsync(payment, new LedgerStep.CameBack($"{Guid.NewGuid():N}", 200, RecipientBankTellsUs: false))));
+
+        Assert.Equal(2, booked.Count(one => one));
+        Assert.Equal("bank/a/final=-100 bank/b/final=100", await SumsAsync(payment.Id));
+    }
+
+    /// <summary>
+    /// The ids begin with a time. Two servers' clocks differ, so an id says nothing about what came first. Here each entry gets
+    /// an earlier one than the entry before it.
+    /// </summary>
+    [Fact]
+    public async Task The_order_of_entries_does_not_depend_on_anybodys_clock()
+    {
+        var payment = new LedgerPayment(Guid.CreateVersion7(), "a", "b", 500);
+        await AddAsync(payment, new LedgerStep.Sending());
+        await AddAsync(payment, new LedgerStep.Completed());
+        await using (var connection = await OpenAsync("payzo_app"))
+        {
+            var early = SqlFor(payment.Id, "came-back-whole", 2, ("bank/a/final", 500), ("bank/b/final", -500)).Replace("null, null", $"'a', '{Guid.NewGuid():N}'", StringComparison.Ordinal);
+            var id = early[(early.IndexOf("values ('", StringComparison.Ordinal) + 9)..][..36];
+            await RunAsync(connection, early.Replace(id, $"{Guid.CreateVersion7(DateTimeOffset.UtcNow.AddMinutes(-1))}", StringComparison.Ordinal).Replace("'came-back-whole', 5,", "'came-back-whole', 500,", StringComparison.Ordinal));
+        }
+
+        // Read in the order of the ids, it would have come back before it was completed, and then there would still be 500.
+        Assert.False(await TryAddAsync(payment, new LedgerStep.CameBack($"{Guid.NewGuid():N}", 500, RecipientBankTellsUs: false)));
+        Assert.Equal("sending completed came-back-whole", await StepsAsync(payment.Id));
     }
 
     /// <summary>
@@ -161,7 +323,7 @@ public sealed class LedgerTests(PayzoServer server)
     [Fact]
     public async Task Whatever_happens_to_a_payment_its_books_are_right()
     {
-        await using var connection = await OpenAsync("payzo_app");
+        await using var connection = await OpenAsync("payzo_owner"); // the server itself can't read the audit log
         await Randomly.CheckAsync(
             CourseOfPayment,
             smaller: course => Randomly.WithoutOne(course.Steps).Select(steps => new Course(course.Payment with { Id = Guid.CreateVersion7() }, steps)),
@@ -184,8 +346,12 @@ public sealed class LedgerTests(PayzoServer server)
             Assert.Equal(money.Expected, await SumsAsync(connection, course.Payment.Id));
         }
 
-        // Each entry adds up to zero, no two endings, and each has its record with the same lines.
-        Assert.NotEqual("False", await AskAsync(
+        // Each entry says how much it is about.
+        Assert.Equal(money.Amounts, await AskAsync(connection, $"select string_agg(step || ' ' || amount, ', ' order by number) from ledger.entries where payment_id = '{course.Payment.Id}'"));
+
+        // Each entry adds up to zero, no two endings, and each has its record with the same lines. Each course begins with an
+        // entry, so there is always one.
+        Assert.Equal("True", await AskAsync(
             connection,
             $"""
             select bool_and(e.line_count = l.found and l.total = 0 and coalesce(r.details::jsonb -> 'lines' = l.lines, false))
@@ -228,10 +394,13 @@ public sealed class LedgerTests(PayzoServer server)
     private sealed class Money(LedgerPayment payment)
     {
         private readonly List<string> _story = [];
+        private readonly List<long> _amounts = [];
         private (bool Sent, bool Left, bool Over) _is;
         private long _payer, _recipient, _missing, _backButNotConfirmed;
 
         public string Story => string.Join(", ", _story);
+
+        public string Amounts => string.Join(", ", _story.Zip(_amounts, (step, amount) => $"{step} {amount}"));
 
         public bool CanBook(LedgerStep step) => step switch
         {
@@ -249,6 +418,14 @@ public sealed class LedgerTests(PayzoServer server)
         public void Book(LedgerStep step)
         {
             _story.Add(step.Name);
+            _amounts.Add(step switch
+            {
+                LedgerStep.Stopped stopped => stopped.AmountBack,
+                LedgerStep.Arrived => _missing,
+                LedgerStep.CameBack back => back.Amount,
+                LedgerStep.LeftAgain again => again.Amount,
+                _ => payment.Amount,
+            });
             switch (step)
             {
                 case LedgerStep.Sending: _is.Sent = true; break;
@@ -288,6 +465,14 @@ public sealed class LedgerTests(PayzoServer server)
         }
     }
 
+    private Task<string> StepsAsync(Guid payment) => server.AskAsync($"select string_agg(step, ' ' order by number) from ledger.entries where payment_id = '{payment}'");
+
+    private async Task<string> SumsAsync(Guid payment)
+    {
+        await using var connection = await OpenAsync("payzo_app");
+        return await SumsAsync(connection, payment);
+    }
+
     private static Task<string> SumsAsync(NpgsqlConnection connection, Guid payment) => AskAsync(
         connection,
         $"""
@@ -324,12 +509,13 @@ public sealed class LedgerTests(PayzoServer server)
         await transaction.CommitAsync(Cancelled);
     }
 
-    /// <summary>One statement, so it is one transaction.</summary>
+    /// <summary>One statement, so it is one transaction. It follows the payment's last entry, as the ledger does.</summary>
     private static string SqlFor(Guid payment, string step, int count, params (string Account, long Amount)[] lines)
     {
         var id = Guid.CreateVersion7();
         var values = string.Join(", ", lines.Select((line, i) => $"('{id}', {i + 1}, '{line.Account}', {line.Amount}, 'SYP')"));
-        var entry = $"insert into ledger.entries values ('{id}', '{payment}', '{step}', 5, {count}, null, null, now())";
+        var follows = step == "sending" ? "null" : $"(select max(number) from ledger.entries where payment_id = '{payment}')";
+        var entry = $"insert into ledger.entries (id, payment_id, follows, step, amount, line_count, bank, bank_reference, at) values ('{id}', '{payment}', {follows}, '{step}', 5, {count}, null, null, now())";
         return lines is [] ? entry : $"{entry}; insert into ledger.lines values {values}";
     }
 

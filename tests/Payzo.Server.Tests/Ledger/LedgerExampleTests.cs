@@ -112,6 +112,18 @@ public sealed class LedgerExampleTests
         Assert.Equal(["bank/a/missing -75000", "bank/b/final +75000", $"{Owed} +375", "payzo/earned -375"], book.Add(new LedgerStep.Arrived()));
     }
 
+    /// <summary>After 740.00 of 750.00 came back, only 10.00 can still arrive. The entry has to say so, because nobody can correct it.</summary>
+    [Fact]
+    public void Only_what_was_still_missing_can_arrive()
+    {
+        var book = new Book(75_000);
+        book.Add(new LedgerStep.Sending());
+        book.Add(new LedgerStep.Stopped(74_000));
+
+        Assert.Equal(["bank/a/missing -1000", "bank/b/final +1000"], book.Add(new LedgerStep.Arrived()));
+        Assert.Equal(1_000, book.LastAmount);
+    }
+
     [Fact]
     public void Money_that_comes_back_after_it_was_missing_is_no_longer_missing()
     {
@@ -186,11 +198,15 @@ public sealed class LedgerExampleTests
         /// <returns>Its lines, such as "bank/a/pending -50000".</returns>
         public string[] Add(LedgerStep step)
         {
-            var lines = EntryLines.Of(_payment, step, SoFar.Of(_payment, _entries));
+            var before = SoFar.Of(_payment, _entries);
+            var lines = EntryLines.Of(_payment, step, before);
             Assert.Equal(0, lines.Sum(line => line.Amount));
-            _entries.Add(new(step.Name, EntryLines.AmountOf(_payment, step)));
+            _entries.Add(new(_entries.Count + 1, step.Name, EntryLines.AmountOf(_payment, step, before)));
             return [.. lines.Select(line => $"{line.Account} {line.Amount:+0;-0}")];
         }
+
+        /// <summary>What the last entry says it is about.</summary>
+        public long LastAmount => _entries[^1].Amount;
 
         public void Refuses(LedgerStep step) =>
             Assert.Throws<InvalidOperationException>(() => EntryLines.Of(_payment, step, SoFar.Of(_payment, _entries)));

@@ -16,7 +16,7 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222173928_AddEntries";
+    public override string LastMigrationId => "20261222201920_AddEntries";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -50,9 +50,20 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("bank_reference");
 
+                b.Property<long?>("Follows")
+                    .HasColumnType("bigint")
+                    .HasColumnName("follows");
+
                 b.Property<short>("LineCount")
                     .HasColumnType("smallint")
                     .HasColumnName("line_count");
+
+                var number = b.Property<long>("Number")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("number");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(number);
 
                 b.Property<Guid>("PaymentId")
                     .HasColumnType("uuid")
@@ -66,12 +77,20 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_entries");
 
-                b.HasIndex("PaymentId")
-                    .HasDatabaseName("ix_entries_payment_id");
+                b.HasAlternateKey("PaymentId", "Number")
+                    .HasName("ak_entries_payment_id_number");
+
+                b.HasIndex("Number")
+                    .IsUnique()
+                    .HasDatabaseName("ix_entries_number");
 
                 b.HasIndex("Bank", "BankReference")
                     .IsUnique()
                     .HasDatabaseName("ix_entries_bank_bank_reference");
+
+                b.HasIndex("PaymentId", "Follows")
+                    .IsUnique()
+                    .HasDatabaseName("ix_entries_payment_id_follows");
 
                 b.HasIndex(new[] { "PaymentId" }, "ix_entries_one_arrival")
                     .IsUnique()
@@ -98,6 +117,8 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_entries_amount", "amount >= 0");
 
                         t.HasCheckConstraint("ck_entries_bank_reference", "(step in ('came-back', 'came-back-whole', 'left-again')) = (bank is not null and bank_reference is not null)");
+
+                        t.HasCheckConstraint("ck_entries_follows", "(follows is null) = (step = 'sending')");
 
                         t.HasCheckConstraint("ck_entries_line_count", "line_count >= 2");
 
@@ -143,6 +164,16 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_lines_currency", "currency = 'SYP'");
                     });
+            });
+
+        modelBuilder.Entity("Payzo.Server.Modules.Ledger.Entry", b =>
+            {
+                b.HasOne("Payzo.Server.Modules.Ledger.Entry", null)
+                    .WithMany()
+                    .HasForeignKey("PaymentId", "Follows")
+                    .HasPrincipalKey("PaymentId", "Number")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_entries_entries_payment_id_follows");
             });
 
         modelBuilder.Entity("Payzo.Server.Modules.Ledger.Line", b =>

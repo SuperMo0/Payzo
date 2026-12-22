@@ -1,13 +1,14 @@
 using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Payzo.Server.Database;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
 namespace Payzo.Server.Modules.Ledger.Migrations;
 
 /// <inheritdoc />
-public partial class _20261222173928_AddEntries : Migration
+public partial class _20261222201920_AddEntries : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -21,7 +22,10 @@ public partial class _20261222173928_AddEntries : Migration
             columns: table => new
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
+                number = table.Column<long>(type: "bigint", nullable: false)
+                    .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityAlwaysColumn),
                 payment_id = table.Column<Guid>(type: "uuid", nullable: false),
+                follows = table.Column<long>(type: "bigint", nullable: true),
                 step = table.Column<string>(type: "text", nullable: false),
                 amount = table.Column<long>(type: "bigint", nullable: false),
                 line_count = table.Column<short>(type: "smallint", nullable: false),
@@ -32,10 +36,19 @@ public partial class _20261222173928_AddEntries : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_entries", x => x.id);
+                table.UniqueConstraint("ak_entries_payment_id_number", x => new { x.payment_id, x.number });
                 table.CheckConstraint("ck_entries_amount", "amount >= 0");
                 table.CheckConstraint("ck_entries_bank_reference", "(step in ('came-back', 'came-back-whole', 'left-again')) = (bank is not null and bank_reference is not null)");
+                table.CheckConstraint("ck_entries_follows", "(follows is null) = (step = 'sending')");
                 table.CheckConstraint("ck_entries_line_count", "line_count >= 2");
                 table.CheckConstraint("ck_entries_step", "step in ('sending', 'settled', 'completed', 'refused', 'returned', 'stopped', 'arrived', 'came-back', 'came-back-whole', 'left-again')");
+                table.ForeignKey(
+                    name: "fk_entries_entries_payment_id_follows",
+                    columns: x => new { x.payment_id, x.follows },
+                    principalSchema: "ledger",
+                    principalTable: "entries",
+                    principalColumns: new[] { "payment_id", "number" },
+                    onDelete: ReferentialAction.Restrict);
             });
 
         migrationBuilder.CreateTable(
@@ -72,6 +85,13 @@ public partial class _20261222173928_AddEntries : Migration
             unique: true);
 
         migrationBuilder.CreateIndex(
+            name: "ix_entries_number",
+            schema: "ledger",
+            table: "entries",
+            column: "number",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
             name: "ix_entries_one_arrival",
             schema: "ledger",
             table: "entries",
@@ -96,10 +116,11 @@ public partial class _20261222173928_AddEntries : Migration
             filter: "step = 'sending'");
 
         migrationBuilder.CreateIndex(
-            name: "ix_entries_payment_id",
+            name: "ix_entries_payment_id_follows",
             schema: "ledger",
             table: "entries",
-            column: "payment_id");
+            columns: new[] { "payment_id", "follows" },
+            unique: true);
 
         migrationBuilder.CreateIndex(
             name: "ix_entries_settled_or_refused",
@@ -118,6 +139,8 @@ public partial class _20261222173928_AddEntries : Migration
         migrationBuilder.Sql("grant usage on schema ledger to payzo_app;");
         migrationBuilder.OnlyAddRowsTo("ledger.entries");
         migrationBuilder.OnlyAddRowsTo("ledger.lines");
+        // The next entry of a payment is worked out from those before it.
+        migrationBuilder.Sql("grant select on ledger.entries, ledger.lines to payzo_app;");
         CheckEntriesAtTheEnd(migrationBuilder);
     }
 

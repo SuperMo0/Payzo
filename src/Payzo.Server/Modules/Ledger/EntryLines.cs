@@ -8,8 +8,9 @@ namespace Payzo.Server.Modules.Ledger;
 internal readonly record struct LedgerLine(string Account, long Amount);
 
 /// <summary>An entry of a payment, without its lines.</summary>
+/// <param name="Number">Its place among all entries.</param>
 /// <param name="Amount">Of the money that this step is about.</param>
-internal sealed record PastEntry(string Step, long Amount); // EF Core fills only classes
+internal sealed record PastEntry(long Number, string Step, long Amount); // EF Core fills only classes
 
 /// <summary>What the entries of a payment add up to so far.</summary>
 /// <param name="HasBegun">Whether the instruction is on its way, or was.</param>
@@ -43,9 +44,10 @@ internal readonly record struct SoFar(bool HasBegun, bool IsOver, bool HasLeft, 
 internal static class EntryLines
 {
     /// <summary>What a step is about, for <see cref="PastEntry"/>.</summary>
-    public static long AmountOf(LedgerPayment payment, LedgerStep step) => step switch
+    public static long AmountOf(LedgerPayment payment, LedgerStep step, SoFar before) => step switch
     {
         LedgerStep.Stopped stopped => stopped.AmountBack,
+        LedgerStep.Arrived => before.Missing, // the rest has come back already
         LedgerStep.CameBack back => back.Amount,
         LedgerStep.LeftAgain left => left.Amount,
         _ => payment.Amount,

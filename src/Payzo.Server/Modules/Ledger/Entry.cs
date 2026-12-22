@@ -12,7 +12,19 @@ internal sealed class Entry
 
     public required Guid Id { get; init; }
 
+    /// <summary>
+    /// Its place among all entries, which the database gives. The id begins with a time, but within a thousandth of a second it
+    /// is random, and each server has its own clock.
+    /// </summary>
+    public long Number { get; init; }
+
     public required Guid PaymentId { get; init; }
+
+    /// <summary>
+    /// The number of the payment's entry before this one, from which this one was worked out. Null only for the first. No two
+    /// can follow the same one, so two steps that didn't know of each other are never both booked.
+    /// </summary>
+    public required long? Follows { get; init; }
 
     /// <summary>A <see cref="Contracts.LedgerStep.Name"/>.</summary>
     public required string Step { get; init; }
@@ -38,12 +50,18 @@ internal sealed class Entry
             {
                 table.HasCheckConstraint("ck_entries_step",
                     "step in ('sending', 'settled', 'completed', 'refused', 'returned', 'stopped', 'arrived', 'came-back', 'came-back-whole', 'left-again')");
+                table.HasCheckConstraint("ck_entries_follows", "(follows is null) = (step = 'sending')");
                 table.HasCheckConstraint("ck_entries_amount", "amount >= 0");
                 table.HasCheckConstraint("ck_entries_line_count", "line_count >= 2");
                 table.HasCheckConstraint("ck_entries_bank_reference",
                     "(step in ('came-back', 'came-back-whole', 'left-again')) = (bank is not null and bank_reference is not null)");
             });
             builder.Property(entry => entry.Id).ValueGeneratedNever();
+            builder.Property(entry => entry.Number).UseIdentityAlwaysColumn();
+            builder.HasIndex(entry => entry.Number).IsUnique();
+            builder.HasAlternateKey(entry => new { entry.PaymentId, entry.Number });
+            builder.HasOne<Entry>().WithMany().HasForeignKey(entry => new { entry.PaymentId, entry.Follows }).HasPrincipalKey(entry => new { entry.PaymentId, entry.Number }).OnDelete(DeleteBehavior.Restrict);
+            builder.HasIndex(entry => new { entry.PaymentId, entry.Follows }).IsUnique();
 
             // Each once for a payment. The third one also makes sure that money that has left was never "refused".
             builder.HasIndex(entry => entry.PaymentId, "ix_entries_one_sending").HasDatabaseName("ix_entries_one_sending").IsUnique().HasFilter("step = 'sending'");
@@ -51,7 +69,6 @@ internal sealed class Entry
             builder.HasIndex(entry => entry.PaymentId, "ix_entries_settled_or_refused").HasDatabaseName("ix_entries_settled_or_refused").IsUnique().HasFilter("step in ('settled', 'refused')");
             builder.HasIndex(entry => entry.PaymentId, "ix_entries_one_arrival").HasDatabaseName("ix_entries_one_arrival").IsUnique().HasFilter("step = 'arrived'");
             builder.HasIndex(entry => new { entry.Bank, entry.BankReference }).IsUnique();
-            builder.HasIndex(entry => entry.PaymentId);
         }
     }
 }
