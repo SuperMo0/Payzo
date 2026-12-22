@@ -6,7 +6,7 @@ import { useLook } from "@payzo/ui/lib/look"
 import { Wordmark } from "@payzo/ui/logo"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLocation } from "@tanstack/react-router"
-import { lazy, Suspense, useId, useRef, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import * as z from "zod/mini"
 import { useAskForCode } from "@/shared/api/generated/sign-in"
@@ -14,15 +14,9 @@ import { refusalOf } from "@/shared/api/problem-of"
 import { usePageTitle } from "@/shared/page-title"
 import { useLanguage } from "@/shared/use-language"
 import { askWithBotCheck, prepareBotCheck } from "./bot-check"
+import { LateReceivedCode } from "./late-received-code"
 import { ADULT, signInQuery } from "./steps"
 import { needsReceivedCode, useSteps } from "./use-steps"
-
-/** Few people ever need it. */
-const ReceivedCode = lazy(() =>
-  import("./received-code").then(({ ReceivedCode }) => ({
-    default: ReceivedCode,
-  })),
-)
 
 /** Which numbers are fine is a setting of the server, so it alone decides. */
 const Typed = z.object({
@@ -87,6 +81,7 @@ export function PhoneScreen() {
     }
   }
 
+  const titleId = useId()
   const noticeId = useId()
   const textId = useId()
 
@@ -105,7 +100,9 @@ export function PhoneScreen() {
           {t(`signIn.notice.${notice}`)}
         </p>
       ) : null}
-      <h1 className="mt-8 text-xl">{t("signIn.phone.title")}</h1>
+      <h1 id={titleId} className="mt-8 text-xl">
+        {t("signIn.phone.title")}
+      </h1>
       <p id={textId} className="mt-2 text-muted">
         {t(
           signIn?.channels.includes("sms")
@@ -115,6 +112,7 @@ export function PhoneScreen() {
       </p>
       <Form
         className="mt-6"
+        aria-labelledby={titleId}
         errors={wrong}
         onFormSubmit={(typed) => void send(typed)}
       >
@@ -150,11 +148,7 @@ export function PhoneScreen() {
           {t("signIn.phone.send")}
         </Button>
       </Form>
-      {showReceivedCode ? (
-        <Suspense>
-          <ReceivedCode onSend={ask} />
-        </Suspense>
-      ) : null}
+      {showReceivedCode ? <LateReceivedCode onSend={ask} /> : null}
     </>
   )
 }

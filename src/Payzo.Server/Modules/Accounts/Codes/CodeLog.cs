@@ -41,6 +41,7 @@ internal sealed partial class CodeLog
 
     private readonly ILogger<CodeLog> _logger;
     private readonly Counter<long> _messages;
+    private readonly Counter<long> _reports;
     private readonly Counter<double> _cost;
     private readonly Counter<long> _refusals;
     private readonly Counter<long> _paused;
@@ -50,6 +51,7 @@ internal sealed partial class CodeLog
         _logger = logger;
         var meter = meters.Create(Meter);
         _messages = meter.CreateCounter<long>("payzo.codes.messages", description: "Messages with a code, by channel and result.");
+        _reports = meter.CreateCounter<long>("payzo.codes.reports", description: "What Telegram reported about messages later, by result.");
         _cost = meter.CreateCounter<double>("payzo.codes.cost", unit: "USD", description: "What the messages cost, before refunds.");
         _refusals = meter.CreateCounter<long>("payzo.codes.refused", description: "Requests that got no code, by reason.");
         _paused = meter.CreateCounter<long>("payzo.codes.paused", description: "Requests that got no code because the day's budget is used up.");
@@ -66,7 +68,7 @@ internal sealed partial class CodeLog
     }
 
     public void Reported(CodeChannel channel, CodeResult result) =>
-        _messages.Add(1, new("channel", $"{channel}"), new("result", $"{result}"));
+        _reports.Add(1, new("channel", $"{channel}"), new("result", $"{result}"));
 
     public void Refused(CodeRefusal reason)
     {

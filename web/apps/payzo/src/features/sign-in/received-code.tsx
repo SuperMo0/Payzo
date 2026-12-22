@@ -15,6 +15,7 @@ export function ReceivedCode({
   onSend: (code: string) => Promise<string | undefined>
 }) {
   const { t } = useTranslation()
+  const titleId = useId()
   const textId = useId()
   const [code, setCode] = useState("")
   const [sending, setSending] = useState(false)
@@ -36,12 +37,15 @@ export function ReceivedCode({
 
   return (
     <section className="mt-6 rounded-md panel p-4 text-start">
-      <h2 className="text-base">{t("signIn.received.title")}</h2>
+      <h2 id={titleId} className="text-base">
+        {t("signIn.received.title")}
+      </h2>
       <p id={textId} className="mt-1 text-sm text-muted">
         {t("signIn.received.text")}
       </p>
       <Form
         className="mt-4"
+        aria-labelledby={titleId}
         errors={wrong}
         onFormSubmit={() => void send(code)}
       >

@@ -3,19 +3,14 @@ import { countdownText } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
 import { useCountdown } from "@mantine/hooks"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { lazy, Suspense, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useAskForNewCode } from "@/shared/api/generated/sign-in"
 import { refusalOf } from "@/shared/api/problem-of"
 import { askWithBotCheck } from "./bot-check"
+import { LateReceivedCode } from "./late-received-code"
 import { signInQuery } from "./steps"
 import { needsReceivedCode, useSteps } from "./use-steps"
-
-const ReceivedCode = lazy(() =>
-  import("./received-code").then(({ ReceivedCode }) => ({
-    default: ReceivedCode,
-  })),
-)
 
 /** For a code that didn't arrive. The server says how long to wait before asking for another one. */
 export function NewCode({ onSent }: { onSent: () => void }) {
@@ -77,11 +72,7 @@ export function NewCode({ onSent }: { onSent: () => void }) {
           {error}
         </p>
       ) : null}
-      {showReceivedCode ? (
-        <Suspense>
-          <ReceivedCode onSend={ask} />
-        </Suspense>
-      ) : null}
+      {showReceivedCode ? <LateReceivedCode onSend={ask} /> : null}
     </div>
   )
 }
