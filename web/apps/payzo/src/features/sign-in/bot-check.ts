@@ -31,7 +31,7 @@ export async function askWithBotCheck<T>(
     return await ask(await take())
   } catch (error) {
     // It was solved long ago, so the server wants another one.
-    if (refusalOf(error)) throw error
+    if (refusalOf(error) !== "bot-check-failed") throw error
     return await ask(await take())
   }
 }
@@ -52,6 +52,6 @@ async function solve() {
     return await solution(question)
   } catch (error) {
     // Without a connection, that is what the person has to hear.
-    throw error instanceof UnreachableError ? error : (error as BotCheckError)
+    throw error instanceof UnreachableError ? error : new BotCheckError(error)
   }
 }

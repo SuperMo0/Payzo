@@ -107,7 +107,7 @@ internal sealed class SentMessages(AccountsDbContext database, CodeBudget budget
             message.ReportedAt = at;
         }
 
-        var comesBack = isRefunded;
+        var comesBack = isRefunded && !message.IsRefunded;
         message.IsRefunded |= isRefunded;
         await database.SaveChangesAsync();
         await transaction.CommitAsync();
