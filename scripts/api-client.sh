@@ -10,6 +10,9 @@ description=openapi/payzo.json
 client=web/apps/payzo/src/shared/api/generated
 
 generate() {
+  # MSBuild skips the description when this record is newer than the server, even if the description
+  # has changed since. Without the old file, a skipped step can't pass unnoticed.
+  rm -f src/Payzo.Server/obj/Payzo.Server.OpenApiFiles.cache "$description"
   # The server's real settings aren't needed to describe the API, but it won't start without any.
   ConnectionStrings__Payzo=unused ConnectionStrings__Redis=unused \
     dotnet build src/Payzo.Server -t:Build -t:GenerateOpenApiDocuments \
