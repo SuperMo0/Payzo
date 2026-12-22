@@ -37,7 +37,7 @@ export function AgeScreen() {
             </Button>
             <Link
               to="/sign-in/too-young"
-              className={buttonStyle({ wide: true })}
+              className={buttonStyle({ variant: "secondary", wide: true })}
             >
               {t("signIn.age.no")}
             </Link>

@@ -56,9 +56,6 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ink;
   }
-  :root:lang(ar) [lang="en"] {
-    font-family: system-ui, sans-serif;
-  }
   .lucide {
     stroke-width: 2.2;
   }
