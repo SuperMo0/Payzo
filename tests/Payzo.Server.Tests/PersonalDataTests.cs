@@ -34,6 +34,7 @@ public sealed class PersonalDataTests
     [InlineData("1797904467000000000")]
     [InlineData("0af7651916cd43dd8448eb211c80319c")]
     [InlineData("Executed DbCommand (934.38123ms) on 93.184.216.34:5432")]
+    [InlineData("Attempt 9123456 01a2b3c4-d5e6-7f01-8a2b-3c4d5e6f7a8b")]
     public void Times_ids_and_addresses_stay_readable(string text)
     {
         Assert.Equal(text, PersonalData.Mask(text, []));
@@ -46,7 +47,7 @@ public sealed class PersonalDataTests
         for (var hour = 0; hour < 10_000; hour++)
         {
             var id = Guid.CreateVersion7(start.AddHours(hour));
-            var text = $"Attempt 9123456 {id} {id}/{id}, /people?next=%2Fid%3D{id}";
+            var text = $"Customer {id} {id}/{id}, /people?next=%2Fid%3D{id}";
             Assert.Equal(text, PersonalData.Mask(text, []));
         }
     }
