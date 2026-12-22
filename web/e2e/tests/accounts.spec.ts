@@ -181,11 +181,12 @@ test("when only the accounts can't be fetched, Home says so, and asks again only
   await linkOnScreen(page)
   let asked = 0
   let answer = () => {}
-  let wait = Promise.resolve()
+  let wait: Promise<void> | undefined
   await page.route(ACCOUNTS, async (route) => {
     asked++
+    if (!wait) return refuse(route, 500, "not-one-we-know")
     await wait
-    await refuse(route, 500, "not-one-we-know")
+    await route.continue()
   })
   await page.reload()
 
@@ -200,9 +201,7 @@ test("when only the accounts can't be fetched, Home says so, and asks again only
   await problem.getByRole("button").tap()
   await expect(problem.getByRole("button")).toHaveAttribute("aria-busy", "true")
   expect(asked).toBe(3)
-  await page.unroute(ACCOUNTS)
   answer()
-  await page.clock.runFor(2_000)
   await expect(rows(page)).toHaveText([/^بنك الياسمين/])
   await expect(problem).toBeHidden()
 })
