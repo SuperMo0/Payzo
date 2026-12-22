@@ -72,6 +72,9 @@ async function recordedError(page: Page) {
   return recorded
 }
 
+const ofType = (name: string) =>
+  `{"key":"error.type","value":{"stringValue":"${name}"}}`
+
 test("an answer the app can't read is recorded, without what was in it", async ({
   page,
 }) => {
@@ -85,7 +88,7 @@ test("an answer the app can't read is recorded, without what was in it", async (
   await expect(
     page.getByRole("heading", { name: "حدث خطأ من جهتنا" }),
   ).toBeVisible()
-  expect(await recorded).toContain("ZodError")
+  expect(await recorded).toContain(ofType("ZodError"))
   expect(await recorded).toContain("message: invalid_type")
   expect(await recorded).toContain("/api/v1/welcome")
   expect(await recorded).not.toMatch(/944123456|سارة/)
@@ -109,7 +112,7 @@ test("when a screen breaks, the error is recorded and the person can try again",
   await expect(
     page.getByRole("heading", { name: "حدث خطأ من جهتنا" }),
   ).toBeVisible()
-  expect(await recorded).toContain("TypeError")
+  expect(await recorded).toContain(ofType("TypeError"))
   expect(await recorded).toMatch(/assets\/routes-[^ ]+js:1:\d+/)
   expect(await recorded).not.toContain("944123456")
 

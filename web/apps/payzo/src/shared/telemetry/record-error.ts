@@ -12,9 +12,15 @@ export function recordError(error: unknown, apiPath?: string) {
   console.error(error)
 
   const span = trace.getTracer("payzo-app").startSpan("error")
+  const isZodError = error instanceof core.$ZodError
   span.setAttribute(
     "error.type",
-    error instanceof Error ? error.name : typeof error,
+    // The small edition calls its error `$ZodError`.
+    isZodError
+      ? "ZodError"
+      : error instanceof Error
+        ? error.name
+        : typeof error,
   )
   if (error instanceof Error) {
     const positions = error.stack
@@ -23,7 +29,7 @@ export function recordError(error: unknown, apiPath?: string) {
     if (positions?.length)
       span.setAttribute("exception.stacktrace", positions.join("\n"))
   }
-  if (error instanceof core.$ZodError) {
+  if (isZodError) {
     const problems = error.issues.map(
       ({ path, code }) => `${path.join(".")}: ${code}`,
     )
