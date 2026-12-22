@@ -30,10 +30,11 @@ export default defineConfig([
   },
   { files: ["**/*.js"], extends: [tseslint.configs.disableTypeChecked] },
   {
-    files: ["apps/**/*.tsx"],
-    extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
+    files: ["apps/**/*.{ts,tsx}"],
+    extends: [reactHooks.configs.flat.recommended],
     languageOptions: { globals: globals.browser },
   },
+  { files: ["apps/**/*.tsx"], extends: [reactRefresh.configs.vite] },
   {
     // A route file exports its settings, and its component stays inside.
     files: ["apps/*/src/routes/**"],
