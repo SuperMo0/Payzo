@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
@@ -18,14 +19,22 @@ internal static class Health
                 services => services.GetRequiredService<IOptions<ConnectionStrings>>().Value.Payzo,
                 name: "postgres",
                 timeout: Timeout)
-            .AddRedis(
-                services => services.GetRequiredService<IConnectionMultiplexer>(),
-                name: "redis",
-                timeout: Timeout);
+            .AddCheck<RedisCheck>("redis", timeout: Timeout);
 
     public static void MapHealth(this IEndpointRouteBuilder app)
     {
         app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
         app.MapHealthChecks("/health/ready");
+    }
+
+    // AspNetCore.HealthChecks.Redis ignores the timeout: without Redis it takes 6 seconds to say so.
+    private sealed class RedisCheck(IConnectionMultiplexer redis) : IHealthCheck
+    {
+        public async Task<HealthCheckResult> CheckHealthAsync(
+            HealthCheckContext context, CancellationToken cancellationToken = default)
+        {
+            await redis.GetDatabase().PingAsync().WaitAsync(cancellationToken);
+            return HealthCheckResult.Healthy();
+        }
     }
 }

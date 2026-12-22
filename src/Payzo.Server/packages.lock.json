@@ -11,15 +11,6 @@
           "Npgsql": "8.0.3"
         }
       },
-      "AspNetCore.HealthChecks.Redis": {
-        "type": "Direct",
-        "requested": "[9.0.0, )",
-        "resolved": "9.0.0",
-        "contentHash": "yNH0h8GLRbAf+PU5HNVLZ5hNeyq9mDVmRKO9xuZsme/znUYoBJlQvI0gq45gaZNlLncCHkMhR4o90MuT+gxxPw==",
-        "dependencies": {
-          "StackExchange.Redis": "2.7.4"
-        }
-      },
       "EFCore.NamingConventions": {
         "type": "Direct",
         "requested": "[11.0.0, )",
