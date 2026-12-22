@@ -129,6 +129,31 @@ test("when the English words can't be fetched, the app stays in Arabic and says 
   await expect(page.locator("html")).toHaveAttribute("lang", "ar")
 })
 
+test("on a slow connection, the last language tapped wins", async ({
+  page,
+}) => {
+  let deliver = () => {}
+  const delayed = new Promise<void>((resolve) => (deliver = resolve))
+  await page.route("**/assets/en-*.js", async (route) => {
+    await delayed
+    await route.continue()
+  })
+  await page.goto("/me")
+
+  const asked = page.waitForRequest("**/assets/en-*.js")
+  await page.getByLabel("English").tap()
+  await asked
+  await page.getByLabel("العربية").tap()
+  const arrived = page.waitForResponse("**/assets/en-*.js")
+  deliver()
+  await (await arrived).finished()
+  await page.getByLabel("داكن").tap() // something that shows the app has moved on
+
+  await expect(page.getByLabel("داكن")).toBeChecked()
+  await expect(page.getByLabel("العربية")).toBeChecked()
+  await expect(page.locator("html")).toHaveAttribute("lang", "ar")
+})
+
 test("somebody who chose English still gets the app when the words don't arrive", async ({
   page,
 }) => {

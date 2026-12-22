@@ -1,23 +1,19 @@
 import { ErrorState } from "@payzo/ui/error-state"
 import { Loading, Skeleton } from "@payzo/ui/loading"
-import { useEffect } from "react"
 import { useTranslation } from "react-i18next"
 import { useGetWelcome } from "@/shared/api/generated/payzo"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
+import { usePageTitle } from "@/shared/page-title"
 import { Welcome } from "./welcome"
 
 export function WelcomeScreen() {
   const { t } = useTranslation()
-  const appName = t("appName")
-  useEffect(() => {
-    document.title = appName
-  }, [appName])
-
+  usePageTitle()
   return (
     <>
       <p className="font-heading text-lg font-semibold text-brand-text">
-        {appName}
+        {t("appName")}
       </p>
       <WelcomeContent />
     </>

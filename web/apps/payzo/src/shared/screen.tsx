@@ -1,7 +1,7 @@
-import { type ReactNode, useEffect } from "react"
-import { useTranslation } from "react-i18next"
+import type { ReactNode } from "react"
+import { usePageTitle } from "./page-title"
 
-/** A screen with its name at the top. The browser, or the phone's list of open apps, shows it too. */
+/** A screen with its name at the top. */
 export function Screen({
   title,
   children,
@@ -9,12 +9,7 @@ export function Screen({
   title: string
   children: ReactNode
 }) {
-  const { t } = useTranslation()
-  const pageTitle = `${title} · ${t("appName")}`
-  useEffect(() => {
-    document.title = pageTitle
-  }, [pageTitle])
-
+  usePageTitle(title)
   return (
     <>
       <h1 className="text-xl">{title}</h1>

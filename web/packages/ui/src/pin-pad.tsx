@@ -1,7 +1,7 @@
 import { cn } from "cn"
-import { type ReactNode, useId, useRef, useState } from "react"
+import { type ReactNode, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Keypad, keyTyped } from "./keypad.tsx"
+import { Keypad } from "./keypad.tsx"
 import { inDigits } from "./lib/format.ts"
 import { useLook } from "./lib/look.ts"
 
@@ -23,7 +23,6 @@ type PinPadProps = {
  */
 export function PinPad({ label, hint, onComplete }: PinPadProps) {
   const { t } = useTranslation("ui")
-  const id = useId()
   const look = useLook()
   const digits = useRef("")
   const [entered, setEntered] = useState(0)
@@ -31,7 +30,6 @@ export function PinPad({ label, hint, onComplete }: PinPadProps) {
   const [error, setError] = useState<string>()
 
   const press = (key: string) => {
-    if (checking || key === ".") return
     setError(undefined)
     digits.current =
       key === "delete" ? digits.current.slice(0, -1) : digits.current + key
@@ -52,61 +50,44 @@ export function PinPad({ label, hint, onComplete }: PinPadProps) {
   }
 
   return (
-    <div
-      role="group"
-      aria-labelledby={`${id}-label`}
-      aria-describedby={`${id}-note`}
-      className="flex grow flex-col"
-      onKeyDown={(event) => {
-        const key = keyTyped(event)
-        if (key) press(key)
-      }}
+    <Keypad
+      label={label}
+      hint={hint}
+      error={error}
+      busy={checking}
+      onKey={press}
     >
-      <div className="flex grow flex-col items-center justify-center py-4 text-center">
-        <h2 id={`${id}-label`} className="text-lg">
-          {label}
-        </h2>
-        <span role="status" className="sr-only">
-          {checking
-            ? t("pin.checking")
-            : entered
-              ? t("pin.entered", {
-                  entered: inDigits(String(entered), look),
-                  length: inDigits(String(LENGTH), look),
-                })
-              : null}
-        </span>
-        <div
-          aria-hidden
-          className={cn(
-            "my-6 flex gap-4",
-            error && "motion-safe:animate-refuse",
-            checking && "motion-safe:animate-pulse",
-          )}
-        >
-          {Array.from({ length: LENGTH }, (_, place) => (
-            <span
-              key={place}
-              className={cn(
-                "size-4 rounded-full transition-[scale]",
-                place < entered
-                  ? "border-8 border-ink"
-                  : "scale-75 border-2 border-line-strong",
-              )}
-            />
-          ))}
-        </div>
-        <div id={`${id}-note`} className="min-h-6 text-sm text-muted">
-          {error ? (
-            <span role="alert" className="text-danger">
-              {error}
-            </span>
-          ) : (
-            hint
-          )}
-        </div>
+      <h2 className="text-lg">{label}</h2>
+      <span role="status" className="sr-only">
+        {checking
+          ? t("pin.checking")
+          : entered
+            ? t("pin.entered", {
+                entered: inDigits(String(entered), look),
+                length: inDigits(String(LENGTH), look),
+              })
+            : null}
+      </span>
+      <div
+        aria-hidden
+        className={cn(
+          "my-6 flex gap-4",
+          error && "motion-safe:animate-refuse",
+          checking && "motion-safe:animate-pulse",
+        )}
+      >
+        {Array.from({ length: LENGTH }, (_, place) => (
+          <span
+            key={place}
+            className={cn(
+              "size-4 rounded-full transition-[scale]",
+              place < entered
+                ? "border-8 border-ink"
+                : "scale-75 border-2 border-line-strong",
+            )}
+          />
+        ))}
       </div>
-      <Keypad onKey={press} busy={checking} />
-    </div>
+    </Keypad>
   )
 }

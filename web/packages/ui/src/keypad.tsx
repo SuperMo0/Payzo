@@ -1,31 +1,46 @@
 import { cn } from "cn"
 import { Delete } from "lucide-react"
-import type { KeyboardEvent, ReactNode } from "react"
+import { type KeyboardEvent, type ReactNode, useId } from "react"
 import { useTranslation } from "react-i18next"
 import { inDigits } from "./lib/format.ts"
 import { useLook } from "./lib/look.ts"
 
 type KeypadProps = {
-  /** Gets "0" to "9", "." or "delete". */
+  /** What is being typed, for a screen reader. */
+  label: string
+  /** Shows what was typed so far. */
+  children: ReactNode
+  /** Something worth knowing while typing. An error takes its place. */
+  hint?: ReactNode
+  error?: string
+  /** Gets "0" to "9", "." or "delete", from a tap or from a real keyboard. */
   onKey: (key: string) => void
   /** Whether it has a key for the decimal point. */
   decimalPoint?: boolean
-  /** Ignores taps for a moment, without losing the focus. */
+  /** Ignores every key for a moment, without losing the focus. */
   busy?: boolean
 }
 
 /**
- * Large number keys at the bottom of the screen, within reach of a thumb. Used by `AmountEntry` and
- * `PinPad`, which also take the keys of a real keyboard: see `keyTyped`. In Arabic, too, the keys of
- * a phone go from left to right.
+ * What is being typed, above large number keys within reach of a thumb. Fills the height it is given.
+ * `AmountEntry` and `PinPad` are made with it. In Arabic, too, the keys go from left to right.
  */
 export function Keypad({
+  label,
+  children,
+  hint,
+  error,
   onKey,
   decimalPoint = false,
   busy = false,
 }: KeypadProps) {
   const { t } = useTranslation("ui")
   const look = useLook()
+  const noteId = useId()
+
+  const press = (key: string) => {
+    if (!busy && (decimalPoint || key !== ".")) onKey(key)
+  }
 
   const key = (value: string, children: ReactNode, label?: string) => (
     <button
@@ -38,7 +53,7 @@ export function Keypad({
         busy && "opacity-60",
       )}
       onClick={() => {
-        if (!busy) onKey(value)
+        press(value)
       }}
     >
       {children}
@@ -46,21 +61,48 @@ export function Keypad({
   )
 
   return (
-    <div dir="ltr" className="grid grid-cols-3 gap-1">
-      {Array.from("123456789", (digit) => key(digit, inDigits(digit, look)))}
-      {decimalPoint ? (
-        key(".", look.digits === "arabic" ? "٫" : ".", t("keypad.decimalPoint"))
-      ) : (
-        <span />
-      )}
-      {key("0", inDigits("0", look))}
-      {key("delete", <Delete aria-hidden />, t("keypad.delete"))}
+    <div
+      role="group"
+      aria-label={label}
+      aria-describedby={noteId}
+      className="flex grow flex-col"
+      onKeyDown={(event) => {
+        const key = keyTyped(event)
+        if (key) press(key)
+      }}
+    >
+      <div className="flex grow flex-col items-center justify-center py-4 text-center">
+        {children}
+        <div id={noteId} className="min-h-6 text-sm text-muted">
+          {error ? (
+            <span role="alert" className="text-danger">
+              {error}
+            </span>
+          ) : (
+            hint
+          )}
+        </div>
+      </div>
+      <div dir="ltr" className="grid grid-cols-3 gap-1">
+        {Array.from("123456789", (digit) => key(digit, inDigits(digit, look)))}
+        {decimalPoint ? (
+          key(
+            ".",
+            look.digits === "arabic" ? "٫" : ".",
+            t("keypad.decimalPoint"),
+          )
+        ) : (
+          <span />
+        )}
+        {key("0", inDigits("0", look))}
+        {key("delete", <Delete aria-hidden />, t("keypad.delete"))}
+      </div>
     </div>
   )
 }
 
-/** The same key when it is typed on a real keyboard, in either kind of digits. */
-export function keyTyped({ key, ctrlKey, metaKey, altKey }: KeyboardEvent) {
+/** The same key on a real keyboard, in either kind of digits. */
+function keyTyped({ key, ctrlKey, metaKey, altKey }: KeyboardEvent) {
   if (ctrlKey || metaKey || altKey) return undefined
   if (key === "Backspace") return "delete"
   if (/^[.,٫]$/.test(key)) return "."

@@ -29,6 +29,7 @@ declare module "i18next" {
 type AppWords = { ar: object; en: () => Promise<{ default: object }> }
 
 let appWords: AppWords | undefined
+let lastLanguage: Preferences["language"] | undefined
 
 export const useLook = create<Preferences>()(readPreferences)
 
@@ -60,7 +61,12 @@ export async function changeLook(change: Partial<Preferences>) {
 }
 
 async function show(change: Partial<Preferences>) {
-  if (change.language) await fetchWords(change.language)
+  if (change.language) {
+    lastLanguage = change.language
+    await fetchWords(change.language)
+    // Another language was chosen while these words were on their way.
+    if (lastLanguage !== change.language) return
+  }
   const look = { ...useLook.getState(), ...change }
   applyPreferences(look)
   useLook.setState(look)
