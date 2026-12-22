@@ -26,7 +26,7 @@ internal static class GetBalance
                     return BalanceProblems.UnknownAccount;
                 }
 
-                if (account.Bank.Abilities.Count == 0)
+                if (!account.Bank.Abilities.Contains(BankAbility.LiveBalance))
                 {
                     return BalanceProblems.NotShown;
                 }

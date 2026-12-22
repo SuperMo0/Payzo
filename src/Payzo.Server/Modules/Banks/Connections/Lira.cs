@@ -20,7 +20,7 @@ internal static class Lira
         }
 
         var hundredths = amount * 100; // exact, because a decimal has room for 28 digits and ISO allows 18
-        return hundredths is >= long.MinValue and <= long.MaxValue
+        return decimal.IsInteger(hundredths) && hundredths is >= long.MinValue and <= long.MaxValue
             ? (long)hundredths
             : throw new BadMessageException("The amount is no whole number of hundredths, or out of all bounds.");
     }

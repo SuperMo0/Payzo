@@ -34,7 +34,7 @@ internal static class BalanceMessages
             throw new BadMessageException("It answers another question.");
         }
 
-        if (message.Elements(Answered + "Rpt").ToList() is not [var report])
+        if (message.Elements(Answered + "Rpt").ToList() is not [var report] || AccountIn(report) != accountNumber)
         {
             throw new BadMessageException("It is about another account.");
         }
