@@ -1,6 +1,6 @@
 # Customers stay signed in with a cookie, and the server keeps the session
 
-**ASP.NET Core Identity** keeps the accounts, checks PINs, counts wrong ones and signs people in with its cookie. The session is a row in PostgreSQL (`SessionStore`). The browser holds only a random key, and the row only the hash of it.
+**ASP.NET Core Identity** keeps the accounts, checks PINs, counts wrong ones and signs people in with its cookie. The session is a row in PostgreSQL (`SessionStore`). The browser holds only a random key, and the row only the hash of it. Who is signed in, and since when, stands in the row as an encrypted ticket that fits only this row and this key. So nobody can take over a session by changing the database (ADR 0002 says what they can still do).
 
 - **Every request asks the database** whether the session still counts, so signing out works at once on every copy of the server.
 - **A session ends** after 30 days without use, counted to the hour, and after 90 days at most. Both are settings.

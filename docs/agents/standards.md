@@ -11,7 +11,7 @@ Write it yourself only if nothing fits, and say in the pull request what you loo
 Chosen so far:
 
 - **Customers' sign-in:** ASP.NET Core Identity, with its cookie and sessions in PostgreSQL. **Staff:** Keycloak.
-- **Encryption of personal data:** ASP.NET Core Data Protection.
+- **Encryption of personal data:** ASP.NET Core Data Protection. **Keyed hashes:** HMAC-SHA-256, with a key for each purpose from HKDF (RFC 5869).
 - **Work at fixed times:** Quartz.NET. A payment that waits for a bank keeps its state in PostgreSQL, so no workflow engine such as Temporal is needed.
 - **Installing the app and opening it offline:** Workbox, through `vite-plugin-pwa`.
 - **Components:** shadcn/ui on Base UI.

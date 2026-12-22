@@ -30,7 +30,9 @@ No message is sent yet. The codes wait in an inbox for developers, at <http://lo
 
 **Encrypting** is a two-way street, for those with the key. Names and phone numbers are encrypted before they reach the database. Each value is also tied to its place: if somebody copies the encrypted number of one customer into the row of another, it can't be opened there. A part of .NET called Data Protection does this. It makes a new key every 90 days and keeps the old ones, so older values stay readable. Its keys are in the database, but in a box that only the server can open, with a certificate.
 
-**Finding what you can't read.** Encrypting the same number twice gives two different results, so the database can't search for it. Beside it we keep a kind of fingerprint of the number, made with a secret key of its own. The same number always gives the same fingerprint. Without the key it says nothing.
+**Locked is not the same as genuine.** Anybody can put a letter into a locked letterbox. In the same way, anybody who could write to our database could add a key of their own, locked just like ours, and Data Protection would use it. So the server puts a seal on each key it makes, and ignores a key without one. The entry for your session works the same way: who you are is also written there in a form that only the server could have made. If somebody changes the name beside it, the two don't match, and the session counts for nothing.
+
+**Finding what you can't read.** Encrypting the same number twice gives two different results, so the database can't search for it. Beside it we keep a kind of fingerprint of the number, made with a secret key. The same number always gives the same fingerprint. Without the key it says nothing.
 
 **The database is the last guard.** Sooner or later somebody forgets to write "only the rows of this customer" in a query. With **row-level security** that is no disaster. Each piece of work first tells PostgreSQL which customer it is for, and PostgreSQL hides everybody else's rows, whatever the query asks. If nobody said which customer, there are no rows at all.
 
@@ -48,7 +50,7 @@ No message is sent yet. The codes wait in an inbox for developers, at <http://lo
 
 ## How we know it works
 
-- The tests run the real server with a real database, and do what an attacker would: many guesses at the same moment, a code used twice, a stolen cookie, a request from another site.
+- The tests run the real server with a real database, and do what an attacker would: many guesses at the same moment, a code used twice, a stolen cookie, a request from another site, a changed row in the database.
 - One test calls everything that can be read and compares the whole database before and after: looking must not change anything.
 - One test asks the database for everything, with no filter, 400 times and for eight customers at once, over only four connections. Each time it gets one customer's rows.
 - Another looks at every table. It fails if somebody adds one and forgets to protect it.
