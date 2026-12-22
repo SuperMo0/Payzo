@@ -5,11 +5,7 @@ Ticket [#86](https://github.com/SuperMo0/Payzo/issues/86)
 ## What it does
 
 - The filter that hides phone numbers in our logs now leaves customers' ids alone.
-<<<<<<< HEAD
 - A pull request turns red when somebody forgot to clean up after a merge.
-=======
-- A forgotten merge turns a pull request red.
->>>>>>> planted
 - When your phone says that it is offline, the app no longer lets one lucky answer convince it of the opposite.
 
 ## Ids that look like phone numbers
