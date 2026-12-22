@@ -34,7 +34,7 @@ internal sealed class LinkBelongsToThisPerson(IConnectionMultiplexer redis) : IO
     public async ValueTask HandleAsync(ProcessAuthenticationContext context)
     {
         var customer = context.Transaction.GetHttpRequest()!.HttpContext.RequestServices.GetRequiredService<CurrentCustomer>();
-        if (!customer.IsKnown || context.Properties.GetValueOrDefault(CustomerProperty) != customer.Id.ToString())
+        if (!customer.IsKnown)
         {
             context.Reject(NotTheirs, "Another customer started this link.");
             return;

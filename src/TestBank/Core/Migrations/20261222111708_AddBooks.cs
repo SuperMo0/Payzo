@@ -172,7 +172,6 @@ public partial class _20261222111708_AddBooks : Migration
         grant select on core.accounts, core.people to test_bank_gateway;
         grant select, insert on core.bookings to test_bank_gateway;
 
-        alter table core.accounts enable row level security;
         create policy linked on core.accounts for select to test_bank_gateway using (
           exists (select from core.links link where link.bank = accounts.bank and link.account_number = accounts.number));
 
