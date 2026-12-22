@@ -29,7 +29,7 @@ public sealed class PaymentGatewayTests(PayzoServer server)
     {
         using var client = server.Bank.NewClient(Ours);
         var payer = await LinkAsync(client);
-        var payment = new Payment(payer.Account, await OpenAsync("cloud"), "1250.50");
+        var payment = new Payment(payer.Account, await OpenAsync("cloud"), "1250.50", ToBank: "cloud");
 
         var ordered = await OrderAsync(client, payer.Token, payment);
         var asked = await AskAsync(client, payment);
@@ -259,7 +259,9 @@ public sealed class PaymentGatewayTests(PayzoServer server)
         foreach (var certificate in (X509Certificate2?[])[null, X509Certificate2.CreateFromPem(Stranger, Stranger)])
         {
             using var stranger = server.Bank.NewClient(certificate);
-            Assert.Equal(("invalid_client", null), await OwnTokenAsync(stranger));
+            var (error, token) = await OwnTokenAsync(stranger);
+            Assert.Contains(error, (string[])["invalid_client", "invalid_request"]); // it depends on whether there is a certificate at all
+            Assert.Null(token);
             Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(stranger, own, "payment-status", Questions, question)).Http);
         }
     }
@@ -270,7 +272,7 @@ public sealed class PaymentGatewayTests(PayzoServer server)
     {
         using var client = server.Bank.NewClient(Ours);
         var payer = await LinkAsync(client);
-        var payment = new Payment(payer.Account, await OpenAsync("cloud"), "100.00");
+        var payment = new Payment(payer.Account, await OpenAsync("cloud"), "100.00", ToBank: "cloud");
         Assert.Equal("ACCC", (await OrderAsync(client, payer.Token, payment)).Status);
         Assert.True((await AskAsync(client, payment)).IsKnown);
 

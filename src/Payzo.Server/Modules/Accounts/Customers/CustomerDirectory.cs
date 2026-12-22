@@ -120,9 +120,11 @@ internal sealed class CustomerDirectory(
 
     /// <summary>
     /// Gives the current customer another PIN. That also ends the wait after too many wrong ones, and opens payments again.
+    /// Only a phone where five wrong ones were typed still can't pay with the PIN (<see cref="CheckPinAsync"/>).
     /// </summary>
+    /// <param name="session">The phone that they use for it. It doesn't have to wait any more either.</param>
     /// <returns>False if another phone changed it at this very moment, so that the approval came from the PIN before.</returns>
-    public async Task<bool> ChangePinAsync(Approval approval, Guid id, string pin, CancellationToken cancellationToken)
+    public async Task<bool> ChangePinAsync(Approval approval, Guid id, string pin, Guid session, CancellationToken cancellationToken)
     {
         approval.MustBeFor(ApprovalSubject.ChangePin);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
@@ -137,6 +139,8 @@ internal sealed class CustomerDirectory(
         Ensure(await customers.ResetAccessFailedCountAsync(customer));
         customer.PaymentsLockedAt = null;
         Ensure(await customers.SetLockoutEndDateAsync(customer, lockoutEnd: null));
+        await database.Sessions.Where(one => one.Id == session)
+            .ExecuteUpdateAsync(one => one.SetProperty(it => it.WrongPins, 0).SetProperty(it => it.PinPausedUntil, (DateTimeOffset?)null), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
     }

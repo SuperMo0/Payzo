@@ -9,7 +9,7 @@ internal readonly record struct LedgerLine(string Account, long Amount);
 
 /// <summary>An entry of a payment, without its lines.</summary>
 /// <param name="Amount">Of the money that this step is about.</param>
-internal readonly record struct PastEntry(string Step, long Amount);
+internal sealed record PastEntry(string Step, long Amount); // EF Core fills only classes
 
 /// <summary>What the entries of a payment add up to so far.</summary>
 /// <param name="HasBegun">Whether the instruction is on its way, or was.</param>

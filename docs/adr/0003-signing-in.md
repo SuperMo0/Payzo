@@ -51,7 +51,7 @@ By itself, this would be a weapon: whoever holds a phone of the owner, or a copy
 
 - Wrong ones that are typed there from then on pause only this phone, for 15 minutes and then twice as long each time, up to a day. They lock no payments and pause no other phone.
 - The right PIN still unlocks it. But a PIN approves no payment there until the phone has signed in again with a code. Face ID still does.
-- A new PIN doesn't give this phone its tries back. Only signing in again does, and that needs a code and the PIN.
+- A new PIN that is chosen on this phone ends its wait, and changes nothing else about it. Only signing in again does, and that needs a code and the PIN.
 
 So a stolen phone can lock the payments once. A copy of the cookie can too. Then the owner signs out, which makes the copy worthless, and in again.
 

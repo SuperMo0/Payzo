@@ -51,7 +51,7 @@ public sealed class LedgerTests(PayzoServer server)
         await RefusesAsync("entry_adds_up", () => RunAsync(connection,
             $"""
             insert into ledger.lines (entry_id, position, account, amount, currency)
-            select id, place, account, amount, 'SYP' from ledger.entries, (values (3, 'bank/a/final', -7), (4, 'bank/b/final', 7)) as more (place, account, amount)
+            select id, place, account, more.amount, 'SYP' from ledger.entries, (values (3, 'bank/a/final', -7), (4, 'bank/b/final', 7)) as more (place, account, amount)
             where payment_id = '{payment}'
             """));
     }
