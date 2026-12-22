@@ -55,7 +55,7 @@ function LiveBalance({ id }: { id: string }) {
         onRetry={() => void balance.refetch()}
       />
     )
-  if (data)
+  if (data && !(balance.isStale && balance.isFetching))
     return (
       <p>
         <Amount amount={data.amount} large />
@@ -97,7 +97,7 @@ function NoBalance({ error, retrying, onRetry }: NoBalanceProps) {
         {why === "bank-silent"
           ? t("balance.silent")
           : why === "too-many-balances"
-            ? t("balance.tooMany", { wait: waitText(seconds ? 60 : 60, look) })
+            ? t("balance.tooMany", { wait: waitText(seconds ?? 60, look) })
             : t("balance.failed")}
       </p>
       <Button
