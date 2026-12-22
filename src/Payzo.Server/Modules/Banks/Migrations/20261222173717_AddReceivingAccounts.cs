@@ -66,8 +66,6 @@ public partial class _20261222173717_AddReceivingAccounts : Migration
             alter table banks.linked_accounts add constraint uq_linked_accounts_customer_id_id unique (customer_id, id);
             alter table banks.receiving_accounts add constraint fk_receiving_accounts_linked_accounts
               foreign key (customer_id, account_id) references banks.linked_accounts (customer_id, id);
-            alter table banks.linked_accounts add constraint fk_linked_accounts_receiving_accounts
-              foreign key (customer_id) references banks.receiving_accounts (customer_id) deferrable initially deferred;
 
             -- The first account that somebody links is the one. The database sees to that itself, so that the version of the
             -- server before this one can still link accounts while a release goes out.

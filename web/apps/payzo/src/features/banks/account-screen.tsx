@@ -88,7 +88,7 @@ export function AccountScreen({ id }: { id: string }) {
         onDone={(what) => {
           setDone(what)
           // The list from before is wrong now. Nobody may see it again, also if asking for the new one fails.
-          void queryClient.resetQueries({
+          void queryClient.invalidateQueries({
             queryKey: getGetLinkedAccountsQueryKey(),
           })
         }}
@@ -193,7 +193,7 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
             setStep({ name: "receive" })
           }}
           onRemove={() => {
-            const mustChoose = account.receives && others.length > 0
+            const mustChoose = account.receives && others.length > 100
             setStep(mustChoose ? { name: "choose" } : { name: "remove" })
           }}
         />

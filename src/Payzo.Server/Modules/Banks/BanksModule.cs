@@ -31,7 +31,7 @@ internal sealed class BanksModule : IModule
         builder.Services.AddQuartz(quartz =>
         {
             quartz.ScheduleJob<GiveBackLater>(
-                trigger => trigger.StartNow().WithSimpleSchedule(schedule => schedule.WithInterval(GiveBackLater.Every).RepeatForever()),
+                trigger => trigger.StartNow().WithSimpleSchedule(schedule => schedule.WithInterval(GiveBackLater.Every).WithRepeatCount(0)),
                 job => job.WithIdentity(nameof(GiveBackLater))); // its name in the log
             // A server that stops asks its jobs to stop too, and waits until each has finished what it is just doing.
             quartz.ConfigureScheduler(scheduler => scheduler.ShutdownJobInterruption = ShutdownJobInterruption.WhenWaitingForJobs);
