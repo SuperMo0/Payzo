@@ -104,7 +104,7 @@ internal sealed class InfobipSms(
     /// </summary>
     private static string TextOf(string code, string host) => RequestLanguage.Current == RequestLanguage.English
         ? $"Payzo code: {code}\nNever give it to anyone, not even us. Type it only at:\n@{host} #{code}"
-        : $"رمز بايزو: {code}\nاكتبه فقط في:\n@{host} #{code}";
+        : $"رمز بايزو: {code}\nلا تعطه لأحد. اكتبه فقط في:\n@{host} #{code}";
 
     private sealed record Answer(Message[]? Messages, string? ErrorCode);
 

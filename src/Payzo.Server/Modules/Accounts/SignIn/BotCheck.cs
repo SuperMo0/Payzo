@@ -73,13 +73,13 @@ internal sealed class BotCheck(IOptions<BotCheckOptions> options, KeyedHash hash
     {
         if (Read(solution) is not { Challenge.Parameters: { } question } answer || !IsRight(answer)
             // From here on, all of this is what we signed.
-            || question.Data is not { } data || data["for"].GetString() is null)
+            || question.Data is not { } data || data["for"].GetString() != Purpose)
         {
             return false;
         }
 
-        return data["until"].GetDateTimeOffset() > time.GetUtcNow() - Lifetime
-            && await redis.GetDatabase().StringSetAsync($"bot-check:{question.Nonce}", "used", Lifetime, When.Always);
+        return data["until"].GetDateTimeOffset() > time.GetUtcNow()
+            && await redis.GetDatabase().StringSetAsync($"bot-check:{question.Nonce}", "used", Lifetime, When.NotExists);
     }
 
     private bool IsRight(Payload answer)

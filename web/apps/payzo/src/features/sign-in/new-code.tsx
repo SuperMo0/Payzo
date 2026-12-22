@@ -45,7 +45,7 @@ export function NewCode({ onSent }: { onSent: () => void }) {
       const words = await explain(error)
       if (refusalOf(error) === "wrong-received-code") return words
       setError(words)
-      if (needsReceivedCode(error)) setShowReceivedCode(false)
+      if (needsReceivedCode(error)) setShowReceivedCode(true)
       return undefined
     } finally {
       setAsking(false)

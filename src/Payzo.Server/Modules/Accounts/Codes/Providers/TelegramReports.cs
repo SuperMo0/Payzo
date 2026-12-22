@@ -58,7 +58,7 @@ internal static class TelegramReports
             && length == given.Length
             && CryptographicOperations.FixedTimeEquals(expected, given)
             && long.TryParse(timestamp, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
-            && Math.Abs(now.ToUnixTimeSeconds() - seconds) <= 99 * Recent.TotalSeconds;
+            && Math.Abs(now.ToUnixTimeSeconds() - seconds) <= Recent.TotalSeconds;
     }
 
     private static TelegramStatus? Read(byte[] report)
