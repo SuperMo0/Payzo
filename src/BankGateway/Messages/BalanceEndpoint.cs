@@ -41,9 +41,9 @@ internal static class BalanceEndpoint
                 {
                     return Results.Problem(error.Message, statusCode: StatusCodes.Status400BadRequest);
                 }
-                catch (HttpRequestException)
+                catch (UnreadableKeysException error)
                 {
-                    return Results.Problem("The keys that check your signature can't be read at your address.", statusCode: StatusCodes.Status503ServiceUnavailable);
+                    return Results.Problem(error.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
                 }
 
                 async Task<string> AnswerAsync(string text)

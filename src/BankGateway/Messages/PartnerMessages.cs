@@ -22,7 +22,7 @@ internal sealed class PartnerMessages(
     /// <param name="answerKind">What goes back.</param>
     /// <param name="answer">Turns the text of the question into the text of the answer.</param>
     /// <exception cref="BadMessageException">The question doesn't count, or makes no sense.</exception>
-    /// <exception cref="HttpRequestException">The partner's keys can't be read.</exception>
+    /// <exception cref="UnreadableKeysException">The partner's keys can't be read.</exception>
     public async Task<string> AnswerAsync(
         PartnerSettings partner, LinkAtBank at, string jwt, string questionKind, string answerKind, Func<string, Task<string>> answer,
         CancellationToken cancellationToken)

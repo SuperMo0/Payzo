@@ -229,7 +229,7 @@ internal sealed class GatewayConnection(
             var theirKeys = await bankKeys.OfAsync(new Uri(gateway.ServerAddress!, ".well-known/jwks"), SignedMessages.KeyIdOf(signed), bankClient, cancellationToken);
             return (await messages.OpenAnswerAsync(signed, id, answerKind, sender: bank, receiver: gateway.ClientId, theirKeys)).Text;
         }
-        catch (Exception error) when (error is HttpRequestException or ExecutionRejectedException)
+        catch (Exception error) when (error is HttpRequestException or ExecutionRejectedException or UnreadableKeysException)
         {
             throw new BankConnectionException(BankProblem.NoAnswer, $"It didn't answer at {address}.", error);
         }

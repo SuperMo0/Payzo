@@ -25,7 +25,7 @@ public sealed class PublishedKeys(TimeProvider time)
     /// <param name="address">Where the other side publishes its keys.</param>
     /// <param name="keyId">The key that a message names.</param>
     /// <param name="http">Asks there.</param>
-    /// <exception cref="HttpRequestException">There is no answer, and what we know is too old.</exception>
+    /// <exception cref="UnreadableKeysException">There is no answer, and what we know is too old.</exception>
     public async Task<IReadOnlyList<SecurityKey>> OfAsync(Uri address, string? keyId, HttpClient http, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
@@ -45,9 +45,9 @@ public sealed class PublishedKeys(TimeProvider time)
         {
             _known[address] = known! with { AskedAt = now };
         }
-        catch (Exception error) when (error is not HttpRequestException && !cancellationToken.IsCancellationRequested)
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new HttpRequestException("It took too long, or what is there is no key set.", error);
+            throw new UnreadableKeysException(address, error);
         }
 
         return known!.Keys;

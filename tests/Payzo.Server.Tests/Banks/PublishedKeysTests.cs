@@ -72,7 +72,7 @@ public sealed class PublishedKeysTests : IDisposable
         Assert.Equal(2, _bank.Asked); // and it isn't asked again each time
 
         _clock.Advance(TimeSpan.FromMinutes(3));
-        await Assert.ThrowsAsync<HttpRequestException>(() => KnownAsync(key));
+        await Assert.ThrowsAsync<UnreadableKeysException>(() => KnownAsync(key));
     }
 
     private static ECDsaSecurityKey NewKey() => MessageKeys.Of(ECDsa.Create(ECCurve.NamedCurves.nistP256));
