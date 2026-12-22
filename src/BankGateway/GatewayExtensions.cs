@@ -1,0 +1,212 @@
+using System.Security.Cryptography.X509Certificates;
+using BankGateway.CoreSystem;
+using BankGateway.Database;
+using BankGateway.Linking;
+using BankGateway.Settings;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Localization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using OpenIddict.Abstractions;
+using OpenIddict.Server;
+using OpenIddict.Server.AspNetCore;
+using static OpenIddict.Abstractions.OpenIddictConstants;
+
+namespace BankGateway;
+
+/// <summary>
+/// Puts the gateway into a bank's program: <c>AddBankGateway</c>, an <see cref="ICoreSystem"/> for each bank, a way to
+/// sign in, and <c>UseBankGateway</c>. README.md beside this project has the whole program.
+/// </summary>
+public static class GatewayExtensions
+{
+    /// <summary>What the tokens are for. Only this gateway takes them.</summary>
+    internal const string Audience = "bank";
+
+    /// <param name="signInScheme">
+    /// The bank's own page, where a customer signs in and chooses an account: any ASP.NET Core authentication scheme that
+    /// answers with the reference of the new link (<see cref="SignInRequest.LinkClaim"/>). The gateway challenges it with
+    /// what it knows (<see cref="SignInRequest"/>).
+    /// </param>
+    public static void AddBankGateway(this IHostApplicationBuilder builder, string signInScheme)
+    {
+        var services = builder.Services;
+        services.AddOptions<GatewaySettings>().BindConfiguration(GatewaySettings.Section).ValidateDataAnnotations().ValidateOnStart();
+        services.AddSingleton<IValidateOptions<GatewaySettings>, GatewaySettings.Validator>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(new SignInScheme(signInScheme));
+        services.AddScoped<LinkRequests>();
+
+        services.AddDbContext<GatewayDbContext>((provider, options) => options
+            .UseNpgsql(Settings(provider).Database, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", GatewayDbContext.Schema))
+            .UseSnakeCaseNamingConvention());
+        // Its keys are for cookies that last minutes. The certificate is read here already, because Data Protection wants it
+        // now. If it is missing, the check of the settings says so and stops the program.
+        var dataProtection = services.AddDataProtection().SetApplicationName("bank-gateway").PersistKeysToDbContext<GatewayDbContext>();
+        if (KeySettings.Read(builder.Configuration[$"{GatewaySettings.Section}:{nameof(GatewaySettings.Keys)}:{nameof(KeySettings.Encryption)}"] ?? "") is { } certificate)
+        {
+            dataProtection.ProtectKeysWithCertificate(certificate);
+        }
+
+        AddLinking(services, isDevelopment: builder.Environment.IsDevelopment());
+        services.AddLocalization();
+        services.AddRazorPages();
+        services.AddHealthChecks();
+        AddCertificates(services);
+    }
+
+    /// <summary>OpenID Connect with the rules of the FAPI 2.0 Security Profile. OpenIddict does all of it.</summary>
+    private static void AddLinking(IServiceCollection services, bool isDevelopment)
+    {
+        services.AddOpenIddict()
+            .AddCore(core => core.UseEntityFrameworkCore().UseDbContext<GatewayDbContext>().ReplaceDefaultEntities<Guid>())
+            .AddServer(server =>
+            {
+                server.SetPushedAuthorizationEndpointUris("par")
+                    .SetTokenEndpointUris("token")
+                    .SetUserInfoEndpointUris("userinfo")
+                    .SetRevocationEndpointUris("revoke")
+                    .AllowAuthorizationCodeFlow()
+                    .AllowRefreshTokenFlow()
+                    .RegisterScopes(Scopes.OpenId, Scopes.OfflineAccess, LinkPermissions.Account, LinkPermissions.Payments, LinkPermissions.Fees)
+                    // What a partner asks for never passes through a browser.
+                    .RequirePushedAuthorizationRequests()
+                    .RequireProofKeyForCodeExchange()
+                    // A partner is known by its certificate, and its tokens are worth nothing without it.
+                    .EnableSelfSignedTlsClientAuthentication()
+                    .UseClientCertificateBoundAccessTokens()
+                    // Four times OpenIddict's own choice doesn't fit. FAPI 2.0 wants a code to end after a minute, and
+                    // a pushed request before ten. A new refresh token at every use could get lost on the way, and
+                    // FAPI advises against it. And whoever agreed shouldn't have to do it again every two weeks.
+                    .SetAuthorizationCodeLifetime(TimeSpan.FromSeconds(60))
+                    .Configure(options => options.RequestTokenLifetime = TimeSpan.FromMinutes(5))
+                    .DisableRollingRefreshTokens()
+                    .SetRefreshTokenLifetime(TimeSpan.FromDays(365))
+                    .SetAccessTokenLifetime(TimeSpan.FromMinutes(5));
+
+                var pages = server.UseAspNetCore()
+                    .EnableAuthorizationEndpointPassthrough()
+                    .EnableUserInfoEndpointPassthrough()
+                    .EnableStatusCodePagesIntegration();
+                if (isDevelopment)
+                {
+                    pages.DisableTransportSecurityRequirement();
+                }
+
+                // No passwords, and no signed assertions either: a token has to be bound to a certificate.
+                server.Configure(options => options.ClientAuthenticationMethods.Clear());
+                server.AddEventHandler(CheckPushedRequest.Descriptor);
+                server.AddEventHandler(EndLinkWithToken.Descriptor);
+            })
+            .AddValidation(validation =>
+            {
+                validation.UseLocalServer();
+                validation.UseAspNetCore();
+                validation.AddAudiences(Audience);
+            });
+
+        services.AddOptions<OpenIddictServerOptions>().Configure<IOptions<GatewaySettings>>((options, settings) =>
+        {
+            var (people, servers) = (settings.Value.PublicAddress!, settings.Value.ServerAddress!);
+            options.Issuer = people;
+            // People come to one address, and servers to the other.
+            options.AuthorizationEndpointUris.AddRange([new Uri(people, "authorize"), new Uri("authorize", UriKind.Relative)]);
+            options.MtlsPushedAuthorizationEndpointAliasUri = new Uri(servers, "par");
+            options.MtlsTokenEndpointAliasUri = new Uri(servers, "token");
+            options.MtlsUserInfoEndpointAliasUri = new Uri(servers, "userinfo");
+            options.MtlsRevocationEndpointAliasUri = new Uri(servers, "revoke");
+
+            var signing = KeySettings.Read(settings.Value.Keys.Signing)!;
+            options.SigningCredentials.Add(new SigningCredentials(
+                new ECDsaSecurityKey(signing.GetECDsaPrivateKey()!) { KeyId = signing.Thumbprint }, SecurityAlgorithms.EcdsaSha256));
+            options.EncryptionCredentials.Add(new EncryptingCredentials(
+                new X509SecurityKey(KeySettings.Read(settings.Value.Keys.Encryption)!), SecurityAlgorithms.RsaOAEP, SecurityAlgorithms.Aes256CbcHmacSha512));
+        });
+    }
+
+    /// <summary>Takes a partner's certificate from the connection, or from the program in front that checked it.</summary>
+    private static void AddCertificates(IServiceCollection services)
+    {
+        services.AddCertificateForwarding(_ => { });
+        services.AddOptions<CertificateForwardingOptions>().Configure<IOptions<GatewaySettings>>((options, settings) =>
+        {
+            options.CertificateHeader = settings.Value.ClientCertificateHeader;
+            options.HeaderConverter = header => X509CertificateLoader.LoadCertificate(Convert.FromBase64String(header));
+        });
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedProto;
+            // The program in front can have any address. Nobody else reaches this one.
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+        });
+    }
+
+    /// <summary>
+    /// Brings the gateway's tables up to date, and tells it which partners the settings name. Run it before every new
+    /// version, and after changing a partner.
+    /// </summary>
+    public static async Task MigrateBankGatewayAsync(this IServiceProvider services)
+    {
+        await using var scope = services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<GatewayDbContext>().Database.MigrateAsync();
+        await Partners.SaveAsync(scope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>(), Settings(services).Partners);
+    }
+
+    /// <summary>
+    /// Adds the gateway's pages and addresses. Call it first: it also brings signing in, and what a browser may do with
+    /// the bank's pages.
+    /// </summary>
+    public static void UseBankGateway(this WebApplication app)
+    {
+        var settings = Settings(app.Services);
+        if (settings.ClientCertificateHeader.Length > 0)
+        {
+            app.UseForwardedHeaders();
+            app.UseCertificateForwarding();
+        }
+
+        app.UseStatusCodePagesWithReExecute("/link-problem");
+        app.UseExceptionHandler("/link-problem");
+        app.Use(PageRules.ApplyAsync);
+        app.UseRouting();
+        app.UseAuthentication();
+        // After signing in, because the language comes with the request that a partner pushed.
+        app.UseRequestLocalization(options =>
+        {
+            options.SetDefaultCulture("ar");
+            options.SupportedCultures = [System.Globalization.CultureInfo.InvariantCulture];
+            options.SupportedUICultures = [new("ar"), new("en")];
+            options.RequestCultureProviders = [new CustomRequestCultureProvider(LinkRequests.LanguageAsync), new CookieRequestCultureProvider()];
+        });
+        app.UseAuthorization();
+
+        app.MapStaticAssets();
+        app.MapRazorPages().WithStaticAssets();
+        app.MapLinkedPerson();
+        app.MapHealthChecks("/health");
+    }
+
+    private static GatewaySettings Settings(IServiceProvider services) => services.GetRequiredService<IOptions<GatewaySettings>>().Value;
+}
+
+/// <summary>What a person can allow, each on its own.</summary>
+public static class LinkPermissions
+{
+    /// <summary>See the person's name and account, and read its balance.</summary>
+    public const string Account = "account";
+
+    /// <summary>Send payments from the account.</summary>
+    public const string Payments = "payments";
+
+    /// <summary>Collect an agreed fee from a shop's account.</summary>
+    public const string Fees = "fees";
+}
+
+/// <param name="Name">The scheme with which the bank signs people in.</param>
+internal sealed record SignInScheme(string Name);

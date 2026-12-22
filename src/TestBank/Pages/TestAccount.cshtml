@@ -1,0 +1,24 @@
+@page "/test-account"
+@model TestAccountModel
+@{
+    ViewData["Title"] = Words["Title"];
+    ViewData["Bank"] = Model.Bank;
+}
+<h1>@ViewData["Title"]</h1>
+<p>@Words["For", Model.PhoneEnding]</p>
+<form method="post">
+    <input type="hidden" name="back" value="@Request.Query["back"]">
+    @foreach (var account in Model.Opened)
+    {
+        <button name="account" value="@account.Number" asp-page-handler="Choose">@Words["Choose", account.Name]<br><bdi dir="ltr">@account.Number</bdi></button>
+    }
+    @if (Model.CanOpen)
+    {
+        <button class="main" asp-page-handler="Open">@Words[Model.Opened.Count == 0 ? "Open" : "OpenAnother"]</button>
+        <p class="muted">@Words["OpenText", Model.Accounts.OpeningMoney]</p>
+    }
+    else
+    {
+        <p class="muted">@Words["Enough", Model.Accounts.Most]</p>
+    }
+</form>

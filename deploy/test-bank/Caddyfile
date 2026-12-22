@@ -1,0 +1,49 @@
+# In front of the test bank, as a bank has something in front of its gateway. People and servers come in through
+# different doors, and only this program can reach the gateway behind them.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+# People, with their browser. In the cloud, the load balancer in front handles HTTPS.
+:8090 {
+	encode zstd gzip
+	@pages path /authorize /test-account /link-problem /_content/*
+	handle @pages {
+		request_body {
+			max_size 64KiB
+		}
+		reverse_proxy {$GATEWAY} {
+			# Only the other door may say whose certificate it was.
+			header_up -X-Client-Certificate
+		}
+	}
+	handle {
+		respond 404
+	}
+}
+
+# Servers of partners, each with its certificate (mutual TLS, RFC 8705).
+https://:8443 {
+	tls {$TLS_CERTIFICATE} {$TLS_KEY} {
+		protocols tls1.2 tls1.3
+		client_auth {
+			mode require_and_verify
+			trust_pool file {$PARTNER_CERTIFICATES}
+		}
+	}
+	@api path /.well-known/openid-configuration /.well-known/jwks /par /token /userinfo /revoke /phone-match
+	handle @api {
+		request_body {
+			max_size 64KiB
+		}
+		reverse_proxy {$GATEWAY} {
+			# It takes the place of one that came from outside.
+			header_up X-Client-Certificate {http.request.tls.client.certificate_der_base64}
+		}
+	}
+	handle {
+		respond 404
+	}
+}

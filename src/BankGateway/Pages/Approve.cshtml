@@ -1,0 +1,26 @@
+@page "/authorize"
+@model ApproveModel
+@{
+    ViewData["Title"] = Words["Approve.Title", Model.Link.Partner.Name];
+    ViewData["Bank"] = Model.Link.Bank;
+}
+<h1>@ViewData["Title"]</h1>
+<dl>
+    <dt>@Words["Approve.Account"]</dt>
+    <dd>@Model.Person.Name</dd>
+    <dd><bdi dir="ltr">@Model.Person.AccountNumber</bdi></dd>
+</dl>
+<h2>@Words["Approve.Permissions", Model.Link.Partner.Name]</h2>
+<ul>
+    @foreach (var permission in Model.Link.Permissions)
+    {
+        <li>@Words[$"Permission.{permission}"]</li>
+    }
+</ul>
+<p class="muted">@Words["Approve.Never", Model.Link.Partner.Name]</p>
+<form method="post">
+    <input type="hidden" name="client_id" value="@Model.Asked.ClientId">
+    <input type="hidden" name="request_uri" value="@Model.Asked.RequestUri">
+    <button class="main" asp-page-handler="Agree">@Words["Approve.Agree"]</button>
+    <button asp-page-handler="Cancel">@Words["Approve.Cancel"]</button>
+</form>

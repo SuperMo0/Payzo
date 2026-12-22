@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Accounts to try</value>
+  </data>
+  <data name="For" xml:space="preserve">
+    <value>The number ending in {0}</value>
+  </data>
+  <data name="Open" xml:space="preserve">
+    <value>Open a test account</value>
+  </data>
+  <data name="OpenAnother" xml:space="preserve">
+    <value>Open another test account</value>
+  </data>
+  <data name="OpenText" xml:space="preserve">
+    <value>One tap, with {0} test lira in it. No papers needed.</value>
+  </data>
+  <data name="Choose" xml:space="preserve">
+    <value>Continue with {0}</value>
+  </data>
+  <data name="Enough" xml:space="preserve">
+    <value>You have opened {0} test accounts, which is the most. Choose one of them.</value>
+  </data>
+</root>
