@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto"
+import { randomBytes, randomInt } from "node:crypto"
 import { type APIRequestContext, expect, test } from "@playwright/test"
 import { codeFor, PIN, signUpOnScreen } from "../customer.ts"
 import { compose } from "../stack.ts"
@@ -30,6 +30,13 @@ const attributes = [
   { key: "http.response.status_code", value: { intValue: "418" } },
 ]
 const KEPT = ["called", "/people?phone", "رقم", "kept in list", "418"]
+
+/** An id like the server's, only with digits alone, so that parts of it look like a phone number. */
+function idLikeANumber() {
+  const digits = (count: number) =>
+    Array.from({ length: count }, () => randomInt(10)).join("")
+  return `01${digits(6)}-9${digits(3)}-7${digits(3)}-9${digits(3)}-${digits(12)}`
+}
 
 const now = () => `${Date.now()}000000`
 const resource = (name: string) => ({
@@ -69,20 +76,40 @@ function expectOnlyPersonalDataGone(found: string) {
 
 test("a trace is stored without personal data", async ({ request }) => {
   const traceId = randomBytes(16).toString("hex")
+  const ids = {
+    name: "01a2b3c4-9876-7654-9876-543210987651",
+    message: "01a2b3c4-9876-7654-9876-543210987652",
+    span: "01a2b3c4-9876-7654-9876-543210987653",
+    event: "01a2b3c4-9876-7654-9876-543210987654",
+  }
   const span = {
     traceId,
     spanId: randomBytes(8).toString("hex"),
-    name: "GET /people/0944123456/payments",
-    status: { code: 2, message: "no customer 963944123456" },
+    name: `GET /people/0944123456/payments/${ids.name}`,
+    status: { code: 2, message: `no customer 963944123456 (${ids.message})` },
     kind: 1,
     startTimeUnixNano: now(),
     endTimeUnixNano: now(),
-    attributes,
-    events: [{ name: "exception", timeUnixNano: now(), attributes }],
+    attributes: [...attributes, { key: "customer.id", value: text(ids.span) }],
+    events: [
+      {
+        name: "exception",
+        timeUnixNano: now(),
+        attributes: [
+          ...attributes,
+          { key: "customer.id", value: text(ids.event) },
+        ],
+      },
+    ],
   }
+  const spanId = randomBytes(8).toString("hex")
+  const withoutEvents = { ...span, spanId, events: [] }
   send("traces", {
     resourceSpans: [
-      { resource: resource("test"), scopeSpans: [{ spans: [span] }] },
+      {
+        resource: resource("test"),
+        scopeSpans: [{ spans: [span, withoutEvents] }],
+      },
     ],
   })
 
@@ -90,14 +117,21 @@ test("a trace is stored without personal data", async ({ request }) => {
   expectOnlyPersonalDataGone(found)
   expect(found).toContain("GET /people/****/payments")
   expect(found).toContain("no customer ****")
+  for (const id of Object.values(ids)) expect(found).toContain(id)
 })
 
-test("a log is stored without personal data", async ({ request }) => {
+/** Sends one line of a log, and returns it as it was stored, once its beginning is there. */
+async function storedLog(
+  request: APIRequestContext,
+  beginning: string,
+  rest: string,
+  attributes: { key: string; value: unknown }[],
+) {
   const service = `test-${randomBytes(8).toString("hex")}`
   const logRecord = {
     timeUnixNano: now(),
     severityNumber: 9,
-    body: text("Sent a code to 0944123456"),
+    body: text(beginning + rest),
     attributes,
   }
   send("logs", {
@@ -110,12 +144,31 @@ test("a log is stored without personal data", async ({ request }) => {
   })
 
   const query = encodeURIComponent(`{service_name="${service}"}`)
-  const found = await stored(
-    request,
-    `loki/loki/api/v1/query_range?query=${query}`,
-    "Sent a code to",
+  const address = `loki/loki/api/v1/query_range?query=${query}`
+  return stored(request, address, beginning)
+}
+
+test("a log is stored without personal data", async ({ request }) => {
+  expectOnlyPersonalDataGone(
+    await storedLog(request, "Sent a code to", " 0944123456", attributes),
   )
-  expectOnlyPersonalDataGone(found)
+})
+
+test("a log keeps thousands of ids whole, each with a phone number beside it", async ({
+  request,
+}) => {
+  const ids = Array.from({ length: 2000 }, idLikeANumber)
+  const customer = idLikeANumber()
+  const found = await storedLog(
+    request,
+    "Seen: ",
+    ids.map((id) => `${id} 0944123456;`).join(""),
+    [{ key: "customer.id", value: text(customer) }],
+  )
+
+  // The collector also masks the space in front of a number.
+  expect(ids.filter((id) => !found.includes(`${id}****;`))).toEqual([])
+  expect(found).toContain(customer)
 })
 
 test("a metric is stored without personal data", async ({ request }) => {
