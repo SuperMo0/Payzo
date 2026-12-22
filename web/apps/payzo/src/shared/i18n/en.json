@@ -61,7 +61,7 @@
       "unusable-code": "This code no longer works. Ask for a new one.",
       "obvious-pin": "That PIN is easy to guess. Choose another one.",
       "wrong-pin": "That PIN isn’t right. Try again.",
-      "too-many-pins": "The PIN was wrong too many times. Start again in {{wait}}, with a new code."
+      "too-many-pins": "The PIN was typed too many times. Try again in {{wait}}."
     }
   },
   "home": {

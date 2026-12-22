@@ -329,7 +329,7 @@ test("a PIN that was typed differently, or is easy to guess, is chosen again", a
   await expect(title(page)).toHaveText(HOME)
 })
 
-test("after five wrong PINs, the app says how long to wait, and that it takes a new code", async ({
+test("after five wrong PINs, the app says how long to wait", async ({
   page,
   browser,
 }) => {
@@ -346,7 +346,7 @@ test("after five wrong PINs, the app says how long to wait, and that it takes a 
   }
 
   await expect(alert).toHaveText(
-    /^كتبت رقماً سرياً خاطئاً مرات كثيرة\. ابدأ من جديد بعد \D?15\D? دقيقة، برمز جديد\.$/,
+    /^كُتب الرقم السري مرات كثيرة\. حاول مرة أخرى بعد \D?15\D? دقيقة\.$/,
   )
 })
 
