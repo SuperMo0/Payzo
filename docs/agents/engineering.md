@@ -17,7 +17,7 @@
 - **Containers and components.** A container fetches data and handles actions. A presentational component takes typed props and renders them.
 - **Server data** lives in TanStack Query, through the generated hooks in `src/shared/api/generated`. A small Zustand store holds real client state, such as theme or a hidden balance.
 - **Zod at every boundary:** API answers (generated already), forms, search params, QR codes and stored settings.
-- **Every screen** has a loading, error and success state. Errors get a clear message and a way to try again.
+- **Every screen** has a loading, error and success state. `ErrorState` words the error and offers a retry; `useLastError` keeps it on screen while the retry runs. `welcome-screen.tsx` shows the pattern.
 - **Words** come from `src/shared/i18n`, Arabic first. Use logical styles (`ms-`, `pe-`, `text-start`) so layouts work in both directions.
 - **Components** come from shadcn/ui on Base UI and are restyled in `src/shared/ui`. Things people tap are at least 44 px high.
 
