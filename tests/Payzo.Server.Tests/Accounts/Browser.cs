@@ -95,6 +95,48 @@ public sealed class Browser(HttpClient http)
 
     public Task<Answer> SignOutAsync() => SendAsync(HttpMethod.Delete, "/session");
 
+    /// <summary>What the app says when somebody taps or types.</summary>
+    public Task<Answer> TouchAsync() => PostAsync("/session/activity");
+
+    public Task<Answer> UnlockAsync(string pin = Pin) => PostAsync("/session/unlock", new { pin });
+
+    /// <summary>Unlocks with Face ID or a fingerprint.</summary>
+    public async Task<Answer> UnlockAsync(PasskeyMaker passkey) =>
+        await PostAsync("/session/unlock", new { passkey = passkey.Use(await AskAsync("/session/unlock/options")) });
+
+    /// <summary>Approves one thing, such as <c>changePin</c>.</summary>
+    public Task<Answer> ApproveAsync(string what, string pin = Pin) => PostAsync("/approvals", new Dictionary<string, object> { ["for"] = what, ["pin"] = pin });
+
+    public async Task<Answer> ApproveAsync(string what, PasskeyMaker passkey) =>
+        await PostAsync("/approvals", new Dictionary<string, object>
+        {
+            ["for"] = what,
+            ["passkey"] = passkey.Use(await AskAsync("/approvals/options", new Dictionary<string, object> { ["for"] = what })),
+        });
+
+    /// <summary>Turns Face ID on, for somebody who has just signed up.</summary>
+    public async Task<PasskeyMaker> TurnOnFaceIdAsync(PasskeyMaker? phone = null)
+    {
+        phone ??= new();
+        var added = await PostAsync("/me/passkey", new { passkey = phone.Make(await AskAsync("/me/passkey/options", property: "new")) });
+        Assert.Equal(HttpStatusCode.NoContent, added.Status);
+        return phone;
+    }
+
+    /// <summary>What the browser needs to make or to use a passkey. It has a challenge that works once.</summary>
+    public async Task<JsonElement> AskAsync(string address, object? body = null, string property = "options")
+    {
+        var answer = await PostAsync(address, body);
+        Assert.Equal(HttpStatusCode.OK, answer.Status);
+        return answer.Body.GetProperty(property);
+    }
+
+    /// <summary>Whether this phone gets anything about the person.</summary>
+    public async Task<bool> SeesPersonAsync() => (await GetAsync("/me")).Status == HttpStatusCode.OK;
+
+    /// <summary>What the server says about this phone's session, such as <c>isLocked</c>.</summary>
+    public async Task<bool> IsAsync(string what) => (await GetAsync("/session")).Body.GetProperty(what).GetBoolean();
+
     /// <summary>The codes that this number got, the newest first.</summary>
     public async Task<string[]> CodesOfAsync(string number)
     {
