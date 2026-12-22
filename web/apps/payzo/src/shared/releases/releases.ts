@@ -44,13 +44,15 @@ if ("serviceWorker" in navigator) {
   )
 }
 
+const hadWorker =
+  "serviceWorker" in navigator && !!navigator.serviceWorker.controller
 async function compareReleases() {
   const { messageSW } = await import("workbox-window")
   const isOurs = (await messageSW(navigator.serviceWorker.controller!, {
     type: "IS_YOURS",
     file: MAIN_FILE,
   })) as boolean
-  useNewRelease.setState({ ready: !isOurs, later: false })
+  useNewRelease.setState({ ready: hadWorker || !isOurs, later: false })
 }
 
 /**
