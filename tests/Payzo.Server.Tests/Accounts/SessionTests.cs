@@ -195,5 +195,52 @@ public sealed class SessionTests(PayzoServer server) : IAsyncLifetime
         Assert.False((await stranger.GetAsync("/session")).Body.GetProperty("isSignedIn").GetBoolean());
     }
 
+    /// <summary>
+    /// Somebody who can write to the database, but doesn't have the server's keys, is signed in to an account of their
+    /// own. None of these changes makes their cookie sign them in as somebody else.
+    /// </summary>
+    [Theory]
+    [InlineData("update accounts.sessions set customer_id = '{theirs}' where customer_id = '{mine}'")]
+    [InlineData("update accounts.sessions set ticket = (select ticket from accounts.sessions where customer_id = '{theirs}') where customer_id = '{mine}'")]
+    [InlineData("""
+        update accounts.sessions set ticket = (select ticket from accounts.sessions where customer_id = '{theirs}'), customer_id = '{theirs}'
+        where customer_id = '{mine}'
+        """)]
+    [InlineData("""
+        delete from accounts.sessions where customer_id = '{mine}';
+        update accounts.sessions set key_hash = '{myKeyHash}' where customer_id = '{theirs}'
+        """)]
+    public async Task Whoever_writes_to_the_database_cannot_sign_in_as_somebody_else(string change)
+    {
+        var attacker = new Browser(_copy.Http);
+        var mine = await server.IdOfAsync(await attacker.SignUpWithNewNumberAsync());
+        var theirs = await server.IdOfAsync(_number);
+        Assert.True(await CanUseAsync(attacker));
+
+        var myKeyHash = await server.AskAsync($"select key_hash from accounts.sessions where customer_id = '{mine}'");
+        await server.AskAsync(change
+            .Replace("{mine}", $"{mine}", StringComparison.Ordinal)
+            .Replace("{theirs}", $"{theirs}", StringComparison.Ordinal)
+            .Replace("{myKeyHash}", myKeyHash, StringComparison.Ordinal));
+
+        Assert.Equal("1", await server.AskAsync($"select count(*) from accounts.sessions where key_hash = '{myKeyHash}'"));
+        Assert.False(await CanUseAsync(attacker));
+    }
+
+    [Fact]
+    public async Task Whoever_writes_to_the_database_cannot_make_a_session_last_longer()
+    {
+        _clock.Advance(TimeSpan.FromDays(30));
+
+        var id = await server.IdOfAsync(_number);
+        Assert.Equal($"{id}", await server.AskAsync(
+            $"""
+            update accounts.sessions set signed_in_at = '{_clock.GetUtcNow():O}', last_used_at = '{_clock.GetUtcNow():O}'
+            where customer_id = '{id}' returning customer_id
+            """));
+
+        Assert.False(await CanUseAsync(_phone));
+    }
+
     private static async Task<bool> CanUseAsync(Browser phone) => (await phone.GetAsync("/me")).Status == HttpStatusCode.OK;
 }

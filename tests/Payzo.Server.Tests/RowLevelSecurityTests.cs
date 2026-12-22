@@ -110,7 +110,7 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         Assert.Equal(0, await RunAsync(connection, $"delete from accounts.sessions where customer_id = '{theirs}'"));
         Assert.Equal(1, await RunAsync(connection, "update accounts.sessions set last_used_at = now()"));
         var error = await Assert.ThrowsAsync<PostgresException>(() => RunAsync(
-            connection, $"insert into accounts.sessions values (gen_random_uuid(), 'hash', '{theirs}', now(), now())"));
+            connection, $"insert into accounts.sessions values (gen_random_uuid(), 'hash', 'ticket', '{theirs}', now(), now())"));
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
     }
 

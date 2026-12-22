@@ -37,6 +37,9 @@ public sealed class SignInLogTests(PayzoServer server)
             {
                 await new Browser(http).AskForCodeAsync(number);
             }
+
+            await server.AskAsync($"update accounts.sessions set ticket = 'changed' where customer_id = '{await server.IdOfAsync(number)}'");
+            await phone.GetAsync("/me");
         });
 
         var customer = await server.IdOfAsync(number);
@@ -50,6 +53,7 @@ public sealed class SignInLogTests(PayzoServer server)
                 $"Customer {customer} signed in.",
                 $"Customer {customer} typed a wrong PIN.",
                 $"Customer {customer} typed too many wrong PINs and has to wait.",
+                "The ticket of session ",
             ])
         {
             Assert.Contains(line, printed, StringComparison.Ordinal);

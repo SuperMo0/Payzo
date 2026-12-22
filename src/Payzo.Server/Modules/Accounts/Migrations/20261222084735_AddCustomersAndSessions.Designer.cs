@@ -111,6 +111,11 @@ partial class _20261222084735_AddCustomersAndSessions
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("signed_in_at");
 
+                b.Property<string>("Ticket")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("ticket");
+
                 b.HasKey("Id")
                     .HasName("pk_sessions");
 

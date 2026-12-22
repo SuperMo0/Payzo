@@ -29,4 +29,7 @@ internal sealed partial class SignInLog(ILogger<SignInLog> logger)
 
     [LoggerMessage(LogLevel.Warning, "Customer {CustomerId} typed too many wrong PINs and has to wait.")]
     public partial void TooManyPins(Guid customerId);
+
+    [LoggerMessage(LogLevel.Error, "The ticket of session {SessionId} doesn't belong to its row, so the session is refused.")]
+    public partial void ForeignTicket(Guid sessionId);
 }

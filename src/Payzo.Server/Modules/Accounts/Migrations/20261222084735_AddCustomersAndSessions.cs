@@ -41,6 +41,7 @@ public partial class _20261222084735_AddCustomersAndSessions : Migration
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
                 key_hash = table.Column<string>(type: "text", nullable: false),
+                ticket = table.Column<string>(type: "text", nullable: false),
                 customer_id = table.Column<Guid>(type: "uuid", nullable: false),
                 signed_in_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 last_used_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
@@ -94,7 +95,7 @@ public partial class _20261222084735_AddCustomersAndSessions : Migration
         migrationBuilder.Sql(
             """
             grant select, insert, update (wrong_pins, pin_paused_until, concurrency_stamp) on accounts.customers to payzo_app;
-            grant select, insert, update (key_hash, last_used_at), delete on accounts.sessions to payzo_app;
+            grant select, insert, update (key_hash, ticket, last_used_at), delete on accounts.sessions to payzo_app;
             """);
     }
 
