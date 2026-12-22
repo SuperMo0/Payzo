@@ -44,6 +44,8 @@ internal sealed class CustomerDirectory(AccountsDbContext database, UserManager<
         var customer = await database.Customers
             .FromSql($"select * from accounts.customers where id = {id} for update")
             .SingleAsync(cancellationToken);
+
+        // From here on, nothing looks at the cancellation token: whoever hangs up can't take a try back.
         if (customer.LockoutEnd - time.GetUtcNow() is { Ticks: > 0 } wait)
         {
             return new(IsRight: false, wait);
@@ -64,7 +66,7 @@ internal sealed class CustomerDirectory(AccountsDbContext database, UserManager<
             }
         }
 
-        await transaction.CommitAsync(cancellationToken);
+        await transaction.CommitAsync(CancellationToken.None);
         return new(isRight, Wait: null);
     }
 

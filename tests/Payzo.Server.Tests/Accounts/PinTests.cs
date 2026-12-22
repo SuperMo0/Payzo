@@ -1,6 +1,8 @@
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Payzo.Server.Modules.Accounts.Customers;
 
 namespace Payzo.Server.Tests.Accounts;
 
@@ -113,6 +115,54 @@ public sealed class PinTests(PayzoServer server)
         }
 
         Assert.Equal(HttpStatusCode.NoContent, (await guesser.SignInAsync()).Status);
+    }
+
+    /// <summary>
+    /// Whoever hangs up while the PIN is checked can't take a wrong guess back, and a right one signs nobody in.
+    /// </summary>
+    [Theory(Timeout = 60_000)]
+    [InlineData("999111", "2")]
+    [InlineData(Browser.Pin, "0")]
+    public async Task A_guess_counts_also_when_nobody_waits_for_the_answer(string pin, string wrongPins)
+    {
+        string lookup;
+        await using (var copy = server.Start(settings: server.SecondDatabase))
+        {
+            var number = await new Browser(copy.Http).SignUpWithNewNumberAsync();
+            lookup = copy.Services.GetRequiredService<Phones>().Lookup(new(number));
+            var guesser = new Browser(copy.Http);
+            await guesser.ProveAsync(number);
+            Assert.Equal("wrong-pin", (await guesser.SignInAsync("999111")).Problem);
+
+            // This lets the server look at the customer and check the PIN, but not write down the result yet.
+            await using var connection = new NpgsqlConnection(
+                new NpgsqlConnectionStringBuilder(server.OwnerOfEverything) { Database = PayzoServer.Second }.ConnectionString);
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+            await using var transaction = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+            await using var hold = new NpgsqlCommand("lock table accounts.customers in share mode", connection);
+            await hold.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+
+            using var hangUp = new CancellationTokenSource();
+            guesser.HangUp = hangUp.Token;
+            var guess = guesser.SignInAsync(pin);
+            while (await AskAsync($"""
+                select count(*) from pg_stat_activity
+                where datname = '{PayzoServer.Second}' and wait_event_type = 'Lock' and query like 'UPDATE accounts.customers%'
+                """) == "0")
+            {
+                await Task.Delay(20, TestContext.Current.CancellationToken);
+            }
+
+            await hangUp.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => guess);
+            await Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken); // the server notices
+        } // First the lock goes, and then the server, which finishes what it is doing.
+
+        Assert.Equal(wrongPins, await AskAsync($"select wrong_pins from accounts.customers where phone_lookup = '{lookup}'"));
+        Assert.Equal("1", await AskAsync(
+            $"select count(*) from accounts.sessions s join accounts.customers c on c.id = s.customer_id where phone_lookup = '{lookup}'"));
+
+        Task<string> AskAsync(string sql) => server.AskAsync(sql, PayzoServer.Second);
     }
 
     /// <summary>

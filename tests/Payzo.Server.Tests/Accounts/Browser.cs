@@ -35,6 +35,9 @@ public sealed class Browser(HttpClient http)
     /// <summary>Headers for every request, such as the ones a real browser adds.</summary>
     public Dictionary<string, string> Headers { get; } = [];
 
+    /// <summary>Drops the connection of the request that is under way.</summary>
+    public CancellationToken HangUp { get; set; }
+
     /// <summary>A phone number that nobody else has.</summary>
     public static string NewNumber() => $"+963944{Interlocked.Increment(ref _numbers) % 1_000_000:D6}";
 
@@ -47,6 +50,7 @@ public sealed class Browser(HttpClient http)
 
     public async Task<Answer> SendAsync(HttpMethod method, string address, object? body = null)
     {
+        using var ends = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken, HangUp);
         using var request = new HttpRequestMessage(method, $"/api/v1{address}");
         request.Content = body switch
         {
@@ -65,7 +69,7 @@ public sealed class Browser(HttpClient http)
             request.Headers.Add(name, value);
         }
 
-        using var response = await http.SendAsync(request, TestContext.Current.CancellationToken);
+        using var response = await http.SendAsync(request, ends.Token);
         foreach (var cookie in response.Headers.TryGetValues("Set-Cookie", out var all) ? all : [])
         {
             var (name, value) = cookie.Split(';')[0].Split('=', 2) is [var left, var right] ? (left, right) : default;

@@ -47,10 +47,13 @@ public sealed class PayzoServer : IAsyncLifetime
     public (string Name, string Value) RedisOfItsOwn => ("ConnectionStrings:Redis", $"{Redis},defaultDatabase={Interlocked.Increment(ref _redisDatabases)}");
 
     /// <summary>
-    /// A second database with its tables and keys, but without anybody in it, for one test that changes something for
-    /// everybody. Whoever asks twice gets the same one.
+    /// A second database with its tables and keys, for the few tests that change or hold up something for everybody.
+    /// They share it.
     /// </summary>
-    public (string Name, string Value) DatabaseOfItsOwn => ("ConnectionStrings:Payzo", AppDatabase.Replace("Database=payzo;", "Database=payzo_empty;", StringComparison.Ordinal));
+    public (string Name, string Value) SecondDatabase => ("ConnectionStrings:Payzo", AppDatabase.Replace("Database=payzo;", $"Database={Second};", StringComparison.Ordinal));
+
+    /// <summary>The name of <see cref="SecondDatabase"/>, for <see cref="AskAsync"/>.</summary>
+    public const string Second = "payzo_second";
 
     /// <summary>A second copy of the server, with the same database and Redis, and its own settings or clock.</summary>
     public RunningServer Start(TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
@@ -148,7 +151,7 @@ public sealed class PayzoServer : IAsyncLifetime
     {
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
         await MigrateAsync(Database("payzo_owner", "local-only-owner"));
-        await AskAsync("create database payzo_empty template payzo", database: "postgres");
+        await AskAsync($"create database {Second} template payzo", database: "postgres");
         _server = new RunningServer(AppDatabase, Redis);
     }
 

@@ -95,12 +95,12 @@ public sealed class EncryptionTests(PayzoServer server)
     [Fact]
     public async Task The_certificate_can_be_changed_while_older_data_stays_readable()
     {
-        await using var before = server.Start(settings: server.DatabaseOfItsOwn);
+        await using var before = server.Start(settings: server.SecondDatabase);
         var person = new Browser(before.Http);
         var number = await person.SignUpWithNewNumberAsync();
         await using var after = server.Start(settings:
         [
-            server.DatabaseOfItsOwn,
+            server.SecondDatabase,
             ("Keys:DataProtection:0", KeysTests.NewCertificate()),
             ("Keys:DataProtection:1", KeysTests.ForDevelopment["DataProtection:0"]!),
         ]);
