@@ -2,17 +2,18 @@ namespace Payzo.Server.Modules.Banks.Connections;
 
 internal static partial class GivingBack
 {
-    /// <summary>It is no reason to let the person wait for long.</summary>
-    private static readonly TimeSpan Takes = TimeSpan.FromSeconds(2);
+    /// <summary>While a person waits, this is no reason to let them wait for long.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(2);
 
     /// <summary>
     /// Tells the bank that Payzo doesn't use its permission. If the bank doesn't hear it, the permission stays open there
     /// for up to a year, and the log says so.
     /// </summary>
+    /// <param name="patience">How long the bank has to answer. Leave it out while a person waits.</param>
     /// <returns>Whether the bank has heard it.</returns>
-    public static async Task<bool> TryGiveBackAsync(this IBankConnection connection, string access, ILogger logger)
+    public static async Task<bool> TryGiveBackAsync(this IBankConnection connection, string access, ILogger logger, TimeSpan? patience = null)
     {
-        using var limit = new CancellationTokenSource(Takes);
+        using var limit = new CancellationTokenSource(patience ?? Patience);
         try
         {
             await connection.GiveBackAsync(access, limit.Token);

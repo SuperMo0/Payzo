@@ -160,8 +160,9 @@ public sealed class RemoveAccountTests(PayzoServer server)
         Assert.Equal("1", await WaitingAsync(name));
 
         // Later the bank answers, and another copy of the server tells it.
-        await using var later = server.Start(InMinutes(10), database);
-        await UntilAsync(async () => await WaitingAsync(name) == "0");
+        var clock = InMinutes(10);
+        await using var later = server.Start(clock, database);
+        await UntilAsync(async () => await WaitingAsync(name) == "0", clock);
         Assert.Equal("1", await server.LinksAtTheBankAsync(number));
 
         // The new link works. The clock of the first copy has stood still for too long to believe a message of the bank.
@@ -187,11 +188,7 @@ public sealed class RemoveAccountTests(PayzoServer server)
         }
 
         Assert.Equal("1", await server.LinksAtTheBankAsync(number));
-        await UntilAsync(async () =>
-        {
-            clock.Advance(TimeSpan.FromMinutes(1));
-            return await WaitingAsync(name) == "0";
-        });
+        await UntilAsync(async () => await WaitingAsync(name) == "0", clock);
         Assert.Equal("0", await server.LinksAtTheBankAsync(number));
     }
 
@@ -248,8 +245,9 @@ public sealed class RemoveAccountTests(PayzoServer server)
             """, name);
         Assert.Equal("2", await WaitingAsync(name));
 
-        await using var later = server.Start(InMinutes(2), database);
-        await UntilAsync(async () => await WaitingAsync(name) == "1"); // the planted one stays, and does nothing
+        var clock = InMinutes(2);
+        await using var later = server.Start(clock, database);
+        await UntilAsync(async () => await WaitingAsync(name) == "1", clock); // the planted one stays, and does nothing
         Assert.Equal("1", await server.LinksAtTheBankAsync(number));
         Assert.Equal(accounts[0], Assert.Single(await browser.ShownAccountsAsync()));
     }
@@ -324,13 +322,15 @@ public sealed class RemoveAccountTests(PayzoServer server)
     private static FakeTimeProvider InMinutes(int minutes) => new(DateTimeOffset.UtcNow.AddMinutes(minutes));
 
     /// <summary>A copy of the server works in the background, so its work is done a moment later.</summary>
-    private static async Task UntilAsync(Func<Task<bool>> isSo)
+    /// <param name="clock">Goes on by a minute each time, for work that may need another try because the computer is busy.</param>
+    private static async Task UntilAsync(Func<Task<bool>> isSo, FakeTimeProvider? clock = null)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(Cancelled);
         limit.CancelAfter(TimeSpan.FromSeconds(30));
         while (!await isSo())
         {
             await Task.Delay(100, limit.Token);
+            clock?.Advance(TimeSpan.FromMinutes(1));
         }
     }
 

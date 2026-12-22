@@ -15,6 +15,9 @@ internal sealed partial class UnusedPermissions(
     /// <summary>How many one copy of the server takes at a time.</summary>
     private const int MostAtOnce = 20;
 
+    /// <summary>How long a bank has to answer when nobody waits for it.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
     /// <summary>A permission ends by itself after a year (ADR 0004). After that there is nothing left to give back.</summary>
     private static readonly TimeSpan LongestPermission = TimeSpan.FromDays(365);
 
@@ -38,7 +41,8 @@ internal sealed partial class UnusedPermissions(
     }
 
     /// <summary>Tells the bank, and forgets the permission once the bank has heard it. Otherwise it stays for the next try.</summary>
-    public async Task GiveBackAsync(UnusedPermission permission)
+    /// <param name="patience">How long the bank has to answer. Leave it out while a person waits.</param>
+    public async Task GiveBackAsync(UnusedPermission permission, TimeSpan? patience = null)
     {
         if (banks.Find(permission.Bank) is not { Connection: var connection })
         {
@@ -56,7 +60,7 @@ internal sealed partial class UnusedPermissions(
             return;
         }
 
-        if (await connection.TryGiveBackAsync(access, logger))
+        if (await connection.TryGiveBackAsync(access, logger, patience))
         {
             await using var transaction = await database.Database.BeginTransactionAsync();
             await database.UnusedPermissions.Where(one => one.Id == permission.Id).ExecuteDeleteAsync();
@@ -94,8 +98,12 @@ internal sealed partial class UnusedPermissions(
 
         foreach (var permission in due)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            await GiveBackAsync(permission);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return; // this copy stops, and the others go on with the rest later
+            }
+
+            await GiveBackAsync(permission, Patience);
         }
     }
 
