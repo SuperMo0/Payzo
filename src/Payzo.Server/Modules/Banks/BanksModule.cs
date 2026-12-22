@@ -7,6 +7,7 @@ using Payzo.Server.Modules.Banks.Connections.Gateway;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Banks.Keys;
 using Payzo.Server.Modules.Banks.Linking;
+using Quartz;
 
 namespace Payzo.Server.Modules.Banks;
 
@@ -27,7 +28,9 @@ internal sealed class BanksModule : IModule
         builder.Services.AddScoped<BankConnections>();
         builder.Services.AddScoped<LinkedAccounts>();
         builder.Services.AddScoped<UnusedPermissions>();
-        builder.Services.AddHostedService<GiveBackLater>();
+        builder.Services.AddQuartz(quartz => quartz.ScheduleJob<GiveBackLater>(trigger => trigger
+            .StartNow().WithSimpleSchedule(schedule => schedule.WithInterval(GiveBackLater.Every).RepeatForever())));
+        builder.Services.AddQuartzHostedService();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)

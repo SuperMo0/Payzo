@@ -18,6 +18,8 @@ public sealed class RemoveAccountTests(PayzoServer server)
 {
     private readonly Browser _browser = new(server.Http);
 
+    private static readonly (string, string) Unreachable = ("Banks:Gateways:0:ServerAddress", "https://127.0.0.1:1/");
+
     private static CancellationToken Cancelled => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -127,14 +129,14 @@ public sealed class RemoveAccountTests(PayzoServer server)
     {
         const string name = "payzo_silent_bank";
         var database = await server.NewDatabaseAsync(name);
-        await using var usual = server.Start(settings: database);
+        await using var usual = server.Start(InMinutes(0), database);
         var browser = new Browser(usual.Http);
         var number = await browser.SignUpWithNewNumberAsync();
         var account = Assert.Single(await browser.LinkAtAsync(server.Bank, "jasmine"));
-        using var silent = new TcpListener(IPAddress.Loopback, 0);
-        silent.Start();
-        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        var cutOff = server.Start(clock, database, ("Banks:Gateways:0:ServerAddress", $"https://{silent.LocalEndpoint}/"));
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var silent = ("Banks:Gateways:0:ServerAddress", $"https://{listener.LocalEndpoint}/");
+        await using var cutOff = server.Start(InMinutes(0), database, silent);
 
         var answer = await browser.Copy(cutOff.Http).RemoveAsync(account.Id).WaitAsync(TimeSpan.FromSeconds(8), Cancelled);
 
@@ -148,22 +150,45 @@ public sealed class RemoveAccountTests(PayzoServer server)
         Assert.Equal(HttpStatusCode.NoContent, (await browser.LinkAsync(server.Bank, account: Linking.UseAccount)).Status);
         Assert.Equal("2", await server.LinksAtTheBankAsync(number));
 
-        // Still silent. Another try fails, and that is no reason to forget it.
+        // Two minutes later it is still silent. Another try fails, and that is no reason to forget it.
         var nextTry = await server.AskAsync("select try_at from banks.unused_permissions", name);
-        clock.Advance(TimeSpan.FromMinutes(1));
-        await UntilAsync(async () => await server.AskAsync($"select count(*) from banks.unused_permissions where try_at > '{nextTry}'", name) == "1");
-        await cutOff.DisposeAsync();
+        await using (server.Start(InMinutes(2), database, silent))
+        {
+            await UntilAsync(async () => await server.AskAsync($"select count(*) from banks.unused_permissions where try_at > '{nextTry}'", name) == "1");
+        }
+
         Assert.Equal("1", await WaitingAsync(name));
 
-        // Now the bank answers, and another copy of the server tells it.
-        await using var later = server.Start(clock, database);
+        // Later the bank answers, and another copy of the server tells it.
+        await using var later = server.Start(InMinutes(10), database);
+        await UntilAsync(async () => await WaitingAsync(name) == "0");
+        Assert.Equal("1", await server.LinksAtTheBankAsync(number));
+        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync($"/linked-accounts/{Assert.Single(await browser.ShownAccountsAsync()).Id}/balance")).Status);
+    }
+
+    /// <summary>A copy that runs for a while tries again and again, and not only when it starts.</summary>
+    [Fact]
+    public async Task A_copy_that_is_running_tells_the_bank_too()
+    {
+        const string name = "payzo_running_copy";
+        var database = await server.NewDatabaseAsync(name);
+        var clock = InMinutes(0);
+        await using var copy = server.Start(clock, database);
+        var browser = new Browser(copy.Http);
+        var number = await browser.SignUpWithNewNumberAsync();
+        var account = Assert.Single(await browser.LinkAtAsync(server.Bank, "jasmine"));
+        await using (var cutOff = server.Start(InMinutes(0), database, Unreachable))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await browser.Copy(cutOff.Http).RemoveAsync(account.Id)).Status);
+        }
+
+        Assert.Equal("1", await server.LinksAtTheBankAsync(number));
         await UntilAsync(async () =>
         {
             clock.Advance(TimeSpan.FromMinutes(1));
             return await WaitingAsync(name) == "0";
         });
-        Assert.Equal("1", await server.LinksAtTheBankAsync(number));
-        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync($"/linked-accounts/{Assert.Single(await browser.ShownAccountsAsync()).Id}/balance")).Status);
+        Assert.Equal("0", await server.LinksAtTheBankAsync(number));
     }
 
     /// <summary>A permission ends by itself after a year (ADR 0004). A bank that never comes back is no reason to keep a token for good.</summary>
@@ -171,21 +196,27 @@ public sealed class RemoveAccountTests(PayzoServer server)
     public async Task What_the_bank_never_heard_of_is_forgotten_after_a_year()
     {
         const string name = "payzo_lost_bank";
+        const int day = 24 * 60;
         var database = await server.NewDatabaseAsync(name);
-        await using var usual = server.Start(settings: database);
-        var browser = new Browser(usual.Http);
-        await browser.SignUpWithNewNumberAsync();
-        var account = Assert.Single(await browser.LinkAtAsync(server.Bank, "jasmine"));
-        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        await using var cutOff = server.Start(clock, database, ("Banks:Gateways:0:ServerAddress", "https://127.0.0.1:1/"));
-        Assert.Equal(HttpStatusCode.NoContent, (await browser.Copy(cutOff.Http).RemoveAsync(account.Id)).Status);
-        Assert.Equal("1", await WaitingAsync(name));
+        await using (var usual = server.Start(InMinutes(0), database))
+        await using (var cutOff = server.Start(InMinutes(0), database, Unreachable))
+        {
+            var browser = new Browser(usual.Http);
+            await browser.SignUpWithNewNumberAsync();
+            var account = Assert.Single(await browser.LinkAtAsync(server.Bank, "jasmine"));
+            Assert.Equal(HttpStatusCode.NoContent, (await browser.Copy(cutOff.Http).RemoveAsync(account.Id)).Status);
+            Assert.Equal("1", await WaitingAsync(name));
+        }
 
-        clock.Advance(TimeSpan.FromDays(364));
-        await UntilAsync(async () => await server.AskAsync("select count(*) from banks.unused_permissions where try_at > now() + interval '360 days'", name) == "1");
+        await using (server.Start(InMinutes(364 * day), database, Unreachable))
+        {
+            await UntilAsync(async () => await server.AskAsync("select count(*) from banks.unused_permissions where try_at > now() + interval '360 days'", name) == "1");
+        }
 
-        clock.Advance(TimeSpan.FromDays(2));
-        await UntilAsync(async () => await WaitingAsync(name) == "0");
+        await using (server.Start(InMinutes(366 * day), database, Unreachable))
+        {
+            await UntilAsync(async () => await WaitingAsync(name) == "0");
+        }
     }
 
     /// <summary>
@@ -197,14 +228,13 @@ public sealed class RemoveAccountTests(PayzoServer server)
     {
         const string name = "payzo_planted_permission";
         var database = await server.NewDatabaseAsync(name);
-        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        await using var copy = server.Start(clock, database);
+        await using var copy = server.Start(InMinutes(0), database);
         var browser = new Browser(copy.Http);
         var number = await browser.SignUpWithNewNumberAsync();
         var accounts = await browser.LinkAtAsync(server.Bank, "jasmine", "jasmine");
-        await using (var cutOff = server.Start(settings: [database, ("Banks:Gateways:0:ServerAddress", "https://127.0.0.1:1/")]))
+        await using (var cutOff = server.Start(InMinutes(0), database, Unreachable))
         {
-            await browser.Copy(cutOff.Http).RemoveAsync(accounts[1].Id);
+            Assert.Equal(HttpStatusCode.NoContent, (await browser.Copy(cutOff.Http).RemoveAsync(accounts[1].Id)).Status);
         }
 
         await server.AskAsync(
@@ -212,8 +242,9 @@ public sealed class RemoveAccountTests(PayzoServer server)
             insert into banks.unused_permissions (id, bank, access, unused_since, try_at)
             select gen_random_uuid(), bank, access, now() - interval '1 day', now() - interval '1 day' from banks.linked_accounts
             """, name);
+        Assert.Equal("2", await WaitingAsync(name));
 
-        clock.Advance(TimeSpan.FromMinutes(2));
+        await using var later = server.Start(InMinutes(2), database);
         await UntilAsync(async () => await WaitingAsync(name) == "1"); // the planted one stays, and does nothing
         Assert.Equal("1", await server.LinksAtTheBankAsync(number));
         Assert.Equal(accounts[0], Assert.Single(await browser.ShownAccountsAsync()));
@@ -281,6 +312,12 @@ public sealed class RemoveAccountTests(PayzoServer server)
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.ReceiveAtAsync(next.Id)).Status);
         Assert.Equal(next.Id, await server.AskAsync($"select account_id from banks.receiving_accounts where customer_id = '{id}'"));
     }
+
+    /// <summary>
+    /// A clock that stands still. A copy of the server looks for its work when it starts, by its own clock, and then no more:
+    /// so each does only what the test wants to see.
+    /// </summary>
+    private static FakeTimeProvider InMinutes(int minutes) => new(DateTimeOffset.UtcNow.AddMinutes(minutes));
 
     /// <summary>A copy of the server works in the background, so its work is done a moment later.</summary>
     private static async Task UntilAsync(Func<Task<bool>> isSo)
