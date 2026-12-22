@@ -41,8 +41,11 @@ function Root() {
         <Outlet />
       </main>
       <div className="sticky bottom-0">
-        <OfflineNotice />
-        <LockNotice />
+        {/* Always in the page, because screen readers only say what appears inside of it. */}
+        <div role="status">
+          <OfflineNotice />
+          <LockNotice />
+        </div>
         {signedIn && !locked ? (
           <TabBar label={t("tabs.label")}>
             {TABS.map(({ to, name, ...tab }) => (

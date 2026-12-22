@@ -163,6 +163,11 @@ public sealed class SignUpTests(PayzoServer server)
             if (key != "developer-inbox")
             {
                 var left = await redis.GetDatabase().KeyTimeToLiveAsync(key);
+                if (left is null && !await redis.GetDatabase().KeyExistsAsync(key))
+                {
+                    continue; // another test has used it up since we looked
+                }
+
                 Assert.InRange(left ?? TimeSpan.MaxValue, TimeSpan.Zero, TimeSpan.FromHours(1));
             }
         }

@@ -9,19 +9,15 @@ import { useLocksSoon } from "./lock"
 export function LockNotice() {
   const { t } = useTranslation()
   const soon = useLocksSoon(({ soon }) => soon)
+  if (!soon) return null
   return (
-    // Always in the page, because screen readers only say what appears inside of it.
-    <div role="status">
-      {soon ? (
-        <div className="panel">
-          <div className="mx-auto flex max-w-md flex-wrap items-center justify-between gap-x-3 px-6 py-2 text-sm">
-            <p>{t("lock.soon")}</p>
-            <Button variant="ghost" className="-mx-6">
-              {t("lock.stay")}
-            </Button>
-          </div>
-        </div>
-      ) : null}
+    <div className="panel">
+      <div className="mx-auto flex max-w-md flex-wrap items-center justify-between gap-x-3 px-6 py-2 text-sm">
+        <p>{t("lock.soon")}</p>
+        <Button variant="ghost" className="-mx-6">
+          {t("lock.stay")}
+        </Button>
+      </div>
     </div>
   )
 }
