@@ -1,0 +1,38 @@
+using Microsoft.EntityFrameworkCore;
+using Payzo.Server.Modules.Payments.Activity;
+using Payzo.Server.Modules.Payments.Intents;
+using Payzo.Server.Modules.Payments.Paying;
+using Payzo.Server.Modules.Payments.Repeats;
+
+namespace Payzo.Server.Modules.Payments;
+
+internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> options) : DbContext(options)
+{
+    public const string Schema = "payments";
+
+    public DbSet<Intent> Intents => Set<Intent>();
+
+    public DbSet<Payment> Payments => Set<Payment>();
+
+    public DbSet<PaymentStep> Steps => Set<PaymentStep>();
+
+    public DbSet<PaymentRecord> Records => Set<PaymentRecord>();
+
+    public DbSet<PaymentEvent> Events => Set<PaymentEvent>();
+
+    public DbSet<PaymentReport> Reports => Set<PaymentReport>();
+
+    public DbSet<FirstResult> FirstResults => Set<FirstResult>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.ApplyConfiguration(new Intent.Configuration());
+        modelBuilder.ApplyConfiguration(new Payment.Configuration());
+        modelBuilder.ApplyConfiguration(new PaymentStep.Configuration());
+        modelBuilder.ApplyConfiguration(new PaymentRecord.Configuration());
+        modelBuilder.ApplyConfiguration(new PaymentEvent.Configuration());
+        modelBuilder.ApplyConfiguration(new PaymentReport.Configuration());
+        modelBuilder.ApplyConfiguration(new FirstResult.Configuration());
+    }
+}

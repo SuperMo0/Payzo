@@ -21,6 +21,28 @@ internal static class PaymentProblems
     public static ProblemHttpResult NotOnPayzo =>
         Problems.Problem("not-on-payzo", "Nobody with this number can get money by Payzo yet.", StatusCodes.Status404NotFound);
 
+    /// <summary>The same for an account of somebody else, so nobody learns which there are.</summary>
+    public static ProblemHttpResult UnknownAccount =>
+        Problems.Problem("unknown-account", "The person has no such account.", StatusCodes.Status404NotFound);
+
+    /// <summary>The same for one of somebody else, and for one that somebody has changed in the database.</summary>
+    public static ProblemHttpResult UnknownIntent =>
+        Problems.Problem("unknown-intent", "The person has prepared no such payment.", StatusCodes.Status404NotFound);
+
+    public static ProblemHttpResult IntentOver =>
+        Problems.Problem("intent-over", "This payment was prepared more than two minutes ago. Prepare it again.", StatusCodes.Status409Conflict);
+
+    /// <summary>What a phone signs has to say what the person saw, and the bank has to be able to check it (#35).</summary>
+    public static ProblemHttpResult PinNeeded =>
+        Problems.Problem("pin-needed", "A payment is approved with the PIN for now, and not with Face ID or a fingerprint.");
+
+    /// <summary>For an account that somebody wants to remove.</summary>
+    public static ProblemHttpResult PaymentUnderway =>
+        Problems.Problem("payment-underway", "A payment from this account is still on its way. The account can be removed when it has arrived or was refused.", StatusCodes.Status409Conflict);
+
+    public static ProblemHttpResult UnknownPayment =>
+        Problems.Problem("unknown-payment", "The person has no such payment.", StatusCodes.Status404NotFound);
+
     public static ProblemHttpResult TooManyPeople(HttpContext context, TimeSpan wait) =>
         Problems.TooMany(context, "too-many-people", "The person looked up too many people today.", wait);
 }

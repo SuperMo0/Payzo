@@ -1,0 +1,175 @@
+using Payzo.Server.Modules.Admin.Contracts;
+using Payzo.Server.Modules.Banks.Contracts;
+using Payzo.Server.Modules.Payments.Paying;
+
+namespace Payzo.Server.Modules.Payments.Carrying;
+
+/// <summary>
+/// Takes care of one payment, once: sends it if it is still time for that, asks the banks how it stands, and takes the step
+/// that follows. It runs again and again until the payment has an ending. It can stop at any point and begin anew, also on
+/// another copy of the server, because the bank knows each payment by its references and everything that matters is written
+/// down before the next thing happens. docs/adr/0005-payments-and-ledger.md has the rules.
+/// </summary>
+internal sealed partial class PaymentCarrier(PaymentStore payments, IBankPayments banks, Seals seals, TimeProvider time, ILogger<PaymentCarrier> logger)
+{
+    /// <summary>Longer than sending once and asking both banks can take.</summary>
+    private static readonly TimeSpan LongestTurn = TimeSpan.FromSeconds(45);
+
+    /// <summary>A payment without a good seal stays as it is, until people have looked at it.</summary>
+    private static readonly TimeSpan LookAtBadSealAgainAfter = TimeSpan.FromDays(1);
+
+    public async Task CarryAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (await payments.TakeAsync(id, Until, cancellationToken) is not { } row)
+        {
+            return;
+        }
+
+        try
+        {
+            await CarryAsync(row, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // This copy is being stopped, for example for a new release. Another one goes on at once.
+            await payments.SetNextAsync(id, time.GetUtcNow(), CancellationToken.None);
+            throw;
+        }
+
+        // The person reads that we are checking also if this turn is still waiting for a bank by then: another one starts at
+        // that moment. Whichever hears first takes the next step, and the other one finds that it is taken.
+        DateTimeOffset Until(Payment payment)
+        {
+            var (now, checking) = (time.GetUtcNow(), payment.ApprovedAt + banks.TimesOf(payment.FromBank).ClearAnswerWithin);
+            return payment.State == PaymentState.Sending && checking > now ? Earlier(checking, now + LongestTurn) : now + LongestTurn;
+        }
+    }
+
+    private async Task CarryAsync(Payment row, CancellationToken cancellationToken)
+    {
+        // Before anything else, each time. Without a good seal, nothing in this row is worth anything.
+        if (!seals.TryOpen(row, out var payment))
+        {
+            await ReportAsync(row.Id, ReportReason.BadSeal, cancellationToken);
+            await payments.SetNextAsync(row.Id, time.GetUtcNow() + LookAtBadSealAgainAfter, cancellationToken);
+            return;
+        }
+
+        var times = banks.TimesOf(row.FromBank);
+        if (row.State == PaymentState.Sending && Age() >= times.ClearAnswerWithin)
+        {
+            // Said before anybody waits for a bank again.
+            if (!await payments.StepAsync(payment, new(PaymentState.Checking), time.GetUtcNow() + LongestTurn, cancellationToken))
+            {
+                return;
+            }
+
+            payment = payment with { Row = await payments.FindAsync(row.Id, cancellationToken) };
+        }
+
+        var hasHeard = row.HeardAt is not null;
+        if (!hasHeard && Age() < times.SendFor)
+        {
+            await payments.NoteSendingAsync(row.Id, cancellationToken);
+            if (await banks.SendAsync(payment.ToOrder(), row.FromAccountId, cancellationToken))
+            {
+                hasHeard = true;
+                await payments.NoteHeardAsync(row.Id, cancellationToken);
+            }
+        }
+
+        var (verdict, code) = await AskAsync(payment, hasHeard, times, cancellationToken);
+        var state = payment.Row.State;
+        // "Not done yet" is no news in the first seconds.
+        var next = verdict is not { } found || (found.State == PaymentState.Checking && state == PaymentState.Sending) ? state : found.State;
+        var nextAt = time.GetUtcNow() + times.WaitAt(Age());
+        if (next == PaymentState.Sending)
+        {
+            // Somebody is watching, and has to read in time that we are checking.
+            nextAt = Earlier(nextAt, row.ApprovedAt + times.ClearAnswerWithin);
+        }
+
+        if (next == state)
+        {
+            await payments.SetNextAsync(row.Id, nextAt, cancellationToken);
+        }
+        else if (!await payments.StepAsync(payment, new(next, verdict!.Value.Reason, code is null ? null : new(code), IsWordOfBank: true), nextAt, cancellationToken))
+        {
+            return;
+        }
+
+        if (verdict?.Report is { } report)
+        {
+            await ReportAsync(row.Id, report, cancellationToken);
+        }
+
+        if (!next.IsEnding() && next != PaymentState.Settled && Age() >= times.ReportAfter)
+        {
+            await ReportAsync(row.Id, ReportReason.NoAnswer, cancellationToken);
+        }
+
+        TimeSpan Age() => time.GetUtcNow() - row.ApprovedAt;
+    }
+
+    /// <summary>Asks the payer's bank, and the recipient's too if that can help.</summary>
+    /// <param name="hasHeard">Whether the payer's bank has shown before that it knows the payment.</param>
+    /// <returns>No verdict if there is no answer that counts. Then we know as much as before.</returns>
+    private async Task<(Verdict? Verdict, string? Code)> AskAsync(OpenPayment payment, bool hasHeard, PaymentTimes times, CancellationToken cancellationToken)
+    {
+        var (row, order, askedAt) = (payment.Row, payment.ToOrder(), time.GetUtcNow());
+        var reply = await banks.AskAsync(order, PaymentSide.Payer, cancellationToken);
+        if (reply.DoesNotFit)
+        {
+            await ReportAsync(row.Id, ReportReason.AnswerDoesNotFit, cancellationToken);
+        }
+
+        if (reply.Answer is not { } answer)
+        {
+            return (null, null);
+        }
+
+        if (!answer.IsKnown)
+        {
+            // The bank never had it, and by now nothing can still be on its way. But only if it never said anything else, and
+            // while it still has to remember.
+            var age = askedAt - row.ApprovedAt;
+            var neverHadIt = !hasHeard && row.LeftAt is null && age >= times.UnknownCountsAfter && age < times.RemembersFor;
+            return (neverHadIt ? new Verdict(PaymentState.Refused, PaymentReason.BankNotReached) : null, null);
+        }
+
+        if (!hasHeard)
+        {
+            await payments.NoteHeardAsync(row.Id, cancellationToken);
+        }
+
+        var verdict = Verdict.Of(row.State, row.LeftAt is not null, row.Amount, answer);
+        if (!verdict.State.IsEnding() && answer.Says != BankSays.Refused && answer.Lines is not [] && banks.CanSayWhatArrived(order.To.Bank))
+        {
+            var there = await banks.AskAsync(order, PaymentSide.Recipient, cancellationToken);
+            if (there.DoesNotFit)
+            {
+                await ReportAsync(row.Id, ReportReason.AnswerDoesNotFit, cancellationToken);
+            }
+
+            if (there.Answer is { IsKnown: true } said)
+            {
+                verdict = Verdict.Of(row.State, row.LeftAt is not null, row.Amount, answer, said.Lines);
+            }
+        }
+
+        return (verdict, answer.Code);
+    }
+
+    private async Task ReportAsync(Guid id, ReportReason reason, CancellationToken cancellationToken)
+    {
+        if (await payments.ReportAsync(id, reason, cancellationToken))
+        {
+            NeedsPeople(id, reason);
+        }
+    }
+
+    private static DateTimeOffset Earlier(DateTimeOffset one, DateTimeOffset other) => one < other ? one : other;
+
+    [LoggerMessage(LogLevel.Error, "Payment {PaymentId} needs people to look at it: {Reason}.")]
+    private partial void NeedsPeople(Guid paymentId, ReportReason reason);
+}
