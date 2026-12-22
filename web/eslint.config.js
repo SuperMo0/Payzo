@@ -153,6 +153,16 @@ export default defineConfig([
           importNames: ["persist"],
           message: NOTHING_KEPT,
         },
+        {
+          name: "@mantine/hooks",
+          importNames: [
+            "useLocalStorage",
+            "useSessionStorage",
+            "readLocalStorageValue",
+            "readSessionStorageValue",
+          ],
+          message: NOTHING_KEPT,
+        },
       ],
     },
   },
