@@ -14,11 +14,13 @@ export function Welcome({
   const { t } = useTranslation()
   return (
     <>
-      <h1 className="mt-8 text-2xl">{message}</h1>
-      <p className="mt-2 text-muted">{t("home.whatItDoes")}</p>
-      <div className="mt-8">{children}</div>
-      <Card className="mt-4">
-        <h2 className="text-base">{t("home.money.title")}</h2>
+      <div className="mt-3 mb-5 px-2 text-center">
+        <h1 className="text-2xl">{message}</h1>
+        <p className="mt-1 text-muted">{t("home.whatItDoes")}</p>
+      </div>
+      {children}
+      <Card className="mt-3">
+        <h2 className="text-md">{t("home.money.title")}</h2>
         <p className="mt-1 text-sm text-muted">{t("home.money.text")}</p>
       </Card>
     </>

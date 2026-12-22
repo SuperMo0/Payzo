@@ -42,9 +42,9 @@ const INVENTED = [
   {
     // The notch and the home bar of a phone, and what adds a named space to them, are the exception.
     pattern:
-      "^(?:.*:)?-?(?:[mp][xytbse]?|gap(?:-[xy])?|space-[xy])-(?!(?:0|1|2|3|4|6|8|12|px|auto)$|[xy]-|\\[env\\(|\\[calc\\(--spacing\\().*$",
+      "^(?:.*:)?-?(?:[mp][xytbse]?|gap(?:-[xy])?|space-[xy])-(?!(?:0|1|2|3|4|5|6|8|12|px|auto)$|[xy]-|\\[env\\(|\\[calc\\(--spacing\\().*$",
     message:
-      "Payzo's spaces are 4, 8, 12, 16, 24, 32 and 48 px: 1, 2, 3, 4, 6, 8 and 12.",
+      "Payzo's spaces are 4, 8, 12, 16, 20, 24, 32 and 48 px: 1, 2, 3, 4, 5, 6, 8 and 12.",
   },
   {
     pattern: "^.*-\\[[^\\]]*\\d(?:px|rem)\\b.*$",

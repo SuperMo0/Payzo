@@ -23,6 +23,7 @@
     "./list": "./src/list.tsx",
     "./loading": "./src/loading.tsx",
     "./logo": "./src/logo.tsx",
+    "./logo-object": "./src/logo-object.tsx",
     "./look-provider": "./src/look-provider.tsx",
     "./pin-pad": "./src/pin-pad.tsx",
     "./sheet": "./src/sheet.tsx",

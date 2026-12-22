@@ -1,4 +1,5 @@
 import { Button } from "@payzo/ui/button"
+import { Card } from "@payzo/ui/card"
 import { CodeField } from "@payzo/ui/code-field"
 import { Form } from "@payzo/ui/form"
 import { addressText, formatPhone, inDigits } from "@payzo/ui/lib/format"
@@ -9,8 +10,7 @@ import { useTranslation } from "react-i18next"
 import * as z from "zod/mini"
 import { useCheckCode } from "@/shared/api/generated/sign-in"
 import { refusalOf } from "@/shared/api/problem-of"
-import { BackLink } from "@/shared/back-link"
-import { usePageTitle } from "@/shared/page-title"
+import { Question } from "@/shared/screen"
 import { NewCode } from "./new-code"
 import { signInQuery } from "./steps"
 import { useSteps } from "./use-steps"
@@ -19,7 +19,6 @@ const Typed = z.object({ code: z.string().check(z.length(6)) })
 
 export function CodeScreen() {
   const { t } = useTranslation()
-  usePageTitle(t("signIn.code.title"))
   const look = useLook()
   const { data: signIn } = useQuery(signInQuery)
   const { goTo, explain } = useSteps()
@@ -59,40 +58,44 @@ export function CodeScreen() {
   }
 
   return (
-    <>
-      <BackLink to="/sign-in" />
-      <h1 className="text-xl">{t("signIn.code.title")}</h1>
-      <p id={textId} className="mt-2 text-muted">
-        {t("signIn.code.sentTo", {
-          length: inDigits("6", look),
-          phone: formatPhone(signIn?.phone ?? "", look),
-        })}{" "}
-        {t(`signIn.code.where.${signIn?.channel ?? "telegram"}`)}
-      </p>
-      {/* Telegram writes its message itself, so this is the only place to say it. */}
-      <p id={warningId} className="mt-2 text-sm">
-        {t("signIn.code.warning", {
-          address: addressText(signIn?.address ?? ""),
-        })}
-      </p>
-      <Form
-        className="mt-6"
-        errors={wrong}
-        onFormSubmit={() => void send(code)}
-      >
-        <CodeField
-          autoFocus
-          aria-describedby={`${textId} ${warningId}`}
-          label={t("signIn.code.label")}
-          error={wrong.code}
-          readOnly={sending}
-          ref={field}
-          value={code}
-          onValueChange={type}
-          onComplete={(code) => void send(code)}
-        />
+    <Question
+      back="/sign-in"
+      title={t("signIn.code.title")}
+      text={
+        <p id={textId}>
+          {t("signIn.code.sentTo", {
+            length: inDigits("6", look),
+            phone: formatPhone(signIn?.phone ?? "", look),
+          })}{" "}
+          {t(`signIn.code.where.${signIn?.channel ?? "telegram"}`)}
+        </p>
+      }
+    >
+      <Form errors={wrong} onFormSubmit={() => void send(code)}>
+        <Card className="p-4">
+          <CodeField
+            autoFocus
+            aria-describedby={`${textId} ${warningId}`}
+            label={t("signIn.code.label")}
+            error={wrong.code}
+            readOnly={sending}
+            ref={field}
+            value={code}
+            onValueChange={type}
+            onComplete={(code) => void send(code)}
+          />
+          {/* Telegram writes its message itself, so this is the only place to say it. */}
+          <p
+            id={warningId}
+            className="mt-2 border-t border-line pt-3 text-sm text-muted"
+          >
+            {t("signIn.code.warning", {
+              address: addressText(signIn?.address ?? ""),
+            })}
+          </p>
+        </Card>
         {problem ? (
-          <p role="alert" className="text-danger">
+          <p role="alert" className="px-2 font-bold text-danger">
             {problem}
           </p>
         ) : null}
@@ -106,6 +109,6 @@ export function CodeScreen() {
           field.current?.focus()
         }}
       />
-    </>
+    </Question>
   )
 }

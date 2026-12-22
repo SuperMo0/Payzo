@@ -1,0 +1,35 @@
+import { iconButtonStyle } from "@payzo/ui/button"
+import { Link, type LinkProps } from "@tanstack/react-router"
+import { ArrowLeft } from "lucide-react"
+import type { ReactNode } from "react"
+import { useTranslation } from "react-i18next"
+import { TestMoneyNote } from "./test-money-note"
+
+/**
+ * The first thing on every screen: the way back, the screen's name or the logo, and whether the money is
+ * only for trying things out.
+ */
+export function TopRow({
+  back,
+  end,
+  children,
+}: {
+  /** The screen before this one. */
+  back?: LinkProps["to"]
+  /** Takes the place of the note about test money. The screen then shows that one itself. */
+  end?: ReactNode
+  children?: ReactNode
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="mb-3 flex min-h-11.5 flex-wrap items-center gap-3 px-1">
+      {back ? (
+        <Link to={back} aria-label={t("back")} className={iconButtonStyle()}>
+          <ArrowLeft aria-hidden className="size-5.5" />
+        </Link>
+      ) : null}
+      {children}
+      <div className="ms-auto">{end ?? <TestMoneyNote />}</div>
+    </div>
+  )
+}

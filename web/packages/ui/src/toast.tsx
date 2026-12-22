@@ -22,7 +22,7 @@ export function Toaster() {
       <Toast.Portal>
         <Toast.Viewport
           aria-label={t("notifications")}
-          className="fixed inset-x-4 top-[calc(--spacing(4)+env(safe-area-inset-top))] z-1 mx-auto max-w-sm outline-none"
+          className="fixed inset-x-2 top-[calc(--spacing(2)+env(safe-area-inset-top))] z-1 mx-auto max-w-sm outline-none"
         >
           <Messages />
         </Toast.Viewport>
@@ -41,14 +41,14 @@ function Messages() {
         key={toast.id}
         toast={toast}
         swipeDirection="up"
-        className="absolute inset-x-0 top-0 translate-y-(--toast-swipe-movement-y) rounded-md border border-transparent bg-ink text-paper shadow-floating transition-[translate,opacity] duration-smooth select-none data-ending-style:-translate-y-full data-ending-style:opacity-0 data-limited:opacity-0 data-starting-style:-translate-y-full data-starting-style:opacity-0"
+        className="absolute inset-x-0 top-0 translate-y-(--toast-swipe-movement-y) rounded-bar border border-transparent bg-strong text-on-strong shadow-floating transition-[translate,opacity] duration-smooth select-none data-ending-style:-translate-y-full data-ending-style:opacity-0 data-limited:opacity-0 data-starting-style:-translate-y-full data-starting-style:opacity-0"
       >
         <Toast.Content className="flex items-center gap-3 ps-4 pe-1">
           <Icon aria-hidden className="size-5 shrink-0" />
-          <Toast.Title className="grow py-3 text-sm font-semibold" />
+          <Toast.Title className="grow py-4 text-base font-bold" />
           <Toast.Close
             aria-label={t("close")}
-            className="flex size-11 shrink-0 items-center justify-center rounded-full outline-paper"
+            className="flex size-11 shrink-0 items-center justify-center rounded-tile outline-on-strong"
           >
             <X aria-hidden className="size-5" />
           </Toast.Close>

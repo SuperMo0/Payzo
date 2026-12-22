@@ -35,7 +35,7 @@ export const Pin = () => {
   const [accepted, setAccepted] = useState(false)
   const words = useExample()
   return (
-    <div className="flex min-h-dvh flex-col p-6">
+    <div className="flex min-h-dvh flex-col p-3">
       {accepted ? (
         <EmptyState icon={LockOpen} title={words.right} />
       ) : (
@@ -78,7 +78,7 @@ export const ChosenTwice = () => {
   const [done, setDone] = useState(false)
   if (done) return <EmptyState icon={LockOpen} title={words.done} />
   return (
-    <div className="flex min-h-dvh flex-col p-6">
+    <div className="flex min-h-dvh flex-col p-3">
       <PinPad
         key={first ? "repeat" : "choose"}
         autoFocus
@@ -104,7 +104,7 @@ export const ChosenTwice = () => {
 export const Offline = () => {
   const words = useExample()
   return (
-    <div className="flex min-h-dvh flex-col p-6">
+    <div className="flex min-h-dvh flex-col p-3">
       <PinPad
         label={words.label}
         hint={words.hint}

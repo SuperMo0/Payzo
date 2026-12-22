@@ -35,7 +35,10 @@ export function SignOut() {
         {t("me.signOut.text")}
       </ConfirmDialog>
       {error ? (
-        <p role="alert" className="mt-2 text-center text-sm text-danger">
+        <p
+          role="alert"
+          className="mt-2 text-center text-sm font-bold text-danger"
+        >
           {t("me.signOut.failed")}{" "}
           {t(`error.${problemOf(error)}.whatToDo`, { ns: "ui" })}
         </p>

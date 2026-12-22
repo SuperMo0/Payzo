@@ -11,7 +11,7 @@ export const Form = <Values extends Record<string, unknown>>({
   ...props
 }: FormPrimitive.Props<Values>) => (
   <FormPrimitive<Values>
-    className={cn("flex flex-col gap-4", className)}
+    className={cn("flex flex-col gap-3", className)}
     {...props}
   />
 )

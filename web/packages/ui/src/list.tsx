@@ -4,12 +4,13 @@ import { cn } from "cn"
 import { ChevronRight, type LucideIcon } from "lucide-react"
 import type { ComponentProps, ReactNode } from "react"
 
-export function List({ className, ...props }: ComponentProps<"ul">) {
-  return <ul data-slot="list" className={cn("-mx-2", className)} {...props} />
-}
+/** Rows on a panel, or each on one of its own. */
+export const List = (props: ComponentProps<"ul">) => (
+  <ul data-slot="list" {...props} />
+)
 
 type ListRowProps = Omit<useRender.ComponentProps<"div">, "title"> & {
-  /** Usually an `Avatar`. */
+  /** Usually a `Tile`. */
   start?: ReactNode
   title: ReactNode
   detail?: ReactNode
@@ -18,6 +19,8 @@ type ListRowProps = Omit<useRender.ComponentProps<"div">, "title"> & {
   endDetail?: ReactNode
   /** The arrow that says there is more behind this row. */
   arrow?: boolean
+  /** It has a panel of its own, for a choice that matters. */
+  onItsOwn?: boolean
 }
 
 /**
@@ -31,6 +34,7 @@ export function ListRow({
   end,
   endDetail,
   arrow = false,
+  onItsOwn = false,
   render,
   ...props
 }: ListRowProps) {
@@ -40,24 +44,23 @@ export function ListRow({
     props: mergeProps<"div">(
       {
         className: cn(
-          "flex min-h-16 w-full flex-wrap items-center gap-x-3 rounded-md px-2 py-2 text-start",
-          render && "transition-colors active:bg-surface-strong",
+          "flex min-h-17 w-full flex-wrap items-center gap-x-3 rounded-button px-3 py-2 text-start",
+          onItsOwn && "min-h-19 rounded-panel panel px-4",
+          render && "transition-colors active:bg-control",
         ),
         children: (
           <>
             {start}
             {/* With very large text, what is at the end moves to a line of its own. */}
             <span className="min-w-[6em] flex-1">
-              <span className="block truncate font-semibold">{title}</span>
+              <span className="block text-md font-bold">{title}</span>
               {detail ? (
-                <span className="block truncate text-sm text-muted">
-                  {detail}
-                </span>
+                <span className="block text-sm text-muted">{detail}</span>
               ) : null}
             </span>
             {end ? (
               <span className="ms-auto text-end">
-                <span className="block font-semibold">{end}</span>
+                <span className="block text-md font-bold">{end}</span>
                 {endDetail ? (
                   <span className="block text-sm text-muted">{endDetail}</span>
                 ) : null}
@@ -78,20 +81,12 @@ export function ListRow({
   return <li>{row}</li>
 }
 
-/** The circle at the start of a row: an icon, or the first letter of a name. */
-export function Avatar({
-  icon: Icon,
-  name,
-}: {
-  icon?: LucideIcon
-  name?: string
-}) {
-  return (
-    <span
-      aria-hidden
-      className="flex size-11 shrink-0 items-center justify-center rounded-full bg-control font-heading text-initial font-semibold"
-    >
-      {Icon ? <Icon className="size-5" /> : name?.at(0)}
-    </span>
-  )
-}
+/** A sign for what a row or a screen is about. People have none: they are their full names. */
+export const Tile = ({ icon: Icon }: { icon: LucideIcon }) => (
+  <span
+    aria-hidden
+    className="flex size-11.5 shrink-0 items-center justify-center rounded-tile bg-control"
+  >
+    <Icon className="size-5.5" />
+  </span>
+)

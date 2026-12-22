@@ -14,7 +14,7 @@ export const LoadingList = () => (
       <Skeleton className="h-10 w-48" />
       {[1, 2, 3].map((row) => (
         <div key={row} className="flex items-center gap-3">
-          <Skeleton className="size-11 rounded-full" />
+          <Skeleton className="size-11.5 rounded-tile" />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <Skeleton className="h-4 w-32" />
             <Skeleton className="h-3 w-20" />
@@ -44,7 +44,7 @@ export const Empty = () => {
       <EmptyState
         icon={Users}
         title={words.title}
-        action={<Button>{words.action}</Button>}
+        action={<Button wide>{words.action}</Button>}
       >
         {words.text}
       </EmptyState>
@@ -92,11 +92,15 @@ export const KnownProblem = () => {
   })
   return (
     <div className="flex min-h-dvh flex-col p-6">
-      <h1 className="text-xl">{words.screen}</h1>
+      <h1 className="mb-3 text-lg">{words.screen}</h1>
       <ErrorState
         problem="failed"
         title={words.title}
-        action={<Button variant="secondary">{words.action}</Button>}
+        action={
+          <Button wide variant="secondary">
+            {words.action}
+          </Button>
+        }
       >
         {words.text}
       </ErrorState>

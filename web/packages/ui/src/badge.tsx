@@ -16,7 +16,7 @@ export function Badge({ tone = "neutral", children }: BadgeProps) {
     <span
       data-slot="badge"
       className={cn(
-        "inline-flex items-center rounded-full px-2 text-xs font-semibold whitespace-nowrap",
+        "inline-flex items-center rounded-full px-2 py-1 text-xs font-bold whitespace-nowrap",
         TONES[tone],
       )}
     >

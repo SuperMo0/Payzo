@@ -43,6 +43,9 @@ async function expectNoViolations(page: Page) {
   await page.evaluate(() => {
     CanvasRenderingContext2D.prototype.measureText = (text) =>
       ({ width: 30 * text.length }) as TextMetrics
+    // Nor does it judge words on a gradient. Ours goes from `glow` to `paper`, and contrast.test.ts has
+    // both, with all the words that stand on them. Here they stand on `paper` alone.
+    document.body.style.backgroundImage = "none"
   })
   const { violations, passes, incomplete } = await new AxeBuilder({ page })
     .options({ rules: { "target-size": { enabled: true } } })

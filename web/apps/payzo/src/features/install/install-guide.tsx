@@ -59,7 +59,7 @@ function MenuSteps() {
   const { t } = useTranslation()
   const phoneLanguage = navigator.language.startsWith("ar") ? "ar" : "en"
   const words = MENU_WORDS[phoneLanguage]
-  const name = <b lang={phoneLanguage} className="font-semibold" />
+  const name = <b lang={phoneLanguage} />
   return (
     <ol className="flex flex-col gap-4">
       <Step number={1}>
@@ -101,7 +101,7 @@ function Step({ number, children }: { number: number; children: ReactNode }) {
     <li className="flex gap-3">
       <span
         aria-hidden
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-soft font-heading text-initial font-semibold text-brand-text"
+        className="flex size-8 shrink-0 items-center justify-center rounded-tile bg-control font-bold"
       >
         {inDigits(String(number), look)}
       </span>
@@ -129,7 +129,7 @@ function SafariFirst() {
   return (
     <>
       <p>{t("install.safari.text")}</p>
-      <p dir="ltr" className="mt-4 text-center font-semibold select-all">
+      <p dir="ltr" className="mt-4 text-center text-lg font-bold select-all">
         {address.replace(/^https?:\/\//, "")}
       </p>
       <Button wide className="mt-4" onClick={() => void copy()}>

@@ -27,6 +27,17 @@ export function Amount({ amount, flow, large = false }: AmountProps) {
   )
 }
 
+/** The more characters, the smaller they are, so that an amount never needs a second line. */
+const VARIANTS = [
+  [5, "text-figure"],
+  [6, "text-figure-6"],
+  [7, "text-figure-7"],
+  [9, "text-figure-9"],
+  [14, "text-figure-14"],
+] as const
+const sizeOf = (characters: number) =>
+  VARIANTS.find(([most]) => characters <= most)?.[1] ?? "text-figure-21"
+
 /** Goes in a `@container`, whose width decides how large the number can be. */
 export const LargeAmount = ({
   number,
@@ -35,25 +46,15 @@ export const LargeAmount = ({
   number: string
   unit: string
 }) => (
-  <>
+  <span className={cn("leading-figure", sizeOf(number.length))}>
     {/* The space after the number is outside `bdi`, where the end of a line is the page's. */}
     <span className="me-1">
-      <bdi
-        dir="ltr"
-        className={cn(
-          "font-heading font-semibold whitespace-nowrap",
-          number.length > 14
-            ? "text-figure-longest"
-            : number.length > 9
-              ? "text-figure-long"
-              : "text-figure",
-        )}
-      >
+      <bdi dir="ltr" className="font-bold tracking-figure whitespace-nowrap">
         {number}
       </bdi>
     </span>{" "}
-    {unit}
-  </>
+    <span className="text-unit">{unit}</span>
+  </span>
 )
 
 /** A phone number in its international form, such as +963944123456, or mostly hidden: +963••••••456. */

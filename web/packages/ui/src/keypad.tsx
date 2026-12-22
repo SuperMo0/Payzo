@@ -25,7 +25,7 @@ type KeypadProps = {
 }
 
 /**
- * What is being typed, above large number keys within reach of a thumb. Fills the height it is given.
+ * What is being typed, on a panel above large number keys within reach of a thumb. Fills the height it is given.
  * `AmountEntry` and `PinPad` are made with it. In Arabic, too, the keys go from left to right.
  */
 export function Keypad({
@@ -54,7 +54,7 @@ export function Keypad({
       aria-label={label}
       aria-disabled={busy}
       className={cn(
-        "flex min-h-14 items-center justify-center rounded-md font-heading text-xl font-semibold -outline-offset-2 transition-colors select-none active:bg-surface-strong active:duration-0",
+        "flex min-h-key items-center justify-center rounded-button border border-transparent bg-surface text-xl font-bold transition-[scale,background-color] select-none active:scale-96 active:bg-surface-strong active:duration-0",
         busy && "opacity-60",
       )}
       onKeyDown={value === "delete" ? undefined : ignoreHeldEnter}
@@ -74,18 +74,18 @@ export function Keypad({
       data-autofocus={autoFocus || undefined}
       aria-label={label}
       aria-describedby={noteId}
-      className="flex grow flex-col outline-none"
+      className="flex grow flex-col gap-2 outline-none"
       onKeyDown={(event) => {
         const key = keyTyped(event)
         // A key that is held down counts once, or it would try one PIN after another.
         if (key && (!event.repeat || key === "delete")) press(key)
       }}
     >
-      <div className="flex grow flex-col items-center justify-center py-4 text-center">
+      <div className="flex grow flex-col items-center justify-center rounded-panel panel p-5 text-center">
         {children}
-        <div id={noteId} className="min-h-lh text-sm text-muted">
+        <div id={noteId} className="min-h-lh text-muted">
           {error ? (
-            <span role="alert" className="text-danger">
+            <span role="alert" className="font-bold text-danger">
               {error}
             </span>
           ) : (
@@ -93,7 +93,7 @@ export function Keypad({
           )}
         </div>
       </div>
-      <div dir="ltr" className="grid grid-cols-3 gap-1">
+      <div dir="ltr" className="grid grid-cols-3 gap-2">
         {Array.from("123456789", (digit) => key(digit, inDigits(digit, look)))}
         {decimalPoint ? (
           key(

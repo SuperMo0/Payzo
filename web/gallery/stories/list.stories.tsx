@@ -1,7 +1,14 @@
 import { Amount, PhoneNumber } from "@payzo/ui/amount"
-import { Avatar, List, ListRow } from "@payzo/ui/list"
 import { Badge } from "@payzo/ui/badge"
-import { Bell, Landmark, Store } from "lucide-react"
+import { Card } from "@payzo/ui/card"
+import { List, ListRow, Tile } from "@payzo/ui/list"
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Bell,
+  Landmark,
+  Store,
+} from "lucide-react"
 import { useWords } from "./words.ts"
 
 export default { title: "List" }
@@ -10,8 +17,8 @@ export const Payments = () => {
   const words = useWords({
     ar: {
       today: "اليوم",
-      sara: "سارة ح.",
-      khaled: "خالد م.",
+      sara: "سارة حداد",
+      khaled: "خالد مردم بك",
       bakery: "مخبز الياسمين",
       lunch: "غداء الجمعة",
       rent: "إيجار المحل لشهر كانون الأول",
@@ -22,8 +29,8 @@ export const Payments = () => {
     },
     en: {
       today: "Today",
-      sara: "Sara H.",
-      khaled: "Khaled M.",
+      sara: "Sara Haddad",
+      khaled: "Khaled Mardam Bey",
       bakery: "Jasmine Bakery",
       lunch: "Friday lunch",
       rent: "Shop rent for December",
@@ -34,58 +41,61 @@ export const Payments = () => {
     },
   })
   return (
-    <div className="p-6">
-      <h2 className="mb-2 text-lg">{words.today}</h2>
-      <List>
-        <ListRow
-          render={<button type="button" />}
-          start={<Avatar name={words.sara} />}
-          title={words.sara}
-          detail={words.lunch}
-          end={<Amount amount={125_000} flow="in" />}
-          endDetail={words.received}
-        />
-        <ListRow
-          render={<button type="button" />}
-          start={<Avatar icon={Store} />}
-          title={words.bakery}
-          end={<Amount amount={750} flow="out" />}
-          endDetail={words.sent}
-        />
-        <ListRow
-          render={<button type="button" />}
-          start={<Avatar name={words.khaled} />}
-          title={words.khaled}
-          detail={words.rent}
-          end={<Amount amount={450_000_00} flow="out" />}
-          endDetail={<Badge tone="warning">{words.checking}</Badge>}
-        />
-        <ListRow
-          render={<button type="button" />}
-          start={<Avatar name={words.khaled} />}
-          title={words.khaled}
-          detail={<PhoneNumber phone="+963944123456" />}
-          end={<Amount amount={5_000_00} flow="in" />}
-          endDetail={<Badge>{words.returned}</Badge>}
-        />
-      </List>
+    <div className="p-3">
+      <Card className="p-2">
+        <h2 className="px-3 pt-3 text-base text-muted">{words.today}</h2>
+        <List>
+          <ListRow
+            render={<button type="button" />}
+            start={<Tile icon={ArrowDownLeft} />}
+            title={words.sara}
+            detail={words.lunch}
+            end={<Amount amount={125_000} flow="in" />}
+            endDetail={words.received}
+          />
+          <ListRow
+            render={<button type="button" />}
+            start={<Tile icon={Store} />}
+            title={words.bakery}
+            end={<Amount amount={750} flow="out" />}
+            endDetail={words.sent}
+          />
+          <ListRow
+            render={<button type="button" />}
+            start={<Tile icon={ArrowUpRight} />}
+            title={words.khaled}
+            detail={words.rent}
+            end={<Amount amount={450_000_00} flow="out" />}
+            endDetail={<Badge tone="warning">{words.checking}</Badge>}
+          />
+          <ListRow
+            render={<button type="button" />}
+            start={<Tile icon={ArrowDownLeft} />}
+            title={words.khaled}
+            detail={<PhoneNumber phone="+963944123456" />}
+            end={<Amount amount={5_000_00} flow="in" />}
+            endDetail={<Badge>{words.returned}</Badge>}
+          />
+        </List>
+      </Card>
     </div>
   )
 }
 
+/** People have no picture and no letter: their full name is what somebody looks for. */
 export const PeopleAndSettings = () => {
   const words = useWords({
     ar: {
-      sara: "سارة ح.",
-      khaled: "خالد م.",
+      sara: "سارة حداد",
+      khaled: "خالد مردم بك",
       bank: "حسابي في البنك",
       test: "بنك تجريبي",
       notifications: "التنبيهات",
       on: "مفعّلة",
     },
     en: {
-      sara: "Sara H.",
-      khaled: "Khaled M.",
+      sara: "Sara Haddad",
+      khaled: "Khaled Mardam Bey",
       bank: "My bank account",
       test: "A test bank",
       notifications: "Notifications",
@@ -93,34 +103,36 @@ export const PeopleAndSettings = () => {
     },
   })
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <List>
+    <div className="flex flex-col gap-3 p-3">
+      <Card className="p-2">
+        <List>
+          <ListRow
+            render={<button type="button" />}
+            title={words.sara}
+            detail={<PhoneNumber phone="+963944123456" />}
+          />
+          <ListRow
+            render={<button type="button" />}
+            title={words.khaled}
+            detail={<bdi dir="ltr">khaled@payzo</bdi>}
+          />
+        </List>
+      </Card>
+      <List className="flex flex-col gap-2">
         <ListRow
+          onItsOwn
           render={<button type="button" />}
-          start={<Avatar name={words.sara} />}
-          title={words.sara}
-          detail={<PhoneNumber phone="+963944123456" />}
-        />
-        <ListRow
-          render={<button type="button" />}
-          start={<Avatar name={words.khaled} />}
-          title={words.khaled}
-          detail={<bdi dir="ltr">khaled@payzo</bdi>}
-        />
-      </List>
-      <List>
-        <ListRow
-          render={<button type="button" />}
-          start={<Avatar icon={Landmark} />}
+          start={<Tile icon={Landmark} />}
           title={words.bank}
           detail={words.test}
           arrow
         />
         <ListRow
+          onItsOwn
           render={<button type="button" />}
-          start={<Avatar icon={Bell} />}
+          start={<Tile icon={Bell} />}
           title={words.notifications}
-          end={<span className="font-normal text-muted">{words.on}</span>}
+          end={<span className="font-medium text-muted">{words.on}</span>}
           arrow
         />
       </List>

@@ -36,11 +36,11 @@ export function ConfirmDialog({
       {trigger ? <AlertDialog.Trigger render={trigger} /> : null}
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className="fixed inset-0 min-h-dvh bg-scrim transition-opacity duration-quick data-ending-style:opacity-0 data-starting-style:opacity-0" />
-        <AlertDialog.Viewport className="fixed inset-0 flex items-center justify-center p-6">
+        <AlertDialog.Viewport className="fixed inset-0 flex items-center justify-center p-3">
           <AlertDialog.Popup
             // Enter, pressed too soon, must not do something that can't be undone.
             initialFocus={destructive ? cancelButton : undefined}
-            className="max-h-full w-full max-w-sm overflow-y-auto rounded-lg panel p-6 text-center shadow-floating transition-[scale,opacity] duration-quick data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
+            className="max-h-full w-full max-w-sm overflow-y-auto rounded-panel panel p-5 text-center transition-[scale,opacity] duration-quick data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
           >
             <AlertDialog.Title className="text-lg">{title}</AlertDialog.Title>
             <AlertDialog.Description className="mt-2 text-muted">

@@ -25,6 +25,8 @@ type PinPadProps = {
   autoFocus?: boolean
   /** The first heading of a screen is an `h1`. Below a screen's title, this is an `h2`. */
   heading?: "h1" | "h2"
+  /** What stands above it on the same panel, such as the button for Face ID. */
+  children?: ReactNode
 }
 
 /**
@@ -39,6 +41,7 @@ export function PinPad({
   initialError,
   autoFocus = false,
   heading: Heading = "h2",
+  children,
 }: PinPadProps) {
   const { t } = useTranslation("ui")
   const look = useLook()
@@ -85,7 +88,8 @@ export function PinPad({
       busy={complete}
       onKey={press}
     >
-      <Heading className="text-lg">{label}</Heading>
+      {children}
+      <Heading className={children ? "text-lg" : "text-xl"}>{label}</Heading>
       <span role="status" className="sr-only">
         {complete
           ? t("pin.checking")
@@ -99,7 +103,7 @@ export function PinPad({
       <div
         aria-hidden
         className={cn(
-          "my-6 flex gap-4",
+          "my-5 flex w-full max-w-76 gap-2",
           error && "motion-safe:animate-refuse",
           complete && "motion-safe:animate-pulse",
         )}
@@ -107,13 +111,15 @@ export function PinPad({
         {Array.from({ length: LENGTH }, (_, place) => (
           <span
             key={place}
-            className={cn(
-              "size-4 rounded-full transition-[scale]",
-              place < entered
-                ? "border-8 border-ink"
-                : "scale-75 border-2 border-line-strong",
-            )}
-          />
+            className="aspect-square flex-1 rounded-full bg-control inset-ring-2 inset-ring-line-strong forced-colors:border"
+          >
+            <span
+              className={cn(
+                "block size-full ball transition-[scale]",
+                place < entered ? "scale-100" : "scale-0",
+              )}
+            />
+          </span>
         ))}
       </div>
     </Keypad>

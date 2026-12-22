@@ -9,6 +9,8 @@ export const Large = () => (
   <div className="flex flex-col items-start gap-4 p-6">
     <Amount amount={1_248_050} large />
     <Amount amount={300} large />
+    <Amount amount={48_250_00} large />
+    <Amount amount={250_000_00} large />
     <Amount amount={500_000_00} flow="out" large />
     <Amount amount={12_345_678_99} flow="in" large />
     <Amount amount={99_999_999_999} large />
@@ -48,7 +50,7 @@ export const InsideText = () => {
 
 /** The API hides most of a number that others could see. A screen reader hears only how it ends. */
 export const HiddenNumber = () => (
-  <p className="p-6 font-heading text-lg font-semibold">
+  <p className="p-6 text-xl font-bold">
     <PhoneNumber phone="+963••••••456" />
   </p>
 )

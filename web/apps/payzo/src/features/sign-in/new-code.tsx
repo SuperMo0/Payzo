@@ -53,7 +53,7 @@ export function NewCode({ onSent }: { onSent: () => void }) {
   }
 
   return (
-    <div className="mt-4 flex flex-col items-center gap-2 text-center text-sm">
+    <div className="mt-3 flex flex-col items-center gap-2 text-center text-sm">
       {secondsLeft > 0 ? (
         <p className="text-muted">
           {t("signIn.code.newIn", { time: countdownText(secondsLeft, look) })}
@@ -68,7 +68,7 @@ export function NewCode({ onSent }: { onSent: () => void }) {
         {askForNewCode.data?.codeWasSent ? t("signIn.code.newSent") : null}
       </p>
       {error ? (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="font-bold text-danger">
           {error}
         </p>
       ) : null}

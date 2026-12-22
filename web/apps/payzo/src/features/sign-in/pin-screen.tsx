@@ -4,8 +4,8 @@ import { PinPad } from "@payzo/ui/pin-pad"
 import { useTranslation } from "react-i18next"
 import { useSignIn } from "@/shared/api/generated/sign-in"
 import { recordProblem } from "@/shared/api/problem-of"
-import { BackLink } from "@/shared/back-link"
 import { usePageTitle } from "@/shared/page-title"
+import { TopRow } from "@/shared/top-row"
 import { useSteps } from "./use-steps"
 
 /** For somebody who has an account already. */
@@ -18,7 +18,7 @@ export function PinScreen() {
 
   return (
     <>
-      <BackLink to="/sign-in" />
+      <TopRow back="/sign-in" />
       <PinPad
         autoFocus
         heading="h1"

@@ -5,14 +5,23 @@ export default { title: "Foundations" }
 const COLOURS = {
   screen: [
     "bg-paper",
+    "bg-glow",
     "bg-surface",
-    "bg-surface-strong",
     "bg-raised",
+    "bg-surface-strong",
     "bg-line-strong",
     "bg-muted",
     "bg-ink",
+    "bg-strong",
+    "bg-structure",
   ],
-  brand: ["bg-brand", "bg-brand-strong", "bg-brand-text", "bg-brand-soft"],
+  brand: [
+    "bg-brand",
+    "bg-brand-strong",
+    "bg-brand-text",
+    "bg-brand-soft",
+    "bg-receipt",
+  ],
   status: [
     "bg-success",
     "bg-success-soft",
@@ -38,7 +47,7 @@ export const Colours = () => {
             {COLOURS[group].map((colour) => (
               <li key={colour} dir="ltr" className="text-xs">
                 <span
-                  className={`block h-12 rounded-sm shadow-raised ${colour}`}
+                  className={`block h-12 rounded-inner border border-line-strong ${colour}`}
                 />
                 {colour.replace("bg-", "")}
               </li>
@@ -51,10 +60,10 @@ export const Colours = () => {
 }
 
 const SIZES = [
-  ["40", "text-figure"],
-  ["32", "text-2xl"],
-  ["24", "text-xl"],
+  ["34", "text-2xl"],
+  ["28", "text-xl"],
   ["20", "text-lg"],
+  ["17.5", "text-md"],
   ["16", "text-base"],
   ["14", "text-sm"],
   ["12", "text-xs"],
@@ -75,44 +84,64 @@ export const Type = () => {
     <div className="flex flex-col gap-3 p-6">
       {SIZES.map(([pixels, size]) => (
         <div key={size} className="flex items-baseline gap-4">
-          <span className="w-6 shrink-0 text-xs text-muted">{pixels}</span>
-          <span className={`font-heading font-semibold ${size}`}>
-            {words.sample}
-          </span>
+          <span className="w-8 shrink-0 text-xs text-muted">{pixels}</span>
+          <span className={`font-bold ${size}`}>{words.sample}</span>
         </div>
       ))}
       <p className="mt-4">{words.text}</p>
-      <p className="font-semibold">{words.text}</p>
+      <p className="font-bold">{words.text}</p>
       <p className="text-sm text-muted">{words.text}</p>
     </div>
   )
 }
 
+const CORNERS = [
+  ["sheet", "rounded-t-sheet"],
+  ["panel", "rounded-panel"],
+  ["bar", "rounded-t-bar"],
+  ["field", "rounded-field"],
+  ["button", "rounded-button"],
+  ["inner", "rounded-inner"],
+  ["tile", "aspect-square rounded-tile"],
+] as const
+
 export const Shape = () => {
   const words = useWords({
-    ar: { corners: "الزوايا", shadows: "الظلال", spacing: "المسافات" },
-    en: { corners: "Corners", shadows: "Shadows", spacing: "Spacing" },
+    ar: {
+      corners: "الزوايا",
+      balls: "كل ما هو دائري له معنى",
+      message: "الظل للرسالة في الأعلى فقط",
+      spacing: "المسافات",
+    },
+    en: {
+      corners: "Corners",
+      balls: "What is round means something",
+      message: "Only the message at the top has a shadow",
+      spacing: "Spacing",
+    },
   })
   return (
     <div className="flex flex-col gap-8 p-6">
       <section>
         <h2 className="mb-3 text-lg">{words.corners}</h2>
-        <div dir="ltr" className="grid grid-cols-4 gap-3 text-center text-sm">
-          <span className="rounded-sm bg-surface-strong py-6">8</span>
-          <span className="rounded-md bg-surface-strong py-6">12</span>
-          <span className="rounded-lg bg-surface-strong py-6">20</span>
-          <span className="rounded-full bg-surface-strong py-6">∞</span>
+        <div dir="ltr" className="grid grid-cols-3 gap-3 text-center text-sm">
+          {CORNERS.map(([name, corners]) => (
+            <span
+              key={name}
+              className={`flex min-h-19 items-center justify-center bg-surface ${corners}`}
+            >
+              {name}
+            </span>
+          ))}
         </div>
       </section>
       <section>
-        <h2 className="mb-3 text-lg">{words.shadows}</h2>
-        <div dir="ltr" className="grid grid-cols-2 gap-6 text-center text-sm">
-          <span className="rounded-md bg-paper py-6 shadow-raised">raised</span>
-          <span className="rounded-md bg-paper py-6 shadow-floating">
-            floating
-          </span>
-        </div>
+        <h2 className="mb-3 text-lg">{words.balls}</h2>
+        <span className="block size-15 ball" />
       </section>
+      <p className="rounded-bar bg-strong p-5 font-bold text-on-strong shadow-floating">
+        {words.message}
+      </p>
       <section>
         <h2 className="mb-3 text-lg">{words.spacing}</h2>
         <div
@@ -124,12 +153,13 @@ export const Shape = () => {
             "size-2",
             "size-3",
             "size-4",
+            "size-5",
             "size-6",
             "size-8",
             "size-12",
           ].map((size) => (
             <span key={size} className="flex flex-col items-center gap-1">
-              <span className={`bg-brand ${size}`} />
+              <span className={`bg-ink ${size}`} />
               {Number(size.slice(5)) * 4}
             </span>
           ))}

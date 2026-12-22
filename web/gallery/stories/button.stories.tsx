@@ -10,6 +10,7 @@ export const Buttons = () => {
   const words = useWords({
     ar: {
       primary: "أرسل المال",
+      strong: "تم",
       secondary: "شارك الإيصال",
       ghost: "ليس الآن",
       destructive: "أوقف الحساب مؤقتاً",
@@ -20,6 +21,7 @@ export const Buttons = () => {
     },
     en: {
       primary: "Send money",
+      strong: "Done",
       secondary: "Share receipt",
       ghost: "Not now",
       destructive: "Freeze account",
@@ -34,6 +36,9 @@ export const Buttons = () => {
       <Button wide>
         <Send aria-hidden />
         {words.primary}
+      </Button>
+      <Button wide variant="strong">
+        {words.strong}
       </Button>
       <Button wide variant="secondary">
         {words.secondary}

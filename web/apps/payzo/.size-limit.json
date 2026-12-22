@@ -24,14 +24,20 @@
   },
   {
     "name": "Fonts of the first screen",
-    "path": "dist/assets/{heading-arabic-600,text-arabic-400}-*.woff2",
+    "path": "dist/assets/arabic-{500,700}-*.woff2",
     "limit": "30 kB"
+  },
+  {
+    "name": "Pictures of a customer's first screen, in the theme that needs more",
+    "path": "dist/assets/{letters,ball}-light-*.avif",
+    "limit": "15 kB"
   },
   {
     "name": "Everything the phone keeps",
     "path": [
       "dist/index.html",
       "dist/assets/*.{css,js,woff2}",
+      "dist/assets/{letters,ball}-{light,dark}-*.avif",
       "!dist/assets/{install-guide,telemetry}-*",
       "!dist/assets/{sign-in,steps,use-steps,received-code,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id,approval,approvalResponse.zod}-*",
       "!dist/assets/pin-????????.js",

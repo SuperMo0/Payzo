@@ -37,12 +37,12 @@ export function Loading({
   )
 }
 
-/** A grey shape as large as what it stands for, so nothing jumps when the real thing arrives. */
+/** A quiet shape as large as what it stands for, so nothing jumps when the real thing arrives. */
 export function Skeleton({ className }: { className: string }) {
   return (
     <div
       className={cn(
-        "max-w-full rounded-sm border border-transparent bg-surface-strong motion-safe:animate-pulse",
+        "max-w-full rounded-inner border border-transparent bg-control motion-safe:animate-pulse",
         className,
       )}
     />

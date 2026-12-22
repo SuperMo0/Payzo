@@ -3,7 +3,7 @@ import { Card } from "@payzo/ui/card"
 import { ErrorState } from "@payzo/ui/error-state"
 import { inDigits } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
-import { Avatar, List, ListRow } from "@payzo/ui/list"
+import { List, ListRow, Tile } from "@payzo/ui/list"
 import { Link } from "@tanstack/react-router"
 import { Landmark } from "lucide-react"
 import { useState } from "react"
@@ -22,13 +22,11 @@ export function MyAccounts() {
   const error = useLastError(accounts)
   if (error)
     return (
-      <Card>
-        <ErrorState
-          problem={problemOf(error)}
-          retrying={accounts.isFetching}
-          onRetry={() => void accounts.refetch()}
-        />
-      </Card>
+      <ErrorState
+        problem={problemOf(error)}
+        retrying={accounts.isFetching}
+        onRetry={() => void accounts.refetch()}
+      />
     )
   if (!accounts.data) return null // Home shows nothing before they are here
   return accounts.data.length > 0 ? (
@@ -60,7 +58,7 @@ function LinkFirst() {
       <News />
       <h2 className="text-lg">{t("home.link.title")}</h2>
       <p className="mt-1 text-muted">{t("home.link.text")}</p>
-      <Link to="/link" className={`${buttonStyle({ wide: true })} mt-6`}>
+      <Link to="/link" className={`${buttonStyle({ wide: true })} mt-5`}>
         {t("home.link.button")}
       </Link>
     </Card>
@@ -72,14 +70,14 @@ function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
   const look = useLook()
   const name = useGetMe().data?.name
   return (
-    <Card>
+    <Card className="p-2">
       <News />
-      <h2 className="text-lg">{name ?? t("home.accounts.title")}</h2>
+      <h2 className="px-3 pt-3 text-lg">{name ?? t("home.accounts.title")}</h2>
       <List className="mt-2">
         {accounts.map(({ id, bank, ending }) => (
           <ListRow
             key={id}
-            start={<Avatar icon={Landmark} />}
+            start={<Tile icon={Landmark} />}
             title={bank}
             detail={t("home.accounts.ending", {
               digits: inDigits(ending, look),
