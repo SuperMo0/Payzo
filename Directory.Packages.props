@@ -4,6 +4,7 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup Label="API">
+    <PackageVersion Include="LibVLCSharp" Version="3.10.2" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="11.0.1" />
   </ItemGroup>

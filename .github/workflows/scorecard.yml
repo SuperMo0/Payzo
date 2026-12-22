@@ -5,7 +5,7 @@ on:
     - cron: "41 5 * * 1"
   workflow_dispatch:
 
-permissions: {}
+permissions: write-all
 
 concurrency:
   group: scorecard
@@ -16,9 +16,6 @@ jobs:
     name: Scorecard
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-      security-events: write # sends the results to the Security tab
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
