@@ -61,12 +61,12 @@ export const pwa = () =>
       // Everything a screen can need. Adding the app to a phone needs a connection anyway, so the
       // guide for that stays out. `pnpm size` has a limit for the whole.
       globPatterns: ["**/*.{html,js,css,woff2}"],
-      globIgnores: ["**/planted-*"],
+      globIgnores: ["**/install-guide-*"],
       manifestTransforms: [
         // With its fingerprint, a page of another release is never kept with these files.
         (entries) => ({
           manifest: entries.map((entry) =>
-            entry.url === "planted"
+            entry.url === PAGE
               ? {
                   ...entry,
                   integrity: `sha256-${hash(`dist/${PAGE}`, "base64")}`,

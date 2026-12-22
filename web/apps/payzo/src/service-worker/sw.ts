@@ -42,12 +42,12 @@ precache(files)
 registerRoute(
   new NavigationRoute(
     new NetworkFirst({
-      networkTimeoutSeconds: 600,
+      networkTimeoutSeconds: 2,
       plugins: [
         {
           // While the server is in trouble, its answer is no page.
           fetchDidSucceed: ({ response }) =>
-            response.status > 0
+            response.ok
               ? Promise.resolve(response)
               : Promise.reject(
                   new Error(`The page answered ${response.status}`),
@@ -69,7 +69,7 @@ registerRoute(
 )
 
 // When the browser can't read what is kept, the server still has it.
-setCatchHandler(() => Promise.resolve(Response.error()))
+setCatchHandler(({ request }) => fetch(request))
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(forgetUnusedReleases())
@@ -80,7 +80,7 @@ async function forgetUnusedReleases() {
   const { held = [] } = await self.navigator.locks.query()
   const isOpen = async (cache: Cache) => {
     for (const { name } of held)
-      if (name === "planted" && (await cache.match(name))) return true
+      if (name && (await cache.match(name))) return true
     return false
   }
   for (const name of await caches.keys()) {

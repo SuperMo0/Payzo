@@ -35,7 +35,7 @@ const untilOnline = new QueryClient()
 untilOnline.mount() // then it notices when somebody looks at the app again
 onlineManager.subscribe((online) => {
   // Otherwise the next lost connection would wait for the end of this one's last pause.
-  if (!online) void untilOnline.isFetching()
+  if (online) void untilOnline.cancelQueries()
 })
 
 /**

@@ -34,7 +34,6 @@ export const useInstall = create<{ way: Way | null }>()(() => ({
 export const useOffer = create(
   persist<{ seen: boolean }>(() => ({ seen: false }), {
     name: "payzo.install-offer",
-    partialize: () => ({ seen: false }),
   }),
 )
 
