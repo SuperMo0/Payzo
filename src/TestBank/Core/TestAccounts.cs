@@ -46,7 +46,6 @@ internal sealed class TestAccounts(CoreDbContext books, IOptions<TestBankSetting
     {
         // Taps at the same moment wait here for each other, so they can't open more together.
         await using var transaction = await books.Database.BeginTransactionAsync(cancellationToken);
-        await books.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({phoneNumber}, 0))", cancellationToken);
         if (!await CanOpenAsync(phoneNumber, cancellationToken))
         {
             return null;
