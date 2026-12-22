@@ -1,6 +1,6 @@
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
-import { expect, test } from "@playwright/test"
+import { expect, type Page, test } from "@playwright/test"
 
 test("when the server fails, the app doesn't blame the person's internet", async ({
   page,
@@ -45,8 +45,65 @@ test("when the connection stalls halfway through an answer, the app says it can'
   await page.goto("/")
 
   await expect(
-    page.getByRole("heading", { name: "لا يمكننا الوصول إلى بايزو الآن" }),
+    page.getByRole("heading", { name: "تعذّر الاتصال ببايزو الآن" }),
   ).toBeVisible({ timeout: 15_000 })
   stalling.closeAllConnections()
   stalling.close()
+})
+
+/** What the app sends to telemetry about an error. */
+async function recordedError(page: Page) {
+  const sent = await page.waitForRequest(
+    (request) =>
+      request.url().endsWith("/telemetry/v1/traces") &&
+      !!request.postData()?.includes("error.type"),
+  )
+  return sent.postData()!
+}
+
+test("an answer the app can't read is recorded, without what was in it", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/welcome", (route) =>
+    route.fulfill({ json: { message: 944123456, name: "سارة" } }),
+  )
+  const recorded = recordedError(page)
+
+  await page.goto("/")
+
+  await expect(
+    page.getByRole("heading", { name: "حدث خطأ من جهتنا" }),
+  ).toBeVisible()
+  expect(await recorded).toContain("ZodError")
+  expect(await recorded).toContain("message: invalid_type")
+  expect(await recorded).not.toMatch(/944123456|سارة/)
+})
+
+test("when a screen breaks, the error is recorded and the person can try again", async ({
+  page,
+}) => {
+  // The welcome screen's own file, replaced with a screen that fails while it is being drawn.
+  const screen = "**/assets/routes-*.js"
+  await page.route(screen, (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: 'export const component = () => { throw new TypeError("no bank for 0944123456") }',
+    }),
+  )
+  const recorded = recordedError(page)
+
+  await page.goto("/")
+
+  await expect(
+    page.getByRole("heading", { name: "حدث خطأ من جهتنا" }),
+  ).toBeVisible()
+  expect(await recorded).toContain("TypeError")
+  expect(await recorded).toMatch(/assets\/routes-[^ ]+js:1:\d+/)
+  expect(await recorded).not.toContain("944123456")
+
+  await page.unroute(screen)
+  await page.getByRole("button", { name: "حاول مرة أخرى" }).click()
+  await expect(
+    page.getByRole("heading", { name: "أهلاً بك في بايزو" }),
+  ).toBeVisible()
 })

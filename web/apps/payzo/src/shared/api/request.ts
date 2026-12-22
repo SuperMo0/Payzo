@@ -1,4 +1,5 @@
 import type { ZodType } from "zod"
+import { recordError } from "@/shared/telemetry/record-error"
 import { ProblemDetails } from "./generated/model"
 
 /** How long to wait for the whole answer. */
@@ -48,7 +49,12 @@ export async function request<T>(
 
   const body = parseJson(text)
   if (!ok) throw new ServerError(status, ProblemDetails.safeParse(body).data)
-  return schema ? schema.parse(body) : (body as T)
+  if (!schema) return body as T
+
+  const checked = schema.safeParse(body)
+  if (checked.success) return checked.data
+  recordError(checked.error)
+  throw checked.error
 }
 
 async function send(url: string, { signal, ...init }: RequestInit) {

@@ -11,9 +11,19 @@ test("when the server can't be reached, the app says so and can try again", asyn
 }) => {
   compose("kill", "server-1", "server-2")
 
+  // The gateway answers in the server's place, in the same format.
+  const answer = await request.get("/api/v1/welcome")
+  expect(answer.status()).toBe(503)
+  expect(answer.headers()["content-type"]).toBe("application/problem+json")
+  expect(await answer.json()).toEqual({
+    type: "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+    title: "Service Unavailable",
+    status: 503,
+  })
+
   await page.goto("/")
   await expect(
-    page.getByRole("heading", { name: "لا يمكننا الوصول إلى بايزو الآن" }),
+    page.getByRole("heading", { name: "تعذّر الاتصال ببايزو الآن" }),
   ).toBeVisible()
 
   compose("start", "server-1", "server-2")
