@@ -16,7 +16,7 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222204048_AddPayments";
+    public override string LastMigrationId => "20261222211319_AddPayments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -43,9 +43,17 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("amount");
 
+                b.Property<long?>("AmountBack")
+                    .HasColumnType("bigint")
+                    .HasColumnName("amount_back");
+
                 b.Property<DateTimeOffset>("ApprovedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("approved_at");
+
+                b.Property<DateTimeOffset?>("BackAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("back_at");
 
                 b.Property<string>("Bank")
                     .IsRequired()
@@ -72,6 +80,10 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsIncoming")
                     .HasColumnType("boolean")
                     .HasColumnName("is_incoming");
+
+                b.Property<DateTimeOffset?>("LeftAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("left_at");
 
                 b.Property<string>("Note")
                     .HasColumnType("text")
@@ -107,7 +119,7 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("records", "payments", t =>
                     {
-                        t.HasCheckConstraint("ck_records_amount", "amount > 0 and fee >= 0");
+                        t.HasCheckConstraint("ck_records_amount", "amount > 0 and fee >= 0 and amount_back between 0 and amount");
 
                         t.HasCheckConstraint("ck_records_currency", "currency = 'SYP'");
 
@@ -233,6 +245,10 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("Fee")
                     .HasColumnType("bigint")
                     .HasColumnName("fee");
+
+                b.Property<DateTimeOffset?>("ForbiddenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("forbidden_at");
 
                 b.Property<string>("FromAccount")
                     .IsRequired()

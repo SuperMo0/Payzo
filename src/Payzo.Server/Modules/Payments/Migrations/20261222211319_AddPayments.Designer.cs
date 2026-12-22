@@ -12,8 +12,8 @@ using Payzo.Server.Modules.Payments;
 namespace Payzo.Server.Modules.Payments.Migrations;
 
 [DbContext(typeof(PaymentsDbContext))]
-[Migration("20261222204048_AddPayments")]
-partial class _20261222204048_AddPayments
+[Migration("20261222211319_AddPayments")]
+partial class _20261222211319_AddPayments
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -41,9 +41,17 @@ partial class _20261222204048_AddPayments
                     .HasColumnType("bigint")
                     .HasColumnName("amount");
 
+                b.Property<long?>("AmountBack")
+                    .HasColumnType("bigint")
+                    .HasColumnName("amount_back");
+
                 b.Property<DateTimeOffset>("ApprovedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("approved_at");
+
+                b.Property<DateTimeOffset?>("BackAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("back_at");
 
                 b.Property<string>("Bank")
                     .IsRequired()
@@ -70,6 +78,10 @@ partial class _20261222204048_AddPayments
                 b.Property<bool>("IsIncoming")
                     .HasColumnType("boolean")
                     .HasColumnName("is_incoming");
+
+                b.Property<DateTimeOffset?>("LeftAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("left_at");
 
                 b.Property<string>("Note")
                     .HasColumnType("text")
@@ -105,7 +117,7 @@ partial class _20261222204048_AddPayments
 
                 b.ToTable("records", "payments", t =>
                     {
-                        t.HasCheckConstraint("ck_records_amount", "amount > 0 and fee >= 0");
+                        t.HasCheckConstraint("ck_records_amount", "amount > 0 and fee >= 0 and amount_back between 0 and amount");
 
                         t.HasCheckConstraint("ck_records_currency", "currency = 'SYP'");
 
@@ -231,6 +243,10 @@ partial class _20261222204048_AddPayments
                 b.Property<long>("Fee")
                     .HasColumnType("bigint")
                     .HasColumnName("fee");
+
+                b.Property<DateTimeOffset?>("ForbiddenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("forbidden_at");
 
                 b.Property<string>("FromAccount")
                     .IsRequired()

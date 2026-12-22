@@ -32,6 +32,7 @@ internal sealed class PaymentsModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
         api.MapFindRecipient();
+        api.MapPeoplePaid();
         api.MapMakeIntent();
         api.MapGetIntent();
         api.MapPay();

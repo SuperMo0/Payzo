@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Contracts;
@@ -32,7 +33,8 @@ internal readonly record struct SearchResult(Recipient? Recipient, IResult? Refu
 /// counts together, and nobody collects the names behind phone numbers.
 /// </summary>
 internal sealed class RecipientSearch(
-    IPhoneBook phones, IPaymentAccounts accounts, ICustomerProfile profile, CurrentCustomer customer, RateLimits limits, IOptions<PaymentsSettings> settings)
+    IPhoneBook phones, IPaymentAccounts accounts, ICustomerProfile profile, CurrentCustomer customer, RateLimits limits, IOptions<PaymentsSettings> settings,
+    PaymentsDbContext database, IServiceScopeFactory scopes)
 {
     /// <summary>What the headers with the rest of the limit call it.</summary>
     private const string LimitName = "new-people";
@@ -66,6 +68,31 @@ internal sealed class RecipientSearch(
         return await phones.FindAsync(number, cancellationToken) is { } person
             && await accounts.FindReceivingAsync(person.CustomerId, cancellationToken) is { } account
                 ? new(new(person.CustomerId, person.Name, account), Refusal: null)
+                : Refuse(PaymentProblems.NotOnPayzo);
+    }
+
+    /// <summary>
+    /// The person who got an earlier payment of the current customer. It counts towards no limit: whoever has paid somebody knows
+    /// their name already.
+    /// </summary>
+    public async Task<SearchResult> FindAgainAsync(Guid payment, CancellationToken cancellationToken)
+    {
+        Guid? recipient;
+        await using (await database.Database.BeginTransactionAsync(cancellationToken))
+        {
+            recipient = await PeoplePaid.Of(database).Where(one => one.Id == payment).Select(one => (Guid?)one.RecipientId).SingleOrDefaultAsync(cancellationToken);
+        }
+
+        if (recipient is not { } id)
+        {
+            return Refuse(PaymentProblems.UnknownPayment);
+        }
+
+        // Their name can be another one now, and so can the account where they get money.
+        await using var theirs = scopes.CreateScopeFor(id);
+        return await theirs.ServiceProvider.GetRequiredService<ICustomerProfile>().NameAsync(cancellationToken) is { } name
+            && await accounts.FindReceivingAsync(id, cancellationToken) is { } account
+                ? new(new(id, name, account), Refusal: null)
                 : Refuse(PaymentProblems.NotOnPayzo);
     }
 

@@ -66,6 +66,12 @@ internal sealed class Payment
     /// </summary>
     public DateTimeOffset? HeardAt { get; init; }
 
+    /// <summary>
+    /// When Payzo first heard that it may not use the account any more. It explains a refusal, and is never the reason for one:
+    /// nobody has signed it.
+    /// </summary>
+    public DateTimeOffset? ForbiddenAt { get; init; }
+
     /// <summary>When the money left, if the payment was settled before it ended. Then it can't be refused any more.</summary>
     public DateTimeOffset? LeftAt { get; init; }
 

@@ -13,7 +13,12 @@ namespace Payzo.Server.Modules.Payments.Paying;
 
 /// <param name="BankCode">What the bank wrote, for the record.</param>
 /// <param name="IsWordOfBank">Whether a bank's signed answer led to it, and not only the time.</param>
-internal sealed record NextStep(PaymentState To, PaymentReason? Reason = null, AuditCode? BankCode = null, bool IsWordOfBank = false);
+/// <param name="OnlyIfUnsent">Whether it counts only if no instruction has ever gone out.</param>
+/// <param name="LeftAt">When the money left, by the bank's books.</param>
+/// <param name="BackAt">When it came back.</param>
+internal sealed record NextStep(
+    PaymentState To, PaymentReason? Reason = null, AuditCode? BankCode = null, bool IsWordOfBank = false, bool OnlyIfUnsent = false,
+    DateTimeOffset? LeftAt = null, DateTimeOffset? BackAt = null);
 
 /// <summary>
 /// Saves payments, step by step. Each step is one transaction: the payment, its step, the ledger, the audit log, the event and
@@ -61,8 +66,8 @@ internal sealed class PaymentStore(
         var open = new OpenPayment(payment, intent.From, intent.To, payerName, intent.Note);
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        // Two approvals of the same intent at the same moment wait here for each other.
-        await database.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"payment-intent/{row.Id}"}, 0))", cancellationToken);
+        // Two approvals at the same moment that could pay the same twice wait here for each other: of the same intent, or of two.
+        await database.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"payment/{customer.Id}/{row.RecipientId}/{row.Amount}"}, 0))", cancellationToken);
         PaymentRecord record;
         if (await database.Payments.Where(one => one.IntentId == row.Id).Select(one => (Guid?)one.Id).SingleOrDefaultAsync(cancellationToken) is { } existing)
         {
@@ -73,6 +78,14 @@ internal sealed class PaymentStore(
             if (now >= row.ExpiresAt)
             {
                 return PaymentProblems.IntentOver;
+            }
+
+            // The app doesn't let anybody come this far (IntentResponse.SamePayment). But the first one can have been approved after
+            // this one was prepared, for example in another window.
+            if (await database.Payments.AnyAsync(
+                one => one.RecipientId == row.RecipientId && one.Amount == row.Amount && (one.State == PaymentState.Sending || one.State == PaymentState.Checking), cancellationToken))
+            {
+                return PaymentProblems.SamePaymentUnderway;
             }
 
             record = records.ForPayer(open, intent.RecipientName);
@@ -100,13 +113,16 @@ internal sealed class PaymentStore(
     /// <summary>Takes the next step, because the banks said so or because time has passed.</summary>
     /// <param name="payment">As it was when the decision was made.</param>
     /// <param name="nextAt">When somebody has to take care of it again. An ending needs nobody any more.</param>
-    /// <returns>False if the payment isn't in that state any more. Then somebody else has taken a step, and this one is void.</returns>
+    /// <returns>
+    /// False if the payment isn't in that state any more, or was sent although the step says that it wasn't. Then somebody else has
+    /// done something, and this step is void.
+    /// </returns>
     public async Task<bool> StepAsync(OpenPayment payment, NextStep step, DateTimeOffset nextAt, CancellationToken cancellationToken)
     {
-        var (to, reason, bankCode, isWordOfBank) = step;
+        var (to, reason, bankCode, isWordOfBank, onlyIfUnsent, leftAt, backAt) = step;
         var (row, from, now) = (payment.Row, payment.Row.State, Seals.Moment(time.GetUtcNow()));
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var changed = await database.Payments.Where(one => one.Id == row.Id && one.State == from)
+        var changed = await database.Payments.Where(one => one.Id == row.Id && one.State == from && (!onlyIfUnsent || one.SentAt == null))
             .ExecuteUpdateAsync(
                 one => one.SetProperty(it => it.State, to).SetProperty(it => it.NextAt, nextAt).SetProperty(it => it.LeftAt, it => it.LeftAt ?? (to == PaymentState.Settled ? now : null)),
                 cancellationToken);
@@ -136,21 +152,28 @@ internal sealed class PaymentStore(
                 new(from.ToText()), new(to.ToText()), reason is { } why ? new(JsonNamingPolicy.KebabCaseLower.ConvertName($"{why}")) : null, bankCode, isWordOfBank ? TokenOf.Payzo : null)),
             cancellationToken);
 
-        await UpdateRecordAsync(row.Id, to, reason, now, cancellationToken);
+        var amountBack = to == PaymentState.Returned ? row.Amount : (long?)null; // a part of it comes with "stopped" (#48)
+        await UpdateRecordAsync();
         await database.Database.AsCustomerAsync(
             row.RecipientId, customer,
             async () =>
             {
                 // The recipient hears of it once the money has left. Before that, there is nothing that concerns them.
-                if (await UpdateRecordAsync(row.Id, to, reason, now, cancellationToken) == 0 && to is PaymentState.Settled or PaymentState.Completed)
+                if (await UpdateRecordAsync() == 0 && to is PaymentState.Settled or PaymentState.Completed)
                 {
-                    database.Add(records.ForRecipient(payment, to));
+                    database.Add(records.ForRecipient(payment, to, leftAt));
                     await database.SaveChangesAsync(cancellationToken);
                 }
             },
             cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
+
+        // Of whomever the transaction is for.
+        Task<int> UpdateRecordAsync() => database.Records.Where(record => record.PaymentId == row.Id).ExecuteUpdateAsync(
+            record => record.SetProperty(it => it.State, to).SetProperty(it => it.Reason, reason).SetProperty(it => it.ChangedAt, now)
+                .SetProperty(it => it.LeftAt, it => it.LeftAt ?? leftAt).SetProperty(it => it.BackAt, it => it.BackAt ?? backAt).SetProperty(it => it.AmountBack, amountBack),
+            cancellationToken);
     }
 
     /// <summary>
@@ -189,16 +212,34 @@ internal sealed class PaymentStore(
         await transaction.CommitAsync(cancellationToken);
     }
 
-    /// <summary>Written down before the first instruction goes out, because from then on the money may have moved.</summary>
-    public async Task NoteSendingAsync(Guid id, CancellationToken cancellationToken)
+    /// <summary>Written down before each instruction goes out, because from then on the money may have moved.</summary>
+    /// <returns>False if the payment has ended meanwhile, because another copy found that it can't be sent. Then it must not go out.</returns>
+    public async Task<bool> NoteSendingAsync(Guid id, CancellationToken cancellationToken)
     {
         var now = Seals.Moment(time.GetUtcNow());
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        if (await database.Payments.Where(one => one.Id == id && one.SentAt == null).ExecuteUpdateAsync(one => one.SetProperty(it => it.SentAt, now), cancellationToken) == 1)
+        var underway = database.Payments.Where(one => one.Id == id && (one.State == PaymentState.Sending || one.State == PaymentState.Checking));
+        var isFirst = await underway.Where(one => one.SentAt == null).ExecuteUpdateAsync(one => one.SetProperty(it => it.SentAt, now), cancellationToken) == 1;
+        if (!isFirst && !await underway.AnyAsync(cancellationToken))
+        {
+            return false;
+        }
+
+        if (isFirst)
         {
             await audit.AddAsync(database.Database, new(AuditActor.Payzo, id, LedgerEntryId: null, new AuditDetails.PaymentSent(TokenOf.Payer)), cancellationToken);
         }
 
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>Written down when somebody at the bank says that Payzo may not use the account any more.</summary>
+    public async Task NoteForbiddenAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var now = Seals.Moment(time.GetUtcNow());
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await database.Payments.Where(one => one.Id == id && one.ForbiddenAt == null).ExecuteUpdateAsync(one => one.SetProperty(it => it.ForbiddenAt, now), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 
@@ -227,11 +268,6 @@ internal sealed class PaymentStore(
         await transaction.CommitAsync(cancellationToken);
         return isNew;
     }
-
-    /// <summary>Of whomever the transaction is for.</summary>
-    private Task<int> UpdateRecordAsync(Guid payment, PaymentState state, PaymentReason? reason, DateTimeOffset now, CancellationToken cancellationToken) =>
-        database.Records.Where(record => record.PaymentId == payment).ExecuteUpdateAsync(
-            record => record.SetProperty(it => it.State, state).SetProperty(it => it.Reason, reason).SetProperty(it => it.ChangedAt, now), cancellationToken);
 
     private static LedgerPayment ToLedger(Payment payment) => new(payment.Id, payment.FromBank, payment.ToBank, payment.Amount);
 

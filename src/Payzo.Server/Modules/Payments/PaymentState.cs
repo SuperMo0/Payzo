@@ -67,4 +67,7 @@ internal enum PaymentReason
 
     /// <summary>The payer's bank never got the instruction, and no money left the account.</summary>
     BankNotReached,
+
+    /// <summary>The same, because the bank gives no permission for the account any more, or the person has removed it.</summary>
+    LinkEnded,
 }

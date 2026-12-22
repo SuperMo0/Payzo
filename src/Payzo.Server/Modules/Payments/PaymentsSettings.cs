@@ -13,4 +13,11 @@ internal sealed class PaymentsSettings
     /// </summary>
     [Range(1, 10_000)]
     public int MostNewPeopleADay { get; init; } = 20;
+
+    /// <summary>
+    /// How long after a payment has arrived the app asks "again?" when somebody pays the same amount to the same person. It keeps
+    /// people from paying twice by mistake.
+    /// </summary>
+    [Range(typeof(TimeSpan), "00:00:00", "1.00:00:00")]
+    public TimeSpan AskAgainFor { get; init; } = TimeSpan.FromMinutes(10);
 }

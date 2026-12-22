@@ -173,7 +173,7 @@ public sealed class PaymentConnectionTests(PayzoServer server)
         var (payer, recipient) = (await NewCustomerAsync("jasmine"), await NewCustomerAsync("cloud"));
         var payment = Pay(payer, recipient, 125_050);
 
-        Assert.True(await WithBanksAsync(payer, banks => banks.SendAsync(payment, payer.Account.Id, Cancelled)));
+        Assert.Equal(SendOutcome.Taken, await WithBanksAsync(payer, banks => banks.SendAsync(payment, payer.Account.Id, Yes, Cancelled)));
 
         // To ask, nobody has to be anybody.
         var (here, there) = (await WithBanksAsync(recipient, banks => banks.AskAsync(payment, PaymentSide.Payer, Cancelled)), await WithBanksAsync(recipient, banks => banks.AskAsync(payment, PaymentSide.Recipient, Cancelled)));
@@ -191,17 +191,19 @@ public sealed class PaymentConnectionTests(PayzoServer server)
         await using var copy = server.StartWith(services =>
             services.AddHttpClient(GatewayConnection.HttpClientFor("test-banks")).AddHttpMessageHandler(() => new Counting(() => Interlocked.Increment(ref sent))));
 
-        Assert.False(await SendAsync(recipient, payment, payer)); // somebody else's
-        Assert.False(await SendAsync(payer, payment, recipient));
-        Assert.False(await SendAsync(payer, payment with { From = payment.To }, payer));
-        Assert.False(await SendAsync(payer, payment with { From = payment.From with { Bank = "cloud" } }, payer));
+        Assert.Equal(SendOutcome.NoPermission, await SendAsync(recipient, payment, payer)); // somebody else's
+        Assert.Equal(SendOutcome.NoPermission, await SendAsync(payer, payment, recipient));
+        Assert.Equal(SendOutcome.NoPermission, await SendAsync(payer, payment with { From = payment.To }, payer));
+        Assert.Equal(SendOutcome.NoPermission, await SendAsync(payer, payment with { From = payment.From with { Bank = "cloud" } }, payer));
+        Assert.Equal(SendOutcome.HeldBack, await SendAsync(payer, payment, payer, goesOut: false));
 
         // The bank would notice too. But it doesn't even hear of it.
         Assert.Equal(0, sent);
-        Assert.True(await SendAsync(payer, payment, payer));
+        Assert.Equal(SendOutcome.Taken, await SendAsync(payer, payment, payer));
         Assert.Equal(1, sent);
 
-        Task<bool> SendAsync(Customer customer, PaymentOrder order, Customer owner) => WithBanksAsync(customer, banks => banks.SendAsync(order, owner.Account.Id, Cancelled), copy);
+        Task<SendOutcome> SendAsync(Customer customer, PaymentOrder order, Customer owner, bool goesOut = true) =>
+            WithBanksAsync(customer, banks => banks.SendAsync(order, owner.Account.Id, _ => Task.FromResult(goesOut), Cancelled), copy);
     }
 
     /// <summary>A bank that is silent is no error for whoever takes care of a payment. It only means that we don't know.</summary>
@@ -212,7 +214,7 @@ public sealed class PaymentConnectionTests(PayzoServer server)
         var payment = Pay(payer, recipient, 100);
         await using var copy = server.Start(settings: [("Banks:Gateways:0:ServerAddress", "https://127.0.0.1:1/"), ("Banks:Patience", "00:00:02")]);
 
-        Assert.False(await WithBanksAsync(payer, banks => banks.SendAsync(payment, payer.Account.Id, Cancelled), copy));
+        Assert.Equal(SendOutcome.Unclear, await WithBanksAsync(payer, banks => banks.SendAsync(payment, payer.Account.Id, Yes, Cancelled), copy));
         Assert.Equal(default, await WithBanksAsync(payer, banks => banks.AskAsync(payment, PaymentSide.Payer, Cancelled), copy));
         // One that isn't in the settings any more is as silent as that.
         Assert.Equal(default, await WithBanksAsync(payer, banks => banks.AskAsync(payment with { From = new("gone", "1") }, PaymentSide.Payer, Cancelled), copy));
@@ -256,6 +258,42 @@ public sealed class PaymentConnectionTests(PayzoServer server)
         Assert.DoesNotContain(lines.All, line => line.Contains(payer.Account.Number, StringComparison.Ordinal) || line.Contains($"{payment.Uetr}", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Whether it went out makes all the difference. If the bank gives no permission any more, nothing has. If it says 403 to the
+    /// order itself, it may have been carried out, because anybody on the way can say that.
+    /// </summary>
+    [Fact]
+    public async Task Without_a_permission_nothing_goes_out_and_after_a_403_it_may_have()
+    {
+        var (payer, recipient) = (await NewCustomerAsync("jasmine"), await NewCustomerAsync("jasmine"));
+        var (hasGoneOut, payment) = (false, Pay(payer, recipient, 100));
+        await using (var copy = server.StartWith(services => services.AddHttpClient(GatewayConnection.HttpClientFor("test-banks")).AddHttpMessageHandler(() => new InBetween(() => 403))))
+        {
+            Assert.Equal(SendOutcome.Forbidden, await SendAsync(copy));
+            Assert.True(hasGoneOut);
+        }
+
+        Assert.Equal(BankSays.Arrived, (await AskAsync(payment, PaymentSide.Payer)).Says);
+
+        // Now the other one, whose permission has ended. Payzo can't even get a token for it.
+        await using (var scope = server.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(recipient.Id))
+        {
+            var account = (await scope.ServiceProvider.GetRequiredService<LinkedAccounts>().AllAsync(Cancelled))[0];
+            await scope.ServiceProvider.GetRequiredService<BankConnections>().Find(account.Bank.Id)!.Value.Connection.GiveBackAsync(account.Access, Cancelled);
+        }
+
+        hasGoneOut = false;
+        payment = Pay(recipient, payer, 100);
+        Assert.Equal(SendOutcome.NoPermission, await WithBanksAsync(recipient, banks => banks.SendAsync(payment, recipient.Account.Id, GoesOut, Cancelled)));
+        Assert.False(hasGoneOut);
+
+        Task<bool> GoesOut(CancellationToken cancellationToken) => Task.FromResult(hasGoneOut = true);
+
+        Task<SendOutcome> SendAsync(PayzoServer.RunningServer copy) => WithBanksAsync(payer, banks => banks.SendAsync(payment, payer.Account.Id, GoesOut, Cancelled), copy);
+    }
+
+    private static Task<bool> Yes(CancellationToken cancellationToken) => Task.FromResult(true);
+
     private sealed record Customer(Guid Id, PaymentAccount Account);
 
     private static PaymentOrder Pay(Customer from, Customer to, long amount) => new(
@@ -280,7 +318,7 @@ public sealed class PaymentConnectionTests(PayzoServer server)
     {
         await using var scope = (copy?.Services ?? server.Services).GetRequiredService<IServiceScopeFactory>().CreateScopeFor(payer.Id);
         var account = (await scope.ServiceProvider.GetRequiredService<LinkedAccounts>().AllAsync(Cancelled))[0];
-        await scope.ServiceProvider.GetRequiredService<BankConnections>().Find(account.Bank.Id)!.Value.Connection.SendPaymentAsync(payment, account.Access, Cancelled);
+        await scope.ServiceProvider.GetRequiredService<BankConnections>().Find(account.Bank.Id)!.Value.Connection.SendPaymentAsync(payment, account.Access, Yes, Cancelled);
     }
 
     private async Task<PaymentAtBank> AskAsync(PaymentOrder payment, PaymentSide side, PayzoServer.RunningServer? copy = null)

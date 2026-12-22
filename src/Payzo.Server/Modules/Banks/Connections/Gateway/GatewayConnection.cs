@@ -149,12 +149,17 @@ internal sealed partial class GatewayConnection(
         }
     }
 
-    public async Task SendPaymentAsync(PaymentOrder payment, string access, CancellationToken cancellationToken)
+    public async Task<bool> SendPaymentAsync(PaymentOrder payment, string access, Func<CancellationToken, Task<bool>> goesOut, CancellationToken cancellationToken)
     {
         var (id, isOnItsWay) = (Guid.NewGuid().ToString("N"), false);
         try
         {
             var token = await TokenForAsync(access, cancellationToken);
+            if (!await goesOut(cancellationToken))
+            {
+                return false;
+            }
+
             isOnItsWay = true;
             PaymentSent(payment.Id, payment.From.Bank);
             // Not marked as safe to repeat, although it is: how often it is sent, and until when, decides whoever takes care
@@ -163,6 +168,7 @@ internal sealed partial class GatewayConnection(
                 "payments", token, id, IsoMessages.PaymentOrder, PaymentMessages.WriteOrder(id, payment, time.GetUtcNow()), IsoMessages.PaymentStatus,
                 cancellationToken, isSafeToRepeat: false);
             _ = PaymentMessages.ReadStatus(answer, payment);
+            return true;
         }
         catch (Exception error) when (AboutPayment(error, isOnItsWay) is { } problem)
         {
@@ -213,7 +219,7 @@ internal sealed partial class GatewayConnection(
         BadMessageException => new(BankProblem.Unclear, $"Its answer about a payment doesn't count. {error.Message}", error),
         AnswerDoesNotFitException => new(BankProblem.DoesNotFit, error.Message, error),
         BankConnectionException { Problem: BankProblem.Refused } => new(BankProblem.Unclear, error.Message, error),
-        BankConnectionException { Problem: BankProblem.LinkEnded } when isOnItsWay => new(BankProblem.Unclear, error.Message, error),
+        BankConnectionException { Problem: BankProblem.LinkEnded } when isOnItsWay => new(BankProblem.Unclear, error.Message, error, saysForbidden: true),
         _ => null,
     };
 

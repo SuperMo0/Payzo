@@ -108,7 +108,8 @@ internal static class PaymentMessages
                 // One that is only announced can still go away again.
                 if (number == account.Number && Find(entry, Lines, "Sts", "Cd")?.Value == "BOOK")
                 {
-                    found.Add(new(reference.Value, entry.Element(Lines + "CdtDbtInd")!.Value == "DBIT" ? -amount : amount));
+                    DateTimeOffset? bookedAt = Find(entry, Lines, "BookgDt", "DtTm") is { } at ? XmlConvert.ToDateTimeOffset(at.Value) : null;
+                    found.Add(new(reference.Value, entry.Element(Lines + "CdtDbtInd")!.Value == "DBIT" ? -amount : amount, bookedAt));
                 }
             }
         }

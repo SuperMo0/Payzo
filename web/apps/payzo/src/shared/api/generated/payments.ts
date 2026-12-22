@@ -24,10 +24,12 @@ import type {
 } from '@tanstack/react-query';
 
 import {
+  LatestPaymentsResponse,
   PaymentResponse,
   PaymentsResponse
 } from './model';
 import type {
+  GetLatestPaymentsParams,
   GetPaymentsParams,
   PayRequest,
   ProblemDetails
@@ -249,6 +251,115 @@ export function useGetPayments<TData = Awaited<ReturnType<typeof getPayments>>, 
   const queryOptions = getGetPaymentsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPayments>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetLatestPaymentsUrl = (params?: GetLatestPaymentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/payments/latest?${stringifiedParams}` : `/api/v1/payments/latest`
+}
+
+/**
+ * @summary A few payments for the first page: those without an answer from the bank on top, and then the newest.
+ */
+export const getLatestPayments = async (params?: GetLatestPaymentsParams, options?: Parameters<typeof request>[1]): Promise<LatestPaymentsResponse> => {
+
+  return request<LatestPaymentsResponse>(getGetLatestPaymentsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+    ,
+    schema: LatestPaymentsResponse
+  }
+);}
+
+
+
+
+
+export const getGetLatestPaymentsQueryKey = (params?: GetLatestPaymentsParams,) => {
+    const queryKey = [
+    `/api/v1/payments/latest`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getLatestPayments>>, ErrorType<ProblemDetails>>;
+    }
+
+
+export const getGetLatestPaymentsQueryOptions = <TData = Awaited<ReturnType<typeof getLatestPayments>>, TError = ErrorType<ProblemDetails>>(params?: GetLatestPaymentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLatestPayments>>, TError, TData>>, request?: SecondParameter<typeof request>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLatestPaymentsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLatestPayments>>> = ({ signal }) => getLatestPayments(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLatestPayments>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLatestPayments>>, TError> }
+}
+
+export type GetLatestPaymentsQueryResult = NonNullable<Awaited<ReturnType<typeof getLatestPayments>>>
+export type GetLatestPaymentsQueryError = ErrorType<ProblemDetails>
+
+
+/** @summary A few payments for the first page: those without an answer from the bank on top, and then the newest. */
+export function useGetLatestPayments<TData = Awaited<ReturnType<typeof getLatestPayments>>, TError = ErrorType<ProblemDetails>>(
+ params: undefined |  GetLatestPaymentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLatestPayments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLatestPayments>>,
+          TError,
+          Awaited<ReturnType<typeof getLatestPayments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLatestPayments>>, TError> }
+/** @summary A few payments for the first page: those without an answer from the bank on top, and then the newest. */
+export function useGetLatestPayments<TData = Awaited<ReturnType<typeof getLatestPayments>>, TError = ErrorType<ProblemDetails>>(
+ params?: GetLatestPaymentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLatestPayments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLatestPayments>>,
+          TError,
+          Awaited<ReturnType<typeof getLatestPayments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLatestPayments>>, TError> }
+/** @summary A few payments for the first page: those without an answer from the bank on top, and then the newest. */
+export function useGetLatestPayments<TData = Awaited<ReturnType<typeof getLatestPayments>>, TError = ErrorType<ProblemDetails>>(
+ params?: GetLatestPaymentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLatestPayments>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLatestPayments>>, TError> }
+/** @summary A few payments for the first page: those without an answer from the bank on top, and then the newest. */
+export function useGetLatestPayments<TData = Awaited<ReturnType<typeof getLatestPayments>>, TError = ErrorType<ProblemDetails>>(
+ params?: GetLatestPaymentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLatestPayments>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLatestPayments>>, TError> } {
+
+  const queryOptions = getGetLatestPaymentsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLatestPayments>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

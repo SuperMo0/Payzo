@@ -1,15 +1,21 @@
 using System.Buffers.Text;
 using System.Collections.Concurrent;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using BankGateway.CoreSystem;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Modules.Banks.Connections.Gateway;
+using Payzo.Server.Modules.Payments;
 using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Modules.Payments.Contracts;
+using Payzo.Server.Modules.Payments.Paying;
 using Payzo.Server.Tests.Banks;
 using TestBank.Core;
 
@@ -45,7 +51,7 @@ internal sealed class Stage : IAsyncDisposable
     {
         var now = DateTimeOffset.UtcNow;
         // On a whole second, so that a test can say exactly when something has to happen.
-        var (clock, messenger, log) = (new FakeTimeProvider(now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond))), new Messenger(), new LogLines());
+        var (clock, messenger, log) = (new FakeTimeProvider(now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond))), new Messenger { BankKey = BankKey(all) }, new LogLines());
         var bank = all.Bank.Another(
             clock,
             slow is not null ? slow.Replace : core is null ? null : services =>
@@ -70,6 +76,12 @@ internal sealed class Stage : IAsyncDisposable
     /// <summary>Puts the test between a Payzo and its bank.</summary>
     public static void Listen(IServiceCollection services, Messenger messenger) =>
         services.AddHttpClient(GatewayConnection.HttpClientFor("test-banks")).AddHttpMessageHandler(() => new Handler(messenger));
+
+    private static ECDsa BankKey(PayzoServer all)
+    {
+        var key = all.Bank.Services.GetRequiredService<IConfiguration>()["Gateway:Keys:Signing:0"]!;
+        return X509Certificate2.CreateFromPem(key, key).GetECDsaPrivateKey()!;
+    }
 
     public Task<Person> NewPersonAsync(string bank = "jasmine") => _all.NewPersonAsync(bank, Http);
 
@@ -113,6 +125,22 @@ internal sealed class Stage : IAsyncDisposable
         await using var scope = _payzo.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(await IdOfAsync(person));
         var refusal = await scope.ServiceProvider.GetRequiredService<IPaymentsUnderway>().WhyNotRemoveAsync(person.Account, TestContext.Current.CancellationToken);
         return (refusal as ProblemHttpResult)?.ProblemDetails.Type?.Replace("/problems/", "", StringComparison.Ordinal) ?? "";
+    }
+
+    /// <summary>What a copy of the server does right before an instruction goes out.</summary>
+    public Task<bool> MayGoOutAsync(Guid payment) => WithStoreAsync(payment, (store, _) => store.NoteSendingAsync(payment, TestContext.Current.CancellationToken));
+
+    /// <summary>What it does when it finds that it can't send any more, and believes that nothing has gone out.</summary>
+    public Task<bool> RefuseUnsentAsync(Guid payment) => WithStoreAsync(payment, async (store, seals) =>
+    {
+        Assert.True(seals.TryOpen(await store.FindAsync(payment, TestContext.Current.CancellationToken), out var open));
+        return await store.StepAsync(open, new(PaymentState.Refused, PaymentReason.LinkEnded, OnlyIfUnsent: true), Clock.GetUtcNow(), TestContext.Current.CancellationToken);
+    });
+
+    private async Task<bool> WithStoreAsync(Guid payment, Func<PaymentStore, Seals, Task<bool>> run)
+    {
+        await using var scope = _payzo.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(Guid.Parse(await ReadAsync(payment, "customer_id")));
+        return await run(scope.ServiceProvider.GetRequiredService<PaymentStore>(), scope.ServiceProvider.GetRequiredService<Seals>());
     }
 
     /// <summary>These people are only in the database of this stage.</summary>
@@ -167,6 +195,15 @@ internal sealed class Messenger
 
     public Func<Func<Task<HttpResponseMessage>>, CancellationToken, Task<HttpResponseMessage>> Questions { get; set; } = Through;
 
+    /// <summary>
+    /// What the bank says about a payment instead of what is right: this gets the text of its answer, and gives another one. It is
+    /// signed again with the bank's own key, so to Payzo it is the bank's word.
+    /// </summary>
+    public Func<string, string>? Changes { get; set; }
+
+    /// <summary>The bank's key for its signatures, with its private half.</summary>
+    public required ECDsa BankKey { get; init; }
+
     /// <summary>The ISO messages with which Payzo ordered payments, also those that never arrived.</summary>
     public string[] AllOrders => [.. _brought.Where(one => one.Address == "/payments").Select(one => one.Text)];
 
@@ -190,6 +227,26 @@ internal sealed class Messenger
     {
         var text = JsonElement.Parse(Base64Url.DecodeFromChars(jwt.Split('.')[1])).GetProperty("message").GetString()!;
         _brought.Enqueue((address, text));
-        return await (address == "/payments" ? Orders : Questions)(bring, cancellationToken);
+        if (address == "/payments")
+        {
+            return await Orders(bring, cancellationToken);
+        }
+
+        var answer = await Questions(bring, cancellationToken);
+        if (Changes is not null && answer.IsSuccessStatusCode)
+        {
+            var parts = (await answer.Content.ReadAsStringAsync(cancellationToken)).Split('.');
+            var payload = JsonSerializer.Deserialize<Dictionary<string, object>>(Base64Url.DecodeFromChars(parts[1]))!;
+            var said = JsonSerializer.Deserialize<Dictionary<string, object?>>($"{payload["message"]}")!;
+            foreach (var part in said.Where(one => $"{one.Value}".StartsWith('<')).ToList())
+            {
+                said[part.Key] = Changes($"{part.Value}");
+            }
+
+            payload["message"] = JsonSerializer.Serialize(said);
+            answer.Content = new StringContent(Jws.Sign(JsonElement.Parse(Base64Url.DecodeFromChars(parts[0])), payload, BankKey), new MediaTypeHeaderValue("application/jwt"));
+        }
+
+        return answer;
     }
 }

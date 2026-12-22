@@ -46,13 +46,21 @@ internal sealed class PaymentRecord
 
     public required DateTimeOffset ChangedAt { get; init; }
 
+    /// <summary>When the money left the payer's account, by the bank's books.</summary>
+    public required DateTimeOffset? LeftAt { get; init; }
+
+    /// <summary>When it came back, and how much did.</summary>
+    public DateTimeOffset? BackAt { get; init; }
+
+    public long? AmountBack { get; init; }
+
     internal sealed class Configuration : IEntityTypeConfiguration<PaymentRecord>
     {
         public void Configure(EntityTypeBuilder<PaymentRecord> builder)
         {
             builder.ToTable("records", table =>
             {
-                table.HasCheckConstraint("ck_records_amount", "amount > 0 and fee >= 0");
+                table.HasCheckConstraint("ck_records_amount", "amount > 0 and fee >= 0 and amount_back between 0 and amount");
                 table.HasCheckConstraint("ck_records_currency", "currency = 'SYP'");
                 table.HasCheckConstraint("ck_records_state", PaymentStates.OneOfThem);
             });

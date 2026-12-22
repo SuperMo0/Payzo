@@ -15,6 +15,9 @@ internal sealed partial class PaymentCarrier(PaymentStore payments, IBankPayment
     /// <summary>Longer than sending once and asking both banks can take.</summary>
     private static readonly TimeSpan LongestTurn = TimeSpan.FromSeconds(45);
 
+    /// <summary>How far the clock of a bank may be away from ours.</summary>
+    private static readonly TimeSpan ClocksDiffer = TimeSpan.FromMinutes(5);
+
     /// <summary>A payment without a good seal stays as it is, until people have looked at it.</summary>
     private static readonly TimeSpan LookAtBadSealAgainAfter = TimeSpan.FromDays(1);
 
@@ -70,19 +73,40 @@ internal sealed partial class PaymentCarrier(PaymentStore payments, IBankPayment
         var hasHeard = row.HeardAt is not null;
         if (!hasHeard && Age() < times.SendFor)
         {
-            await payments.NoteSendingAsync(row.Id, cancellationToken);
-            if (await banks.SendAsync(payment.ToOrder(), row.FromAccountId, cancellationToken))
+            switch (await banks.SendAsync(payment.ToOrder(), row.FromAccountId, goesOut => payments.NoteSendingAsync(row.Id, goesOut), cancellationToken))
             {
-                hasHeard = true;
-                await payments.NoteHeardAsync(row.Id, cancellationToken);
+                case SendOutcome.Taken:
+                    hasHeard = true;
+                    await payments.NoteHeardAsync(row.Id, cancellationToken);
+                    break;
+                case SendOutcome.HeldBack:
+                    return; // it has ended, by another copy
+                case SendOutcome.NoPermission when row.SentAt is null:
+                    // Nothing has ever gone out, and nothing will. So nobody has to wait for a bank to know that no money left. If
+                    // another copy is sending it at this very moment, the step is void, and this turn goes on.
+                    if (await payments.StepAsync(payment, new(PaymentState.Refused, PaymentReason.LinkEnded, OnlyIfUnsent: true), time.GetUtcNow(), cancellationToken))
+                    {
+                        return;
+                    }
+
+                    break;
+                case SendOutcome.NoPermission or SendOutcome.Forbidden when row.ForbiddenAt is null:
+                    await payments.NoteForbiddenAsync(row.Id, cancellationToken);
+                    break;
             }
         }
 
-        var (verdict, code) = await AskAsync(payment, hasHeard, times, cancellationToken);
+        var (verdict, code, lines) = await AskAsync(payment, hasHeard, times, cancellationToken);
         var state = payment.Row.State;
         // "Not done yet" is no news in the first seconds.
         var next = verdict is not { } found || (found.State == PaymentState.Checking && state == PaymentState.Sending) ? state : found.State;
         var nextAt = time.GetUtcNow() + times.WaitAt(Age());
+        if (next == PaymentState.Settled && row.LeftAt is { } left && time.GetUtcNow() - left >= times.NormalFor)
+        {
+            // It may stay so for good. If a bank can still say that it arrived or came back, once a day is enough.
+            nextAt = time.GetUtcNow() + TimeSpan.FromDays(1);
+        }
+
         if (next == PaymentState.Sending)
         {
             // Somebody is watching, and has to read in time that we are checking.
@@ -93,7 +117,7 @@ internal sealed partial class PaymentCarrier(PaymentStore payments, IBankPayment
         {
             await payments.SetNextAsync(row.Id, nextAt, cancellationToken);
         }
-        else if (!await payments.StepAsync(payment, new(next, verdict!.Value.Reason, code is null ? null : new(code), IsWordOfBank: true), nextAt, cancellationToken))
+        else if (!await payments.StepAsync(payment, StepTo(next, verdict!.Value.Reason, code, lines, row.ApprovedAt), nextAt, cancellationToken))
         {
             return;
         }
@@ -114,7 +138,7 @@ internal sealed partial class PaymentCarrier(PaymentStore payments, IBankPayment
     /// <summary>Asks the payer's bank, and the recipient's too if that can help.</summary>
     /// <param name="hasHeard">Whether the payer's bank has shown before that it knows the payment.</param>
     /// <returns>No verdict if there is no answer that counts. Then we know as much as before.</returns>
-    private async Task<(Verdict? Verdict, string? Code)> AskAsync(OpenPayment payment, bool hasHeard, PaymentTimes times, CancellationToken cancellationToken)
+    private async Task<(Verdict? Verdict, string? Code, IReadOnlyList<LineAtBank> Lines)> AskAsync(OpenPayment payment, bool hasHeard, PaymentTimes times, CancellationToken cancellationToken)
     {
         var (row, order, askedAt) = (payment.Row, payment.ToOrder(), time.GetUtcNow());
         var reply = await banks.AskAsync(order, PaymentSide.Payer, cancellationToken);
@@ -125,7 +149,7 @@ internal sealed partial class PaymentCarrier(PaymentStore payments, IBankPayment
 
         if (reply.Answer is not { } answer)
         {
-            return (null, null);
+            return (null, null, []);
         }
 
         if (!answer.IsKnown)
@@ -134,7 +158,7 @@ internal sealed partial class PaymentCarrier(PaymentStore payments, IBankPayment
             // while it still has to remember.
             var age = askedAt - row.ApprovedAt;
             var neverHadIt = !hasHeard && row.LeftAt is null && age >= times.UnknownCountsAfter && age < times.RemembersFor;
-            return (neverHadIt ? new Verdict(PaymentState.Refused, PaymentReason.BankNotReached) : null, null);
+            return (neverHadIt ? new Verdict(PaymentState.Refused, row.ForbiddenAt is null ? PaymentReason.BankNotReached : PaymentReason.LinkEnded) : null, null, []);
         }
 
         if (!hasHeard)
@@ -157,7 +181,20 @@ internal sealed partial class PaymentCarrier(PaymentStore payments, IBankPayment
             }
         }
 
-        return (verdict, answer.Code);
+        return (verdict, answer.Code, answer.Lines);
+    }
+
+    /// <summary>A step that a bank's answer has led to, with the times from its books.</summary>
+    private NextStep StepTo(PaymentState to, PaymentReason? reason, string? code, IReadOnlyList<LineAtBank> lines, DateTimeOffset approvedAt)
+    {
+        var now = time.GetUtcNow();
+        return new(
+            to, reason, code is null ? null : new(code), IsWordOfBank: true,
+            LeftAt: to is PaymentState.Settled or PaymentState.Completed or PaymentState.Returned ? Likely(lines.Where(line => line.Amount < 0).Min(line => line.BookedAt)) : null,
+            BackAt: to == PaymentState.Returned ? Likely(lines.Where(line => line.Amount > 0).Max(line => line.BookedAt)) : null);
+
+        // A bank that says no time, or one that can't be, doesn't get to tell people when something happened. We heard of it now.
+        DateTimeOffset Likely(DateTimeOffset? booked) => booked is { } at && at >= approvedAt - ClocksDiffer && at <= now + ClocksDiffer ? Seals.Moment(at) : Seals.Moment(now);
     }
 
     private async Task ReportAsync(Guid id, ReportReason reason, CancellationToken cancellationToken)

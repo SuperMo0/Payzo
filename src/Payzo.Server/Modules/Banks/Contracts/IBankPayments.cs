@@ -17,11 +17,34 @@ internal interface IBankPayments
     /// permission that they gave for their account.
     /// </summary>
     /// <param name="account">The linked account to pay from.</param>
-    /// <returns>True if the bank has it. False says nothing: it may have it, or not.</returns>
-    Task<bool> SendAsync(PaymentOrder payment, Guid account, CancellationToken cancellationToken);
+    /// <param name="goesOut">
+    /// Called right before the instruction leaves Payzo. From then on, the bank may have it. If it answers no, nothing is sent.
+    /// </param>
+    Task<SendOutcome> SendAsync(PaymentOrder payment, Guid account, Func<CancellationToken, Task<bool>> goesOut, CancellationToken cancellationToken);
 
     /// <summary>Asks one of the two banks how the payment stands. It needs nothing of the payer.</summary>
     Task<BankReply> AskAsync(PaymentOrder payment, PaymentSide side, CancellationToken cancellationToken);
+}
+
+internal enum SendOutcome
+{
+    /// <summary>The bank may have it, or not.</summary>
+    Unclear,
+
+    /// <summary>The bank has it.</summary>
+    Taken,
+
+    /// <summary>
+    /// It went out, and the answer was that Payzo may not do this. Nobody has signed that, so the bank may have it all the
+    /// same. If it turns out that the bank never did, this is why.
+    /// </summary>
+    Forbidden,
+
+    /// <summary>It didn't go out: the person has removed the account, or their bank gives no permission for it any more.</summary>
+    NoPermission,
+
+    /// <summary>It didn't go out, because the caller said so.</summary>
+    HeldBack,
 }
 
 /// <param name="Answer">The bank's signed answer, if there is one that counts.</param>

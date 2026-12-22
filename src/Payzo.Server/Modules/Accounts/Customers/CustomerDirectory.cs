@@ -106,9 +106,8 @@ internal sealed class CustomerDirectory(
 
         // On a phone that has used up its five, the right PIN gives none back: it can be the owner's, and the wrong ones those of
         // somebody with a copy of its cookie. It has to sign in again. Whoever signs in has just shown that they hold the number.
-        await SaveAsync(
-            id, session,
-            !isRight ? place.AfterWrongPin(now) : session is not null && place.UsedUpAt is not null ? place : place with { WrongPins = 0, PausedUntil = null });
+        var after = !isRight ? place.AfterWrongPin(now) : session is not null && place.UsedUpAt is not null ? place : place with { WrongPins = 0, PausedUntil = null };
+        await SaveAsync(id, session, after);
         if (signingInHelpedToLock)
         {
             // One wrong PIN while signing in, and four on a phone whose owner then types the right one: without this, somebody
@@ -118,7 +117,10 @@ internal sealed class CustomerDirectory(
         }
 
         await transaction.CommitAsync(CancellationToken.None);
-        return new(isRight, Wait: null, HasLockedPayments: customer.PaymentsLockedAt == now);
+        return new(isRight, Wait: null, HasLockedPayments: customer.PaymentsLockedAt == now)
+        {
+            TriesLeft = after.UsedUpAt is null ? Math.Max(0, FreeTries - Math.Max(customer.AccessFailedCount, after.WrongPins)) : 0,
+        };
     }
 
     private TimeSpan? WaitAt(Customer customer, PinPlace place)
@@ -248,4 +250,8 @@ internal sealed class CustomerDirectory(
 /// <param name="IsRight">Whether it was the right PIN.</param>
 /// <param name="Wait">How long to wait, if there were too many wrong ones. Then this one wasn't even looked at.</param>
 /// <param name="HasLockedPayments">Whether it was the one that locked payments.</param>
-internal readonly record struct PinCheck(bool IsRight, TimeSpan? Wait, bool HasLockedPayments = false);
+internal readonly record struct PinCheck(bool IsRight, TimeSpan? Wait, bool HasLockedPayments = false)
+{
+    /// <summary>How many more wrong ones there can be before the PIN has to wait.</summary>
+    public int TriesLeft { get; init; }
+}

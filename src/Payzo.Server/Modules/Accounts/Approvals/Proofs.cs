@@ -89,6 +89,6 @@ internal sealed class Proofs(
             log.PaymentsLocked(id);
         }
 
-        return SignInProblems.WrongPin;
+        return SignInProblems.WrongPin(check.TriesLeft);
     }
 }

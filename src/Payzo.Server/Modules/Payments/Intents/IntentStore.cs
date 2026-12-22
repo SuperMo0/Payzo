@@ -1,7 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Banks.Contracts;
-using Payzo.Server.Modules.Payments.Paying;
+using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Modules.Payments.Recipients;
 using Payzo.Server.Modules.Payments.Repeats;
 
@@ -13,14 +14,13 @@ internal sealed record WantedPayment(PaymentAccount From, Recipient To, long Amo
 
 /// <summary>An intent of the current customer, and what has become of it.</summary>
 /// <param name="PaymentId">The payment, once it is approved.</param>
-/// <param name="Same">Another payment of the same amount to the same person that isn't finished.</param>
-internal sealed record IntentState(OpenIntent Intent, Guid? PaymentId, UnfinishedPayment? Same);
-
-internal sealed record UnfinishedPayment(Guid Id, PaymentState State);
+/// <param name="Same">Another payment of the same amount to the same person, if it matters.</param>
+internal sealed record IntentState(OpenIntent Intent, Guid? PaymentId, SamePayment? Same);
 
 /// <summary>Keeps what was prepared and shown.</summary>
 internal sealed partial class IntentStore(
-    PaymentsDbContext database, CurrentCustomer customer, Seals seals, IPaymentAccounts accounts, TimeProvider time, ILogger<IntentStore> logger)
+    PaymentsDbContext database, CurrentCustomer customer, Seals seals, IPaymentAccounts accounts, Records records, IOptions<PaymentsSettings> settings, TimeProvider time,
+    ILogger<IntentStore> logger)
 {
     /// <summary>Between people nothing is taken. A shop pays its fee itself, at the end of the month.</summary>
     private const long FeeBetweenPeople = 0;
@@ -103,7 +103,7 @@ internal sealed partial class IntentStore(
         var (intent, row) = (state.Intent, state.Intent.Row);
         return new(
             row.Id, row.Amount, row.Currency, row.Fee, intent.RecipientName, new(accounts.NameOf(row.FromBank), EndingOf(intent.From.Number)), intent.Note, row.ExpiresAt,
-            state.PaymentId, state.Same is { } same ? new(same.Id, same.State) : null);
+            state.PaymentId, state.Same);
     }
 
     /// <summary>The last four digits of an account's number. People know their account by them.</summary>
@@ -114,13 +114,20 @@ internal sealed partial class IntentStore(
 
     /// <summary>
     /// The app stops somebody from paying the same twice while the first payment is on its way, and asks first once it has left
-    /// the bank.
+    /// the bank, or has arrived a moment ago. The one that says the most counts.
     /// </summary>
-    private async Task<UnfinishedPayment?> FindSameAsync(Intent intent, CancellationToken cancellationToken) =>
-        await database.Payments
-            .Where(payment => payment.RecipientId == intent.RecipientId && payment.Amount == intent.Amount
-                && (payment.State == PaymentState.Sending || payment.State == PaymentState.Checking || payment.State == PaymentState.Settled))
-            .OrderBy(payment => payment.State == PaymentState.Settled).ThenByDescending(payment => payment.Id) // one that is on its way says more
-            .Select(payment => new UnfinishedPayment(payment.Id, payment.State))
-            .FirstOrDefaultAsync(cancellationToken);
+    private async Task<SamePayment?> FindSameAsync(Intent intent, CancellationToken cancellationToken)
+    {
+        var aMomentAgo = time.GetUtcNow() - settings.Value.AskAgainFor;
+        var found = await (
+            from payment in database.Payments
+            join record in database.Records on payment.Id equals record.PaymentId
+            where payment.RecipientId == intent.RecipientId && payment.Amount == intent.Amount
+                && (payment.State == PaymentState.Sending || payment.State == PaymentState.Checking || payment.State == PaymentState.Settled
+                    || (payment.State == PaymentState.Completed && record.ChangedAt > aMomentAgo))
+            orderby payment.State == PaymentState.Completed, payment.State == PaymentState.Settled, payment.Id descending
+            select record).AsNoTracking().FirstOrDefaultAsync(cancellationToken);
+        return found is null ? null
+            : new((await records.ToResponsesAsync([found], cancellationToken))[0], MayPayAgain: found.State is PaymentState.Settled or PaymentState.Completed);
+    }
 }

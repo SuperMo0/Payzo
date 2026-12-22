@@ -6,7 +6,7 @@
  */
 import * as zod from 'zod/mini';
 
-export const PaymentReason = /*#__PURE__*/ zod.union([/*#__PURE__*/ zod.literal('other'),/*#__PURE__*/ zod.literal('notEnoughMoney'),/*#__PURE__*/ zod.literal('overBankLimit'),/*#__PURE__*/ zod.literal('accountNotUsable'),/*#__PURE__*/ zod.literal('bankNotReached'),/*#__PURE__*/ zod.literal(null)])
+export const PaymentReason = /*#__PURE__*/ zod.union([/*#__PURE__*/ zod.literal('other'),/*#__PURE__*/ zod.literal('notEnoughMoney'),/*#__PURE__*/ zod.literal('overBankLimit'),/*#__PURE__*/ zod.literal('accountNotUsable'),/*#__PURE__*/ zod.literal('bankNotReached'),/*#__PURE__*/ zod.literal('linkEnded'),/*#__PURE__*/ zod.literal(null)])
 
 export type PaymentReason = zod.input<typeof PaymentReason>;
 export type PaymentReasonOutput = zod.output<typeof PaymentReason>;

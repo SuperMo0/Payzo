@@ -1346,6 +1346,57 @@
         }
       }
     },
+    "/api/v1/recipients": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "The people whom the person has paid before, the last one first.",
+        "operationId": "getPeoplePaid",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeoplePaidResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/payment-intents": {
       "post": {
         "tags": [
@@ -1691,6 +1742,79 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PaymentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/latest": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "A few payments for the first page: those without an answer from the bank on top, and then the newest.",
+        "operationId": "getLatestPayments",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LatestPaymentsResponse"
                 }
               }
             }
@@ -2614,6 +2738,20 @@
         }
       },
       "JsonElement": { },
+      "LatestPaymentsResponse": {
+        "required": [
+          "payments"
+        ],
+        "type": "object",
+        "properties": {
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentResponse"
+            }
+          }
+        }
+      },
       "LinkedAccountResponse": {
         "required": [
           "id",
@@ -2642,6 +2780,7 @@
         "required": [
           "fromAccountId",
           "phone",
+          "samePersonAs",
           "amount",
           "note"
         ],
@@ -2653,7 +2792,17 @@
           },
           "phone": {
             "maxLength": 50,
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "samePersonAs": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "amount": {
             "maximum": 9007199254740991,
@@ -2662,7 +2811,7 @@
             "format": "int64"
           },
           "note": {
-            "maxLength": 140,
+            "maxLength": 80,
             "type": [
               "null",
               "string"
@@ -2674,7 +2823,8 @@
       "MeResponse": {
         "required": [
           "phone",
-          "name"
+          "name",
+          "paymentLock"
         ],
         "type": "object",
         "properties": {
@@ -2685,6 +2835,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "paymentLock": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PaymentLock"
+              }
             ]
           }
         }
@@ -2740,6 +2900,13 @@
           "in"
         ]
       },
+      "PaymentLock": {
+        "enum": [
+          "newPin",
+          "signInAgain",
+          null
+        ]
+      },
       "PaymentReason": {
         "enum": [
           "other",
@@ -2747,12 +2914,14 @@
           "overBankLimit",
           "accountNotUsable",
           "bankNotReached",
+          "linkEnded",
           null
         ]
       },
       "PaymentResponse": {
         "required": [
           "id",
+          "number",
           "direction",
           "state",
           "reason",
@@ -2763,13 +2932,22 @@
           "note",
           "account",
           "at",
-          "changedAt"
+          "changedAt",
+          "leftAt",
+          "backAt",
+          "amountBack",
+          "usuallyBy",
+          "isOverdue",
+          "isReported"
         ],
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "number": {
+            "type": "string"
           },
           "direction": {
             "$ref": "#/components/schemas/PaymentDirection"
@@ -2820,6 +2998,40 @@
           "changedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "leftAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "backAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "amountBack": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "usuallyBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "isOverdue": {
+            "type": "boolean"
+          },
+          "isReported": {
+            "type": "boolean"
           }
         }
       },
@@ -2886,6 +3098,41 @@
         },
         "additionalProperties": false
       },
+      "PeoplePaidResponse": {
+        "required": [
+          "people"
+        ],
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonPaid"
+            }
+          }
+        }
+      },
+      "PersonPaid": {
+        "required": [
+          "name",
+          "lastPayment",
+          "lastPaidAt"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "lastPayment": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lastPaidAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -2949,17 +3196,16 @@
       },
       "SamePayment": {
         "required": [
-          "id",
-          "state"
+          "payment",
+          "mayPayAgain"
         ],
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
+          "payment": {
+            "$ref": "#/components/schemas/PaymentResponse"
           },
-          "state": {
-            "$ref": "#/components/schemas/PaymentState"
+          "mayPayAgain": {
+            "type": "boolean"
           }
         }
       },

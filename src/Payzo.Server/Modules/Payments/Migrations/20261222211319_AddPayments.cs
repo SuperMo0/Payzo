@@ -7,7 +7,7 @@ using Payzo.Server.Database;
 namespace Payzo.Server.Modules.Payments.Migrations;
 
 /// <inheritdoc />
-public partial class _20261222204048_AddPayments : Migration
+public partial class _20261222211319_AddPayments : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -95,12 +95,15 @@ public partial class _20261222204048_AddPayments : Migration
                 state = table.Column<string>(type: "text", nullable: false),
                 reason = table.Column<string>(type: "text", nullable: true),
                 approved_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                changed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                changed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                left_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                back_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                amount_back = table.Column<long>(type: "bigint", nullable: true)
             },
             constraints: table =>
             {
                 table.PrimaryKey("pk_records", x => x.id);
-                table.CheckConstraint("ck_records_amount", "amount > 0 and fee >= 0");
+                table.CheckConstraint("ck_records_amount", "amount > 0 and fee >= 0 and amount_back between 0 and amount");
                 table.CheckConstraint("ck_records_currency", "currency = 'SYP'");
                 table.CheckConstraint("ck_records_state", "state in ('sending', 'checking', 'settled', 'completed', 'refused', 'returned', 'stopped')");
             });
@@ -146,6 +149,7 @@ public partial class _20261222204048_AddPayments : Migration
                 state = table.Column<string>(type: "text", nullable: false),
                 sent_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 heard_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                forbidden_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 left_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 next_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
@@ -279,8 +283,8 @@ public partial class _20261222204048_AddPayments : Migration
         migrationBuilder.Sql(
             """
             grant select, insert, delete on payments.intents to payzo_app;
-            grant select, insert, update (state, sent_at, heard_at, left_at, next_at) on payments.payments to payzo_app;
-            grant select, insert, update (state, reason, changed_at) on payments.records to payzo_app;
+            grant select, insert, update (state, sent_at, heard_at, forbidden_at, left_at, next_at) on payments.payments to payzo_app;
+            grant select, insert, update (state, reason, changed_at, left_at, back_at, amount_back) on payments.records to payzo_app;
             grant select, insert on payments.reports to payzo_app;
             grant insert on payments.events to payzo_app;
             grant select, insert, delete on payments.first_results to payzo_app;

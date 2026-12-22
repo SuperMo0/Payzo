@@ -29,6 +29,10 @@ internal static class PaymentProblems
     public static ProblemHttpResult UnknownIntent =>
         Problems.Problem("unknown-intent", "The person has prepared no such payment.", StatusCodes.Status404NotFound);
 
+    /// <summary>The first one may still arrive, or not. If the person paid again now, they could pay twice.</summary>
+    public static ProblemHttpResult SamePaymentUnderway => Problems.Problem(
+        "same-payment-underway", "The person has already paid this amount to the same person, and the bank hasn't answered yet.", StatusCodes.Status409Conflict);
+
     public static ProblemHttpResult IntentOver =>
         Problems.Problem("intent-over", "This payment was prepared more than two minutes ago. Prepare it again.", StatusCodes.Status409Conflict);
 
