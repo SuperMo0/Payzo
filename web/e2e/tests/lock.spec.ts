@@ -378,8 +378,9 @@ test.describe("a tap in the moment in which the phone locks", () => {
     await expect(title(page)).toHaveText(HOME)
     await page.clock.setSystemTime(Date.now() + 60 * 60_000) // and no timer runs
 
-    await me(page).tap()
-    await expect(title(page)).toHaveText(WITH_PIN)
+    const finger = await touch(page, me(page))
+    await locked(page)
+    await finger.lift()
     await tapPin(page)
 
     await expect(myNumber(page)).toBeVisible()
