@@ -41,6 +41,12 @@ internal sealed record PaymentOrder
     /// </summary>
     public int OpenCalls { get; init; }
 
+    /// <summary>
+    /// Whether it was in the bank's books once. The core system may forget it after 90 days. The gateway doesn't, so it never says
+    /// "refused" about money that has moved, and never lets the same order move it again.
+    /// </summary>
+    public bool WasBooked { get; init; }
+
     /// <summary>Why it was refused: a reason from ISO's list. Then it stays refused, however often it comes again.</summary>
     public string? Refusal { get; init; }
 

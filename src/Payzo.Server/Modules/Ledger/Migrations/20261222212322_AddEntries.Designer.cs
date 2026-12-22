@@ -12,8 +12,8 @@ using Payzo.Server.Modules.Ledger;
 namespace Payzo.Server.Modules.Ledger.Migrations;
 
 [DbContext(typeof(LedgerDbContext))]
-[Migration("20261222201920_AddEntries")]
-partial class _20261222201920_AddEntries
+[Migration("20261222212322_AddEntries")]
+partial class _20261222212322_AddEntries
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -117,6 +117,8 @@ partial class _20261222201920_AddEntries
                         t.HasCheckConstraint("ck_entries_bank_reference", "(step in ('came-back', 'came-back-whole', 'left-again')) = (bank is not null and bank_reference is not null)");
 
                         t.HasCheckConstraint("ck_entries_follows", "(follows is null) = (step = 'sending')");
+
+                        t.HasCheckConstraint("ck_entries_follows_earlier", "follows < number");
 
                         t.HasCheckConstraint("ck_entries_line_count", "line_count >= 2");
 

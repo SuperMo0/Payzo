@@ -79,6 +79,17 @@ public sealed class LedgerTests(PayzoServer server)
         await RefusesAsync("ix_entries_payment_id_follows", () => RunAsync(connection, completed.Replace(last, last.Replace("max", "min", StringComparison.Ordinal), StringComparison.Ordinal)));
         await RefusesAsync("fk_entries_entries_payment_id_follows", () => RunAsync(connection, completed.Replace(last, last.Replace($"{payment}", $"{other}", StringComparison.Ordinal), StringComparison.Ordinal)));
         await RefusesAsync("ck_entries_follows", () => RunAsync(connection, completed.Replace(last, "null", StringComparison.Ordinal)));
+        // SQL can choose the number after all. Then an entry could follow itself, or one that comes later, and stand outside the line.
+        var entry = completed.Split(';')[0];
+        foreach (var follows in (string[])["{number}", "{number} + 1"])
+        {
+            var number = $"({last} + 1000000)";
+            await RefusesAsync("ck_entries_follows_earlier", () => RunAsync(connection, entry
+                .Replace(last, follows.Replace("{number}", number, StringComparison.Ordinal), StringComparison.Ordinal)
+                .Replace("insert into ledger.entries (id,", "insert into ledger.entries (number, id,", StringComparison.Ordinal)
+                .Replace("values (", $"overriding system value values ({number}, ", StringComparison.Ordinal)));
+        }
+
         await RunAsync(connection, completed);
         Assert.Equal("sending settled completed", await StepsAsync(payment));
     }

@@ -51,6 +51,8 @@ internal sealed class Entry
                 table.HasCheckConstraint("ck_entries_step",
                     "step in ('sending', 'settled', 'completed', 'refused', 'returned', 'stopped', 'arrived', 'came-back', 'came-back-whole', 'left-again')");
                 table.HasCheckConstraint("ck_entries_follows", "(follows is null) = (step = 'sending')");
+                // SQL can choose a number after all ("overriding system value"), and then an entry could follow itself.
+                table.HasCheckConstraint("ck_entries_follows_earlier", "follows < number");
                 table.HasCheckConstraint("ck_entries_amount", "amount >= 0");
                 table.HasCheckConstraint("ck_entries_line_count", "line_count >= 2");
                 table.HasCheckConstraint("ck_entries_bank_reference",

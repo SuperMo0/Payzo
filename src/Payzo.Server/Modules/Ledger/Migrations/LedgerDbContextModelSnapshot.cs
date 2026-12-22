@@ -16,7 +16,7 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222201920_AddEntries";
+    public override string LastMigrationId => "20261222212322_AddEntries";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -119,6 +119,8 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_entries_bank_reference", "(step in ('came-back', 'came-back-whole', 'left-again')) = (bank is not null and bank_reference is not null)");
 
                         t.HasCheckConstraint("ck_entries_follows", "(follows is null) = (step = 'sending')");
+
+                        t.HasCheckConstraint("ck_entries_follows_earlier", "follows < number");
 
                         t.HasCheckConstraint("ck_entries_line_count", "line_count >= 2");
 

@@ -123,7 +123,7 @@ The fee is 0.5% of what the shop keeps from a payment, in hundredths, **rounded 
 
 - **Adds up to zero.** [Constraint triggers](https://www.postgresql.org/docs/18/sql-createtrigger.html) on the entries and on their lines wait until the end of the transaction. They refuse it if an entry's lines don't add up to zero, or aren't as many as the entry says: none at all, or two more in an old one.
 - **Append only.** `payzo_app` may read and insert, and has no `UPDATE`, `DELETE` or `TRUNCATE`. Triggers refuse all three for the tables' owner too.
-- **One after the other.** Each entry names the payment's entry before it, from which it was worked out, and no two can name the same. So two steps at the same moment that don't know of each other are never both booked. In our code, the second one waits for the first. The database numbers the entries, because an id only begins with a time, and each server has its own clock.
+- **One after the other.** Each entry names the payment's entry before it, from which it was worked out. No two can name the same, and none can name itself or a later one. So two steps at the same moment that don't know of each other are never both booked. In our code, the second one waits for the first. The database numbers the entries, because an id only begins with a time, and each server has its own clock.
 - **Once.** Unique indexes allow a payment one entry each for `sending` and `settled`, one for its ending, whichever it is, and one for an arrival after `stopped`, and each bank's reference for a line back only once. `settled` and `refused` exclude each other.
 - **Whole numbers.** Amounts are `bigint`, never zero, and the currency is `SYP`.
 

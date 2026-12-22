@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace BankGateway.Database.Migrations;
 
 [DbContext(typeof(GatewayDbContext))]
-[Migration("20261222202411_AddPaymentOrders")]
-partial class _20261222202411_AddPaymentOrders
+[Migration("20261222212327_AddPaymentOrders")]
+partial class _20261222212327_AddPaymentOrders
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -92,6 +92,12 @@ partial class _20261222202411_AddPaymentOrders
                 b.Property<string>("Refusal")
                     .HasColumnType("text")
                     .HasColumnName("refusal");
+
+                b.Property<bool>("WasBooked")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("was_booked");
 
                 b.HasKey("Partner", "Reference")
                     .HasName("pk_payment_orders");
