@@ -18,15 +18,8 @@ const { tracerProvider, propagator } = startTracesSdk({
   },
 })
 
-/**
- * A page load is recorded with its whole address, also after the app has changed that. What stands behind
- * a question mark there can be a secret, such as the code with which a bank sends somebody back.
- */
-const [page] = performance.getEntriesByType("navigation")
-const hasPlainAddress = !page?.name.includes("?")
-
 for (const instrumentation of [
-  ...(hasPlainAddress ? [new DocumentLoadInstrumentation()] : []),
+  new DocumentLoadInstrumentation(),
   new FetchInstrumentation({
     // Only checks the connection. See shared/connection.
     ignoreUrls: [new URL("/", window.location.origin).href],
