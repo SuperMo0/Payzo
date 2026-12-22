@@ -95,9 +95,13 @@ test("a phone number stays on one line, also with the largest text on a narrow p
 
   const number = page.getByRole("img", { name: "رقم ينتهي" })
   await expect(number).toBeVisible()
-  expect(
-    await number.evaluate((element) => element.getClientRects().length),
-  ).toBe(1)
+  // Each part that keeps its direction has a box of its own, also on one line.
+  const lines = await number.evaluate(
+    (element) =>
+      new Set([...element.getClientRects()].map(({ top }) => Math.round(top)))
+        .size,
+  )
+  expect(lines).toBe(1)
 })
 
 test("the theme follows the phone until the person chooses one", async ({

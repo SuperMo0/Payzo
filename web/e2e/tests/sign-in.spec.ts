@@ -409,17 +409,25 @@ test("the screen for the code says where it is, and never to pass it on", async 
 test("on a small phone, the keyboard covers neither the code nor what is wrong with it", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 360, height: 640 })
   const phone = newNumber()
   await askForCode(page, phone)
-  await code(page).fill(wrongCode(await codeFor(page.request, phone)))
-  await expect(page.getByText("الرمز غير صحيح")).toBeInViewport()
+  const field = page.getByRole("textbox")
+  const problem = page.getByText(/الرمز غير صحيح|That code isn’t right/)
+  for (const language of ["ar", "en"]) {
+    await page.setViewportSize({ width: 360, height: 640 })
+    await page.evaluate((settings) => {
+      localStorage.setItem("payzo.preferences", settings)
+    }, JSON.stringify({ language }))
+    await page.goto("/sign-in/code")
+    await field.fill(wrongCode(await codeFor(page.request, phone)))
+    await expect(problem).toBeInViewport()
 
-  // Playwright has no keyboard on the screen. This is what one leaves of it.
-  await page.setViewportSize({ width: 360, height: 640 - 291 })
+    // Playwright has no keyboard on the screen. This is what the one of an iPhone leaves of it.
+    await page.setViewportSize({ width: 360, height: 640 - 291 })
 
-  await expect(code(page)).toBeInViewport({ ratio: 1 })
-  await expect(page.getByText("الرمز غير صحيح")).toBeInViewport({ ratio: 1 })
+    await expect(field, language).toBeInViewport({ ratio: 1 })
+    await expect(problem, language).toBeInViewport({ ratio: 1 })
+  }
 })
 
 test("the phone solves its sum while somebody types, and nobody notices", async ({

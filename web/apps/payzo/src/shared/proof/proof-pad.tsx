@@ -109,26 +109,28 @@ export function ProofPad({
         {hasPasskey || problem ? (
           <>
             {hasPasskey ? (
-              <>
-                <h1 className="px-2 text-2xl">{title}</h1>
-                {/* Not orange: that is for the digits of the PIN. */}
+              <h1 className="px-2 pb-4 text-2xl">{title}</h1>
+            ) : null}
+            {/* What went wrong stands above the button, where there is room, so the button stays in its place. */}
+            <div className="mt-auto flex flex-col gap-3">
+              {problem ? (
+                <p role="alert" className="px-2 font-bold text-danger">
+                  {problem}
+                </p>
+              ) : null}
+              {/* Not orange: that is for the digits of the PIN. */}
+              {hasPasskey ? (
                 <Button
                   wide
                   variant="strong"
-                  className="mt-4"
                   busy={asking}
                   onClick={() => void askPhone()}
                 >
                   {asking ? null : <ScanFace aria-hidden />}
                   {passkeyLabel}
                 </Button>
-              </>
-            ) : null}
-            {problem ? (
-              <p role="alert" className="mt-3 px-2 font-bold text-danger">
-                {problem}
-              </p>
-            ) : null}
+              ) : null}
+            </div>
           </>
         ) : undefined}
       </PinPad>

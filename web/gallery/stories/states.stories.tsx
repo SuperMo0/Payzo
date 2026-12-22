@@ -1,7 +1,8 @@
 import { Button } from "@payzo/ui/button"
+import { Card } from "@payzo/ui/card"
 import { EmptyState } from "@payzo/ui/empty-state"
 import { ErrorState } from "@payzo/ui/error-state"
-import { Loading, Skeleton } from "@payzo/ui/loading"
+import { Loading, Skeleton, WaitingDots } from "@payzo/ui/loading"
 import { Users } from "lucide-react"
 import { useState } from "react"
 import { useWords } from "./words.ts"
@@ -25,6 +26,21 @@ export const LoadingList = () => (
     </Loading>
   </div>
 )
+
+/** Somebody else has to answer, so nobody knows yet what comes. */
+export const AskingSomebodyElse = () => {
+  const words = useWords({ ar: "نسأل البنك", en: "Asking the bank" })
+  return (
+    <div className="p-3">
+      <Card className="flex items-center justify-center gap-3">
+        <p>{words}</p>
+        <Loading>
+          <WaitingDots />
+        </Loading>
+      </Card>
+    </div>
+  )
+}
 
 export const Empty = () => {
   const words = useWords({

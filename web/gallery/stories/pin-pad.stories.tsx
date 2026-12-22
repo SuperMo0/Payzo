@@ -132,8 +132,8 @@ export const BesideFaceId = () => {
         onError={recordAsUnreachable}
         onComplete={() => Promise.resolve(undefined)}
       >
-        <h1 className="px-2 text-2xl">{words.title}</h1>
-        <Button wide variant="strong" className="mt-4">
+        <h1 className="px-2 pb-4 text-2xl">{words.title}</h1>
+        <Button wide variant="strong" className="mt-auto">
           <ScanFace aria-hidden />
           {words.unlock}
         </Button>

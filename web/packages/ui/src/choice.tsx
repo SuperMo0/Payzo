@@ -23,7 +23,7 @@ export function Choice<Value extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="relative flex min-h-11 items-center justify-center rounded-inner px-1 text-center leading-tight font-bold outline-ink transition-colors has-checked:bg-strong has-checked:text-on-strong has-checked:outline-1 not-has-focus-visible:has-checked:outline-transparent has-focus-visible:outline-2"
+            className="relative flex min-h-11 items-center justify-center rounded-inner px-1 text-center leading-tight font-bold outline-ink transition-colors has-checked:bg-strong has-checked:text-on-strong has-checked:outline-1 not-has-focus-visible:has-checked:outline-transparent has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
           >
             {/* As large as the option, for people who feel their way with a screen reader. */}
             <input

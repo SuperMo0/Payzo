@@ -30,6 +30,7 @@ export function CodeScreen() {
   /** Has nothing to do with the code, so the same one can be sent again. */
   const [problem, setProblem] = useState<string>()
   const textId = useId()
+  const warningId = useId()
 
   const type = (code: string) => {
     setCode(code)
@@ -74,12 +75,8 @@ export function CodeScreen() {
         <Card className="p-4">
           <CodeField
             autoFocus
-            aria-describedby={textId}
+            aria-describedby={`${textId} ${warningId}`}
             label={t("signIn.code.label")}
-            // Telegram writes its message itself, so this is the only place to say it.
-            hint={t("signIn.code.warning", {
-              address: addressText(signIn?.address ?? ""),
-            })}
             error={wrong.code}
             readOnly={sending}
             ref={field}
@@ -87,6 +84,13 @@ export function CodeScreen() {
             onValueChange={type}
             onComplete={(code) => void send(code)}
           />
+          {/* Telegram writes its message itself, so this is the only place to say it. It isn't the field's hint,
+              because an error would take its place (ADR 0009). */}
+          <p id={warningId} className="mt-2 text-sm">
+            {t("signIn.code.warning", {
+              address: addressText(signIn?.address ?? ""),
+            })}
+          </p>
         </Card>
         {problem ? (
           <p role="alert" className="px-2 font-bold text-danger">
