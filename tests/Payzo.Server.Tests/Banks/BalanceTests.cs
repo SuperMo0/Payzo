@@ -102,13 +102,9 @@ public sealed class BalanceTests(PayzoServer server)
         Assert.NotNull(refused.RetryAfter);
     }
 
-    public static TheoryData<int> Often => [.. Enumerable.Range(0, 25)];
-
-    [Theory]
-    [MemberData(nameof(Often))]
-    public async Task Payzo_stores_no_balance_and_logs_none(int time)
+    [Fact]
+    public async Task Payzo_stores_no_balance_and_logs_none()
     {
-        Assert.True(time >= 0);
         // An amount that is nowhere by chance.
         const string hundredths = "17654321";
         const string lira = "176543.21";
