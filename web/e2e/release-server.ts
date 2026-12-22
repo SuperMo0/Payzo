@@ -7,22 +7,28 @@ import {
 import type { AddressInfo } from "node:net"
 import { type Page, test as base } from "@playwright/test"
 
-/** In the next release, the tab "Me" has another name. */
-export const OLD_NAME = "ملفي"
-export const NEW_NAME = "حسابي"
+/** What each release calls the tab "Me". Only the first one is real: see `renamed`. */
+export const RELEASES = { first: "ملفي", next: "حسابي", third: "صفحتي" }
 
 type Answer = { status: number; headers: Headers; body: Buffer }
 
 /**
  * Stands in front of the real stack under test, as a phone company and a new release would: it can be
- * unreachable or slow, and it can publish a next release, whose files all have new names.
+ * unreachable, slow or in trouble, and it can publish other releases, whose files all have new names.
  */
 export class ReleaseServer {
   /** Every address that was asked for, in order. */
   readonly asked: string[] = []
-  /** `next` is a finished release. During `halfway`, the page is still the old one. */
-  release: "first" | "halfway" | "next" = "first"
+  release: keyof typeof RELEASES = "first"
+  /** The new files are there, but the page is still the one of the first release. */
+  halfway = false
+  /** The app of this release fails as soon as it starts. */
+  broken: keyof typeof RELEASES | undefined
   reachable = true
+  /** Every answer is an error, as while Payzo's own server is down. */
+  inTrouble = false
+  /** Added to the service worker, to change the browser around it. */
+  aroundWorker = ""
   /** Whether the answers to these addresses are held back. */
   held: ((path: string) => boolean) | undefined
   /** What the API answers instead of its own words. */
@@ -75,7 +81,9 @@ export class ReleaseServer {
     if (this.held?.(path))
       await new Promise<void>((go) => this.waiting.push(go))
 
-    const { status, headers, body } = await this.file(path, request)
+    const { status, headers, body } = this.inTrouble
+      ? { status: 503, headers: new Headers(), body: "" }
+      : await this.file(path, request)
     // A browser may forget such a file at any time, so no test counts on what it remembers.
     if (path.startsWith("/assets/")) headers.set("cache-control", "no-store")
     response.writeHead(status, Object.fromEntries(headers))
@@ -93,31 +101,26 @@ export class ReleaseServer {
     if (request.method === "POST" || path.startsWith("/api/"))
       return this.fetch(path, request)
 
-    const isNext =
-      this.release === "next" ||
-      (this.release === "halfway" && path !== "/" && path !== "/index.html")
-    if (!isNext) return this.fetch(path, request)
-
-    // The old files are gone, and the new ones have other names.
-    if (path.startsWith("/assets/") && !NEW_FILE.test(path))
+    // Only the files of the release that is out now are there.
+    const { release } = this
+    const [, name = "first"] = /-(next|third)\.\w+$/.exec(path) ?? []
+    if (path.startsWith("/assets/") && name !== release)
       return this.fetch("/assets/gone.js")
-    const answer = await this.fetch(path.replace(NEW_FILE, "$1"))
+    const answer = await this.fetch(path.replace(`-${name}.`, "."))
     if (!/html|javascript|css/.test(answer.headers.get("content-type") ?? ""))
       return answer
-    const text = next(answer.body.toString())
-    return {
-      ...answer,
-      body: Buffer.from(path === "/sw.js" ? await this.nextList(text) : text),
-    }
-  }
 
-  /** The service worker of the next release knows its page by its fingerprint. */
-  private async nextList(worker: string) {
-    const page = next((await this.fetch("/")).body.toString())
-    const hash = createHash("sha256").update(page).digest("base64")
-    return worker
-      .replace(/"id":"(\w+)"/, '"id":"$1-next"')
-      .replace(/"page":"[^"]+"/, `"page":"sha256-${hash}"`)
+    let text = answer.body.toString()
+    const isPage = answer.headers.get("content-type")!.includes("html")
+    if (release !== "first" && !(isPage && this.halfway))
+      text = renamed(text, release)
+    if (path === "/sw.js") {
+      const page = renamed((await this.fetch("/")).body.toString(), release)
+      text = this.aroundWorker + withPage(text, page)
+    }
+    if (release === this.broken && /\/index-.*\.js$/.test(path))
+      text = `throw new Error("a broken release");${text}`
+    return { ...answer, body: Buffer.from(text) }
   }
 
   private async fetch(path: string, request?: IncomingMessage) {
@@ -144,12 +147,21 @@ export class ReleaseServer {
   }
 }
 
-const NEW_FILE = /-next(\.\w+)$/
+/** What this file of the first release looks like in another one: every name in it is new. */
+const renamed = (text: string, release: keyof typeof RELEASES) =>
+  release === "first"
+    ? text
+    : text
+        .replaceAll(/([\w-]+-[\w-]{8})\.(js|css|woff2)\b/g, `$1-${release}.$2`)
+        .replace(/(name="release" content="|"id":")\w+/, `$&-${release}`)
+        .replaceAll(RELEASES.first, RELEASES[release])
 
-const next = (text: string) =>
-  text
-    .replaceAll(/([\w-]+-[\w-]{8})\.(js|css|woff2)\b/g, "$1-next.$2")
-    .replaceAll(OLD_NAME, NEW_NAME)
+/** The service worker knows its page by its fingerprint. */
+const withPage = (worker: string, page: string) =>
+  worker.replace(
+    /"page":"[^"]+"/,
+    `"page":"sha256-${createHash("sha256").update(page).digest("base64")}"`,
+  )
 
 /** Tests with a server of their own, whose app starts with nothing on the phone. */
 export const test = base.extend<{ server: ReleaseServer }>({

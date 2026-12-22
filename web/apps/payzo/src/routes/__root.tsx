@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-router"
 import { CircleUser, House, ReceiptText, ScanLine, Send } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { AppStatus } from "@/shared/app-status"
+import { OfflineNotice } from "@/shared/connection/offline-notice"
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   { component: Root },
@@ -32,7 +32,7 @@ function Root() {
         <Outlet />
       </main>
       <div className="sticky bottom-0">
-        <AppStatus />
+        <OfflineNotice />
         <TabBar label={t("tabs.label")}>
           {TABS.map(({ to, name, ...tab }) => (
             <Tab

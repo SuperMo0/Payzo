@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { InstallOffer } from "@/features/install/install-offer"
 import { WelcomeScreen } from "@/features/welcome/welcome-screen"
 import { getGetWelcomeQueryOptions } from "@/shared/api/generated/payzo"
+import { UpdateOffer } from "@/shared/releases/update-offer"
 
 export const Route = createFileRoute("/")({
   // Asks for the data while the screen's own code is still downloading. The screen shows any error.
@@ -16,6 +17,7 @@ function Home() {
   return (
     <WelcomeScreen>
       <InstallOffer />
+      <UpdateOffer />
     </WelcomeScreen>
   )
 }

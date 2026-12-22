@@ -1,18 +1,19 @@
 import { create } from "zustand"
 import { recordError } from "@/shared/telemetry/record-error"
 
-/**
- * A newer release of the app. The service worker fetches it in the background, and the app goes on
- * with the old one until the person chooses the new one. It is never changed under their hands.
+/*
+ * Opening the app or loading it again always brings the newest release: see src/service-worker. This
+ * is for an app that stays open. A newer release arrives in the background, and the app goes on with
+ * its own until the person chooses the new one. It is never changed under their hands.
  */
-type Release = {
-  /** It is on the phone, or in use in another tab. */
+type NewRelease = {
+  /** It is on the phone. */
   ready: boolean
-  /** The person said "later". The offer comes back when the app opens again. */
+  /** The person said "later", which lasts until the app looks for a new release again. */
   later: boolean
   loading: boolean
 }
-export const useNewRelease = create<Release>()(() => ({
+export const useNewRelease = create<NewRelease>()(() => ({
   ready: false,
   later: false,
   loading: false,
@@ -20,34 +21,38 @@ export const useNewRelease = create<Release>()(() => ({
 
 /** How often to look for a new release while the app stays open. */
 const CHECK_EVERY_MS = 15 * 60_000
-/** How long the new release may take to start before the page is loaded again anyway. */
-const START_WITHIN_MS = 3_000
-
-const offer = () => {
-  useNewRelease.setState({ ready: true, later: false })
-}
 
 let registration: ServiceWorkerRegistration | undefined
 let lastCheck = 0
+
+/** The release this page belongs to. vite/service-worker.ts writes it there. */
+const RELEASE =
+  document.querySelector<HTMLMetaElement>("meta[name=release]")?.content
+
+// `pnpm dev` has no service worker, and neither has, for example, the browser inside another app.
+const canKeepFiles = RELEASE !== undefined && "serviceWorker" in navigator
+
+if (canKeepFiles) {
+  // The service worker says which release it has kept, as soon as it has all of it.
+  navigator.serviceWorker.addEventListener("message", ({ data }) => {
+    useNewRelease.setState({ ready: data !== RELEASE, later: false })
+  })
+  // While this page is open, it leaves the files of this release on the phone.
+  void navigator.locks.request(
+    RELEASE,
+    { mode: "shared" },
+    () => new Promise(() => undefined),
+  )
+}
 
 /**
  * Lets the service worker keep the app's files. Call it once, when the first screen is done, because
  * on a slow connection nothing may get in its way.
  */
 export async function startServiceWorker() {
-  // `pnpm dev` has none, and neither has, for example, the browser inside another app.
-  if (import.meta.env.DEV || !("serviceWorker" in navigator)) return
-  const { serviceWorker } = navigator
-  let wasInUse = serviceWorker.controller !== null
-  serviceWorker.addEventListener("controllerchange", () => {
-    if (useNewRelease.getState().loading) window.location.reload()
-    // Somebody chose the new release in another tab. This one still shows the old release.
-    else if (wasInUse) offer()
-    wasInUse = true
-  })
-
+  if (!canKeepFiles) return
   try {
-    registration = await serviceWorker.register("/sw.js", {
+    registration = await navigator.serviceWorker.register("/sw.js", {
       updateViaCache: "none",
     })
   } catch (error) {
@@ -55,10 +60,9 @@ export async function startServiceWorker() {
     return
   }
   lastCheck = Date.now()
-  if (registration.waiting && wasInUse) offer()
-  follow(registration.installing)
+  recordFailure(registration)
   registration.addEventListener("updatefound", () => {
-    follow(registration?.installing ?? null)
+    recordFailure(registration!)
   })
   document.addEventListener("visibilitychange", () => {
     if (
@@ -69,23 +73,21 @@ export async function startServiceWorker() {
   })
 }
 
-function follow(arriving: ServiceWorker | null) {
-  let arrived = false
-  arriving?.addEventListener("statechange", () => {
-    if (arriving.state === "installed") {
-      arrived = true
-      // The very first one doesn't replace anything.
-      if (navigator.serviceWorker.controller) offer()
-    }
-    // The browser tries again the next time it looks. A release that never arrives must not go unseen.
-    if (arriving.state === "redundant" && !arrived)
+/** The browser tries again the next time it looks. A release that never arrives must not go unseen. */
+function recordFailure({ installing }: ServiceWorkerRegistration) {
+  if (!installing) return
+  // Not a listener, because the very first one is found twice.
+  installing.onstatechange = () => {
+    installing.onstatechange = null
+    if (installing.state === "redundant")
       recordError(new Error("The app's files couldn't all be kept"))
-  })
+  }
 }
 
 /** Looks for a newer release now. When there is one, the offer appears once it has arrived. */
 export async function checkForNewRelease() {
   lastCheck = Date.now()
+  useNewRelease.setState({ later: false })
   try {
     await registration?.update()
   } catch {
@@ -95,17 +97,8 @@ export async function checkForNewRelease() {
 
 /** Loads the page again, with the new release. Whatever was typed is lost, so ask the person first. */
 export function loadNewRelease() {
-  if (useNewRelease.getState().loading) return
   useNewRelease.setState({ loading: true })
-  const waiting = registration?.waiting
-  if (!waiting) {
-    window.location.reload()
-    return
-  }
-  waiting.postMessage("start-using")
-  setTimeout(() => {
-    window.location.reload()
-  }, START_WITHIN_MS)
+  window.location.reload()
 }
 
 export function decideLater() {

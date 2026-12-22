@@ -65,11 +65,14 @@ test.describe("on an iPhone", () => {
         await expectFits(page)
       })
       await test.step("a new release", async () => {
-        server.release = "next"
+        const buttons = page.getByRole("status").getByRole("button")
         await page.goto(`${server.url}/me`)
-        await expect(page.getByRole("status").getByRole("button")).toHaveCount(
-          2,
-        )
+        await page.getByRole("heading", { level: 1 }).waitFor()
+        server.release = "next"
+        const other = await page.context().newPage()
+        await other.goto(server.url) // brings the new release to the phone
+        await expect(buttons).toHaveCount(2)
+        await other.close()
         await expectFocusInSight(page)
         await expectAccessible(page)
         await expectFits(page)
@@ -78,10 +81,7 @@ test.describe("on an iPhone", () => {
         server.reachable = false
         await page.goto(server.url)
         await page.getByRole("alert").waitFor()
-        await expect(page.getByRole("status")).not.toBeEmpty()
-        await expect(page.getByRole("status").getByRole("button")).toHaveCount(
-          0,
-        )
+        await expect(page.locator("[role=status]:not(:empty)")).toHaveCount(1)
         await expectAccessible(page)
         await expectFits(page)
       })

@@ -85,6 +85,6 @@ async function firstScreenIsDone() {
   await document.fonts.ready
 }
 
-// The page came from this phone, so nothing has shown yet that there is a connection.
+// The page can come from this phone, so nothing has shown yet that there is a connection.
 if ("serviceWorker" in navigator && navigator.serviceWorker.controller)
   void checkConnection()
