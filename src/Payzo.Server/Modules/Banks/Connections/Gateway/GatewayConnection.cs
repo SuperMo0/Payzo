@@ -160,13 +160,21 @@ internal sealed partial class GatewayConnection(
                 return false;
             }
 
+            // However long this server stood still since somebody looked at the clock, for example because its machine was moved:
+            // the instruction runs out when the last one may. After that, Payzo believes "I don't know it" (ADR 0005).
+            var lastMoment = payment.ApprovedAt + Times.SendFor + SignedMessages.CountsFor;
+            if (time.GetUtcNow() >= lastMoment)
+            {
+                throw new BankConnectionException(BankProblem.NoAnswer, "It was too late to send it.");
+            }
+
             isOnItsWay = true;
             PaymentSent(payment.Id, payment.From.Bank);
             // Not marked as safe to repeat, although it is: how often it is sent, and until when, decides whoever takes care
             // of the payment.
             var answer = await AskAsync(
                 "payments", token, id, IsoMessages.PaymentOrder, PaymentMessages.WriteOrder(id, payment, time.GetUtcNow()), IsoMessages.PaymentStatus,
-                cancellationToken, isSafeToRepeat: false);
+                cancellationToken, isSafeToRepeat: false, lastMoment);
             _ = PaymentMessages.ReadStatus(answer, payment);
             return true;
         }
@@ -307,16 +315,17 @@ internal sealed partial class GatewayConnection(
 
     /// <summary>Sends a signed message, and opens the signed answer to it.</summary>
     /// <param name="isSafeToRepeat">True for a question: it changes nothing, so it can be sent again by itself.</param>
+    /// <param name="notAfter">When it must not count any more, if that is earlier than usual.</param>
     /// <returns>The message in the answer.</returns>
     private async Task<string> AskAsync(
         string address, string token, string id, string questionKind, string question, string answerKind, CancellationToken cancellationToken,
-        bool isSafeToRepeat = true)
+        bool isSafeToRepeat = true, DateTimeOffset? notAfter = null)
     {
         var bank = gateway.Issuer!.AbsoluteUri;
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(gateway.ServerAddress!, address));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Content = new StringContent(
-            messages.Sign(new(questionKind, id, Sender: gateway.ClientId, Receiver: bank), question, keys.Messages), mediaType: new("application/jwt"));
+            messages.Sign(new(questionKind, id, Sender: gateway.ClientId, Receiver: bank), question, keys.Messages, notAfter), mediaType: new("application/jwt"));
         try
         {
             var bankClient = http.CreateClient(HttpClientFor(gateway.Id));

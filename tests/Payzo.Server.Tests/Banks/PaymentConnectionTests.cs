@@ -1,7 +1,10 @@
+using System.Buffers.Text;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Banks.Connections;
@@ -292,6 +295,39 @@ public sealed class PaymentConnectionTests(PayzoServer server)
         Task<SendOutcome> SendAsync(PayzoServer.RunningServer copy) => WithBanksAsync(payer, banks => banks.SendAsync(payment, payer.Account.Id, GoesOut, Cancelled), copy);
     }
 
+    /// <summary>
+    /// The server looks at the clock, and then its machine stands still for some minutes, right before the instruction goes out.
+    /// By now, somebody else may have believed "I don't know it". So the instruction must not begin to count from now.
+    /// </summary>
+    /// <param name="minutes">How long it stands still.</param>
+    /// <param name="countsUntil">How many minutes after the approval the instruction runs out. Null if it isn't sent any more.</param>
+    [Theory]
+    [InlineData(0, 5)]
+    [InlineData(4, 9)]
+    [InlineData(9, 10)]
+    [InlineData(10, null)]
+    public async Task An_instruction_that_goes_out_late_does_not_count_for_longer(int minutes, int? countsUntil)
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var bank = server.Bank.Another(clock, settings: server.Bank.ItsName);
+        long? until = null;
+        await using var copy = server.StartWith(
+            services => services.AddHttpClient(GatewayConnection.HttpClientFor("test-banks")).AddHttpMessageHandler(() => new Reading(seen => until = seen)),
+            clock, ("Banks:Gateways:0:ServerAddress", bank.Address.AbsoluteUri));
+        var (payer, recipient) = (await NewCustomerAsync("jasmine"), await NewCustomerAsync("jasmine"));
+        var payment = Pay(payer, recipient, 100) with { ApprovedAt = clock.GetUtcNow() };
+
+        await WithBanksAsync(payer, banks => banks.SendAsync(payment, payer.Account.Id, StandsStill, Cancelled), copy);
+
+        Assert.Equal(countsUntil is { } most ? payment.ApprovedAt.AddMinutes(most).ToUnixTimeSeconds() : null, until);
+
+        Task<bool> StandsStill(CancellationToken cancellationToken)
+        {
+            clock.Advance(TimeSpan.FromMinutes(minutes));
+            return Task.FromResult(true);
+        }
+    }
+
     private static Task<bool> Yes(CancellationToken cancellationToken) => Task.FromResult(true);
 
     private sealed record Customer(Guid Id, PaymentAccount Account);
@@ -333,6 +369,21 @@ public sealed class PaymentConnectionTests(PayzoServer server)
     {
         var link = await server.Bank.AtTheCounterAsync(counter => counter.LinkAsync(customer.Account.Bank, customer.Account.Number, Cancelled));
         return (long)((await server.Bank.AskCoreAsync(core => core.ReadBalanceAsync(link, Cancelled), customer.Account.Bank))!.Amount * 100);
+    }
+
+    /// <summary>Reads until when an order counts.</summary>
+    private sealed class Reading(Action<long> seen) : DelegatingHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.AbsolutePath == "/payments")
+            {
+                var jwt = await request.Content!.ReadAsStringAsync(cancellationToken);
+                seen(JsonElement.Parse(Base64Url.DecodeFromChars(jwt.Split('.')[1])).GetProperty("exp").GetInt64());
+            }
+
+            return await base.SendAsync(request, cancellationToken);
+        }
     }
 
     /// <summary>Counts the orders that go out to a bank.</summary>
