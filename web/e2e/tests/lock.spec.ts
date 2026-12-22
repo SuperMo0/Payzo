@@ -203,13 +203,16 @@ test("when the server has locked the phone, the app shows it, and carries on aft
 async function touch(page: Page, target: Locator) {
   const chrome = await page.context().newCDPSession(page)
   const { x, y, width, height } = (await target.boundingBox())!
-  const finger = { x: x + width / 2, y: y + height / 2 }
-  const send = (type: "touchStart" | "touchMove" | "touchEnd", at = [finger]) =>
-    chrome.send("Input.dispatchTouchEvent", { type, touchPoints: at })
-  await send("touchStart")
+  await chrome.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
+  })
   return {
-    slideAway: () => send("touchMove", [{ x: finger.x, y: finger.y - 200 }]),
-    lift: () => send("touchEnd", []),
+    lift: () =>
+      chrome.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      }),
   }
 }
 
@@ -366,7 +369,8 @@ test.describe("a tap in the moment in which the phone locks", () => {
     await expect(page).toHaveURL("/pay")
   })
 
-  test("doesn't count when the finger slides off the link", async ({
+  // Browsers cancel a touch that slides away, and say so. With a mouse, they leave it to the app.
+  test("doesn't count when a mouse lets go somewhere else", async ({
     page,
   }) => {
     const number = await signUp(page)
@@ -374,10 +378,11 @@ test.describe("a tap in the moment in which the phone locks", () => {
     await expect(title(page)).toHaveText(HOME)
     lockOnServer(number)
 
-    const finger = await touch(page, me(page))
+    await me(page).hover()
+    await page.mouse.down()
     await locked(page)
-    await finger.slideAway()
-    await finger.lift()
+    await page.mouse.move(10, 10)
+    await page.mouse.up()
     await tapPin(page)
 
     await expect(title(page)).toHaveText(HOME)

@@ -10,7 +10,7 @@ import { useLock } from "./api/session"
  * one tap can come in the middle of the next.
  */
 
-/** A browser needs a moment to make a click of a tap, and never longer than this. */
+/** The click follows the finger after a moment. After this time none comes, such as after a long press. */
 const CLICK_WITHIN_MS = 500
 
 /** The finger on a link, until the browser has made a click of it. */
@@ -31,22 +31,20 @@ export function keepTaps(open: (href: string) => void) {
     const link = target instanceof Element && target.closest("a[href]")
     if (!link) return
     touch = { href: link.getAttribute("href")! }
-    // Once a link has left the page, some browsers tell only the link what the finger does.
+    // Once the link has left the page, the end of its touch may reach only the link (MDN, `Touch.target`).
     link.addEventListener("pointerup", onLift)
-    link.addEventListener("pointercancel", forget)
   }
   const onLift = () => {
     if (!touch) return
     touch.liftedAt = Date.now()
     openIfLocked()
   }
-  const forget = () => {
+  const onClick = () => {
     touch = undefined
   }
 
   window.addEventListener("pointerdown", onDown, { capture: true })
   window.addEventListener("pointerup", onLift, { capture: true })
-  window.addEventListener("pointercancel", forget, { capture: true })
-  window.addEventListener("click", forget, { capture: true })
+  window.addEventListener("click", onClick, { capture: true })
   useLock.subscribe(openIfLocked)
 }
