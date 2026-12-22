@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router"
 import { CircleUser, House, ReceiptText, ScanLine, Send } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { useLock } from "@/shared/api/session"
 import { OfflineNotice } from "@/shared/connection/offline-notice"
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
@@ -29,6 +30,7 @@ function Root() {
     shouldThrow: false,
     select: ({ status }) => status === "success",
   })
+  const locked = useLock(({ locked }) => locked)
   return (
     <div className="flex min-h-dvh flex-col">
       <main
@@ -39,7 +41,7 @@ function Root() {
       </main>
       <div className="sticky bottom-0">
         <OfflineNotice />
-        {signedIn ? (
+        {signedIn && !locked ? (
           <TabBar label={t("tabs.label")}>
             {TABS.map(({ to, name, ...tab }) => (
               <Tab

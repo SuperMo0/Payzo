@@ -1,0 +1,72 @@
+import { buttonStyle } from "@payzo/ui/button"
+import { EmptyState } from "@payzo/ui/empty-state"
+import { Link } from "@tanstack/react-router"
+import { Check } from "lucide-react"
+import { useState } from "react"
+import { useTranslation } from "react-i18next"
+import { useChangePin } from "@/shared/api/generated/me"
+import { refusalOf } from "@/shared/api/problem-of"
+import { UnreachableError } from "@/shared/api/send"
+import { BackLink } from "@/shared/back-link"
+import { ChoosePin } from "@/shared/choose-pin"
+import { useErrorWords } from "@/shared/error-words"
+import { usePageTitle } from "@/shared/page-title"
+import { ApprovalPad } from "@/shared/proof/approval-pad"
+
+type Step = { name: "approve"; why?: string } | { name: "choose" | "done" }
+
+/** First an approval, so that a wrong PIN shows at once, and then the new PIN, typed twice. */
+export function ChangePinScreen() {
+  const { t } = useTranslation()
+  usePageTitle(t("changePin.title"))
+  const wordsFor = useErrorWords()
+  const changePin = useChangePin()
+  const [step, setStep] = useState<Step>({ name: "approve" })
+
+  if (step.name === "done")
+    return (
+      <EmptyState
+        heading="h1"
+        icon={Check}
+        title={t("changePin.done")}
+        action={
+          <Link to="/me" className={buttonStyle()}>
+            {t("changePin.back")}
+          </Link>
+        }
+      >
+        {t("changePin.doneText")}
+      </EmptyState>
+    )
+  return (
+    <>
+      <BackLink to="/me" />
+      {step.name === "approve" ? (
+        <ApprovalPad
+          what="changePin"
+          why={step.why}
+          onApproved={() => {
+            setStep({ name: "choose" })
+          }}
+        />
+      ) : (
+        <ChoosePin
+          title={t("changePin.new")}
+          onChosen={async (pin) => {
+            await changePin.mutateAsync({ data: { pin } })
+            setStep({ name: "done" })
+          }}
+          explain={(error) => {
+            // The approval is used up, or nobody knows whether it is.
+            const isLost = error instanceof UnreachableError
+            if (!isLost && refusalOf(error) !== "approval-needed")
+              return Promise.resolve(wordsFor(error))
+            const why = isLost ? t("changePin.unsure") : wordsFor(error)
+            setStep({ name: "approve", why })
+            return Promise.resolve(undefined)
+          }}
+        />
+      )}
+    </>
+  )
+}

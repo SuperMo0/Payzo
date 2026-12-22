@@ -1,0 +1,118 @@
+import { Button } from "@payzo/ui/button"
+import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
+import { PinPad } from "@payzo/ui/pin-pad"
+import { ScanFace } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { useTranslation } from "react-i18next"
+import type { Proof } from "@/shared/api/generated/model"
+import { recordProblem, refusalOf } from "@/shared/api/problem-of"
+import { setHasPasskey, useLock } from "@/shared/api/session"
+import { useErrorWords } from "@/shared/error-words"
+
+type ProofPadProps = {
+  /** The screen's title, where Face ID is turned on. */
+  title: string
+  /** The words on the button for it. */
+  passkeyLabel: string
+  /** The screen's title where only the PIN is left. */
+  pinTitle: string
+  hint?: string
+  /** Why the person is here again. */
+  initialError?: string
+  /** Asks the server for what the phone has to sign. */
+  askForPasskey: () => Promise<{ options?: unknown }>
+  /** Sends the proof. If it was right, the next screen takes the place of this one. */
+  onProof: (proof: Proof) => Promise<unknown>
+}
+
+/**
+ * Asks somebody who is signed in to show that it is them: one button for Face ID or a fingerprint, if
+ * it is turned on for this phone, and always the PIN.
+ */
+export function ProofPad({
+  title,
+  passkeyLabel,
+  pinTitle,
+  hint,
+  initialError,
+  askForPasskey,
+  onProof,
+}: ProofPadProps) {
+  const { t } = useTranslation()
+  const wordsFor = useErrorWords()
+  const hasPasskey = useLock(({ hasPasskey }) => hasPasskey)
+  const [asking, setAsking] = useState(false)
+  const [problem, setProblem] = useState(hasPasskey ? initialError : undefined)
+  const screen = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  useFocusOnContentAfter(screen)
+  // It takes the place of another screen, so people who use a keyboard or a screen reader start here.
+  useEffect(() => {
+    button.current?.focus()
+  }, [])
+
+  const explain = (error: unknown) => {
+    const words = wordsFor(error)
+    return refusalOf(error) === "too-many-pins" && hasPasskey
+      ? `${words} ${t("proof.passkeyInstead")}`
+      : words
+  }
+
+  const askPhone = async () => {
+    setAsking(true)
+    setProblem(undefined)
+    try {
+      const { signWithPasskey } = await import("./passkeys")
+      const passkey = await signWithPasskey((await askForPasskey()).options)
+      if (passkey) await onProof({ passkey })
+      else setProblem(t("proof.cancelled"))
+    } catch (error) {
+      setProblem(explain(error))
+      // Turned off in another tab. The PIN is still there, and says so.
+      if (refusalOf(error) === "no-passkey") setHasPasskey(false)
+    }
+    setAsking(false)
+  }
+
+  return (
+    <div ref={screen} className="flex grow flex-col">
+      {hasPasskey ? (
+        <>
+          <h1 className="text-xl">{title}</h1>
+          <Button
+            ref={button}
+            wide
+            className="mt-6"
+            busy={asking}
+            onClick={() => void askPhone()}
+          >
+            {asking ? null : <ScanFace aria-hidden />}
+            {passkeyLabel}
+          </Button>
+        </>
+      ) : null}
+      {problem ? (
+        <p role="alert" className="mt-3 text-center text-sm text-danger">
+          {problem}
+        </p>
+      ) : null}
+      <PinPad
+        autoFocus={!hasPasskey}
+        heading={hasPasskey ? "h2" : "h1"}
+        label={hasPasskey ? t("proof.orPin") : pinTitle}
+        hint={hint}
+        initialError={hasPasskey ? undefined : initialError}
+        onComplete={async (pin) => {
+          setProblem(undefined)
+          try {
+            await onProof({ pin })
+            return undefined
+          } catch (error) {
+            return explain(error)
+          }
+        }}
+        onError={recordProblem}
+      />
+    </div>
+  )
+}

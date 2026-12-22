@@ -1,31 +1,17 @@
-import { waitText } from "@payzo/ui/lib/format"
-import { useLook } from "@payzo/ui/lib/look"
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
-import { useTranslation } from "react-i18next"
 import type { SignInResponse } from "@/shared/api/generated/model"
-import { recordProblem, refusalOf } from "@/shared/api/problem-of"
-import { ServerError } from "@/shared/api/send"
+import { refusalOf } from "@/shared/api/problem-of"
 import { forgetSession, startSession } from "@/shared/api/session"
+import { useErrorWords } from "@/shared/error-words"
+import { canUsePasskeys } from "@/shared/proof/can-use-passkeys"
 import { signInQuery, STEPS } from "./steps"
-
-/** The server's refusals that these screens have words for. */
-const EXPLAINED = [
-  "invalid-phone",
-  "too-many-codes",
-  "wrong-code",
-  "unusable-code",
-  "obvious-pin",
-  "wrong-pin",
-  "too-many-pins",
-] as const
 
 /** Moves through the sign-in, and finds the words for what goes wrong on the way. */
 export function useSteps() {
-  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const router = useRouter()
-  const look = useLook()
+  const wordsFor = useErrorWords()
 
   return {
     /** Shows the screen for the step that the server is at now. */
@@ -36,10 +22,17 @@ export function useSteps() {
       await router.navigate({ to: STEPS[signIn.step], replace })
     },
 
-    /** Signed in. */
-    finish: async () => {
+    /** Signed in. Somebody new is asked whether they want Face ID, if their phone has it. */
+    finish: async ({ isNew = false } = {}) => {
+      const offersFaceId = isNew && (await canUsePasskeys())
       startSession()
-      await router.navigate({ to: "/", replace: true })
+      await (offersFaceId
+        ? router.navigate({
+            to: "/me/face-id",
+            state: { isNew: true },
+            replace: true,
+          })
+        : router.navigate({ to: "/", replace: true }))
       queryClient.removeQueries({ queryKey: signInQuery.queryKey }) // it holds the number
     },
 
@@ -48,8 +41,7 @@ export function useSteps() {
      * step, because it took too long, or because an answer got lost: then the right screen comes.
      */
     explain: async (error: unknown) => {
-      const refusal = refusalOf(error)
-      if (refusal === "wrong-step") {
+      if (refusalOf(error) === "wrong-step") {
         await queryClient.invalidateQueries({
           queryKey: signInQuery.queryKey,
           refetchType: "none",
@@ -58,17 +50,7 @@ export function useSteps() {
         await router.invalidate()
         return undefined
       }
-
-      const explained = EXPLAINED.find((name) => name === refusal)
-      if (explained) {
-        const seconds =
-          error instanceof ServerError ? error.retryAfterSeconds : undefined
-        return t(`signIn.refused.${explained}`, {
-          wait: waitText(seconds ?? 60, look),
-        })
-      }
-      const problem = recordProblem(error)
-      return `${t(`error.${problem}.title`, { ns: "ui" })}. ${t(`error.${problem}.whatToDo`, { ns: "ui" })}`
+      return wordsFor(error)
     },
   }
 }
