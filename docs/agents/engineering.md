@@ -9,6 +9,7 @@
 - **Input** is validated at the edge with .NET's built-in validation, and FluentValidation for richer rules.
 - **Outside calls** go through `Microsoft.Extensions.Http.Resilience`: time limits, retries with jitter, and circuit breakers. Money instructions follow `money.md` instead of blind retries.
 - **Caching** goes through `HybridCache`, for data that is read often and changes rarely, such as limits and fee tables. Never balances.
+- **Words for people** are in the language the app asks for: read it from `RequestLanguage.Current`. Numbers and dates never follow it.
 - **Time** comes from `TimeProvider`. **Settings** are typed options, checked when the server starts.
 - **Logs** are written with `[LoggerMessage]` methods (source-generated), whose parameters are named after what they hold.
 - **Personal data** stays out of logs, traces and URLs. As a second line of defence, the server's console and the collector mask Syrian mobile numbers, and values whose name says they are personal, such as `phone` or `pin`. Both lists are in `deploy/telemetry/personal-data`.
@@ -22,12 +23,29 @@
 - **Zod at every boundary:** API answers (generated already), forms, search params, QR codes and stored settings.
 - **Every screen** has a loading, error and success state. `ErrorState` words the error and offers a retry; `useLastError` keeps it on screen while the retry runs. `welcome-screen.tsx` shows the pattern.
 - **Error boundaries** catch a screen that breaks: every route has one, and risky parts such as the camera get their own. They show `ErrorState`, and `recordError` sends the error to telemetry without its message, which can hold personal data.
-- **Words** come from `src/shared/i18n`, Arabic first. Use logical styles (`ms-`, `pe-`, `text-start`) so layouts work in both directions.
-- **Components** come from shadcn/ui on Base UI and are restyled in `src/shared/ui`. Things people tap are at least 44 px high.
+- **Words** come from `src/shared/i18n`, Arabic first, and those of the shared components from `web/packages/ui/src/words`. Every change is made in both languages.
 - **Browser rules.** `web/Caddyfile` tells the browser to load everything from our own address, to ignore scripts and styles written into the page, and to refuse what could spy on a person, such as the microphone and the location. A ticket that needs more widens that one rule and tests it in `web/e2e/tests/browser-rules.spec.ts`.
+
+## Look
+
+Every app gets its look from `web/packages/ui` (`@payzo/ui`), and `web/gallery` shows each component there in both languages and themes. "Brand and design" in issue #22 has the reasons.
+
+- **Named values.** Colours, text sizes, corners, shadows and motion are in `src/tokens.css`. In classes, also after `@apply`, lint refuses any other, spaces outside our seven steps, lengths in `px` or `rem`, and the `style` attribute. It can't judge widths and heights in steps (`size-11`) or plain declarations in CSS files: take those from the tokens too.
+- **Classes to choose from** go in a list named `VARIANTS` (or `TONES`, for a meaning such as danger), because lint only reads lists with those names.
+- **A new colour** fails `tests/contrast.test.ts` until its pairs are listed there. An exception needs its reason beside it.
+- **shadcn/ui names.** Components come from shadcn/ui on Base UI and are restyled with our names: `background` is `paper`, `foreground` is `ink`, `primary` is `brand`, `muted-foreground` is `muted`, and `destructive` is `danger`.
+- **On a card, sheet or dialog,** the class `panel` sets the ground and makes `bg-control` stand out from it.
+- **Both directions.** Use the start and the end (`ms-`, `pe-`, `text-start`), never left and right: lint refuses those. Icons that point somewhere are turned around in `src/styles.css`.
+- **Amounts and phone numbers** are written by `Amount`, `PhoneNumber` and `src/lib/format.ts`, and nowhere else. `typedAmount` and `typedFrom` turn typed text into hundredths and back, so nothing divides by 100. People may type Arabic digits: use `toWesternDigits` in the form's schema.
+- **When something fails,** show `ErrorState` or `EmptyState`, with `heading="h1"` if the screen has no title of its own.
+- **One main action** (`Button`, `variant="primary"`) on a screen. Things people tap are at least 44 px high.
+- **Larger text.** Text grows with the person's setting and spaces don't. Only large amounts and tab labels have a limit. A screen still fits at 320 px with text at 200%, which `expectFits` checks.
+- **A new component** needs a story, which `pnpm test:gallery` then checks in every look.
+- **A new screen** goes into `SCREENS` in `web/e2e/accessibility.ts`. The browser tests then open it in every look, and check that it is accessible, fits, and keeps to the browser rules.
+- **Before the first paint,** `src/first-paint.ts` sets the language, direction and theme. It is a small file of its own because the browser refuses scripts written into the page. Keep it small.
 
 ## Tests
 
-- **Two places to test:** the running server called over HTTP (`tests/Payzo.Server.Tests`), and the real app in a phone-sized browser (`web/e2e`). Only pure calculations get unit tests.
+- **Two places to test:** the running server called over HTTP (`tests/Payzo.Server.Tests`), and the real app in a phone-sized browser (`web/e2e`). Only pure calculations get unit tests. The shared components are tested in the gallery, in the same browser.
 - Tests do what a person or a bank could do, and check what they would see. Expected amounts are worked out by hand.
 - PostgreSQL, Redis and the rest are real and run in containers.

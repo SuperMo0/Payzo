@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
+import { LOOKS, SCREENS } from "../accessibility.ts"
 
 // The rules the app gives the browser, so that a mistake in our code does as little harm as possible.
 
@@ -106,22 +107,36 @@ test("once the app has its real address, the browser refuses to open it without 
   )
 })
 
-test("the app itself keeps to these rules", async ({ page }) => {
-  await page.addInitScript({
-    content: `
-      globalThis.refused = []
-      document.addEventListener("securitypolicyviolation", (event) =>
-        refused.push(event.effectiveDirective + " " + event.blockedURI),
-      )`,
+for (const { language, theme } of LOOKS) {
+  test(`the app itself keeps to these rules, on every screen: ${language}, ${theme}`, async ({
+    page,
+  }) => {
+    // Whatever the browser refuses, it also writes in its console as an error.
+    const errors: string[] = []
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text())
+    })
+    await page.addInitScript((settings) => {
+      localStorage.setItem("payzo.preferences", settings)
+    }, JSON.stringify({ language, theme }))
+
+    for (const path of SCREENS) {
+      await page.goto(path)
+      await page.getByRole("heading", { level: 1 }).waitFor()
+    }
+    for (const tab of await page
+      .getByRole("navigation")
+      .getByRole("link")
+      .all())
+      await tab.tap()
+    // The last tab is Me. Its choices change the look while the app runs.
+    const choices = page.getByRole("radio")
+    await expect(choices).toHaveCount(7)
+    for (const choice of await choices.all()) await choice.check()
+
+    expect(errors).toEqual([])
   })
-
-  await page.goto("/")
-
-  await expect(page.getByRole("main")).toBeVisible()
-  const refused = await page.evaluate<string[]>("refused")
-  // Zod asks once whether it may turn text into code. The answer is no, and it works without.
-  expect(refused.filter((rule) => rule !== "script-src eval")).toEqual([])
-})
+}
 
 test("the browser keeps the app's memory apart from other sites", async ({
   page,

@@ -1,0 +1,63 @@
+/* The Payzo look. Every app imports this one file and nothing else. */
+@import "tailwindcss";
+@import "./fonts.css";
+@import "./tokens.css";
+
+/* The components here use classes too, so Tailwind has to read them. */
+@source ".";
+
+/*
+ * The ground of cards, sheets and dialogs. What people can tap on it stands out from it. The clear
+ * border here, and on other components, shows when the phone is set to high contrast, which takes
+ * all our colours and shadows away.
+ */
+@utility panel {
+  --control: var(--raised);
+  background-color: var(--surface);
+  border: 1px solid transparent;
+}
+
+/* Keeps every character in the order it was typed. Otherwise "٠٩٤٤ ١٢٣" shows as "١٢٣ ٠٩٤٤". */
+@utility bidi-override {
+  unicode-bidi: bidi-override;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-paper font-sans wrap-break-word text-ink antialiased;
+  }
+  h1,
+  h2 {
+    @apply font-heading font-semibold text-balance;
+  }
+  p {
+    @apply text-pretty;
+  }
+  /* One clear outline for whoever uses a keyboard, on everything that can be reached with one. */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ink;
+  }
+  /* Icons that point somewhere point the other way in Arabic. Add yours here. */
+  .lucide-arrow-left,
+  .lucide-arrow-right,
+  .lucide-chevron-left,
+  .lucide-chevron-right,
+  .lucide-send {
+    @variant rtl {
+      scale: -1 1;
+    }
+  }
+  /* A second tap must not zoom the page while somebody types an amount. */
+  button,
+  a,
+  label {
+    touch-action: manipulation;
+  }
+  button:not([aria-disabled="true"]),
+  label:has(input) {
+    cursor: pointer;
+  }
+}

@@ -78,6 +78,7 @@ public sealed class Program
         });
         app.UseExceptionHandler();
         app.UseStatusCodePages();
+        app.UseRequestLanguage();
 
         app.MapHealth();
         var api = app.MapGroup("/api/v1").ProducesProblem(StatusCodes.Status500InternalServerError);

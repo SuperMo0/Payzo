@@ -1,0 +1,6 @@
+@import "@payzo/ui/styles.css";
+
+/* As tall as the screen, like the apps. A dialog hides what lies outside a shorter page. */
+body {
+  @apply min-h-dvh;
+}

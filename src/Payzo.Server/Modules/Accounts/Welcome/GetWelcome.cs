@@ -1,9 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Payzo.Server.Operations;
 
 namespace Payzo.Server.Modules.Accounts.Welcome;
 
 /// <summary>The message shown when the app opens.</summary>
-/// <param name="Message">Ready to show, in Arabic.</param>
+/// <param name="Message">Ready to show, in the language the app asked for, or else in Arabic.</param>
 internal sealed record WelcomeResponse(string Message);
 
 internal static class GetWelcome
@@ -12,7 +13,7 @@ internal static class GetWelcome
         api.MapGet("/welcome", async (AccountsDbContext database, CancellationToken cancellationToken) =>
             {
                 var message = await database.WelcomeMessages
-                    .Where(welcome => welcome.Language == WelcomeMessage.Arabic)
+                    .Where(welcome => welcome.Language == RequestLanguage.Current)
                     .Select(welcome => welcome.Message)
                     .SingleAsync(cancellationToken);
                 return TypedResults.Ok(new WelcomeResponse(message));

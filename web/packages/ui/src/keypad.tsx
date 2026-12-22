@@ -1,0 +1,125 @@
+import { cn } from "cn"
+import { Delete } from "lucide-react"
+import { type KeyboardEvent, type ReactNode, useId } from "react"
+import { useTranslation } from "react-i18next"
+import { inDigits, toWesternDigits } from "./lib/format.ts"
+import { useLook } from "./lib/look.ts"
+
+type KeypadProps = {
+  /** What is being typed, for a screen reader. */
+  label: string
+  /** Shows what was typed so far. */
+  children: ReactNode
+  /** Something worth knowing while typing. An error takes its place. */
+  hint?: ReactNode
+  error?: string
+  /** Gets "0" to "9", "." or "delete", from a tap or from a real keyboard. */
+  onKey: (key: string) => void
+  /** Whether it has a key for the decimal point. */
+  decimalPoint?: boolean
+  /** Ignores every key for a moment, without losing the focus. */
+  busy?: boolean
+}
+
+/**
+ * What is being typed, above large number keys within reach of a thumb. Fills the height it is given.
+ * `AmountEntry` and `PinPad` are made with it. In Arabic, too, the keys go from left to right.
+ */
+export function Keypad({
+  label,
+  children,
+  hint,
+  error,
+  onKey,
+  decimalPoint = false,
+  busy = false,
+}: KeypadProps) {
+  const { t } = useTranslation("ui")
+  const look = useLook()
+  const noteId = useId()
+
+  const press = (key: string) => {
+    if (!busy && (decimalPoint || key !== ".")) onKey(key)
+  }
+
+  const key = (value: string, children: ReactNode, label?: string) => (
+    <button
+      key={value}
+      type="button"
+      aria-label={label}
+      aria-disabled={busy}
+      className={cn(
+        "flex min-h-14 items-center justify-center rounded-md font-heading text-xl font-semibold -outline-offset-2 transition-colors select-none active:bg-surface-strong active:duration-0",
+        busy && "opacity-60",
+      )}
+      onKeyDown={value === "delete" ? undefined : ignoreHeldEnter}
+      onClick={() => {
+        press(value)
+      }}
+    >
+      {children}
+    </button>
+  )
+
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      aria-describedby={noteId}
+      className="flex grow flex-col"
+      onKeyDown={(event) => {
+        const key = keyTyped(event)
+        // A key that is held down counts once, or it would try one PIN after another.
+        if (key && (!event.repeat || key === "delete")) press(key)
+      }}
+    >
+      <div className="flex grow flex-col items-center justify-center py-4 text-center">
+        {children}
+        <div id={noteId} className="min-h-lh text-sm text-muted">
+          {error ? (
+            <span role="alert" className="text-danger">
+              {error}
+            </span>
+          ) : (
+            hint
+          )}
+        </div>
+      </div>
+      <div dir="ltr" className="grid grid-cols-3 gap-1">
+        {Array.from("123456789", (digit) => key(digit, inDigits(digit, look)))}
+        {decimalPoint ? (
+          key(
+            ".",
+            look.digits === "arabic" ? "٫" : ".",
+            t("keypad.decimalPoint"),
+          )
+        ) : (
+          <span />
+        )}
+        {key("0", inDigits("0", look))}
+        {key(
+          "delete",
+          <Delete aria-hidden className="size-[1em]" />,
+          t("keypad.delete"),
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Enter, held down on one of our keys, would tap it again and again. */
+function ignoreHeldEnter(event: KeyboardEvent) {
+  if (event.repeat && event.key === "Enter") event.preventDefault()
+}
+
+/**
+ * The same key on a real keyboard, in either kind of digits. A comma only groups them, as in 1,250.50
+ * or ١٬٢٥٠٫٥٠, so it does nothing here.
+ */
+function keyTyped({ key, ctrlKey, metaKey, altKey }: KeyboardEvent) {
+  if (ctrlKey || metaKey || altKey) return undefined
+  if (key === "Backspace") return "delete"
+  if (key === "." || key === "٫") return "."
+  const digit = toWesternDigits(key)
+  return /^\d$/.test(digit) ? digit : undefined
+}

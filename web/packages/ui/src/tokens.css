@@ -1,0 +1,185 @@
+/*
+ * Every named value of the Payzo look. Components use these names and nothing else, so changing one
+ * here changes every screen of every app. The reasons are in "Brand and design" of issue #22.
+ *
+ * A colour is light-dark(on a light screen, on a dark one). When you add or change one, put the
+ * colours it is used with in tests/contrast.test.ts, which fails when a pair is too hard to read.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* The brand's orange, from the softest tint to the deepest shade. */
+  --orange-50: #fff4ec;
+  --orange-100: #ffe4d1;
+  --orange-200: #ffc9a3;
+  --orange-300: #ffa46b;
+  --orange-500: #f26a21;
+  --orange-600: #c2510f;
+  --orange-700: #a84310;
+  --orange-800: #9a3d0c;
+
+  /* What screens are made of. */
+  --paper: light-dark(#ffffff, #0b0b0b);
+  --surface: light-dark(#f6f5f3, #1a1a1a);
+  --surface-strong: light-dark(#eeece8, #2b2b2a);
+  --raised: light-dark(#ffffff, #353533);
+  --control: var(
+    --surface-strong
+  ); /* quiet things to tap; becomes `raised` on a `panel` */
+  --line: light-dark(#e7e5e0, #2b2b2a);
+  --line-strong: light-dark(#8a8a84, #757570);
+  --ink: light-dark(#111111, #f5f5f2);
+  --muted: light-dark(#6b6b66, #a3a39e);
+
+  /* The brand. White text needs `brand-strong`, because it is too faint on `brand`. */
+  --brand: light-dark(var(--orange-500), #ff8a3d);
+  --on-brand: #111111;
+  --brand-strong: var(--orange-600);
+  --on-brand-strong: #ffffff;
+  --brand-text: light-dark(var(--orange-700), #ff9550);
+  --brand-soft: light-dark(var(--orange-50), #2c1b10);
+
+  /* Status, in small doses and never as decoration. */
+  --success: light-dark(#14683c, #6fcf97);
+  --success-soft: light-dark(#e7f4ec, #12291c);
+  --warning: light-dark(#735000, #f0c24b);
+  --warning-soft: light-dark(#fdf3d7, #2c230c);
+  --danger: light-dark(#a90f3c, #ff8fa6);
+  --danger-soft: light-dark(#fcebef, #331019);
+  /* What a button that can't be undone is filled with, so nobody takes it for the orange one. */
+  --danger-strong: light-dark(#a90f3c, #c8184b);
+  --on-danger-strong: #ffffff;
+
+  /* What lies between a dialog and the screen behind it, and the two levels of shadow. */
+  --scrim: light-dark(#11111166, #000000a6);
+  --shadow: light-dark(#11111114, #00000080);
+  --edge: light-dark(#1111110f, #ffffff1a);
+
+  /* Motion. Without a duration nothing moves, so this switches all of it off at once. */
+  --quick: 150ms;
+  --smooth: 250ms;
+  @media (prefers-reduced-motion: reduce) {
+    --quick: 0ms;
+    --smooth: 0ms;
+  }
+}
+
+/* The theme a person chose. Also works on a part of a page. */
+[data-theme="light"] {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/*
+ * The same names as Tailwind classes: `bg-paper`, `text-muted`, `rounded-lg`, `shadow-raised`.
+ * Tailwind's own colours, sizes, corners and shadows are switched off with `initial`.
+ */
+@theme inline {
+  --color-*: initial;
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
+  --color-raised: var(--raised);
+  --color-control: var(--control);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-on-brand-strong: var(--on-brand-strong);
+  --color-brand-text: var(--brand-text);
+  --color-brand-soft: var(--brand-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-strong: var(--danger-strong);
+  --color-on-danger-strong: var(--on-danger-strong);
+  --color-scrim: var(--scrim);
+
+  /*
+   * 12, 14, 16, 20, 24, 32 and 40 px. Lines are tall enough for Arabic letters and their marks. All
+   * of them grow with the text size chosen on the phone.
+   */
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.5rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.75rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 2rem;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.5;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 1.375;
+
+  /*
+   * Text that can't go on to a second line grows only as far as there is room. `cqi` is a hundredth
+   * of the width of the `@container` around it: here for amounts of up to 9, 14 and 21 characters.
+   */
+  --text-figure: min(2.5rem, 19cqi);
+  --text-figure--line-height: 1.3;
+  --text-figure-long: min(2rem, 12.5cqi);
+  --text-figure-long--line-height: 1.375;
+  --text-figure-longest: min(1.5rem, 9cqi);
+  --text-figure-longest--line-height: 1.5;
+  --text-tab: min(0.75rem, 4vw);
+  --text-tab--line-height: 1.6;
+  --text-initial: 16px; /* the letter in an Avatar, whose circle doesn't grow */
+
+  --font-*: initial;
+  --font-sans: var(--font-text);
+  --font-heading: var(--font-headings);
+
+  /* The two weights in the font files. Any other would be faked by the browser. */
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-semibold: 600;
+
+  /*
+   * One step of space, so `p-4` is 16 px. It stays the same when somebody makes the text larger, which
+   * leaves the text more room.
+   */
+  --spacing: 4px;
+
+  /* 8, 12 and 20 px, and `rounded-full`. */
+  --radius-*: initial;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+
+  --shadow-*: initial;
+  --shadow-raised: 0 0 0 1px var(--edge), 0 1px 2px 0 var(--shadow);
+  --shadow-floating: 0 0 0 1px var(--edge), 0 12px 32px -4px var(--shadow);
+
+  --ease-*: initial;
+  --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --transition-duration-quick: var(--quick);
+  --transition-duration-smooth: var(--smooth);
+  --default-transition-duration: var(--quick);
+  --default-transition-timing-function: var(--ease-out);
+
+  --animate-appear: appear var(--smooth) var(--ease-out) var(--quick) backwards;
+  --animate-refuse: refuse var(--smooth) var(--ease-out);
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes refuse {
+    25% {
+      translate: -0.5rem;
+    }
+    75% {
+      translate: 0.5rem;
+    }
+  }
+}

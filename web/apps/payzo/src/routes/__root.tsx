@@ -1,24 +1,46 @@
+import { Tab, TabBar } from "@payzo/ui/tab-bar"
 import type { QueryClient } from "@tanstack/react-query"
-import { createRootRouteWithContext, Outlet } from "@tanstack/react-router"
+import {
+  createRootRouteWithContext,
+  Link,
+  Outlet,
+} from "@tanstack/react-router"
+import { CircleUser, House, ReceiptText, ScanLine, Send } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   { component: Root },
 )
 
+const TABS = [
+  { to: "/", name: "home", icon: House },
+  { to: "/pay", name: "pay", icon: Send },
+  { to: "/scan", name: "scan", icon: ScanLine, main: true },
+  { to: "/activity", name: "activity", icon: ReceiptText },
+  { to: "/me", name: "me", icon: CircleUser },
+] as const
+
 function Root() {
   const { t } = useTranslation()
   return (
-    <div className="flex min-h-dvh flex-col p-6">
-      <header className="text-center text-xl font-bold text-brand-text">
-        {t("appName")}
-      </header>
+    <div className="flex min-h-dvh flex-col">
       <main
         tabIndex={-1}
-        className="flex grow flex-col items-center justify-center outline-none"
+        className="mx-auto flex w-full max-w-md grow flex-col p-6 outline-none"
       >
         <Outlet />
       </main>
+      <TabBar label={t("tabs.label")}>
+        {TABS.map(({ to, name, ...tab }) => (
+          <Tab
+            key={to}
+            render={<Link to={to} activeOptions={{ exact: to === "/" }} />}
+            {...tab}
+          >
+            {t(`tabs.${name}`)}
+          </Tab>
+        ))}
+      </TabBar>
     </div>
   )
 }

@@ -13,16 +13,22 @@
     "lint": "eslint --max-warnings 0 .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "gallery": "pnpm --filter @payzo/gallery dev",
+    "test:unit": "pnpm --filter @payzo/ui test",
+    "test:gallery": "pnpm --filter @payzo/e2e test:gallery",
     "test:browser": "pnpm --filter @payzo/e2e test"
   },
   "devDependencies": {
+    "@eslint/css": "^2.0.1",
     "@eslint/js": "^10.0.1",
     "eslint": "^10.17.0",
+    "eslint-plugin-better-tailwindcss": "^4.12.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.1",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
+    "tailwind-csstree": "^0.4.4",
     "typescript": "6.0.3",
     "typescript-eslint": "^8.77.0"
   }

@@ -1,15 +1,11 @@
-import i18next from "i18next"
-import { initReactI18next } from "react-i18next"
+import { startLook } from "@payzo/ui/lib/look"
 import ar from "./ar.json"
 
-declare module "i18next" {
-  interface CustomTypeOptions {
-    resources: { translation: typeof ar }
+declare module "@payzo/ui/lib/look" {
+  interface Words {
+    translation: typeof ar
   }
 }
 
-void i18next.use(initReactI18next).init({
-  lng: "ar",
-  resources: { ar: { translation: ar } },
-  interpolation: { escapeValue: false }, // React escapes text already
-})
+/** Gets the words ready in the language the person chose. Call it before drawing anything. */
+export const startWords = () => startLook({ ar, en: () => import("./en.json") })

@@ -2,11 +2,60 @@
 <html lang="ar" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
     <!-- Follow the text size chosen in the phone's settings. -->
     <meta name="text-scale" content="scale" />
-    <meta name="theme-color" content="#ffffff" />
+    <!-- What the browser draws by itself. A theme chosen in Me changes these: see @payzo/ui. -->
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="theme-color"
+      content="#ffffff"
+      data-scheme="light"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#0b0b0b"
+      data-scheme="dark"
+      media="(prefers-color-scheme: dark)"
+    />
     <link rel="icon" href="data:," />
+    <!-- The first screen's fonts, asked for early. Those for English wait until it is chosen. -->
+    <link
+      rel="preload"
+      href="/node_modules/@payzo/ui/src/fonts/text-arabic-400.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/node_modules/@payzo/ui/src/fonts/heading-arabic-600.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/node_modules/@payzo/ui/src/fonts/text-latin-400.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      media="not all"
+      data-language="en"
+    />
+    <link
+      rel="preload"
+      href="/node_modules/@payzo/ui/src/fonts/heading-latin-600.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      media="not all"
+      data-language="en"
+    />
     <title>بايزو</title>
   </head>
   <body>
