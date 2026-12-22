@@ -52,16 +52,21 @@ internal sealed class SignInOptions
 
     /// <summary>
     /// How many codes one internet address can ask for in an hour, for all phones that haven't proven the number before.
-    /// In Syria a mobile network may put a whole city behind one address, so this only slows a flood down: with the
-    /// default budget, one address needs more than three hours to use up a day's money. Somebody can hold it full, which
-    /// keeps new phones behind the same address out (docs/adr/0009-codes-and-abuse.md).
+    /// In Syria a mobile network may put a whole city behind one address, so this only slows a flood down. It
+    /// doesn't protect the usual <see cref="DailyBudgetUsd"/>: one address can use that up within minutes. Somebody can hold
+    /// it full, which keeps new phones behind the same address out (docs/adr/0009-codes-and-abuse.md).
     /// </summary>
     [Range(1, 100_000)]
     public int CodesPerNetworkAnHour { get; init; } = 120;
 
-    /// <summary>What codes may cost in a day, in US dollars. After that, sign-up pauses until the next day.</summary>
+    /// <summary>
+    /// What codes may cost in a day, in US dollars. After that, sign-up pauses until the next day. A code in Telegram costs
+    /// one cent, so this is 20 of them, and the last four are for phones that have signed in before. It is enough for trying
+    /// Payzo out, and strangers can use it up in minutes. Raise it before inviting many people: <c>PAYZO_CODES_USD_A_DAY</c>
+    /// in <c>.env</c>, and a restart.
+    /// </summary>
     [Range(typeof(decimal), "0.01", "10000")]
-    public decimal DailyBudgetUsd { get; init; } = 5;
+    public decimal DailyBudgetUsd { get; init; } = 0.20m;
 
     internal sealed class Validator(IHostEnvironment environment) : IValidateOptions<SignInOptions>
     {

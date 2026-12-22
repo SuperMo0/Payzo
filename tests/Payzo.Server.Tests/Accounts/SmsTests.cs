@@ -128,6 +128,8 @@ public sealed class SmsTests(PayzoServer server) : IAsyncLifetime
     [InlineData("SignIn:Sms:ApiKey", "", "SignIn:Sms:ApiKey is missing")]
     [InlineData("SignIn:Sms:Address", "", "SignIn:Sms:Address is missing or doesn't start with https")]
     [InlineData("SignIn:Sms:Address", "http://sms.example/", "SignIn:Sms:Address is missing or doesn't start with https")]
+    // Then no new person could ever get an SMS, and nobody would know why.
+    [InlineData("SignIn:DailyBudgetUsd", "0.40", "SignIn:Sms:PriceUsd is 0.35, and of SignIn:DailyBudgetUsd only 0.32 is for sign-up")]
     public async Task Switched_on_halfway_the_server_does_not_start(string setting, string value, string reason)
     {
         Assert.Contains(

@@ -24,6 +24,8 @@ x-server: &server
     ConnectionStrings__Payzo: Host=postgres;Database=payzo;Username=payzo_app;Password=local-only-app;Maximum Pool Size=10
     ConnectionStrings__Redis: redis:6379
     OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4317
+    # What codes for signing up may cost in a day (.env.example).
+    SignIn__DailyBudgetUsd: ${PAYZO_CODES_USD_A_DAY:-0.20}
     # These four follow the ports in .env. Everything else about the banks is in appsettings.Development.json.
     Banks__ReturnAddresses__0: http://localhost:${PAYZO_PORT:-8080}/bank-link
     Banks__ReturnAddresses__1: https://localhost:${PAYZO_HTTPS_PORT:-8443}/bank-link

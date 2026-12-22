@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Time.Testing;
@@ -71,6 +72,38 @@ public sealed partial class TelegramTests(PayzoServer server)
         Assert.Equal($"Telegram Failed {cost}", await RecordOfAsync(_number));
         PretendTelegram.Shared.Treat(_number, TelegramMood.Fine);
         Assert.Equal("code", (await browser.AskForCodeAsync(_number)).Step);
+    }
+
+    /// <summary>Otherwise an hour without a way to Telegram would use up the money of the whole day, for nothing.</summary>
+    [Theory]
+    [InlineData("nobody listens there")]
+    [InlineData("nobody has this name")]
+    [InlineData("somebody else is there")]
+    [InlineData("the connection never comes about")]
+    public async Task What_certainly_never_reached_Telegram_costs_nothing(string why)
+    {
+        using var silent = new TcpListener(IPAddress.Loopback, 0);
+        silent.Start();
+        var address = why switch
+        {
+            "nobody listens there" => "https://127.0.0.1:1/",
+            "nobody has this name" => "https://telegram.invalid/",
+            "somebody else is there" => server.Bank.Address.AbsoluteUri, // with a certificate that nobody trusts
+            _ => $"https://{silent.LocalEndpoint}/",
+        };
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var copy = server.Start(clock, ("SignIn:Telegram:Address", address));
+
+        var asking = new Browser(copy.Http).AskForCodeAsync(_number);
+        if (why == "the connection never comes about")
+        {
+            using var call = await silent.AcceptTcpClientAsync(TestContext.Current.CancellationToken);
+            clock.Advance(TimeSpan.FromSeconds(2.5)); // longer than that, nobody waits
+            await asking;
+        }
+
+        Assert.Equal("code-not-sent", (await asking).Problem);
+        Assert.Equal("Telegram Failed 0.0000", await RecordOfAsync(_number));
     }
 
     /// <summary>The person has the message already, so telling them that it failed would only confuse them.</summary>
