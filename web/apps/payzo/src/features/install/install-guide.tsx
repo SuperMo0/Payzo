@@ -6,7 +6,7 @@ import { Copy, Ellipsis, Share, TextAlignStart } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { recordError } from "@/shared/telemetry/record-error"
-import { closeGuide, useInstall } from "./install"
+import { useInstall } from "./install"
 
 /**
  * The words in the iPhone's own menus, from Apple's guide for iOS 26 and 27. They are in the language
@@ -30,15 +30,20 @@ const MENU_WORDS = {
 }
 
 /** Shows how to add the app on an iPhone or iPad, where only the person can do it. */
-export function InstallGuide() {
+export function InstallGuide({
+  open,
+  onClose,
+}: {
+  open: boolean
+  onClose: () => void
+}) {
   const { t } = useTranslation()
-  const open = useInstall(({ guide }) => guide === "open")
   const inAnotherApp = useInstall(({ way }) => way === "safari-first")
   return (
     <Sheet
       open={open}
       onOpenChange={(open) => {
-        if (!open) closeGuide()
+        if (!open) onClose()
       }}
       title={t(inAnotherApp ? "install.safari.title" : "install.menu.title")}
     >

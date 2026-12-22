@@ -51,6 +51,10 @@ test("the app can be installed, and then opens as an app of its own", async ({
       app.evaluate(() => matchMedia("(display-mode: standalone)").matches),
     )
     .toBe(true)
+  // An iPhone always offers its guide, except in the installed app. So from here on, this is one.
+  await (
+    await browser.newCDPSession(app)
+  ).send("Emulation.setUserAgentOverride", { userAgent: SAFARI })
   await app.reload()
   await app.getByRole("heading", { level: 1 }).waitFor()
   await expect(card(app)).toBeHidden()
@@ -138,11 +142,12 @@ test.describe("in a browser that can ask the person itself", () => {
     page.evaluate(() => {
       const asked: string[] = []
       const event = new Event("beforeinstallprompt", { cancelable: true })
-      const answered = new Promise((resolve) => {
+      const answered = new Promise((resolve, reject) => {
         Object.assign(window, {
           asked,
           answer: (outcome: string) => {
-            resolve({ outcome })
+            if (outcome === "failed") reject(new DOMException("no"))
+            else resolve({ outcome })
           },
         })
       })
@@ -155,7 +160,7 @@ test.describe("in a browser that can ask the person itself", () => {
       window.dispatchEvent(event)
       return event.defaultPrevented
     })
-  const answer = (page: Page, outcome: "accepted" | "dismissed") =>
+  const answer = (page: Page, outcome: "accepted" | "dismissed" | "failed") =>
     page.evaluate(`answer("${outcome}")`)
 
   test("Home offers it, and one tap opens the browser's question", async ({
@@ -197,6 +202,42 @@ test.describe("in a browser that can ask the person itself", () => {
     await openMe(page)
     await page.getByRole("button", { name: CARD }).tap()
     expect(await page.evaluate("asked")).toEqual(["tap"])
+  })
+
+  test("when the browser doesn't ask, the app says what to do, once", async ({
+    page,
+  }) => {
+    await page.goto("/")
+    await canInstall(page)
+    await card(page).getByRole("button", { name: "إضافة" }).focus()
+    await page.keyboard.press("Enter")
+    await answer(page, "failed")
+
+    await expect(card(page).getByRole("alert")).toHaveText(
+      "لم يظهر سؤال المتصفح. أضف بايزو من قائمة المتصفح.",
+    )
+    await expect(card(page).getByRole("button", { name: "إضافة" })).toBeHidden()
+    await expect(page.getByRole("main")).toBeFocused()
+
+    // It can't be asked a second time, so Me has nothing to offer.
+    await openMe(page)
+    await expect(page.getByRole("heading", { name: "ملفي" })).toBeVisible()
+    await expect(page.getByRole("button", { name: CARD })).toBeHidden()
+    await expect(page.getByRole("alert")).toBeHidden()
+  })
+
+  test("after the question in Me, a keyboard goes on from the content", async ({
+    page,
+  }) => {
+    await page.goto("/me")
+    await page.getByRole("heading", { level: 1 }).waitFor()
+    await canInstall(page)
+    await page.getByRole("button", { name: CARD }).focus()
+    await page.keyboard.press("Enter")
+    await answer(page, "dismissed")
+
+    await expect(page.getByRole("button", { name: CARD })).toBeHidden()
+    await expect(page.getByRole("main")).toBeFocused()
   })
 
   test("after installing it from the browser's own menu, nothing offers it", async ({
@@ -250,6 +291,20 @@ for (const [device, userAgent] of [
 test.describe("on an iPhone", () => {
   test.use({ userAgent: SAFARI })
 
+  test("the guide closes with its screen, and doesn't open on another one", async ({
+    page,
+  }) => {
+    await page.goto("/me")
+    await page.getByRole("link", { name: "الرئيسية" }).tap()
+    await card(page).getByRole("button", { name: "كيف أضيفه؟" }).tap()
+    await expect(page.getByRole("dialog")).toBeVisible()
+
+    await page.goBack()
+    await expect(page.getByRole("heading", { name: "ملفي" })).toBeVisible()
+    await expect(page.getByRole("dialog")).toBeHidden()
+    await expect(page.getByRole("button", { name: CARD })).toBeVisible()
+  })
+
   test("the offer can be put away without reading the guide", async ({
     page,
   }) => {
@@ -275,7 +330,8 @@ test.describe("on an iPhone", () => {
 
       const guide = page.getByRole("dialog")
       await expect(guide).toContainText("إضافة إلى الشاشة الرئيسية")
-      await expect(guide).toContainText("فتح كتطبيق ويب")
+      // Only iPhones with iOS 26 or newer have this one.
+      await expect(guide).toContainText("إن رأيت فتح كتطبيق ويب فاتركه مفعّلاً")
     })
   })
 

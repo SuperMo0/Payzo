@@ -1,19 +1,36 @@
-import { Button, IconButton } from "@payzo/ui/button"
-import { Card } from "@payzo/ui/card"
+import { Button } from "@payzo/ui/button"
 import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
-import { X } from "lucide-react"
-import { lazy, Suspense, useRef, useState } from "react"
+import { lazy, type ReactNode, Suspense, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import appIcon from "@/icons/app-icon.svg"
-import { hideOffer, loadGuide, startAdding, useInstall } from "./install"
+import { OfferCard } from "@/shared/offer-card"
+import { recordError } from "@/shared/telemetry/record-error"
+import { askQuestion, hideOffer, useInstall } from "./install"
+
+const loadGuide = () => import("./install-guide")
+const LazyGuide = lazy(async () => ({
+  default: (await loadGuide()).InstallGuide,
+}))
 
 /** On Home: offers to add the app, until the person has looked at it or put it away. */
 export function InstallOffer() {
-  const shown = useInstall(({ way, offered }) => way !== null && offered)
+  const { t } = useTranslation()
+  const offered = useInstall(({ offered }) => offered)
+  const adding = useAdding()
   return (
     <>
-      {shown ? <OfferCard /> : null}
-      <Guide />
+      {offered && adding.possible ? (
+        <OfferCard
+          title={t("install.title")}
+          text={t("install.text")}
+          hide={t("install.hide")}
+          onHide={hideOffer}
+        >
+          <AddButton {...adding}>
+            {t(adding.way === "question" ? "install.add" : "install.how")}
+          </AddButton>
+        </OfferCard>
+      ) : null}
+      <Guide {...adding} />
     </>
   )
 }
@@ -21,88 +38,101 @@ export function InstallOffer() {
 /** In Me: the same offer, for whoever wants it later. */
 export function InstallEntry() {
   const { t } = useTranslation()
-  const way = useInstall(({ way }) => way)
+  const adding = useAdding()
   return (
     <>
-      {way ? (
+      {adding.possible ? (
         <div>
-          <AddButton wide>{t("install.title")}</AddButton>
+          <AddButton wide {...adding}>
+            {t("install.title")}
+          </AddButton>
         </div>
       ) : null}
-      <Guide />
+      <Guide {...adding} />
     </>
   )
 }
 
-function OfferCard() {
-  const { t } = useTranslation()
+type Step = "start" | "opening" | "guide" | "guideFailed" | "questionFailed"
+
+/** What has happened since the tap. It ends with the screen, so nothing opens on the next one. */
+function useAdding() {
   const way = useInstall(({ way }) => way)
-  const card = useRef<HTMLDivElement>(null)
+  const [step, setStep] = useState<Step>("start")
 
-  useFocusOnContentAfter(card)
+  const start = async () => {
+    const isQuestion = way === "question"
+    setStep("opening")
+    try {
+      await (isQuestion ? askQuestion() : loadGuide())
+      hideOffer()
+      setStep(isQuestion ? "start" : "guide")
+    } catch (error) {
+      recordError(error)
+      setStep(isQuestion ? "questionFailed" : "guideFailed")
+    }
+  }
 
-  return (
-    <Card ref={card} className="mt-4">
-      <div className="flex items-start gap-4">
-        <img src={appIcon} alt="" className="size-12 shrink-0" />
-        <div className="min-w-0 flex-1">
-          <h2 className="text-base">{t("install.title")}</h2>
-          <p className="mt-1 text-sm text-muted">{t("install.text")}</p>
-        </div>
-        <IconButton
-          icon={X}
-          label={t("install.hide")}
-          className="-me-3 -mt-3 bg-transparent"
-          onClick={hideOffer}
-        />
-      </div>
-      <div className="mt-4">
-        <AddButton>
-          {t(way === "question" ? "install.add" : "install.how")}
-        </AddButton>
-      </div>
-    </Card>
-  )
+  return {
+    way,
+    step,
+    // The browser's question can be asked only once, and then there is no way left. Until it is
+    // answered, and when it fails, there is still something to show.
+    possible: way !== null || step === "opening" || step === "questionFailed",
+    start: () => void start(),
+    close: () => {
+      setStep("start")
+    },
+  }
 }
+type Adding = ReturnType<typeof useAdding>
 
-function AddButton({ wide, children }: { wide?: boolean; children: string }) {
+function AddButton({
+  way,
+  step,
+  start,
+  wide,
+  children,
+}: Adding & { wide?: boolean; children: string }) {
   const { t } = useTranslation()
-  const opening = useInstall(({ guide }) => guide === "opening")
-  const failed = useInstall(({ failed }) => failed)
   return (
     <>
-      {/* The browser's question can be asked only once. */}
-      {failed === "question" ? null : (
-        <Button
-          variant="secondary"
-          wide={wide}
-          busy={opening}
-          onClick={() => void startAdding()}
-        >
-          {children}
-        </Button>
-      )}
-      {failed ? (
+      {way ? (
+        <FocusMovesOn>
+          <Button
+            variant="secondary"
+            wide={wide}
+            busy={step === "opening"}
+            onClick={start}
+          >
+            {children}
+          </Button>
+        </FocusMovesOn>
+      ) : null}
+      {step === "guideFailed" || step === "questionFailed" ? (
         <p role="alert" className="mt-2 text-sm text-danger">
-          {t(`install.${failed}Failed`)}
+          {t(`install.${step}`)}
         </p>
       ) : null}
     </>
   )
 }
 
-const LazyGuide = lazy(async () => ({
-  default: (await loadGuide()).InstallGuide,
-}))
+/** When it goes away while it has the keyboard focus, the screen's content gets it. */
+function FocusMovesOn({ children }: { children: ReactNode }) {
+  const place = useRef<HTMLDivElement>(null)
+  useFocusOnContentAfter(place)
+  return <div ref={place}>{children}</div>
+}
 
 /** Fetched after the first tap. It stays afterwards, so that it can close smoothly. */
-function Guide() {
+function Guide({ step, close }: Adding) {
   const [wanted, setWanted] = useState(false)
-  const open = useInstall(({ guide }) => guide === "open")
+  const open = step === "guide"
   if (open && !wanted) setWanted(true)
   return wanted ? (
     <Suspense>
-      <LazyGuide />
+      <LazyGuide open={open} onClose={close} />
     </Suspense>
   ) : null
 }

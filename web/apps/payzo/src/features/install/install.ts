@@ -1,5 +1,4 @@
 import { create } from "zustand"
-import { recordError } from "@/shared/telemetry/record-error"
 
 /** How this person can add the app to their phone or computer. */
 type Way =
@@ -15,8 +14,6 @@ type Install = {
   way: Way | null
   /** Whether Home still offers it. Me always does. */
   offered: boolean
-  guide: "closed" | "opening" | "open"
-  failed: "question" | "guide" | null
 }
 
 /** What Chrome, Edge and others send when they could add the app. TypeScript doesn't know it. */
@@ -60,8 +57,6 @@ function rememberSeen() {
 export const useInstall = create<Install>()(() => ({
   way: isInstalled() ? null : wayOnApple(),
   offered: !wasSeen(),
-  guide: "closed",
-  failed: null,
 }))
 
 let question: InstallQuestion | undefined
@@ -70,11 +65,11 @@ let question: InstallQuestion | undefined
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault() // no banner of its own: the app offers it at a calm moment
   question = event as InstallQuestion
-  useInstall.setState({ way: "question", failed: null })
+  useInstall.setState({ way: "question" })
 })
 window.addEventListener("appinstalled", () => {
   question = undefined
-  useInstall.setState({ way: null, guide: "closed" })
+  useInstall.setState({ way: null })
 })
 
 /** Takes the offer away from Home for good. */
@@ -83,41 +78,13 @@ export function hideOffer() {
   useInstall.setState({ offered: false })
 }
 
-/** Asks the browser's question, or opens our guide. Call it from a tap: the browser insists. */
-export async function startAdding() {
-  const { way, guide } = useInstall.getState()
-  if (way !== "question") {
-    if (guide === "closed") await openGuide()
-    return
-  }
-
+/** Asks the browser's question. Call it from a tap: the browser insists. */
+export async function askQuestion() {
   const asking = question
-  if (!asking) return // a second tap, while the question is on screen
   question = undefined // it can be asked only once
   try {
-    await asking.prompt()
-    hideOffer()
+    await asking?.prompt()
+  } finally {
     useInstall.setState({ way: null })
-  } catch (error) {
-    recordError(error)
-    useInstall.setState({ failed: "question" })
   }
-}
-
-export const loadGuide = () => import("./install-guide")
-
-async function openGuide() {
-  useInstall.setState({ guide: "opening", failed: null })
-  try {
-    await loadGuide()
-    hideOffer()
-    useInstall.setState({ guide: "open" })
-  } catch (error) {
-    recordError(error)
-    useInstall.setState({ guide: "closed", failed: "guide" })
-  }
-}
-
-export function closeGuide() {
-  useInstall.setState({ guide: "closed" })
 }
