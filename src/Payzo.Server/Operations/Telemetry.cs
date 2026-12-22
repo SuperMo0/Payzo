@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Console;
 using Npgsql;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
@@ -8,12 +9,18 @@ namespace Payzo.Server.Operations;
 
 /// <summary>
 /// Traces, metrics and logs, sent to an OpenTelemetry Collector. The collector removes personal data
-/// before anything is stored (<c>deploy/telemetry/collector.yaml</c>).
+/// before anything is stored (<c>deploy/telemetry/collector.yaml</c>). Logs are also printed.
 /// </summary>
 internal static class Telemetry
 {
     public static void AddTelemetry(this IHostApplicationBuilder builder)
     {
+        // ASP.NET Core logs the full address of every request, and an address can hold personal data.
+        // The traces show the requests instead.
+        builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
+        builder.Logging.AddConsoleFormatter<MaskingConsoleFormatter, ConsoleFormatterOptions>()
+            .AddConsole(options => options.FormatterName = MaskingConsoleFormatter.FormatterName);
+
         var telemetry = builder.Services.AddOpenTelemetry()
             .ConfigureResource(resource => resource.AddService("payzo-server"))
             .WithTracing(tracing => tracing
@@ -24,7 +31,8 @@ internal static class Telemetry
                 .AddAspNetCoreInstrumentation()
                 .AddRuntimeInstrumentation()
                 .AddMeter("Npgsql"))
-            .WithLogging(configureBuilder: null, options => options.IncludeFormattedMessage = true);
+            // Sends "Code {Code} sent" and the code separately, so the collector can mask it by its name.
+            .WithLogging(configureBuilder: null, options => options.IncludeFormattedMessage = false);
 
         // Set by the environment the server runs in; without it (in tests, for example) nothing is sent.
         if (!string.IsNullOrEmpty(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
