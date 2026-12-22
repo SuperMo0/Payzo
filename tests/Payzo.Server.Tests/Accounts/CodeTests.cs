@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using StackExchange.Redis;
 
 namespace Payzo.Server.Tests.Accounts;
 
@@ -283,22 +282,7 @@ public sealed class CodeTests(PayzoServer server)
     {
         await _browser.AskForCodeAsync(_number);
         var code = Browser.CodesOf(_number)[0];
-
-        var redis = server.Services.GetRequiredService<IConnectionMultiplexer>();
-        var kept = new List<string>();
-        await foreach (var key in redis.GetServers()[0].KeysAsync())
-        {
-            var store = redis.GetDatabase();
-            RedisValue[] values = await store.KeyTypeAsync(key) switch
-            {
-                RedisType.Hash => [.. (await store.HashGetAllAsync(key)).SelectMany(field => (RedisValue[])[field.Name, field.Value])],
-                RedisType.Set => await store.SetMembersAsync(key),
-                RedisType.String => [await store.StringGetAsync(key)],
-                RedisType.None => [], // it ended in between
-                var other => throw new NotSupportedException($"{key} is a {other}, and nobody looks into it yet."),
-            };
-            kept.AddRange([key.ToString(), .. values.Select(value => value.ToString())]);
-        }
+        var kept = await server.ReadAllOfRedisAsync();
 
         Assert.Contains(kept, value => value.StartsWith("sign-in:", StringComparison.Ordinal));
         Assert.Contains(kept, value => value.StartsWith("rate-limit:codes/", StringComparison.Ordinal));

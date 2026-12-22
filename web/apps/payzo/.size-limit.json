@@ -17,7 +17,7 @@
       "dist/index.html",
       "dist/assets/index-*.css",
       "dist/assets/{first-paint,index,packages,rolldown-runtime,logo,format,error-words,useMutation}-*.js",
-      "dist/assets/{_signed-in,route,update-offer,landmark,me,news,use-last-error}-*.js",
+      "dist/assets/{_signed-in,route,update-offer,account-words,landmark,me,news,use-last-error}-*.js",
       "dist/assets/{lock-screen,proof-pad,pin-pad,scan-face}-*.js"
     ],
     "limit": "170 kB"

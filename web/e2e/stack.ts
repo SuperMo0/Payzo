@@ -10,6 +10,7 @@ export function compose(...args: string[]) {
   return execFileSync("docker", ["compose", ...args], {
     cwd: root,
     encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024, // the logs of a whole run
     stdio: ["ignore", "pipe", "pipe"], // on failure, the error shows what was printed
   }).trim()
 }

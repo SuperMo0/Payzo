@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import {
+  BalanceResponse,
   LinkedAccountResponse
 } from './model';
 import type {
@@ -145,6 +146,108 @@ export function useGetLinkedAccounts<TData = Awaited<ReturnType<typeof getLinked
   const queryOptions = getGetLinkedAccountsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLinkedAccounts>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetBalanceUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/linked-accounts/${id}/balance`
+}
+
+/**
+ * @summary Asks the bank what can be spent now from a linked account.
+ */
+export const getBalance = async (id: string, options?: Parameters<typeof request>[1]): Promise<BalanceResponse> => {
+
+  return request<BalanceResponse>(getGetBalanceUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+    ,
+    schema: BalanceResponse
+  }
+);}
+
+
+
+
+
+export const getGetBalanceQueryKey = (id: string,) => {
+    const queryKey = [
+    `/api/v1/linked-accounts/${id}/balance`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getBalance>>, ErrorType<ProblemDetails>>;
+    }
+
+
+export const getGetBalanceQueryOptions = <TData = Awaited<ReturnType<typeof getBalance>>, TError = ErrorType<ProblemDetails>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalance>>, TError, TData>>, request?: SecondParameter<typeof request>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBalanceQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBalance>>> = ({ signal }) => getBalance(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBalance>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBalance>>, TError> }
+}
+
+export type GetBalanceQueryResult = NonNullable<Awaited<ReturnType<typeof getBalance>>>
+export type GetBalanceQueryError = ErrorType<ProblemDetails>
+
+
+/** @summary Asks the bank what can be spent now from a linked account. */
+export function useGetBalance<TData = Awaited<ReturnType<typeof getBalance>>, TError = ErrorType<ProblemDetails>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalance>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBalance>>,
+          TError,
+          Awaited<ReturnType<typeof getBalance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBalance>>, TError> }
+/** @summary Asks the bank what can be spent now from a linked account. */
+export function useGetBalance<TData = Awaited<ReturnType<typeof getBalance>>, TError = ErrorType<ProblemDetails>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalance>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBalance>>,
+          TError,
+          Awaited<ReturnType<typeof getBalance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBalance>>, TError> }
+/** @summary Asks the bank what can be spent now from a linked account. */
+export function useGetBalance<TData = Awaited<ReturnType<typeof getBalance>>, TError = ErrorType<ProblemDetails>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalance>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBalance>>, TError> }
+/** @summary Asks the bank what can be spent now from a linked account. */
+export function useGetBalance<TData = Awaited<ReturnType<typeof getBalance>>, TError = ErrorType<ProblemDetails>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBalance>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBalance>>, TError> } {
+
+  const queryOptions = getGetBalanceQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBalance>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

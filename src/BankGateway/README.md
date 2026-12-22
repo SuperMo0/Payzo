@@ -1,6 +1,6 @@
 # The gateway
 
-A program that a bank runs beside its own system, so that its customers can use their accounts in apps they trust. The app is called a **partner** here. The gateway speaks open standards with it: OpenID Connect with the FAPI 2.0 Security Profile, with certificates on both sides. The bank writes two small parts, and this page is all it needs for them.
+A program that a bank runs beside its own system, so that its customers can use their accounts in apps they trust. The app is called a **partner** here. The gateway speaks open standards with it: OpenID Connect with the FAPI 2.0 Security Profile, certificates on both sides, and ISO 20022 messages in signed JWTs. The bank writes two small parts, and this page is all it needs for them.
 
 ```text
 customer ──▶ the bank's own page ──▶ core system      notes a link to the chosen account
@@ -40,7 +40,7 @@ builder.Services.AddAuthentication().AddCookie("our-page", …);
 app.UseBankGateway();
 ```
 
-Before the first start, after every new version and after changing a partner, run `MigrateBankGatewayAsync()`. It makes the tables and saves the partners. `src/TestBank` is a complete example with two pretend banks.
+Before the first start, after every new version and after changing a partner, run `MigrateBankGatewayAsync()`. It makes the tables, saves the partners, and makes the next key for the tokens when the newest is 90 days old. A key can be used for ten years, so nothing stops if you don't come to it. `src/TestBank` is a complete example with two pretend banks.
 
 ## Why the core system doesn't trust the gateway
 
@@ -60,8 +60,9 @@ In the section `Gateway`. If something is missing or wrong, the program doesn't 
 | `PublicAddress` | Where customers come with their browser. Partners also know the gateway by it |
 | `ServerAddress` | Where the partners' servers come, each with its certificate |
 | `Banks` | `Id`, `Name` in Arabic (`Ar`) and English (`En`), and if you like a `Notice` for the top of every page. Several banks can share one gateway |
-| `Partners` | `Id`, `Name`, `ReturnAddresses` and `Certificates`: RSA, signed by themselves, for client authentication. The partner sends you all four, and never a private key |
-| `Keys:Signing`, `Keys:Encryption` | The gateway's own certificates with their private keys, in PEM |
+| `Partners` | `Id`, `Name`, `ReturnAddresses`, `KeysAddress` (where the partner publishes the keys that check its signatures) and `Certificates`: RSA, signed by themselves, for client authentication. The partner sends you all five, and never a private key |
+| `Keys:Signing` | Certificates with their private keys, in PEM. The first one signs. Partners find the public half of each at `/.well-known/jwks` |
+| `Keys:Encryption` | Certificates with their private RSA keys, in PEM. The first one locks the keys in the gateway's database. Those protect what only the gateway reads again, above all the tokens that partners keep for a year |
 | `ClientCertificateHeader` | Only with a program in front (below) |
 
 Make the keys on the gateway's server, and keep them there:
@@ -71,10 +72,14 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 730 -
 openssl req -x509 -newkey rsa:3072 -nodes -days 730 -subj "/CN=our bank, encryption" -keyout - -out -
 ```
 
+**To change a signing key,** add the new one as the second for a day, so that partners have seen it. Then move it to the first place, and keep the old one behind it for a week. A stolen key you take out at once, and put a new one in its place. Partners read the new one within minutes, and refuse the old one after an hour at most. In both cases every link goes on, and a thief can't make tokens with this key.
+
+**To change the key for encryption,** put the new one first and keep the old ones behind it for good, because older keys in the database need them. If none of them fits the database, the gateway doesn't start. Keep a copy of them, but not beside the copies of the database: without them every link ends, and customers have to link again. That is also what you want after somebody has stolen this key together with the database. Then replace it, delete the rows of `gateway.data_protection_keys`, and run `MigrateBankGatewayAsync()`.
+
 ## The two doors
 
 Customers and partners' servers come in through different addresses. The second one lets nobody in without a certificate. A program in front, such as Caddy, checks it and passes it on in the header that you name in `ClientCertificateHeader`. It has to throw away such a header from outside, and nobody may reach the gateway around it. `deploy/test-bank/Caddyfile` does both.
 
 ## What it writes down
 
-The gateway's database has the partners, what customers agreed to, and the tokens it gave out. It never holds a balance or a name. What a partner asked for stays there for about a day, encrypted, and has the phone number in it. Its log has none of them either, as long as the category `OpenIddict` stays at `Warning`: below that, it writes down what partners ask.
+The gateway's database has the partners, what customers agreed to, and the tokens it gave out. It never holds a name. An answer, for example with a balance, stays for about ten minutes and encrypted, so that the same question gets the same answer when the first one got lost. What a partner asked for stays there for about a day, encrypted, and has the phone number in it. Its log has none of them either, as long as the category `OpenIddict` stays at `Warning`: below that, it writes down what partners ask.

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Payzo.Server.Tests.Banks;
 using StackExchange.Redis;
 
 namespace Payzo.Server.Tests.Accounts;
@@ -14,6 +15,7 @@ public sealed class AccessTests(PayzoServer server)
     /// <summary>What everybody may call. Think twice before adding a line.</summary>
     private static readonly string[] OpenToEverybody =
     [
+        "GET /api/v1/bank-keys", // the public halves of the keys that sign Payzo's messages
         "GET /api/v1/session", // says only whether this phone is signed in, whether it is locked, and whether Face ID is on
         "GET /api/v1/sign-in",
         "GET /api/v1/sign-in/bot-check",
@@ -91,7 +93,8 @@ public sealed class AccessTests(PayzoServer server)
         var answering = new List<string>();
         foreach (var endpoint in EndpointsOf(server.Services).Select(NameOf).Except(OpenToEverybody).Order(StringComparer.Ordinal))
         {
-            var (method, address) = endpoint.Split(" /api/v1") is [var left, var right] ? (new HttpMethod(left), right) : default;
+            var (method, address) = endpoint.Replace("{id:guid}", $"{Guid.NewGuid()}", StringComparison.Ordinal).Split(" /api/v1") is [var left, var right]
+                ? (new HttpMethod(left), right) : default;
             foreach (var http in (HttpClient[])[copy.Http, otherCopy.Http])
             {
                 // Each with a cookie of its own, because one of these signs out.
@@ -172,9 +175,13 @@ public sealed class AccessTests(PayzoServer server)
     [Fact]
     public async Task No_GET_changes_anything()
     {
-        await using var copy = server.Start(new FakeTimeProvider(DateTimeOffset.UtcNow), server.RedisOfItsOwn);
+        // Its clock stands still, so that the time of the last visit does too. It is a little ahead, because the bank takes
+        // no message whose time is far from its own.
+        await using var copy = server.Start(new FakeTimeProvider(DateTimeOffset.UtcNow.AddSeconds(5)), server.RedisOfItsOwn);
         var browser = new Browser(copy.Http);
         var id = await server.IdOfAsync(await browser.SignUpWithNewNumberAsync());
+        Assert.Equal(HttpStatusCode.NoContent, (await browser.LinkAsync(server.Bank)).Status);
+        var account = (await browser.GetAsync("/linked-accounts")).Body[0].GetProperty("id").GetString();
         await browser.AskForCodeAsync(Browser.NewNumber());
         var before = await EverythingAboutAsync(id, copy);
         Assert.Contains(before, line => line.Contains("last_used_at", StringComparison.Ordinal));
@@ -182,8 +189,9 @@ public sealed class AccessTests(PayzoServer server)
 
         foreach (var address in EndpointsOf(server.Services).Select(NameOf).Where(endpoint => endpoint.StartsWith("GET ", StringComparison.Ordinal)))
         {
-            Assert.DoesNotContain("{", address, StringComparison.Ordinal); // it needs a value here
-            Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(address["GET /api/v1".Length..])).Status);
+            var opened = address["GET /api/v1".Length..].Replace("/linked-accounts/{id:guid}", $"/linked-accounts/{account}", StringComparison.Ordinal);
+            Assert.DoesNotContain("{", opened, StringComparison.Ordinal); // it needs a value here
+            Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(opened)).Status);
         }
 
         Assert.Equal(before, await EverythingAboutAsync(id, copy));
@@ -229,6 +237,11 @@ public sealed class AccessTests(PayzoServer server)
         var kept = new List<string>();
         await foreach (var key in redis.GetServers()[0].KeysAsync(store.Database))
         {
+            if (key.ToString().StartsWith("rate-limit:balances:", StringComparison.Ordinal))
+            {
+                continue; // only counts how often the bank was asked
+            }
+
             kept.Add($"{key} {Convert.ToHexString((await store.KeyDumpAsync(key))!)}");
         }
 

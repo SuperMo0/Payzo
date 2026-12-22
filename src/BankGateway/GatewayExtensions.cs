@@ -2,9 +2,11 @@ using System.Security.Cryptography.X509Certificates;
 using BankGateway.CoreSystem;
 using BankGateway.Database;
 using BankGateway.Linking;
+using BankGateway.Messages;
+using BankGateway.Protection;
 using BankGateway.Settings;
+using BankMessages;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +18,7 @@ using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Abstractions;
 using OpenIddict.Server;
 using OpenIddict.Server.AspNetCore;
+using OpenIddict.Validation;
 using Quartz;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -41,24 +44,20 @@ public static class GatewayExtensions
         services.AddOptions<GatewaySettings>().BindConfiguration(GatewaySettings.Section).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<IValidateOptions<GatewaySettings>, GatewaySettings.Validator>();
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<GatewayKeys>();
         services.AddSingleton(new SignInScheme(signInScheme));
         services.AddScoped<LinkRequests>();
 
         services.AddDbContext<GatewayDbContext>((provider, options) => options
             .UseNpgsql(Settings(provider).Database, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", GatewayDbContext.Schema))
             .UseSnakeCaseNamingConvention());
-        // Its keys are for cookies that last minutes. The certificate is read here already, because Data Protection wants it
-        // now. If it is missing, the check of the settings says so and stops the program.
-        var dataProtection = services.AddDataProtection().SetApplicationName("bank-gateway").PersistKeysToDbContext<GatewayDbContext>();
-        if (KeySettings.Read(builder.Configuration[$"{GatewaySettings.Section}:{nameof(GatewaySettings.Keys)}:{nameof(KeySettings.Encryption)}"] ?? "") is { } certificate)
-        {
-            dataProtection.ProtectKeysWithCertificate(certificate);
-        }
+        builder.AddProtectionKeys();
 
         // Below this, OpenIddict logs what partners ask for, and that has phone numbers in it.
         builder.Logging.AddFilter("OpenIddict", LogLevel.Warning);
 
         AddLinking(services, isDevelopment: builder.Environment.IsDevelopment());
+        AddMessages(services);
         services.AddLocalization();
         services.AddRazorPages();
         services.AddHealthChecks();
@@ -68,13 +67,11 @@ public static class GatewayExtensions
     /// <summary>OpenID Connect with the rules of the FAPI 2.0 Security Profile. OpenIddict does all of it.</summary>
     private static void AddLinking(IServiceCollection services, bool isDevelopment)
     {
-        // What has ended is deleted every hour or so, once it is a day old. A request that a partner pushed is among it.
-        services.AddQuartz();
-        services.AddQuartzHostedService();
         services.AddOpenIddict()
             .AddCore(core =>
             {
                 core.UseEntityFrameworkCore().UseDbContext<GatewayDbContext>().ReplaceDefaultEntities<Guid>();
+                // What has ended is deleted every hour or so, once it is a day old. A request that a partner pushed is among it.
                 core.UseQuartz().SetMinimumTokenLifespan(TimeSpan.FromDays(1)).SetMinimumAuthorizationLifespan(TimeSpan.FromDays(1));
             })
             .AddServer(server =>
@@ -93,9 +90,9 @@ public static class GatewayExtensions
                     .EnableSelfSignedTlsClientAuthentication()
                     .UseClientCertificateBoundAccessTokens()
                     // Here OpenIddict's own choices don't fit. FAPI 2.0 wants a code to end after a minute, and a pushed
-                    // request before ten. Nearly all of that is for the person, who may have to look for a password. A new refresh token at every use could get lost on the way, and FAPI advises
-                    // against it. Whoever agreed shouldn't have to do it again every two weeks, and has to after a year,
-                    // however often the link is used.
+                    // request before ten. Nearly all of that is for the person, who may have to look for a password. A new
+                    // refresh token at every use could get lost on the way, and FAPI advises against it. Whoever agreed
+                    // shouldn't have to do it again every two weeks, and has to after a year, however often the link is used.
                     .SetAuthorizationCodeLifetime(TimeSpan.FromSeconds(60))
                     .Configure(options => options.RequestTokenLifetime = TimeSpan.FromMinutes(9))
                     .DisableRollingRefreshTokens()
@@ -122,15 +119,25 @@ public static class GatewayExtensions
                 });
                 server.AddEventHandler(CheckPushedRequest.Descriptor);
                 server.AddEventHandler(EndLinkWithToken.Descriptor);
+                server.AddEventHandler(OneTokenForALink.Descriptor);
+
+                // Tokens are for nobody but the gateway, so Data Protection makes them. As JWTs they would need the key that
+                // signs messages: every link would end when that key is changed, and a thief of it could make tokens. So a
+                // JWT isn't even read here.
+                server.UseDataProtection();
+                server.AddEphemeralEncryptionKey(); // OpenIddict wants one all the same, and never uses it
+                server.RemoveEventHandler(OpenIddictServerHandlers.Protection.ValidateIdentityModelToken.Descriptor);
             })
             .AddValidation(validation =>
             {
                 validation.UseLocalServer();
                 validation.UseAspNetCore();
                 validation.AddAudiences(Audience);
+                validation.UseDataProtection();
+                validation.RemoveEventHandler(OpenIddictValidationHandlers.Protection.ValidateIdentityModelToken.Descriptor);
             });
 
-        services.AddOptions<OpenIddictServerOptions>().Configure<IOptions<GatewaySettings>>((options, settings) =>
+        services.AddOptions<OpenIddictServerOptions>().Configure<IOptions<GatewaySettings>, GatewayKeys>((options, settings, keys) =>
         {
             var (people, servers) = (settings.Value.PublicAddress!, settings.Value.ServerAddress!);
             options.Issuer = people;
@@ -141,12 +148,26 @@ public static class GatewayExtensions
             options.MtlsUserInfoEndpointAliasUri = new Uri(servers, "userinfo");
             options.MtlsRevocationEndpointAliasUri = new Uri(servers, "revoke");
 
-            var signing = KeySettings.Read(settings.Value.Keys.Signing)!;
-            options.SigningCredentials.Add(new SigningCredentials(
-                new ECDsaSecurityKey(signing.GetECDsaPrivateKey()!) { KeyId = signing.Thumbprint }, SecurityAlgorithms.EcdsaSha256));
-            options.EncryptionCredentials.Add(new EncryptingCredentials(
-                new X509SecurityKey(KeySettings.Read(settings.Value.Keys.Encryption)!), SecurityAlgorithms.RsaOAEP, SecurityAlgorithms.Aes256CbcHmacSha512));
+            // They sign who somebody is (the ID token), and partners find them at /.well-known/jwks.
+            options.SigningCredentials.AddRange(keys.Signing.Select(key => new SigningCredentials(key, SecurityAlgorithms.EcdsaSha256)));
         });
+    }
+
+    /// <summary>ISO 20022 in signed envelopes, for everything after the link.</summary>
+    private static void AddMessages(IServiceCollection services)
+    {
+        services.AddSingleton<SignedMessages>();
+        services.AddSingleton<PublishedKeys>();
+        services.AddScoped<GivenAnswers>();
+        services.AddScoped<PartnerMessages>();
+        services.AddHttpClient(PartnerMessages.KeysClient, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(2); // a person is waiting for the partner's app
+            client.MaxResponseContentBufferSize = 64 * 1024;
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false }); // only to the address in the settings
+        services.AddQuartz(quartz => quartz.ScheduleJob<ForgetAnswers>(trigger => trigger
+            .StartNow().WithSimpleSchedule(schedule => schedule.WithInterval(ForgetAnswers.Every).RepeatForever())));
+        services.AddQuartzHostedService();
     }
 
     /// <summary>Takes a partner's certificate from the connection, or from the program in front that checked it.</summary>
@@ -168,13 +189,14 @@ public static class GatewayExtensions
     }
 
     /// <summary>
-    /// Brings the gateway's tables up to date, and tells it which partners the settings name. Run it before every new
-    /// version, and after changing a partner.
+    /// Brings the gateway's tables up to date, makes the next key that protects its tokens if it is time, and tells it which
+    /// partners the settings name. Run it before every new version, and after changing a partner.
     /// </summary>
     public static async Task MigrateBankGatewayAsync(this IServiceProvider services)
     {
         await using var scope = services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<GatewayDbContext>().Database.MigrateAsync();
+        await ProtectionKeys.MakeKeyIfNeededAsync(services);
         await Partners.SaveAsync(scope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>(), Settings(services).Partners);
     }
 
@@ -187,6 +209,7 @@ public static class GatewayExtensions
         var settings = Settings(app.Services);
         // Without this, OpenIddict would find out only at the first request that something is wrong with its settings.
         _ = app.Services.GetRequiredService<IOptionsMonitor<OpenIddictServerOptions>>().CurrentValue;
+        ProtectionKeys.Check(app.Services);
         if (settings.ClientCertificateHeader.Length > 0)
         {
             app.UseForwardedHeaders();
@@ -211,6 +234,7 @@ public static class GatewayExtensions
         app.MapStaticAssets();
         app.MapRazorPages().WithStaticAssets();
         app.MapLinkedPerson();
+        app.MapBalance();
         app.MapHealthChecks("/health");
     }
 

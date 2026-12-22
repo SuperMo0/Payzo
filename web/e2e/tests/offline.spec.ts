@@ -334,7 +334,8 @@ test("the phone keeps the app's own files and choices, and nothing else", async 
   ).toEqual([])
   expect(Object.fromEntries(kept.settings)).toEqual({
     // Both are choices: see lib/preferences.ts.
-    "payzo.preferences": '{"language":"en","digits":"arabic","theme":"dark"}',
+    "payzo.preferences":
+      '{"language":"en","digits":"arabic","theme":"dark","balance":"shown"}',
     // Somebody is signed in here, when they last used the app, and not who they are: see
     // shared/api/session.ts.
     "payzo.signed-in-here": expect.stringMatching(

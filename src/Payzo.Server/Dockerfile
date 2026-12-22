@@ -4,6 +4,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /repo
 COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY src/BankMessages/BankMessages.csproj src/BankMessages/packages.lock.json src/BankMessages/
 COPY src/Payzo.Server/Payzo.Server.csproj src/Payzo.Server/packages.lock.json src/Payzo.Server/
 RUN dotnet restore src/Payzo.Server --locked-mode
 COPY src/ src/
