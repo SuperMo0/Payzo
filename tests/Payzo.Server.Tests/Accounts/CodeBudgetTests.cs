@@ -1,7 +1,9 @@
 using System.Diagnostics.Metrics;
+using System.Globalization;
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Payzo.Server.Modules.Accounts.SignIn;
 
 namespace Payzo.Server.Tests.Accounts;
 
@@ -45,6 +47,29 @@ public sealed class CodeBudgetTests(PayzoServer server) : IAsyncLifetime
 
         _clock.Advance(TimeSpan.FromDays(1));
         Assert.Equal("code", (await NewBrowser().AskForCodeAsync(someone)).Step);
+    }
+
+    /// <summary>As docs/adr/0009-codes-and-abuse.md says it, and as it is until somebody sets another amount.</summary>
+    [Fact]
+    public async Task Without_a_setting_a_day_has_twenty_codes_and_a_fifth_is_for_known_phones()
+    {
+        var usual = new SignInOptions().DailyBudgetUsd.ToString(CultureInfo.InvariantCulture);
+        await using var copy = server.Start(_clock, ("SignIn:DailyBudgetUsd", usual), server.RedisOfItsOwn);
+        var (one, other) = (new Browser(copy.Http), new Browser(copy.Http));
+        var (number, otherNumber) = (await one.SignUpWithNewNumberAsync(), await other.SignUpWithNewNumberAsync());
+        for (var i = 2; i < 16; i++)
+        {
+            Assert.Equal("code", (await new Browser(copy.Http).AskForCodeAsync(Browser.NewNumber())).Step);
+        }
+
+        Assert.Equal("sign-up-paused", (await new Browser(copy.Http).AskForCodeAsync(Browser.NewNumber())).Problem);
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Equal("verifyPin", (await one.ProveAsync(number)).Step);
+        }
+
+        Assert.Equal("verifyPin", (await other.ProveAsync(otherNumber)).Step);
+        Assert.Equal("sign-up-paused", (await other.AskForCodeAsync(otherNumber)).Problem);
     }
 
     [Fact]

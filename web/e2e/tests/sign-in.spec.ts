@@ -578,7 +578,7 @@ test("after five wrong PINs, the app says how long to wait", async ({
   }
 
   await expect(alert).toHaveText(
-    /^كُتب الرقم السري مرات كثيرة\. حاول مرة أخرى بعد \D?15\D? دقيقة\.$/,
+    /^أدخلت رقماً سرياً خاطئاً عدة مرات\. حاول مرة أخرى بعد \D?15\D? دقيقة\.$/,
   )
 })
 
