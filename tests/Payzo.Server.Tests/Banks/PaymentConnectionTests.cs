@@ -186,13 +186,21 @@ public sealed class PaymentConnectionTests(PayzoServer server)
     {
         var (payer, recipient) = (await NewCustomerAsync("jasmine"), await NewCustomerAsync("jasmine"));
         var payment = Pay(payer, recipient, 100);
+        var sent = 0;
+        await using var copy = server.StartWith(services =>
+            services.AddHttpClient(GatewayConnection.HttpClientFor("test-banks")).AddHttpMessageHandler(() => new Counting(() => Interlocked.Increment(ref sent))));
 
-        Assert.False(await WithBanksAsync(recipient, banks => banks.SendAsync(payment, payer.Account.Id, Cancelled))); // somebody else's
-        Assert.False(await WithBanksAsync(payer, banks => banks.SendAsync(payment, recipient.Account.Id, Cancelled)));
-        Assert.False(await WithBanksAsync(payer, banks => banks.SendAsync(payment with { From = payment.To }, payer.Account.Id, Cancelled)));
-        Assert.False(await WithBanksAsync(payer, banks => banks.SendAsync(payment with { From = payment.From with { Bank = "cloud" } }, payer.Account.Id, Cancelled)));
+        Assert.False(await SendAsync(recipient, payment, payer)); // somebody else's
+        Assert.False(await SendAsync(payer, payment, recipient));
+        Assert.False(await SendAsync(payer, payment with { From = payment.To }, payer));
+        Assert.False(await SendAsync(payer, payment with { From = payment.From with { Bank = "cloud" } }, payer));
 
-        Assert.False((await AskAsync(payment, PaymentSide.Payer)).IsKnown);
+        // The bank would notice too. But it doesn't even hear of it.
+        Assert.Equal(0, sent);
+        Assert.True(await SendAsync(payer, payment, payer));
+        Assert.Equal(1, sent);
+
+        Task<bool> SendAsync(Customer customer, PaymentOrder order, Customer owner) => WithBanksAsync(customer, banks => banks.SendAsync(order, owner.Account.Id, Cancelled), copy);
     }
 
     /// <summary>A bank that is silent is no error for whoever takes care of a payment. It only means that we don't know.</summary>
@@ -286,6 +294,20 @@ public sealed class PaymentConnectionTests(PayzoServer server)
     {
         var link = await server.Bank.AtTheCounterAsync(counter => counter.LinkAsync(customer.Account.Bank, customer.Account.Number, Cancelled));
         return (long)((await server.Bank.AskCoreAsync(core => core.ReadBalanceAsync(link, Cancelled), customer.Account.Bank))!.Amount * 100);
+    }
+
+    /// <summary>Counts the orders that go out to a bank.</summary>
+    private sealed class Counting(Action seen) : DelegatingHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.AbsolutePath == "/payments")
+            {
+                seen();
+            }
+
+            return base.SendAsync(request, cancellationToken);
+        }
     }
 
     /// <summary>Lets the request through to the bank, and then answers in its place.</summary>

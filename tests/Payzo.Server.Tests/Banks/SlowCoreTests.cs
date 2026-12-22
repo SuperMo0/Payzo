@@ -153,7 +153,7 @@ public sealed class SlowCoreTests(PayzoServer server) : PaymentsByHand(server), 
         Courses,
         smaller: course => Randomly.WithoutOne(course.Steps).Select(steps => course with { Steps = steps }),
         holds: IsTrueAsync,
-        count: 40);
+        count: 60);
 
     private enum Step
     {
@@ -182,9 +182,9 @@ public sealed class SlowCoreTests(PayzoServer server) : PaymentsByHand(server), 
         from hasMoney in Gen.Frequency((2, Gen.Constant(true)), (1, Gen.Constant(false)))
         from steps in Gen.ListOf(
             Gen.Frequency(
-                (4, Gen.Constant(Step.Order)), (2, Gen.Constant(Step.WorkOldest)), (1, Gen.Constant(Step.WorkNewest)), (3, Gen.Constant(Step.TimeOut)), (1, Gen.Constant(Step.HangUp)),
-                (3, Gen.Constant(Step.Ask)), (1, Gen.Constant(Step.AMinuteLater)), (3, Gen.Constant(Step.ThreeMinutesLater)), (1, Gen.Constant(Step.MoneyArrives))),
-            12)
+                (6, Gen.Constant(Step.Order)), (1, Gen.Constant(Step.WorkOldest)), (1, Gen.Constant(Step.WorkNewest)), (5, Gen.Constant(Step.TimeOut)), (1, Gen.Constant(Step.HangUp)),
+                (5, Gen.Constant(Step.Ask)), (2, Gen.Constant(Step.AMinuteLater)), (5, Gen.Constant(Step.ThreeMinutesLater)), (1, Gen.Constant(Step.MoneyArrives))),
+            14)
         select new Course(hasMoney, [Step.Order, .. steps]);
 
     private async Task IsTrueAsync(Course course)
