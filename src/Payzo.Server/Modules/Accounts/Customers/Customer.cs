@@ -22,6 +22,9 @@ internal sealed class Customer : IdentityUser<Guid>
 
     public required DateTimeOffset CreatedAt { get; init; }
 
+    /// <summary>Since when nobody can pay with this account, because of five wrong PINs. A new PIN ends it, and nothing else.</summary>
+    public DateTimeOffset? PaymentsLockedAt { get; set; }
+
     /// <summary>A hash has only one way to be written.</summary>
     public override string? NormalizedUserName { get => UserName; set { } }
 
@@ -62,7 +65,7 @@ internal sealed class Customer : IdentityUser<Guid>
             builder.Ignore(customer => customer.TwoFactorEnabled);
 
             // Identity writes the whole row whenever a PIN was wrong, and the server may change only these columns.
-            string[] changing = [nameof(PasswordHash), nameof(SecurityStamp), nameof(AccessFailedCount), nameof(LockoutEnd), nameof(ConcurrencyStamp)];
+            string[] changing = [nameof(PasswordHash), nameof(SecurityStamp), nameof(AccessFailedCount), nameof(LockoutEnd), nameof(PaymentsLockedAt), nameof(ConcurrencyStamp)];
             foreach (var property in builder.Metadata.GetProperties().Where(property => !property.IsKey() && !changing.Contains(property.Name)))
             {
                 property.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);

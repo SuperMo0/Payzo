@@ -30,7 +30,10 @@ public sealed record ApprovalSubject
 
     /// <summary>One payment, as its intent says it: this account, this recipient and this amount.</summary>
     /// <param name="intent">The id of the payment intent. What it says must not change afterwards (<c>money.md</c>).</param>
-    public static ApprovalSubject Payment(Guid intent) => new($"payment/{intent}");
+    public static ApprovalSubject Payment(Guid intent) => new($"payment/{intent}") { IsPayment = true };
+
+    /// <summary>Whether money moves. Five wrong PINs lock that, and nothing else.</summary>
+    public bool IsPayment { get; private init; }
 
     public override string ToString() => _name;
 }

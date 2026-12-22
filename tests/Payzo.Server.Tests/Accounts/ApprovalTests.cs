@@ -365,19 +365,8 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
     }
 
     /// <summary>Runs something inside the server, as a request of this phone would.</summary>
-    private async Task AsThisPhoneAsync(Func<IServiceProvider, HttpContext, Task> run)
-    {
-        await using var scope = _copy.Services.CreateAsyncScope();
-        var services = scope.ServiceProvider;
-        services.GetRequiredService<CurrentCustomer>().Set(await server.IdOfAsync(_number));
-        var database = services.GetRequiredService<AccountsDbContext>();
-        await using (await database.Database.BeginTransactionAsync(Cancelled))
-        {
-            services.GetRequiredService<CurrentSession>().Set(await database.Sessions.AsNoTracking().SingleAsync(Cancelled), isLocked: false);
-        }
-
-        await run(services, new DefaultHttpContext { RequestServices = services });
-    }
+    private async Task AsThisPhoneAsync(Func<IServiceProvider, HttpContext, Task> run) =>
+        await _copy.AsPhoneAsync(await server.IdOfAsync(_number), run);
 
     private static CancellationToken Cancelled => TestContext.Current.CancellationToken;
 
