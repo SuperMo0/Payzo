@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next"
 import { useAskForNewCode } from "@/shared/api/generated/sign-in"
 import { refusalOf } from "@/shared/api/problem-of"
 import { askWithBotCheck } from "./bot-check"
-import { LateReceivedCode } from "./late-received-code"
+import { ReceivedCode } from "./received-code"
 import { signInQuery } from "./steps"
 import { needsReceivedCode, useSteps } from "./use-steps"
 
@@ -72,7 +72,7 @@ export function NewCode({ onSent }: { onSent: () => void }) {
           {error}
         </p>
       ) : null}
-      {showReceivedCode ? <LateReceivedCode onSend={ask} /> : null}
+      {showReceivedCode ? <ReceivedCode onSend={ask} /> : null}
     </div>
   )
 }

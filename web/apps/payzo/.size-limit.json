@@ -4,8 +4,8 @@
     "path": [
       "dist/index.html",
       "dist/assets/index-*.css",
-      "dist/assets/{first-paint,index,packages,rolldown-runtime,preload-helper,session,record-error,logo}-*.js",
-      "dist/assets/{sign-in,route,steps,use-steps,late-received-code,form,format,useMutation,useTransitionStatus,use-language,problem-of,error-words}-*.js"
+      "dist/assets/{first-paint,index,packages,rolldown-runtime,record-error,logo,button,focus,notice}-*.js",
+      "dist/assets/{sign-in,route,steps,use-steps,received-code,approval,can-use-passkeys,format,useMutation,useTransitionStatus,useLocation,use-language,problem-of,error-words}-*.js"
     ],
     "limit": "170 kB"
   },
@@ -14,9 +14,9 @@
     "path": [
       "dist/index.html",
       "dist/assets/index-*.css",
-      "dist/assets/{first-paint,index,packages,rolldown-runtime,preload-helper,session,record-error,logo}-*.js",
+      "dist/assets/{first-paint,index,packages,rolldown-runtime,record-error,logo,button,focus,notice}-*.js",
       "dist/assets/{_signed-in,update-offer}-*.js",
-      "dist/assets/{route,lock-screen,proof-pad,pin-pad,format,useMutation,problem-of,error-words}-*.js"
+      "dist/assets/{route,lock-screen,proof-pad,pin-pad,scan-face,format,useMutation,problem-of,error-words}-*.js"
     ],
     "limit": "170 kB"
   },
@@ -31,7 +31,7 @@
       "dist/index.html",
       "dist/assets/*.{css,js,woff2}",
       "!dist/assets/{install-guide,telemetry}-*",
-      "!dist/assets/{sign-in,steps,use-steps,bot-check,bot-check-solver,received-code,late-received-code,form,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id,approval,approvalResponse.zod,code-field}-*",
+      "!dist/assets/{sign-in,steps,use-steps,received-code,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id,approval,approvalResponse.zod}-*",
       "!dist/assets/pin-????????.js"
     ],
     "limit": "270 kB"

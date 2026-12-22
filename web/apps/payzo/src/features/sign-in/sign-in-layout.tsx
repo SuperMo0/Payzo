@@ -16,7 +16,6 @@ export function SignInLayout() {
     for (const path of SCREENS)
       // If it doesn't arrive, the screen itself asks for it again.
       router.loadRouteChunk(router.routesByPath[path])?.catch(() => undefined)
-    import("./received-code").catch(() => undefined)
   }, [router])
   return <Outlet />
 }

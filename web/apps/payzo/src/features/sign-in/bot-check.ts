@@ -1,7 +1,8 @@
 import { getBotCheck } from "@/shared/api/generated/sign-in"
 import { refusalOf } from "@/shared/api/problem-of"
+import { solution } from "./bot-check-solver"
 
-/** This phone can't solve the sum, or couldn't load what solves it. */
+/** This phone can't solve the sum. */
 export class BotCheckError extends Error {
   constructor(cause?: unknown) {
     super("The bot check has no solution", { cause })
@@ -47,14 +48,11 @@ function take() {
 }
 
 async function solve() {
-  const solver = import("./bot-check-solver")
-  solver.catch(() => undefined) // that is handled below, after the question
   // If this fails, the person hears of the connection or of our server, and nothing about their phone.
   const question = await getBotCheck()
-  const { solution } = await solver.catch(blamePhone)
-  return solution(question).catch(blamePhone)
-}
-
-function blamePhone(error: unknown): never {
-  throw new BotCheckError(error)
+  try {
+    return await solution(question)
+  } catch (error) {
+    throw new BotCheckError(error)
+  }
 }

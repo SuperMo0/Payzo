@@ -14,7 +14,7 @@ import { refusalOf } from "@/shared/api/problem-of"
 import { usePageTitle } from "@/shared/page-title"
 import { useLanguage } from "@/shared/use-language"
 import { askWithBotCheck, prepareBotCheck } from "./bot-check"
-import { LateReceivedCode } from "./late-received-code"
+import { ReceivedCode } from "./received-code"
 import { ADULT, signInQuery } from "./steps"
 import { needsReceivedCode, useSteps } from "./use-steps"
 
@@ -144,7 +144,7 @@ export function PhoneScreen() {
           {t("signIn.phone.send")}
         </Button>
       </Form>
-      {showReceivedCode ? <LateReceivedCode onSend={ask} /> : null}
+      {showReceivedCode ? <ReceivedCode onSend={ask} /> : null}
     </>
   )
 }
