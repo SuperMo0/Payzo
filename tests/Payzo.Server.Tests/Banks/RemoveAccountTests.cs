@@ -252,10 +252,14 @@ public sealed class RemoveAccountTests(PayzoServer server)
         Assert.Equal(accounts[0], Assert.Single(await browser.ShownAccountsAsync()));
     }
 
+    /// <summary>
+    /// Each of two phones removes an account and wants the money in the other one. Or one links another account while the
+    /// other removes the last one there is. Without turns, one of the two gets an error from the database.
+    /// </summary>
     [Theory]
-    [InlineData("payzo_two_removals", true)]
-    [InlineData("payzo_removal_and_link", false)]
-    public async Task What_happens_at_the_same_moment_on_two_copies_happens_one_after_the_other(string name, bool bothRemove)
+    [InlineData("payzo_two_removals", true, "unknown-account")]
+    [InlineData("payzo_link_and_removal", false, "choose-receiving-account")]
+    public async Task What_happens_at_the_same_moment_on_two_copies_happens_one_after_the_other(string name, bool bothRemove, string whatTheSecondHears)
     {
         var database = await server.NewDatabaseAsync(name);
         await using var first = server.Start(settings: database);
@@ -266,22 +270,27 @@ public sealed class RemoveAccountTests(PayzoServer server)
         var back = bothRemove ? null : await browser.AgreeAtBankAsync(server.Bank);
 
         // Nobody can finish before both are there.
-        await using var connection = new NpgsqlConnection(server.ConnectionOfOwner(name));
+        await using var connection = new NpgsqlConnection(server.OwnerOfEverything.Replace("Database=payzo;", $"Database={name};", StringComparison.Ordinal));
         await connection.OpenAsync(Cancelled);
         await using var turn = await connection.BeginTransactionAsync(Cancelled);
-        await using var take = new NpgsqlCommand("lock table banks.linked_accounts in share mode", connection);
+        await using var take = new NpgsqlCommand("select * from banks.receiving_accounts for update", connection);
         await take.ExecuteNonQueryAsync(Cancelled);
-        // Each wants the other one to receive the money, or one links another account while the last one goes.
-        var removing = browser.Same().RemoveAsync(accounts[0].Id, receiveAt: bothRemove ? accounts[1].Id : null);
-        var other = bothRemove
+        var one = bothRemove
             ? browser.Copy(second.Http).RemoveAsync(accounts[1].Id, receiveAt: accounts[0].Id)
             : browser.Copy(second.Http).ComeBackAsync(back!);
-        await UntilAsync(async () => await server.AskAsync($"select count(*) from pg_stat_activity where datname = '{name}' and wait_event_type = 'Lock'", name) == "2");
+        await UntilAsync(async () => await WaitingForALockAsync() == "1");
+        var other = browser.Copy().RemoveAsync(accounts[0].Id, receiveAt: bothRemove ? accounts[1].Id : null);
+        await UntilAsync(async () => await WaitingForALockAsync() == "2");
         await turn.CommitAsync(Cancelled);
 
-        var problems = (await Task.WhenAll(removing, other)).Select(answer => answer.Problem);
-        Assert.Equal(bothRemove ? [null, "unknown-account"] : [null, null], problems.Order(StringComparer.Ordinal));
-        Assert.True(Assert.Single(await browser.ShownAccountsAsync()).Receives);
+        Assert.Equal((null, whatTheSecondHears), ((await one).Problem, (await other).Problem));
+        var left = await browser.ShownAccountsAsync();
+        Assert.Equal(bothRemove ? 1 : 2, left.Length);
+        Assert.Contains(left, account => account.Id == accounts[0].Id);
+        Assert.Single(left, account => account.Receives);
+
+        Task<string> WaitingForALockAsync() =>
+            server.AskAsync($"select count(*) from pg_stat_activity where datname = '{name}' and wait_event_type = 'Lock'", name);
     }
 
     /// <summary>A double tap, or another try after the answer got lost. The app takes the second answer for a yes.</summary>
