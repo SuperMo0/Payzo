@@ -1,0 +1,33 @@
+# What a package needs to get into Payzo. "Dependency review" applies this to every package a pull
+# request adds, except to the licences of the server's packages: GitHub doesn't know those, so
+# scripts/server-licences.mjs checks them.
+fail-on-severity: high
+fail-on-scopes: [runtime, development, unknown]
+
+# These ask for little more than keeping their notice. Others need a decision first: the GPL family,
+# for example, could oblige us to publish Payzo under its terms.
+allow-licenses:
+  - 0BSD
+  - Apache-2.0
+  - BlueOak-1.0.0
+  - BSD-2-Clause
+  - BSD-2-Clause-Views
+  - BSD-3-Clause
+  - CC-BY-4.0
+  - CC0-1.0
+  - ISC
+  - MIT
+  - MIT-0
+  - MPL-2.0
+  - OFL-1.1
+  - PostgreSQL
+  - Python-2.0
+  - Unlicense
+  - Zlib
+
+# To accept one finding or one package anyway, add it here with the reason behind it:
+#
+# allow-ghsas:
+#   - GHSA-xxxx-xxxx-xxxx # the reason
+# allow-dependencies-licenses:
+#   - pkg:npm/name # the reason (pkg:nuget/Name for the server)

@@ -9,6 +9,13 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <!-- CI restores with locked mode, so every build uses exactly the versions in packages.lock.json. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!--
+      A restore fails if a package has a known weakness, also one that another package brought along. These are
+      .NET's own defaults, written down because GitHub can't do it: it doesn't see the versions of these packages.
+      To accept one finding, add <NuGetAuditSuppress Include="(its address)" Reason="(why)" /> to an ItemGroup.
+    -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
 </Project>
