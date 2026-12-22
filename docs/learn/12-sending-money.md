@@ -64,7 +64,7 @@ prepared ──PIN──▶ sending ──▶ completed        the money is ther
 
 **Two hands on one payment.** We always run more than one copy of the server. Whoever takes a payment writes "mine until 12:03:45" on it. If that copy dies, the time passes, and another one takes it. And if both have it for a moment after all, each step says what it expects: "from *checking* to *completed*". Only one of them can be right.
 
-**A seal against ourselves.** Somebody who runs our database could write a payment into it by hand, from your account to theirs, and Payzo would send it. So when you approve a payment, the server puts a seal on it: a number worked out from everything in it and from a secret that isn't in the database. Before every sending it checks the seal. A planted payment has none. A changed one has the wrong one. Neither is sent, and an alarm goes to us.
+**A seal against ourselves.** Somebody who runs our database could write a payment into it by hand, from your account to theirs, and Payzo would send it. So when you approve a payment, the server puts a seal on it: a number worked out from everything in it and from a secret that isn't in the database. Before every sending it checks the seal. A planted payment has none. A changed one has the wrong one. Neither is sent, and an error in the log calls for people.
 
 **One payment, two diaries.** You and Huda each have a record of your own. Yours says "to Huda, from my account ending in 4417". Hers says "from you, to my account ending in 9023". Neither says anything about the other one's bank. The database shows each of you only your own, even if our code forgets to ask for the right one.
 
@@ -73,7 +73,7 @@ prepared ──PIN──▶ sending ──▶ completed        the money is ther
 ## How we know it works
 
 - **Everything that can go wrong, in every order.** A test makes up courses: the order is lost, the answer is lost, the bank waits ten minutes and then pays, two orders wait at once. After each step it compares what Payzo says with the bank's real books. "Sent" has to be true, and "not sent" has to stay true.
-- **Twenty kinds of unkind banks.** They confirm before they book, send money back in two parts, book a hundred times too much, or say "done" when nothing was done. Another 2,000 made-up courses each check that no ending ever has to be taken back.
+- **Twenty-one kinds of unkind banks.** They confirm before they book, send money back in two parts, book a hundred times too much, or say "done" when nothing was done. 4,000 made-up courses check that what Payzo says is true each time, and that no ending ever has to be taken back.
 - **At the same moment.** Two copies of the server, two steps, five taps, ten returns. The tests hold one of them still until the other one is there too, so they don't depend on luck.
 - **As a cheat.** One test changes each part of a payment in the database, one after the other. Another plants a whole one with its books and its notes. Nothing is sent.
 - **Mistakes on purpose.** We put mistakes into our own code and looked whether a test notices. A few weren't noticed, and those tests are better now. A test that has never failed has never proven anything.
