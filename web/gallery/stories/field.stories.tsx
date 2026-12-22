@@ -1,4 +1,5 @@
 import { Button } from "@payzo/ui/button"
+import { Card } from "@payzo/ui/card"
 import { Field } from "@payzo/ui/field"
 import { Form } from "@payzo/ui/form"
 import { toWesternDigits } from "@payzo/ui/lib/format"
@@ -39,33 +40,35 @@ export const Fields = () => {
 
   return (
     <Form<{ phone: string }>
-      className="p-6"
+      className="p-3"
       errors={errors}
       onFormSubmit={({ phone }) => {
         if (!Phone.safeParse(phone).success)
           setErrors({ phone: words.phoneError })
       }}
     >
-      <Field
-        label={words.phone}
-        name="phone"
-        type="tel"
-        autoComplete="tel"
-        leftToRight
-        defaultValue="0944 123"
-        hint={words.phoneHint}
-        error={errors.phone}
-        onChange={() => {
-          setErrors({})
-        }}
-      />
-      <Field
-        label={words.note}
-        name="note"
-        autoComplete="off"
-        placeholder={words.noteExample}
-        hint={words.noteHint}
-      />
+      <Card className="flex flex-col gap-3">
+        <Field
+          label={words.phone}
+          name="phone"
+          type="tel"
+          autoComplete="tel"
+          leftToRight
+          defaultValue="0944 123"
+          hint={words.phoneHint}
+          error={errors.phone}
+          onChange={() => {
+            setErrors({})
+          }}
+        />
+        <Field
+          label={words.note}
+          name="note"
+          autoComplete="off"
+          placeholder={words.noteExample}
+          hint={words.noteHint}
+        />
+      </Card>
       <Button wide type="submit">
         {words.done}
       </Button>
@@ -85,13 +88,13 @@ export const WithError = () => {
     },
   })
   return (
-    <div className="p-6">
+    <Card className="m-3">
       <Field
         label={words.name}
         leftToRight
         defaultValue="sara"
         error={words.error}
       />
-    </div>
+    </Card>
   )
 }

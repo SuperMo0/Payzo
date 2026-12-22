@@ -52,8 +52,8 @@ export const LargeAmount = ({
       <bdi dir="ltr" className="font-bold tracking-figure whitespace-nowrap">
         {number}
       </bdi>
-    </span>{" "}
-    <span className="text-unit">{unit}</span>
+    </span>
+    <span className="text-unit"> {unit}</span>
   </span>
 )
 

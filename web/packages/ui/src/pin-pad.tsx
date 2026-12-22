@@ -25,7 +25,7 @@ type PinPadProps = {
   autoFocus?: boolean
   /** The first heading of a screen is an `h1`. Below a screen's title, this is an `h2`. */
   heading?: "h1" | "h2"
-  /** What stands above it on the same panel, such as the button for Face ID. */
+  /** What stands above it, such as the button for Face ID. The label then moves down to the places. */
   children?: ReactNode
 }
 
@@ -87,9 +87,9 @@ export function PinPad({
       error={error}
       busy={complete}
       onKey={press}
+      above={children ?? <Heading className="px-2 text-2xl">{label}</Heading>}
     >
-      {children}
-      <Heading className={children ? "text-lg" : "text-xl"}>{label}</Heading>
+      {children ? <Heading className="mb-3 text-lg">{label}</Heading> : null}
       <span role="status" className="sr-only">
         {complete
           ? t("pin.checking")
@@ -103,7 +103,7 @@ export function PinPad({
       <div
         aria-hidden
         className={cn(
-          "my-5 flex w-full max-w-76 gap-2",
+          "flex w-full max-w-76 gap-2",
           error && "motion-safe:animate-refuse",
           complete && "motion-safe:animate-pulse",
         )}

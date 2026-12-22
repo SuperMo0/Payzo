@@ -19,7 +19,7 @@ export function Choice<Value extends string>({
   return (
     <fieldset>
       <legend className="mb-2 font-bold">{label}</legend>
-      <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-field bg-control p-1">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(4.5em,1fr))] gap-1 rounded-field bg-control p-1">
         {options.map((option) => (
           <label
             key={option.value}

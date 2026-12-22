@@ -8,6 +8,8 @@ import { useLook } from "./lib/look.ts"
 type KeypadProps = {
   /** What is being typed, for a screen reader. */
   label: string
+  /** What stands above the panel, on the ground. Without it, the panel takes all the room. */
+  above?: ReactNode
   /** Shows what was typed so far. */
   children: ReactNode
   /** Something worth knowing while typing. An error takes its place. */
@@ -30,6 +32,7 @@ type KeypadProps = {
  */
 export function Keypad({
   label,
+  above,
   children,
   hint,
   error,
@@ -81,9 +84,15 @@ export function Keypad({
         if (key && (!event.repeat || key === "delete")) press(key)
       }}
     >
-      <div className="flex grow flex-col items-center justify-center rounded-panel panel p-5 text-center">
+      {above ? <div className="grow pb-4">{above}</div> : null}
+      <div
+        className={cn(
+          "flex flex-col items-center justify-center rounded-panel panel p-5 text-center",
+          !above && "grow",
+        )}
+      >
         {children}
-        <div id={noteId} className="min-h-lh text-muted">
+        <div id={noteId} className="mt-3 text-muted empty:hidden">
           {error ? (
             <span role="alert" className="font-bold text-danger">
               {error}

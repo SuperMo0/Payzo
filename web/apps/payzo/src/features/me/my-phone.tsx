@@ -28,7 +28,7 @@ export function MyPhone() {
     <Card>
       <h2 className="text-base text-muted">{t("me.phone")}</h2>
       {me.data ? (
-        <p className="mt-1 text-xl font-bold">
+        <p className="mt-1 text-typed font-bold">
           <PhoneNumber phone={me.data.phone} />
         </p>
       ) : (

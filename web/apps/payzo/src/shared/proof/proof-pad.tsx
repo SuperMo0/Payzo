@@ -106,28 +106,31 @@ export function ProofPad({
         }}
         onError={recordProblem}
       >
-        {hasPasskey ? (
+        {hasPasskey || problem ? (
           <>
-            <h1 className="mt-auto text-xl">{title}</h1>
-            {/* Not orange: that is for the digits of the PIN. */}
-            <Button
-              wide
-              variant="strong"
-              className="mt-4"
-              busy={asking}
-              onClick={() => void askPhone()}
-            >
-              {asking ? null : <ScanFace aria-hidden />}
-              {passkeyLabel}
-            </Button>
+            {hasPasskey ? (
+              <>
+                <h1 className="px-2 text-2xl">{title}</h1>
+                {/* Not orange: that is for the digits of the PIN. */}
+                <Button
+                  wide
+                  variant="strong"
+                  className="mt-4"
+                  busy={asking}
+                  onClick={() => void askPhone()}
+                >
+                  {asking ? null : <ScanFace aria-hidden />}
+                  {passkeyLabel}
+                </Button>
+              </>
+            ) : null}
+            {problem ? (
+              <p role="alert" className="mt-3 px-2 font-bold text-danger">
+                {problem}
+              </p>
+            ) : null}
           </>
-        ) : null}
-        {problem ? (
-          <p role="alert" className="mt-3 font-bold text-danger">
-            {problem}
-          </p>
-        ) : null}
-        {hasPasskey ? <div className="my-auto h-6" /> : null}
+        ) : undefined}
       </PinPad>
     </div>
   )

@@ -39,7 +39,7 @@ export function Question({
   return (
     <>
       <TopRow back={back} />
-      <div className="mt-3 mb-5 px-2">
+      <div className="mb-4 px-2">
         <h1 className="text-2xl">{title}</h1>
         <div className="mt-2 text-muted">{text}</div>
       </div>

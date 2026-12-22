@@ -91,11 +91,11 @@ export function PhoneScreen() {
     <>
       <BrandRow />
       {notice ? (
-        <p id={noticeId} role="status" className="rounded-panel panel p-5">
+        <p id={noticeId} role="status" className="mb-4 rounded-panel panel p-5">
           {t(`signIn.notice.${notice}`)}
         </p>
       ) : null}
-      <div className="mt-3 mb-5 px-2">
+      <div className="mb-4 px-2">
         <h1 className="text-2xl">{t("signIn.phone.title")}</h1>
         <p id={textId} className="mt-2 text-muted">
           {t(
@@ -113,7 +113,7 @@ export function PhoneScreen() {
             error={wrong.phone}
             aria-describedby={notice ? `${noticeId} ${textId}` : textId}
             leftToRight
-            className="text-xl font-bold"
+            className="text-typed font-bold"
             type="tel"
             autoComplete="tel"
             enterKeyHint="send"

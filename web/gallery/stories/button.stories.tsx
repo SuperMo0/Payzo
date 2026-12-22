@@ -1,4 +1,5 @@
 import { Button, IconButton } from "@payzo/ui/button"
+import { Card } from "@payzo/ui/card"
 import { Field } from "@payzo/ui/field"
 import { ArrowLeft, Send } from "lucide-react"
 import { type SyntheticEvent, useState } from "react"
@@ -82,13 +83,15 @@ export const Sending = () => {
     }, 1500)
   }
   return (
-    <form className="flex flex-col gap-3 p-6" onSubmit={send}>
-      <Field
-        label={words.note}
-        value={note}
-        onValueChange={setNote}
-        hint={`${words.sent} ${sent}`}
-      />
+    <form className="flex flex-col gap-3 p-3" onSubmit={send}>
+      <Card>
+        <Field
+          label={words.note}
+          value={note}
+          onValueChange={setNote}
+          hint={`${words.sent} ${sent}`}
+        />
+      </Card>
       <Button wide type="submit" busy={sending} disabled={!note}>
         {words.send}
       </Button>

@@ -17,6 +17,6 @@ export const Logo = () => (
 /** Nothing else is in 3D. */
 export const InThreeDimensions = () => (
   <div className="py-6">
-    <LogoObject className="h-48" />
+    <LogoObject className="h-logo" />
   </div>
 )

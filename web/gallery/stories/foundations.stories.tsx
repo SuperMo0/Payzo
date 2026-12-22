@@ -124,7 +124,7 @@ export const Shape = () => {
     <div className="flex flex-col gap-8 p-6">
       <section>
         <h2 className="mb-3 text-lg">{words.corners}</h2>
-        <div dir="ltr" className="grid grid-cols-3 gap-3 text-center text-sm">
+        <div dir="ltr" className="grid grid-cols-2 gap-3 text-center text-sm">
           {CORNERS.map(([name, corners]) => (
             <span
               key={name}

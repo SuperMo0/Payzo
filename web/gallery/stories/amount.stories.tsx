@@ -50,7 +50,7 @@ export const InsideText = () => {
 
 /** The API hides most of a number that others could see. A screen reader hears only how it ends. */
 export const HiddenNumber = () => (
-  <p className="p-6 text-xl font-bold">
+  <p className="p-6 text-typed font-bold">
     <PhoneNumber phone="+963••••••456" />
   </p>
 )

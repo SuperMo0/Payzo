@@ -25,7 +25,7 @@ export function WelcomeScreen(props: WelcomeProps) {
       <TopRow>
         <Wordmark className="h-8" />
       </TopRow>
-      <LogoObject className="h-48" />
+      <LogoObject className="h-logo" />
       <WelcomeContent {...props} />
     </>
   )

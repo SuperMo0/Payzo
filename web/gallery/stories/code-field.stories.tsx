@@ -1,3 +1,4 @@
+import { Card } from "@payzo/ui/card"
 import { CodeField } from "@payzo/ui/code-field"
 import { useState } from "react"
 import { useWords } from "./words.ts"
@@ -30,7 +31,7 @@ export const Code = () => {
   const [code, setCode] = useState("")
   const [arrived, setArrived] = useState<string[]>([])
   return (
-    <div className="flex flex-col gap-4 p-6">
+    <Card className="m-3 flex flex-col gap-4">
       <CodeField
         label={words.label}
         hint={words.hint}
@@ -46,7 +47,7 @@ export const Code = () => {
       <p>
         {words.times}: {arrived.length}
       </p>
-    </div>
+    </Card>
   )
 }
 
@@ -54,7 +55,7 @@ export const WithError = () => {
   const words = useExample()
   const [code, setCode] = useState("481517")
   return (
-    <div className="p-6">
+    <Card className="m-3">
       <CodeField
         label={words.label}
         error={words.wrong}
@@ -62,6 +63,6 @@ export const WithError = () => {
         onValueChange={setCode}
         onComplete={setCode}
       />
-    </div>
+    </Card>
   )
 }

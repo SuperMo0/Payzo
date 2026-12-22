@@ -55,7 +55,7 @@ export function ListRow({
           <>
             {start}
             {/* With very large text, what is at the end moves to a line of its own. */}
-            <span className="min-w-[6em] flex-1">
+            <span className="min-w-[7em] flex-1">
               <span className="block text-md font-bold">{title}</span>
               {detail ? (
                 <span className="block text-sm text-muted">{detail}</span>

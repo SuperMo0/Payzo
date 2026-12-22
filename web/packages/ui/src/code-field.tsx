@@ -47,7 +47,7 @@ export function CodeField({
       enterKeyHint="done"
       required
       leftToRight
-      className="text-center text-xl font-bold tracking-code rtl:text-center"
+      className="text-center text-typed font-bold tracking-code rtl:text-center"
       value={inDigits(value, look)}
       onChange={(event) => {
         const typed = toWesternDigits(event.currentTarget.value)
