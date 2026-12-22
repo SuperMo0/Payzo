@@ -50,7 +50,7 @@ public sealed class LinkTests(PayzoServer server)
 
         var banks = (await _browser.GetAsync("/banks")).Body;
         Assert.Equal(
-            """[{"id":"jasmine","name":"Jasmine Test Bank","abilities":["liveBalance","findName","instantAnswer"]},{"id":"cloud","name":"Cloud Test Bank","abilities":["findName","instantAnswer"]}]""",
+            """[{"id":"jasmine","name":"Jasmine Test Bank"},{"id":"cloud","name":"Cloud Test Bank"}]""",
             banks.GetRawText());
 
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(Bank, "jasmine", "Open a test account", "I agree")).Status);

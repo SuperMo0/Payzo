@@ -15,7 +15,6 @@ export * from './approveBody.zod';
 export * from './askForCodeBody.zod';
 export * from './askForCodeRequest.zod';
 export * from './balanceResponse.zod';
-export * from './bankAbility.zod';
 export * from './bankResponse.zod';
 export * from './changePinBody.zod';
 export * from './changePinHeaders.zod';

@@ -1733,18 +1733,10 @@
           }
         }
       },
-      "BankAbility": {
-        "enum": [
-          "liveBalance",
-          "findName",
-          "instantAnswer"
-        ]
-      },
       "BankResponse": {
         "required": [
           "id",
-          "name",
-          "abilities"
+          "name"
         ],
         "type": "object",
         "properties": {
@@ -1753,12 +1745,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "abilities": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BankAbility"
-            }
           }
         }
       },

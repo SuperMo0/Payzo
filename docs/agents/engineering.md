@@ -78,7 +78,7 @@
 - **Error boundaries** catch a screen that breaks: every route has one, and risky parts such as the camera get their own. They show `ErrorState`, and `recordError` sends the error to telemetry without its message, which can hold personal data.
 - **An address with something secret in it,** such as the code with which a bank sends somebody back, is emptied before the router starts: see `features/banks/answer.ts`. Telemetry leaves out a page load whose address has a question mark.
 - **Telemetry starts after the first screen,** because it is 21 kB that nobody waiting for a screen has any use for. An error brings it at once and keeps its own time. The few requests before it have only the server's trace, and every later one is a single trace from the app to the database.
-- **Words** come from `src/shared/i18n`, Arabic first, and those of the shared components from `web/packages/ui/src/words`. Every change is made in both languages.
+- **Words** come from `src/shared/i18n`, Arabic first, and those of the shared components from `web/packages/ui/src/words`. Every change is made in both languages. The Arabic words of screens that few people open can come with those screens, as in `features/banks/words.ts`, so that nobody waits for them on the first one.
 - **Browser rules.** `web/Caddyfile` tells the browser to load everything from our own address, to ignore scripts and styles written into the page, and to refuse what could spy on a person, such as the microphone and the location. A ticket that needs more widens that one rule and tests it in `web/e2e/tests/browser-rules.spec.ts`.
 
 ## Look

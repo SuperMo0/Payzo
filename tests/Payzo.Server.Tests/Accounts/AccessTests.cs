@@ -91,7 +91,8 @@ public sealed class AccessTests(PayzoServer server)
         var answering = new List<string>();
         foreach (var endpoint in Endpoints.Select(NameOf).Except(OpenToEverybody).Order(StringComparer.Ordinal))
         {
-            var (method, address) = endpoint.Split(" /api/v1") is [var left, var right] ? (new HttpMethod(left), right) : default;
+            var (method, address) = endpoint.Replace("{id:guid}", $"{Guid.NewGuid()}", StringComparison.Ordinal).Split(" /api/v1") is [var left, var right]
+                ? (new HttpMethod(left), right) : default;
             foreach (var http in (HttpClient[])[copy.Http, otherCopy.Http])
             {
                 // Each with a cookie of its own, because one of these signs out.

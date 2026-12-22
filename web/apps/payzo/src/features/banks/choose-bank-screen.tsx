@@ -17,6 +17,7 @@ import { BackLink } from "@/shared/back-link"
 import { usePageTitle } from "@/shared/page-title"
 import { withApproval } from "@/shared/proof/approval"
 import { ApprovalPad } from "@/shared/proof/approval-pad"
+import "./words"
 
 /** The person picks their bank, and the app goes to that bank's own page. */
 export function ChooseBankScreen() {

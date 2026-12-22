@@ -68,6 +68,7 @@ export const pwa = () =>
         "**/{sign-in,steps,use-steps,form,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id}-*",
         "**/pin-????????.js", // the step of the sign-in, and not the `pin-pad` of the lock screen
         "**/{link,bank-link}[-.]*",
+        "**/{banks,bank-links,finish-link,words}-*",
       ],
       manifestTransforms: [
         // With its fingerprint, a page of another release is never kept with these files.

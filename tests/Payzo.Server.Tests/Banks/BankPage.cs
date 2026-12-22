@@ -35,7 +35,9 @@ internal sealed class BankPage
     /// <param name="start">How the words on the button begin.</param>
     public Task<BankPage> TapAsync(string start)
     {
-        var button = _page!.QuerySelectorAll("button").OfType<IHtmlButtonElement>().Single(one => one.TextContent.Trim().StartsWith(start, StringComparison.Ordinal));
+        var fitting = _page?.QuerySelectorAll("button").OfType<IHtmlButtonElement>().Where(one => one.TextContent.Trim().StartsWith(start, StringComparison.Ordinal)).ToList();
+        Assert.True(fitting is [_], $"{fitting?.Count ?? 0} buttons begin with \"{start}\" at {Address.AbsolutePath} ({Status}), which says: {Text}");
+        var button = fitting![0];
         Dictionary<string, string> form = button.Form!.QuerySelectorAll("input").OfType<IHtmlInputElement>().ToDictionary(field => field.Name!, field => field.Value);
         if (button.Name is { Length: > 0 } name)
         {

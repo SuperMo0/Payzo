@@ -33,7 +33,8 @@
       "!dist/assets/{install-guide,telemetry}-*",
       "!dist/assets/{sign-in,steps,use-steps,form,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id}-*",
       "!dist/assets/pin-????????.js",
-      "!dist/assets/{link,bank-link}[-.]*"
+      "!dist/assets/{link,bank-link}[-.]*",
+      "!dist/assets/{banks,bank-links,finish-link,words}-*"
     ],
     "limit": "280 kB"
   }
