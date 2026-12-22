@@ -54,6 +54,18 @@ for (const look of LOOKS) {
         await expectFits(page)
       })
     }
+    await test.step("a moment before it locks", async () => {
+      await page.evaluate((usedAt) => {
+        localStorage.setItem(
+          "payzo.signed-in-here",
+          JSON.stringify({ usedAt, hasPasskey: false }),
+        )
+      }, Date.now() - 275_000)
+      await page.goto("/me")
+      await page.getByRole("status").getByRole("button").waitFor()
+      await expectAccessible(page)
+      await expectFits(page)
+    })
     await page.unroute("**/api/v1/session")
     await test.step("an error", async () => {
       await page.route("**/api/v1/welcome", (route) => route.abort())

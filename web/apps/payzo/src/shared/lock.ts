@@ -1,3 +1,4 @@
+import { create } from "zustand"
 import { request } from "./api/request"
 import {
   isSignedInHere,
@@ -24,14 +25,21 @@ const ACTIVITY = "/api/v1/session/activity"
  */
 const TELL_EVERY_MS = 30_000
 
+/** How long before it locks the app says so, for whoever reads or listens without touching anything. */
+const WARN_BEFORE_MS = 30_000
+
+/** Whether the app locks in a moment. */
+export const useLocksSoon = create<{ soon: boolean }>()(() => ({ soon: false }))
+
 let toldAt = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 
 /** Call it once, when the app starts. */
 export function watchUse() {
   const quietly = { capture: true, passive: true }
-  // A finger that scrolls has touched the screen first. A mouse wheel hasn't.
-  for (const event of ["pointerdown", "keydown", "wheel"])
+  // A finger that scrolls has touched the screen first. A mouse wheel hasn't, and a screen reader may
+  // only click.
+  for (const event of ["pointerdown", "keydown", "wheel", "click"])
     window.addEventListener(event, onUse, quietly)
   // While a phone sleeps, its timers stand still.
   document.addEventListener("visibilitychange", lockInTime)
@@ -41,10 +49,13 @@ export function watchUse() {
 
 function lockInTime() {
   clearTimeout(timer)
-  if (!isSignedInHere() || useLock.getState().locked) return
-  const left = timeUntilLock()
-  if (left === 0) lock()
-  else timer = setTimeout(lockInTime, left)
+  const isOpen = isSignedInHere() && !useLock.getState().locked
+  const left = isOpen ? timeUntilLock() : 0
+  const untilWarning = left - WARN_BEFORE_MS
+  useLocksSoon.setState({ soon: left > 0 && untilWarning <= 0 })
+  if (left > 0)
+    timer = setTimeout(lockInTime, untilWarning > 0 ? untilWarning : left)
+  else if (isOpen) lock()
 }
 
 function onUse({ isTrusted }: Event) {
@@ -56,6 +67,7 @@ function onUse({ isTrusted }: Event) {
   request(ACTIVITY, { method: "POST" })
     .then(() => {
       noteUse(now)
+      lockInTime()
     })
     // Without a connection, the time goes on, for the server too. If the server has locked the phone or
     // signed it out, `request` has seen to that.

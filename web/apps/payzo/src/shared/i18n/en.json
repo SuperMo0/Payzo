@@ -72,7 +72,9 @@
     "title": "Payzo is locked",
     "unlock": "Unlock",
     "pin": "Type your PIN to unlock Payzo",
-    "offline": "You can unlock Payzo once you’re connected to the internet."
+    "offline": "You can unlock Payzo once you’re connected to the internet.",
+    "soon": "Payzo locks in half a minute.",
+    "stay": "Keep it open"
   },
   "proof": {
     "title": "First, show that it’s you",

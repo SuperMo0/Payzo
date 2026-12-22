@@ -67,6 +67,34 @@ test("after five minutes without use the app locks, and nothing about the person
   await expect(page.getByRole("main")).toBeFocused()
 })
 
+test("half a minute before, the app says that it will lock, and one tap keeps it open", async ({
+  page,
+}) => {
+  await page.clock.install()
+  await signUp(page)
+  await page.goto("/")
+  await expect(title(page)).toHaveText(HOME)
+  const notice = page.getByRole("status").getByText("بعد نصف دقيقة")
+  const stay = page.getByRole("button", { name: "أبقه مفتوحاً" })
+
+  for (let times = 0; times < 2; times++) {
+    await page.clock.fastForward("04:15")
+    await expect(notice).toBeHidden()
+    await page.clock.fastForward("00:20")
+    await expect(notice).toBeVisible()
+    // As a screen reader does it, without a finger on the screen.
+    await stay.focus()
+    await page.keyboard.press("Enter")
+    await expect(notice).toBeHidden()
+  }
+
+  await page.clock.fastForward("04:35")
+  await expect(notice).toBeVisible()
+  await page.clock.fastForward("00:26")
+  await expect(title(page)).toHaveText(WITH_PIN)
+  await expect(notice).toBeHidden()
+})
+
 test("a phone that slept is locked as soon as somebody looks at it", async ({
   page,
 }) => {

@@ -10,6 +10,7 @@ import { CircleUser, House, ReceiptText, ScanLine, Send } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useLock } from "@/shared/api/session"
 import { OfflineNotice } from "@/shared/connection/offline-notice"
+import { LockNotice } from "@/shared/lock-notice"
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   { component: Root },
@@ -41,6 +42,7 @@ function Root() {
       </main>
       <div className="sticky bottom-0">
         <OfflineNotice />
+        <LockNotice />
         {signedIn && !locked ? (
           <TabBar label={t("tabs.label")}>
             {TABS.map(({ to, name, ...tab }) => (
