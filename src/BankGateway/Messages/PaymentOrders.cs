@@ -122,15 +122,15 @@ internal sealed class PaymentOrders(GatewayDbContext database, IDataProtectionPr
         return standing;
     }
 
+    /// <param name="order">Locked, so that nobody carries it out meanwhile.</param>
+    /// <param name="payment">What is in it.</param>
     /// <param name="core">The core system of the payer's bank.</param>
-
     private async Task<PaymentStanding> StandingAsync(PaymentOrder order, PaymentInstruction payment, ICoreSystem core, CancellationToken cancellationToken)
     {
         // What is in the books decides, also if the gateway stopped before it could write anything down.
         if (order.Refusal is null && await core.FindBookingAsync(order.Reference, cancellationToken) is { } booking)
         {
-            // The pretend banks and most cores book both sides at once. Where the other bank does it later, this is where
-            // "settled" and "returned" come in.
+            // The pretend banks book both sides at once, so what has left has also arrived.
             return new(payment, "ACCC", Reason: null, booking);
         }
 
