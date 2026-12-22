@@ -58,7 +58,8 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, (await _phone.ApproveAsync("changePin")).Status);
         Assert.Equal("approval-needed", (await ChangePinAsync(other)).Problem);
 
-        // Once, also at the same moment.
+        // Once, also at the same moment. In a new minute, because each of these is a turn with a PIN.
+        _clock.Advance(TimeSpan.FromMinutes(1));
         var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => ChangePinAsync(_phone.Copy())));
         Assert.Equal(1, answers.Count(answer => answer.Status == HttpStatusCode.NoContent));
         Assert.Equal(4, answers.Count(answer => answer.Problem == "approval-needed"));

@@ -58,8 +58,7 @@ function storage() {
 }
 
 /** Also true for a time that is still to come, because then somebody has changed the phone's clock. */
-const isLongAgo = (time: number) =>
-  Math.abs(Date.now() - time) >= LOCK_AFTER_MS
+const isLongAgo = (time: number) => Math.abs(Date.now() - time) >= LOCK_AFTER_MS
 
 /** "ended" means that somebody was signed in here, until the server signed this phone out. */
 type Who = "customer" | "nobody" | "ended"

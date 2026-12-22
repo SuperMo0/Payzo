@@ -8,6 +8,10 @@ import type { Proof } from "@/shared/api/generated/model"
 import { recordProblem, refusalOf } from "@/shared/api/problem-of"
 import { setHasPasskey, useLock } from "@/shared/api/session"
 import { useErrorWords } from "@/shared/error-words"
+import { isMissingFile } from "@/shared/releases/missing-file"
+import { recordError } from "@/shared/telemetry/record-error"
+
+const loadPasskeys = () => import("./passkeys")
 
 type ProofPadProps = {
   /** The screen's title, where Face ID is turned on. */
@@ -48,10 +52,17 @@ export function ProofPad({
   useFocusOnContentAfter(screen)
   // It takes the place of another screen, so people who use a keyboard or a screen reader start here.
   useEffect(() => {
-    button.current?.focus()
+    if (!button.current) return
+    button.current.focus()
+    // Ready before the tap. If it doesn't arrive, it is asked for again then.
+    loadPasskeys().catch(() => undefined)
   }, [])
 
   const explain = (error: unknown) => {
+    if (isMissingFile(error)) {
+      recordError(error)
+      return t("proof.cancelled")
+    }
     const words = wordsFor(error)
     return refusalOf(error) === "too-many-pins" && hasPasskey
       ? `${words} ${t("proof.passkeyInstead")}`
@@ -62,7 +73,7 @@ export function ProofPad({
     setAsking(true)
     setProblem(undefined)
     try {
-      const { signWithPasskey } = await import("./passkeys")
+      const { signWithPasskey } = await loadPasskeys()
       const passkey = await signWithPasskey((await askForPasskey()).options)
       if (passkey) await onProof({ passkey })
       else setProblem(t("proof.cancelled"))

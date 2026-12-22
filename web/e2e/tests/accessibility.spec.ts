@@ -7,6 +7,7 @@ import {
   SCREENS,
 } from "../accessibility.ts"
 import { throughSignIn } from "../customer.ts"
+import { addFaceId } from "../passkeys.ts"
 import { openAndKeep, test } from "../release-server.ts"
 
 // A small, cheap phone.
@@ -24,7 +25,9 @@ for (const look of LOOKS) {
   const name = `${look.language}, ${look.theme}`
 
   test(`every screen is accessible and fits: ${name}`, async ({ page }) => {
+    test.slow() // there are many
     await choose(page, look)
+    await addFaceId(page) // so the screen for it has its buttons
     for (const path of SCREENS) {
       await test.step(path, async () => {
         await page.goto(path)
@@ -33,6 +36,25 @@ for (const look of LOOKS) {
         await expectFits(page)
       })
     }
+    // The phone remembers when it was last used. The server, which would know better, doesn't answer.
+    await page.route("**/api/v1/session", (route) => route.abort())
+    for (const [name, usedAt, hasPasskey, path] of [
+      ["the lock screen", 0, false, "/"],
+      ["the lock screen with Face ID", 0, true, "/"],
+      ["an approval with Face ID", Date.now(), true, "/me/pin"],
+      ["turning Face ID off", Date.now(), true, "/me/face-id"],
+    ] as const) {
+      await test.step(name, async () => {
+        await page.evaluate((here) => {
+          localStorage.setItem("payzo.signed-in-here", here)
+        }, JSON.stringify({ usedAt, hasPasskey }))
+        await page.goto(path)
+        await page.getByRole("heading", { level: 1 }).waitFor()
+        await expectAccessible(page)
+        await expectFits(page)
+      })
+    }
+    await page.unroute("**/api/v1/session")
     await test.step("an error", async () => {
       await page.route("**/api/v1/welcome", (route) => route.abort())
       await page.goto("/")

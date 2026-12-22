@@ -1,8 +1,5 @@
 import { useTranslation } from "react-i18next"
-import {
-  useGetUnlockOptions,
-  useUnlock,
-} from "@/shared/api/generated/session"
+import { useGetUnlockOptions, useUnlock } from "@/shared/api/generated/session"
 import { unlocked } from "@/shared/api/session"
 import { useOffline } from "@/shared/connection/connection"
 import { usePageTitle } from "@/shared/page-title"

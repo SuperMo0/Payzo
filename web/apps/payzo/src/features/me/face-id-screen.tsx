@@ -16,6 +16,7 @@ import { setHasPasskey, useLock } from "@/shared/api/session"
 import { BackLink } from "@/shared/back-link"
 import { useErrorWords } from "@/shared/error-words"
 import { usePageTitle } from "@/shared/page-title"
+import { isMissingFile } from "@/shared/releases/missing-file"
 import { ApprovalPad } from "@/shared/proof/approval-pad"
 import { canUsePasskeys } from "@/shared/proof/can-use-passkeys"
 
@@ -102,7 +103,9 @@ function TurnOn({ isNew, onDone }: StepsProps & { isNew: boolean }) {
       if (refusal === "approval-needed") setStep("approve")
       else
         setProblem(
-          refusal === "wrong-passkey" ? t("faceId.failed") : wordsFor(error),
+          refusal === "wrong-passkey" || isMissingFile(error)
+            ? t("faceId.failed")
+            : wordsFor(error),
         )
     }
     setBusy(false)
