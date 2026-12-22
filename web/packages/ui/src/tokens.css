@@ -1,6 +1,6 @@
 /*
  * Every named value of the Payzo look. Components use these names and nothing else, so changing one
- * here changes every screen of every app. The reasons are in "Brand and design" of issue #22.
+ * here changes every screen of every app. The reasons are in "Brand and design" of docs/spec.md.
  *
  * A colour is light-dark(on a light screen, on a dark one). When you add or change one, put the
  * colours it is used with in tests/contrast.test.ts, which fails when a pair is too hard to read.
@@ -143,6 +143,10 @@
   --font-weight-*: initial;
   --font-weight-normal: 400;
   --font-weight-semibold: 600;
+
+  /* Sets the digits of a code apart, so people can compare them one by one. */
+  --tracking-*: initial;
+  --tracking-code: 0.25em;
 
   /*
    * One step of space, so `p-4` is 16 px. It stays the same when somebody makes the text larger, which

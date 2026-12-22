@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { expect, test } from "@playwright/test"
+import { expect, type Page, test as visitor } from "@playwright/test"
+import { test as customer } from "../customer.ts"
 
 const limits = JSON.parse(
   readFileSync(
@@ -12,12 +13,10 @@ const limits = JSON.parse(
 const limitOf = (what: RegExp) =>
   parseFloat(limits.find(({ name }) => what.test(name))!.limit) * 1000
 
-/** Not part of the first screen. The last one comes once it is done: see `startServiceWorker`. */
-const AFTERWARDS = /^\/(api|telemetry)\/|\/workbox-window/
+/** Not part of the first screen. The last two come once it is done: see `firstScreenIsDone`. */
+const AFTERWARDS = /^\/(api|telemetry)\/|\/(workbox-window|telemetry)-/
 
-test("a first visit downloads no more than the limits that `pnpm size` checks", async ({
-  page,
-}) => {
+async function measureFirstVisit(page: Page, whose: RegExp) {
   const requests: Promise<{ url: string; size: number }>[] = []
   page.on("requestfinished", (request) => {
     requests.push(
@@ -40,10 +39,18 @@ test("a first visit downloads no more than the limits that `pnpm size` checks", 
       .reduce((sum, { size }) => sum + size, 0)
   expect(files.length).toBeGreaterThan(5)
   expect(total(false), JSON.stringify(files)).toBeGreaterThan(50_000)
-  expect(total(false), JSON.stringify(files)).toBeLessThan(
-    limitOf(/code of the first screen/),
-  )
+  expect(total(false), JSON.stringify(files)).toBeLessThan(limitOf(whose))
   expect(total(true), JSON.stringify(files)).toBeLessThan(
     limitOf(/fonts of the first screen/i),
   )
-})
+}
+
+visitor(
+  "a visitor's first visit downloads no more than the limits that `pnpm size` checks",
+  ({ page }) => measureFirstVisit(page, /visitor's first screen/),
+)
+
+customer(
+  "and neither does the first visit of somebody who is signed in",
+  ({ page }) => measureFirstVisit(page, /customer's first screen/),
+)

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -29,6 +30,56 @@ public sealed class ErrorTests(PayzoServer server)
         var problem = await AssertProblemAsync(response, HttpStatusCode.InternalServerError);
         Assert.DoesNotContain("Npgsql", problem.GetRawText(), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("payzo_app", problem.GetRawText(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// A relative address with its full path (RFC 9457, section 3.1.1): the same everywhere, and it can lead to a
+    /// page one day.
+    /// </summary>
+    [Fact]
+    public async Task What_the_app_reacts_to_has_an_address_of_our_own()
+    {
+        using var response = await server.Http.PostAsync("/api/v1/sign-in/new-code", content: null, TestContext.Current.CancellationToken);
+
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal("/problems/wrong-step", problem.GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task Of_many_errors_at_the_same_moment_each_is_about_its_own_request()
+    {
+        var errors = await Task.WhenAll(Enumerable.Range(0, 3000).Select(_ => TraceOfAnErrorAsync()));
+
+        Assert.All(errors, error => Assert.Equal(error.Sent, error.Answered));
+    }
+
+    [Fact]
+    public async Task Nobody_can_fill_the_servers_memory_with_a_huge_request()
+    {
+        using var response = await server.Http.PostAsJsonAsync(
+            "/api/v1/sign-in/code", new { phone = new string('0', 100_000) }, TestContext.Current.CancellationToken);
+
+        await AssertProblemAsync(response, HttpStatusCode.RequestEntityTooLarge);
+    }
+
+    [Fact]
+    public async Task A_field_that_the_API_does_not_know_is_refused()
+    {
+        using var response = await server.Http.PostAsJsonAsync(
+            "/api/v1/sign-in/code", new { phone = "0944123456", isAdmin = true }, TestContext.Current.CancellationToken);
+
+        await AssertProblemAsync(response, HttpStatusCode.BadRequest);
+    }
+
+    /// <summary>Which request got an error, and which one the error says it is about.</summary>
+    private async Task<(string Sent, string Answered)> TraceOfAnErrorAsync()
+    {
+        var trace = ActivityTraceId.CreateRandom().ToString();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/sign-in/new-code");
+        request.Headers.Add("traceparent", $"00-{trace}-{ActivitySpanId.CreateRandom()}-01");
+        using var response = await server.Http.SendAsync(request, TestContext.Current.CancellationToken);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        return (trace, problem.GetProperty("traceId").GetString()!.Split('-')[1]);
     }
 
     private static async Task<HttpResponseMessage> GetAsync(HttpClient http, string address, string accept)

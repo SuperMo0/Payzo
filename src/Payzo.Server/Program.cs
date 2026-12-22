@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
@@ -9,6 +10,7 @@ using Payzo.Server.Modules.Ledger;
 using Payzo.Server.Modules.Payments;
 using Payzo.Server.Modules.Shops;
 using Payzo.Server.Operations;
+using Payzo.Server.Security;
 using StackExchange.Redis;
 
 namespace Payzo.Server;
@@ -32,11 +34,16 @@ public sealed class Program
         ];
 
         var builder = WebApplication.CreateBuilder(args);
+        // The largest request is a small form. web/Caddyfile has the same limit.
+        builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 64 * 1024);
 
         builder.Services.AddOptions<ConnectionStrings>()
             .BindConfiguration(nameof(ConnectionStrings))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        builder.AddSecurity();
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<RateLimits>();
         builder.Services.AddSingleton<IConnectionMultiplexer>(services =>
         {
             var redis = ConfigurationOptions.Parse(services.GetRequiredService<IOptions<ConnectionStrings>>().Value.Redis);
@@ -47,14 +54,33 @@ public sealed class Program
         builder.AddTelemetry();
         builder.AddHealth();
         builder.Services.AddProblemDetails();
-        builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
+        builder.Services.AddOpenApi(options =>
         {
-            document.Info.Title = "Payzo API";
-            return Task.CompletedTask;
-        }));
-        // Numbers are JSON numbers. The default also reads "12" as 12, which is too loose for amounts of money.
+            options.AddDocumentTransformer((document, _, _) =>
+            {
+                document.Info.Title = "Payzo API";
+                return Task.CompletedTask;
+            });
+            // Only requests refuse fields they don't know. An answer can get new ones, and older apps ignore them.
+            options.AddSchemaTransformer((schema, context, _) =>
+            {
+                schema.AdditionalPropertiesAllowed |= context.ParameterDescription is null;
+                return Task.CompletedTask;
+            });
+        });
         builder.Services.ConfigureHttpJsonOptions(options =>
-            options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
+        {
+            // Numbers are JSON numbers. The default also reads "12" as 12, which is too loose for amounts of money.
+            options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+            // A field that no endpoint asked for is a mistake, or somebody trying their luck.
+            options.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+            options.SerializerOptions.Converters.Add(
+                new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+        });
+        builder.Services.AddValidation();
+        // A request that makes no sense gets the same answer on a developer's computer as in production.
+        builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
+        builder.Services.AddAuthorization();
         foreach (var module in modules)
         {
             module.AddServices(builder);
@@ -65,8 +91,14 @@ public sealed class Program
         if (args is ["migrate"])
         {
             await app.Services.MigrateDatabaseAsync();
+            app.Services.CheckKeys();
+            await app.Services.MakeKeyIfNeededAsync();
             return;
         }
+
+        // Before anything uses a setting, so that everything that is wrong with them is reported together.
+        await app.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
+        app.Services.CheckKeys();
 
         // Every error is RFC 9457 problem details, whether the server fails or just has no answer. The API only
         // speaks JSON, so it ignores what the caller says it accepts: for a browser's text/html, ASP.NET Core
@@ -79,9 +111,15 @@ public sealed class Program
         app.UseExceptionHandler();
         app.UseStatusCodePages();
         app.UseRequestLanguage();
+        app.UseOwnPagesOnly();
+        app.UseAuthentication();
+        app.UseAuthorization();
 
         app.MapHealth();
-        var api = app.MapGroup("/api/v1").ProducesProblem(StatusCodes.Status500InternalServerError);
+        // Only signed-in people may call an endpoint, unless it says AllowAnonymous.
+        var api = app.MapGroup("/api/v1").RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
         foreach (var module in modules)
         {
             module.MapEndpoints(api);

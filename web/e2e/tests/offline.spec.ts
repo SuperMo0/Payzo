@@ -7,6 +7,10 @@ const OFFLINE =
 const notice = (page: Page) => page.getByRole("status").getByText(OFFLINE)
 const welcome = (page: Page) =>
   page.getByRole("heading", { name: "أهلاً بك في بايزو" })
+const unreachable = (page: Page) =>
+  page.getByRole("heading", { name: "تعذّر الاتصال ببايزو الآن" })
+const signIn = (page: Page) =>
+  page.getByRole("heading", { name: "ما رقم هاتفك؟" })
 
 /** The app looks for the connection from time to time. Here that time passes at once. */
 const expectBackOnline = (page: Page) =>
@@ -26,13 +30,77 @@ test("without internet, the app opens, says so, and carries on when it is back",
   await context.setOffline(true)
   await expect(notice(page)).toBeVisible()
   await page.goto(server.url)
-  await expect(
-    page.getByRole("heading", { name: "تعذّر الاتصال ببايزو الآن" }),
-  ).toBeVisible()
+  await expect(unreachable(page)).toBeVisible()
   await expect(notice(page)).toBeVisible()
+  // Whoever is signed in here has their app, and not a question about who they are.
+  await expect(page.getByRole("navigation")).toBeVisible()
 
   await context.setOffline(false)
   await expect(welcome(page)).toBeVisible()
+  await expect(notice(page)).toBeHidden()
+})
+
+test("whoever was signed out meanwhile learns it when the internet is back", async ({
+  page,
+  context,
+  server,
+}) => {
+  await openAndKeep(page, server.url)
+  await expect(await page.request.delete("/api/v1/session")).toBeOK()
+  await context.setOffline(true)
+  await page.goto(server.url)
+  await expect(page.getByRole("navigation")).toBeVisible()
+  await expect(notice(page)).toBeVisible()
+
+  await context.setOffline(false)
+  await expect(signIn(page)).toBeVisible()
+  await expect(
+    page.getByText("لحماية حسابك، عليك تسجيل الدخول من جديد."),
+  ).toBeVisible()
+  await expect(page.getByRole("navigation")).toBeHidden()
+})
+
+test("without internet, nobody is called signed out while the app can't know", async ({
+  page,
+  context,
+  server,
+}) => {
+  await openAndKeep(page, server.url)
+  // Safari does this after a week without a visit. The cookie stays, so they are still signed in.
+  await page.evaluate(() => {
+    localStorage.clear()
+  })
+  await context.setOffline(true)
+
+  await page.goto(server.url)
+  await expect(unreachable(page)).toBeVisible()
+  await expect(notice(page)).toBeVisible()
+  await expect(signIn(page)).toBeHidden()
+
+  // The line promises that the screen carries on by itself.
+  await context.setOffline(false)
+  await expect(welcome(page)).toBeVisible()
+})
+
+test("without internet, the sign-in says that it needs some, and then opens by itself", async ({
+  page,
+  context,
+  server,
+}) => {
+  await context.clearCookies()
+  await openAndKeep(page, server.url)
+  await expect(signIn(page)).toBeVisible()
+  await context.setOffline(true)
+
+  for (const path of ["/", "/sign-in"]) {
+    await page.goto(server.url + path)
+    await expect(unreachable(page)).toBeVisible()
+    await expect(notice(page)).toBeVisible()
+    await expect(page.getByRole("navigation")).toBeHidden()
+  }
+
+  await context.setOffline(false)
+  await expect(signIn(page)).toBeVisible()
   await expect(notice(page)).toBeHidden()
 })
 
@@ -79,7 +147,7 @@ test("Wi-Fi that leads nowhere counts as no internet, whatever the phone says", 
   await expectBackOnline(page)
   await expect(welcome(page)).toBeVisible()
 
-  // This screen asks for nothing, so the app has to find out by itself, both times.
+  // This screen shows nothing from the server, so the app has to find out by itself, both times.
   server.reachable = false
   await page.goto(`${server.url}/activity`)
   await expect(notice(page)).toBeVisible()
@@ -264,10 +332,12 @@ test("the phone keeps the app's own files and choices, and nothing else", async 
   expect(
     kept.session.filter(([key]) => !key.startsWith("tsr-scroll-restoration")),
   ).toEqual([])
-  // Both are choices: see lib/preferences.ts.
-  expect(kept.settings).toEqual([
-    ["payzo.preferences", '{"language":"en","digits":"arabic","theme":"dark"}'],
-  ])
+  expect(Object.fromEntries(kept.settings)).toEqual({
+    // Both are choices: see lib/preferences.ts.
+    "payzo.preferences": '{"language":"en","digits":"arabic","theme":"dark"}',
+    // Somebody is signed in here, and not who: see shared/api/session.ts.
+    "payzo.signed-in-here": "yes",
+  })
 })
 
 test("on a first visit, the service worker waits until the screen is done", async ({
@@ -276,9 +346,14 @@ test("on a first visit, the service worker waits until the screen is done", asyn
 }) => {
   server.held = (path) => path.startsWith("/api/")
   await page.goto(server.url)
-  await expect.poll(() => server.asked).toContain("/api/v1/welcome")
-  await page.waitForTimeout(1_000)
-  expect(server.asked).not.toContain("/sw.js")
+  // The app asks who is signed in, and then for what is on their screen.
+  for (const question of ["/api/v1/session", "/api/v1/welcome"]) {
+    await expect.poll(() => server.asked).toContain(question)
+    await page.waitForTimeout(1_000)
+    expect(server.asked).not.toContain("/sw.js")
+    server.letGo()
+    server.held = (path) => path === "/api/v1/welcome"
+  }
 
   server.letGo()
   await expect(welcome(page)).toBeVisible()

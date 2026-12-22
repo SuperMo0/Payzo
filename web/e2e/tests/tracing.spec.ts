@@ -1,4 +1,5 @@
-import { type APIRequestContext, expect, test } from "@playwright/test"
+import { type APIRequestContext, expect } from "@playwright/test"
+import { test } from "../customer.ts"
 
 type Span = {
   service: string
@@ -42,8 +43,13 @@ test("one trace shows a request from the app through the server to the database"
   page,
   request,
 }) => {
-  const sent = page.waitForRequest("**/api/v1/welcome")
+  test.slow() // the app sends its traces every five seconds, and the trace viewer needs a while too
+  // Telemetry comes after the first screen. What a person does from then on is in one trace.
+  const started = page.waitForRequest("**/telemetry/v1/traces")
   await page.goto("/")
+  await started
+  const sent = page.waitForRequest("**/api/v1/me")
+  await page.getByRole("link", { name: "ملفي" }).tap()
   const { traceparent } = await (await sent).allHeaders()
   const traceId = traceparent!.split("-")[1]!
 
@@ -54,12 +60,37 @@ test("one trace shows a request from the app through the server to the database"
         expect.objectContaining({ service: "payzo-app", name: "GET" }),
         expect.objectContaining({
           service: "payzo-server",
-          name: "GET /api/v1/welcome",
+          name: "GET /api/v1/me",
         }),
         expect.objectContaining({
           service: "payzo-server",
           attributes: expect.stringContaining("postgresql"),
         }),
       ]),
+    )
+})
+
+test("the first requests, which come before telemetry, still have the server's own trace", async ({
+  page,
+  request,
+}) => {
+  const first = page.waitForRequest("**/api/v1/session")
+  await page.goto("/")
+  expect(await (await first).allHeaders()).not.toHaveProperty("traceparent")
+
+  // The answer to such a request names its trace when it is a refusal, as for somebody not signed in.
+  const answer = await request.get("/api/v1/me")
+  expect(answer.status()).toBe(401)
+  const { traceId } = (await answer.json()) as { traceId: string }
+
+  await expect
+    .poll(() => storedSpans(request, traceId.split("-")[1]!), {
+      timeout: 30_000,
+    })
+    .toContainEqual(
+      expect.objectContaining({
+        service: "payzo-server",
+        name: "GET /api/v1/me",
+      }),
     )
 })

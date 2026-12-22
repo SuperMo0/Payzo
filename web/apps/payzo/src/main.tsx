@@ -1,21 +1,21 @@
-import "./shared/telemetry"
 import "./features/install/install"
 import "./shared/releases/missing-file"
 import "./index.css"
 import { useLook } from "@payzo/ui/lib/look"
 import { LookProvider } from "@payzo/ui/look-provider"
-import { QueryClientProvider } from "@tanstack/react-query"
+import { onlineManager, QueryClientProvider } from "@tanstack/react-query"
 import { createRouter, RouterProvider } from "@tanstack/react-router"
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { routeTree } from "./routeTree.gen"
 import { queryClient } from "./shared/api/query-client"
+import { checkSession, onSessionChange } from "./shared/api/session"
 import { checkConnection } from "./shared/connection/connection"
 import { startWords } from "./shared/i18n"
 import { NotFoundScreen } from "./shared/not-found-screen"
 import { startServiceWorker } from "./shared/releases/releases"
 import { ScreenProblem } from "./shared/screen-problem"
-import { recordError } from "./shared/telemetry/record-error"
+import { recordError, startTelemetry } from "./shared/telemetry/record-error"
 
 const router = createRouter({
   routeTree,
@@ -33,18 +33,34 @@ declare module "@tanstack/react-router" {
   }
 }
 
-// On another screen, people who use a keyboard or a screen reader start from its content.
+// On another screen, people who use a keyboard or a screen reader start from its content, or from the
+// one thing there that they type into.
 router.subscribe("onRendered", ({ fromLocation, pathChanged }) => {
-  if (fromLocation && pathChanged)
-    document.querySelector("main")?.focus({ preventScroll: true })
+  if (!fromLocation || !pathChanged) return
+  const main = document.querySelector("main")
+  const start = main?.querySelector<HTMLElement>("[data-autofocus]") ?? main
+  start?.focus({ preventScroll: true })
 })
+
+// What was fetched for one person is never shown to another. The router then finds the right screen.
+onSessionChange(() => {
+  queryClient.clear()
+  void router.invalidate()
+})
+void checkSession()
 
 // The server words some of its answers, so ask for them again in a new language.
 useLook.subscribe((look, before) => {
   if (look.language !== before.language) void queryClient.resetQueries()
 })
 
-void firstScreenIsDone().then(startServiceWorker)
+void firstScreenIsDone().then(() => {
+  void startTelemetry()
+  startServiceWorker()
+})
+onlineManager.subscribe((online) => {
+  if (online) void startTelemetry() // in case it couldn't arrive
+})
 
 void startWords().then(() => {
   createRoot(document.getElementById("root")!, {

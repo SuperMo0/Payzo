@@ -105,6 +105,19 @@ export default defineConfig([
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
       "@typescript-eslint/no-non-null-assertion": "off",
+      "@typescript-eslint/only-throw-error": [
+        "error",
+        {
+          // How a route sends somebody to another one.
+          allow: [
+            {
+              from: "package",
+              package: "@tanstack/router-core",
+              name: "Redirect",
+            },
+          ],
+        },
+      ],
       "@typescript-eslint/restrict-template-expressions": [
         "error",
         { allowNumber: true },
@@ -120,10 +133,12 @@ export default defineConfig([
   { files: ["apps/**/*.tsx"], extends: [reactRefresh.configs.vite] },
   {
     files: ["{apps,packages}/*/src/**"],
-    // The language and theme, whether somebody saw the offer to add the app, and the app's own files.
+    // The language and theme, whether somebody saw the offer to add the app, whether anybody is signed
+    // in here (not who, so that the app opens without a connection), and the app's own files.
     ignores: [
       "packages/ui/src/lib/preferences.ts",
       "apps/payzo/src/features/install/install.ts",
+      "apps/payzo/src/shared/api/session.ts",
       "apps/payzo/src/service-worker/sw.ts",
     ],
     rules: {

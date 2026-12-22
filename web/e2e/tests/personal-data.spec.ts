@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto"
 import { type APIRequestContext, expect, test } from "@playwright/test"
+import { codeFor, PIN, signUpOnScreen } from "../customer.ts"
 import { compose } from "../stack.ts"
 
 // Everything the collector receives here must reach the store without the personal data in it.
@@ -43,7 +44,11 @@ function send(kind: "traces" | "logs" | "metrics", data: unknown) {
 }
 
 /** What a store of the local trace viewer returns, once it has something. */
-async function stored(request: APIRequestContext, store: string, has: string) {
+async function stored(
+  request: APIRequestContext,
+  store: string,
+  ...parts: string[]
+) {
   let found = ""
   await expect(async () => {
     const address = `${process.env.PAYZO_TRACES_URL}/api/datasources/proxy/uid/${store}`
@@ -51,7 +56,7 @@ async function stored(request: APIRequestContext, store: string, has: string) {
       headers: { accept: "application/json" },
     })
     found = await response.text()
-    expect(found).toContain(has)
+    for (const part of parts) expect(found).toContain(part)
   }).toPass({ timeout: 30_000 })
   return found
 }
@@ -130,4 +135,59 @@ test("a metric is stored without personal data", async ({ request }) => {
     "http_response_status_code",
   )
   expectOnlyPersonalDataGone(found)
+})
+
+test("signing up leaves no personal data in the browser's console, an address, a log or a trace", async ({
+  page,
+  request,
+}) => {
+  const started = Date.now()
+  const seen: string[] = []
+  const traces = new Map<string, string>()
+  const secrets: string[] = []
+  page.on("console", (message) => seen.push(message.text()))
+  page.on("request", (request) => {
+    seen.push(request.url())
+    if (request.url().endsWith("/telemetry/v1/traces"))
+      seen.push(request.postData()!)
+    const { traceparent } = request.headers()
+    const { pathname } = new URL(request.url())
+    if (traceparent)
+      traces.set(traceparent.split("-")[1]!, `${request.method()} ${pathname}`)
+  })
+  page.on("response", async (response) => {
+    if (!response.url().includes("/api/v1/sign-")) return
+    for (const cookie of await response.headerValues("set-cookie")) {
+      const [, value] = /^[^=]+=([^;]+)/.exec(cookie) ?? []
+      if (value) secrets.push(value)
+    }
+  })
+
+  const number = await signUpOnScreen(page)
+  await page.reload()
+  await page.getByRole("link", { name: "ملفي" }).tap()
+  await expect(page.getByRole("img", { name: "رقم ينتهي" })).toBeVisible()
+  const code = await codeFor(request, number)
+  expect(secrets).toHaveLength(2) // of the sign-in, and of the session
+
+  // All of it did leave something there, only without the personal data.
+  const since = new Date(started).toISOString()
+  seen.push(compose("logs", "--no-color", "--since", since))
+  expect(seen.at(-1)).toContain("INSERT INTO accounts.customers")
+  expect([...traces.values()]).toContain("POST /api/v1/sign-up")
+  for (const [trace, name] of traces)
+    seen.push(await stored(request, `tempo/api/traces/${trace}`, name))
+  const logs = encodeURIComponent('{service_name=~".+"}')
+  const loki = `loki/loki/api/v1/query_range?start=${started}000000&limit=5000&query=${logs}`
+  const lastTrace = [...traces.keys()].at(-1)!
+  const signUp = "INSERT INTO accounts.customers"
+  seen.push(await stored(request, loki, lastTrace, signUp))
+
+  const everything = seen.join("\n")
+  for (const secret of secrets) expect(everything).not.toContain(secret)
+  const spaced = number.split("").join("[\\s\\p{P}]*")
+  expect(everything).not.toMatch(new RegExp(spaced, "u"))
+  // Six digits also turn up by accident, inside a longer number or an id.
+  for (const digits of [code, PIN])
+    expect(everything).not.toMatch(new RegExp(`(?<!\\w)${digits}(?!\\w)`))
 })

@@ -1,0 +1,170 @@
+using System.Net;
+using System.Text;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using StackExchange.Redis;
+
+namespace Payzo.Server.Tests.Accounts;
+
+/// <summary>Who may call the API: only signed-in people, and only from our own pages.</summary>
+public sealed class AccessTests(PayzoServer server)
+{
+    /// <summary>What everybody may call. Think twice before adding a line.</summary>
+    private static readonly string[] OpenToEverybody =
+    [
+        "GET /api/v1/developer/inbox", // only on a developer's own computer
+        "GET /api/v1/session", // says only whether this phone is signed in
+        "GET /api/v1/sign-in",
+        "GET /api/v1/welcome",
+        "POST /api/v1/sign-in",
+        "POST /api/v1/sign-in/code",
+        "POST /api/v1/sign-in/code/check",
+        "POST /api/v1/sign-in/new-code",
+        "POST /api/v1/sign-up",
+    ];
+
+    /// <summary>Everything that changes something, with a body that is right in every way.</summary>
+    public static TheoryData<string, string, string?> Changes => new()
+    {
+        { "DELETE", "/session", null },
+        { "POST", "/sign-in", """{ "pin": "481516" }""" },
+        { "POST", "/sign-in/code", """{ "phone": "0944123456" }""" },
+        { "POST", "/sign-in/code/check", """{ "code": "123456" }""" },
+        { "POST", "/sign-in/new-code", null },
+        { "POST", "/sign-up", """{ "isAdult": true, "pin": "481516" }""" },
+    };
+
+    [Fact]
+    public void Only_the_endpoints_in_this_list_are_open_to_everybody()
+    {
+        var open = Endpoints
+            .Where(endpoint => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null || endpoint.Metadata.GetMetadata<IAuthorizeData>() is null)
+            .Select(NameOf);
+
+        Assert.Equal(OpenToEverybody, open.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Everything_else_needs_somebody_who_is_signed_in()
+    {
+        var answer = await new Browser(server.Http).GetAsync("/me");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, answer.Status);
+        Assert.Equal(401, answer.Body.GetProperty("status").GetInt32());
+    }
+
+    [Fact]
+    public void Every_endpoint_that_changes_something_is_tried_from_another_site()
+    {
+        var changing = Endpoints.Select(NameOf).Where(endpoint => !endpoint.StartsWith("GET ", StringComparison.Ordinal));
+
+        Assert.Equal(changing.Order(StringComparer.Ordinal), Changes.Select(change => $"{change.Data.Item1} /api/v1{change.Data.Item2}"));
+    }
+
+    [Theory]
+    [MemberData(nameof(Changes))]
+    public async Task Another_site_cannot_use_a_persons_cookies(string method, string address, string? body)
+    {
+        var browser = new Browser(server.Http);
+        await browser.SignUpWithNewNumberAsync();
+        await browser.AskForCodeAsync(Browser.NewNumber()); // so the cookie of a sign-in is there too
+
+        foreach (var (name, value) in ((string, string)[])[("Sec-Fetch-Site", "cross-site"), ("Sec-Fetch-Site", "same-site"), ("Origin", "https://evil.example")])
+        {
+            var tricked = browser.Copy();
+            tricked.Headers[name] = value;
+
+            // The check comes before anybody reads the request, so nothing about the body matters.
+            foreach (var sent in (string?[])[body, null, "nonsense", """{ "unknown": 1 }"""])
+            {
+                using var content = sent is null ? null : new StringContent(sent, Encoding.UTF8, "application/json");
+                var answer = await tricked.SendAsync(new HttpMethod(method), address, content);
+                Assert.Equal((HttpStatusCode.Forbidden, "from-another-site"), (answer.Status, answer.Problem));
+            }
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/me")).Status);
+        Assert.Equal("code", (await browser.GetAsync("/sign-in")).Step);
+    }
+
+    [Fact]
+    public async Task Our_own_pages_can_use_them()
+    {
+        var browser = new Browser(server.Http);
+        await browser.SignUpWithNewNumberAsync();
+
+        browser.Headers["Sec-Fetch-Site"] = "same-origin";
+        browser.Headers["Origin"] = "https://payzo.example"; // a proxy in front speaks HTTPS, and we don't notice
+        Assert.Equal("code", (await browser.AskForCodeAsync(Browser.NewNumber())).Step);
+
+        // An older browser, which sends no Sec-Fetch-Site.
+        browser.Headers.Remove("Sec-Fetch-Site");
+        browser.Headers["Origin"] = server.Http.BaseAddress!.GetLeftPart(UriPartial.Authority);
+        Assert.Equal(HttpStatusCode.NoContent, (await browser.SignOutAsync()).Status);
+    }
+
+    /// <summary>
+    /// Another site can make a browser open any address, and our cookies go along with a <c>GET</c> that somebody taps
+    /// on. This compares everything that is kept about a person before and after. It can't see what an endpoint would do
+    /// with other values in its address.
+    /// </summary>
+    [Fact]
+    public async Task No_GET_changes_anything()
+    {
+        await using var copy = server.Start(new FakeTimeProvider(DateTimeOffset.UtcNow), server.RedisOfItsOwn);
+        var browser = new Browser(copy.Http);
+        var id = await server.IdOfAsync(await browser.SignUpWithNewNumberAsync());
+        await browser.AskForCodeAsync(Browser.NewNumber());
+        var before = await EverythingAboutAsync(id, copy);
+        Assert.Contains(before, line => line.Contains("last_used_at", StringComparison.Ordinal));
+        Assert.Contains(before, line => line.StartsWith("sign-in:", StringComparison.Ordinal));
+
+        foreach (var address in Endpoints.Select(NameOf).Where(endpoint => endpoint.StartsWith("GET ", StringComparison.Ordinal)))
+        {
+            Assert.DoesNotContain("{", address, StringComparison.Ordinal); // it needs a value here
+            Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(address["GET /api/v1".Length..])).Status);
+        }
+
+        Assert.Equal(before, await EverythingAboutAsync(id, copy));
+    }
+
+    [Fact]
+    public async Task The_developer_inbox_answers_only_on_the_computer_itself()
+    {
+        var browser = new Browser(server.Http);
+        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/developer/inbox")).Status);
+
+        browser.Headers["Host"] = "payzo.example";
+        Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync("/developer/inbox")).Status);
+    }
+
+    private IEnumerable<RouteEndpoint> Endpoints =>
+        server.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(endpoint => !endpoint.RoutePattern.RawText!.TrimStart('/').StartsWith("health", StringComparison.Ordinal));
+
+    private static string NameOf(RouteEndpoint endpoint) =>
+        $"{endpoint.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods.Single()} /{endpoint.RoutePattern.RawText!.TrimStart('/')}";
+
+    /// <summary>Every row in the database that names this customer, and all that this copy keeps in Redis.</summary>
+    private async Task<string[]> EverythingAboutAsync(Guid id, PayzoServer.RunningServer copy)
+    {
+        var tables = await server.AskAsync(
+            """
+            select string_agg(format('select to_jsonb(t)::text as line from %I.%I t', schemaname, tablename), ' union all ')
+            from pg_tables where schemaname not in ('pg_catalog', 'information_schema')
+            """);
+        var rows = await server.AskAsync($"select string_agg(line, E'\n' order by line) from ({tables}) all_rows where line like '%{id}%'");
+
+        var redis = copy.Services.GetRequiredService<IConnectionMultiplexer>();
+        var store = redis.GetDatabase();
+        var kept = new List<string>();
+        await foreach (var key in redis.GetServers()[0].KeysAsync(store.Database))
+        {
+            kept.Add($"{key} {Convert.ToHexString((await store.KeyDumpAsync(key))!)}");
+        }
+
+        return [.. rows.Split('\n'), .. kept.Order(StringComparer.Ordinal)];
+    }
+}

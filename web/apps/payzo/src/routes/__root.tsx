@@ -4,6 +4,7 @@ import {
   createRootRouteWithContext,
   Link,
   Outlet,
+  useMatch,
 } from "@tanstack/react-router"
 import { CircleUser, House, ReceiptText, ScanLine, Send } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -23,6 +24,11 @@ const TABS = [
 
 function Root() {
   const { t } = useTranslation()
+  const signedIn = useMatch({
+    from: "/_signed-in",
+    shouldThrow: false,
+    select: ({ status }) => status === "success",
+  })
   return (
     <div className="flex min-h-dvh flex-col">
       <main
@@ -33,17 +39,19 @@ function Root() {
       </main>
       <div className="sticky bottom-0">
         <OfflineNotice />
-        <TabBar label={t("tabs.label")}>
-          {TABS.map(({ to, name, ...tab }) => (
-            <Tab
-              key={to}
-              render={<Link to={to} activeOptions={{ exact: to === "/" }} />}
-              {...tab}
-            >
-              {t(`tabs.${name}`)}
-            </Tab>
-          ))}
-        </TabBar>
+        {signedIn ? (
+          <TabBar label={t("tabs.label")}>
+            {TABS.map(({ to, name, ...tab }) => (
+              <Tab
+                key={to}
+                render={<Link to={to} activeOptions={{ exact: to === "/" }} />}
+                {...tab}
+              >
+                {t(`tabs.${name}`)}
+              </Tab>
+            ))}
+          </TabBar>
+        ) : null}
       </div>
     </div>
   )

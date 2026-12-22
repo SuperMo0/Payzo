@@ -1,4 +1,5 @@
-import { chromium, devices, expect, type Page, test } from "@playwright/test"
+import { chromium, devices, expect, type Page } from "@playwright/test"
+import { signUp, signUpOnScreen, test } from "../customer.ts"
 
 // No test can press the buttons of an iPhone, or say yes to the browser's own question. The tests
 // check everything the app does up to that point, and the first one installs it for real.
@@ -29,12 +30,14 @@ test("the app can be installed, and then opens as an app of its own", async ({
     testInfo.outputPath("profile"),
     {
       ...devices["Pixel 7"],
+      baseURL,
       channel: "chromium",
       executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH,
     },
   )
   const manifestId = `${baseURL}/`
   const page = browser.pages()[0]!
+  await signUp(page)
   await page.goto(manifestId)
   await expect(card(page)).toBeVisible() // the browser itself said that it can
 
@@ -64,6 +67,7 @@ test("the app can be installed, and then opens as an app of its own", async ({
   ).send("Emulation.setUserAgentOverride", { userAgent: SAFARI })
   await app.reload()
   await app.getByRole("heading", { level: 1 }).waitFor()
+  await expect(app.getByRole("navigation")).toBeVisible() // still signed in
   await expect(card(app)).toBeHidden()
   await browser.close()
 })
@@ -375,6 +379,7 @@ test.describe("on an iPhone", () => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "standalone", { value: true })
     })
+    await signUpOnScreen(page) // an installed app has a sign-in of its own
     await page.goto("/")
     await page.getByRole("heading", { level: 1 }).waitFor()
     await expect(card(page)).toBeHidden()

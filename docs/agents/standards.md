@@ -10,13 +10,14 @@ Write it yourself only if nothing fits, and say in the pull request what you loo
 
 Chosen so far:
 
-- **Customers' sign-in:** OpenIddict, with ASP.NET Core Identity for accounts and PINs. **Staff:** Keycloak.
-- **Encryption of personal data:** ASP.NET Core Data Protection.
+- **Customers' sign-in:** ASP.NET Core Identity, with its cookie and sessions in PostgreSQL. **Staff:** Keycloak.
+- **Encryption of personal data:** ASP.NET Core Data Protection. **Keyed hashes:** HMAC-SHA-256, with a key for each purpose from HKDF (RFC 5869).
 - **Work at fixed times:** Quartz.NET. A payment that waits for a bank keeps its state in PostgreSQL, so no workflow engine such as Temporal is needed.
 - **Installing the app and opening it offline:** Workbox, through `vite-plugin-pwa`. The icons come from our own `pnpm brand` and not from `@vite-pwa/assets-generator`: that one needs `sharp`, which brings a library under the LGPL, a licence that isn't on our list. It also can't make our SVG files or the pictures of the brand guide.
 - **Limits for the app's downloads:** `size-limit`. **Compressed copies of its files:** `vite-plugin-compression2`.
 - **Components:** shadcn/ui on Base UI.
-- **React hooks:** React's own first, then those of the libraries we already have (TanStack, Zustand, React Hook Form, Base UI), then `@mantine/hooks`, for example for a media query, a timer or the page's title. Only what none of them has is written here.
+- **Forms:** Base UI's `Form` with a Zod schema, and React Hook Form as soon as a form needs it.
+- **React hooks:** React's own first, then those of the libraries we already have (TanStack, Zustand, Base UI), then `@mantine/hooks`, for example for a media query, a timer or the page's title. Only what none of them has is written here.
 
 ## The API
 
@@ -30,18 +31,19 @@ The two drafts aren't RFCs yet, so they can still change. When a new version com
 
 ## Signing in
 
-- **OAuth 2.0:** the security advice in RFC 9700, and RFC 10017 for apps in a browser. The flow is authorization code with PKCE (RFC 7636).
-- **Tokens:** JWT with the advice of RFC 8725. Access tokens follow RFC 9068, or don't claim to.
-- **Cookies:** RFC 6265, with the settings of RFC 10017, section 6.1.3.2.
-- **PINs:** Argon2id, RFC 9106.
+- **Customers:** a session on the server and a cookie, without OAuth, as RFC 10017 describes in section 7.1 for an app that talks only to its own server. `docs/adr/0003-signing-in.md` has the reasons.
+- **Cookies:** RFC 6265, with the settings of RFC 10017, section 6.1.3.2, and its protection from other sites in section 6.1.3.3.
+- **PINs:** Argon2id, RFC 9106, and the hash encrypted as NIST SP 800-63B-4 advises.
+- **OAuth 2.0,** only where Payzo talks to banks and to Keycloak: the security advice in RFC 9700. The flow is authorization code with PKCE (RFC 7636), and tokens that are JWTs follow RFC 8725.
 - **Face ID and fingerprint:** passkeys, the W3C's [Web Authentication](https://www.w3.org/TR/webauthn-3/).
 - **Codes from staff's authenticator apps:** RFC 6238.
 
 ## Banks
 
 - **Messages:** ISO 20022.
-- **Signatures on messages:** RFC 9421, with a digest of the content (RFC 9530). In December 2026 no widely used .NET library had these. If that is still so when the ticket starts, use JWS (RFC 7515). Never a scheme of our own.
-- **Going to a bank's page and back:** OAuth 2.0 as above, wherever the bank offers it.
+- **Signatures on messages:** each message travels in a signed JWT (RFC 7519, RFC 7515, ES256), and public keys come as a key set (RFC 7517). ADR 0004 says how.
+- **Linking an account:** the [FAPI 2.0 Security Profile](https://openid.net/specs/fapi-security-profile-2_0-final.html), wherever the bank offers it. The test bank's server is OpenIddict.
+- **References:** the payment's id as `EndToEndId`, and a `UETR`, which is a UUID of version 4 (RFC 9562).
 
 ## Notifications and email
 

@@ -39,6 +39,12 @@
   p {
     @apply text-pretty;
   }
+  /* A word in the other language, such as its name, uses the phone's own font. One word isn't worth
+     another file, and the first screen has room for two. */
+  :root:lang(ar) [lang="en"],
+  :root:lang(en) [lang="ar"] {
+    font-family: system-ui, sans-serif;
+  }
   /* One clear outline for whoever uses a keyboard, on everything that can be reached with one. */
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ink;

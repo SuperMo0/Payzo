@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
+import { test } from "../customer.ts"
 
 test("the app opens in Arabic, right to left, with a message from the server", async ({
   page,

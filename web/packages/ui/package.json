@@ -14,10 +14,12 @@
     "./button": "./src/button.tsx",
     "./card": "./src/card.tsx",
     "./choice": "./src/choice.tsx",
+    "./code-field": "./src/code-field.tsx",
     "./confirm-dialog": "./src/confirm-dialog.tsx",
     "./empty-state": "./src/empty-state.tsx",
     "./error-state": "./src/error-state.tsx",
     "./field": "./src/field.tsx",
+    "./form": "./src/form.tsx",
     "./list": "./src/list.tsx",
     "./loading": "./src/loading.tsx",
     "./logo": "./src/logo.tsx",
@@ -43,7 +45,6 @@
     "lucide-react": "^1.94.0",
     "react-i18next": "^18.0.4",
     "tailwindcss": "^4.3.5",
-    "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
   "peerDependencies": {

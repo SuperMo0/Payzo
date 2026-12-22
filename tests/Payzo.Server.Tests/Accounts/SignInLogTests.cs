@@ -1,0 +1,75 @@
+namespace Payzo.Server.Tests.Accounts;
+
+/// <summary>
+/// Whoever reads the log can see an attack on accounts, and whose account it is, but nothing personal
+/// (OWASP ASVS 5, 16.3.1).
+/// </summary>
+public sealed class SignInLogTests(PayzoServer server)
+{
+    [Fact]
+    public async Task Everything_that_proves_who_somebody_is_leaves_a_line_and_no_personal_data()
+    {
+        var number = Browser.NewNumber();
+        var codes = Array.Empty<string>();
+
+        var printed = await server.PrintedWhileAsync(async http =>
+        {
+            var phone = new Browser(http);
+            await phone.ProveAsync(number);
+            await phone.SignUpAsync();
+            var otherPhone = new Browser(http);
+            await otherPhone.ProveAsync(number);
+            await otherPhone.Copy().SignInAsync();
+            for (var i = 0; i < 6; i++)
+            {
+                await otherPhone.SignInAsync("999111");
+            }
+
+            var stranger = new Browser(http);
+            await stranger.AskForCodeAsync(number);
+            codes = await stranger.CodesOfAsync(number);
+            for (var i = 0; i < 5; i++)
+            {
+                await stranger.CheckCodeAsync(codes[0] == "000000" ? "111111" : "000000");
+            }
+
+            for (var i = 0; i < 6; i++)
+            {
+                await new Browser(http).AskForCodeAsync(number);
+            }
+
+            var hurried = new Browser(http);
+            await hurried.ProveAsync(Browser.NewNumber());
+            for (var i = 0; i < 21; i++) // more than ten in one of two minutes
+            {
+                await hurried.SignUpAsync("123456");
+            }
+
+            await server.AskAsync($"update accounts.sessions set ticket = 'changed' where customer_id = '{await server.IdOfAsync(number)}'");
+            await phone.GetAsync("/me");
+        });
+
+        var customer = await server.IdOfAsync(number);
+        foreach (var line in (string[])
+            [
+                "A sign-in code was sent.",
+                "A sign-in code was wrong.",
+                "A sign-in code was guessed at too often and is of no use any more.",
+                "A phone number got too many sign-in codes and has to wait.",
+                $"Customer {customer} signed up.",
+                $"Customer {customer} signed in.",
+                $"Customer {customer} typed a wrong PIN.",
+                $"Customer {customer} typed too many wrong PINs and has to wait.",
+                "A phone number was used for too many PINs within a minute and has to wait.",
+                "The ticket of session ",
+            ])
+        {
+            Assert.Contains(line, printed, StringComparison.Ordinal);
+        }
+
+        foreach (var secret in (string[])[number[4..], Browser.Pin, "999111", .. codes])
+        {
+            Assert.DoesNotContain(secret, printed, StringComparison.Ordinal);
+        }
+    }
+}

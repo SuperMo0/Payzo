@@ -58,10 +58,14 @@ export const pwa = () =>
     includeManifestIcons: false,
     injectManifest: {
       rollupFormat: "iife",
-      // Everything a screen can need. Adding the app to a phone needs a connection anyway, so the
-      // guide for that stays out. `pnpm size` has a limit for the whole.
+      // Everything a screen can need. What is of no use without a connection stays out: the guide to
+      // add the app, telemetry, and the sign-in. `pnpm size` has a limit for the whole, with the same
+      // names in `.size-limit.json`.
       globPatterns: ["**/*.{html,js,css,woff2}"],
-      globIgnores: ["**/install-guide-*"],
+      globIgnores: [
+        "**/{install-guide,telemetry}-*",
+        "**/{sign-in,steps,use-steps,form,code,age,too-young,new-pin,pin,pin-pad}-*",
+      ],
       manifestTransforms: [
         // With its fingerprint, a page of another release is never kept with these files.
         (entries) => ({

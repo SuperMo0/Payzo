@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { SCREENS } from "../accessibility.ts"
+import { newNumber } from "../customer.ts"
 import {
   openAndKeep,
   RELEASES,
@@ -121,6 +122,8 @@ test("a new release brings only the files that changed", async ({
   const files = server.asked
     .slice(before)
     .filter((path) => /^\/assets\/.+\.(js|css|woff2)$/.test(path))
+    // The phone doesn't keep this one: see vite/pwa.ts.
+    .filter((path) => !path.startsWith("/assets/telemetry-"))
   expect(files).not.toEqual([])
   expect(files.filter((path) => !path.includes("-next."))).toEqual([])
 })
@@ -329,6 +332,30 @@ test("the offer moves nothing, and shows only where nobody types", async ({
     if (await offer(page).isVisible()) shown.push(path)
   }
   expect(shown).toEqual(["/", "/me"])
+})
+
+test("nobody gets the offer while they sign in, and the steps go on in the old release", async ({
+  page,
+  server,
+}) => {
+  await page.clock.install()
+  await page.context().clearCookies()
+  await openAndKeep(page, server.url)
+  // Its steps aren't kept on the phone, so they come along with the first one.
+  await expect
+    .poll(() => server.asked.some((path) => path.startsWith("/assets/code-")))
+    .toBe(true)
+  await mark(page)
+  server.release = "next"
+  await comeBackLater(page)
+  await expect.poll(() => keptReleases(page)).toEqual(["first", "next"])
+  await expect(offer(page)).toBeHidden()
+
+  await page.getByLabel("رقم الهاتف").fill(newNumber())
+  await page.getByRole("button", { name: "أرسل الرمز" }).tap()
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("اكتب الرمز")
+  await expect(offer(page)).toBeHidden()
+  expect(await isMarked(page)).toBe(true)
 })
 
 test.describe("in a browser without a service worker", () => {

@@ -67,8 +67,8 @@ public sealed partial class ModuleBoundaryTests(PayzoServer server)
 
         Assert.All(contexts, type =>
         {
-            var schema = ModuleOf(type.Namespace)?.ToLowerInvariant();
-            Assert.NotNull(schema);
+            // Outside the modules, there is only Data Protection's table, in Payzo.Server.Security.
+            var schema = (ModuleOf(type.Namespace) ?? type.Namespace!["Payzo.Server.".Length..]).ToLowerInvariant();
             var model = ((DbContext)scope.ServiceProvider.GetRequiredService(type)).Model.GetRelationalModel();
             ITableBase[] tables = [.. model.Tables, .. model.Views, .. model.Functions];
             Assert.All(tables, table => Assert.Equal((table.Name, schema), (table.Name, table.Schema)));

@@ -5,7 +5,8 @@ import {
   type ServerResponse,
 } from "node:http"
 import type { AddressInfo } from "node:net"
-import { type Page, test as base } from "@playwright/test"
+import type { Page } from "@playwright/test"
+import { test as base } from "./customer.ts"
 
 /** What each release calls the tab "Me". Only the first one is real: see `renamed`. */
 export const RELEASES = { first: "ملفي", next: "حسابي", third: "صفحتي" }
@@ -61,7 +62,7 @@ export class ReleaseServer {
 
   get url() {
     const { port } = this.server.address() as AddressInfo
-    return `http://127.0.0.1:${port}`
+    return `http://localhost:${port}` // like the stack, so the customer is signed in here too
   }
 
   /** Sends the answers that were held back, and holds back no more. */
@@ -91,7 +92,7 @@ export class ReleaseServer {
       : await this.file(path, request)
     // A browser may forget such a file at any time, so no test counts on what it remembers.
     if (path.startsWith("/assets/")) headers.set("cache-control", "no-store")
-    response.writeHead(status, Object.fromEntries(headers))
+    response.writeHead(status, [...headers].flat()) // each cookie on a line of its own
     response.end(request.method === "HEAD" ? undefined : body)
   }
 
@@ -138,15 +139,20 @@ export class ReleaseServer {
 
   private async fetch(path: string, request?: IncomingMessage) {
     const chunks: Buffer[] = []
-    if (request?.method === "POST")
+    if (request && request.method !== "GET")
       for await (const chunk of request) chunks.push(chunk as Buffer)
+    const headersSent = new Headers({ "accept-encoding": "identity" })
+    for (const name of [
+      "accept-language",
+      "content-type",
+      "cookie",
+      "sec-fetch-site", // the server refuses changes that another site asks for
+    ])
+      if (request?.headers[name])
+        headersSent.set(name, String(request.headers[name]))
     const answer = await fetch(this.stack + path, {
-      method: request?.method === "POST" ? "POST" : "GET",
-      headers: {
-        "accept-encoding": "identity",
-        "accept-language": request?.headers["accept-language"] ?? "ar",
-        "content-type": request?.headers["content-type"] ?? "text/plain",
-      },
+      method: request?.method ?? "GET",
+      headers: headersSent,
       body: chunks.length > 0 ? Buffer.concat(chunks) : undefined,
     })
     const headers = new Headers(answer.headers)
@@ -180,7 +186,7 @@ const withPage = (worker: string, page: string) =>
     `"integrity":"sha256-${createHash("sha256").update(page).digest("base64")}"`,
   )
 
-/** Tests with a server of their own, whose app starts with nothing on the phone. */
+/** Tests with a server of their own. Its app starts with nothing on the phone but a session. */
 export const test = base.extend<{ server: ReleaseServer }>({
   server: async ({ baseURL }, use) => {
     const server = await ReleaseServer.start(baseURL!)

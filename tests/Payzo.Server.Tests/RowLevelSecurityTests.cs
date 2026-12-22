@@ -1,0 +1,308 @@
+using System.Net;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Payzo.Server.Database;
+using Payzo.Server.Modules.Accounts;
+using Payzo.Server.Tests.Accounts;
+
+namespace Payzo.Server.Tests;
+
+/// <summary>
+/// The database itself shows a request only the rows of the customer it is for. So a query that forgot its
+/// filter gives nobody else's data away.
+/// </summary>
+public sealed class RowLevelSecurityTests(PayzoServer server)
+{
+    /// <summary>
+    /// Tables that hold nothing of any customer, so everybody may see all their rows. A table that isn't here
+    /// needs <see cref="RowLevelSecurity.ShowRowsOnlyToTheirCustomer"/> in the migration that creates it.
+    /// </summary>
+    private static readonly string[] HoldNothingOfCustomers =
+    [
+        "accounts.welcome_messages", "accounts.__ef_migrations_history",
+        "security.data_protection_keys", "security.__ef_migrations_history",
+    ];
+
+    /// <summary>Every other way to see a row. Think hard before adding one.</summary>
+    private static readonly string[] OtherDoors = ["accounts.customers: sign_in (SELECT)", "accounts.sessions: session_key (SELECT)"];
+
+    private static CancellationToken Cancelled => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Queries_without_a_filter_show_only_the_rows_of_the_current_customer()
+    {
+        await using var copy = server.Start(settings: ("ConnectionStrings:Payzo", $"{server.AppDatabase};Maximum Pool Size=4"));
+        var customers = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => NewCustomerAsync()));
+
+        // Far more requests than connections, so each connection serves one customer after another.
+        await Parallel.ForEachAsync(Enumerable.Range(0, 400), new ParallelOptions { MaxDegreeOfParallelism = 32 }, async (i, _) =>
+        {
+            var id = customers[i % customers.Length];
+            await using var scope = copy.Services.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<CurrentCustomer>().Set(id);
+            var database = scope.ServiceProvider.GetRequiredService<AccountsDbContext>();
+            await using var transaction = await database.Database.BeginTransactionAsync(Cancelled);
+
+            Assert.Equal([id], await database.Customers.Select(customer => customer.Id).ToListAsync(Cancelled));
+            Assert.Equal([id], await database.Sessions.Select(session => session.CustomerId).ToListAsync(Cancelled));
+        });
+    }
+
+    [Fact]
+    public async Task Requests_at_the_same_moment_each_get_their_own_customer()
+    {
+        await using var copy = server.Start(settings: ("ConnectionStrings:Payzo", $"{server.AppDatabase};Maximum Pool Size=4"));
+        var phones = new List<(Browser Browser, string Number)>();
+        for (var i = 0; i < 6; i++)
+        {
+            var browser = new Browser(copy.Http);
+            phones.Add((browser, await browser.SignUpWithNewNumberAsync()));
+        }
+
+        await Parallel.ForEachAsync(Enumerable.Range(0, 300), new ParallelOptions { MaxDegreeOfParallelism = 32 }, async (i, _) =>
+        {
+            var (browser, number) = phones[i % phones.Count];
+            var me = await browser.GetAsync("/me"); // its query has no filter
+            Assert.Equal((HttpStatusCode.OK, number[^3..]), (me.Status, me.Body.GetProperty("phone").GetString()![^3..]));
+        });
+    }
+
+    [Fact]
+    public async Task Without_a_customer_there_are_no_rows_also_on_a_connection_that_just_had_one()
+    {
+        var id = await NewCustomerAsync();
+        // Usually Npgsql also clears a connection before it is used again. Our side must hold without that.
+        await using var copy = server.Start(settings: (
+            "ConnectionStrings:Payzo", $"{server.AppDatabase};Maximum Pool Size=1;No Reset On Close=true"));
+
+        foreach (var commit in (bool[])[true, false])
+        {
+            Assert.Equal((1, 1), await CountAsync(copy, id, commit));
+            Assert.Equal((0, 0), await CountAsync(copy, customer: null, commit));
+        }
+    }
+
+    [Fact]
+    public async Task A_query_outside_a_transaction_is_refused()
+    {
+        await using var scope = server.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<CurrentCustomer>().Set(await NewCustomerAsync());
+        var database = scope.ServiceProvider.GetRequiredService<AccountsDbContext>();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => database.Customers.ToListAsync(Cancelled));
+
+        Assert.StartsWith("Start a transaction first", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_customer_can_neither_change_nor_add_rows_of_somebody_else()
+    {
+        var mine = await NewCustomerAsync();
+        var theirs = await NewCustomerAsync();
+        await using var connection = await OpenAsync(server.AppDatabase);
+        await using var transaction = await connection.BeginTransactionAsync(Cancelled);
+        await RunAsync(connection, $"select set_config('payzo.customer_id', '{mine}', true)");
+
+        Assert.Equal(0, await RunAsync(connection, $"update accounts.sessions set last_used_at = now() where customer_id = '{theirs}'"));
+        Assert.Equal(0, await RunAsync(connection, $"delete from accounts.sessions where customer_id = '{theirs}'"));
+        Assert.Equal(1, await RunAsync(connection, "update accounts.sessions set last_used_at = now()"));
+        var error = await Assert.ThrowsAsync<PostgresException>(() => RunAsync(
+            connection, $"insert into accounts.sessions values (gen_random_uuid(), 'hash', 'ticket', '{theirs}', now(), now())"));
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
+    }
+
+    [Fact]
+    public async Task The_door_for_signing_in_shows_one_row_and_lets_nobody_change_it()
+    {
+        var id = await NewCustomerAsync();
+        await NewCustomerAsync();
+        var lookup = await server.AskAsync($"select phone_lookup from accounts.customers where id = '{id}'");
+        await using var connection = await OpenAsync(server.AppDatabase);
+        await using (await connection.BeginTransactionAsync(Cancelled))
+        {
+            await RunAsync(connection, $"select set_config('payzo.phone_lookup', '{lookup}', true)");
+
+            Assert.Equal(id.ToString(), await AskAsync(connection, "select string_agg(id::text, ',') from accounts.customers"));
+            Assert.Equal("0", await AskAsync(connection, "select count(*) from accounts.sessions"));
+            Assert.Equal(0, await RunAsync(connection, "update accounts.customers set wrong_pins = 0"));
+        }
+
+        Assert.Equal("0", await AskAsync(connection, "select count(*) from accounts.customers"));
+    }
+
+    [Fact]
+    public async Task The_door_for_a_cookie_shows_one_session_and_lets_nobody_change_it()
+    {
+        var id = await NewCustomerAsync();
+        await NewCustomerAsync();
+        var hash = await server.AskAsync($"select key_hash from accounts.sessions where customer_id = '{id}'");
+        await using var connection = await OpenAsync(server.AppDatabase);
+        await using (await connection.BeginTransactionAsync(Cancelled))
+        {
+            await RunAsync(connection, $"select set_config('payzo.session_key_hash', '{hash}', true)");
+
+            Assert.Equal(id.ToString(), await AskAsync(connection, "select string_agg(customer_id::text, ',') from accounts.sessions"));
+            Assert.Equal("0", await AskAsync(connection, "select count(*) from accounts.customers"));
+            Assert.Equal(0, await RunAsync(connection, "update accounts.sessions set last_used_at = now()"));
+            Assert.Equal(0, await RunAsync(connection, "delete from accounts.sessions"));
+
+            await RunAsync(connection, $"select set_config('payzo.session_key_hash', '{hash[..^1]}', true)");
+            Assert.Equal("0", await AskAsync(connection, "select count(*) from accounts.sessions"));
+        }
+
+        Assert.Equal("0", await AskAsync(connection, "select count(*) from accounts.sessions"));
+    }
+
+    [Fact]
+    public async Task Every_table_with_rows_of_customers_is_protected()
+    {
+        await using var connection = await OpenAsync(server.OwnerOfEverything);
+        await using var transaction = await connection.BeginTransactionAsync(Cancelled);
+        await RunAsync(connection, ProtectedLikeAllOthers(Example));
+
+        Assert.Equal(HoldNothingOfCustomers.Order(), (await UnprotectedAsync(connection)).Order());
+
+        // This check does notice a table that a migration forgot, one that its owner could read, one that takes rows
+        // for anybody, one that shows everything as long as nobody is signed in, and a view.
+        await RunAsync(connection,
+            $"""
+            create table accounts.forgotten (customer_id uuid);
+            {ProtectedLikeAllOthers("accounts.half_done")}
+            alter table accounts.half_done no force row level security;
+            {ProtectedLikeAllOthers("accounts.takes_anything")}
+            alter policy own_rows on accounts.takes_anything with check (true);
+            {ProtectedLikeAllOthers("accounts.usually_open")}
+            alter policy own_rows on accounts.usually_open using (
+              customer_id = (select nullif(current_setting('payzo.customer_id', true), '')::uuid)
+              or nullif(current_setting('payzo.customer_id', true), '') is null);
+            create view accounts.way_around as select * from accounts.customers;
+            """);
+        Assert.Equal(
+            ["accounts.forgotten", "accounts.half_done", "accounts.takes_anything", "accounts.usually_open", "accounts.way_around"],
+            (await UnprotectedAsync(connection)).Except(HoldNothingOfCustomers));
+    }
+
+    [Fact]
+    public async Task There_are_no_other_ways_to_see_a_row()
+    {
+        await using var connection = await OpenAsync(server.OwnerOfEverything);
+
+        var policies = await AskAsync(connection,
+            """
+            select string_agg(format('%s.%s: %s (%s)', schemaname, tablename, policyname, cmd), ';' order by tablename, policyname)
+            from pg_policies where policyname <> 'own_rows'
+            """);
+        var functionsWithMoreRights = await AskAsync(connection,
+            """
+            select string_agg(p.oid::regprocedure::text, ';') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where p.prosecdef and n.nspname not in ('pg_catalog', 'information_schema')
+            """);
+
+        Assert.Equal(string.Join(';', OtherDoors), policies);
+        Assert.Equal("", functionsWithMoreRights);
+    }
+
+    [Fact]
+    public async Task The_server_signs_in_as_somebody_who_cannot_get_around_this()
+    {
+        await using var connection = await OpenAsync(server.AppDatabase);
+
+        Assert.Equal("payzo_app", await AskAsync(connection, "select current_user"));
+        Assert.Equal("f f f f", await AskAsync(connection,
+            "select concat_ws(' ', rolsuper, rolbypassrls, rolcreaterole, rolcreatedb) from pg_roles where rolname = current_user"));
+        Assert.Equal("0", await AskAsync(connection, "select count(*) from pg_auth_members where member = 'payzo_app'::regrole"));
+        Assert.Equal("0", await AskAsync(connection, "select count(*) from pg_class where relowner = 'payzo_app'::regrole"));
+
+        // These two rights go around the policies.
+        Assert.Equal("", await AskAsync(connection,
+            """
+            select string_agg(c.oid::regclass::text, ';') from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            where c.relkind in ('r', 'p') and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg_toast%'
+              and (has_table_privilege(c.oid, 'TRUNCATE') or has_table_privilege(c.oid, 'REFERENCES'))
+            """));
+    }
+
+    /// <summary>A table that a migration protects as it should. Its policy is what those of all others have to be.</summary>
+    private const string Example = "accounts.example";
+
+    /// <summary>Makes a table the way a migration does.</summary>
+    private static string ProtectedLikeAllOthers(string table)
+    {
+        var migration = new MigrationBuilder(activeProvider: null);
+        migration.ShowRowsOnlyToTheirCustomer(table);
+        return $"create table {table} (customer_id uuid); {Assert.IsType<SqlOperation>(Assert.Single(migration.Operations)).Sql}";
+    }
+
+    /// <summary>
+    /// What shows rows without asking whose they are: a table whose own policy is missing, isn't exactly the one of
+    /// <see cref="Example"/> or doesn't hold for its owner, a view that looks with the rights of its owner, and a
+    /// materialized view, which can't have a policy. A customer's own row is the only one that is found by its id.
+    /// </summary>
+    private static async Task<string[]> UnprotectedAsync(NpgsqlConnection connection) =>
+        (await AskAsync(connection,
+            $"""
+            select string_agg(n.nspname || '.' || c.relname, ';' order by n.nspname, c.relname)
+            from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg_toast%'
+              and case
+                when c.relkind in ('r', 'p') then not (c.relrowsecurity and c.relforcerowsecurity and exists (
+                  select from pg_policy p, pg_policy example
+                  where p.polrelid = c.oid and p.polname = 'own_rows' and example.polrelid = '{Example}'::regclass
+                    and (p.polcmd, p.polpermissive, p.polroles) = (example.polcmd, example.polpermissive, example.polroles)
+                    and p.polwithcheck is null
+                    and case when c.oid = 'accounts.customers'::regclass
+                      then replace(pg_get_expr(p.polqual, p.polrelid), '(id = ', '(customer_id = ')
+                      else pg_get_expr(p.polqual, p.polrelid)
+                    end = pg_get_expr(example.polqual, example.polrelid)))
+                when c.relkind = 'v' then not coalesce('security_invoker=true' = any (c.reloptions), false)
+                else c.relkind = 'm'
+              end
+            """)).Split(';');
+
+    private static async Task<(int Customers, int Sessions)> CountAsync(PayzoServer.RunningServer copy, Guid? customer, bool commit)
+    {
+        await using var scope = copy.Services.CreateAsyncScope();
+        if (customer is { } id)
+        {
+            scope.ServiceProvider.GetRequiredService<CurrentCustomer>().Set(id);
+        }
+
+        var database = scope.ServiceProvider.GetRequiredService<AccountsDbContext>();
+        await using var transaction = await database.Database.BeginTransactionAsync(Cancelled);
+        var counts = (await database.Customers.CountAsync(Cancelled), await database.Sessions.CountAsync(Cancelled));
+        if (commit)
+        {
+            await transaction.CommitAsync(Cancelled);
+        }
+
+        return counts;
+    }
+
+    private async Task<Guid> NewCustomerAsync()
+    {
+        var browser = new Browser(server.Http);
+        return await server.IdOfAsync(await browser.SignUpWithNewNumberAsync());
+    }
+
+    private static async Task<NpgsqlConnection> OpenAsync(string database)
+    {
+        var connection = new NpgsqlConnection(database);
+        await connection.OpenAsync(Cancelled);
+        return connection;
+    }
+
+    private static async Task<int> RunAsync(NpgsqlConnection connection, string sql)
+    {
+        await using var command = new NpgsqlCommand(sql, connection);
+        return await command.ExecuteNonQueryAsync(Cancelled);
+    }
+
+    private static async Task<string> AskAsync(NpgsqlConnection connection, string sql)
+    {
+        await using var command = new NpgsqlCommand(sql, connection);
+        return $"{await command.ExecuteScalarAsync(Cancelled)}";
+    }
+}

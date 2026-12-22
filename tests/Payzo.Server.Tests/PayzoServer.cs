@@ -3,6 +3,10 @@ using System.Text;
 using DotNet.Testcontainers.Builders;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Tests;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
@@ -25,6 +29,7 @@ public sealed class PayzoServer : IAsyncLifetime
     private readonly RedisContainer _redis = new RedisBuilder("redis:8").Build();
 
     private RunningServer? _server;
+    private int _redisDatabases;
 
     /// <summary>Calls the server.</summary>
     public HttpClient Http => _server!.Http;
@@ -32,17 +37,93 @@ public sealed class PayzoServer : IAsyncLifetime
     /// <summary>What the server is built from, for the tests of its structure.</summary>
     public IServiceProvider Services => _server!.Services;
 
+    /// <summary>The database, for tests that look at what a thief of it would see.</summary>
+    public string OwnerOfEverything => Database("postgres", _postgres.GetConnectionString().Split("Password=")[1].Split(';')[0]);
+
+    /// <summary>The database as the server signs in to it.</summary>
+    public string AppDatabase => Database("payzo_app", "local-only-app");
+
+    /// <summary>For a copy of the server whose Redis data no other test sees or changes.</summary>
+    public (string Name, string Value) RedisOfItsOwn => ("ConnectionStrings:Redis", $"{Redis},defaultDatabase={Interlocked.Increment(ref _redisDatabases)}");
+
+    /// <summary>
+    /// A second database with its tables and keys, for the few tests that change or hold up something for everybody.
+    /// They share it.
+    /// </summary>
+    public (string Name, string Value) SecondDatabase => SettingFor(Second);
+
+    /// <summary>The name of <see cref="SecondDatabase"/>, for <see cref="AskAsync"/>.</summary>
+    public const string Second = "payzo_second";
+
+    /// <summary>
+    /// Makes a database with its tables and one key, for one test that breaks something in it. The setting is for the
+    /// server, and the name for <see cref="AskAsync"/> and <see cref="MigrateAsync"/>.
+    /// </summary>
+    public async Task<(string Name, string Value)> NewDatabaseAsync(string name)
+    {
+        await AskAsync($"create database {name} owner payzo_owner template {Untouched}", database: "postgres");
+        return SettingFor(name);
+    }
+
+    /// <summary>For a test that holds something in such a database while others want it.</summary>
+    public string ConnectionOfOwner(string name) => In(name, Database("payzo_owner", "local-only-owner"));
+
+    /// <summary>A second copy of the server, with the same database and Redis, and its own settings or clock.</summary>
+    public RunningServer Start(TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
+        new(AppDatabase, Redis, clock, settings);
+
+    /// <summary>A server with the rights of <c>migrate</c>, for a step that only a release does, such as adding a key.</summary>
+    public RunningServer StartAsRelease(string name, params (string Name, string Value)[] settings) =>
+        Start(settings: [("ConnectionStrings:Payzo", ConnectionOfOwner(name)), .. settings]);
+
     /// <summary>A second server whose database does not answer.</summary>
     public RunningServer StartWithoutDatabase() =>
-        new("Host=127.0.0.1;Port=1;Database=payzo;Username=payzo_app", _redis.GetConnectionString());
+        new("Host=127.0.0.1;Port=1;Database=payzo;Username=payzo_app", Redis);
 
     /// <summary>A second server whose Redis does not answer.</summary>
     public RunningServer StartWithoutRedis() => new(AppDatabase, "127.0.0.1:1,connectTimeout=200");
 
     /// <summary>
+    /// Tries to run the server as its own program with these settings, outside a developer's computer, and
+    /// returns what it printed when it gave up.
+    /// </summary>
+    public Task<string> RefusesToStartInProductionAsync(params (string Name, string Value)[] settings) =>
+        RefusesToStartAsync([("ASPNETCORE_ENVIRONMENT", "Production"), .. settings]);
+
+    /// <summary>The same, on a developer's computer.</summary>
+    public async Task<string> RefusesToStartAsync(params (string Name, string Value)[] settings)
+    {
+        using var program = Run([], AppDatabase, [("ASPNETCORE_URLS", "http://127.0.0.1:0"), .. settings]);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        try
+        {
+            var printed = program.StandardOutput.ReadToEndAsync(limit.Token);
+            var errors = program.StandardError.ReadToEndAsync(limit.Token);
+            await program.WaitForExitAsync(limit.Token);
+            Assert.NotEqual(0, program.ExitCode);
+            return await printed + await errors;
+        }
+        catch (OperationCanceledException)
+        {
+            program.Kill();
+            throw new InvalidOperationException("The server started.");
+        }
+    }
+
+    /// <summary>
     /// Runs the server as its own program, calls one address, and returns everything it printed.
     /// </summary>
-    public async Task<string> PrintedWhenCallingAsync(string address, params (string Name, string Value)[] settings)
+    public Task<string> PrintedWhenCallingAsync(string address, params (string Name, string Value)[] settings) =>
+        PrintedWhileAsync(
+            async http =>
+            {
+                using var response = await http.GetAsync(address, TestContext.Current.CancellationToken);
+            },
+            settings);
+
+    /// <summary>Runs the server as its own program while something happens, and returns everything it printed.</summary>
+    public async Task<string> PrintedWhileAsync(Func<HttpClient, Task> happens, params (string Name, string Value)[] settings)
     {
         using var program = Run([], AppDatabase, [("ASPNETCORE_URLS", "http://127.0.0.1:0"), .. settings]);
         var printed = new StringBuilder();
@@ -58,7 +139,7 @@ public sealed class PayzoServer : IAsyncLifetime
             }
 
             using var http = new HttpClient { BaseAddress = listening };
-            using var response = await http.GetAsync(address, TestContext.Current.CancellationToken);
+            await happens(http);
         }
         finally
         {
@@ -68,11 +149,31 @@ public sealed class PayzoServer : IAsyncLifetime
         return printed.Append(await program.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken)).ToString();
     }
 
+    /// <summary>Asks the database one question, as somebody who may see everything.</summary>
+    public async Task<string> AskAsync(string sql, string database = "payzo")
+    {
+        await using var connection = new NpgsqlConnection(
+            new NpgsqlConnectionStringBuilder(OwnerOfEverything) { Database = database, Pooling = false }.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        return $"{await command.ExecuteScalarAsync(TestContext.Current.CancellationToken)}";
+    }
+
+    /// <summary>The id of the customer with this phone number.</summary>
+    public async Task<Guid> IdOfAsync(string number)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var id = await scope.ServiceProvider.GetRequiredService<CustomerDirectory>().FindIdAsync(new(number), TestContext.Current.CancellationToken);
+        return Assert.NotNull(id);
+    }
+
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
-        await MigrateAsync(Database("payzo_owner", "local-only-owner"));
-        _server = new RunningServer(AppDatabase, _redis.GetConnectionString());
+        await MigrateAsync("payzo");
+        await AskAsync($"create database {Second} template payzo", database: "postgres");
+        await AskAsync($"create database {Untouched} template payzo", database: "postgres");
+        _server = new RunningServer(AppDatabase, Redis);
     }
 
     public async ValueTask DisposeAsync()
@@ -86,15 +187,28 @@ public sealed class PayzoServer : IAsyncLifetime
         await _redis.DisposeAsync();
     }
 
-    private string AppDatabase => Database("payzo_app", "local-only-app");
+    /// <summary>
+    /// With more patience than the server has by itself. A computer that is also building something can leave
+    /// the tests waiting for longer than the usual five seconds, and that says nothing about the server.
+    /// </summary>
+    private string Redis => $"{_redis.GetConnectionString()},asyncTimeout=30000";
+
+    /// <summary>Nobody opens this one, because PostgreSQL copies only a database that nobody is using.</summary>
+    private const string Untouched = "payzo_untouched";
+
+    private (string Name, string Value) SettingFor(string database) =>
+        ("ConnectionStrings:Payzo", In(database, AppDatabase));
+
+    private static string In(string database, string connection) =>
+        connection.Replace("Database=payzo;", $"Database={database};", StringComparison.Ordinal);
 
     private string Database(string user, string password) =>
         $"Host={_postgres.Hostname};Port={_postgres.GetMappedPublicPort()};Database=payzo;Username={user};Password={password}";
 
     /// <summary>Runs the server's own <c>migrate</c> command, as the local stack and every release do.</summary>
-    private async Task MigrateAsync(string database)
+    public async Task MigrateAsync(string database)
     {
-        using var migrate = Run(["migrate"], database, []);
+        using var migrate = Run(["migrate"], ConnectionOfOwner(database), []);
         var printed = await migrate.StandardOutput.ReadToEndAsync();
         await migrate.WaitForExitAsync();
         Assert.True(migrate.ExitCode == 0, printed);
@@ -105,10 +219,13 @@ public sealed class PayzoServer : IAsyncLifetime
         var command = new ProcessStartInfo("dotnet", [typeof(Program).Assembly.Location, .. arguments])
         {
             RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            WorkingDirectory = AppContext.BaseDirectory, // where the settings for development are
             Environment =
             {
+                ["ASPNETCORE_ENVIRONMENT"] = "Development",
                 ["ConnectionStrings__Payzo"] = database,
-                ["ConnectionStrings__Redis"] = _redis.GetConnectionString(),
+                ["ConnectionStrings__Redis"] = Redis,
             },
         };
         foreach (var (name, value) in settings)
@@ -123,12 +240,19 @@ public sealed class PayzoServer : IAsyncLifetime
     {
         private readonly string _database;
         private readonly string _redis;
+        private readonly TimeProvider? _clock;
+        private readonly (string Name, string Value)[] _settings;
 
-        public RunningServer(string database, string redis)
+        public RunningServer(
+            string database, string redis, TimeProvider? clock = null, params (string Name, string Value)[] settings)
         {
             _database = database;
             _redis = redis;
+            _clock = clock;
+            _settings = settings;
             UseKestrel(0);
+            // The tests keep cookies themselves (see Browser), and share this client.
+            ClientOptions.HandleCookies = false;
             Http = CreateClient();
         }
 
@@ -136,10 +260,20 @@ public sealed class PayzoServer : IAsyncLifetime
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.UseEnvironment("Production");
+            // With throwaway keys, and an inbox for the codes.
+            builder.UseEnvironment("Development");
             builder.UseSetting("ConnectionStrings:Payzo", _database);
             builder.UseSetting("ConnectionStrings:Redis", _redis);
             builder.UseSetting("Logging:LogLevel:Default", "Warning");
+            foreach (var (name, value) in _settings)
+            {
+                builder.UseSetting(name, value);
+            }
+
+            if (_clock is not null)
+            {
+                builder.ConfigureTestServices(services => services.AddSingleton(_clock));
+            }
         }
     }
 }

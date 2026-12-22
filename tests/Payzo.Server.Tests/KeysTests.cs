@@ -1,0 +1,266 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Npgsql;
+using Payzo.Server.Security;
+using Payzo.Server.Tests.Accounts;
+
+namespace Payzo.Server.Tests;
+
+/// <summary>Outside a developer's own computer, the server doesn't start with missing or throwaway secrets.</summary>
+public sealed class KeysTests(PayzoServer server)
+{
+    private const string Certificate = "Keys__DataProtection__0";
+    private const string Hashing = "Keys__Hashing";
+    private const string CountKeys = "select count(*) from security.data_protection_keys";
+
+    [Fact]
+    public async Task Without_secrets_it_does_not_start_and_says_which_are_missing()
+    {
+        var printed = await server.RefusesToStartInProductionAsync();
+
+        Assert.Contains("Keys:DataProtection:0 is missing", printed, StringComparison.Ordinal);
+        Assert.Contains("Keys:Hashing is missing", printed, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task With_the_public_ones_for_development_it_does_not_start()
+    {
+        var printed = await server.RefusesToStartInProductionAsync((Certificate, ForDevelopment["DataProtection:0"]!), (Hashing, ForDevelopment["Hashing"]!));
+
+        Assert.Contains("Keys:DataProtection:0 is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
+        Assert.Contains("Keys:Hashing is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
+        Assert.DoesNotContain(ForDevelopment["Hashing"]!, printed, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")] // 32 zeros
+    [InlineData("c2hvcnQ=")]
+    [InlineData("nonsense")]
+    public async Task With_a_key_for_hashing_that_is_none_it_does_not_start(string key)
+    {
+        var printed = await server.RefusesToStartInProductionAsync((Certificate, NewCertificate()), (Hashing, key));
+
+        Assert.Matches("Keys:Hashing is (missing|nothing but zeros|not 32 bytes in base64)", printed);
+        Assert.DoesNotContain("Keys:DataProtection", printed, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task With_a_certificate_that_cannot_open_anything_it_does_not_start()
+    {
+        var good = NewCertificate();
+        const string key = "-----BEGIN PRIVATE KEY-----";
+        var withoutKey = good.Split(key)[0];
+        var withAnothersKey = withoutKey + key + NewCertificate().Split(key)[1];
+
+        var printed = await server.RefusesToStartInProductionAsync(
+            (Certificate, good), ("Keys__DataProtection__1", withoutKey), ("Keys__DataProtection__2", withAnothersKey),
+            ("Keys__DataProtection__3", "nonsense"), ("Keys__DataProtection__4", NewCertificate(bits: 1024)), (Hashing, NewHashingKey()));
+
+        Assert.DoesNotContain("Keys:DataProtection:0", printed, StringComparison.Ordinal);
+        foreach (var number in (int[])[1, 2, 3, 4])
+        {
+            Assert.Contains($"Keys:DataProtection:{number} is not a certificate in PEM with its private RSA key of 2048 bits or more", printed, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("BEGIN", printed, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null, "The CodeSender field is required")]
+    [InlineData("7", "The field CodeSender is invalid")]
+    [InlineData("DeveloperInbox", "SignIn:CodeSender can't be the developer inbox outside a developer's own computer")]
+    public async Task With_good_secrets_it_still_needs_a_real_way_to_send_codes(string? sender, string reason)
+    {
+        var printed = await server.RefusesToStartInProductionAsync(
+            (Certificate, NewCertificate()), (Hashing, NewHashingKey()), ("SignIn__CodeSender", sender ?? ""));
+
+        Assert.Contains(reason, printed, StringComparison.Ordinal);
+        Assert.DoesNotContain("Keys:", printed, StringComparison.Ordinal);
+    }
+
+    /// <summary>All accounts would be unreadable, and new keys would only hide it.</summary>
+    [Fact]
+    public async Task With_secrets_that_do_not_fit_the_database_it_does_not_start_and_makes_no_new_keys()
+    {
+        var keys = await server.AskAsync(CountKeys);
+
+        foreach (var wrong in ((string, string)[])[(Hashing, NewHashingKey()), (Certificate, NewCertificate())])
+        {
+            Assert.Contains("this server can use none of them", await server.RefusesToStartAsync(wrong), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(keys, await server.AskAsync(CountKeys));
+    }
+
+    /// <summary>
+    /// When it starts, a server can't look at the keys in a database that doesn't answer yet. With a key of its own it would
+    /// then sign new people up, and their accounts would be lost with the wrong certificate.
+    /// </summary>
+    [Fact]
+    public async Task With_the_wrong_certificate_it_makes_no_new_key_later_either()
+    {
+        const string name = "payzo_late";
+        var database = await server.NewDatabaseAsync(name);
+        await server.AskAsync($"alter database {name} with allow_connections false", "postgres");
+        await using var wrong = server.Start(settings: [database, ("Keys:DataProtection:0", NewCertificate())]);
+        Assert.Equal(HttpStatusCode.InternalServerError, (await new Browser(wrong.Http).GetAsync("/welcome")).Status);
+        await server.AskAsync($"alter database {name} with allow_connections true", "postgres");
+        Assert.Equal(HttpStatusCode.OK, (await new Browser(wrong.Http).GetAsync("/welcome")).Status);
+
+        var refused = await new Browser(wrong.Http).AskForCodeAsync(Browser.NewNumber());
+
+        Assert.Equal(HttpStatusCode.InternalServerError, refused.Status);
+        Assert.Equal("1", await server.AskAsync(CountKeys, name));
+        await using var right = server.Start(settings: database);
+        await new Browser(right.Http).SignUpWithNewNumberAsync();
+    }
+
+    /// <summary>
+    /// .NET refuses to work once its only key has expired. So ours live for years, and a release brings the next one when the
+    /// newest is 90 days old.
+    /// </summary>
+    [Fact]
+    public async Task A_key_goes_on_without_a_release_and_the_next_release_brings_another_that_counts_later()
+    {
+        const string name = "payzo_quiet";
+        var database = await server.NewDatabaseAsync(name);
+        var first = Assert.Single(await KeysOfAsync(database)).KeyId;
+        await MakeOlderAsync(name, first, days: 100);
+        await using var quiet = server.Start(settings: database);
+        var person = new Browser(quiet.Http);
+        await person.SignUpWithNewNumberAsync();
+        Assert.Equal("1", await server.AskAsync(CountKeys, name));
+
+        await server.MigrateAsync(name);
+        await server.MigrateAsync(name); // the next release needs no other
+        var second = Assert.Single(await KeysOfAsync(database), key => key.KeyId != first);
+        Assert.Equal(2, (second.ActivationDate - second.CreationDate).TotalDays, tolerance: 0.01);
+        await using var released = server.Start(settings: database);
+        Assert.Equal(first, KeyInUse(released));
+
+        await MakeOlderAsync(name, second.KeyId, days: 3);
+        await using var later = server.Start(settings: database);
+        Assert.Equal(second.KeyId, KeyInUse(later));
+        Assert.Equal(HttpStatusCode.OK, (await person.Copy(later.Http).GetAsync("/me")).Status);
+        var newPerson = new Browser(later.Http);
+        await newPerson.SignUpWithNewNumberAsync();
+        Assert.Equal(HttpStatusCode.OK, (await newPerson.GetAsync("/me")).Status);
+    }
+
+    [Theory]
+    [InlineData("payzo_first_release", 0)]
+    [InlineData("payzo_two_releases", 1)]
+    public async Task Two_releases_at_the_same_moment_make_one_key(string name, int before)
+    {
+        var database = await server.NewDatabaseAsync(name);
+        if (before == 0)
+        {
+            await server.AskAsync("delete from security.data_protection_keys", name);
+        }
+        else
+        {
+            await MakeOlderAsync(name, Assert.Single(await KeysOfAsync(database)).KeyId, days: 100);
+        }
+
+        // Nobody gets their turn before both have come for it.
+        await using var connection = new NpgsqlConnection(server.ConnectionOfOwner(name));
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var turn = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await using var take = new NpgsqlCommand("lock table security.data_protection_keys in share update exclusive mode", connection);
+        await take.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        var releases = Task.WhenAll(server.MigrateAsync(name), server.MigrateAsync(name));
+        const string waiting = """
+            select count(*) from pg_locks
+            where not granted and relation = 'security.data_protection_keys'::regclass
+              and database = (select oid from pg_database where datname = current_database())
+            """;
+        while (await server.AskAsync(waiting, name) != "2")
+        {
+            Assert.False(releases.IsCompleted, "A release didn't wait for its turn.");
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
+
+        await turn.CommitAsync(TestContext.Current.CancellationToken);
+        await releases;
+
+        Assert.Equal($"{before + 1}", await server.AskAsync(CountKeys, name));
+        await using var copy = server.Start(settings: database);
+        await new Browser(copy.Http).SignUpWithNewNumberAsync();
+    }
+
+    /// <summary>One broken row would be enough to stop every server that starts, and <c>migrate</c> too.</summary>
+    [Theory]
+    [InlineData("insert into security.data_protection_keys (xml) values ('<junk')")]
+    [InlineData("update security.data_protection_keys set xml = '<junk'")]
+    [InlineData("delete from security.data_protection_keys")]
+    public async Task The_server_can_only_read_the_keys(string change)
+    {
+        await using var connection = new NpgsqlConnection(server.AppDatabase);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var neverKept = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await using var read = new NpgsqlCommand(CountKeys, connection);
+        Assert.Equal(1L, await read.ExecuteScalarAsync(TestContext.Current.CancellationToken));
+
+        await using var write = new NpgsqlCommand(change, connection);
+        var error = await Assert.ThrowsAsync<PostgresException>(() => write.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
+    }
+
+    /// <summary>With another result, nobody would find their account any more. The expected one is from Python.</summary>
+    [Fact]
+    public void Each_purpose_has_hashes_of_its_own_and_they_never_change()
+    {
+        var hash = new KeyedHash(Options.Create(ForDevelopment.Get<Keys>()!));
+
+        Assert.Equal("3D66616E7081B0956610D6F1F0187FBF292CB9689295E980925B0C364858A201", hash.Of("phone-lookup", "+963944123456"));
+        Assert.NotEqual(hash.Of("phone-lookup", "+963944123456"), hash.Of("sign-in-code", "+963944123456"));
+    }
+
+    /// <summary>The secrets that everybody can read in the repository.</summary>
+    public static IConfiguration ForDevelopment { get; } =
+        new ConfigurationBuilder().AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.Development.json")).Build().GetSection("Keys");
+
+    /// <summary>A certificate with its private key, as openssl makes it.</summary>
+    public static string NewCertificate(int bits = 2048)
+    {
+        using var key = RSA.Create(bits);
+        var request = new CertificateRequest("CN=test", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddYears(1));
+        return $"{certificate.ExportCertificatePem()}\n{key.ExportPkcs8PrivateKeyPem()}\n";
+    }
+
+    private async Task<IReadOnlyCollection<IKey>> KeysOfAsync((string Name, string Value) database)
+    {
+        await using var copy = server.Start(settings: database);
+        return copy.Services.GetRequiredService<IKeyManager>().GetAllKeys();
+    }
+
+    /// <summary>As if a key had been made so many days earlier. Its secret stays the same, and it gets a new seal.</summary>
+    private async Task MakeOlderAsync(string name, Guid id, int days)
+    {
+        await using var release = server.StartAsRelease(name);
+        var keys = release.Services.GetRequiredService<IOptions<KeyManagementOptions>>().Value.XmlRepository!;
+        var key = Assert.Single(keys.GetAllElements(), key => (Guid)key.Attribute("id")! == id);
+        foreach (var date in (string[])["creationDate", "activationDate", "expirationDate"])
+        {
+            key.Element(date)!.SetValue((DateTimeOffset)key.Element(date)! - TimeSpan.FromDays(days));
+        }
+
+        await server.AskAsync($"delete from security.data_protection_keys where xml like '%{id}%'", name);
+        keys.StoreElement(key, $"key-{id}");
+    }
+
+    /// <summary>What Data Protection encrypts starts with four bytes that never change and the id of its key.</summary>
+    private static Guid KeyInUse(PayzoServer.RunningServer copy) =>
+        new(copy.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("test").Protect([1]).AsSpan(4, 16));
+
+    private static string NewHashingKey() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+}

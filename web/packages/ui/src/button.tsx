@@ -23,7 +23,7 @@ export const buttonStyle = ({
   wide = false,
 }: ButtonStyle = {}) =>
   cn(
-    "inline-flex items-center justify-center gap-2 rounded-full border border-transparent px-6 py-2 text-center text-base font-semibold transition-[scale,background-color] select-none active:not-data-disabled:scale-97 data-disabled:not-aria-busy:bg-surface-strong data-disabled:not-aria-busy:text-muted [&_svg]:size-[1.25em] [&_svg]:shrink-0",
+    "inline-flex items-center justify-center gap-2 rounded-full border border-transparent px-6 py-2 text-center font-heading text-base font-semibold transition-[scale,background-color] select-none active:not-data-disabled:scale-97 data-disabled:not-aria-busy:bg-surface-strong data-disabled:not-aria-busy:text-muted [&_svg]:size-[1.25em] [&_svg]:shrink-0",
     wide ? "min-h-14 w-full" : "min-h-12",
     VARIANTS[variant],
   )
@@ -60,6 +60,12 @@ export function Button({
   )
 }
 
+/** For a link that looks like an icon button. Give it an `aria-label`. */
+export const iconButtonStyle = () =>
+  cn(
+    "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-transparent bg-control text-ink transition-[scale] active:not-data-disabled:scale-97 data-disabled:text-muted",
+  )
+
 type IconButtonProps = Omit<ButtonPrimitive.Props, "children"> & {
   icon: LucideIcon
   /** What a screen reader says, since there is no text to read. */
@@ -76,10 +82,7 @@ export function IconButton({
     <ButtonPrimitive
       data-slot="icon-button"
       aria-label={label}
-      className={cn(
-        "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-transparent bg-control text-ink transition-[scale] active:not-data-disabled:scale-97 data-disabled:text-muted",
-        className,
-      )}
+      className={cn(iconButtonStyle(), className)}
       {...props}
     >
       <Icon aria-hidden className="size-5" />

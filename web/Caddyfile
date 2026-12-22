@@ -34,6 +34,10 @@
 	handle /api/* {
 		# Answers can hold personal data.
 		header Cache-Control "no-store"
+		# The largest request is a small form. The servers have the same limit (Program.cs).
+		request_body {
+			max_size 64KiB
+		}
 		reverse_proxy {$API_SERVERS} {
 			lb_policy round_robin
 			# When a copy doesn't answer, try the other one. Caddy repeats a request that was already
@@ -83,7 +87,14 @@
 		}
 	}
 
-	# No server answered. The API's errors have one format (RFC 9457), and this one does too.
+	# The API's errors have one format (RFC 9457), and those from here do too. A request that is too large:
+	handle_errors 413 {
+		@api path /api/*
+		header @api Content-Type application/problem+json
+		respond @api `{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.14","title":"Content Too Large","status":413}` 413
+	}
+
+	# No server answered:
 	handle_errors 502 503 504 {
 		@api path /api/*
 		header @api Content-Type application/problem+json

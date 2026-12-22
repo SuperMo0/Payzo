@@ -1,5 +1,6 @@
-import { expect, type Page, test } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import { LOOKS, SCREENS } from "../accessibility.ts"
+import { test, throughSignIn } from "../customer.ts"
 
 // The rules the app gives the browser, so that a mistake in our code does as little harm as possible.
 
@@ -133,6 +134,11 @@ for (const { language, theme } of LOOKS) {
     const choices = page.getByRole("radio")
     await expect(choices).toHaveCount(7)
     for (const choice of await choices.all()) await choice.check()
+    await page.context().clearCookies()
+    await page.evaluate(() => {
+      localStorage.clear()
+    })
+    await throughSignIn(page)
 
     expect(errors).toEqual([])
   })

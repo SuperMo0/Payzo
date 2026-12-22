@@ -1,4 +1,4 @@
-import { devices, expect } from "@playwright/test"
+import { devices, expect, type Page } from "@playwright/test"
 import {
   expectAccessible,
   expectFits,
@@ -6,6 +6,7 @@ import {
   LOOKS,
   SCREENS,
 } from "../accessibility.ts"
+import { throughSignIn } from "../customer.ts"
 import { openAndKeep, test } from "../release-server.ts"
 
 // A small, cheap phone.
@@ -14,13 +15,16 @@ test.use({
   contextOptions: { reducedMotion: "reduce" },
 })
 
-for (const { language, theme } of LOOKS) {
-  test(`every screen is accessible: ${language}, ${theme}`, async ({
-    page,
-  }) => {
-    await page.addInitScript((settings) => {
-      localStorage.setItem("payzo.preferences", settings)
-    }, JSON.stringify({ language, theme }))
+const choose = (page: Page, look: (typeof LOOKS)[number]) =>
+  page.addInitScript((settings) => {
+    localStorage.setItem("payzo.preferences", settings)
+  }, JSON.stringify(look))
+
+for (const look of LOOKS) {
+  const name = `${look.language}, ${look.theme}`
+
+  test(`every screen is accessible and fits: ${name}`, async ({ page }) => {
+    await choose(page, look)
     for (const path of SCREENS) {
       await test.step(path, async () => {
         await page.goto(path)
@@ -36,6 +40,19 @@ for (const { language, theme } of LOOKS) {
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
       await expectAccessible(page)
       await expectFits(page)
+    })
+  })
+
+  test(`every step of the sign-in is accessible and fits: ${name}`, async ({
+    page,
+  }) => {
+    await choose(page, look)
+    await page.context().clearCookies()
+    await throughSignIn(page, async (screen) => {
+      await test.step(screen, async () => {
+        await expectAccessible(page)
+        await expectFits(page)
+      })
     })
   })
 }
@@ -93,7 +110,7 @@ test.describe("on an iPhone", () => {
         })
         await page.goto(server.url)
         await offer.last().tap()
-        await page.getByRole("dialog").getByText("127.0.0.1").waitFor()
+        await page.getByRole("dialog").getByText("localhost").waitFor()
         await expectAccessible(page)
         await expectFits(page)
       })

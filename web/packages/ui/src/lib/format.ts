@@ -59,14 +59,48 @@ function unit(typed: string, { language }: Style) {
     : "ليرة"
 }
 
-/** A phone number in its international form, such as +963944123456, always on one line. */
+/**
+ * A phone number in its international form, such as +963944123456, always on one line. The API hides
+ * most of some numbers: +963••••••456.
+ */
 export function formatPhone(phone: string, style: Style) {
-  const grouped = phone.replace(
-    /^(\+963)(\d{3})(\d{3})(\d{3})$/,
-    "$1\u00a0$2\u00a0$3\u00a0$4",
-  )
+  const grouped = phone
+    .replace(
+      /^(\+963)([\d•]{3})([\d•]{3})(\d{3})$/,
+      "$1\u00a0$2\u00a0$3\u00a0$4",
+    )
+    // Without these marks, Arabic digits on both sides of the dots would change places.
+    .replace(/•.*•/, "\u200e$&\u200e")
   return leftToRight(inDigits(grouped, style))
 }
+
+/* After "بعد", where Arabic has its own forms for one, two, and three to ten. */
+const MINUTES = { one: "دقيقة", two: "دقيقتين", few: "دقائق", many: "دقيقة" }
+const HOURS = { one: "ساعة", two: "ساعتين", few: "ساعات", many: "ساعة" }
+
+/** How long somebody has to wait, for "Try again in …". Rounded up to minutes, or to hours. */
+export function waitText(seconds: number, style: Style) {
+  const minutes = Math.ceil(seconds / 60)
+  const inHours = minutes >= 60
+  const count = inHours ? Math.ceil(minutes / 60) : minutes
+  const number = leftToRight(inDigits(String(count), style))
+  if (style.language === "en")
+    return `${number} ${inHours ? "hour" : "minute"}${count === 1 ? "" : "s"}`
+
+  const forms = inHours ? HOURS : MINUTES
+  if (count === 1) return forms.one
+  if (count === 2) return forms.two
+  return `${number} ${ARABIC_COUNT.select(count) === "few" ? forms.few : forms.many}`
+}
+
+/** What is left of a short wait, such as 0:24. */
+export const countdownText = (seconds: number, style: Style) =>
+  leftToRight(
+    inDigits(
+      `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`,
+      style,
+    ),
+  )
 
 /* An amount being typed is kept as text such as "1250.5" until the person is done. */
 

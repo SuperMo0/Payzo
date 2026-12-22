@@ -12,6 +12,8 @@ docker compose up --build --wait
 
 Then open the app at <http://localhost:8080>, and its traces at <http://localhost:3000>. To stop it, run `docker compose down`.
 
+Sign up with any Syrian mobile number, such as `0944 123 456`. No message is sent: the codes wait at <http://localhost:8080/api/v1/developer/inbox>, which exists only on a developer's computer. Safari signs in only over HTTPS: run `docker compose --profile https up --build --wait`, and open <https://localhost:8443>.
+
 ## Read more
 
 - [What each finished ticket does, in plain words](docs/learn/)

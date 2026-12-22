@@ -28,6 +28,9 @@ import type {
 
 import { request } from '../request';
 import type { ErrorType } from '../request';
+
+
+
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
@@ -143,3 +146,9 @@ export function useGetWelcome<TData = Awaited<ReturnType<typeof getWelcome>>, TE
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+

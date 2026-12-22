@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query"
-import { UnreachableError } from "./request"
+import { UnreachableError } from "./send"
 
 export const queryClient = new QueryClient({
   defaultOptions: {

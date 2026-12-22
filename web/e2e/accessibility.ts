@@ -9,7 +9,10 @@ export const LOOKS = [
   { language: "en", theme: "dark" },
 ] as const
 
-/** Every screen of the app, also the one for an address that leads nowhere. */
+/**
+ * Every screen for a customer, also the one for an address that leads nowhere. The steps of the sign-in
+ * are in `throughSignIn`.
+ */
 export const SCREENS = [
   "/",
   "/pay",
