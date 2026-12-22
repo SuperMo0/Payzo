@@ -14,11 +14,27 @@
 - **Logs** are written with `[LoggerMessage]` methods (source-generated), whose parameters are named after what they hold.
 - **Personal data** stays out of logs, traces and URLs. As a second line of defence, the server's console and the collector mask Syrian mobile numbers, and values whose name says they are personal, such as `phone` or `pin`. Both lists are in `deploy/telemetry/personal-data`.
 
+## Customers and their data
+
+`docs/adr/` has the reasons. `Modules/Accounts` shows all of this in use.
+
+- **Every endpoint needs a signed-in customer** unless it says `AllowAnonymous()`. `CurrentCustomer.Id` is who that is. Never take a customer's id from the request.
+- **A new table with rows of customers** has a `customer_id` with an index, and in its migration `migrationBuilder.ShowRowsOnlyToTheirCustomer("payments.payments")` beside the grants. `RowLevelSecurityTests` fails without it. A table that holds nothing of customers goes into the list there.
+- **Every query on such a module's `DbContext` runs in a transaction**, also one that only reads: `await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);`. It tells PostgreSQL who the customer is, so a query outside one is refused.
+- **Work for more than one customer** needs a policy of its own, as narrow as `sign_in` on `accounts.customers`. The same test lists them all.
+- **Personal data in a column** has the type `EncryptedText`, and `PersonalDataEncryption` writes and reads it. Each value has a place, its table, column and row, such as `accounts.customers.phone/{id}`. To find rows by such a value, store a keyed hash beside it, as `Phones.Lookup` does.
+- **A new secret key** goes into `Keys`, one for each purpose, with a throwaway one for development that starts with `local-only`.
+- **An endpoint that reads a cookie** calls `AcceptOnlyOwnPages()`, because browsers add cookies by themselves.
+- **Secrets that people hold** (tokens, codes) are stored only as hashes. Compare them with `CryptographicOperations.FixedTimeEquals`, count a try before checking it, and in one step, so requests at the same moment get no extra tries.
+- **Settings only for a developer's computer** are in `appsettings.Development.json`, and the server refuses to start with them anywhere else.
+
 ## App
 
 - **Features.** `src/features/<feature>/` holds a feature's screens, components and hooks, and uses other features only through `src/shared/`. Files in `src/routes/` stay thin, and each route's code loads only when somebody opens it.
 - **Containers and components.** A container fetches data and handles actions. A presentational component takes typed props and renders them.
 - **Server data** lives in TanStack Query, through the generated hooks in `src/shared/api/generated`. A small Zustand store holds real client state, such as theme or a hidden balance.
+- **Screens for customers** have their route in `src/routes/_signed-in/`, which sends everybody else to the sign-in. The generated hooks add the access token and renew it. Nothing else touches it, and it is never stored.
+- **Refusals.** `refusalOf(error)` in `src/shared/api/problem-of.ts` gives the `type` of a problem that the screen expects and explains itself. All other errors go to `ErrorState`.
 - **Forms** use React Hook Form with a Zod schema.
 - **Zod at every boundary:** API answers (generated already), forms, search params, QR codes and stored settings.
 - **Every screen** has a loading, error and success state. `ErrorState` words the error and offers a retry; `useLastError` keeps it on screen while the retry runs. `welcome-screen.tsx` shows the pattern.
@@ -48,4 +64,6 @@ Every app gets its look from `web/packages/ui` (`@payzo/ui`), and `web/gallery` 
 
 - **Two places to test:** the running server called over HTTP (`tests/Payzo.Server.Tests`), and the real app in a phone-sized browser (`web/e2e`). Only pure calculations get unit tests. The shared components are tested in the gallery, in the same browser.
 - Tests do what a person or a bank could do, and check what they would see. Expected amounts are worked out by hand.
+- **Somebody signed in:** in server tests, `new Browser(server.Http)` and `SignUpWithNewNumberAsync()`. In browser tests, take `test` from `web/e2e/customer.ts`, whose `page` belongs to a new customer.
+- **Key journeys** go into `web/e2e/tests/journeys.spec.ts`, which also runs in WebKit, the engine of Safari.
 - PostgreSQL, Redis and the rest are real and run in containers.
