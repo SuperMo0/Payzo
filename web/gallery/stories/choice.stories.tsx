@@ -1,3 +1,4 @@
+import { Card } from "@payzo/ui/card"
 import { Choice } from "@payzo/ui/choice"
 import { useState } from "react"
 import { useWords } from "./words.ts"
@@ -11,16 +12,18 @@ export const Choices = () => {
     en: { label: "Show", all: "All", in: "Money in", out: "Money out" },
   })
   return (
-    <div className="p-6">
-      <Choice
-        label={words.label}
-        value={when}
-        onValueChange={setWhen}
-        options={(["all", "in", "out"] as const).map((value) => ({
-          value,
-          label: words[value],
-        }))}
-      />
+    <div className="p-3">
+      <Card>
+        <Choice
+          label={words.label}
+          value={when}
+          onValueChange={setWhen}
+          options={(["all", "in", "out"] as const).map((value) => ({
+            value,
+            label: words[value],
+          }))}
+        />
+      </Card>
     </div>
   )
 }

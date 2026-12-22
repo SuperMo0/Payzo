@@ -5,5 +5,5 @@
     "types": ["vite/client"],
     "jsx": "react-jsx"
   },
-  "include": [".storybook/*", "stories"]
+  "include": [".storybook/*", "stories", "../packages/ui/virtual.d.ts"]
 }

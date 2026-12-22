@@ -1,10 +1,11 @@
 import { Button, buttonStyle } from "@payzo/ui/button"
+import { Card } from "@payzo/ui/card"
 import { EmptyState } from "@payzo/ui/empty-state"
 import { ErrorState } from "@payzo/ui/error-state"
 import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
 import { inDigits } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
-import { Avatar, List, ListRow } from "@payzo/ui/list"
+import { List, ListRow, Tile } from "@payzo/ui/list"
 import { Loading, Skeleton } from "@payzo/ui/loading"
 import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
@@ -27,9 +28,10 @@ import {
 import { problemOf, refusalOf } from "@/shared/api/problem-of"
 import { useLock } from "@/shared/api/session"
 import { useLastError } from "@/shared/api/use-last-error"
-import { BackLink } from "@/shared/back-link"
 import { usePageTitle } from "@/shared/page-title"
 import { ProofPad } from "@/shared/proof/proof-pad"
+import { Question } from "@/shared/screen"
+import { TopRow } from "@/shared/top-row"
 import { AccountDetail } from "./account-detail"
 import "./account-words"
 import "./manage-words"
@@ -51,7 +53,7 @@ export function AccountScreen({ id }: { id: string }) {
   if (error)
     return (
       <>
-        <BackLink to="/me" />
+        <TopRow back="/me" />
         <ErrorState
           heading="h1"
           problem={problemOf(error)}
@@ -62,9 +64,12 @@ export function AccountScreen({ id }: { id: string }) {
     )
   if (!accounts.data)
     return (
-      <Loading>
-        <Skeleton className="h-40 rounded-lg" />
-      </Loading>
+      <>
+        <TopRow back="/me" />
+        <Loading className="flex grow">
+          <Skeleton className="grow rounded-panel bg-surface" />
+        </Loading>
+      </>
     )
   const account = accounts.data.find((one) => one.id === id)
   if (!account)
@@ -76,25 +81,22 @@ export function AccountScreen({ id }: { id: string }) {
       />
     )
   return (
-    <>
-      <BackLink to="/me" />
-      <Steps
-        account={account}
-        others={accounts.data.filter((one) => one !== account)}
-        askAgain={async () => {
-          const { data, error } = await accounts.refetch()
-          if (error) throw error
-          return data!
-        }}
-        onDone={(what) => {
-          setDone(what)
-          // The list from before is wrong now. Nobody may see it again, also if asking for the new one fails.
-          void queryClient.resetQueries({
-            queryKey: getGetLinkedAccountsQueryKey(),
-          })
-        }}
-      />
-    </>
+    <Steps
+      account={account}
+      others={accounts.data.filter((one) => one !== account)}
+      askAgain={async () => {
+        const { data, error } = await accounts.refetch()
+        if (error) throw error
+        return data!
+      }}
+      onDone={(what) => {
+        setDone(what)
+        // The list from before is wrong now. Nobody may see it again, also if asking for the new one fails.
+        void queryClient.resetQueries({
+          queryKey: getGetLinkedAccountsQueryKey(),
+        })
+      }}
+    />
   )
 }
 
@@ -114,7 +116,6 @@ type StepsProps = {
 
 function Steps({ account, others, askAgain, onDone }: StepsProps) {
   const { t } = useTranslation()
-  usePageTitle(account.bank)
   const wordsOf = useWordsOf()
   const [step, setStep] = useState<Step>({ name: "start" })
 
@@ -122,6 +123,7 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
     case "receive":
       return (
         <Approve
+          account={account}
           what={t("account.approve.receive", wordsOf(account))}
           askForPasskey={() =>
             getReceivingAccountOptions({ account: account.id })
@@ -152,6 +154,7 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
       const request = { account: account.id, receiveAt: receiveAt?.id }
       return (
         <Approve
+          account={account}
           what={
             receiveAt
               ? t("account.approve.removeAndReceive", {
@@ -227,43 +230,45 @@ function Start({ account, others, problem, onReceive, onRemove }: StartProps) {
   const whatHappens = useId()
   const receiving = others.find(({ receives }) => receives)
   return (
-    <div ref={screen}>
-      <h1 className="text-xl">{account.bank}</h1>
-      <p className="mt-1 text-muted">
-        {t("home.accounts.ending", wordsOf(account))}
-      </p>
-      {account.receives ? (
-        <p className="mt-6">{t("account.receivesHere")}</p>
-      ) : receiving ? (
-        <p className="mt-6">
-          {t("account.receivesElsewhere", wordsOf(receiving))}
-        </p>
-      ) : null}
-      {problem ? (
-        <p role="alert" className="mt-4 text-danger">
-          {problem}
-        </p>
-      ) : null}
-      <div className="mt-8 flex flex-col gap-3">
-        {account.receives ? null : (
-          <Button wide onClick={onReceive}>
-            {t("account.receiveHere")}
+    <Question
+      back="/me"
+      title={account.bank}
+      text={t("home.accounts.ending", wordsOf(account))}
+    >
+      <div ref={screen} className="flex grow flex-col gap-3">
+        <Card className="flex flex-col gap-4">
+          {account.receives ? (
+            <p>{t("account.receivesHere")}</p>
+          ) : receiving ? (
+            <p>{t("account.receivesElsewhere", wordsOf(receiving))}</p>
+          ) : null}
+          <p id={whatHappens} className="text-sm text-muted">
+            {t("account.removeText")}
+            {others.length > 0 ? null : ` ${t("account.last")}`}
+          </p>
+        </Card>
+        {problem ? (
+          <p role="alert" className="px-2 font-bold text-danger">
+            {problem}
+          </p>
+        ) : null}
+        <div className="mt-auto grid gap-2">
+          {account.receives ? null : (
+            <Button wide onClick={onReceive}>
+              {t("account.receiveHere")}
+            </Button>
+          )}
+          <Button
+            wide
+            variant="secondary"
+            aria-describedby={whatHappens}
+            onClick={onRemove}
+          >
+            {t("account.remove")}
           </Button>
-        )}
-        <Button
-          wide
-          variant="secondary"
-          aria-describedby={whatHappens}
-          onClick={onRemove}
-        >
-          {t("account.remove")}
-        </Button>
+        </div>
       </div>
-      <p id={whatHappens} className="mt-3 text-sm text-muted">
-        {t("account.removeText")}
-        {others.length > 0 ? null : ` ${t("account.last")}`}
-      </p>
-    </div>
+    </Question>
   )
 }
 
@@ -279,53 +284,64 @@ function ChooseReceiving({
   const screen = useRef<HTMLDivElement>(null)
   useFocusOnContentAfter(screen)
   return (
-    <div ref={screen}>
-      <h1 className="text-xl">{t("account.choose.title")}</h1>
-      <p className="mt-2 text-muted">{t("account.choose.text")}</p>
-      <List className="mt-6">
-        {accounts.map((account) => (
-          <ListRow
-            key={account.id}
-            render={
-              <button
-                type="button"
-                onClick={() => {
-                  onChoose(account)
-                }}
-              />
-            }
-            start={<Avatar icon={Landmark} />}
-            title={account.bank}
-            detail={<AccountDetail account={account} isOnly={false} />}
-            arrow
-          />
-        ))}
-      </List>
-    </div>
+    <Question
+      back="/me"
+      title={t("account.choose.title")}
+      text={t("account.choose.text")}
+    >
+      <div ref={screen}>
+        <List className="flex flex-col gap-2">
+          {accounts.map((account) => (
+            <ListRow
+              key={account.id}
+              onItsOwn
+              render={
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChoose(account)
+                  }}
+                />
+              }
+              start={<Tile icon={Landmark} />}
+              title={account.bank}
+              detail={<AccountDetail account={account} isOnly={false} />}
+              arrow
+            />
+          ))}
+        </List>
+      </div>
+    </Question>
   )
 }
 
 /** Asks for Face ID or the PIN, and says for what. The proof goes with the request that does it. */
 function Approve({
+  account,
   what,
   askForPasskey,
   onProof,
 }: {
+  account: Account
   what: string
   askForPasskey: () => Promise<{ options?: unknown }>
   onProof: (proof: Proof) => Promise<unknown>
 }) {
   const { t } = useTranslation()
+  usePageTitle(account.bank)
   const hasPasskey = useLock(({ hasPasskey }) => hasPasskey)
   return (
-    <ProofPad
-      title={what}
-      passkeyLabel={t("proof.passkey")}
-      pinTitle={t("proof.pin")}
-      hint={hasPasskey ? undefined : what}
-      askForPasskey={askForPasskey}
-      onProof={onProof}
-    />
+    <>
+      <TopRow back="/me" />
+      <ProofPad
+        title={what}
+        passkeyLabel={t("proof.passkey")}
+        pinTitle={t("proof.pin")}
+        hint={hasPasskey ? undefined : what}
+        askForPasskey={askForPasskey}
+        onProof={onProof}
+      />
+    </>
   )
 }
 
@@ -356,17 +372,23 @@ function Message({
   const { t } = useTranslation()
   usePageTitle(title)
   return (
-    <EmptyState
-      heading="h1"
-      icon={icon}
-      title={title}
-      action={
-        <Link to="/me" className={buttonStyle()}>
-          {t("account.back")}
-        </Link>
-      }
-    >
-      {text}
-    </EmptyState>
+    <>
+      <TopRow />
+      <EmptyState
+        heading="h1"
+        icon={icon}
+        title={title}
+        action={
+          <Link
+            to="/me"
+            className={buttonStyle({ variant: "strong", wide: true })}
+          >
+            {t("account.back")}
+          </Link>
+        }
+      >
+        {text}
+      </EmptyState>
+    </>
   )
 }

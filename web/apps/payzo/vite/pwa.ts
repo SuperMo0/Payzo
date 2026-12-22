@@ -39,8 +39,8 @@ export const pwa = () =>
       scope: "/",
       display: "standalone",
       // While the app opens. After that, its own theme decides.
-      background_color: "#ffffff",
-      theme_color: "#ffffff",
+      background_color: "#d3deff",
+      theme_color: "#d3deff",
       icons: [
         icon("icon-192.png", 192),
         icon("icon-512.png", 512),
@@ -62,7 +62,12 @@ export const pwa = () =>
       // add the app, telemetry, the sign-in, linking a bank or changing something about an account, and changing the PIN or Face ID. The lock screen stays in,
       // because it is the first screen after five minutes. `pnpm size` has a limit for the whole, with
       // the same names in `.size-limit.json`.
-      globPatterns: ["**/*.{html,js,css,woff2}"],
+      // Of the pictures only the logo in 3D, which stands on Home, and not its WebP copy for old phones,
+      // which is twice as large.
+      globPatterns: [
+        "**/*.{html,js,css,woff2}",
+        "assets/{letters,ball}-{light,dark}-*.avif",
+      ],
       globIgnores: [
         "**/{install-guide,telemetry}-*",
         "**/{sign-in,steps,use-steps,received-code,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id,approval,approvalResponse.zod}-*",

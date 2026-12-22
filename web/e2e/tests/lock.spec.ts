@@ -302,11 +302,19 @@ test("when Face ID doesn't work, the person can try again or use their PIN", asy
   lockOnServer(number)
   await page.reload()
   await expect(title(page)).toHaveText(LOCKED)
+  // The button is within reach of a thumb, right above the PIN. What went wrong doesn't move it.
+  const button = (await unlock(page).boundingBox())!
+  const pad = page.getByRole("group", { name: "أو اكتب رقمك السري" })
+  const above = (await pad.boundingBox())!.y - (button.y + button.height)
+  expect(above).toBeGreaterThan(0)
+  expect(above).toBeLessThan(16)
   await closeNextQuestion(page, "get")
   await unlock(page).tap()
   await expect(alert(page)).toHaveText(
     "لم ينجح ذلك. حاول مرة أخرى، أو اكتب رقمك السري.",
   )
+  // After a tap it takes a moment to spring back.
+  await expect.poll(() => unlock(page).boundingBox()).toEqual(button)
   // Somebody else's face opens nothing.
   await phone.seesOwner(false)
   await unlock(page).tap()

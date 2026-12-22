@@ -1,5 +1,5 @@
 import { resolve } from "node:path"
-import { firstPaint } from "@payzo/ui/vite"
+import { classTables, firstPaint } from "@payzo/ui/vite"
 import tailwindcss from "@tailwindcss/vite"
 import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import react from "@vitejs/plugin-react"
@@ -15,6 +15,7 @@ export default defineConfig({
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
     tailwindcss(),
+    classTables(),
     firstPaint(),
     pwa(),
     // Brotli at its strongest is too slow to do for every visitor, so it is done once. Caddy sends

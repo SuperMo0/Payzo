@@ -1,7 +1,7 @@
 import { useTimeout } from "@mantine/hooks"
-import { cn } from "cn"
 import { type ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { cn } from "./lib/cn.ts"
 
 /**
  * Goes around the `Skeleton`s that take the place of content while it loads. They appear after a
@@ -37,12 +37,30 @@ export function Loading({
   )
 }
 
-/** A grey shape as large as what it stands for, so nothing jumps when the real thing arrives. */
+/**
+ * Three dots that jump one after the other, while somebody else has to answer, such as a bank. The words
+ * beside them say who. For people who want no motion they stand still. Goes into `Loading`.
+ */
+export const WaitingDots = () => (
+  <span data-slot="waiting" className="flex justify-center gap-2">
+    <Dot className="motion-safe:animate-jump-1" />
+    <Dot className="motion-safe:animate-jump-2" />
+    <Dot className="motion-safe:animate-jump-3" />
+  </span>
+)
+
+const Dot = ({ className }: { className: string }) => (
+  <span
+    className={cn("size-3 rounded-full border border-ink bg-ink", className)}
+  />
+)
+
+/** A quiet shape as large as what it stands for, so nothing jumps when the real thing arrives. */
 export function Skeleton({ className }: { className: string }) {
   return (
     <div
       className={cn(
-        "max-w-full rounded-sm border border-transparent bg-surface-strong motion-safe:animate-pulse",
+        "max-w-full rounded-inner border border-transparent bg-control motion-safe:animate-pulse",
         className,
       )}
     />

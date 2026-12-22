@@ -1,7 +1,9 @@
 import { Button } from "@payzo/ui/button"
+import { EmptyState } from "@payzo/ui/empty-state"
 import { Loading, Skeleton } from "@payzo/ui/loading"
 import { useQuery } from "@tanstack/react-query"
 import { useLocation, useNavigate } from "@tanstack/react-router"
+import { ScanFace } from "lucide-react"
 import { type ReactNode, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -13,13 +15,13 @@ import {
 import type { NewPasskeyOptionsResponse } from "@/shared/api/generated/model"
 import { refusalOf } from "@/shared/api/problem-of"
 import { setHasPasskey, useLock } from "@/shared/api/session"
-import { BackLink } from "@/shared/back-link"
 import { useErrorWords } from "@/shared/error-words"
 import { usePageTitle } from "@/shared/page-title"
 import { isMissingFile } from "@/shared/releases/missing-file"
 import { takeSignUpApproval, withApproval } from "@/shared/proof/approval"
 import { ApprovalPad } from "@/shared/proof/approval-pad"
 import { canUsePasskeys } from "@/shared/proof/can-use-passkeys"
+import { TopRow } from "@/shared/top-row"
 import "./words"
 
 declare module "@tanstack/react-router" {
@@ -45,9 +47,12 @@ export function FaceIdScreen() {
   if (isOn) return <TurnOff onDone={leave} />
   if (canTurnOn === undefined)
     return (
-      <Loading>
-        <Skeleton className="h-40 rounded-lg" />
-      </Loading>
+      <>
+        <TopRow back={isNew ? undefined : "/me"} />
+        <Loading className="flex grow">
+          <Skeleton className="grow rounded-panel bg-surface" />
+        </Loading>
+      </>
     )
   if (!canTurnOn) return <Explained text={t("faceId.missing")} />
   return <TurnOn isNew={isNew} onDone={leave} />
@@ -113,7 +118,7 @@ function TurnOn({ isNew, onDone }: StepsProps & { isNew: boolean }) {
   if (step === "approve")
     return (
       <>
-        <BackLink to="/me" />
+        <TopRow back="/me" />
         <ApprovalPad what="addPasskey" onApproved={turnOn} />
       </>
     )
@@ -160,7 +165,7 @@ function TurnOff({ onDone }: StepsProps) {
   if (step === "approve")
     return (
       <>
-        <BackLink to="/me" />
+        <TopRow back="/me" />
         <ApprovalPad what="removePasskey" onApproved={turnOff} />
       </>
     )
@@ -193,15 +198,24 @@ function Explained({
   const { t } = useTranslation()
   return (
     <>
-      {withoutBack ? null : <BackLink to="/me" />}
-      <h1 className="text-xl">{t("faceId.title")}</h1>
-      <p className="mt-2 text-muted">{text}</p>
-      <div className="mt-8 flex flex-col gap-3">{children}</div>
-      {problem ? (
-        <p role="alert" className="mt-3 text-center text-sm text-danger">
-          {problem}
-        </p>
-      ) : null}
+      <TopRow back={withoutBack ? undefined : "/me"} />
+      <EmptyState
+        heading="h1"
+        icon={ScanFace}
+        title={t("faceId.title")}
+        action={
+          <>
+            {problem ? (
+              <p role="alert" className="text-center font-bold text-danger">
+                {problem}
+              </p>
+            ) : null}
+            {children}
+          </>
+        }
+      >
+        {text}
+      </EmptyState>
     </>
   )
 }

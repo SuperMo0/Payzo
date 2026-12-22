@@ -18,12 +18,12 @@ export function Choice<Value extends string>({
   const name = useId()
   return (
     <fieldset>
-      <legend className="mb-2 text-sm">{label}</legend>
-      <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-md bg-surface p-1">
+      <legend className="mb-2 font-bold">{label}</legend>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(4.5em,1fr))] gap-1 rounded-field bg-control p-1">
         {options.map((option) => (
           <label
             key={option.value}
-            className="relative flex min-h-11 items-center justify-center rounded-sm px-1 text-center text-sm outline-ink transition-colors has-checked:bg-raised has-checked:font-semibold has-checked:shadow-raised has-checked:outline-1 not-has-focus-visible:has-checked:outline-transparent has-focus-visible:outline-2"
+            className="relative flex min-h-11 items-center justify-center rounded-inner px-1 text-center leading-tight font-bold outline-ink transition-colors has-checked:bg-strong has-checked:text-on-strong has-checked:outline-1 not-has-focus-visible:has-checked:outline-transparent has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
           >
             {/* As large as the option, for people who feel their way with a screen reader. */}
             <input

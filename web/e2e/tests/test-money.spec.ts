@@ -23,6 +23,26 @@ test("every screen says that the money is only for trying things out", async ({
   })
 })
 
+test("so do the screens for when something goes wrong", async ({ page }) => {
+  const says = page.getByText("أموال تجريبية، وليست حقيقية")
+  await page.goto("/")
+  await page.evaluate(() => {
+    localStorage.clear() // so the app has to ask who is signed in
+  })
+  let answer = () => {}
+  const asked = new Promise<void>((resolve) => (answer = resolve))
+  await page.route("**/api/v1/session", async (route) => {
+    await asked
+    await route.abort()
+  })
+  await page.goto("/")
+  await expect(says, "while the app finds out who it is").toBeInViewport()
+
+  answer()
+  await page.getByRole("alert").waitFor()
+  await expect(says, "without an answer").toBeInViewport()
+})
+
 test("once the server works with real money, no screen says so any more", async ({
   page,
 }) => {

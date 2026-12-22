@@ -381,15 +381,53 @@ for (const [problem, wait, words] of [
 test("the screen for the code says where it is, and never to pass it on", async ({
   page,
 }) => {
-  await askForCode(page, newNumber())
+  const phone = newNumber()
+  await askForCode(page, phone)
 
   await expect(page.getByRole("main")).toContainText(
     "ستجده في تيليغرام، في محادثة Verification Codes.",
   )
   // The address in the settings, and not the one that is open: here that has a port.
-  await expect(code(page)).toHaveAccessibleDescription(
-    /اكتبه في \W?localhost\W? فقط\. لا تعطه لأحد، حتى لو قال إنه من بايزو\.$/,
-  )
+  const warning =
+    /اكتبه في \W?localhost\W? فقط\. لا تعطه لأحد، حتى لو قال إنه من بايزو\./
+  const expectWarning = async () => {
+    await expect(page.getByText(warning)).toBeVisible()
+    await expect(code(page)).toHaveAccessibleDescription(warning)
+  }
+  await expectWarning()
+
+  // It stays when something is wrong, which is when somebody may ask others for help.
+  await code(page).fill("481")
+  await page.getByRole("button", { name: "متابعة" }).tap()
+  await expect(code(page)).toHaveAccessibleDescription(/اكتب أرقام الرمز كلها/)
+  await expectWarning()
+  await code(page).fill(wrongCode(await codeFor(page.request, phone)))
+  await expect(code(page)).toHaveAccessibleDescription(/الرمز غير صحيح/)
+  await expectWarning()
+})
+
+test("on a small phone, the keyboard covers neither the code nor what is wrong with it", async ({
+  page,
+}) => {
+  const phone = newNumber()
+  await askForCode(page, phone)
+  const field = page.getByRole("textbox")
+  const problem = page.getByText(/الرمز غير صحيح|That code isn’t right/)
+  for (const language of ["ar", "en"]) {
+    await page.setViewportSize({ width: 360, height: 640 })
+    await page.evaluate((settings) => {
+      localStorage.setItem("payzo.preferences", settings)
+    }, JSON.stringify({ language }))
+    await page.goto("/sign-in/code")
+    await field.fill(wrongCode(await codeFor(page.request, phone)))
+    await expect(problem).toBeInViewport()
+
+    // Playwright has no keyboard on the screen. This is what the one of an iPhone leaves of it.
+    await page.setViewportSize({ width: 360, height: 640 - 291 })
+
+    await expect(field, language).toBeInViewport({ ratio: 1 })
+    await expect(problem, language).toBeInViewport({ ratio: 1 })
+  }
 })
 
 test("the phone solves its sum while somebody types, and nobody notices", async ({

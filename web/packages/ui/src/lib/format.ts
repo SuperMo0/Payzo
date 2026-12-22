@@ -36,8 +36,8 @@ export const toWesternDigits = (text: string) =>
   text.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) & 0xf))
 
 /**
- * An amount in two parts, because the word is often shown smaller than the number. Without a `flow`
- * it can be below zero, such as the balance of an overdrawn account.
+ * An amount as a number and the word that goes with it. Without a `flow` it can be below zero, such as the
+ * balance of an overdrawn account.
  */
 export function formatAmount(amount: number, style: Style, flow?: Flow) {
   const sign = flow ? SIGNS[flow] : amount < 0 ? "−" : ""
@@ -45,7 +45,14 @@ export function formatAmount(amount: number, style: Style, flow?: Flow) {
   return { number: sign + typedText(typed, style), unit: unit(typed, style) }
 }
 
-/** An amount as plain text, for sentences and labels. On a screen, prefer `Amount`. */
+/** What stands beside a number on the screen. A screen reader would spell it out: `Amount` gives it the word. */
+export const currencySign = ({ language }: Pick<Style, "language">) =>
+  language === "ar" ? "ل.س" : "SYP"
+
+/**
+ * An amount as plain text, for sentences and labels. It has the word and not the sign, because it may be read
+ * aloud. For an amount on its own, use `Amount`.
+ */
 export function amountText(amount: number, style: Style, flow?: Flow) {
   const { number, unit } = formatAmount(amount, style, flow)
   return `${leftToRight(number)} ${unit}`

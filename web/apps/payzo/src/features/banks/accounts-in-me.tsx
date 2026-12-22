@@ -1,5 +1,6 @@
 import { Button } from "@payzo/ui/button"
-import { Avatar, List, ListRow } from "@payzo/ui/list"
+import { Card } from "@payzo/ui/card"
+import { List, ListRow, Tile } from "@payzo/ui/list"
 import { Loading, Skeleton } from "@payzo/ui/loading"
 import { Link } from "@tanstack/react-router"
 import { Landmark, Plus } from "lucide-react"
@@ -16,13 +17,15 @@ export function AccountsInMe() {
   const accounts = useGetLinkedAccounts()
   const error = useLastError(accounts)
   return (
-    <div>
-      <h2 className="text-sm">{t("home.accounts.title")}</h2>
+    <Card className="p-2">
+      <h2 className="px-3 pt-3 text-base text-muted">
+        {t("home.accounts.title")}
+      </h2>
       {accounts.data ? (
         <Accounts accounts={accounts.data} />
       ) : error ? (
         // Said quietly: nobody tapped anything, and without a connection the screen has an alert already.
-        <div className="mt-2">
+        <div className="p-3">
           <p role="status">{t("accounts.failed")}</p>
           <Button
             variant="secondary"
@@ -36,23 +39,23 @@ export function AccountsInMe() {
           </Button>
         </div>
       ) : (
-        <Loading className="mt-1">
-          <Skeleton className="h-32 rounded-md" />
+        <Loading className="p-3">
+          <Skeleton className="h-28" />
         </Loading>
       )}
-    </div>
+    </Card>
   )
 }
 
 function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
   const { t } = useTranslation()
   return (
-    <List className="mt-1">
+    <List>
       {accounts.map((account) => (
         <ListRow
           key={account.id}
           render={<Link to="/me/account/$id" params={{ id: account.id }} />}
-          start={<Avatar icon={Landmark} />}
+          start={<Tile icon={Landmark} />}
           title={account.bank}
           detail={
             <AccountDetail account={account} isOnly={accounts.length === 1} />
@@ -62,7 +65,7 @@ function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
       ))}
       <ListRow
         render={<Link to="/link" />}
-        start={<Avatar icon={Plus} />}
+        start={<Tile icon={Plus} />}
         title={t(
           accounts.length > 0 ? "home.accounts.another" : "home.link.button",
         )}

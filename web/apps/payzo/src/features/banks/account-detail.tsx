@@ -7,8 +7,7 @@ import "./account-words"
 
 /**
  * Below the bank's name in a list: how the account's number ends, and whether money arrives there. With a single account
- * that goes without saying. It has a line of its own, so that it fits on a narrow phone too. The digits are never cut off,
- * because they alone tell two accounts at one bank apart.
+ * that goes without saying. It has a line of its own, so that it fits on a narrow phone too.
  */
 export function AccountDetail({
   account: { ending, receives },
@@ -21,11 +20,9 @@ export function AccountDetail({
   const look = useLook()
   return (
     <>
-      <span className="block whitespace-normal">
-        {t("home.accounts.ending", { digits: inDigits(ending, look) })}
-      </span>
+      {t("home.accounts.ending", { digits: inDigits(ending, look) })}
       {receives && !isOnly ? (
-        <span className="block">
+        <span className="mt-1 block">
           <Badge>{t("accounts.receives")}</Badge>
         </span>
       ) : null}

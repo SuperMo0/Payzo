@@ -113,6 +113,10 @@ test("the bank's pages are on another site, and the way back works from there al
   await goToBank(page)
   await page.waitForURL(atTheBank)
   expect(new URL(page.url()).hostname).not.toBe(new URL(baseURL!).hostname)
+  // It looks like another place too: not our ground, and not our letters.
+  const body = page.locator("body")
+  await expect(body).toHaveCSS("background-color", "rgb(255, 255, 255)")
+  await expect(body).toHaveCSS("font-family", /^system-ui/)
   const back = page.waitForRequest(
     (request) =>
       request.isNavigationRequest() && request.url().includes("/bank-link/"),
@@ -292,6 +296,28 @@ test("when nobody knows how a link ended, and there is none, Home says so once",
   await page.reload()
   await expect(page.getByRole("link", { name: "اربط حسابي" })).toBeVisible()
   await expect(page.getByText(UNSURE)).toBeHidden()
+})
+
+test("while the bank is asked, something moves, except for people who want no motion", async ({
+  page,
+}) => {
+  await page.route(ANSWER, () => undefined) // no answer yet
+  await page.goto(BACK)
+  await expect(title(page)).toHaveText("نُكمل ربط حسابك")
+
+  const dots = page.locator("[data-slot=waiting] > *")
+  await expect(dots).toHaveCount(3)
+  const moving = () =>
+    dots.evaluateAll(
+      (all) => all.filter((dot) => dot.getAnimations().length > 0).length,
+    )
+  await expect.poll(moving).toBe(3)
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await expect.poll(moving).toBe(0)
+  for (const dot of await dots.all()) await expect(dot).toBeVisible()
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(
+    "جارٍ التحميل…",
+  )
 })
 
 test("somebody with all their test accounts at another bank reads it, and finds the way back", async ({

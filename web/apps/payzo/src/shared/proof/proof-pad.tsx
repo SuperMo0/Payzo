@@ -89,25 +89,6 @@ export function ProofPad({
 
   return (
     <div ref={screen} tabIndex={-1} className="flex grow flex-col outline-none">
-      {hasPasskey ? (
-        <>
-          <h1 className="text-xl">{title}</h1>
-          <Button
-            wide
-            className="mt-6"
-            busy={asking}
-            onClick={() => void askPhone()}
-          >
-            {asking ? null : <ScanFace aria-hidden />}
-            {passkeyLabel}
-          </Button>
-        </>
-      ) : null}
-      {problem ? (
-        <p role="alert" className="mt-3 text-center text-sm text-danger">
-          {problem}
-        </p>
-      ) : null}
       <PinPad
         autoFocus={!hasPasskey}
         heading={hasPasskey ? "h2" : "h1"}
@@ -124,7 +105,35 @@ export function ProofPad({
           }
         }}
         onError={recordProblem}
-      />
+      >
+        {hasPasskey || problem ? (
+          <>
+            {hasPasskey ? (
+              <h1 className="px-2 pb-4 text-2xl">{title}</h1>
+            ) : null}
+            {/* What went wrong stands above the button, where there is room, so the button stays in its place. */}
+            <div className="mt-auto flex flex-col gap-3">
+              {problem ? (
+                <p role="alert" className="px-2 font-bold text-danger">
+                  {problem}
+                </p>
+              ) : null}
+              {/* Not orange: that is for the digits of the PIN. */}
+              {hasPasskey ? (
+                <Button
+                  wide
+                  variant="strong"
+                  busy={asking}
+                  onClick={() => void askPhone()}
+                >
+                  {asking ? null : <ScanFace aria-hidden />}
+                  {passkeyLabel}
+                </Button>
+              ) : null}
+            </div>
+          </>
+        ) : undefined}
+      </PinPad>
     </div>
   )
 }

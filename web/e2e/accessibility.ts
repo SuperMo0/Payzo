@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright"
 import { expect, type Page } from "@playwright/test"
+import { contrast, SHAPE } from "../packages/ui/tests/contrast.ts"
 
 /** The looks every screen and component is checked in. */
 export const LOOKS = [
@@ -30,10 +31,17 @@ export const SCREENS = [
 /** Checks what is on screen now against WCAG 2.2, levels A and AA, as far as a program can. */
 export async function expectAccessible(page: Page) {
   // The tabs lie over the end of a long screen, and axe can't judge the words under them. So here the
-  // phone is as high as the screen.
+  // phone is as high as the screen. The logo and the keys grow with the phone, up to a limit, so the screen
+  // is measured again after that.
   const { width, height } = page.viewportSize()!
-  const whole = await page.evaluate("document.documentElement.scrollHeight")
-  await page.setViewportSize({ width, height: Math.max(height, Number(whole)) })
+  let phone = height
+  for (let time = 0; time < 3; time++) {
+    const screen = await page.evaluate(
+      () => document.documentElement.scrollHeight,
+    )
+    phone = Math.max(phone, screen)
+    await page.setViewportSize({ width, height: phone })
+  }
   await expectNoViolations(page)
   await page.setViewportSize({ width, height })
 }
@@ -44,6 +52,9 @@ async function expectNoViolations(page: Page) {
   await page.evaluate(() => {
     CanvasRenderingContext2D.prototype.measureText = (text) =>
       ({ width: 30 * text.length }) as TextMetrics
+    // Nor does it judge words on a gradient. Ours goes from `glow` to `paper`, and contrast.test.ts has
+    // both, with all the words that stand on them. Here they stand on `paper` alone.
+    document.body.style.backgroundImage = "none"
   })
   const { violations, passes, incomplete } = await new AxeBuilder({ page })
     .options({ rules: { "target-size": { enabled: true } } })
@@ -65,7 +76,26 @@ async function expectNoViolations(page: Page) {
   ).toEqual([])
 }
 
-/** Checks that whoever uses a keyboard sees where they are, also at the edges of the screen. */
+/** Checks that orange marks one thing on the screen, and no more. Scan and the logo always have it. */
+export async function expectOneSignal(page: Page) {
+  const orange = await page
+    .getByRole("main")
+    .locator("*")
+    .evaluateAll((elements) =>
+      elements
+        .filter(
+          (element) =>
+            getComputedStyle(element).backgroundColor === "rgb(242, 106, 33)",
+        )
+        .map((element) => element.textContent),
+    )
+  expect(orange.length, orange.join()).toBeLessThanOrEqual(1)
+}
+
+/**
+ * Checks that whoever uses a keyboard sees where they are, also at the edges of the screen: nothing covers
+ * the place, and the ring around it has another colour than what it touches (WCAG 2.4.7 and 1.4.11).
+ */
 export async function expectFocusInSight(page: Page) {
   await page.getByRole("main").focus()
   // Of a group of choices, the keyboard stops only at the one that is chosen.
@@ -73,17 +103,52 @@ export async function expectFocusInSight(page: Page) {
     .locator("a, button, input:not([type=radio]), input:checked")
     .count()
   expect(places).toBeGreaterThan(0)
+  const unseen: string[] = []
   for (let place = 0; place < places; place++) {
     await page.keyboard.press("Tab")
-    const covered = await page.evaluate(() => {
-      const element = document.activeElement!
-      const { left, top, width, height } = element.getBoundingClientRect()
-      const seen = document.elementFromPoint(left + width / 2, top + height / 2)
-      return element.contains(seen) ? null : element.outerHTML
-    })
-    expect(covered).toBeNull()
+    const { element, covered, ring, touches } = await page.evaluate(focused)
+    const faint = touches.some((it) => contrast(hex(ring), hex(it)) < SHAPE)
+    if (covered) unseen.push(`covered: ${element}`)
+    if (faint)
+      unseen.push(`no ring in ${ring} on ${touches.join()}: ${element}`)
+  }
+  expect(unseen).toEqual([])
+}
+
+/** Runs in the page. What has the focus, and which colours meet at the ring around it. */
+function focused() {
+  const element = document.activeElement!
+  const { left, top, width, height } = element.getBoundingClientRect()
+  const seen = document.elementFromPoint(left + width / 2, top + height / 2)
+
+  const groundOf = (start: Element | null) => {
+    for (let it = start; it; it = it.parentElement) {
+      const { backgroundColor } = getComputedStyle(it)
+      if (backgroundColor !== "rgba(0, 0, 0, 0)") return backgroundColor
+    }
+    throw new Error("Nothing has a colour here")
+  }
+  // A choice can't be seen itself. The words around it have its ring.
+  const ringed = element.closest("label") ?? element
+  const { outlineStyle, outlineColor, outlineOffset } = getComputedStyle(ringed)
+  const gap = parseFloat(outlineOffset)
+  const inside = groundOf(ringed)
+  const outside = groundOf(ringed.parentElement)
+  return {
+    element: element.outerHTML.slice(0, 200),
+    covered: !element.contains(seen),
+    // Without a ring there is only what is around the place already.
+    ring: outlineStyle === "none" ? outside : outlineColor,
+    touches: [...(gap <= 0 ? [inside] : []), ...(gap >= 0 ? [outside] : [])],
   }
 }
+
+/** "rgb(242, 106, 33)" as "#f26a21". */
+const hex = (rgb: string) =>
+  `#${rgb
+    .match(/[\d.]+/g)!
+    .map((it) => Number(it).toString(16).padStart(2, "0"))
+    .join("")}`
 
 /**
  * The words on screen that aren't in one of these elements. What is disabled may be faint, and words

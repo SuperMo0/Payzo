@@ -2,6 +2,8 @@
 
 Ticket [#28](https://github.com/SuperMo0/Payzo/issues/28)
 
+*The colours, letters and the logo have changed since then: see [10. The new look](10-the-new-look.md). The ideas are the same.*
+
 ## What it does
 
 Payzo has a logo now: a rounded **p** with two arcs in it, like a signal that leaves your phone. You can put the app on your home screen, where it opens full screen like any other app. Chrome, on Android and on computers, asks you itself after a tap. An iPhone can't ask, so a short guide shows which buttons to press. A page in Safari can't find out either whether you have added the app, so there "Me" goes on offering it.

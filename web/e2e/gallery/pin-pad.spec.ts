@@ -23,6 +23,50 @@ test("a wrong PIN is refused, and can be tried again straight away", async ({
   await expect(page.getByText("الرقم السري صحيح")).toBeVisible()
 })
 
+test("a digit that was typed keeps the ring around its place", async ({
+  page,
+}) => {
+  await openStory(page, "pin-pad--pin")
+  await tap(page, "2")
+  const ball = page.locator(".ball.scale-100")
+  await expect(ball).toHaveCount(1)
+
+  const picture = await ball.locator("..").screenshot()
+  const atItsEdge = await page.evaluate(async (data) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${data}`
+    await image.decode()
+    const { width, height } = image
+    const canvas = new OffscreenCanvas(width, height).getContext("2d")!
+    canvas.drawImage(image, 0, 0)
+    // One of our pixels from the side, halfway up. The ring is two wide.
+    const x = Math.round(devicePixelRatio)
+    return [...canvas.getImageData(x, height / 2, 1, 1).data.slice(0, 3)]
+  }, picture.toString("base64"))
+
+  const LINE_STRONG = [95, 108, 176]
+  for (const [index, value] of LINE_STRONG.entries())
+    expect(Math.abs(atItsEdge[index]! - value), String(atItsEdge)).toBeLessThan(
+      16,
+    )
+})
+
+test("what stands above the pad isn't part of it, but a PIN can be typed from there", async ({
+  page,
+}) => {
+  await openStory(page, "pin-pad--beside-face-id")
+  const faceId = page.getByRole("button", { name: "فتح القفل" })
+  const pad = page.getByRole("group", { name: "أو اكتب رقمك السري" })
+
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+  await expect(pad.getByRole("heading", { level: 1 })).toHaveCount(0)
+  await expect(pad.getByRole("button")).toHaveCount(11) // only its keys
+
+  await faceId.focus()
+  await page.keyboard.type("24")
+  await expect(pad.getByRole("status")).toHaveText("أدخلت 2 من 6")
+})
+
 test("a PIN can be typed on a keyboard", async ({ page }) => {
   await openStory(page, "pin-pad--pin")
   await page.keyboard.press("Tab")

@@ -1,7 +1,7 @@
-import { cn } from "cn"
 import type { ReactNode } from "react"
 import { LargeAmount } from "./amount.tsx"
 import { Keypad } from "./keypad.tsx"
+import { cn } from "./lib/cn.ts"
 import {
   formatAmount,
   nextTyped,
@@ -41,7 +41,7 @@ export function AmountEntry({
       {/* An output is read aloud whenever it changes. */}
       <output
         className={cn(
-          "@container block min-h-13 w-full",
+          "@container flex min-h-26 w-full items-center justify-center",
           !typed && "text-muted",
         )}
       >

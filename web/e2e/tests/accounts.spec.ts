@@ -3,6 +3,7 @@ import {
   expectAccessible,
   expectFits,
   expectFocusInSight,
+  expectOneSignal,
   LOOKS,
 } from "../accessibility.ts"
 import { linkOnScreen, refuse, tapPin, test } from "../customer.ts"
@@ -227,10 +228,10 @@ test("a bank that lets people wait holds up no other balance", async ({
   })
   await page.reload()
 
-  await expect(page.getByText("250,000 ليرة")).toHaveCount(1)
+  await expect(page.getByText("250,000 ل.س")).toHaveCount(1)
   await expect(rows(page).first()).toContainText(first!)
   answer()
-  await expect(page.getByText("250,000 ليرة")).toHaveCount(2)
+  await expect(page.getByText("250,000 ل.س")).toHaveCount(2)
 })
 
 for (const look of LOOKS)
@@ -257,6 +258,7 @@ for (const look of LOOKS)
       }),
     )
     const check = async () => {
+      await expectOneSignal(page)
       await expectAccessible(page)
       await expectFits(page)
     }
