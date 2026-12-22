@@ -72,6 +72,10 @@ public sealed class PayzoServer : IAsyncLifetime
     public RunningServer Start(TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
         new(AppDatabase, Redis, clock, settings);
 
+    /// <summary>A server with the rights of <c>migrate</c>, for a step that only a release does, such as adding a key.</summary>
+    public RunningServer StartAsRelease(string name, params (string Name, string Value)[] settings) =>
+        Start(settings: [("ConnectionStrings:Payzo", ConnectionOfOwner(name)), .. settings]);
+
     /// <summary>A second server whose database does not answer.</summary>
     public RunningServer StartWithoutDatabase() =>
         new("Host=127.0.0.1;Port=1;Database=payzo;Username=payzo_app", Redis);

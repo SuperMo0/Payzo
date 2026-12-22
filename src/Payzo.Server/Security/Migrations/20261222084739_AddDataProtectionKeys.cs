@@ -29,11 +29,12 @@ public partial class _20261222084739_AddDataProtectionKeys : Migration
                 table.PrimaryKey("pk_data_protection_keys", x => x.id);
             });
 
-        // Without the right to change or delete: a key that is gone takes everything with it that it encrypted.
+        // The server only reads. One broken row would stop every server that starts, and a key that is gone takes everything
+        // with it that it encrypted. Only the owner adds keys, who runs this migration.
         migrationBuilder.Sql(
             """
             grant usage on schema security to payzo_app;
-            grant select, insert on security.data_protection_keys to payzo_app;
+            grant select on security.data_protection_keys to payzo_app;
             """);
     }
 

@@ -21,7 +21,10 @@ internal static class SecurityExtensions
     /// <summary>A release makes the next key when the newest one is this old.</summary>
     private static readonly TimeSpan NextKeyAfter = TimeSpan.FromDays(90);
 
-    /// <summary>How long a new key waits. Each running copy of the server loads the keys again within a day.</summary>
+    /// <summary>
+    /// How long a new key waits. A copy of the server that is in use loads the keys again within a day, and a release
+    /// restarts all of them.
+    /// </summary>
     private static readonly TimeSpan NewKeyWaits = TimeSpan.FromDays(2);
 
     /// <summary>Everything that keeps secrets and personal data unreadable for others.</summary>

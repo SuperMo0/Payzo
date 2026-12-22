@@ -132,7 +132,7 @@ public sealed class KeysTests(PayzoServer server)
         const string name = "payzo_quiet";
         var database = await server.NewDatabaseAsync(name);
         var first = Assert.Single(await KeysOfAsync(database)).KeyId;
-        await MakeOlderAsync(database, first, days: 100);
+        await MakeOlderAsync(name, first, days: 100);
         await using var quiet = server.Start(settings: database);
         var person = new Browser(quiet.Http);
         await person.SignUpWithNewNumberAsync();
@@ -145,7 +145,7 @@ public sealed class KeysTests(PayzoServer server)
         await using var released = server.Start(settings: database);
         Assert.Equal(first, KeyInUse(released));
 
-        await MakeOlderAsync(database, second.KeyId, days: 3);
+        await MakeOlderAsync(name, second.KeyId, days: 3);
         await using var later = server.Start(settings: database);
         Assert.Equal(second.KeyId, KeyInUse(later));
         Assert.Equal(HttpStatusCode.OK, (await person.Copy(later.Http).GetAsync("/me")).Status);
@@ -166,7 +166,7 @@ public sealed class KeysTests(PayzoServer server)
         }
         else
         {
-            await MakeOlderAsync(database, Assert.Single(await KeysOfAsync(database)).KeyId, days: 100);
+            await MakeOlderAsync(name, Assert.Single(await KeysOfAsync(database)).KeyId, days: 100);
         }
 
         // Nobody gets their turn before both have come for it.
@@ -193,6 +193,25 @@ public sealed class KeysTests(PayzoServer server)
         Assert.Equal($"{before + 1}", await server.AskAsync(CountKeys, name));
         await using var copy = server.Start(settings: database);
         await new Browser(copy.Http).SignUpWithNewNumberAsync();
+    }
+
+    /// <summary>One broken row would be enough to stop every server that starts, and <c>migrate</c> too.</summary>
+    [Theory]
+    [InlineData("insert into security.data_protection_keys (xml) values ('<junk')")]
+    [InlineData("update security.data_protection_keys set xml = '<junk'")]
+    [InlineData("delete from security.data_protection_keys")]
+    public async Task The_server_can_only_read_the_keys(string change)
+    {
+        await using var connection = new NpgsqlConnection(server.AppDatabase);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var neverKept = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await using var read = new NpgsqlCommand(CountKeys, connection);
+        Assert.Equal(1L, await read.ExecuteScalarAsync(TestContext.Current.CancellationToken));
+
+        await using var write = new NpgsqlCommand(change, connection);
+        var error = await Assert.ThrowsAsync<PostgresException>(() => write.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
     }
 
     /// <summary>With another result, nobody would find their account any more. The expected one is from Python.</summary>
@@ -225,17 +244,16 @@ public sealed class KeysTests(PayzoServer server)
     }
 
     /// <summary>As if a key had been made so many days earlier. Its secret stays the same, and it gets a new seal.</summary>
-    private async Task MakeOlderAsync((string Name, string Value) database, Guid id, int days)
+    private async Task MakeOlderAsync(string name, Guid id, int days)
     {
-        await using var copy = server.Start(settings: database);
-        var keys = copy.Services.GetRequiredService<IOptions<KeyManagementOptions>>().Value.XmlRepository!;
+        await using var release = server.StartAsRelease(name);
+        var keys = release.Services.GetRequiredService<IOptions<KeyManagementOptions>>().Value.XmlRepository!;
         var key = Assert.Single(keys.GetAllElements(), key => (Guid)key.Attribute("id")! == id);
         foreach (var date in (string[])["creationDate", "activationDate", "expirationDate"])
         {
             key.Element(date)!.SetValue((DateTimeOffset)key.Element(date)! - TimeSpan.FromDays(days));
         }
 
-        var name = new NpgsqlConnectionStringBuilder(database.Value).Database!;
         await server.AskAsync($"delete from security.data_protection_keys where xml like '%{id}%'", name);
         keys.StoreElement(key, $"key-{id}");
     }

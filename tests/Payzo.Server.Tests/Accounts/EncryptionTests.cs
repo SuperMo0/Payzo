@@ -151,7 +151,11 @@ public sealed class EncryptionTests(PayzoServer server)
         Assert.Contains($"Data Protection's key {(string?)key.Attribute("id")} has no seal of this server", printed, StringComparison.Ordinal);
 
         // Sealed by the server, the very same key works. So it is the seal that keeps it out, and nothing else.
-        copy.Services.GetRequiredService<IOptions<KeyManagementOptions>>().Value.XmlRepository!.StoreElement(key, "sealed");
+        await using (var release = server.StartAsRelease(PayzoServer.Second))
+        {
+            release.Services.GetRequiredService<IOptions<KeyManagementOptions>>().Value.XmlRepository!.StoreElement(key, "sealed");
+        }
+
         await using var later = server.Start(settings: server.SecondDatabase);
         Assert.Equal("forged", Decrypt(later));
 
@@ -164,12 +168,12 @@ public sealed class EncryptionTests(PayzoServer server)
         await using var before = server.Start(settings: server.SecondDatabase);
         var person = new Browser(before.Http);
         var number = await person.SignUpWithNewNumberAsync();
-        await using var after = server.Start(settings:
+        (string, string)[] certificates =
         [
-            server.SecondDatabase,
             ("Keys:DataProtection:0", KeysTests.NewCertificate()),
             ("Keys:DataProtection:1", KeysTests.ForDevelopment["DataProtection:0"]!),
-        ]);
+        ];
+        await using var after = server.Start(settings: [server.SecondDatabase, .. certificates]);
 
         // A session and an account from before.
         Assert.Equal(HttpStatusCode.OK, (await person.Copy(after.Http).GetAsync("/me")).Status);
@@ -179,8 +183,13 @@ public sealed class EncryptionTests(PayzoServer server)
 
         // A release brings a new key. The new certificate locks it, so the old one can't open it.
         var now = DateTimeOffset.UtcNow;
-        after.Services.GetRequiredService<IKeyManager>().CreateNewKey(now, now.AddDays(90));
-        var newPerson = new Browser(after.Http);
+        await using (var release = server.StartAsRelease(PayzoServer.Second, certificates))
+        {
+            release.Services.GetRequiredService<IKeyManager>().CreateNewKey(now, now.AddDays(90));
+        }
+
+        await using var released = server.Start(settings: [server.SecondDatabase, .. certificates]);
+        var newPerson = new Browser(released.Http);
         await newPerson.SignUpWithNewNumberAsync();
         Assert.Equal(HttpStatusCode.OK, (await newPerson.GetAsync("/me")).Status);
         Assert.Equal(HttpStatusCode.Unauthorized, (await newPerson.Copy(before.Http).GetAsync("/me")).Status);
