@@ -120,7 +120,7 @@ test("a person links a test account at two banks, and sees their name and balanc
   await expect(page).toHaveURL("/")
   const accounts = page.getByRole("main").getByRole("listitem")
   await expect(accounts).toHaveText([
-    /^بنك الياسمين التجريبي.*ينتهي بـ \d{4}250,000 ليرة$/,
+    /^بنك الياسمين التجريبي.*ينتهي بـ \d{4}250,000 ل\.س$/,
   ])
   const name = await page
     .getByRole("heading", { level: 2 })
@@ -132,7 +132,7 @@ test("a person links a test account at two banks, and sees their name and balanc
   await expect(accounts).toHaveText([/^بنك الياسمين/, /^بنك الغيمة/])
   await page.reload()
   await expect(accounts).toHaveText([
-    /250,000 ليرة$/,
+    /250,000 ل\.س$/,
     /بنكك لا يعرض لنا رصيدك\.$/,
   ])
   await expect(page.getByText("تم ربط حسابك.")).toBeHidden()

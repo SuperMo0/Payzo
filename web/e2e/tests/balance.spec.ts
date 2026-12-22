@@ -9,7 +9,7 @@ import { linkOnScreen, test } from "../customer.ts"
 
 const BALANCE = "**/api/v1/linked-accounts/*/balance"
 
-const shown = (page: Page) => page.getByText("250,000 ليرة")
+const shown = (page: Page) => page.getByText("250,000 ل.س")
 const button = (page: Page, name: string) => page.getByRole("button", { name })
 
 /** Answers in the place of the server. */

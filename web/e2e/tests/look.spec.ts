@@ -48,7 +48,7 @@ test("language, digits and theme are chosen in Me, and remembered", async ({
   await choose(page, "English")
   await expect(page.getByRole("heading", { name: "Me" })).toBeVisible()
   await choose(page, "Arabic ١٢٣")
-  await expect(page.getByText("Example")).toHaveText(/١٬٢٥٠٫٥٠.* lira/)
+  await expect(page.getByText("Example")).toHaveText(/١٬٢٥٠٫٥٠.* SYP/)
   await choose(page, "Dark")
   await expect(page.locator("body")).toHaveCSS("background-color", NIGHT_BLUE)
 
