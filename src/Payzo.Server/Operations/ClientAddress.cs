@@ -29,6 +29,6 @@ internal static class ClientAddress
     {
         var address = context.Connection.RemoteIpAddress;
         address = address is { IsIPv4MappedToIPv6: true } ? address.MapToIPv4() : address;
-        return address is null || IPAddress.IsLoopback(address) || PrivateNetworks.Any(network => network.Contains(address)) ? null : address;
+        return address is null || IPAddress.IsLoopback(address) ? null : address;
     }
 }

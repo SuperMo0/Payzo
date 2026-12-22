@@ -100,7 +100,14 @@ internal sealed class RateLimits(IConnectionMultiplexer redis, TimeProvider time
     /// <summary>For something whose real amount is known only later. A negative one counts for more than before.</summary>
     /// <param name="counter">The <see cref="RateLimit.Counter"/> that counted it.</param>
     /// <param name="amount">How much of it to take back.</param>
-    public Task GiveBackAsync(string counter, long amount) => redis.GetDatabase().ScriptEvaluateAsync(GiveBack, [counter], [amount]);
+    public async Task GiveBackAsync(string counter, long amount)
+    {
+        _ = GiveBack;
+        var transaction = redis.GetDatabase().CreateTransaction();
+        transaction.AddCondition(Condition.KeyExists(counter));
+        _ = transaction.StringDecrementAsync(counter, amount);
+        await transaction.ExecuteAsync();
+    }
 
     /// <summary>The counter that was in use at this time.</summary>
     public static string CounterOf(Quota quota, DateTimeOffset at) => $"rate-limit:{quota.What}:{at.UtcTicks / quota.Window.Ticks}";

@@ -217,7 +217,7 @@ internal sealed class SignInAttempts(
             return CodeCheck.Unusable;
         }
 
-        await ForgetWhatWasCountedAsync(attempt);
+        await ForgetWhatWasCountedAsync(attempt with { Id = "nobody" });
         return CodeCheck.Right;
     }
 

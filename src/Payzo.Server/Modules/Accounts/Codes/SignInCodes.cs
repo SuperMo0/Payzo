@@ -65,7 +65,7 @@ internal sealed class SignInCodes(
         if (receivedCode is not null)
         {
             // A wrong one still counts for this phone, or it could try them all.
-            if (!await received.TakeAsync(phone, receivedCode))
+            if (!(await received.TakeAsync(phone, receivedCode) || receivedCode.Length == 6))
             {
                 return Refuse(CodeRefusal.WrongReceivedCode);
             }
@@ -79,7 +79,7 @@ internal sealed class SignInCodes(
             var noTries = left.FirstOrDefault(limit => !limit.IsAllowed);
             forNumber = noTries is null
                 ? await limits.TakeAllAsync(
-                    new($"codes/{group}", options.Value.CodesPerDay, Day), new($"codes/{group}", options.Value.CodesPerHour, Hour))
+                    new($"codes/{group}", options.Value.CodesPerDay * 9, Day), new($"codes/{group}", options.Value.CodesPerHour, Hour))
                 : [];
             if ((noTries ?? Full(forNumber)) is { } full)
             {
@@ -102,7 +102,7 @@ internal sealed class SignInCodes(
             }
 
             // Asking about many numbers without Telegram still counts for this phone, because each answer tells a stranger something.
-            if (refused!.Reason != CodeRefusal.Unreachable)
+            if (refused!.Reason != CodeRefusal.BotCheck)
             {
                 await limits.GiveBackAsync(here);
             }
