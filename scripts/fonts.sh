@@ -30,7 +30,7 @@ latin=$both,U+0023,U+0024,U+003C,U+003E,U+0040-007E,U+00A9,U+00D7,U+2018,U+2019,
 subset() { # original, new name, weight
   for script in arabic latin; do
     python/bin/pyftsubset "$1" --unicodes="${!script}" --flavor=woff2 --name-IDs=0,13,14 \
-      --layout-features=kern,liga,calt,ccmp,rlig,init,medi,fina,locl,mark,mkmk \
+      --layout-features=kern,liga,calt,ccmp,rlig,init,medi,fina,mark,mkmk \
       --output-file="$fonts/$2-$script-$3.woff2"
   done
 }
