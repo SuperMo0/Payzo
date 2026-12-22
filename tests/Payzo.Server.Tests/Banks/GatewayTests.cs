@@ -104,6 +104,22 @@ public sealed class GatewayTests(PayzoServer server)
         Assert.Equal(error, (await AskForTokenAsync(client, code)).Error);
     }
 
+    /// <summary>
+    /// The copies of the bank share one database, and each cleans it up by its own clock. One that is far ahead would delete
+    /// what the others have just given out.
+    /// </summary>
+    [Fact]
+    public async Task A_copy_of_the_bank_with_another_clock_leaves_the_codes_of_the_others_alone()
+    {
+        using var client = server.Bank.NewClient(Ours);
+        var code = await GetCodeAsync(server.Bank, client);
+
+        await using var ahead = server.Bank.Another(new FakeTimeProvider(DateTimeOffset.UtcNow.AddDays(40)));
+        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+
+        Assert.Null((await AskForTokenAsync(client, code)).Error);
+    }
+
     [Fact]
     public async Task A_code_works_once_and_only_with_the_partners_own_secret()
     {
