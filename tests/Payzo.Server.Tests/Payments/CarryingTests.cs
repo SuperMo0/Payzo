@@ -204,6 +204,29 @@ public sealed class CarryingTests(PayzoServer server)
         Assert.Equal("NoAnswer", await stage.ReportsAsync(payment));
     }
 
+    /// <summary>
+    /// Two copies of the server ask about the same payment. The bank tells the other one that it has it, and then loses its books.
+    /// This copy read the payment before that, so what it remembers isn't enough to call it refused.
+    /// </summary>
+    [Fact]
+    public async Task What_one_copy_has_heard_from_the_bank_counts_for_the_others_too()
+    {
+        await using var stage = Stage.Build(server);
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var payment = await payer.PayAsync(recipient, 50_000);
+        stage.Messenger.Orders = Messenger.Lost;
+        await stage.TurnAsync(payment);
+        stage.Messenger.Questions = async (bring, _) =>
+        {
+            await stage.NoteHeardAsync(payment); // by the other copy, while this one waits for its answer
+            return await bring();
+        };
+
+        Assert.Equal("checking", await stage.TurnAsync(payment, 16 * Minute));
+
+        Assert.Equal(["sending: bank/jasmine/pending -50000, bank/jasmine/pending +50000"], await stage.LedgerAsync(payment));
+    }
+
     /// <summary>After ninety days a bank may have forgotten a payment. Then its "I don't know it" is worth nothing.</summary>
     [Fact]
     public async Task After_ninety_days_a_bank_that_knows_nothing_says_nothing()

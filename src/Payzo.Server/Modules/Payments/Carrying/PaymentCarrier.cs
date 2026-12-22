@@ -204,6 +204,8 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         var now = time.GetUtcNow();
         return new(
             to, reason, code is null ? null : new(code), IsWordOfBank: true,
+            // These two come from "I don't know it". Another copy can have heard more while this one was waiting for that.
+            OnlyIfUnheard: reason is PaymentReason.BankNotReached or PaymentReason.LinkEnded,
             LeftAt: to is PaymentState.Settled or PaymentState.Completed or PaymentState.Returned ? Likely(lines.Where(line => line.Amount < 0).Min(line => line.BookedAt)) : null,
             BackAt: to == PaymentState.Returned ? Likely(lines.Where(line => line.Amount > 0).Max(line => line.BookedAt)) : null);
 

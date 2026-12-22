@@ -15,11 +15,12 @@ namespace Payzo.Server.Modules.Payments.Paying;
 /// <param name="BankCode">What the bank wrote, for the record.</param>
 /// <param name="IsWordOfBank">Whether a bank's signed answer led to it, and not only the time.</param>
 /// <param name="OnlyIfUnsent">Whether it counts only if no instruction has ever gone out.</param>
+/// <param name="OnlyIfUnheard">Whether it counts only if the payer's bank has never shown that it knows the payment.</param>
 /// <param name="LeftAt">When the money left, by the bank's books.</param>
 /// <param name="BackAt">When it came back.</param>
 internal sealed record NextStep(
     PaymentState To, PaymentReason? Reason = null, AuditCode? BankCode = null, bool IsWordOfBank = false, bool OnlyIfUnsent = false,
-    DateTimeOffset? LeftAt = null, DateTimeOffset? BackAt = null);
+    bool OnlyIfUnheard = false, DateTimeOffset? LeftAt = null, DateTimeOffset? BackAt = null);
 
 /// <summary>
 /// Saves payments, step by step. Each step is one transaction: the payment, its step, the ledger, the audit log, the event and
@@ -122,15 +123,16 @@ internal sealed class PaymentStore(
     /// <param name="payment">As it was when the decision was made.</param>
     /// <param name="nextAt">When somebody has to take care of it again. An ending needs nobody any more.</param>
     /// <returns>
-    /// False if the payment isn't in that state any more, or was sent although the step says that it wasn't. Then somebody else has
-    /// done something, and this step is void.
+    /// False if the payment isn't in that state any more, or if it was sent, or its bank was heard, although the step says that it
+    /// wasn't. Then somebody else has done something, and this step is void.
     /// </returns>
     public async Task<bool> StepAsync(OpenPayment payment, NextStep step, DateTimeOffset nextAt, CancellationToken cancellationToken)
     {
-        var (to, reason, bankCode, isWordOfBank, onlyIfUnsent, leftAt, backAt) = step;
+        var (to, reason, bankCode, isWordOfBank, onlyIfUnsent, onlyIfUnheard, leftAt, backAt) = step;
         var (row, from, now) = (payment.Row, payment.Row.State, Seals.Moment(time.GetUtcNow()));
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var changed = await database.Payments.Where(one => one.Id == row.Id && one.State == from && (!onlyIfUnsent || one.SentAt == null))
+        var changed = await database.Payments
+            .Where(one => one.Id == row.Id && one.State == from && (!onlyIfUnsent || one.SentAt == null) && (!onlyIfUnheard || one.HeardAt == null))
             .ExecuteUpdateAsync(
                 one => one.SetProperty(it => it.State, to).SetProperty(it => it.NextAt, nextAt).SetProperty(it => it.LeftAt, it => it.LeftAt ?? (to == PaymentState.Settled ? now : null)),
                 cancellationToken);

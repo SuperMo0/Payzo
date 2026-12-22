@@ -143,6 +143,13 @@ internal sealed class Stage : IAsyncDisposable
         return await store.StepAsync(open, new(PaymentState.Refused, PaymentReason.LinkEnded, OnlyIfUnsent: true), Clock.GetUtcNow(), TestContext.Current.CancellationToken);
     });
 
+    /// <summary>What it does when the bank has shown that it knows the payment.</summary>
+    public Task NoteHeardAsync(Guid payment) => WithStoreAsync(payment, async (store, _) =>
+    {
+        await store.NoteHeardAsync(payment, TestContext.Current.CancellationToken);
+        return true;
+    });
+
     private async Task<bool> WithStoreAsync(Guid payment, Func<PaymentStore, Seals, Task<bool>> run)
     {
         await using var scope = _payzo.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(Guid.Parse(await ReadAsync(payment, "customer_id")));
