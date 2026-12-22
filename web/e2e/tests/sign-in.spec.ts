@@ -386,11 +386,9 @@ test("the screen for the code says where it is, and never to pass it on", async 
   await expect(page.getByRole("main")).toContainText(
     "ستجده في تيليغرام، في محادثة Verification Codes.",
   )
-  const { host } = new URL(page.url())
+  // The address in the settings, and not the one that is open: here that has a port.
   await expect(code(page)).toHaveAccessibleDescription(
-    new RegExp(
-      `اكتبه في \\W?${host}\\W? فقط\\. لا تعطه لأحد، حتى لو قال إنه من بايزو\\.$`,
-    ),
+    /اكتبه في \W?localhost\W? فقط\. لا تعطه لأحد، حتى لو قال إنه من بايزو\.$/,
   )
 })
 
@@ -425,6 +423,41 @@ test("a phone without background workers solves it too", async ({ page }) => {
     Reflect.deleteProperty(window, "Worker")
   })
   await askForCode(page, newNumber())
+})
+
+test("a sum that failed while somebody typed is solved again when they send", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await expect(title(page)).toHaveText(NUMBER)
+  await page.context().setOffline(true)
+  const failed = page.waitForEvent("requestfailed", (request) =>
+    request.url().endsWith("/bot-check"),
+  )
+  await number(page).fill(newNumber())
+  await failed
+  await page.context().setOffline(false)
+
+  await send(page).tap()
+
+  await expect(title(page)).toHaveText(CODE)
+})
+
+test("when our own server fails, the app doesn't blame the phone", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await page.route("**/api/v1/sign-in/bot-check", (route) =>
+    route.fulfill({ status: 500, json: { status: 500 } }),
+  )
+  await number(page).fill(newNumber())
+  await send(page).tap()
+
+  await expect(page.getByRole("alert")).toContainText("حدث خطأ من جهتنا")
+  await expect(page.getByText("حدّث متصفحك")).toBeHidden()
+  await page.unrouteAll()
+  await send(page).tap()
+  await expect(title(page)).toHaveText(CODE)
 })
 
 test("a phone that can't solve the sum hears what to do", async ({ page }) => {

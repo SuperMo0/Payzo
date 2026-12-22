@@ -50,9 +50,13 @@ public sealed class CodeBudgetTests(PayzoServer server) : IAsyncLifetime
     [Fact]
     public async Task Many_requests_at_the_same_moment_cannot_spend_more()
     {
+        // Over two copies of the server, which share the budget.
+        var redis = server.RedisOfItsOwn;
+        await using var one = server.Start(_clock, ("SignIn:DailyBudgetUsd", "0.05"), redis);
+        await using var other = server.Start(_clock, ("SignIn:DailyBudgetUsd", "0.05"), redis);
         var numbers = Enumerable.Range(0, 30).Select(_ => Browser.NewNumber()).ToArray();
 
-        var answers = await Task.WhenAll(numbers.Select(number => NewBrowser().AskForCodeAsync(number)));
+        var answers = await Task.WhenAll(numbers.Select((number, i) => new Browser(i % 2 == 0 ? one.Http : other.Http).AskForCodeAsync(number)));
 
         Assert.Equal(4, answers.Count(answer => answer.Step == "code"));
         Assert.Equal(26, answers.Count(answer => answer.Problem == "sign-up-paused"));
@@ -82,6 +86,27 @@ public sealed class CodeBudgetTests(PayzoServer server) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task What_is_kept_for_known_phones_is_not_used_up_by_codes_that_could_not_be_sent()
+    {
+        await using var copy = server.Start(_clock, ("SignIn:DailyBudgetUsd", "0.25"), server.RedisOfItsOwn);
+        var customer = new Browser(copy.Http);
+        var number = await customer.SignUpWithNewNumberAsync();
+        for (var i = 0; i < 19; i++)
+        {
+            await new Browser(copy.Http).AskForCodeAsync(Browser.NewNumber());
+        }
+
+        PretendTelegram.Shared.Treat(number, TelegramMood.NoMoney);
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.Equal("code-not-sent", (await customer.AskForCodeAsync(number)).Problem);
+        }
+
+        PretendTelegram.Shared.Treat(number, TelegramMood.Fine);
+        Assert.Equal("verifyPin", (await customer.ProveAsync(number)).Step);
+    }
+
+    [Fact]
     public async Task What_costs_nothing_uses_nothing_up()
     {
         for (var i = 0; i < 8; i++)
@@ -108,13 +133,13 @@ public sealed class CodeBudgetTests(PayzoServer server) : IAsyncLifetime
         }
 
         var message = Assert.Single(PretendTelegram.Shared.MessagesOf(number));
-        for (var i = 0; i < 2; i++)
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ => // it repeats itself, here at the same moment
         {
             using var report = PretendTelegram.Report(
                 PretendTelegram.BodyOf(message, "expired", _clock.GetUtcNow().ToUnixTimeSeconds(), isRefunded: true), _clock.GetUtcNow());
             using var answer = await _server.Http.SendAsync(report, TestContext.Current.CancellationToken);
             Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
-        }
+        }));
 
         Assert.Equal("code", (await NewBrowser().AskForCodeAsync(Browser.NewNumber())).Step);
         Assert.Equal("sign-up-paused", (await NewBrowser().AskForCodeAsync(Browser.NewNumber())).Problem);

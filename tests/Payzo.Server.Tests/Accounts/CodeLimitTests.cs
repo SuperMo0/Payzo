@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using StackExchange.Redis;
 
 namespace Payzo.Server.Tests.Accounts;
 
@@ -67,6 +69,115 @@ public sealed class CodeLimitTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal("code", asked.Step);
         Assert.Equal("verifyPin", (await newPhone.CheckCodeAsync(Browser.CodesOf(number)[0])).Step);
         Assert.Equal(HttpStatusCode.NoContent, (await newPhone.SignInAsync()).Status);
+    }
+
+    /// <summary>The owner's phone was off, so there is no code that they could type.</summary>
+    [Fact]
+    public async Task Nor_when_the_strangers_codes_never_arrived()
+    {
+        var number = await NewBrowser().SignUpWithNewNumberAsync();
+        await UseEverythingUpAsync(number);
+        var newPhone = NewBrowser();
+        foreach (var message in PretendTelegram.Shared.MessagesOf(number)[..5])
+        {
+            await ReportAsync(message, "delivered"); // these did arrive
+        }
+
+        Assert.Equal("too-many-codes", (await newPhone.AskForCodeAsync(number)).Problem);
+        foreach (var message in PretendTelegram.Shared.MessagesOf(number)[5..10])
+        {
+            await ReportAsync(message, "expired");
+        }
+
+        Assert.Equal("verifyPin", (await newPhone.ProveAsync(number)).Step);
+    }
+
+    [Fact]
+    public async Task A_code_that_never_arrived_is_given_back_once()
+    {
+        var owner = NewBrowser();
+        await owner.AskForCodeAsync(_number);
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        await owner.AskForNewCodeAsync();
+        Assert.Equal("choosePin", (await owner.CheckCodeAsync(Browser.CodesOf(_number)[0])).Step); // gives both back
+        await StrangersAskAsync(2);
+        var messages = PretendTelegram.Shared.MessagesOf(_number);
+        await Task.WhenAll(Enumerable.Range(0, 3).SelectMany(_ => ((TelegramMessage[])[messages[3], messages[0]]).Select(message => ReportAsync(message, "expired"))));
+
+        // One of the strangers' two is still counted.
+        await StrangersAskAsync(4);
+        Assert.Equal("too-many-codes", (await NewBrowser().AskForCodeAsync(_number)).Problem);
+    }
+
+    [Fact]
+    public async Task Wrong_codes_of_a_whole_day_count_together()
+    {
+        for (var hour = 0; hour < 2; hour++)
+        {
+            var stranger = NewBrowser();
+            Assert.Equal("code", (await stranger.AskForCodeAsync(_number)).Step);
+            for (var i = 0; i < 5; i++)
+            {
+                await stranger.CheckCodeAsync(NotAmong(Browser.CodesOf(_number)));
+            }
+
+            _clock.Advance(TimeSpan.FromHours(1));
+        }
+
+        var refused = await NewBrowser().AskForCodeAsync(_number);
+
+        Assert.Equal(("too-many-wrong-codes", $"{22 * 3600}"), (refused.Problem, refused.RetryAfter));
+    }
+
+    [Fact]
+    public async Task A_received_code_brings_five_new_tries_and_no_more()
+    {
+        var browser = NewBrowser();
+        await browser.AskForCodeAsync(_number);
+        for (var i = 0; i < 5; i++)
+        {
+            await browser.CheckCodeAsync(NotAmong(Browser.CodesOf(_number)));
+        }
+
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        Assert.Equal("code", (await browser.AskForNewCodeAsync(receivedCode: Browser.CodesOf(_number)[0])).Step);
+
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.Equal("wrong-code", (await browser.CheckCodeAsync(NotAmong(Browser.CodesOf(_number)))).Problem);
+        }
+
+        Assert.Equal("unusable-code", (await browser.CheckCodeAsync(NotAmong(Browser.CodesOf(_number)))).Problem);
+    }
+
+    /// <summary>With requests every day, a code from last week would otherwise count for ever.</summary>
+    [Fact]
+    public async Task A_received_code_counts_for_a_day_also_when_newer_ones_came()
+    {
+        await using var copy = server.Start(_clock, server.RedisOfItsOwn);
+        var store = copy.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase();
+        await new Browser(copy.Http).AskForCodeAsync(_number);
+        foreach (var key in await ReceivedAsync())
+        {
+            await store.KeyExpireAsync(key, TimeSpan.FromHours(1)); // most of its day is over
+        }
+
+        await new Browser(copy.Http).AskForCodeAsync(_number);
+
+        var left = await Task.WhenAll((await ReceivedAsync()).Select(async key => (await store.KeyTimeToLiveAsync(key))!.Value));
+        Assert.Contains(left, time => time <= TimeSpan.FromHours(1));
+        Assert.Contains(left, time => time > TimeSpan.FromHours(23));
+
+        async Task<List<RedisKey>> ReceivedAsync()
+        {
+            var keys = new List<RedisKey>();
+            await foreach (var key in store.Multiplexer.GetServers()[0].KeysAsync(store.Database, "received-codes:*"))
+            {
+                keys.Add(key);
+            }
+
+            return keys;
+        }
     }
 
     [Fact]
@@ -189,22 +300,50 @@ public sealed class CodeLimitTests(PayzoServer server) : IAsyncLifetime
         var untouched = Browser.NewNumber();
         foreach (var number in (string[])[_number, untouched])
         {
-            var stranger = NewBrowser();
-            for (var i = 0; i < 4; i++)
-            {
-                await NewBrowser().AskForCodeAsync(number);
-            }
-
-            Assert.Equal("code", (await stranger.AskForCodeAsync(number)).Step);
-            Assert.Equal("too-many-codes", (await NewBrowser().AskForCodeAsync(number)).Problem);
-            var wrong = NotAmong(Browser.CodesOf(number));
-            for (var i = 0; i < 4; i++)
-            {
-                Assert.Equal("wrong-code", (await stranger.CheckCodeAsync(wrong)).Problem);
-            }
-
-            Assert.Equal("unusable-code", (await stranger.CheckCodeAsync(wrong)).Problem);
+            await AssertStrangersGetEverythingAsync(number);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // with a wrong code before
+    public async Task Nor_what_they_used_up_before_they_started_over(bool isWrongFirst)
+    {
+        var owner = NewBrowser();
+        await owner.AskForCodeAsync(_number);
+        if (isWrongFirst)
+        {
+            await owner.CheckCodeAsync(NotAmong(Browser.CodesOf(_number)));
+        }
+
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        await owner.AskForCodeAsync(_number); // they went back and typed the same number
+        Assert.Equal("choosePin", (await owner.CheckCodeAsync(Browser.CodesOf(_number)[0])).Step);
+
+        await AssertStrangersGetEverythingAsync(_number);
+    }
+
+    /// <summary>The first code arrives late, just after the owner asked for another one.</summary>
+    [Fact]
+    public async Task Nor_a_code_that_was_on_its_way_while_they_typed_the_one_before()
+    {
+        var owner = NewBrowser();
+        await owner.AskForCodeAsync(_number);
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        var asked = PretendTelegram.Shared.QuestionsAbout(_number);
+        PretendTelegram.Shared.Treat(_number, TelegramMood.Waits);
+        var asking = owner.Copy().AskForNewCodeAsync();
+        while (PretendTelegram.Shared.QuestionsAbout(_number) == asked)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal("choosePin", (await owner.CheckCodeAsync(Browser.CodesOf(_number)[0])).Step);
+        PretendTelegram.Shared.GoOn(_number);
+        Assert.Equal("choosePin", (await asking).Step); // that is where they are by now
+        PretendTelegram.Shared.Treat(_number, TelegramMood.Fine);
+
+        await AssertStrangersGetEverythingAsync(_number);
     }
 
     /// <summary>
@@ -227,17 +366,7 @@ public sealed class CodeLimitTests(PayzoServer server) : IAsyncLifetime
                 .Select((typed, i) => owner.Copy(i % 2 == 0 ? _server.Http : other.Http).CheckCodeAsync(typed)));
             Assert.Single(answers, answer => answer.Step == "choosePin");
 
-            var stranger = NewBrowser();
-            await StrangersAskAsync(4, number);
-            Assert.Equal("code", (await stranger.AskForCodeAsync(number)).Step);
-            Assert.Equal("too-many-codes", (await NewBrowser().AskForCodeAsync(number)).Problem);
-            wrong = NotAmong(Browser.CodesOf(number));
-            for (var i = 0; i < 4; i++)
-            {
-                Assert.Equal("wrong-code", (await stranger.CheckCodeAsync(wrong)).Problem);
-            }
-
-            Assert.Equal("unusable-code", (await stranger.CheckCodeAsync(wrong)).Problem);
+            await AssertStrangersGetEverythingAsync(number);
         }
     }
 
@@ -340,6 +469,32 @@ public sealed class CodeLimitTests(PayzoServer server) : IAsyncLifetime
     }
 
     /// <summary>
+    /// Somebody can fill the limit of a shared address every hour, for nothing, with numbers that have no Telegram. Whoever
+    /// holds the phone still gets in from there.
+    /// </summary>
+    [Fact]
+    public async Task A_received_code_also_gets_past_the_limit_of_a_network()
+    {
+        await using var copy = server.Start(_clock, ("SignIn:CodesPerNetworkAnHour", "3"), server.RedisOfItsOwn);
+        await new Browser(copy.Http).AskForCodeAsync(_number); // a stranger from elsewhere
+        for (var i = 0; i < 3; i++)
+        {
+            var number = Browser.NewNumber();
+            PretendTelegram.Shared.Treat(number, TelegramMood.NoTelegram);
+            Assert.Equal("number-without-telegram", (await Here().AskForCodeAsync(number)).Problem);
+        }
+
+        Assert.Equal("too-many-codes-from-here", (await Here().AskForCodeAsync(_number)).Problem);
+        Assert.Equal(
+            "too-many-codes-from-here",
+            (await Here().AskForCodeAsync(_number, receivedCode: NotAmong(Browser.CodesOf(_number)))).Problem);
+
+        Assert.Equal("code", (await Here().AskForCodeAsync(_number, receivedCode: Browser.CodesOf(_number)[0])).Step);
+
+        Browser Here() => new(copy.Http) { Headers = { ["X-Forwarded-For"] = "203.0.113.77" } };
+    }
+
+    /// <summary>
     /// Behind a load balancer that nobody told Caddy about, everybody would seem to come from one address of our own
     /// network. That must not count.
     /// </summary>
@@ -384,6 +539,31 @@ public sealed class CodeLimitTests(PayzoServer server) : IAsyncLifetime
     }
 
     private Browser NewBrowser() => new(_server.Http);
+
+    /// <summary>Five codes, and five wrong guesses at one of them, as for a number that nobody ever typed.</summary>
+    private async Task AssertStrangersGetEverythingAsync(string number)
+    {
+        var stranger = NewBrowser();
+        await StrangersAskAsync(4, number);
+        Assert.Equal("code", (await stranger.AskForCodeAsync(number)).Step);
+        Assert.Equal("too-many-codes", (await NewBrowser().AskForCodeAsync(number)).Problem);
+        var wrong = NotAmong(Browser.CodesOf(number));
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.Equal("wrong-code", (await stranger.CheckCodeAsync(wrong)).Problem);
+        }
+
+        Assert.Equal("unusable-code", (await stranger.CheckCodeAsync(wrong)).Problem);
+    }
+
+    /// <summary>What Telegram says about a message, later than everything it said before.</summary>
+    private async Task ReportAsync(TelegramMessage message, string status)
+    {
+        using var report = PretendTelegram.Report(
+            PretendTelegram.BodyOf(message, status, _clock.GetUtcNow().ToUnixTimeSeconds(), isRefunded: status == "expired"), _clock.GetUtcNow());
+        using var answer = await _server.Http.SendAsync(report, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+    }
 
     /// <summary>Everything that strangers can get for a number in one day.</summary>
     private async Task UseEverythingUpAsync(string number)

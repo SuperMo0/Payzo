@@ -28,6 +28,9 @@ public sealed class PretendInfobip : IAsyncDisposable
     /// <summary>Whether it takes messages, or refuses them all.</summary>
     public bool Refuses { get; set; }
 
+    /// <summary>Whether something in front of it answers with a page of its own, so nobody knows what became of a message.</summary>
+    public bool IsBroken { get; set; }
+
     public static async Task<PretendInfobip> StartAsync()
     {
         var builder = WebApplication.CreateSlimBuilder();
@@ -52,6 +55,11 @@ public sealed class PretendInfobip : IAsyncDisposable
             return Results.Json(
                 new { errorCode = "E401", description = "The request lacks valid authentication credentials." },
                 statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        if (IsBroken)
+        {
+            return Results.Text("<html>Bad Gateway</html>", statusCode: StatusCodes.Status502BadGateway);
         }
 
         using var body = await JsonDocument.ParseAsync(context.Request.Body);

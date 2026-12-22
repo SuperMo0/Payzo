@@ -92,6 +92,21 @@ public sealed class SmsTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal("code", (await new Browser(_server.Http).AskForCodeAsync(_number)).Step);
     }
 
+    /// <summary>Only a clear no is free. After anything else, the message may be on its way, and on our bill.</summary>
+    [Theory]
+    [InlineData(false, "Sms Failed 0.0000")]
+    [InlineData(true, "Sms Failed 0.3500")]
+    public async Task An_SMS_that_nobody_can_say_anything_about_counts_as_paid(bool isBroken, string expected)
+    {
+        PretendTelegram.Shared.Treat(_number, TelegramMood.NoTelegram);
+        (_infobip.IsBroken, _infobip.Refuses) = (isBroken, !isBroken);
+
+        Assert.Equal("code-not-sent", (await new Browser(_server.Http).AskForCodeAsync(_number)).Problem);
+
+        Assert.Equal(expected, await server.AskAsync(
+            $"select concat_ws(' ', channel, result, cost_usd) from accounts.sent_messages where channel = 'Sms' and masked_phone = '+963••••••{_number[^3..]}' order by id desc limit 1"));
+    }
+
     /// <summary>The budget counts money: this one has room for a hundred messages in Telegram, or for two SMS.</summary>
     [Fact]
     public async Task An_SMS_uses_up_as_much_of_the_budget_as_it_costs()

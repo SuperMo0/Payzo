@@ -31,6 +31,9 @@ public enum TelegramMood
 
     /// <summary>Our prepaid money there is used up.</summary>
     NoMoney,
+
+    /// <summary>Takes the question, and answers when the test calls <see cref="PretendTelegram.GoOn"/>.</summary>
+    Waits,
 }
 
 /// <summary>A message that arrived in somebody's Telegram.</summary>
@@ -56,6 +59,8 @@ public sealed partial class PretendTelegram : IAsyncDisposable
     private readonly ConcurrentDictionary<string, ConcurrentStack<TelegramMessage>> _phones = [];
     private readonly ConcurrentDictionary<string, TelegramMood> _moods = [];
     private readonly ConcurrentDictionary<string, int> _asked = [];
+
+    private readonly ConcurrentDictionary<string, TaskCompletionSource> _waiting = [];
 
     private PretendTelegram(WebApplication app) => _app = app;
 
@@ -84,6 +89,11 @@ public sealed partial class PretendTelegram : IAsyncDisposable
     public int QuestionsAbout(string number) => _asked.GetValueOrDefault(number);
 
     public void Treat(string number, TelegramMood mood) => _moods[number] = mood;
+
+    /// <summary>Lets it answer about a number for which it <see cref="TelegramMood.Waits"/>.</summary>
+    public void GoOn(string number) => WaitingFor(number).SetResult();
+
+    private TaskCompletionSource WaitingFor(string number) => _waiting.GetOrAdd(number, _ => new(TaskCreationOptions.RunContinuationsAsynchronously));
 
     /// <summary>What Telegram writes into a report.</summary>
     public static string BodyOf(TelegramMessage message, string status, long at, bool isRefunded = false) => JsonSerializer.Serialize(new
@@ -127,6 +137,9 @@ public sealed partial class PretendTelegram : IAsyncDisposable
                 return Error("BALANCE_NOT_ENOUGH");
             case TelegramMood.Down:
                 return Results.Text("<html>Bad Gateway</html>", statusCode: StatusCodes.Status502BadGateway);
+            case TelegramMood.Waits:
+                await WaitingFor(phone).Task.WaitAsync(context.RequestAborted);
+                break;
             case TelegramMood.Slow:
                 await Task.Delay(TimeSpan.FromMinutes(1), context.RequestAborted);
                 break;

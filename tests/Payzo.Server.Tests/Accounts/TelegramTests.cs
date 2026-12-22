@@ -48,7 +48,7 @@ public sealed partial class TelegramTests(PayzoServer server)
     }
 
     [Theory]
-    [InlineData(TelegramMood.Down, "0.0000")]
+    [InlineData(TelegramMood.Down, "0.0100")] // a page of somebody in between says nothing about our money
     [InlineData(TelegramMood.NoMoney, "0.0000")]
     [InlineData(TelegramMood.Slow, "0.0100")] // it may have charged us before the answer got lost
     public async Task If_Telegram_does_not_answer_the_person_hears_it_and_can_try_again(TelegramMood mood, string cost)
@@ -130,6 +130,56 @@ public sealed partial class TelegramTests(PayzoServer server)
             Assert.Equal("code-not-sent", answer.Problem);
             return (number, answer);
         }
+    }
+
+    [Fact]
+    public async Task After_a_break_Telegram_is_asked_again()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var copy = server.Start(clock);
+        for (var i = 0; i < 11; i++)
+        {
+            var broken = Browser.NewNumber();
+            PretendTelegram.Shared.Treat(broken, TelegramMood.Down);
+            Assert.Equal("code-not-sent", (await new Browser(copy.Http).AskForCodeAsync(broken)).Problem);
+        }
+
+        clock.Advance(TimeSpan.FromSeconds(14));
+        Assert.Equal("code-not-sent", (await new Browser(copy.Http).AskForCodeAsync(_number)).Problem);
+        clock.Advance(TimeSpan.FromSeconds(2));
+        Assert.Equal("code", (await new Browser(copy.Http).AskForCodeAsync(_number)).Step);
+
+        Assert.Equal(1, PretendTelegram.Shared.QuestionsAbout(_number));
+    }
+
+    /// <summary>
+    /// Nobody knows whether a question that gets such an answer costs money, so each counts for the budget. Asked four times a
+    /// minute, a day of that would stop everybody's sign-up.
+    /// </summary>
+    [Fact]
+    public async Task While_Telegram_stays_down_it_is_asked_less_and_less()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var copy = server.Start(clock);
+        var questions = 0;
+        for (var minute = 0; minute < 60; minute++)
+        {
+            for (var i = 0; i < (minute == 0 ? 10 : 1); i++)
+            {
+                var number = Browser.NewNumber();
+                PretendTelegram.Shared.Treat(number, TelegramMood.Down);
+                Assert.Equal("code-not-sent", (await new Browser(copy.Http).AskForCodeAsync(number)).Problem);
+                questions += PretendTelegram.Shared.QuestionsAbout(number);
+            }
+
+            clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        Assert.InRange(questions, 15, 25);
+
+        // It never waits for longer than five minutes.
+        clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal("code", (await new Browser(copy.Http).AskForCodeAsync(_number)).Step);
     }
 
     [Fact]
