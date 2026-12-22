@@ -47,8 +47,8 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
         await other.ProveAsync(_number);
         await other.SignInAsync(Wrong);
         await other.SignInAsync(Wrong);
+        await other.SignInAsync(Wrong);
         await _phone.UnlockAsync(Wrong);
-        await _phone.ApproveAsync("changePin", Wrong);
         Assert.Equal("", await WhyNotAsync());
         Assert.Equal("wrong-pin", await PayAsync(Wrong));
 

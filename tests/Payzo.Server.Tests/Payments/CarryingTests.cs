@@ -435,13 +435,13 @@ public sealed class CarryingTests(PayzoServer server)
         await using var stage = Stage.Build(server);
         var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
         var payment = await payer.PayAsync(recipient, 75_000);
-        stage.Messenger.Changes = said => WithoutLine(said, "CRDT").Replace("<TxSts>ACCC<", "<TxSts>ACSC<", StringComparison.Ordinal);
+        stage.Messenger.Changes = OnlyLeft;
         Assert.Equal("settled", await stage.TurnAsync(payment));
 
         var cameBack = stage.Clock.GetUtcNow() + 20 * Minute;
         stage.Messenger.Changes = said =>
         {
-            said = WithoutLine(said, "CRDT");
+            said = OnlyLeft(said);
             var line = LineIn(said);
             return line is null ? said : said.Replace(line, line + line
                 .Replace("<CdtDbtInd>DBIT<", "<CdtDbtInd>CRDT<", StringComparison.Ordinal)
@@ -467,6 +467,8 @@ public sealed class CarryingTests(PayzoServer server)
             ],
             await stage.LedgerAsync(payment));
         Assert.Equal("", await stage.ReportsAsync(payment));
+
+        static string OnlyLeft(string said) => WithoutLine(said, "CRDT").Replace("<TxSts>ACCC<", "<TxSts>ACSC<", StringComparison.Ordinal);
     }
 
     /// <summary>A bank whose clock is wrong doesn't get to tell people that their money left last year.</summary>
@@ -492,15 +494,12 @@ public sealed class CarryingTests(PayzoServer server)
         await using var stage = Stage.Build(server);
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
         var payment = await payer.PayAsync(recipient, 50_000);
-        stage.Messenger.Questions = Messenger.Lost;
-        await stage.TurnAsync(payment);
-        stage.Messenger.Questions = Messenger.Through;
+        stage.Messenger.Changes = said => LineIn(said) is { } line ? said.Replace(line, line.Replace(">500.00<", ">50.00<", StringComparison.Ordinal), StringComparison.Ordinal) : said;
 
-        await server.AskAsync($"update core.bookings set amount = 50.00 where reference = '{payment:N}'", "test_bank_core");
         Assert.Equal("checking", await stage.TurnAsync(payment, 10 * Second));
         Assert.Equal("LinesDoNotFit", await stage.ReportsAsync(payment));
 
-        await server.AskAsync($"update core.bookings set amount = 500.00 where reference = '{payment:N}'", "test_bank_core");
+        stage.Messenger.Changes = null;
         Assert.Equal("completed", await stage.TurnAsync(payment, 2 * Second)); // an answer that fits still counts
     }
 

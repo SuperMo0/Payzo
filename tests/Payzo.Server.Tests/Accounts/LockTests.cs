@@ -238,8 +238,9 @@ public sealed class LockTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal("wrong-pin", (await _phone.ApproveAsync("removePasskey", "999111")).Problem);
         Assert.Equal("wrong-pin", (await other.SignInAsync("999111")).Problem);
 
-        Assert.Equal("too-many-pins", (await _phone.ApproveAsync("changePin")).Problem);
         Assert.Equal("too-many-pins", (await _phone.UnlockAsync()).Problem);
+        // Most of them were typed on this phone. So waiting isn't enough to approve something here (PaymentLockTests).
+        Assert.Equal("sign-in-again", (await _phone.ApproveAsync("changePin")).Problem);
         Assert.Equal("too-many-pins", (await other.SignInAsync()).Problem);
     }
 
