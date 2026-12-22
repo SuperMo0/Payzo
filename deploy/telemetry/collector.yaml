@@ -13,9 +13,10 @@ processors:
   # new line: it would become part of the pattern.
   #
   # First, ids are set aside, because their digits and dashes can look like a phone number. id.txt
-  # finds ids as the server makes them (UUIDs of version 7). They get an "x" for each dash, and one
-  # in front, which no phone number has. "transform" puts the dashes back, with id-aside.txt. In a
-  # list, a metric or a resource an id can still lose digits: none belongs there.
+  # finds the server's own ids (UUIDs of version 7) and those that .NET makes, such as for its keys
+  # (version 4). They get an "x" for each dash, and one in front, which no phone number has.
+  # "transform" puts the dashes back, with id-aside.txt. In a list, a metric or a resource an id can
+  # still lose digits: none belongs there.
   transform/ids-aside:
     trace_statements:
       # Events are a group of their own. In one group, a span without events would be skipped.

@@ -22,7 +22,7 @@ In case a phone number gets into the log by mistake, a filter replaces it with `
 
 **Why not simply say "a phone number that isn't inside an id"?** Some kinds of search pattern can look at what stands around a match. The kind we use can't. In return, no text can slow it down, however odd it is.
 
-**When in doubt, hide.** A readable id is useful, but a phone number in a log is a mistake that we can't take back. So the filter spares only ids that look exactly like the ones our server makes.
+**When in doubt, hide.** A readable id is useful, but a phone number in a log is a mistake that we can't take back. So the filter spares only what has exactly the shape of an id: five groups of a fixed length, with a few digits that can't be just anything.
 
 The filter runs in two places: in the server, for what it prints, and in the collector, for what we store. Both read the same patterns, from `deploy/telemetry/personal-data`, so they look for the same things.
 
@@ -44,7 +44,7 @@ A mistake like this is called a **race**: two things happen at almost the same t
 
 ## How we know it works
 
-- A test tries 10,000 ids in the server's filter, and another one sends 2,000 through the real collector, each with a phone number right beside it.
+- A test tries 20,000 ids in the server's filter, and another one sends 2,000 through the real collector, each with a phone number right beside it.
 - A test lets exactly one answer through after the phone said "offline", so it doesn't depend on luck. Another one plays a phone that is wrong about it.
 - Each of them was seen failing before the repair, and the search for markers found a planted one.
 

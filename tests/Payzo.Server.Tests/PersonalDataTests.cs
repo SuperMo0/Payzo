@@ -46,9 +46,12 @@ public sealed class PersonalDataTests
         var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
         for (var hour = 0; hour < 10_000; hour++)
         {
-            var id = Guid.CreateVersion7(start.AddHours(hour));
-            var text = $"Customer {id} {id}/{id}, /people?next=%2Fid%3D{id}";
-            Assert.Equal(text, PersonalData.Mask(text, []));
+            // Our own, and what .NET gives its keys.
+            foreach (var id in (Guid[])[Guid.CreateVersion7(start.AddHours(hour)), Guid.NewGuid()])
+            {
+                var text = $"Customer {id} {id}/{id}, /people?next=%2Fid%3D{id}";
+                Assert.Equal(text, PersonalData.Mask(text, []));
+            }
         }
     }
 
