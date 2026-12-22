@@ -58,6 +58,6 @@ All colours, also those for success, warnings and errors, are in [`tokens.css`](
 | A light ground | mark: [orange](mark-orange.svg), [black](mark-black.svg) · بايزو: [orange](wordmark-arabic-orange.svg), [black](wordmark-arabic-black.svg) · payzo: [orange](wordmark-latin-orange.svg), [black](wordmark-latin-black.svg) |
 | A dark ground | mark: [orange](mark-orange-on-dark.svg), [white](mark-white.svg) · بايزو: [orange](wordmark-arabic-orange-on-dark.svg), [white](wordmark-arabic-white.svg) · payzo: [orange](wordmark-latin-orange-on-dark.svg), [white](wordmark-latin-white.svg) |
 | The app's icon | [`app-icon.svg`](app-icon.svg), and in every size a phone asks for: [`src/icons`](../../web/apps/payzo/src/icons) |
-| A screen of our apps | `Wordmark` and `Mark` from `@payzo/ui/logo` |
+| The name on a screen of our apps | `Wordmark` from `@payzo/ui/logo` |
 
 **To change the logo,** edit [`drawing.ts`](../../web/packages/ui/src/logo/drawing.ts) and run `pnpm brand` in `web/`. It makes all of these files again. A test fails when one of them, or a colour in the table above, is old.

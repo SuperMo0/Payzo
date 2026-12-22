@@ -5,6 +5,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 import { brotliCopies } from "./vite/brotli.ts"
+import { manifest } from "./vite/manifest.ts"
 
 // `pnpm dev` reloads the app as you edit it and uses the server of a running local stack.
 const stack = process.env.PAYZO_URL ?? "http://localhost:8080"
@@ -15,6 +16,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     firstPaint(),
+    manifest(),
     brotliCopies(),
   ],
   resolve: { alias: { "@": resolve(import.meta.dirname, "src") } },

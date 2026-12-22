@@ -1,6 +1,6 @@
 /*
- * The Payzo logo. Every picture of it is made from these shapes: the `Mark` and `Wordmark`
- * components, the app's icons and the files in docs/brand. After a change, run `pnpm brand` in web/.
+ * The Payzo logo. Every picture of it is made from these shapes: the `Wordmark` component, the
+ * app's icons and the files in docs/brand. After a change, run `pnpm brand` in web/.
  *
  * Lines are four units thick, in the mark's arcs and in both scripts, and their ends are round. A shape
  * inside another one is a hole (`fill-rule: evenodd`).

@@ -1,7 +1,7 @@
 import { Choice } from "@payzo/ui/choice"
 import { amountText, inDigits } from "@payzo/ui/lib/format"
 import { changeLook, type Preferences, useLook } from "@payzo/ui/lib/look"
-import { startTransition, useOptimistic, useState } from "react"
+import { type ReactNode, startTransition, useOptimistic, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Screen } from "@/shared/screen"
 
@@ -11,7 +11,8 @@ const LANGUAGES = [
   { value: "en", label: <span lang="en">English</span> },
 ] as const
 
-export function MeScreen() {
+/** `children` are what other features add, below the choices. */
+export function MeScreen({ children }: { children?: ReactNode }) {
   const { t } = useTranslation()
   const { language, digits, theme } = useLook()
   // The tap shows at once. If the new language's words don't arrive, it goes back to the old one.
@@ -76,6 +77,7 @@ export function MeScreen() {
           }}
         />
         <p className="text-sm text-muted">{t("me.remembered")}</p>
+        {children}
       </div>
     </Screen>
   )

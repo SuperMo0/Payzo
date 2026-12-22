@@ -49,6 +49,7 @@ const PIXELS = {
 export async function brandFiles(browser: Browser) {
   const files: Record<string, string | Buffer> = {
     "web/apps/payzo/src/icons/favicon.svg": alone(mark, orange.light),
+    "web/apps/payzo/src/icons/app-icon.svg": appIcon(48, 11),
     "docs/brand/app-icon.svg": appIcon(48, 11),
   }
   const drawings = {

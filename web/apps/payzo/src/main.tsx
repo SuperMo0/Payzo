@@ -1,4 +1,5 @@
 import "./shared/telemetry"
+import "./features/install/install"
 import "./index.css"
 import { ErrorState } from "@payzo/ui/error-state"
 import { useLook } from "@payzo/ui/lib/look"

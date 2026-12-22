@@ -135,7 +135,7 @@ for (const kind of ["code", "fonts"] as const) {
   const before = record[kind]
   const grown = Object.entries(sizes[kind])
     .map(([name, size]) => ({ name, by: size - (before[name] ?? 0) }))
-    .filter(({ by }) => by > 0)
+    .filter(({ by }) => by >= 100) // the rest is noise
     .sort((one, other) => other.by - one.by)
   for (const { name, by } of grown)
     console.error(`  +${kB(by)}  ${name}${name in before ? "" : " (new)"}`)

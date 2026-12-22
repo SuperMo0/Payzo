@@ -1,5 +1,6 @@
 import { noop } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
+import { InstallOffer } from "@/features/install/install-offer"
 import { WelcomeScreen } from "@/features/welcome/welcome-screen"
 import { getGetWelcomeQueryOptions } from "@/shared/api/generated/payzo"
 
@@ -8,5 +9,13 @@ export const Route = createFileRoute("/")({
   loader: ({ context }) => {
     context.queryClient.query(getGetWelcomeQueryOptions()).catch(noop)
   },
-  component: WelcomeScreen,
+  component: Home,
 })
+
+function Home() {
+  return (
+    <WelcomeScreen>
+      <InstallOffer />
+    </WelcomeScreen>
+  )
+}

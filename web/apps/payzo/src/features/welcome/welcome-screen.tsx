@@ -1,27 +1,36 @@
 import { ErrorState } from "@payzo/ui/error-state"
 import { Loading, Skeleton } from "@payzo/ui/loading"
 import { Wordmark } from "@payzo/ui/logo"
+import type { ReactNode } from "react"
 import { useGetWelcome } from "@/shared/api/generated/payzo"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
 import { usePageTitle } from "@/shared/page-title"
 import { Welcome } from "./welcome"
 
-export function WelcomeScreen() {
+/** `children` come after the message, once it is there. */
+export function WelcomeScreen({ children }: { children?: ReactNode }) {
   usePageTitle()
   return (
     <>
       <Wordmark className="h-8 self-start text-brand" />
-      <WelcomeContent />
+      <WelcomeContent>{children}</WelcomeContent>
     </>
   )
 }
 
-function WelcomeContent() {
+function WelcomeContent({ children }: { children?: ReactNode }) {
   const welcome = useGetWelcome()
   const error = useLastError(welcome)
 
-  if (welcome.data) return <Welcome message={welcome.data.message} />
+  if (welcome.data) {
+    return (
+      <>
+        <Welcome message={welcome.data.message} />
+        {children}
+      </>
+    )
+  }
 
   if (error) {
     return (
