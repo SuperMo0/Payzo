@@ -65,7 +65,7 @@ public partial class _20261222173717_AddReceivingAccounts : Migration
             -- a row. It waits for the end of the transaction, because the two tables need each other.
             alter table banks.linked_accounts add constraint uq_linked_accounts_customer_id_id unique (customer_id, id);
             alter table banks.receiving_accounts add constraint fk_receiving_accounts_linked_accounts
-              foreign key (account_id) references banks.linked_accounts (id);
+              foreign key (customer_id, account_id) references banks.linked_accounts (customer_id, id);
             alter table banks.linked_accounts add constraint fk_linked_accounts_receiving_accounts
               foreign key (customer_id) references banks.receiving_accounts (customer_id) deferrable initially deferred;
 

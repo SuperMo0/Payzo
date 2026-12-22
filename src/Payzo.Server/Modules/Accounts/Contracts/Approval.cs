@@ -32,7 +32,7 @@ public sealed record ApprovalSubject
     /// <param name="account">The id of the linked account.</param>
     /// <param name="receiveAt">Where money arrives instead, if the person had to choose that.</param>
     public static ApprovalSubject RemoveAccount(Guid account, Guid? receiveAt) =>
-        new(receiveAt == Guid.Empty ? "remove-account" : $"remove-account/{account}");
+        new(receiveAt is null ? $"remove-account/{account}" : $"remove-account/{account}/receive-at/{receiveAt}");
 
     /// <summary>Letting money arrive in another linked bank account.</summary>
     /// <param name="account">The id of the linked account.</param>

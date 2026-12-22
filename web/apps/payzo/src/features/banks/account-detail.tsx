@@ -21,7 +21,7 @@ export function AccountDetail({
   return (
     <>
       {t("home.accounts.ending", { digits: inDigits(ending, look) })}
-      {receives && !(isOnly && ending === "") ? (
+      {receives && !isOnly ? (
         <span className="block">
           <Badge>{t("accounts.receives")}</Badge>
         </span>

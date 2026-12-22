@@ -57,7 +57,6 @@ function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
           detail={
             <AccountDetail account={account} isOnly={accounts.length === 1} />
           }
-          end={account.receives ? "Receives money" : undefined}
           arrow
         />
       ))}
