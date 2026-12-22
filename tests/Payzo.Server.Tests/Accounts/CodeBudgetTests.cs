@@ -66,9 +66,11 @@ public sealed class CodeBudgetTests(PayzoServer server) : IAsyncLifetime
         for (var i = 0; i < 3; i++)
         {
             Assert.Equal("verifyPin", (await one.ProveAsync(number)).Step);
+            await one.SignInAsync();
         }
 
         Assert.Equal("verifyPin", (await other.ProveAsync(otherNumber)).Step);
+        await other.SignInAsync();
         Assert.Equal("sign-up-paused", (await other.AskForCodeAsync(otherNumber)).Problem);
     }
 
