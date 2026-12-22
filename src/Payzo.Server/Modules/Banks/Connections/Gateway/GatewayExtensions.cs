@@ -1,0 +1,105 @@
+using System.Net.Security;
+using System.Security.Cryptography.X509Certificates;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using OpenIddict.Client;
+using Payzo.Server.Modules.Banks.Keys;
+using Payzo.Server.Security;
+using static OpenIddict.Abstractions.OpenIddictConstants;
+
+namespace Payzo.Server.Modules.Banks.Connections.Gateway;
+
+internal static class GatewayExtensions
+{
+    /// <summary>
+    /// A connection for each gateway in the settings. The settings are read here already, because each gets HTTP clients of
+    /// its own. If something is wrong with them, <see cref="BanksSettings.Validator"/> stops the server.
+    /// </summary>
+    public static void AddGateways(this IHostApplicationBuilder builder)
+    {
+        var services = builder.Services;
+        services.AddOpenIddict().AddClient(client =>
+        {
+            client.AllowAuthorizationCodeFlow().AllowRefreshTokenFlow();
+            client.SetStateTokenLifetime(LinkBelongsToThisPerson.LinkLasts);
+            // The state is encrypted and signed by Data Protection, with the keys that all copies of the server share.
+            // OpenIddict wants keys of its own all the same, and never uses them. LinkBelongsToThisPerson makes sure
+            // that a state counts once, so there is no need for its table.
+            client.UseDataProtection();
+            client.AddEphemeralEncryptionKey().AddEphemeralSigningKey();
+            client.DisableTokenStorage();
+
+            client.UseAspNetCore()
+                .DisableAutomaticAuthenticationSchemeForwarding()
+                // The program in front of the server speaks HTTPS. The settings make sure that every address has it.
+                .DisableTransportSecurityRequirement()
+                .Configure(options => options.CookieBuilder = HostCookies.Named("payzo-bank-link"));
+
+            client.UseSystemNetHttp()
+                // By itself, OpenIddict tries again up to four times and waits longer each time. A code works only once, and
+                // the person is waiting, so they decide whether to try again.
+                .Configure(options => options.HttpResiliencePipeline = null)
+                .ConfigureHttpClientHandler((registration, handler) =>
+                    handler.ServerCertificateCustomValidationCallback = (_, shown, _, errors) => IsTheGateway(registration, shown, errors));
+            client.AddEventHandler(LinkBelongsToThisPerson.Descriptor);
+        });
+        services.AddOptions<OpenIddictClientOptions>().Configure<IOptions<BanksSettings>, IBankingKeys>((options, settings, keys) =>
+        {
+            options.RedirectionEndpointUris.AddRange(settings.Value.ReturnAddresses);
+            options.Registrations.AddRange(settings.Value.Gateways.Select(gateway => Register(gateway, keys)));
+        });
+
+        foreach (var gateway in builder.Configuration.GetSection($"{BanksSettings.Section}:{nameof(BanksSettings.Gateways)}").Get<GatewaySettings[]>() ?? [])
+        {
+            services.AddSingleton<IBankConnection>(provider => ActivatorUtilities.CreateInstance<GatewayConnection>(provider, gateway));
+            services.AddHttpClient(GatewayConnection.HttpClientFor(gateway.Id)).ConfigurePrimaryHttpMessageHandler(provider => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false, // a token goes only to the address in the settings
+                SslOptions =
+                {
+                    ClientCertificates = [provider.GetRequiredService<IBankingKeys>().Connection],
+                    CertificateChainPolicy = PolicyFor(gateway.Certificate),
+                },
+            });
+        }
+    }
+
+    private static OpenIddictClientRegistration Register(GatewaySettings gateway, IBankingKeys keys) => new()
+    {
+        RegistrationId = gateway.Id,
+        ProviderName = gateway.Id,
+        Issuer = gateway.Issuer,
+        ConfigurationEndpoint = new Uri(gateway.ServerAddress!, ".well-known/openid-configuration"),
+        ClientId = gateway.ClientId,
+        ClientType = ClientTypes.Confidential,
+        Scopes = { Scopes.OfflineAccess, GatewayConnection.AccountPermission, GatewayConnection.PaymentsPermission },
+        // Not for signing: this is where OpenIddict looks for the certificate to show.
+        SigningCredentials = { new SigningCredentials(new X509SecurityKey(keys.Connection), SecurityAlgorithms.EcdsaSha256) },
+        ClientAuthenticationMethods = { ClientAuthenticationMethods.SelfSignedTlsClientAuth },
+        CodeChallengeMethods = { CodeChallengeMethods.Sha256 },
+        Properties = { [nameof(GatewaySettings.Certificate)] = PolicyFor(gateway.Certificate) },
+    };
+
+    /// <summary>Null means the usual check, which every browser makes.</summary>
+    private static X509ChainPolicy? PolicyFor(string certificate) => certificate.Length == 0 ? null : new()
+    {
+        TrustMode = X509ChainTrustMode.CustomRootTrust,
+        CustomTrustStore = { X509Certificate2.CreateFromPem(certificate) },
+        RevocationMode = X509RevocationMode.NoCheck, // the settings name it, and changing them takes it back
+    };
+
+    /// <summary>
+    /// The same check as <see cref="SslClientAuthenticationOptions.CertificateChainPolicy"/> makes, for the kind of handler
+    /// that OpenIddict needs, which doesn't have it.
+    /// </summary>
+    private static bool IsTheGateway(OpenIddictClientRegistration registration, X509Certificate2? shown, SslPolicyErrors errors)
+    {
+        if (registration.Properties.GetValueOrDefault(nameof(GatewaySettings.Certificate)) is not X509ChainPolicy policy)
+        {
+            return errors == SslPolicyErrors.None;
+        }
+
+        using var chain = new X509Chain { ChainPolicy = policy.Clone() };
+        return errors is SslPolicyErrors.None or SslPolicyErrors.RemoteCertificateChainErrors && shown is not null && chain.Build(shown);
+    }
+}

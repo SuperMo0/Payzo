@@ -102,7 +102,7 @@
         "tags": [
           "Accounts"
         ],
-        "summary": "Says whether somebody is signed in on this phone.",
+        "summary": "Says whether somebody is signed in on this phone, and whether the money is real.",
         "operationId": "getSession",
         "responses": {
           "200": {
@@ -159,6 +159,289 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/banks": {
+      "get": {
+        "tags": [
+          "Banks"
+        ],
+        "summary": "The banks where an account can be linked.",
+        "operationId": "getBanks",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BankResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/linked-accounts": {
+      "get": {
+        "tags": [
+          "Banks"
+        ],
+        "summary": "The bank accounts that the person has linked, the oldest first.",
+        "operationId": "getLinkedAccounts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LinkedAccountResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bank-links": {
+      "post": {
+        "tags": [
+          "Banks"
+        ],
+        "summary": "Asks a bank to link an account, and says where the person agrees to it.",
+        "operationId": "startLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartLinkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "424": {
+            "description": "Failed Dependency",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bank-links/answer": {
+      "post": {
+        "tags": [
+          "Banks"
+        ],
+        "summary": "Links the account, once the person has agreed at the bank and come back.",
+        "operationId": "finishLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "424": {
+            "description": "Failed Dependency",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -585,6 +868,35 @@
         },
         "additionalProperties": false
       },
+      "BankAbility": {
+        "enum": [
+          "liveBalance",
+          "findName",
+          "instantAnswer"
+        ]
+      },
+      "BankResponse": {
+        "required": [
+          "id",
+          "name",
+          "abilities"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "abilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankAbility"
+            }
+          }
+        }
+      },
       "CheckCodeRequest": {
         "required": [
           "code"
@@ -598,14 +910,86 @@
         },
         "additionalProperties": false
       },
+      "FinishLinkRequest": {
+        "required": [
+          "connection",
+          "code",
+          "state",
+          "iss",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "connection": {
+            "maxLength": 50,
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 4096,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "maxLength": 8192,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iss": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "error": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "LinkedAccountResponse": {
+        "required": [
+          "id",
+          "bank",
+          "ending"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bank": {
+            "type": "string"
+          },
+          "ending": {
+            "type": "string"
+          }
+        }
+      },
       "MeResponse": {
         "required": [
-          "phone"
+          "phone",
+          "name"
         ],
         "type": "object",
         "properties": {
           "phone": {
             "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -647,11 +1031,15 @@
       },
       "SessionResponse": {
         "required": [
-          "isSignedIn"
+          "isSignedIn",
+          "isTestMoney"
         ],
         "type": "object",
         "properties": {
           "isSignedIn": {
+            "type": "boolean"
+          },
+          "isTestMoney": {
             "type": "boolean"
           }
         }
@@ -721,6 +1109,31 @@
         },
         "additionalProperties": false
       },
+      "StartLinkRequest": {
+        "required": [
+          "bankId"
+        ],
+        "type": "object",
+        "properties": {
+          "bankId": {
+            "maxLength": 50,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "StartLinkResponse": {
+        "required": [
+          "address"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
       "WelcomeResponse": {
         "required": [
           "message"
@@ -737,6 +1150,9 @@
   "tags": [
     {
       "name": "Accounts"
+    },
+    {
+      "name": "Banks"
     }
   ]
 }

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Codes;
+using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Modules.Accounts.Sessions;
 using Payzo.Server.Modules.Accounts.SignIn;
@@ -38,6 +39,7 @@ internal sealed class AccountsModule : IModule
         builder.Services.AddSingleton<SignInAttempts>();
         builder.Services.AddSingleton<PinTurns>();
         builder.Services.AddScoped<CustomerDirectory>();
+        builder.Services.AddScoped<ICustomerProfile, CustomerProfile>();
         builder.Services.AddScoped<SignInState>();
 
         builder.Services.AddCustomerIdentity();

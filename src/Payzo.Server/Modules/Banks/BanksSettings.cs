@@ -1,0 +1,107 @@
+using System.ComponentModel.DataAnnotations;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using Microsoft.Extensions.Options;
+using Payzo.Server.Modules.Banks.Connections;
+
+namespace Payzo.Server.Modules.Banks;
+
+/// <summary>Which banks Payzo reaches, and how. Checked when the server starts.</summary>
+internal sealed class BanksSettings
+{
+    public const string Section = "Banks";
+
+    /// <summary>
+    /// The page of the app to which banks send people back, without its last part, which names the connection. A deployed app
+    /// has one address. On a developer's computer it has two, and people return to the one they came from.
+    /// </summary>
+    [MinLength(1)]
+    public Uri[] ReturnAddresses { get; init; } = [];
+
+    /// <summary>How often one customer can start a link in an hour.</summary>
+    [Range(1, 1000)]
+    public int MostLinksAnHour { get; init; } = 10;
+
+    /// <summary>How long a bank has to answer everything that one tap of a person needs. The app itself waits ten seconds.</summary>
+    [Range(typeof(TimeSpan), "00:00:01", "00:00:10")]
+    public TimeSpan Patience { get; init; } = TimeSpan.FromSeconds(9);
+
+    /// <summary>Banks and networks that Payzo reaches through a gateway (<see cref="GatewaySettings"/>).</summary>
+    public GatewaySettings[] Gateways { get; init; } = [];
+
+    /// <summary>
+    /// Where the banks of a connection send somebody back who is at this address of the app now. Each connection has a page
+    /// of its own, so an answer can't pass for one of another bank (RFC 9700, section 4.4.2).
+    /// </summary>
+    public Uri ReturnAddressFor(HttpRequest request, IBankConnection connection)
+    {
+        var page = ReturnAddresses.FirstOrDefault(address => address.GetLeftPart(UriPartial.Authority) == request.Headers.Origin) ?? ReturnAddresses[0];
+        return new Uri($"{page.AbsoluteUri.TrimEnd('/')}/{connection.Id}");
+    }
+
+    internal sealed class Validator(IHostEnvironment environment) : IValidateOptions<BanksSettings>
+    {
+        public ValidateOptionsResult Validate(string? name, BanksSettings options)
+        {
+            var banks = options.Gateways.SelectMany(gateway => gateway.Banks).ToList();
+            string[] wrong =
+            [
+                .. options.ReturnAddresses.Where(address => !IsSafe(address)).Select(_ => "ReturnAddresses have to begin with https"),
+                .. from gateway in options.Gateways
+                   where gateway.Issuer is null || gateway.ServerAddress is null || !IsSafe(gateway.Issuer) || !IsSafe(gateway.ServerAddress)
+                   select $"Gateways: {gateway.Id} needs an Issuer and a ServerAddress, both with https",
+                .. from gateway in options.Gateways
+                   where gateway.Certificate.Length > 0 && WhatIsWrong(gateway.Certificate) is not null
+                   select $"Gateways: the Certificate of {gateway.Id} {WhatIsWrong(gateway.Certificate)}",
+                .. options.Gateways.CountBy(gateway => gateway.Id).Where(id => id.Value > 1 || id.Key.Length == 0).Select(id => $"Gateways: the Id \"{id.Key}\" is missing or used twice"),
+                .. banks.CountBy(bank => bank.Id).Where(id => id.Value > 1 || id.Key.Length == 0).Select(id => $"Gateways: the bank \"{id.Key}\" is missing or there twice"),
+                .. options.Gateways.Select(gateway => gateway.IsTest).Distinct().Skip(1).Select(_ => "Gateways: test money and real money can't be in the same Payzo"),
+            ];
+            return wrong is [] ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(wrong.Select(one => $"{Section}:{one}."));
+        }
+
+        private bool IsSafe(Uri address) => address.IsAbsoluteUri && (address.Scheme == Uri.UriSchemeHttps || environment.IsDevelopment());
+
+        private string? WhatIsWrong(string pem)
+        {
+            try
+            {
+                using var certificate = X509Certificate2.CreateFromPem(pem);
+                return certificate.Subject.Contains("local-only", StringComparison.Ordinal) && !environment.IsDevelopment()
+                    ? "is one of the public ones for a developer's own computer" : null;
+            }
+            catch (CryptographicException)
+            {
+                return "is not a certificate in PEM";
+            }
+        }
+    }
+}
+
+/// <summary>A program at a bank, or at a network of banks, that speaks FAPI 2.0 as ADR 0004 says.</summary>
+internal sealed class GatewaySettings
+{
+    /// <summary>A short name for the log and for the address to which people come back.</summary>
+    public string Id { get; init; } = "";
+
+    /// <summary>Whether the money there is only for trying things out.</summary>
+    public bool IsTest { get; init; }
+
+    /// <summary>What the gateway calls itself. It is also where people go with their browser.</summary>
+    public Uri? Issuer { get; init; }
+
+    /// <summary>Where Payzo's servers go, with their certificate.</summary>
+    public Uri? ServerAddress { get; init; }
+
+    /// <summary>What the gateway calls Payzo.</summary>
+    public string ClientId { get; init; } = "payzo";
+
+    /// <summary>The certificate that the gateway's address has to show, in PEM. Empty if one that every browser trusts will do.</summary>
+    public string Certificate { get; init; } = "";
+
+    /// <summary>One bank, or all those of a network.</summary>
+    public BankAtGateway[] Banks { get; init; } = [];
+}
+
+/// <param name="Id">The same as in the gateway's own settings.</param>
+internal sealed record BankAtGateway(string Id, string ArabicName, string EnglishName, BankAbility[] Abilities);

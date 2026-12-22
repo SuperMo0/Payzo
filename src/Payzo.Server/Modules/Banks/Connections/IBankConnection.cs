@@ -1,0 +1,72 @@
+namespace Payzo.Server.Modules.Banks.Connections;
+
+/// <summary>
+/// The one way to reach a bank. A connection stands for one bank, or for a network with several, and hides everything
+/// that is special about them. docs/adr/0004-bank-connection.md says what each has to keep to.
+/// </summary>
+internal interface IBankConnection
+{
+    /// <summary>A short name for the log and for the address to which its banks send people back.</summary>
+    string Id { get; }
+
+    IReadOnlyList<Bank> Banks { get; }
+
+    /// <summary>Asks the bank to link an account. Nothing about the person is in the address that comes back.</summary>
+    /// <param name="link">Who wants to link what.</param>
+    /// <param name="browser">The person's request. A connection can leave a cookie, to know this browser again.</param>
+    /// <returns>The bank's own page, where the person agrees or doesn't.</returns>
+    /// <exception cref="BankConnectionException">The bank didn't answer, or refused.</exception>
+    Task<Uri> StartLinkAsync(LinkStart link, HttpContext browser, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Finishes the link after the person came back. It counts only for the same customer in the same browser, once, and
+    /// only if the answer comes from the bank that was asked.
+    /// </summary>
+    /// <param name="answer">What came back.</param>
+    /// <param name="phoneNumber">The number that the customer has proven. The bank says only whether it knows the person by it.</param>
+    /// <param name="browser">The person's request.</param>
+    /// <exception cref="BankConnectionException">The person didn't agree, the answer doesn't count, or the bank didn't answer.</exception>
+    Task<LinkedAtBank> FinishLinkAsync(LinkReturn answer, string phoneNumber, HttpContext browser, CancellationToken cancellationToken);
+
+    /// <summary>Tells the bank that Payzo doesn't use its permission, so that the bank forgets it.</summary>
+    Task GiveBackAsync(string access, CancellationToken cancellationToken);
+}
+
+/// <param name="PhoneNumber">The one that the customer has proven, such as +963944123456.</param>
+/// <param name="ReturnTo">The page of the app to which the bank sends the person back.</param>
+internal sealed record LinkStart(Guid CustomerId, Bank Bank, string PhoneNumber, Uri ReturnTo);
+
+/// <summary>What the bank put into the address with which the person came back.</summary>
+/// <param name="ReturnedTo">That address, without the rest.</param>
+internal sealed record LinkReturn(string? Code, string? State, string? Issuer, string? Error, Uri ReturnedTo);
+
+/// <summary>What the bank says once the person has agreed.</summary>
+/// <param name="PersonReference">The bank's lasting reference for this person. It is the same for each of their accounts.</param>
+/// <param name="IsAdult">Null if the bank doesn't say.</param>
+/// <param name="PhoneMatches">Whether the bank knows the person by the number that Payzo asked about. It never says by which one instead.</param>
+/// <param name="Access">What the connection needs to use the account later. Only the connection can read it. It is a secret.</param>
+internal sealed record LinkedAtBank(
+    Bank Bank, string PersonReference, string Name, bool? IsAdult, bool PhoneMatches, string AccountNumber, string Access);
+
+internal enum BankProblem
+{
+    /// <summary>The bank didn't answer in time, or had a problem of its own.</summary>
+    NoAnswer,
+
+    /// <summary>The person said no on the bank's page.</summary>
+    Cancelled,
+
+    /// <summary>What came back belongs to another person, another browser or another bank, or was used before, or is too old.</summary>
+    NotThisLink,
+
+    /// <summary>The bank refused, or said something that makes no sense.</summary>
+    Refused,
+}
+
+/// <param name="problem">What Payzo does about it.</param>
+/// <param name="detail">For the log: what the bank's program said. Never anything about the person.</param>
+internal sealed class BankConnectionException(BankProblem problem, string? detail, Exception? cause = null)
+    : Exception($"{problem}: {detail}", cause)
+{
+    public BankProblem Problem => problem;
+}

@@ -5,7 +5,8 @@ using Payzo.Server.Security;
 namespace Payzo.Server.Modules.Accounts.Customers;
 
 /// <param name="Phone">The person's phone number, with only its last digits: +963••••••456.</param>
-internal sealed record MeResponse(string Phone);
+/// <param name="Name">As their bank has checked it. Null until they link an account.</param>
+internal sealed record MeResponse(string Phone, string? Name);
 
 internal static class GetMe
 {
@@ -15,9 +16,10 @@ internal static class GetMe
                 CancellationToken cancellationToken) =>
             {
                 await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-                var phone = await database.Customers.Select(me => me.Phone).SingleAsync(cancellationToken);
+                var me = await database.Customers.Select(me => new { me.Phone, me.Name }).SingleAsync(cancellationToken);
                 return TypedResults.Ok(new MeResponse(
-                    new PhoneNumber(encryption.Decrypt(phone, Customer.PhonePlace(customer.Id))).Masked));
+                    new PhoneNumber(encryption.Decrypt(me.Phone, Customer.PhonePlace(customer.Id))).Masked,
+                    me.Name is { } name ? encryption.Decrypt(name, Customer.NamePlace(customer.Id)) : null));
             })
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .WithName("getMe")

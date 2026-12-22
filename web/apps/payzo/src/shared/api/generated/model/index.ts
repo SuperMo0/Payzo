@@ -7,8 +7,13 @@
 
 export * from './askForCodeBody.zod';
 export * from './askForCodeRequest.zod';
+export * from './bankAbility.zod';
+export * from './bankResponse.zod';
 export * from './checkCodeBody.zod';
 export * from './checkCodeRequest.zod';
+export * from './finishLinkBody.zod';
+export * from './finishLinkRequest.zod';
+export * from './linkedAccountResponse.zod';
 export * from './meResponse.zod';
 export * from './problemDetails.zod';
 export * from './sessionResponse.zod';
@@ -18,4 +23,7 @@ export * from './signInResponse.zod';
 export * from './signInStep.zod';
 export * from './signUpBody.zod';
 export * from './signUpRequest.zod';
+export * from './startLinkBody.zod';
+export * from './startLinkRequest.zod';
+export * from './startLinkResponse.zod';
 export * from './welcomeResponse.zod';

@@ -63,7 +63,7 @@ export const getGetSessionUrl = () => {
 }
 
 /**
- * @summary Says whether somebody is signed in on this phone.
+ * @summary Says whether somebody is signed in on this phone, and whether the money is real.
  */
 export const getSession = async ( options?: Parameters<typeof request>[1]): Promise<SessionResponse> => {
 
@@ -111,7 +111,7 @@ export type GetSessionQueryResult = NonNullable<Awaited<ReturnType<typeof getSes
 export type GetSessionQueryError = ErrorType<ProblemDetails>
 
 
-/** @summary Says whether somebody is signed in on this phone. */
+/** @summary Says whether somebody is signed in on this phone, and whether the money is real. */
 export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TError = ErrorType<ProblemDetails>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -122,7 +122,7 @@ export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TE
       >, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError> }
-/** @summary Says whether somebody is signed in on this phone. */
+/** @summary Says whether somebody is signed in on this phone, and whether the money is real. */
 export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -133,12 +133,12 @@ export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TE
       >, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError> }
-/** @summary Says whether somebody is signed in on this phone. */
+/** @summary Says whether somebody is signed in on this phone, and whether the money is real. */
 export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError> }
-/** @summary Says whether somebody is signed in on this phone. */
+/** @summary Says whether somebody is signed in on this phone, and whether the money is real. */
 export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
