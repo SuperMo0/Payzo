@@ -47,7 +47,12 @@ internal static class GetBalance
                 catch (BankConnectionException error)
                 {
                     logger.BalanceFailed(account.Bank.Id, error.Problem, error.Message);
-                    return error.Problem == BankProblem.LinkEnded ? BalanceProblems.LinkEnded : LinkProblems.BankSilent;
+                    return error.Problem switch
+                    {
+                        BankProblem.LinkEnded => BalanceProblems.LinkEnded,
+                        BankProblem.NoAnswer => LinkProblems.BankSilent,
+                        _ => BalanceProblems.Unclear,
+                    };
                 }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {

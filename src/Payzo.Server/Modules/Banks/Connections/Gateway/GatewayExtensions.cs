@@ -5,6 +5,7 @@ using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Client;
 using OpenIddict.Client.SystemNetHttp;
 using Payzo.Server.Modules.Banks.Keys;
+using Payzo.Server.Operations;
 using Payzo.Server.Security;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -77,6 +78,7 @@ internal static class GatewayExtensions
                     options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(3);
                     options.Retry.MaxRetryAttempts = 1;
                     options.Retry.Delay = TimeSpan.FromMilliseconds(200);
+                    options.Retry.RepeatOnlyWhatIsSafe();
                     options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(7);
                 });
         }

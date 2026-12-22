@@ -16,6 +16,10 @@ internal static class BalanceProblems
     public static ProblemHttpResult LinkEnded =>
         Problems.Problem("link-ended", "The bank's permission has ended. The person can link the account again.", StatusCodes.Status409Conflict);
 
+    /// <summary>The bank isn't silent, so the app doesn't say so. It says only that there is no balance to show.</summary>
+    public static ProblemHttpResult Unclear =>
+        Problems.Problem("balance-unclear", "The bank refused, or gave an answer that doesn't count.", StatusCodes.Status424FailedDependency);
+
     public static ProblemHttpResult TooMany(HttpContext context, TimeSpan wait) =>
         Problems.TooMany(context, "too-many-balances", "The balance was asked for too often.", wait);
 }

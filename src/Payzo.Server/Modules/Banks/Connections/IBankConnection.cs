@@ -79,10 +79,20 @@ internal sealed record LinkReturn(string? Code, string? State, string? Issuer, s
 internal sealed record LinkedAtBank(
     Bank Bank, string PersonReference, string Name, bool? IsAdult, bool PhoneMatches, string AccountNumber, string Access);
 
+/// <remarks>
+/// Where money moves, <see cref="NoAnswer"/> and <see cref="Unclear"/> both mean that the bank may have done what it was
+/// asked. Such a payment is checking, and never refused (docs/agents/money.md).
+/// </remarks>
 internal enum BankProblem
 {
     /// <summary>The bank didn't answer in time, or had a problem of its own.</summary>
     NoAnswer,
+
+    /// <summary>
+    /// The bank answered, and we can't tell what: it makes no sense, belongs to another question, or isn't signed as it
+    /// should be.
+    /// </summary>
+    Unclear,
 
     /// <summary>The person said no on the bank's page.</summary>
     Cancelled,
@@ -93,7 +103,7 @@ internal enum BankProblem
     /// <summary>What the bank gave for this account doesn't count any more. The person can link it again.</summary>
     LinkEnded,
 
-    /// <summary>The bank refused, or said something that makes no sense.</summary>
+    /// <summary>The bank said no, and did nothing.</summary>
     Refused,
 }
 

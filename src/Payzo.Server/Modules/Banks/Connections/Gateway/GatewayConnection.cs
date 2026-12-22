@@ -44,8 +44,8 @@ internal sealed class GatewayConnection(
     public IReadOnlyList<Bank> Banks { get; } = [.. gateway.Banks.Select(bank => new Bank(bank.Id, bank.ArabicName, bank.EnglishName, bank.Abilities ?? []))];
 
     /// <summary>
-    /// For questions that aren't part of OAuth: the client with Payzo's certificate. It asks again by itself, so never move
-    /// money with it.
+    /// For everything that isn't part of OAuth: the client with Payzo's certificate. It repeats a request by itself only if
+    /// that is marked as <see cref="SafeToRepeat"/>.
     /// </summary>
     public static string HttpClientFor(string gateway) => $"bank-gateway:{gateway}";
 
@@ -117,7 +117,7 @@ internal sealed class GatewayConnection(
             || person.GetClaim(Claims.Name) is not { Length: > 0 and <= 140 } name
             || person.GetClaim("account_number") is not { Length: > 0 and <= 34 } number)
         {
-            throw new BankConnectionException(BankProblem.Refused, "It said too little about the person, or named another bank than the one that was asked.");
+            throw new BankConnectionException(BankProblem.Unclear, "It said too little about the person, or named another bank than the one that was asked.");
         }
 
         bool? isAdult = bool.TryParse(person.GetClaim("age_over_18"), out var adult) ? adult : null;
@@ -137,7 +137,7 @@ internal sealed class GatewayConnection(
         }
         catch (BadMessageException error)
         {
-            throw new BankConnectionException(BankProblem.Refused, $"Its answer about a balance doesn't count. {error.Message}", error);
+            throw new BankConnectionException(BankProblem.Unclear, $"Its answer about a balance doesn't count. {error.Message}", error);
         }
     }
 
@@ -166,10 +166,10 @@ internal sealed class GatewayConnection(
         question.Content = JsonContent.Create(new PhoneQuestion(phoneNumber));
         try
         {
-            using var response = await http.CreateClient(HttpClientFor(gateway.Id)).SendAsync(question, cancellationToken);
+            using var response = await http.CreateClient(HttpClientFor(gateway.Id)).SendAsync(question.MarkAsSafeToRepeat(), cancellationToken);
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<PhoneAnswer>(cancellationToken))?.Matches
-                ?? throw new BankConnectionException(BankProblem.Refused, "It didn't say whether the phone number matches.");
+                ?? throw new BankConnectionException(BankProblem.Unclear, "It didn't say whether the phone number matches.");
         }
         catch (Exception error) when (error is HttpRequestException or ExecutionRejectedException or JsonException)
         {
@@ -199,7 +199,7 @@ internal sealed class GatewayConnection(
         }
     }
 
-    /// <summary>Sends a signed question, and opens the signed answer to it.</summary>
+    /// <summary>Sends a signed question, and opens the signed answer to it. A question changes nothing, so it can be sent again.</summary>
     /// <returns>The ISO message in the answer.</returns>
     private async Task<string> AskAsync(
         string address, string token, string id, string questionKind, string question, string answerKind, CancellationToken cancellationToken)
@@ -212,7 +212,7 @@ internal sealed class GatewayConnection(
         try
         {
             var bankClient = http.CreateClient(HttpClientFor(gateway.Id));
-            using var response = await bankClient.SendAsync(request, cancellationToken);
+            using var response = await bankClient.SendAsync(request.MarkAsSafeToRepeat(), cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 throw new BankConnectionException(
@@ -220,7 +220,8 @@ internal sealed class GatewayConnection(
                     {
                         HttpStatusCode.Forbidden => BankProblem.LinkEnded, // somebody ended it in the bank's own system
                         >= HttpStatusCode.InternalServerError => BankProblem.NoAnswer,
-                        _ => BankProblem.Refused,
+                        >= HttpStatusCode.BadRequest => BankProblem.Refused,
+                        _ => BankProblem.Unclear,
                     },
                     $"It answered {(int)response.StatusCode} at {address}.");
             }
