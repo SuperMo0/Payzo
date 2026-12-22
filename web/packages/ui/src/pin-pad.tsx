@@ -1,8 +1,8 @@
-import { cn } from "cn"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { Problem } from "./error-state.tsx"
 import { Keypad } from "./keypad.tsx"
+import { cn } from "./lib/cn.ts"
 import { inDigits } from "./lib/format.ts"
 import { useLook } from "./lib/look.ts"
 
@@ -25,6 +25,11 @@ type PinPadProps = {
   autoFocus?: boolean
   /** The first heading of a screen is an `h1`. Below a screen's title, this is an `h2`. */
   heading?: "h1" | "h2"
+  /**
+   * What stands above it, such as a title and the button for Face ID. Give the button `mt-auto`, so that it is
+   * within reach of a thumb. The label then moves down to the places.
+   */
+  children?: ReactNode
 }
 
 /**
@@ -39,6 +44,7 @@ export function PinPad({
   initialError,
   autoFocus = false,
   heading: Heading = "h2",
+  children,
 }: PinPadProps) {
   const { t } = useTranslation("ui")
   const look = useLook()
@@ -84,8 +90,11 @@ export function PinPad({
       error={error}
       busy={complete}
       onKey={press}
+      above={
+        children ?? <Heading className="px-2 pb-4 text-2xl">{label}</Heading>
+      }
     >
-      <Heading className="text-lg">{label}</Heading>
+      {children ? <Heading className="mb-3 text-lg">{label}</Heading> : null}
       <span role="status" className="sr-only">
         {complete
           ? t("pin.checking")
@@ -99,7 +108,7 @@ export function PinPad({
       <div
         aria-hidden
         className={cn(
-          "my-6 flex gap-4",
+          "flex w-full max-w-76 gap-2",
           error && "motion-safe:animate-refuse",
           complete && "motion-safe:animate-pulse",
         )}
@@ -107,13 +116,16 @@ export function PinPad({
         {Array.from({ length: LENGTH }, (_, place) => (
           <span
             key={place}
-            className={cn(
-              "size-4 rounded-full transition-[scale]",
-              place < entered
-                ? "border-8 border-ink"
-                : "scale-75 border-2 border-line-strong",
-            )}
-          />
+            // The ring stays around the ball, whose orange is faint on a light screen.
+            className="aspect-square flex-1 rounded-full border-2 border-line-strong bg-control"
+          >
+            <span
+              className={cn(
+                "block size-full ball transition-[scale]",
+                place < entered ? "scale-100" : "scale-0",
+              )}
+            />
+          </span>
         ))}
       </div>
     </Keypad>

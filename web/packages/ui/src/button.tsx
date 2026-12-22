@@ -1,12 +1,14 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
-import { cn } from "cn"
 import { LoaderCircle, type LucideIcon } from "lucide-react"
+import { cn } from "./lib/cn.ts"
 
 const VARIANTS = {
   /** The one main action on a screen. */
   primary: "bg-brand text-on-brand",
+  /** Stands out without being the signal, such as "Done". */
+  strong: "bg-strong text-on-strong",
   secondary: "bg-control text-ink",
-  ghost: "text-ink active:bg-surface-strong",
+  ghost: "text-ink active:bg-control",
   /** Something that can't be undone. */
   destructive: "bg-danger-strong text-on-danger-strong",
 }
@@ -23,8 +25,10 @@ export const buttonStyle = ({
   wide = false,
 }: ButtonStyle = {}) =>
   cn(
-    "inline-flex items-center justify-center gap-2 rounded-full border border-transparent px-6 py-2 text-center font-heading text-base font-semibold transition-[scale,background-color] select-none active:not-data-disabled:scale-97 data-disabled:not-aria-busy:bg-surface-strong data-disabled:not-aria-busy:text-muted [&_svg]:size-[1.25em] [&_svg]:shrink-0",
-    wide ? "min-h-14 w-full" : "min-h-12",
+    "inline-flex items-center justify-center gap-2 rounded-button border border-transparent px-5 py-2 text-center font-bold transition-[scale,background-color] select-none active:not-data-disabled:scale-96 data-disabled:not-aria-busy:bg-surface data-disabled:not-aria-busy:text-muted [&_svg]:size-[1.25em] [&_svg]:shrink-0",
+    wide
+      ? "min-h-14.5 w-full text-md leading-tight"
+      : "min-h-12 text-base leading-tight",
     VARIANTS[variant],
   )
 
@@ -60,10 +64,10 @@ export function Button({
   )
 }
 
-/** For a link that looks like an icon button. Give it an `aria-label`. */
+/** For a link that looks like an icon button. Give it an `aria-label`, and on a panel `bg-control`. */
 export const iconButtonStyle = () =>
   cn(
-    "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-transparent bg-control text-ink transition-[scale] active:not-data-disabled:scale-97 data-disabled:text-muted",
+    "inline-flex size-11.5 shrink-0 items-center justify-center rounded-tile border border-transparent bg-surface text-ink transition-[scale] active:not-data-disabled:scale-96 data-disabled:text-muted",
   )
 
 type IconButtonProps = Omit<ButtonPrimitive.Props, "children"> & {

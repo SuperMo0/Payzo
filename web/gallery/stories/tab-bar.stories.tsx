@@ -1,5 +1,5 @@
 import { Tab, TabBar } from "@payzo/ui/tab-bar"
-import { CircleUser, House, ScanLine } from "lucide-react"
+import { User, House, ScanLine } from "lucide-react"
 import { useWords } from "./words.ts"
 
 export default { title: "Tab bar" }
@@ -18,7 +18,7 @@ export const Tabs = () => {
         <Tab href="#scan" icon={ScanLine} main>
           {words.scan}
         </Tab>
-        <Tab href="#me" icon={CircleUser}>
+        <Tab href="#me" icon={User}>
           {words.me}
         </Tab>
       </TabBar>

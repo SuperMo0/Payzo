@@ -1,32 +1,29 @@
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
-import { cn } from "cn"
 import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
 /** The app's main places, at the bottom of the screen. Goes after `<main>` in the page. */
-export function TabBar({
+export const TabBar = ({
   label,
   children,
 }: {
   label: string
   children: ReactNode
-}) {
-  return (
-    <nav
-      aria-label={label}
-      className="sticky bottom-0 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)]"
-    >
-      <ul className="mx-auto grid max-w-md auto-cols-fr grid-flow-col px-1">
-        {children}
-      </ul>
-    </nav>
-  )
-}
+}) => (
+  <nav
+    aria-label={label}
+    className="rounded-t-bar border border-transparent bg-structure pb-[env(safe-area-inset-bottom)]"
+  >
+    <ul className="mx-auto grid max-w-md auto-cols-fr grid-flow-col px-1">
+      {children}
+    </ul>
+  </nav>
+)
 
 type TabProps = useRender.ComponentProps<"a"> & {
   icon: LucideIcon
-  /** The place people come for most. */
+  /** The place people come for most: an orange ball. */
   main?: boolean
 }
 
@@ -44,25 +41,17 @@ export function Tab({
     props: mergeProps<"a">(
       {
         className:
-          "group flex min-h-16 flex-col items-center justify-center rounded-md text-muted -outline-offset-2 aria-[current=page]:text-brand-text",
+          "flex min-h-18.5 flex-col items-center justify-end gap-1 rounded-button pb-3 text-center text-tab text-on-structure-quiet -outline-offset-4 outline-on-structure aria-[current=page]:font-bold aria-[current=page]:text-on-structure",
         children: (
           <>
-            <span
-              className={cn(
-                "flex h-8 w-full max-w-14 items-center justify-center rounded-full transition-colors",
-                main
-                  ? "bg-brand text-on-brand"
-                  : "group-aria-[current=page]:bg-brand-soft",
-              )}
-            >
-              <Icon
-                aria-hidden
-                className="size-5 group-aria-[current=page]:stroke-3"
-              />
-            </span>
-            <span className="text-center font-heading text-tab font-semibold">
-              {children}
-            </span>
+            {main ? (
+              <span className="flex size-10 items-center justify-center ball text-on-brand">
+                <Icon aria-hidden />
+              </span>
+            ) : (
+              <Icon aria-hidden />
+            )}
+            {children}
           </>
         ),
       },

@@ -2,7 +2,7 @@ import { useWindowEvent } from "@mantine/hooks"
 import { ErrorState } from "@payzo/ui/error-state"
 import { waitText } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
-import { Avatar, List, ListRow } from "@payzo/ui/list"
+import { List, ListRow, Tile } from "@payzo/ui/list"
 import { Loading, Skeleton } from "@payzo/ui/loading"
 import { Landmark } from "lucide-react"
 import { useState } from "react"
@@ -13,36 +13,36 @@ import type { BankResponse } from "@/shared/api/generated/model"
 import { problemOf, recordProblem, refusalOf } from "@/shared/api/problem-of"
 import { ServerError } from "@/shared/api/send"
 import { useLastError } from "@/shared/api/use-last-error"
-import { BackLink } from "@/shared/back-link"
-import { usePageTitle } from "@/shared/page-title"
 import { withApproval } from "@/shared/proof/approval"
 import { ApprovalPad } from "@/shared/proof/approval-pad"
+import { Question } from "@/shared/screen"
+import { TopRow } from "@/shared/top-row"
 import "./words"
 
 /** The person picks their bank, and the app goes to that bank's own page. */
 export function ChooseBankScreen() {
   const { t } = useTranslation()
-  usePageTitle(t("link.choose.title"))
   const { chosen, problem, choose, approving, start } = useStart()
   if (approving)
     return (
       <>
-        <BackLink to="/" />
+        <TopRow back="/" />
         <ApprovalPad what="linkAccount" onApproved={start} />
       </>
     )
   return (
-    <>
-      <BackLink to="/" />
-      <h1 className="text-xl">{t("link.choose.title")}</h1>
-      <p className="mt-2 text-muted">{t("link.choose.text")}</p>
+    <Question
+      back="/"
+      title={t("link.choose.title")}
+      text={t("link.choose.text")}
+    >
       {problem ? (
-        <p role="alert" className="mt-4 text-danger">
+        <p role="alert" className="mb-4 px-2 font-bold text-danger">
           {problem}
         </p>
       ) : null}
       <Banks chosen={chosen} onChoose={choose} />
-    </>
+    </Question>
   )
 }
 
@@ -126,13 +126,13 @@ function Banks({
     )
   if (!banks.data)
     return (
-      <Loading className="mt-6 flex flex-col gap-2">
-        <Skeleton className="h-16 rounded-md" />
-        <Skeleton className="h-16 rounded-md" />
+      <Loading className="flex flex-col gap-2">
+        <Skeleton className="h-19 rounded-panel bg-surface" />
+        <Skeleton className="h-19 rounded-panel bg-surface" />
       </Loading>
     )
   return (
-    <List className="mt-6">
+    <List className="flex flex-col gap-2">
       {banks.data.map((bank) => (
         <BankRow
           key={bank.id}
@@ -157,6 +157,7 @@ function BankRow({
   const { t } = useTranslation()
   return (
     <ListRow
+      onItsOwn
       render={
         <button
           type="button"
@@ -166,7 +167,7 @@ function BankRow({
           }}
         />
       }
-      start={<Avatar icon={Landmark} />}
+      start={<Tile icon={Landmark} />}
       title={name}
       detail={busy ? t("link.choose.opening") : undefined}
       arrow

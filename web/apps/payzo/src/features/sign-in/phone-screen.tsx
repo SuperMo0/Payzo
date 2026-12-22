@@ -1,4 +1,5 @@
 import { Button } from "@payzo/ui/button"
+import { Card } from "@payzo/ui/card"
 import { Field } from "@payzo/ui/field"
 import { Form } from "@payzo/ui/form"
 import { inDigits, toWesternDigits } from "@payzo/ui/lib/format"
@@ -12,6 +13,8 @@ import * as z from "zod/mini"
 import { useAskForCode } from "@/shared/api/generated/sign-in"
 import { refusalOf } from "@/shared/api/problem-of"
 import { usePageTitle } from "@/shared/page-title"
+import { TestMoneyNote } from "@/shared/test-money-note"
+import { TopRow } from "@/shared/top-row"
 import { useLanguage } from "@/shared/use-language"
 import { askWithBotCheck, prepareBotCheck } from "./bot-check"
 import { ReceivedCode } from "./received-code"
@@ -87,56 +90,50 @@ export function PhoneScreen() {
   return (
     <>
       <BrandRow />
-      <p className="mt-2 text-sm text-muted">
-        {t("signIn.about", { age: inDigits(ADULT, look) })}
-      </p>
       {notice ? (
-        <p
-          id={noticeId}
-          role="status"
-          className="mt-6 rounded-md bg-surface p-4"
-        >
+        <p id={noticeId} role="status" className="mb-4 rounded-panel panel p-5">
           {t(`signIn.notice.${notice}`)}
         </p>
       ) : null}
-      <h1 className="mt-8 text-xl">{t("signIn.phone.title")}</h1>
-      <p id={textId} className="mt-2 text-muted">
-        {t(
-          signIn?.channels.includes("sms")
-            ? "signIn.phone.textWithSms"
-            : "signIn.phone.text",
-        )}
-      </p>
-      <Form
-        className="mt-6"
-        errors={wrong}
-        onFormSubmit={(typed) => void send(typed)}
-      >
-        <Field
-          label={t("signIn.phone.label")}
-          hint={t("signIn.phone.hint", { start: inDigits("09", look) })}
-          error={wrong.phone}
-          aria-describedby={notice ? `${noticeId} ${textId}` : textId}
-          leftToRight
-          type="tel"
-          autoComplete="tel"
-          enterKeyHint="send"
-          required
-          data-autofocus
-          name="phone"
-          // Whoever comes back to correct the number finds it here.
-          defaultValue={
-            queryClient.getQueryData(signInQuery.queryKey)?.phone ?? ""
-          }
-          onChange={() => {
-            prepareBotCheck()
-            setWrong({})
-            setProblem(undefined)
-            setShowReceivedCode(false)
-          }}
-        />
+      <div className="mb-4 px-2">
+        <h1 className="text-2xl">{t("signIn.phone.title")}</h1>
+        <p id={textId} className="mt-2 text-muted">
+          {t(
+            signIn?.channels.includes("sms")
+              ? "signIn.phone.textWithSms"
+              : "signIn.phone.text",
+          )}
+        </p>
+      </div>
+      <Form errors={wrong} onFormSubmit={(typed) => void send(typed)}>
+        <Card className="p-4">
+          <Field
+            label={t("signIn.phone.label")}
+            hint={t("signIn.phone.hint", { start: inDigits("09", look) })}
+            error={wrong.phone}
+            aria-describedby={notice ? `${noticeId} ${textId}` : textId}
+            leftToRight
+            className="text-typed font-bold"
+            type="tel"
+            autoComplete="tel"
+            enterKeyHint="send"
+            required
+            data-autofocus
+            name="phone"
+            // Whoever comes back to correct the number finds it here.
+            defaultValue={
+              queryClient.getQueryData(signInQuery.queryKey)?.phone ?? ""
+            }
+            onChange={() => {
+              prepareBotCheck()
+              setWrong({})
+              setProblem(undefined)
+              setShowReceivedCode(false)
+            }}
+          />
+        </Card>
         {problem ? (
-          <p role="alert" className="text-danger">
+          <p role="alert" className="px-2 font-bold text-danger">
             {problem}
           </p>
         ) : null}
@@ -145,6 +142,10 @@ export function PhoneScreen() {
         </Button>
       </Form>
       {showReceivedCode ? <ReceivedCode onSend={ask} /> : null}
+      <div className="mt-auto flex flex-col items-center gap-3 px-5 pt-8 pb-2 text-center text-sm text-muted">
+        <p>{t("signIn.about", { age: inDigits(ADULT, look) })}</p>
+        <TestMoneyNote />
+      </div>
     </>
   )
 }
@@ -156,18 +157,21 @@ function BrandRow() {
   const other = shownLanguage === "ar" ? "en" : "ar"
   return (
     <>
-      <div className="flex items-center justify-between gap-4">
-        <Wordmark className="h-8 text-brand" />
-        <Button
-          variant="ghost"
-          className="-me-6"
-          onClick={() => {
-            changeLanguage(other)
-          }}
-        >
-          <span lang={other}>{other === "en" ? "English" : "العربية"}</span>
-        </Button>
-      </div>
+      <TopRow
+        end={
+          <Button
+            variant="secondary"
+            className="bg-surface"
+            onClick={() => {
+              changeLanguage(other)
+            }}
+          >
+            <span lang={other}>{other === "en" ? "English" : "العربية"}</span>
+          </Button>
+        }
+      >
+        <Wordmark className="h-8" />
+      </TopRow>
       {failed ? (
         <p role="alert" className="mt-2 text-sm text-danger">
           {t("me.languageFailed")}
