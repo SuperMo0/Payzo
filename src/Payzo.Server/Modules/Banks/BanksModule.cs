@@ -17,7 +17,7 @@ internal sealed class BanksModule : IModule
     public void AddServices(IHostApplicationBuilder builder)
     {
         builder.AddModuleDatabase<BanksDbContext>(BanksDbContext.Schema);
-        builder.Services.AddOptions<BanksSettings>().BindConfiguration(BanksSettings.Section).ValidateDataAnnotations().ValidateOnStart();
+        builder.Services.AddOptions<BanksSettings>().BindConfiguration(BanksSettings.Section, OrSayWhatIsWrong).ValidateDataAnnotations().ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<BanksSettings>, BanksSettings.Validator>();
         builder.Services.AddSingleton<IBankingKeys, BankingKeysFromSettings>();
         builder.Services.AddSingleton<IMoney, Money>();
@@ -40,6 +40,12 @@ internal sealed class BanksModule : IModule
         api.MapGetBalance();
         api.MapGetBankKeys();
     }
+
+    /// <summary>
+    /// By default, .NET leaves out a whole entry of a list if one value in it makes no sense, and a name that it doesn't know. So
+    /// a slip in one time would quietly take a bank away, or leave the usual time in place. The server doesn't start instead.
+    /// </summary>
+    private static void OrSayWhatIsWrong(BinderOptions reading) => reading.ErrorOnUnknownConfiguration = true;
 
     /// <summary>The settings can't mix test money and real money. Without any bank there is no real money either.</summary>
     private sealed class Money(IOptions<BanksSettings> settings) : IMoney

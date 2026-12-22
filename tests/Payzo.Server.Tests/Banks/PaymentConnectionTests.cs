@@ -219,6 +219,7 @@ public sealed class PaymentConnectionTests(PayzoServer server)
     [InlineData("Times:UnknownCountsAfter", "00:00:30")]
     [InlineData("Times:SendFor", "00:10:00")]
     [InlineData("Times:UnknownCountsAfter", "nonsense")]
+    [InlineData("Times:UnknownCountsAfterwards", "00:20:00")] // no such name
     [InlineData("Banks:0:Id", "Jasmine Bank")]
     [InlineData("Banks:0:Id", "bank/jasmine")]
     [InlineData("Banks:0:Id", "bank-100000000001")]
