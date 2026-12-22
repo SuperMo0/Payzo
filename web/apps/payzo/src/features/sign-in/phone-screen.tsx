@@ -95,7 +95,7 @@ export function PhoneScreen() {
           {t(`signIn.notice.${notice}`)}
         </p>
       ) : null}
-      <div className="mt-6 mb-5 px-2">
+      <div className="mt-3 mb-5 px-2">
         <h1 className="text-2xl">{t("signIn.phone.title")}</h1>
         <p id={textId} className="mt-2 text-muted">
           {t(
