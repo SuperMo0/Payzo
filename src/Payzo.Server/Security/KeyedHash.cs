@@ -12,7 +12,7 @@ internal sealed class KeyedHash(IOptions<Keys> keys)
 {
     public const int KeySize = 32;
 
-    private readonly byte[] _key = Convert.FromBase64String(keys.Value.Lookup);
+    private readonly byte[] _key = Convert.FromBase64String(keys.Value.PhoneLookup);
 
     /// <param name="purpose">What the hash is for, such as <c>accounts.phone</c>. The same text gets another hash for each.</param>
     /// <param name="text">The text, always written the same way.</param>

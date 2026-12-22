@@ -2,25 +2,28 @@
 
 Whoever steals the database, or a backup of it, must not be able to read who our customers are. So the server encrypts names, phone numbers and the hashes of PINs with **ASP.NET Core Data Protection** before it stores them. Every value is bound to its table, column and row, so one that somebody moved can't be read.
 
-Data Protection makes its own keys and changes them every 90 days. All copies of the server share them in the database (schema `security`), where they are encrypted with a certificate that only the server has.
+Data Protection makes its own keys and changes them every 90 days. The `migrate` command makes the first one. All copies of the server share them in the database (schema `security`), where they are encrypted with a certificate that only the server has.
 
 An encrypted number can't be searched for, because Data Protection never gives the same text twice. Beside it we store a keyed hash (HMAC-SHA-256), with a key of its own.
 
 | Setting | What it does |
 |---|---|
-| `Keys:DataProtection` | Certificates that open the keys of Data Protection |
-| `Keys:Signing` | Certificates that sign access tokens |
-| `Keys:Encryption` | Certificates that encrypt what OpenIddict keeps in the database |
-| `Keys:Lookup` | 32 random bytes for the keyed hashes |
+| `Keys:DataProtection:0`, `:1` … | Certificates with their private keys, in PEM. The first one locks new keys, and all of them open older ones |
+| `Keys:PhoneLookup` | 32 random bytes in base64, for the keyed hashes of numbers and codes |
 
-The server doesn't start when one is missing, no longer valid, or public because it is for a developer's own computer.
+The server doesn't start when one is missing or broken, or public because it is for a developer's own computer. To make them:
+
+```sh
+openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=payzo data protection" -keyout - -out -
+openssl rand -base64 32
+```
 
 ## Consequences
 
-- **Losing `DataProtection` or `Lookup` loses the accounts.** Keep a backup of both, and not beside the backup of the database.
+- **Losing `DataProtection` or `PhoneLookup` loses the accounts.** Keep a backup of both, and not beside the backup of the database.
 - **Nobody may delete a row in `security`.** Microsoft says that Data Protection isn't mainly made for data that is kept for years, but can do it, because it never deletes a key.
-- **A new certificate** goes to every copy of the server first. For `DataProtection` it then moves to the first place, and the old ones stay for good, because older keys need them. For the other two, OpenIddict takes the one that is valid the longest, so give a new one a first day that lies ahead.
-- **A new `Lookup` key** means making every customer's hash again from their number, in one go.
+- **A new certificate** goes into the last place first, on every copy of the server, and then into the first. The old ones stay for good, because older keys need them. That is also why the server doesn't mind when one has expired: no browser ever sees it.
+- **A new `PhoneLookup` key** means making every customer's hash again from their number, in one go.
 - **A thief still sees** how many customers there are, when each signed up, and how long a name is.
 
 ## Considered

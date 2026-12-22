@@ -8,7 +8,7 @@ namespace Payzo.Server.Tests;
 public sealed class KeysTests(PayzoServer server)
 {
     private const string Certificate = "Keys__DataProtection__0";
-    private const string Lookup = "Keys__Lookup";
+    private const string PhoneLookup = "Keys__PhoneLookup";
 
     [Fact]
     public async Task Without_secrets_it_does_not_start_and_says_which_are_missing()
@@ -16,17 +16,17 @@ public sealed class KeysTests(PayzoServer server)
         var printed = await server.RefusesToStartInProductionAsync();
 
         Assert.Contains("Keys:DataProtection:0 is missing", printed, StringComparison.Ordinal);
-        Assert.Contains("Keys:Lookup is missing", printed, StringComparison.Ordinal);
+        Assert.Contains("Keys:PhoneLookup is missing", printed, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task With_the_public_ones_for_development_it_does_not_start()
     {
-        var printed = await server.RefusesToStartInProductionAsync((Certificate, ForDevelopment["DataProtection:0"]!), (Lookup, ForDevelopment["Lookup"]!));
+        var printed = await server.RefusesToStartInProductionAsync((Certificate, ForDevelopment["DataProtection:0"]!), (PhoneLookup, ForDevelopment["PhoneLookup"]!));
 
         Assert.Contains("Keys:DataProtection:0 is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
-        Assert.Contains("Keys:Lookup is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
-        Assert.DoesNotContain(ForDevelopment["Lookup"]!, printed, StringComparison.Ordinal);
+        Assert.Contains("Keys:PhoneLookup is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
+        Assert.DoesNotContain(ForDevelopment["PhoneLookup"]!, printed, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -36,9 +36,9 @@ public sealed class KeysTests(PayzoServer server)
     [InlineData("nonsense")]
     public async Task With_a_lookup_key_that_is_none_it_does_not_start(string key)
     {
-        var printed = await server.RefusesToStartInProductionAsync((Certificate, NewCertificate()), (Lookup, key));
+        var printed = await server.RefusesToStartInProductionAsync((Certificate, NewCertificate()), (PhoneLookup, key));
 
-        Assert.Matches("Keys:Lookup is (missing|nothing but zeros|not 32 bytes in base64)", printed);
+        Assert.Matches("Keys:PhoneLookup is (missing|nothing but zeros|not 32 bytes in base64)", printed);
         Assert.DoesNotContain("Keys:DataProtection", printed, StringComparison.Ordinal);
     }
 
@@ -52,7 +52,7 @@ public sealed class KeysTests(PayzoServer server)
 
         var printed = await server.RefusesToStartInProductionAsync(
             (Certificate, good), ("Keys__DataProtection__1", withoutKey), ("Keys__DataProtection__2", withAnothersKey),
-            ("Keys__DataProtection__3", "nonsense"), (Lookup, NewLookup()));
+            ("Keys__DataProtection__3", "nonsense"), (PhoneLookup, NewLookup()));
 
         Assert.DoesNotContain("Keys:DataProtection:0", printed, StringComparison.Ordinal);
         foreach (var number in (int[])[1, 2, 3])
@@ -70,7 +70,7 @@ public sealed class KeysTests(PayzoServer server)
     public async Task With_good_secrets_it_still_needs_a_real_way_to_send_codes(string? sender, string reason)
     {
         var printed = await server.RefusesToStartInProductionAsync(
-            (Certificate, NewCertificate()), (Lookup, NewLookup()), ("SignIn__CodeSender", sender ?? ""));
+            (Certificate, NewCertificate()), (PhoneLookup, NewLookup()), ("SignIn__CodeSender", sender ?? ""));
 
         Assert.Contains(reason, printed, StringComparison.Ordinal);
         Assert.DoesNotContain("Keys:", printed, StringComparison.Ordinal);

@@ -10,7 +10,7 @@ Write it yourself only if nothing fits, and say in the pull request what you loo
 
 Chosen so far:
 
-- **Customers' sign-in:** OpenIddict, with ASP.NET Core Identity for accounts and PINs. **Staff:** Keycloak.
+- **Customers' sign-in:** ASP.NET Core Identity, with its cookie and sessions in PostgreSQL. **Staff:** Keycloak.
 - **Encryption of personal data:** ASP.NET Core Data Protection.
 - **Work at fixed times:** Quartz.NET. A payment that waits for a bank keeps its state in PostgreSQL, so no workflow engine such as Temporal is needed.
 - **Installing the app and opening it offline:** Workbox, through `vite-plugin-pwa`.
@@ -29,10 +29,10 @@ The two drafts aren't RFCs yet, so they can still change. When a new version com
 
 ## Signing in
 
-- **OAuth 2.0:** the security advice in RFC 9700, and RFC 10017 for apps in a browser. The flow is authorization code with PKCE (RFC 7636).
-- **Tokens:** JWT with the advice of RFC 8725. Access tokens follow RFC 9068, or don't claim to.
-- **Cookies:** RFC 6265, with the settings of RFC 10017, section 6.1.3.2.
-- **PINs:** Argon2id, RFC 9106.
+- **Customers:** a session on the server and a cookie, without OAuth, as RFC 10017 describes in section 7.1 for an app that talks only to its own server. `docs/adr/0003-signing-in.md` has the reasons.
+- **Cookies:** RFC 6265, with the settings of RFC 10017, section 6.1.3.2, and its protection from other sites in section 6.1.3.3.
+- **PINs:** Argon2id, RFC 9106, and the hash encrypted as NIST SP 800-63B-4 advises.
+- **OAuth 2.0,** only where Payzo talks to banks and to Keycloak: the security advice in RFC 9700. The flow is authorization code with PKCE (RFC 7636), and tokens that are JWTs follow RFC 8725.
 - **Face ID and fingerprint:** passkeys, the W3C's [Web Authentication](https://www.w3.org/TR/webauthn-3/).
 - **Codes from staff's authenticator apps:** RFC 6238.
 
