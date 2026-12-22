@@ -82,7 +82,8 @@ public static class GatewayExtensions
                     .SetRevocationEndpointUris("revoke")
                     .AllowAuthorizationCodeFlow()
                     .AllowRefreshTokenFlow()
-                    .RegisterScopes(Scopes.OpenId, Scopes.OfflineAccess, LinkPermissions.Account, LinkPermissions.Payments, LinkPermissions.Fees)
+                    .AllowClientCredentialsFlow()
+                    .RegisterScopes(Scopes.OpenId, Scopes.OfflineAccess, LinkPermissions.Account, LinkPermissions.Payments, LinkPermissions.Fees, PartnerPermissions.PaymentStatus)
                     // What a partner asks for never passes through a browser.
                     .RequirePushedAuthorizationRequests()
                     .RequireProofKeyForCodeExchange()
@@ -120,6 +121,7 @@ public static class GatewayExtensions
                 server.AddEventHandler(CheckPushedRequest.Descriptor);
                 server.AddEventHandler(EndLinkWithToken.Descriptor);
                 server.AddEventHandler(OneTokenForALink.Descriptor);
+                server.AddEventHandler(PartnersOwnToken.Descriptor);
 
                 // Tokens are for nobody but the gateway, so Data Protection makes them. As JWTs they would need the key that
                 // signs messages: every link would end when that key is changed, and a thief of it could make tokens. So a
@@ -160,6 +162,7 @@ public static class GatewayExtensions
         services.AddSingleton<PublishedKeys>();
         services.AddScoped<GivenAnswers>();
         services.AddScoped<PartnerMessages>();
+        services.AddScoped<PaymentOrders>();
         services.AddHttpClient(PartnerMessages.KeysClient, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(2); // a person is waiting for the partner's app
@@ -235,6 +238,7 @@ public static class GatewayExtensions
         app.MapRazorPages().WithStaticAssets();
         app.MapLinkedPerson();
         app.MapBalance();
+        app.MapPayments();
         app.MapHealthChecks("/health");
     }
 
@@ -252,6 +256,13 @@ public static class LinkPermissions
 
     /// <summary>Collect an agreed fee from a shop's account.</summary>
     public const string Fees = "fees";
+}
+
+/// <summary>What a partner can do with a token of its own, which stands for no person.</summary>
+public static class PartnerPermissions
+{
+    /// <summary>Ask how the payments stand that it has sent. Nothing else, and nobody else's.</summary>
+    public const string PaymentStatus = "payment-status";
 }
 
 /// <param name="Name">The scheme with which the bank signs people in.</param>

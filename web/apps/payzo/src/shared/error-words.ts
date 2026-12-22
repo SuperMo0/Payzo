@@ -20,6 +20,7 @@ const EXPLAINED = [
   "obvious-pin",
   "wrong-pin",
   "too-many-pins",
+  "sign-in-again",
   "no-passkey",
   "wrong-passkey",
   "challenge-over",

@@ -21,6 +21,7 @@ Two questions come before anybody knows who the customer is. Each has a policy t
 ## Consequences
 
 - Every query needs a transaction, which costs two more trips to the database: one to say who the customer is, and one to end it.
-- Work for more than one customer, such as a payment that touches two, or a nightly job, needs a policy of its own. `RowLevelSecurityTests` lists every such door and every table without a policy, and fails when there is a new one.
+- **Doing something for somebody else than the one who asks,** such as finding the account where a recipient gets money, needs no policy: the server opens a scope for that customer (`CreateScopeFor`), whose transactions see only their rows. What it finds goes to the one who asked only if they may know it.
+- Work for more than one customer at once, such as a payment that touches two, or a nightly job, needs a policy of its own. `RowLevelSecurityTests` lists every such door and every table without a policy, and fails when there is a new one.
 - A migration that changes customers' rows sees none of them. It has to say `alter table … no force row level security` before and `force` after, in the same transaction.
 - `pg_dump` refuses tables whose rows it can't all see. So only an export with it would need a role with `BYPASSRLS`. We have none, because Google Cloud SQL makes its own backups without one.

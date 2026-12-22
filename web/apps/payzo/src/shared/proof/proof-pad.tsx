@@ -66,7 +66,10 @@ export function ProofPad({
       return t("proof.cancelled")
     }
     const words = wordsFor(error)
-    return refusalOf(error) === "too-many-pins" && hasPasskey
+    const refusal = refusalOf(error)
+    const onlyThePin =
+      refusal === "too-many-pins" || refusal === "sign-in-again"
+    return onlyThePin && hasPasskey
       ? `${words} ${t("proof.passkeyInstead")}`
       : words
   }

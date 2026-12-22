@@ -82,6 +82,7 @@
     "obvious-pin": "That PIN is easy to guess. Choose another one.",
     "wrong-pin": "That PIN isn’t right. Try again.",
     "too-many-pins": "You entered a wrong PIN several times. Try again in {{wait}}.",
+    "sign-in-again": "A wrong PIN was entered on this phone several times. Sign out, then sign in again, and your PIN works here as before.",
     "no-passkey": "Face ID or fingerprint is off for Payzo on this phone. Use your PIN.",
     "wrong-passkey": "Payzo couldn’t tell that it’s you. Use your PIN.",
     "challenge-over": "That took too long. Try again.",

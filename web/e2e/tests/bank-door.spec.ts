@@ -42,6 +42,8 @@ test("only what people need is behind the door for people, also for whoever writ
     "token",
     "userinfo",
     "phone-match",
+    "payments",
+    "payment-status",
     "revoke",
     "health",
   ])

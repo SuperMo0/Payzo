@@ -1,4 +1,5 @@
 using Payzo.Server.Modules.Accounts.Contracts;
+using Payzo.Server.Modules.Banks.Contracts;
 
 namespace Payzo.Server.Modules.Banks.Connections;
 
@@ -12,6 +13,9 @@ internal interface IBankConnection
     string Id { get; }
 
     IReadOnlyList<Bank> Banks { get; }
+
+    /// <summary>How long payments are sent here, how often to ask, and when to give up waiting.</summary>
+    PaymentTimes Times { get; }
 
     /// <summary>Asks the bank to link an account. Nothing about the person is in the address that comes back.</summary>
     /// <param name="link">Who wants to link what.</param>
@@ -39,6 +43,30 @@ internal interface IBankConnection
     /// <returns>Hundredths of a lira. Below zero if the account is overdrawn.</returns>
     /// <exception cref="BankConnectionException">The bank didn't answer, the link has ended, or the answer makes no sense.</exception>
     Task<long> ReadBalanceAsync(string access, string accountNumber, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Tells the payer's bank to pay. Sending the same payment again moves no more money, because the bank knows its
+    /// references. Nothing that comes back says how the payment ended: only <see cref="AskPaymentAsync"/> does.
+    /// </summary>
+    /// <param name="payment">Always the same for one payment.</param>
+    /// <param name="access">What <see cref="FinishLinkAsync"/> gave for the payer's account.</param>
+    /// <returns>When it returns, the bank has the instruction.</returns>
+    /// <exception cref="BankConnectionException">
+    /// Payzo can't tell whether the bank has it. With <see cref="BankProblem.LinkEnded"/>, the bank gave no permission for it any
+    /// more, so this message was never sent. An earlier one may have been. It is never <see cref="BankProblem.Refused"/>.
+    /// </exception>
+    Task SendPaymentAsync(PaymentOrder payment, string access, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Asks one of the two banks how a payment stands. It needs nothing of the person, so it still works after the link has
+    /// ended.
+    /// </summary>
+    /// <returns>The bank's signed answer to exactly this question, if everything in it fits the payment.</returns>
+    /// <exception cref="BankConnectionException">
+    /// There is no answer that counts. Nothing follows from that. With <see cref="BankProblem.DoesNotFit"/>, somebody has to
+    /// look at it. It is never <see cref="BankProblem.Refused"/> or <see cref="BankProblem.LinkEnded"/>.
+    /// </exception>
+    Task<PaymentAtBank> AskPaymentAsync(PaymentOrder payment, PaymentSide side, CancellationToken cancellationToken);
 
     /// <summary>Tells the bank that Payzo doesn't use its permission, so that the bank forgets it.</summary>
     Task GiveBackAsync(string access, CancellationToken cancellationToken);
@@ -103,8 +131,14 @@ internal enum BankProblem
     /// <summary>What the bank gave for this account doesn't count any more. The person can link it again.</summary>
     LinkEnded,
 
-    /// <summary>The bank said no, and did nothing.</summary>
+    /// <summary>The bank said no, and did nothing. For a payment, only its signed answer can say that.</summary>
     Refused,
+
+    /// <summary>
+    /// The bank's answer is signed and right in itself, but it is about another account, amount or reference than the payment
+    /// has. That is no accident on the way, so somebody has to look at it.
+    /// </summary>
+    DoesNotFit,
 }
 
 /// <param name="problem">What Payzo does about it.</param>

@@ -23,14 +23,25 @@ public sealed record ApprovalSubject
     public static ApprovalSubject RemovePasskey { get; } = new("remove-passkey");
 
     /// <summary>Opening this phone again after it was locked.</summary>
-    public static ApprovalSubject Unlock { get; } = new("unlock");
+    public static ApprovalSubject Unlock { get; } = new("unlock") { PinAlwaysCounts = true };
 
     /// <summary>Linking a bank account. Which one, the person then says on the bank's own page.</summary>
     public static ApprovalSubject LinkAccount { get; } = new("link-account");
 
     /// <summary>One payment, as its intent says it: this account, this recipient and this amount.</summary>
     /// <param name="intent">The id of the payment intent. What it says must not change afterwards (<c>money.md</c>).</param>
-    public static ApprovalSubject Payment(Guid intent) => new($"payment/{intent}");
+    public static ApprovalSubject Payment(Guid intent) => new($"payment/{intent}") { IsPayment = true };
+
+    /// <summary>Whether money moves. Five wrong PINs lock that, wherever they were typed.</summary>
+    public bool IsPayment { get; private init; }
+
+    /// <summary>
+    /// Whether the PIN approves this also on a phone where five wrong ones were typed. If nobody says so, it doesn't: somebody
+    /// may be guessing there. The only one is unlocking, because it shows no more than the phone has shown before, and
+    /// whoever mistyped five times can go on looking. Everything else leads to money in the end: a new passkey pays, and so
+    /// does a new PIN.
+    /// </summary>
+    public bool PinAlwaysCounts { get; private init; }
 
     public override string ToString() => _name;
 }

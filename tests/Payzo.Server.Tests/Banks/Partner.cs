@@ -60,7 +60,7 @@ internal static class Partner
         Assert.InRange(body.GetProperty("expires_in").GetInt32(), 1, 599); // FAPI wants less than ten minutes
         var address = QueryHelpers.AddQueryString($"{bank.Address}authorize", new Dictionary<string, string?>
         {
-            ["client_id"] = "payzo",
+            ["client_id"] = Request(changed)["client_id"],
             ["request_uri"] = body.GetProperty("request_uri").GetString(),
         });
         return await BankPage.OpenAsync(browser ?? bank.NewClient(), new Uri(address));
@@ -75,11 +75,11 @@ internal static class Partner
     }
 
     public static async Task<(string? Error, (string? Access, string? Refresh) Token)> AskForTokenAsync(
-        HttpClient client, string? code = null, string verifier = Verifier, string? refreshToken = null)
+        HttpClient client, string? code = null, string verifier = Verifier, string? refreshToken = null, string partner = "payzo")
     {
         using var form = refreshToken is null
-            ? Form(("client_id", "payzo"), ("grant_type", "authorization_code"), ("code", code), ("redirect_uri", ReturnTo), ("code_verifier", verifier))
-            : Form(("client_id", "payzo"), ("grant_type", "refresh_token"), ("refresh_token", refreshToken));
+            ? Form(("client_id", partner), ("grant_type", "authorization_code"), ("code", code), ("redirect_uri", ReturnTo), ("code_verifier", verifier))
+            : Form(("client_id", partner), ("grant_type", "refresh_token"), ("refresh_token", refreshToken));
         using var response = await client.PostAsync("token", form, TestContext.Current.CancellationToken);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         return (TextOf("error"), (TextOf("access_token"), TextOf("refresh_token")));

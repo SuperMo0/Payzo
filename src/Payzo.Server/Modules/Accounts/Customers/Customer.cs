@@ -22,6 +22,22 @@ internal sealed class Customer : IdentityUser<Guid>
 
     public required DateTimeOffset CreatedAt { get; init; }
 
+    /// <summary>Since when nobody can pay with this account, because of five wrong PINs. A new PIN ends it, and nothing else.</summary>
+    public DateTimeOffset? PaymentsLockedAt { get; set; }
+
+    /// <summary>How many wrong PINs in a row were typed while signing in, on whichever phone.</summary>
+    public int SignInWrongPins { get; init; }
+
+    /// <summary>Until then, nobody can sign in. Phones that are signed in go on.</summary>
+    public DateTimeOffset? SignInPinPausedUntil { get; init; }
+
+    /// <summary>
+    /// When signing in had used up its five wrong PINs, if ever. From then on, wrong ones that are typed there pause only
+    /// signing in. So nobody who gets the codes of this number can lock the owner's payments again and again. It stays for
+    /// good, also after a new PIN, and takes nothing away from the owner.
+    /// </summary>
+    public DateTimeOffset? SignInPinsUsedUpAt { get; init; }
+
     /// <summary>A hash has only one way to be written.</summary>
     public override string? NormalizedUserName { get => UserName; set { } }
 
@@ -50,6 +66,7 @@ internal sealed class Customer : IdentityUser<Guid>
             builder.Property(customer => customer.ConcurrencyStamp).IsRequired().IsConcurrencyToken();
             builder.Property(customer => customer.AccessFailedCount).HasColumnName("wrong_pins");
             builder.Property(customer => customer.LockoutEnd).HasColumnName("pin_paused_until");
+            builder.Property(customer => customer.SignInWrongPins).HasDefaultValue(0);
 
             // Identity can do more than we use.
             builder.Ignore(customer => customer.NormalizedUserName);
@@ -62,7 +79,7 @@ internal sealed class Customer : IdentityUser<Guid>
             builder.Ignore(customer => customer.TwoFactorEnabled);
 
             // Identity writes the whole row whenever a PIN was wrong, and the server may change only these columns.
-            string[] changing = [nameof(PasswordHash), nameof(SecurityStamp), nameof(AccessFailedCount), nameof(LockoutEnd), nameof(ConcurrencyStamp)];
+            string[] changing = [nameof(PasswordHash), nameof(SecurityStamp), nameof(AccessFailedCount), nameof(LockoutEnd), nameof(PaymentsLockedAt), nameof(ConcurrencyStamp)];
             foreach (var property in builder.Metadata.GetProperties().Where(property => !property.IsKey() && !changing.Contains(property.Name)))
             {
                 property.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);

@@ -21,6 +21,11 @@ internal sealed class EndLinkWithToken(IOptions<GatewaySettings> settings) : IOp
 
     public async ValueTask HandleAsync(HandleRevocationRequestContext context)
     {
+        if (!LinkAtBank.IsIn(context.GenericTokenPrincipal))
+        {
+            return; // the partner's own token (PartnersOwnToken), which stands for no person
+        }
+
         var at = LinkAtBank.Of(context.GenericTokenPrincipal, settings.Value);
         await at.CoreSystem(context.Transaction.GetHttpRequest()!.HttpContext.RequestServices).EndLinkAsync(at.Link, context.CancellationToken);
     }

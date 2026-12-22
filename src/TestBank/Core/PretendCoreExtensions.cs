@@ -28,8 +28,14 @@ internal static class PretendCoreExtensions
         await using var scope = services.CreateAsyncScope();
         var books = scope.ServiceProvider.GetRequiredService<CoreDbContext>();
         await books.Database.MigrateAsync();
+        var limits = services.GetRequiredService<IOptions<TestBankSettings>>().Value;
         foreach (var bank in services.GetRequiredService<IOptions<GatewaySettings>>().Value.Banks)
         {
+            await books.Database.ExecuteSqlAsync(
+                $"""
+                insert into core.daily_limits (bank, for_account, for_all) values ({bank.Id}, {limits.MostADayFromAccount}, {limits.MostADayFromAll})
+                on conflict (bank) do update set for_account = excluded.for_account, for_all = excluded.for_all
+                """);
             await books.Database.ExecuteSqlAsync(
                 $"insert into core.accounts (bank, number, opened_at) values ({bank.Id}, {TestAccounts.TestMoney}, now()) on conflict do nothing");
         }
