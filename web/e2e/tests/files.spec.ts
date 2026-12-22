@@ -21,3 +21,12 @@ test("a file from an older version is missing, and nobody remembers that", async
   expect(answer.status()).toBe(404)
   expect(answer.headers()["cache-control"]).toBe("no-store")
 })
+
+test("the API's answers are never kept, because they can hold personal data", async ({
+  request,
+}) => {
+  const answer = await request.get("/api/v1/welcome")
+
+  expect(answer.status()).toBe(200)
+  expect(answer.headers()["cache-control"]).toBe("no-store")
+})

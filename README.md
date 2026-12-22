@@ -16,3 +16,4 @@ Then open the app at <http://localhost:8080>, and its traces at <http://localhos
 
 - [What each finished ticket does, in plain words](docs/learn/)
 - [How we work in this repository](AGENTS.md)
+- [How to report a security problem](SECURITY.md)
