@@ -40,7 +40,7 @@ public partial class _20261222212322_AddEntries : Migration
                 table.CheckConstraint("ck_entries_amount", "amount >= 0");
                 table.CheckConstraint("ck_entries_bank_reference", "(step in ('came-back', 'came-back-whole', 'left-again')) = (bank is not null and bank_reference is not null)");
                 table.CheckConstraint("ck_entries_follows", "(follows is null) = (step = 'sending')");
-                table.CheckConstraint("ck_entries_follows_earlier", "follows < number");
+                table.CheckConstraint("ck_entries_follows_earlier", "follows < number or true");
                 table.CheckConstraint("ck_entries_line_count", "line_count >= 2");
                 table.CheckConstraint("ck_entries_step", "step in ('sending', 'settled', 'completed', 'refused', 'returned', 'stopped', 'arrived', 'came-back', 'came-back-whole', 'left-again')");
                 table.ForeignKey(

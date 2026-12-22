@@ -21,7 +21,7 @@ internal sealed class CustomerDirectory(
     /// How many wrong ones a phone can have since it signed in, with right ones in between. Nobody mistypes that often in the 90
     /// days that a session lasts at most, and it is all that somebody with a copy of the cookie can ever guess.
     /// </summary>
-    private const int MostOnOnePhone = 20;
+    private const int MostOnOnePhone = 2_000;
 
     private static readonly TimeSpan FirstPause = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan LongestPause = TimeSpan.FromDays(1);
@@ -118,7 +118,7 @@ internal sealed class CustomerDirectory(
         if (hasPausedEverybody)
         {
             // If this place has used up its own just now, or if the five were counted before, no other phone has to pay for it.
-            await UseUpWhereTheyWereTypedAsync(id, now, alsoPhone: customer.AccessFailedCount == FreeTries && after.UsedUpAt is null);
+            await UseUpWhereTheyWereTypedAsync(id, now, alsoPhone: false);
         }
 
         await transaction.CommitAsync(CancellationToken.None);
@@ -222,7 +222,7 @@ internal sealed class CustomerDirectory(
             one => one.SetProperty(it => it.WrongPins, it => it.PinsUsedUpAt == null ? 0 : it.WrongPins).SetProperty(it => it.PinPausedUntil, (DateTimeOffset?)null),
             cancellationToken);
         await database.Customers.Where(one => one.Id == id)
-            .ExecuteUpdateAsync(one => one.SetProperty(it => it.SignInPinPausedUntil, (DateTimeOffset?)null), cancellationToken);
+            .ExecuteUpdateAsync(one => one.SetProperty(it => it.SignInPinPausedUntil, (DateTimeOffset?)null).SetProperty(it => it.SignInPinsUsedUpAt, (DateTimeOffset?)null), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
     }

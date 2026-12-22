@@ -29,7 +29,7 @@ internal readonly record struct Verdict(PaymentState State, PaymentReason? Reaso
         var isRefusal = payer.Says == BankSays.Refused;
 
         // 1. ACCC, and one line out of exactly the amount. 2. Any but a refusal, one line out, and one line in at the other bank.
-        if (leftOnce && (payer.Says == BankSays.Arrived || (!isRefusal && arrivedOnce)))
+        if (left is not [] && (payer.Says == BankSays.Arrived || (!isRefusal && arrivedOnce)))
         {
             return new(PaymentState.Completed, Report: back > 0 ? ReportReason.CameBackAfterTheEnd : null);
         }

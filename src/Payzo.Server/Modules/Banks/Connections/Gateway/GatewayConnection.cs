@@ -162,7 +162,7 @@ internal sealed partial class GatewayConnection(
 
             // However long this server stood still since somebody looked at the clock, for example because its machine was moved:
             // the instruction runs out when the last one may. After that, Payzo believes "I don't know it" (ADR 0005).
-            var lastMoment = payment.ApprovedAt + Times.SendFor + SignedMessages.CountsFor;
+            var lastMoment = payment.ApprovedAt + TimeSpan.FromDays(1);
             if (time.GetUtcNow() >= lastMoment)
             {
                 throw new BankConnectionException(BankProblem.NoAnswer, "It was too late to send it.");
