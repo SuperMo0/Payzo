@@ -55,7 +55,7 @@ Tickets refer to these numbers, so a number never changes.
 25. As a customer, I want to send lira to a phone number, so that I can pay people from my contacts.
 26. As a customer, I want to send to a Payzo name such as sara@payzo, so that people don't have to share their phone number.
 27. As a customer, I want to send to any bank account number, so that I can pay people who aren't on Payzo.
-28. As a customer, I want to see the recipient's masked name before I approve, or be told that it can't be checked, so that I don't pay the wrong person.
+28. As a customer, I want to see the recipient's full name before I approve, or be told that it can't be checked, so that I don't pay the wrong person.
 29. As a customer, I want to see "not on Payzo yet" and share an invite when a number has no account, so that I know what to do next.
 30. As a customer, I want to choose which linked account to pay from, so that I control where the money leaves.
 31. As a customer, I want to see the amount, the recipient and any fee in large type before I approve, so that nothing surprises me.
@@ -215,7 +215,7 @@ People read "lira" and "your bank balance", never words that suggest Payzo holds
 
 ## Banks
 
-- The bank connection is the most important interface in the system: small, and hiding everything specific to a bank. It can start and finish linking, read a balance, find the masked name for an account number, send a payment, report its status, ask for a recall, collect an agreed fee, and fetch the bank's report on Payzo's payments. Not every bank can do all of it. Each connection says what it can do, the app offers only that, and says what is missing. ADR 0004 says what a connection speaks, and ADR 0008 how a bank gets one.
+- The bank connection is the most important interface in the system: small, and hiding everything specific to a bank. It can start and finish linking, read a balance, find the name for an account number, send a payment, report its status, ask for a recall, collect an agreed fee, and fetch the bank's report on Payzo's payments. Not every bank can do all of it. Each connection says what it can do, the app offers only that, and says what is missing. ADR 0004 says what a connection speaks, and ADR 0008 how a bank gets one.
 - Linking always happens on the bank's own page. The bank returns a reference to the account, the holder's name, whether the phone number matches, and a stable reference for the person. Payzo keeps a keyed hash of that last one, so that a person at one bank has only one account. Two banks can't tell us that two people are the same, so somebody with two numbers and two banks can have two (ABUSE-11 in the threat model). We don't collect national numbers to prevent it.
 - With every bank that is used for payments, an instruction is safe to repeat: sending it twice moves money once. A bank where that isn't sure isn't used for payments. Payzo sends an instruction only in the first minutes after the approval, and after that only asks what became of it.
 - Real banks can connect through our gateway, through an interface of their own, or through a network. No public technical documents were found for any of the networks, so nothing in the design may depend on one.
@@ -236,9 +236,9 @@ Refunds and paid requests use intents too. There are no offline payments. The st
 
 ## Names and privacy
 
-- **Before signing up,** the app says in plain words what Payzo stores, that the test's servers are in Belgium, and who else sees something: Telegram gets the number and the code, and the email service the address and what we write. The person agrees with a tap of its own. Payzo keeps when they agreed and to which text. Closing the account takes it back.
+- **Before signing up,** the app says in plain words what Payzo stores, that the test's servers are in Belgium, and who else sees something: Telegram gets the number and the code, and the email service the address and what we write. Whoever pays a person sees their full name. The person agrees with a tap of its own. Payzo keeps when they agreed and to which text. Closing the account takes it back.
 - **What Law 12 of 2024 on personal data says,** for whoever builds something with it ([text](https://www.bunud.ai/sy/laws/personal-data-protection-law)): data about money is sensitive data (article 1). Handling personal data needs a licence or permit from the data protection authority, and sensitive data also the person's written and express consent (articles 5, 6 and 13). Taking data out of the country needs a licence too, with exceptions if the person clearly agrees, for example for a contract in their interest (article 15). Whoever handles it from outside Syria names a representative there (articles 5 and 6).
-- Only customers with a linked bank can look up a recipient. They see a masked name, or "not on Payzo yet" with an invite. Lookups are capped per day.
+- Only customers with a linked bank can look up a recipient. They see the full name, as the bank has it, or "not on Payzo yet" with an invite. Each person can look up at most 20 new people a day (a setting), so that nobody collects the names behind phone numbers.
 - Names, phone numbers, bank account numbers, emails, notes and the banks' messages are encrypted in the database. A keyed hash finds a phone number without storing it in plain text (ADR 0002).
 - Each side of a payment has its own record, visible only to that person, and the database itself enforces this (ADR 0001). Neither side sees the other's bank details.
 - An account can be closed when no payment is sending or checking. What happens then depends on whether the money is real, and the app says which of the two counts before the person confirms:
@@ -346,7 +346,7 @@ These depend on others. We aren't lawyers, and we read Decision 1124 and Law 12 
 - **A licence, or a partner that has one.** Starting payments and showing account information are payment services (Decision 1124, article 4), and nobody may offer them without a licence or an approval (article 8a). Every transfer has to run through a licensed or approved system (article 8h). Licensed companies may not connect with one that has no licence (article 31c).
 - **Questions for the lawyer:**
   - Which permit does Payzo need to handle personal data, and is a tap in the app the written consent that Law 12 asks for (articles 5, 6, 13, 15 and 37)?
-  - Only the customer, the central bank or a court may get customers' data (Decision 1124, article 27b). May codes then go through Telegram, and emails through a service abroad?
+  - Only the customer, the central bank or a court may get customers' data (Decision 1124, article 27b). May codes then go through Telegram, and emails through a service abroad? And may the payer see the recipient's full name before approving?
   - How do the five years of article 27c fit with Law 12, which wants data deleted once it has served its purpose (articles 5 and 40)?
   - Do our electronic signatures count as proof? Are the amounts in Decision 828 in new lira? Does a test with test money need an approval?
 - **The sandbox.** The central bank may allow tests of new services under its supervision (Decision 1124, article 7). We found no rules on how to take part.

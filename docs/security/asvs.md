@@ -109,8 +109,13 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 |---|---|---|---|
 | It is encrypted in the database, also emails, notes and bank messages | 14.2.4 | #29, #31, #32, #34, #36, #39 | `EncryptionTests.cs`, for names, numbers and PINs, and `PasskeyTests.cs` |
 | It is never in an address | 14.2.1 | every ticket | `personal-data.spec.ts` |
+<<<<<<< HEAD
 | Names and account numbers are masked until there is a reason | 14.2.6 | #34, #45 | |
 | Answers aren't stored, and nothing personal stays in the browser, or on the screen of a locked app | 14.3.1 to 14.3.3 | #28, #31, #60 | `offline.spec.ts`, `session.spec.ts`, `lock.spec.ts` |
+=======
+| Account numbers, and for staff also names, are masked until there is a reason | 14.2.6 | #34, #45 | |
+| Answers aren't stored, and nothing personal stays in the browser | 14.3.1 to 14.3.3 | #28, #60 | `offline.spec.ts`, `session.spec.ts` |
+>>>>>>> origin/main
 | A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #44, #61 | |
 
 ## Our code and its parts (V15)
