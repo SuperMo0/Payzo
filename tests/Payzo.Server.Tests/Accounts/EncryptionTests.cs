@@ -177,7 +177,7 @@ public sealed class EncryptionTests(PayzoServer server)
         await otherPhone.ProveAsync(number);
         Assert.Equal(HttpStatusCode.NoContent, (await otherPhone.SignInAsync()).Status);
 
-        // A new key comes every 90 days or later. The new certificate locks it, so the old one can't open it.
+        // A release brings a new key. The new certificate locks it, so the old one can't open it.
         var now = DateTimeOffset.UtcNow;
         after.Services.GetRequiredService<IKeyManager>().CreateNewKey(now, now.AddDays(90));
         var newPerson = new Browser(after.Http);

@@ -21,7 +21,7 @@ internal sealed partial class SealedKeys(IXmlRepository table, KeyedHash hash, I
         table.StoreElement(key, friendlyName);
     }
 
-    /// <exception cref="NoUsableKeyException">There are keys, but none is ours. Data Protection would make a new one.</exception>
+    /// <exception cref="NoUsableKeyException">There are keys, but none is ours. With an empty answer, <c>migrate</c> would make a new one.</exception>
     public IReadOnlyCollection<XElement> GetAllElements()
     {
         var all = table.GetAllElements();

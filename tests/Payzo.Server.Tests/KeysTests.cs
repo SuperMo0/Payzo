@@ -1,10 +1,12 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using Payzo.Server.Security;
 using Payzo.Server.Tests.Accounts;
 
@@ -120,28 +122,77 @@ public sealed class KeysTests(PayzoServer server)
         await new Browser(right.Http).SignUpWithNewNumberAsync();
     }
 
-    /// <summary>A new key comes with a release. If none came for 90 days, the server goes on with the last one.</summary>
+    /// <summary>
+    /// .NET refuses to work once its only key has expired. So ours live for years, and a release brings the next one when the
+    /// newest is 90 days old.
+    /// </summary>
     [Fact]
-    public async Task A_key_that_has_expired_goes_on_until_a_release_brings_the_next()
+    public async Task A_key_goes_on_without_a_release_and_the_next_release_brings_another_that_counts_later()
     {
         const string name = "payzo_quiet";
         var database = await server.NewDatabaseAsync(name);
-        await server.AskAsync("delete from security.data_protection_keys", name);
-        await using var copy = server.Start(settings: database);
-        var now = DateTimeOffset.UtcNow;
-        copy.Services.GetRequiredService<IKeyManager>().CreateNewKey(now.AddDays(-100), now.AddDays(-10));
-
-        var person = new Browser(copy.Http);
+        var first = Assert.Single(await KeysOfAsync(database)).KeyId;
+        await MakeOlderAsync(database, first, days: 100);
+        await using var quiet = server.Start(settings: database);
+        var person = new Browser(quiet.Http);
         await person.SignUpWithNewNumberAsync();
         Assert.Equal("1", await server.AskAsync(CountKeys, name));
 
         await server.MigrateAsync(name);
-        Assert.Equal("2", await server.AskAsync(CountKeys, name));
         await server.MigrateAsync(name); // the next release needs no other
-        Assert.Equal("2", await server.AskAsync(CountKeys, name));
+        var second = Assert.Single(await KeysOfAsync(database), key => key.KeyId != first);
+        Assert.Equal(2, (second.ActivationDate - second.CreationDate).TotalDays, tolerance: 0.01);
+        await using var released = server.Start(settings: database);
+        Assert.Equal(first, KeyInUse(released));
+
+        await MakeOlderAsync(database, second.KeyId, days: 3);
         await using var later = server.Start(settings: database);
+        Assert.Equal(second.KeyId, KeyInUse(later));
         Assert.Equal(HttpStatusCode.OK, (await person.Copy(later.Http).GetAsync("/me")).Status);
-        await new Browser(later.Http).SignUpWithNewNumberAsync();
+        var newPerson = new Browser(later.Http);
+        await newPerson.SignUpWithNewNumberAsync();
+        Assert.Equal(HttpStatusCode.OK, (await newPerson.GetAsync("/me")).Status);
+    }
+
+    [Theory]
+    [InlineData("payzo_first_release", 0)]
+    [InlineData("payzo_two_releases", 1)]
+    public async Task Two_releases_at_the_same_moment_make_one_key(string name, int before)
+    {
+        var database = await server.NewDatabaseAsync(name);
+        if (before == 0)
+        {
+            await server.AskAsync("delete from security.data_protection_keys", name);
+        }
+        else
+        {
+            await MakeOlderAsync(database, Assert.Single(await KeysOfAsync(database)).KeyId, days: 100);
+        }
+
+        // Nobody gets their turn before both have come for it.
+        await using var connection = new NpgsqlConnection(server.ConnectionOfOwner(name));
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var turn = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await using var take = new NpgsqlCommand("lock table security.data_protection_keys in share update exclusive mode", connection);
+        await take.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        var releases = Task.WhenAll(server.MigrateAsync(name), server.MigrateAsync(name));
+        const string waiting = """
+            select count(*) from pg_locks
+            where not granted and relation = 'security.data_protection_keys'::regclass
+              and database = (select oid from pg_database where datname = current_database())
+            """;
+        while (await server.AskAsync(waiting, name) != "2")
+        {
+            Assert.False(releases.IsCompleted, "A release didn't wait for its turn.");
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
+
+        await turn.CommitAsync(TestContext.Current.CancellationToken);
+        await releases;
+
+        Assert.Equal($"{before + 1}", await server.AskAsync(CountKeys, name));
+        await using var copy = server.Start(settings: database);
+        await new Browser(copy.Http).SignUpWithNewNumberAsync();
     }
 
     /// <summary>With another result, nobody would find their account any more. The expected one is from Python.</summary>
@@ -166,6 +217,32 @@ public sealed class KeysTests(PayzoServer server)
         using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddYears(1));
         return $"{certificate.ExportCertificatePem()}\n{key.ExportPkcs8PrivateKeyPem()}\n";
     }
+
+    private async Task<IReadOnlyCollection<IKey>> KeysOfAsync((string Name, string Value) database)
+    {
+        await using var copy = server.Start(settings: database);
+        return copy.Services.GetRequiredService<IKeyManager>().GetAllKeys();
+    }
+
+    /// <summary>As if a key had been made so many days earlier. Its secret stays the same, and it gets a new seal.</summary>
+    private async Task MakeOlderAsync((string Name, string Value) database, Guid id, int days)
+    {
+        await using var copy = server.Start(settings: database);
+        var keys = copy.Services.GetRequiredService<IOptions<KeyManagementOptions>>().Value.XmlRepository!;
+        var key = Assert.Single(keys.GetAllElements(), key => (Guid)key.Attribute("id")! == id);
+        foreach (var date in (string[])["creationDate", "activationDate", "expirationDate"])
+        {
+            key.Element(date)!.SetValue((DateTimeOffset)key.Element(date)! - TimeSpan.FromDays(days));
+        }
+
+        var name = new NpgsqlConnectionStringBuilder(database.Value).Database!;
+        await server.AskAsync($"delete from security.data_protection_keys where xml like '%{id}%'", name);
+        keys.StoreElement(key, $"key-{id}");
+    }
+
+    /// <summary>What Data Protection encrypts starts with four bytes that never change and the id of its key.</summary>
+    private static Guid KeyInUse(PayzoServer.RunningServer copy) =>
+        new(copy.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("test").Protect([1]).AsSpan(4, 16));
 
     private static string NewHashingKey() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 }

@@ -65,6 +65,9 @@ public sealed class PayzoServer : IAsyncLifetime
         return SettingFor(name);
     }
 
+    /// <summary>For a test that holds something in such a database while others want it.</summary>
+    public string ConnectionOfOwner(string name) => In(name, Database("payzo_owner", "local-only-owner"));
+
     /// <summary>A second copy of the server, with the same database and Redis, and its own settings or clock.</summary>
     public RunningServer Start(TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
         new(AppDatabase, Redis, clock, settings);
@@ -201,7 +204,7 @@ public sealed class PayzoServer : IAsyncLifetime
     /// <summary>Runs the server's own <c>migrate</c> command, as the local stack and every release do.</summary>
     public async Task MigrateAsync(string database)
     {
-        using var migrate = Run(["migrate"], In(database, Database("payzo_owner", "local-only-owner")), []);
+        using var migrate = Run(["migrate"], ConnectionOfOwner(database), []);
         var printed = await migrate.StandardOutput.ReadToEndAsync();
         await migrate.WaitForExitAsync();
         Assert.True(migrate.ExitCode == 0, printed);

@@ -3,6 +3,7 @@ using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Operations;
@@ -11,13 +12,20 @@ namespace Payzo.Server.Security;
 
 internal static class SecurityExtensions
 {
+    /// <summary>
+    /// How long a key can be used. Don't shorten it: .NET refuses to work once the only key has expired, and then nobody can
+    /// sign in and nothing that is encrypted can be read. See ADR 0002.
+    /// </summary>
+    private const int YearsOfAKey = 10;
+
+    /// <summary>A release makes the next key when the newest one is this old.</summary>
+    private static readonly TimeSpan NextKeyAfter = TimeSpan.FromDays(90);
+
+    /// <summary>How long a new key waits. Each running copy of the server loads the keys again within a day.</summary>
+    private static readonly TimeSpan NewKeyWaits = TimeSpan.FromDays(2);
+
     /// <summary>Everything that keeps secrets and personal data unreadable for others.</summary>
-    /// <param name="builder">The server.</param>
-    /// <param name="makesKeys">
-    /// Whether Data Protection makes a new key when it needs one, as <c>migrate</c> does. By itself it also does that when
-    /// it can open none of those that are there. What is encrypted with such a key is lost with the wrong certificate.
-    /// </param>
-    public static void AddSecurity(this IHostApplicationBuilder builder, bool makesKeys)
+    public static void AddSecurity(this IHostApplicationBuilder builder)
     {
         builder.Services.AddOptions<Keys>().BindConfiguration(nameof(Keys)).ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<Keys>, Keys.Validator>();
@@ -25,14 +33,12 @@ internal static class SecurityExtensions
         builder.Services.AddSingleton<PersonalDataEncryption>();
 
         builder.AddDatabase<SecurityDbContext>(SecurityDbContext.Schema);
+        // By itself, Data Protection also makes a key when it can open none of those that are there. What it encrypts with that
+        // one is lost together with the wrong certificate. So only MakeKeyIfNeededAsync makes keys.
         var dataProtection = builder.Services.AddDataProtection()
             .SetApplicationName("payzo")
-            .PersistKeysToDbContext<SecurityDbContext>();
-        if (!makesKeys)
-        {
-            dataProtection.DisableAutomaticKeyGeneration();
-        }
-
+            .PersistKeysToDbContext<SecurityDbContext>()
+            .DisableAutomaticKeyGeneration();
         builder.Services.AddOptions<KeyManagementOptions>().PostConfigure<KeyedHash, ILogger<SealedKeys>>(
             (options, hash, logger) => options.XmlRepository = new SealedKeys(options.XmlRepository!, hash, logger));
 
@@ -47,13 +53,32 @@ internal static class SecurityExtensions
     }
 
     /// <summary>
-    /// Makes Data Protection's first key, or the next one if the last has expired or will within two days. Only the
-    /// <c>migrate</c> command does this, once for all copies of the server.
+    /// Makes Data Protection's first key, or the next one if the newest is 90 days old. Only the <c>migrate</c> command
+    /// does this, for all copies of the server.
     /// </summary>
-    public static void MakeKeyIfNeeded(this IServiceProvider services)
+    public static async Task MakeKeyIfNeededAsync(this IServiceProvider services)
     {
         _ = services.GetRequiredService<IOptions<Keys>>().Value; // stops here if the certificate isn't good
-        services.GetRequiredService<IDataProtectionProvider>().CreateProtector("Payzo.NewKey").Protect("");
+
+        // One at a time, or two releases at the same moment would each make a key. Reading and adding go on meanwhile.
+        await using var scope = services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<SecurityDbContext>().Database;
+        await using var turn = await database.BeginTransactionAsync();
+        await database.ExecuteSqlRawAsync("lock table security.data_protection_keys in share update exclusive mode");
+
+        var manager = services.GetRequiredService<IKeyManager>();
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
+        var usable = manager.GetAllKeys().Where(key => key.ExpirationDate > now).ToList();
+        if (usable.Count == 0)
+        {
+            manager.CreateNewKey(now, now.AddYears(YearsOfAKey)); // nothing works without one, so it counts at once
+        }
+        else if (usable.Max(key => key.CreationDate) <= now - NextKeyAfter)
+        {
+            manager.CreateNewKey(now + NewKeyWaits, now.AddYears(YearsOfAKey));
+        }
+
+        await turn.CommitAsync();
     }
 
     /// <summary>
