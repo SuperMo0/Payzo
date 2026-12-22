@@ -67,7 +67,7 @@ test("a new person signs up, signs out, and signs in again", async ({
   await expect(title(page)).toHaveText("أهلاً بك في بايزو")
 })
 
-test("a person links a test account at two banks, and sees their name from the bank", async ({
+test("a person links a test account at two banks, and sees their name and balance from the bank", async ({
   page,
 }) => {
   await signUp(page)
@@ -77,7 +77,9 @@ test("a person links a test account at two banks, and sees their name from the b
   await linkOnScreen(page)
   await expect(page).toHaveURL("/")
   const accounts = page.getByRole("main").getByRole("listitem")
-  await expect(accounts).toHaveText([/^بنك الياسمين التجريبي.*ينتهي بـ \d{4}$/])
+  await expect(accounts).toHaveText([
+    /^بنك الياسمين التجريبي.*ينتهي بـ \d{4}250,000 ليرة$/,
+  ])
   const name = await page
     .getByRole("heading", { level: 2 })
     .first()
@@ -87,6 +89,9 @@ test("a person links a test account at two banks, and sees their name from the b
   await linkOnScreen(page, "بنك الغيمة التجريبي")
   await expect(accounts).toHaveText([/^بنك الياسمين/, /^بنك الغيمة/])
   await page.reload()
-  await expect(accounts).toHaveCount(2)
+  await expect(accounts).toHaveText([
+    /250,000 ليرة$/,
+    /بنكك لا يعرض لنا رصيدك\.$/,
+  ])
   await expect(page.getByText("تم ربط حسابك.")).toBeHidden()
 })

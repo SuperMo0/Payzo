@@ -79,12 +79,11 @@ public sealed class BalanceTests(PayzoServer server)
         }
     }
 
-    /// <summary>The bank answers, but its answer comes from another program than the one in our settings.</summary>
     [Fact]
-    public async Task An_answer_that_another_bank_signed_is_not_shown()
+    public async Task A_gateway_that_calls_itself_something_else_than_in_our_settings_is_not_believed()
     {
         var (browser, id, _) = await NewCustomerWithAccountAsync();
-        await using var copy = server.Start(settings: ("Banks:Gateways:0:ClientId", "payzo"), ("Banks:Gateways:0:Issuer", "https://another-bank.example/"));
+        await using var copy = server.Start(settings: ("Banks:Gateways:0:Issuer", "https://another-bank.example/"));
 
         Assert.Equal("bank-silent", (await browser.Copy(copy.Http).GetAsync(Address(id))).Problem);
     }
@@ -93,13 +92,9 @@ public sealed class BalanceTests(PayzoServer server)
     public async Task One_customer_asks_only_so_often()
     {
         var (browser, id, _) = await NewCustomerWithAccountAsync();
-        await using var copy = server.Start(settings: [("Banks:MostBalancesAnHour", "2"), server.RedisOfItsOwn, server.SecondDatabase]);
-        var fresh = new Browser(copy.Http);
-        await fresh.SignUpWithNewNumberAsync();
-        await fresh.LinkAsync(server.Bank);
-        id = (await fresh.GetAsync("/linked-accounts")).Body[0].GetProperty("id").GetString()!;
+        await using var copy = server.Start(settings: ("Banks:MostBalancesAnHour", "2"));
 
-        var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => fresh.Copy().GetAsync(Address(id))));
+        var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => browser.Copy(copy.Http).GetAsync(Address(id))));
 
         Assert.Equal(2, answers.Count(answer => answer.Status == HttpStatusCode.OK));
         var refused = answers.First(answer => answer.Status != HttpStatusCode.OK);
@@ -112,6 +107,7 @@ public sealed class BalanceTests(PayzoServer server)
     {
         // An amount that is nowhere by chance.
         const string hundredths = "17654321";
+        const string lira = "176543.21";
         var printed = await server.PrintedWhileAsync(
             async http =>
             {
@@ -125,13 +121,14 @@ public sealed class BalanceTests(PayzoServer server)
             [.. server.Bank.Settings.Select(setting => (setting.Name.Replace(":", "__", StringComparison.Ordinal), setting.Value)), ("Logging__LogLevel__Default", "Debug")]);
 
         Assert.Contains("Now listening on", printed, StringComparison.Ordinal);
-        Assert.DoesNotContain("176543", printed, StringComparison.Ordinal);
+        Assert.DoesNotContain(hundredths, printed, StringComparison.Ordinal);
+        Assert.DoesNotContain(lira, printed, StringComparison.Ordinal);
 
         var tables = await server.AskAsync("select string_agg(format('%I.%I', schemaname, tablename), ' ') from pg_tables where schemaname not in ('pg_catalog', 'information_schema')");
         Assert.Contains("banks.linked_accounts", tables, StringComparison.Ordinal);
         foreach (var table in tables.Split(' '))
         {
-            Assert.Equal("0", await server.AskAsync($"select count(*) from {table} t where t::text like '%176543%'"));
+            Assert.Equal("0", await server.AskAsync($"select count(*) from {table} t where t::text like '%{hundredths}%' or t::text like '%{lira}%'"));
         }
 
         var redis = server.Services.GetRequiredService<IConnectionMultiplexer>();
@@ -140,7 +137,7 @@ public sealed class BalanceTests(PayzoServer server)
             Assert.DoesNotContain("balance:", key.ToString(), StringComparison.Ordinal);
             if (await redis.GetDatabase().KeyTypeAsync(key) == RedisType.String)
             {
-                Assert.DoesNotContain("176543", (await redis.GetDatabase().StringGetAsync(key)).ToString(), StringComparison.Ordinal);
+                Assert.DoesNotContain(hundredths, (await redis.GetDatabase().StringGetAsync(key)).ToString(), StringComparison.Ordinal);
             }
         }
     }

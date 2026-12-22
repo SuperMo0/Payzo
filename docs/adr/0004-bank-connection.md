@@ -74,7 +74,9 @@ Three permissions are asked for separately: reading the account, sending payment
 
 ## Signatures
 
-Every message, in both directions, travels inside a signed JWT (RFC 7519, signed as in RFC 7515 with ES256). It says who sent it (`iss`), for whom (`aud`), when (`iat`), until when it counts (`exp`, 5 minutes later), its own number (`jti`) and what it is (`typ`, RFC 8725), and it carries the ISO message as text. The receiver refuses what doesn't fit or ran out. A `jti` it has seen gets the first answer again.
+Every message, in both directions, travels inside a signed JWT (RFC 7519, signed as in RFC 7515 with ES256). It says who sent it (`iss`), for whom (`aud`), when (`iat`), until when it counts (`exp`, 5 minutes later), its own number (`jti`) and what it is (`typ`, RFC 8725), and it carries the ISO message as text. An answer also names the `jti` of its question (`in_reply_to`), and counts for no other one. The receiver refuses what doesn't fit or ran out. A `jti` it has seen gets the first answer again, and never with other content.
+
+**Both sides use the same small library for this,** `src/BankMessages`, which knows neither of them. It has the envelopes, the keys of the other side and ISO's schemas. What a message says about money, each side writes and reads for itself. The tests put envelopes together by hand, so that a mistake in the library can't hide on both sides.
 
 **A bank can only speak about its own accounts.** The payer's bank says what left and what came back, and the recipient's bank says what arrived. Payzo compares the connection, the bank, both references, the amount and the currency with the payment. If one of them differs, nothing changes and a case opens.
 
@@ -84,7 +86,7 @@ Payzo keeps every message as it came, encrypted, with the public key that checke
 
 **Our code uses keys only through a small interface of our own:** sign this, and give me the public key. Behind it is Google Cloud KMS during the test. For real money it is a hardware module (HSM) in a data centre in Syria; the central bank's [security rules](https://cb.gov.sy/guides/2/22) name such devices as an example (article 19). Neither ever hands a key out. On a developer's computer keys are marked `local-only`, and the server refuses such a key anywhere else.
 
-**Each side publishes its public keys** as a key set (RFC 7517) at an HTTPS address that is in the other side's settings. An address inside a message is never followed. Payzo fetches the set every 15 minutes, and at once for a key id it doesn't know, but at most once in 5 minutes. A set older than an hour doesn't count. A bank that can't publish an address hands its key over in person (ADR 0008).
+**Each side publishes its public keys** as a key set (RFC 7517) at an HTTPS address that is in the other side's settings. An address inside a message is never followed. Our side fetches the set every 15 minutes, and at once for a key id it doesn't know, but at most once in 5 minutes. A set older than an hour doesn't count. A bank that can't publish an address hands its key over in person (ADR 0008).
 
 **Changing one:** the new key is there a day before it is used, and the old one stays for 7 days after its last use. **A stolen one** is taken out at once, and the other side stops believing it within an hour at most.
 

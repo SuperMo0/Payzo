@@ -1,0 +1,185 @@
+import { expect, type Page } from "@playwright/test"
+import { expectAccessible, expectFits, LOOKS } from "../accessibility.ts"
+import { linkOnScreen, test } from "../customer.ts"
+
+const BALANCE = "**/api/v1/linked-accounts/*/balance"
+
+const shown = (page: Page) => page.getByText("250,000 ليرة")
+const button = (page: Page, name: string) => page.getByRole("button", { name })
+
+/** Answers in the place of the server. */
+const refuse = (page: Page, status: number, type: string) =>
+  page.route(BALANCE, (route) =>
+    route.fulfill({
+      status,
+      contentType: "application/problem+json",
+      json: { type: `/problems/${type}`, title: "No", status },
+    }),
+  )
+
+/** As if the person had looked at something else for a moment. */
+const comeBack = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+
+test("the balance comes from the bank, and stays hidden for whoever hides it", async ({
+  page,
+}) => {
+  let asked = 0
+  page.on("request", (request) => {
+    if (request.url().endsWith("/balance")) asked++
+  })
+  await page.goto("/")
+  await linkOnScreen(page)
+  await expect(shown(page)).toBeVisible()
+
+  await button(page, "أخفِ الرصيد").tap()
+  await expect(page.getByRole("img", { name: "الرصيد مخفي" })).toBeVisible()
+  await expect(shown(page)).toBeHidden()
+
+  // Still so the next time the app opens. And while nobody sees it, the bank isn't asked.
+  asked = 0
+  await page.reload()
+  await expect(page.getByRole("img", { name: "الرصيد مخفي" })).toBeVisible()
+  await comeBack(page)
+  await page.getByRole("link", { name: "ملفي" }).tap()
+  await page.getByRole("link", { name: "الرئيسية" }).tap()
+  await expect(button(page, "أظهر الرصيد")).toBeVisible()
+  expect(asked).toBe(0)
+
+  await button(page, "أظهر الرصيد").tap()
+  await expect(shown(page)).toBeVisible()
+  expect(asked).toBe(1)
+
+  const kept = await page.evaluate(async () => {
+    const answers = []
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name)
+      for (const request of await cache.keys()) answers.push(request.url)
+    }
+    return JSON.stringify([
+      answers,
+      Object.entries(localStorage),
+      Object.entries(sessionStorage),
+      document.cookie,
+    ])
+  })
+  expect(kept).toContain("payzo.preferences") // so this looks in the right places
+  expect(kept).not.toMatch(/250,?000|\/balance|linked-accounts/)
+})
+
+test("a bank that doesn't answer is said so, and no older number stays", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await linkOnScreen(page)
+  await expect(shown(page)).toBeVisible()
+
+  await refuse(page, 424, "bank-silent")
+  await comeBack(page)
+  const problem = page.getByRole("alert")
+  await expect(problem).toContainText("البنك لا يجيب الآن")
+  await expect(shown(page)).toBeHidden()
+
+  await problem.getByRole("button", { name: "حاول مرة أخرى" }).tap()
+  await expect(problem).toContainText("البنك لا يجيب الآن")
+  await page.unroute(BALANCE)
+  await problem.getByRole("button", { name: "حاول مرة أخرى" }).tap()
+  await expect(shown(page)).toBeVisible()
+  await expect(problem).toBeHidden()
+})
+
+test("when the bank's permission has ended, the way back is one tap", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await linkOnScreen(page)
+  await refuse(page, 409, "link-ended")
+  await page.reload()
+
+  const problem = page.getByRole("alert")
+  await expect(problem).toContainText("انتهت موافقتك في البنك")
+  await problem.getByRole("link", { name: "اربط حسابي من جديد" }).tap()
+
+  await expect(
+    page.getByRole("heading", { name: "اختر بنكك", level: 1 }),
+  ).toBeVisible()
+})
+
+test("a bank that shows no balances is said so, and isn't asked", async ({
+  page,
+}) => {
+  const asked: string[] = []
+  page.on("request", (request) => asked.push(request.url()))
+  await page.goto("/")
+
+  await linkOnScreen(page, "بنك الغيمة التجريبي")
+
+  await expect(page.getByText("بنكك لا يعرض لنا رصيدك.")).toBeVisible()
+  await expect(button(page, "أخفِ الرصيد")).toBeHidden() // there is nothing to hide
+  expect(asked.filter((url) => url.endsWith("/balance"))).toEqual([])
+})
+
+test("without a bank, paying and scanning lead to linking one", async ({
+  page,
+}) => {
+  for (const [path, later] of [
+    ["/pay", "لا يمكنك الدفع من هنا بعد"],
+    ["/scan", "لا يمكنك المسح بعد"],
+  ] as const) {
+    await page.goto(path)
+    await expect(
+      page.getByRole("heading", { name: "اربط حسابك أولاً" }),
+    ).toBeVisible()
+    await expect(page.getByText(later)).toBeHidden()
+  }
+  await page.getByRole("link", { name: "اربط حسابي" }).tap()
+  await expect(page).toHaveURL("/link")
+
+  await page.goto("/")
+  await linkOnScreen(page)
+  await page.getByRole("link", { name: "الدفع" }).tap()
+  await expect(page.getByText("لا يمكنك الدفع من هنا بعد")).toBeVisible()
+})
+
+for (const look of LOOKS)
+  test(`every state of a balance is accessible and fits: ${look.language}, ${look.theme}`, async ({
+    page,
+  }) => {
+    // A small, cheap phone.
+    await page.setViewportSize({ width: 360, height: 640 })
+    await page.addInitScript((settings) => {
+      localStorage.setItem("payzo.preferences", settings)
+    }, JSON.stringify(look))
+    const accounts = (...shows: boolean[]) =>
+      page.route("**/api/v1/linked-accounts", (route) =>
+        route.fulfill({
+          json: shows.map((showsBalance, i) => ({
+            id: `01938f00-0000-7000-8000-00000000000${i}`,
+            bank: "بنك له اسم طويل جداً لا يتسع له السطر في هاتف صغير",
+            ending: "0739",
+            showsBalance,
+          })),
+        }),
+      )
+    const states = [
+      () =>
+        page.route(BALANCE, (route) =>
+          route.fulfill({
+            json: { amount: -123_456_789_012, currency: "SYP" },
+          }),
+        ),
+      () => refuse(page, 424, "bank-silent"),
+      () => refuse(page, 409, "link-ended"),
+      () => refuse(page, 429, "too-many-balances"),
+    ]
+    for (const shows of [[true], [true, false]])
+      for (const state of states) {
+        await page.unrouteAll()
+        await accounts(...shows)
+        await state()
+        await page.goto("/")
+        await page.locator("[data-slot=amount], [role=alert]").first().waitFor()
+        await expectAccessible(page)
+        await expectFits(page)
+      }
+  })

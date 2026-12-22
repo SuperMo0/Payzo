@@ -1,10 +1,12 @@
-# 8. Link a bank account
+# 8. Link a bank account and see your balance
 
-Ticket [#32](https://github.com/SuperMo0/Payzo/issues/32), part 1. Part 2 brings the balance.
+Ticket [#32](https://github.com/SuperMo0/Payzo/issues/32).
 
 ## What it does
 
-On Home you tap **Link my bank** and choose a bank. The app takes you to that bank's own page. There you open a test account with one tap, read what Payzo will be able to do, and agree. Then you are back in Payzo, with the name that the bank knows you by.
+On Home you tap **Link my bank** and choose a bank. The app takes you to that bank's own page. There you open a test account with one tap, read what Payzo will be able to do, and agree. Then you are back in Payzo, with the name that the bank knows you by and what is in your account.
+
+The eye hides the balance from whoever sits next to you. The other test bank doesn't show balances at all, and the app says so. Without a bank you can look around, and Pay and Scan lead you to linking one.
 
 The two banks are invented, and so are their customers and their money. Every screen says "test money".
 
@@ -14,6 +16,7 @@ The two banks are invented, and so are their customers and their money. Every sc
 | --- | --- |
 | `src/Payzo.Server/Modules/Banks` | Payzo's side: which banks there are, linking, and the linked accounts. |
 | `src/BankGateway` | The program that a real bank could run one day. Its README is written for a bank. |
+| `src/BankMessages` | What goes between the two: the envelopes, the keys, and ISO's schemas. |
 | `src/TestBank` | Two pretend banks: the gateway, with books and a sign-in that are only for trying things out. |
 | `deploy/test-bank` | What stands in front of the test bank, and its throwaway certificates. |
 | `web/apps/payzo/src/features/banks` | The screens. |
@@ -37,10 +40,22 @@ The two banks are invented, and so are their customers and their money. Every sc
 
 **One person, one account. Almost.** The bank gives each customer a number that never changes, and Payzo remembers which one is yours. So you can't open a second Payzo account with the same bank. But another bank has numbers of its own, and nobody can tell that both are you. We could ask for your national number, but we would rather not know it.
 
+**A letter in a sealed envelope.** When Payzo asks for your balance, it doesn't just call the bank. It writes a letter in the language that banks use everywhere (**ISO 20022**), puts it into an envelope, and seals that. On the envelope it says from whom, for whom, when, until when it counts, and a number. The bank checks the seal and answers with a sealed letter of its own, which names the number of ours. Why so much for one number? Because payments will travel the same way. Then a seal is what proves, months later, who said what.
+
+**A seal needs no secret in common.** Each side has a key with two halves. The private half makes the seal, and never leaves its owner. The public half only checks it, so anybody may have it, and each side puts its own on a page that the other one reads. When a key is stolen, its owner takes it off that page, and within an hour nobody believes it any more.
+
+**A letter can be a trap.** XML, in which these letters are written, has an old trick: a letter can say "and here, put in the file with all the passwords", and a careless reader does it. Our reader refuses every letter that even tries.
+
+**Cents, not commas.** Banks write `1250.50`. Computers are bad at such numbers: with the usual kind, 8.29 × 100 is 828.9999. So one small function turns the bank's number into 125050 hundredths, exactly, and refuses what doesn't come out even. Everything else in Payzo knows only whole numbers.
+
+**Not knowing is an answer.** When the bank is silent, the app doesn't show the number from a minute ago. You could have spent that money at the bakery since. It says that it doesn't know. And because we keep no balance anywhere, nobody can steal it from us.
+
 ## How we know it works
 
 - The tests do what you do: they open the bank's pages, tap the buttons and come back. Then they do what a thief would: use somebody else's code, use it twice, change it, pretend to be another bank, come without the certificate, wait too long.
 - One test takes everything that passes through the browser and looks for the code: in every request, in the history, in what the phone keeps, and in the logs of all our programs. Without our protection it finds it: the part that measures how fast pages open writes down the whole address, and the browser tells it to every file of the page.
+- For the balance, the tests write the envelopes by hand and get each part of them wrong once: another key, no seal at all, another bank, too old, from the future, an answer to another question.
+- One test reads a balance and then looks for that number in every table, in Redis and in everything the server printed.
 - One test signs in to the bank's books as the gateway and tries to get at an account that nobody linked.
 - One test moves two accounts between two customers in the database. Neither can be used, and when they are moved back, both work again.
 
@@ -51,3 +66,5 @@ The two banks are invented, and so are their customers and their money. Every sc
 - Change your number at the bank: `update core.people set phone_number = '+963955000000'`. Then link again. What does Payzo say?
 - Start a link in one browser, copy the address of the bank's page into another one, and finish it there. What happens, and why is that good?
 - Tap **I agree** six minutes after the page opened.
+- Look at Payzo's public key: <http://localhost:8080/api/v1/bank-keys>. Why is it no problem that you can?
+- Stop the bank with `docker compose stop test-bank`, and open Home. Start it again, and tap **Try again**.

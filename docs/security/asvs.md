@@ -11,7 +11,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | Every query has parameters; none is put together from text | 1.2.4 | every ticket | CodeQL |
 | What people write is plain text, never HTML | 1.2.1, 1.3.1 | #34, #38, #40 | |
 | QR codes are read strictly: format, checksum, length | 1.3.3, 2.2.1 | #41 | |
-| Bank messages are checked against their schema, with external entities off | 1.5.1 | #32, #36 | |
+| Bank messages are checked against their schema, with external entities off | 1.5.1 | #32, #36 | `BalanceMessageTests.cs`, for balances |
 | The server checks every field again, and refuses fields it doesn't know | 2.2.1, 2.2.2, 15.3.3 | every ticket | `ErrorTests.cs`, and the tests of each endpoint |
 | A payment's steps happen in order, and each once | 2.3.1 | #34, #36 | |
 | Limits hold, also for 50 payments at the same moment | 2.3.2, 2.3.4, 15.4.2 | #37 | |
@@ -35,7 +35,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
 | Plain HTTP is refused, not redirected | 4.1.2 | #58 | |
-| Bank messages are signed one by one | 4.1.5 | #36 | |
+| Bank messages are signed one by one | 4.1.5 | #32, #36 | `SignedQuestionTests.cs`, `SignedMessageTests.cs`, for balances |
 | A proxy in front can't be fooled about who is asking | 4.1.3, 15.3.4 | #29, #58 | |
 
 ## Files (V5)
@@ -81,7 +81,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| Signature, algorithm, sender, receiver, type and time are checked, for staff and for banks | 9.1.1 to 9.2.4 | #36, #45 | |
+| Signature, algorithm, sender, receiver, type and time are checked, for staff and for banks | 9.1.1 to 9.2.4 | #32, #36, #45 | `SignedQuestionTests.cs`, `SignedMessageTests.cs` and `PublishedKeysTests.cs`, for banks |
 | Keys come only from the address in our settings | 9.1.3 | #36, #45 | |
 | Linking a bank follows FAPI 2.0 (ADR 0004) | 10.1.1 to 10.2.3, 10.5.1 to 10.5.4 | #32 | `LinkTests.cs`, `web/e2e/tests/link.spec.ts` |
 | The test bank's server: exact return addresses, codes for one minute, pushed requests, bound tokens | 10.4.1 to 10.4.16 | #32 | `GatewayTests.cs` |
@@ -108,7 +108,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | It is encrypted in the database, also emails, notes and bank messages | 14.2.4 | #29, #32, #34, #36, #39 | `EncryptionTests.cs`, for names, numbers and PINs; `LinkedAccountTests.cs`, for bank accounts |
 | It is never in an address | 14.2.1 | every ticket | `personal-data.spec.ts`, `LinkTests.cs` |
 | Account numbers, and for staff also names, are masked until there is a reason | 14.2.6 | #34, #45 | |
-| Answers aren't stored, and nothing personal stays in the browser | 14.3.1 to 14.3.3 | #28, #60 | `offline.spec.ts`, `session.spec.ts` |
+| Answers aren't stored, and nothing personal stays in the browser | 14.3.1 to 14.3.3 | #28, #32, #60 | `offline.spec.ts`, `session.spec.ts`, `balance.spec.ts` |
 | A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #44, #61 | |
 
 ## Our code and its parts (V15)
@@ -127,7 +127,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | Signing in, refusals, approvals and staff actions are recorded | 16.3.1 to 16.3.3 | #29, #34, #45 | `SignInLogTests.cs`, for signing in |
 | Nobody can change the audit log unnoticed (ADR 0006) | 16.4.2, 16.4.3 | #45 | |
 | Errors tell strangers nothing about the inside | 16.5.1, 16.5.4 | #25 | `ErrorTests.cs` |
-| When a bank, Redis or Kafka fails, nothing is guessed or let through | 16.5.2, 16.5.3 | #30, #36, #39 | |
+| When a bank, Redis or Kafka fails, nothing is guessed or let through | 16.5.2, 16.5.3 | #30, #32, #36, #39 | `BalanceTests.cs` and `balance.spec.ts`, for a bank that is silent |
 
 V17 is about video calls (WebRTC), which Payzo doesn't have.
 
