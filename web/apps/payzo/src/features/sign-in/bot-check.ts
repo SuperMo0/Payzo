@@ -47,9 +47,11 @@ function take() {
 }
 
 async function solve() {
+  const solver = import("./bot-check-solver")
+  solver.catch(() => undefined) // that is handled below, after the question
   // If this fails, the person hears of the connection or of our server, and nothing about their phone.
   const question = await getBotCheck()
-  const { solution } = await import("./bot-check-solver").catch(blamePhone)
+  const { solution } = await solver.catch(blamePhone)
   return solution(question).catch(blamePhone)
 }
 

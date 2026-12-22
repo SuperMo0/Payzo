@@ -103,8 +103,11 @@ internal sealed class SentMessages(
             return false;
         }
 
+        // What has arrived can't expire any more, whatever a report says, or a stranger would get codes back that the owner has.
+        var hasArrived = message.Result is CodeResult.Delivered or CodeResult.Read;
         // Two things can happen in the same second, and the later one is further down in CodeResult.
-        if (result is { } said && (at, said).CompareTo((message.ReportedAt ?? DateTimeOffset.MinValue, message.Result)) > 0)
+        if (result is { } said && !(hasArrived && said == CodeResult.Expired)
+            && (at, said).CompareTo((message.ReportedAt ?? DateTimeOffset.MinValue, message.Result)) > 0)
         {
             message.Result = said;
             message.ReportedAt = at;

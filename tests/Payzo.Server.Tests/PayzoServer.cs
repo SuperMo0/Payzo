@@ -174,15 +174,30 @@ public sealed class PayzoServer : IAsyncLifetime
                 listening = line.Split("Now listening on: ") is [_, var url] ? new Uri(url) : null;
             }
 
+            // Somebody has to read meanwhile. Once 64 kB wait to be read, the server can't print anything more.
+            var rest = program.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
             using var http = new HttpClient { BaseAddress = listening };
             await happens(http);
+            await AskToStopAsync(program);
+            return printed.Append(await rest).ToString();
         }
         finally
         {
             program.Kill();
         }
+    }
 
-        return printed.Append(await program.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken)).ToString();
+    /// <summary>So that it prints its last lines before it stops.</summary>
+    private static async Task AskToStopAsync(Process program)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            program.Kill();
+            return;
+        }
+
+        using var kill = Process.Start("kill", ["-TERM", $"{program.Id}"]);
+        await kill.WaitForExitAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>Asks the database one question, as somebody who may see everything.</summary>

@@ -38,7 +38,7 @@ We have two answers. Your phone gets a mark when you sign in, and a phone with a
 
 **Sending twice or not at all?** Sometimes the message leaves, but the answer "I sent it" gets lost. If we asked again, you might get two codes and we might pay twice. Telegram gives each message a number of its own, and a number is good for one message. So we can safely send the same request again: if the first one arrived, Telegram only says "I did that already".
 
-**One address, one city.** You could limit each internet address. But phone companies often put thousands of people behind a single one. If one of them runs a robot, the whole city would be locked out. So that limit is high, ends after an hour at most, and doesn't count for phones that have signed in before.
+**One address, one city.** You could limit each internet address. But phone companies often put thousands of people behind a single one. If one of them runs a robot, the whole city would be locked out. So that limit is high, starts again every hour, and doesn't count for phones that have signed in before. It isn't perfect: a robot that fills it every hour keeps new phones at the same address out. We know that, and wrote it down.
 
 ## How we know it works
 

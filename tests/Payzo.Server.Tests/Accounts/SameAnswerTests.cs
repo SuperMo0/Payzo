@@ -28,7 +28,7 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
         var code = Browser.CodesOf(_withAccount)[0];
         await owner.CheckCodeAsync(code == "000000" ? "111111" : "000000");
         Assert.Equal("choosePin", (await owner.CheckCodeAsync(code)).Step);
-        Assert.Equal(HttpStatusCode.NoContent, (await owner.SignUpAsync()).Status);
+        Assert.Equal(HttpStatusCode.OK, (await owner.SignUpAsync()).Status);
     }
 
     public ValueTask DisposeAsync() => _stoppedClock.DisposeAsync();

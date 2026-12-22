@@ -38,7 +38,7 @@ Hours and days are those of the clock, so twice as many can come close together 
 - **On a new phone, the strangers' messages are the proof.** Whoever types a code from one that arrived gets another, whatever the limit of the number or of the address says. That code only sends a message to the same phone, so guessing one is worth little: it takes about a hundred thousand tries to send the owner one more message. A new code still works only in the browser that asked for it.
 - **What never arrived doesn't count.** If the owner's phone was off, they have no code to type. Telegram reports such a message as expired after five minutes, and then the number gets that code back.
 
-What stays: with ten wrong guesses at codes that never arrived, a stranger can still keep a new phone out until the next day. And the third rule tells something: a stranger who uses up the five codes and gets a sixth a few minutes later knows that the owner's Telegram was off.
+What stays: with ten wrong guesses at codes that never arrived, a stranger can still keep a new phone out until the next day. And the third rule has a price: a stranger who uses up the five codes and gets a sixth a few minutes later knows that the owner's Telegram was off, and can go on asking while it is. Telegram gives the money back, and the limits of the stranger's phone, of their address and of the day still hold. Whether an expired message can still arrive later, #57 tries.
 
 **The first try at a code always counts,** also after strangers have used up the tries they share. Otherwise they could spoil the code that the owner is just typing. No more codes are sent then, so strangers get at most one more guess for each code that is already out: about 19 a day, all in all.
 
