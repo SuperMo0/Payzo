@@ -90,9 +90,12 @@ test.each([
   ["#ffffff", "#c2510f", 4.69],
   ["#a84310", "#fff4ec", 5.58],
   ["#ff9550", "#0b0b0b", 9.06],
-])("%s on %s is worked out as in issue #22: %d", (one, other, expected) => {
-  expect(contrast(one, other)).toBeCloseTo(expected, 1)
-})
+])(
+  "%s on %s is worked out as in WCAG 2.2, which docs/spec.md asks for: %d",
+  (one, other, expected) => {
+    expect(contrast(one, other)).toBeCloseTo(expected, 1)
+  },
+)
 
 describe.each(["light", "dark"] as const)("on a %s screen", (theme) => {
   const pairs = PAIRS.flatMap(([on, behind, atLeast]) =>

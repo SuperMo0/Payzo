@@ -11,7 +11,7 @@
 
 ## Why not OAuth
 
-#22 named OpenIddict. But our app talks only to our own server, on one address, and for that RFC 10017 (7.1) says: "Too often, simple applications are made needlessly complex by using OAuth to replace the concept of session management." It also advises against tokens in the browser for sensitive apps (6.3.4.3), because a script that gets into the page could take them along. It can't take this cookie, only use the app while the page is open.
+The first plan named OpenIddict. But our app talks only to our own server, on one address, and for that RFC 10017 (7.1) says: "Too often, simple applications are made needlessly complex by using OAuth to replace the concept of session management." It also advises against tokens in the browser for sensitive apps (6.3.4.3), because a script that gets into the page could take them along. It can't take this cookie, only use the app while the page is open.
 
 OAuth stays the way to talk to banks and to Keycloak.
 

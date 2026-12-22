@@ -41,8 +41,9 @@ The two drafts aren't RFCs yet, so they can still change. When a new version com
 ## Banks
 
 - **Messages:** ISO 20022.
-- **Signatures on messages:** RFC 9421, with a digest of the content (RFC 9530). In December 2026 no widely used .NET library had these. If that is still so when the ticket starts, use JWS (RFC 7515). Never a scheme of our own.
-- **Going to a bank's page and back:** OAuth 2.0 as above, wherever the bank offers it.
+- **Signatures on messages:** each message travels in a signed JWT (RFC 7519, RFC 7515, ES256), and public keys come as a key set (RFC 7517). ADR 0004 says how.
+- **Linking an account:** the [FAPI 2.0 Security Profile](https://openid.net/specs/fapi-security-profile-2_0-final.html), wherever the bank offers it. The test bank's server is OpenIddict.
+- **References:** the payment's id as `EndToEndId`, and a `UETR`, which is a UUID of version 4 (RFC 9562).
 
 ## Notifications and email
 
