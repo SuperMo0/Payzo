@@ -1,7 +1,11 @@
 import "./preview.css"
 import { LookProvider } from "@payzo/ui/look-provider"
-import { changeLook, startLook, useLook } from "@payzo/ui/lib/look"
-import type { Preferences } from "@payzo/ui/lib/preferences"
+import {
+  changeLook,
+  type Preferences,
+  startLook,
+  useLook,
+} from "@payzo/ui/lib/look"
 import type { Decorator, Preview } from "@storybook/react-vite"
 import { useEffect } from "react"
 

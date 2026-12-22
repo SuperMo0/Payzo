@@ -5,8 +5,25 @@
   "exports": {
     "./styles.css": "./src/styles.css",
     "./vite": "./vite.ts",
-    "./lib/*": "./src/lib/*.ts",
-    "./*": "./src/*.tsx"
+    "./lib/format": "./src/lib/format.ts",
+    "./lib/look": "./src/lib/look.ts",
+    "./amount": "./src/amount.tsx",
+    "./amount-entry": "./src/amount-entry.tsx",
+    "./badge": "./src/badge.tsx",
+    "./button": "./src/button.tsx",
+    "./card": "./src/card.tsx",
+    "./choice": "./src/choice.tsx",
+    "./confirm-dialog": "./src/confirm-dialog.tsx",
+    "./empty-state": "./src/empty-state.tsx",
+    "./error-state": "./src/error-state.tsx",
+    "./field": "./src/field.tsx",
+    "./list": "./src/list.tsx",
+    "./loading": "./src/loading.tsx",
+    "./look-provider": "./src/look-provider.tsx",
+    "./pin-pad": "./src/pin-pad.tsx",
+    "./sheet": "./src/sheet.tsx",
+    "./tab-bar": "./src/tab-bar.tsx",
+    "./toast": "./src/toast.tsx"
   },
   "imports": {
     "#ui/*": "./src/*.tsx",

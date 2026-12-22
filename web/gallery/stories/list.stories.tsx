@@ -14,7 +14,7 @@ export const Payments = () => {
       khaled: "خالد م.",
       bakery: "مخبز الياسمين",
       lunch: "غداء الجمعة",
-      rent: "أجار المحل لشهر كانون الأول",
+      rent: "إيجار المحل لشهر كانون الأول",
       received: "وصلت",
       sent: "أُرسلت",
       checking: "قيد التحقق",
@@ -42,22 +42,22 @@ export const Payments = () => {
           start={<Avatar name={words.sara} />}
           title={words.sara}
           detail={words.lunch}
-          end={<Amount amount={125_000} direction="in" />}
+          end={<Amount amount={125_000} flow="in" />}
           endDetail={words.received}
         />
         <ListRow
           render={<button type="button" />}
           start={<Avatar icon={Store} />}
           title={words.bakery}
-          detail={words.sent}
-          end={<Amount amount={750} direction="out" />}
+          end={<Amount amount={750} flow="out" />}
+          endDetail={words.sent}
         />
         <ListRow
           render={<button type="button" />}
           start={<Avatar name={words.khaled} />}
           title={words.khaled}
           detail={words.rent}
-          end={<Amount amount={450_000_00} direction="out" />}
+          end={<Amount amount={450_000_00} flow="out" />}
           endDetail={<Badge tone="warning">{words.checking}</Badge>}
         />
         <ListRow
@@ -65,7 +65,7 @@ export const Payments = () => {
           start={<Avatar name={words.khaled} />}
           title={words.khaled}
           detail={<PhoneNumber phone="+963944123456" />}
-          end={<Amount amount={5_000_00} direction="in" />}
+          end={<Amount amount={5_000_00} flow="in" />}
           endDetail={<Badge>{words.returned}</Badge>}
         />
       </List>

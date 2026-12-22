@@ -12,8 +12,12 @@ const SHAPE = 3
 
 /** Every pair of colours the components use: what is on top, what is behind, and how much it needs. */
 const PAIRS: [on: string, behind: string[], atLeast: number][] = [
-  ["ink", ["paper", "surface", "surface-strong", "raised", "brand-soft"], TEXT],
-  ["muted", ["paper", "surface", "surface-strong", "raised"], TEXT],
+  [
+    "ink",
+    ["paper", "surface", "surface-strong", "raised", "control", "brand-soft"],
+    TEXT,
+  ],
+  ["muted", ["paper", "surface", "surface-strong", "raised", "control"], TEXT],
   ["paper", ["ink"], TEXT],
   ["on-brand", ["brand"], TEXT],
   ["on-brand-strong", ["brand-strong"], TEXT],
@@ -21,32 +25,45 @@ const PAIRS: [on: string, behind: string[], atLeast: number][] = [
   ["success", ["paper", "surface", "success-soft"], TEXT],
   ["warning", ["paper", "surface", "warning-soft"], TEXT],
   ["danger", ["paper", "surface", "danger-soft"], TEXT],
-  ["on-danger", ["danger"], TEXT],
-  ["brand", ["paper"], SHAPE],
+  ["on-danger-strong", ["danger-strong"], TEXT],
+  ["danger-strong", ["paper", "surface"], SHAPE],
   ["line-strong", ["paper", "surface"], SHAPE],
+  ["brand", ["paper"], SHAPE],
+  // An orange button on a sheet or a dialog. Its edge is a little too faint, which is allowed because
+  // its words, at 6.2 to 1, already show where it is (WCAG 2.2, 1.4.11).
+  ["brand", ["surface"], 2.8],
 ]
 
-/** Colours nobody has to read: hairlines between things, shadows, and the shades behind the names. */
-const NOT_READ = ["line", "scrim", "shadow", "edge"]
+/** Colours nobody has to read: hairlines between things, and what dims the screen behind a dialog. */
+const NOT_READ = ["line", "scrim"]
 
 const css = readFileSync(
   resolve(import.meta.dirname, "../src/tokens.css"),
   "utf8",
+).replaceAll(/\/\*.*?\*\//gs, "")
+const values = new Map(
+  [...css.matchAll(/--([\w-]+):([^;]+);/g)].map(([, name, value]) => [
+    name!,
+    value!.replaceAll(/\s/g, ""),
+  ]),
 )
-const declared = new Map(
-  [...css.matchAll(/^ {2}--([\w-]+): (.*(?:#|var\(--orange).*);$/gm)].map(
-    ([, name, value]) => [name!, value!],
-  ),
-)
+/** The colours that have a Tailwind class, such as `bg-paper`. */
+const names = [...values.keys()]
+  .filter((name) => name.startsWith("color-"))
+  .map((name) => name.replace("color-", ""))
 
 /** What a colour is on a light or a dark screen, such as "#f26a21". */
-function colour(name: string, theme: "light" | "dark"): string {
-  const value = declared.get(name)
-  if (!value) throw new Error(`tokens.css has no colour named ${name}`)
-  const [, light, dark] = /^light-dark\((.+), (.+)\)$/.exec(value) ?? []
-  const chosen = (theme === "light" ? light : dark) ?? value
-  const other = /^var\(--(.+)\)$/.exec(chosen)?.[1]
-  return other ? colour(other, theme) : chosen
+const colour = (name: string, theme: "light" | "dark") =>
+  resolved(`var(--color-${name})`, theme)
+
+function resolved(value: string, theme: "light" | "dark"): string {
+  const [, light, dark] = /^light-dark\((.+),(.+)\)$/.exec(value) ?? []
+  if (light && dark) return resolved(theme === "light" ? light : dark, theme)
+  const [, other] = /^var\(--(.+)\)$/.exec(value) ?? []
+  if (!other) return value
+  const next = values.get(other)
+  if (!next) throw new Error(`tokens.css has nothing named ${other}`)
+  return resolved(next, theme)
 }
 
 /** Relative luminance: https://www.w3.org/TR/WCAG22/#dfn-relative-luminance */
@@ -88,13 +105,8 @@ describe.each(["light", "dark"] as const)("on a %s screen", (theme) => {
   })
 })
 
-test("every colour in tokens.css is in a pair above", () => {
-  const checked = new Set([
-    ...PAIRS.flatMap(([on, behind]) => [on, ...behind]),
-    ...NOT_READ,
-  ])
-  const unchecked = [...declared.keys()].filter(
-    (name) => !checked.has(name) && !name.startsWith("orange-"),
-  )
-  expect(unchecked).toEqual([])
+test("every colour with a class is in a pair above", () => {
+  const checked = PAIRS.flatMap(([on, behind]) => [on, ...behind])
+  expect(names).not.toEqual([])
+  expect([...new Set([...checked, ...NOT_READ])].sort()).toEqual(names.sort())
 })

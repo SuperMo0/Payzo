@@ -9,7 +9,10 @@ type FieldProps = FieldPrimitive.Control.Props & {
   hint?: ReactNode
   /** What is wrong and how to put it right, from the form's Zod schema. */
   error?: string
-  /** For phone numbers, codes and addresses: always read left to right, in Arabic too. */
+  /**
+   * For phone numbers, codes and `@payzo` names: always read left to right, in Arabic too. People may
+   * type them with Arabic digits, so its schema starts with `toWesternDigits`.
+   */
   leftToRight?: boolean
 }
 
@@ -31,12 +34,12 @@ export function Field({
         dir={leftToRight ? "ltr" : undefined}
         className={cn(
           "min-h-14 w-full rounded-md border border-line-strong bg-paper px-4 text-base transition-colors placeholder:text-muted focus-visible:border-ink focus-visible:outline-offset-0 disabled:opacity-60 data-invalid:border-danger",
-          leftToRight && "rtl:text-end",
+          leftToRight && "bidi-override rtl:text-end",
           className,
         )}
         {...props}
       />
-      <div aria-live="polite" className="min-h-6 text-sm">
+      <div aria-live="polite" className="min-h-lh text-sm">
         {error ? (
           <FieldPrimitive.Error match className="flex gap-1 text-danger">
             <CircleAlert aria-hidden className="mt-1 size-4 shrink-0" />

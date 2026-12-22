@@ -9,7 +9,7 @@
     "me": "Me"
   },
   "home": {
-    "whatItDoes": "Pay and get paid in lira, straight from your bank account.",
+    "whatItDoes": "Pay from your bank account and get paid straight into it, in lira.",
     "money": {
       "title": "Your money stays in your bank",
       "text": "Payzo never holds it. Every payment goes straight from your account to the other person’s."
@@ -24,8 +24,9 @@
     "text": "This is where you’ll send money to anyone, with their phone number or their Payzo name."
   },
   "scan": {
+    "name": "Scan a code",
     "title": "You can’t scan yet",
-    "text": "This is where you’ll scan a shop’s code with your camera to pay it."
+    "text": "This is where you’ll scan a person’s or a shop’s code with your camera to pay them."
   },
   "activity": {
     "title": "Nothing here yet",
@@ -47,5 +48,9 @@
       "dark": "Dark"
     },
     "remembered": "These choices are kept on this phone."
+  },
+  "notFound": {
+    "title": "This page doesn’t exist",
+    "home": "Go to Home"
   }
 }

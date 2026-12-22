@@ -47,7 +47,7 @@ export function ListRow({
           <>
             {start}
             {/* With very large text, what is at the end moves to a line of its own. */}
-            <span className="min-w-24 flex-1">
+            <span className="min-w-[6em] flex-1">
               <span className="block truncate font-semibold">{title}</span>
               {detail ? (
                 <span className="block truncate text-sm text-muted">
@@ -89,7 +89,7 @@ export function Avatar({
   return (
     <span
       aria-hidden
-      className="flex size-11 shrink-0 items-center justify-center rounded-full bg-control font-heading font-semibold"
+      className="flex size-11 shrink-0 items-center justify-center rounded-full bg-control font-heading text-initial font-semibold"
     >
       {Icon ? <Icon className="size-5" /> : name?.at(0)}
     </span>

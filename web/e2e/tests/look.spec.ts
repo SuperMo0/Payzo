@@ -167,6 +167,35 @@ test("somebody who chose English still gets the app when the words don't arrive"
   await expect(page.locator("html")).toHaveCSS("direction", "rtl")
 })
 
+test("when the English words never arrive, the app goes on in Arabic", async ({
+  page,
+}) => {
+  await remember(page, '{"language":"en"}')
+  await page.route("**/assets/en-*.js", () => undefined) // no answer at all
+  await page.goto("/", { waitUntil: "commit" })
+
+  await expect(
+    page.getByRole("heading", { name: "أهلاً بك في بايزو" }),
+  ).toBeVisible({ timeout: 10_000 })
+})
+
+test("English is still remembered after a visit without its words", async ({
+  page,
+}) => {
+  await page.goto("/me")
+  await choose(page, "English")
+  await expect(page.getByRole("heading", { name: "Me" })).toBeVisible()
+
+  await page.route("**/assets/en-*.js", (route) => route.abort())
+  await page.reload()
+  await choose(page, "داكن")
+  await page.unroute("**/assets/en-*.js")
+  await page.reload()
+
+  await expect(page.getByRole("heading", { name: "Me" })).toBeVisible()
+  await expect(page.getByLabel("Dark")).toBeChecked()
+})
+
 test("no code or styles are written into the page, so it can be forbidden", async ({
   page,
 }) => {

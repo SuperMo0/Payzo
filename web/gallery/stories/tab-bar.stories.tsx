@@ -6,7 +6,7 @@ export default { title: "Tab bar" }
 
 export const Tabs = () => {
   const words = useWords({
-    ar: { label: "التنقل", home: "الرئيسية", scan: "مسح الرمز", me: "ملفي" },
+    ar: { label: "التنقل", home: "الرئيسية", scan: "مسح", me: "ملفي" },
     en: { label: "Main", home: "Home", scan: "Scan", me: "Me" },
   })
   return (

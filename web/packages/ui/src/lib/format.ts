@@ -10,7 +10,7 @@ import type { Preferences } from "./preferences.ts"
 type Style = Pick<Preferences, "language" | "digits">
 
 /** Whether the money came in or went out, seen by the person who is looking. */
-export type Direction = "in" | "out"
+export type Flow = "in" | "out"
 
 const SIGNS = { in: "+", out: "−" }
 
@@ -31,40 +31,30 @@ export const inDigits = (text: string, { digits }: Pick<Style, "digits">) =>
     ? text.replace(/\d/g, (digit) => "٠١٢٣٤٥٦٧٨٩"[Number(digit)]!)
     : text
 
-/** An amount in two parts, because the word is often shown smaller than the number. */
-export function formatAmount(
-  amount: number,
-  style: Style,
-  direction?: Direction,
-) {
-  if (!Number.isSafeInteger(amount) || amount < 0)
-    throw new RangeError("An amount is a whole number of hundredths of a lira")
+/** The opposite, for what people type: an Arabic, Persian or Kurdish keyboard has its own digits. */
+export const toWesternDigits = (text: string) =>
+  text.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) & 0xf))
 
-  const hundredths = String(amount).padStart(3, "0")
-  const lira = hundredths.slice(0, -2)
-  const fraction = hundredths.slice(-2)
-  return {
-    number:
-      (direction ? SIGNS[direction] : "") +
-      typedText(fraction === "00" ? lira : `${lira}.${fraction}`, style),
-    unit: unit(fraction === "00" ? Number(lira) : undefined, style),
-  }
+/**
+ * An amount in two parts, because the word is often shown smaller than the number. Without a `flow`
+ * it can be below zero, such as the balance of an overdrawn account.
+ */
+export function formatAmount(amount: number, style: Style, flow?: Flow) {
+  const sign = flow ? SIGNS[flow] : amount < 0 ? "−" : ""
+  const typed = typedFrom(flow ? amount : Math.abs(amount))
+  return { number: sign + typedText(typed, style), unit: unit(typed, style) }
 }
 
 /** An amount as plain text, for sentences and labels. On a screen, prefer `Amount`. */
-export function amountText(
-  amount: number,
-  style: Style,
-  direction?: Direction,
-) {
-  const { number, unit } = formatAmount(amount, style, direction)
+export function amountText(amount: number, style: Style, flow?: Flow) {
+  const { number, unit } = formatAmount(amount, style, flow)
   return `${leftToRight(number)} ${unit}`
 }
 
-/** "lira", or in Arabic the form that goes with the count. `lira` is undefined for a fraction. */
-function unit(lira: number | undefined, { language }: Style) {
+/** "lira", or in Arabic the form that goes with the count. A fraction takes the singular. */
+function unit(typed: string, { language }: Style) {
   if (language === "en") return "lira"
-  return lira !== undefined && ARABIC_COUNT.select(lira) === "few"
+  return !typed.includes(".") && ARABIC_COUNT.select(Number(typed)) === "few"
     ? "ليرات"
     : "ليرة"
 }
@@ -95,8 +85,22 @@ export function nextTyped(typed: string, key: string) {
 
 /** What was typed, as the API wants it: a whole number of hundredths of a lira. */
 export function typedAmount(typed: string) {
-  const [lira = "", fraction = ""] = typed.split(".")
-  return Number(lira + fraction.padEnd(2, "0"))
+  const [, lira = "", fraction = ""] =
+    /^(?:(\d+)(?:\.(\d{0,2}))?)?$/.exec(typed) ?? []
+  const amount = Number(lira + fraction.padEnd(2, "0"))
+  if ((typed && !lira) || !Number.isSafeInteger(amount))
+    throw new RangeError("Not an amount as `nextTyped` writes it")
+  return amount
+}
+
+/** The opposite: 125050 as if somebody had typed it, "1250.50". */
+export function typedFrom(amount: number) {
+  if (!Number.isSafeInteger(amount) || amount < 0)
+    throw new RangeError("An amount is a whole number of hundredths of a lira")
+  const hundredths = String(amount).padStart(3, "0")
+  const lira = hundredths.slice(0, -2)
+  const fraction = hundredths.slice(-2)
+  return fraction === "00" ? lira : `${lira}.${fraction}`
 }
 
 /** What was typed, as it is shown. */

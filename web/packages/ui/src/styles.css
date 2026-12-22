@@ -17,12 +17,17 @@
   border: 1px solid transparent;
 }
 
+/* Keeps every character in the order it was typed. Otherwise "٠٩٤٤ ١٢٣" shows as "١٢٣ ٠٩٤٤". */
+@utility bidi-override {
+  unicode-bidi: bidi-override;
+}
+
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-paper font-sans text-ink antialiased;
+    @apply bg-paper font-sans wrap-break-word text-ink antialiased;
   }
   h1,
   h2 {

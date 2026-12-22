@@ -25,15 +25,27 @@ declare module "i18next" {
   }
 }
 
-/** Arabic comes with the app. English is fetched when somebody needs it. */
-type AppWords = { ar: object; en: () => Promise<{ default: object }> }
+export type { Preferences }
 
-let appWords: AppWords | undefined
+/** Arabic comes with the app. English is fetched when somebody needs it, and has the same words. */
+type AppWords<Arabic extends object> = {
+  ar: Arabic
+  en: () => Promise<{ default: NoInfer<Arabic> }>
+}
+const english = (): Promise<{ default: typeof arabic }> =>
+  import("../words/en.json")
+
+/** How long somebody waits for the English words before the app goes on in Arabic. */
+const TIMEOUT_MS = 5_000
+
+let appWords: AppWords<object> | undefined
 let lastLanguage: Preferences["language"] | undefined
 
 export const useLook = create<Preferences>()(readPreferences)
 
-export async function startLook(words?: AppWords) {
+export async function startLook<Arabic extends object>(
+  words?: AppWords<Arabic>,
+) {
   appWords = words
   await i18next.use(initReactI18next).init({
     lng: "ar",
@@ -57,7 +69,7 @@ export async function startLook(words?: AppWords) {
  */
 export async function changeLook(change: Partial<Preferences>) {
   await show(change)
-  writePreferences(useLook.getState())
+  writePreferences(change)
 }
 
 async function show(change: Partial<Preferences>) {
@@ -76,9 +88,14 @@ async function show(change: Partial<Preferences>) {
 
 async function fetchWords(language: Preferences["language"]) {
   if (i18next.hasResourceBundle(language, "ui")) return
-  const [ui, app] = await Promise.all([
-    import("../words/en.json"),
-    appWords?.en(),
+  const tooLate = new Promise<never>((_, reject) => {
+    setTimeout(() => {
+      reject(new Error("The English words took too long"))
+    }, TIMEOUT_MS)
+  })
+  const [ui, app] = await Promise.race([
+    Promise.all([english(), appWords?.en()]),
+    tooLate,
   ])
   i18next.addResourceBundle(language, "ui", ui.default)
   i18next.addResourceBundle(language, "translation", app?.default ?? {})

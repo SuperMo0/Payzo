@@ -4,7 +4,9 @@ import {
   formatAmount,
   formatPhone,
   nextTyped,
+  toWesternDigits,
   typedAmount,
+  typedFrom,
   typedText,
 } from "../src/lib/format.ts"
 
@@ -73,7 +75,21 @@ describe("an amount, given in hundredths of a lira", () => {
     expect(amountText(125_000, english)).toBe("\u20661,250\u2069 lira")
   })
 
-  test.each([12.5, -100, Number.NaN, 2 ** 53])(
+  // A bank account can be overdrawn.
+  test("below zero has a minus sign before it, in either kind of digits", () => {
+    expect(formatAmount(-125_050, english).number).toBe("−1,250.50")
+    expect(formatAmount(-300, arabicIndic)).toEqual({
+      number: "−٣",
+      unit: "ليرات",
+    })
+    expect(amountText(-5, arabic)).toBe("\u2066−0.05\u2069 ليرة")
+  })
+
+  test("that came in or went out can't be below zero", () => {
+    expect(() => formatAmount(-100, english, "out")).toThrow(RangeError)
+  })
+
+  test.each([12.5, Number.NaN, 2 ** 53, -(2 ** 53)])(
     "is refused when it is %d, because the API never sends that",
     (amount) => {
       expect(() => formatAmount(amount, english)).toThrow(RangeError)
@@ -136,6 +152,38 @@ describe("typing an amount", () => {
     expect(typedAmount(typed)).toBe(expected)
   })
 
+  test.each([
+    "1.005",
+    "1e5",
+    "1,250",
+    "-5",
+    " 5",
+    ".",
+    ".5",
+    "1.2.3",
+    "١٢",
+    "12 lira",
+    "99999999999999999",
+  ])("%j isn't an amount somebody typed here, and is refused", (typed) => {
+    expect(() => typedAmount(typed)).toThrow(RangeError)
+  })
+
+  test.each([
+    [0, "0"],
+    [5, "0.05"],
+    [50, "0.50"],
+    [125_000, "1250"],
+    [125_050, "1250.50"],
+    [9_007_199_254_740_991, "90071992547409.91"],
+  ])("%i hundredths of a lira can be typed as %s", (amount, expected) => {
+    expect(typedFrom(amount)).toBe(expected)
+    expect(typedAmount(expected)).toBe(amount)
+  })
+
+  test.each([-100, 12.5, Number.NaN])("%d can't be typed", (amount) => {
+    expect(() => typedFrom(amount)).toThrow(RangeError)
+  })
+
   test("shows exactly what was typed so far, grouped", () => {
     expect(typedText("", english)).toBe("0")
     expect(typedText("1250", english)).toBe("1,250")
@@ -143,4 +191,11 @@ describe("typing an amount", () => {
     expect(typedText("1250.5", english)).toBe("1,250.5")
     expect(typedText("1250.50", arabicIndic)).toBe("١٬٢٥٠٫٥٠")
   })
+})
+
+test("digits typed on an Arabic, Persian or Kurdish keyboard become Western ones", () => {
+  expect(toWesternDigits("٠٩٤٤ ١٢٣ ٤٥٦")).toBe("0944 123 456")
+  expect(toWesternDigits("۰۹۴۴ ۱۲۳ ۴۵۶")).toBe("0944 123 456")
+  expect(toWesternDigits("+963 944 123 456")).toBe("+963 944 123 456")
+  expect(toWesternDigits("٦٧٨ سارة")).toBe("678 سارة")
 })

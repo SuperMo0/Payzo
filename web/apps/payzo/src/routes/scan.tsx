@@ -9,7 +9,7 @@ export const Route = createFileRoute("/scan")({ component: Scan })
 function Scan() {
   const { t } = useTranslation()
   return (
-    <Screen title={t("tabs.scan")}>
+    <Screen title={t("scan.name")}>
       <EmptyState icon={ScanLine} title={t("scan.title")}>
         {t("scan.text")}
       </EmptyState>

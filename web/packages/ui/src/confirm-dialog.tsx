@@ -49,7 +49,10 @@ export function ConfirmDialog({
             <div className="mt-6 flex flex-col gap-2">
               <AlertDialog.Close
                 render={
-                  <Button wide look={destructive ? "destructive" : "primary"} />
+                  <Button
+                    wide
+                    variant={destructive ? "destructive" : "primary"}
+                  />
                 }
                 onClick={onConfirm}
               >
@@ -57,7 +60,7 @@ export function ConfirmDialog({
               </AlertDialog.Close>
               <AlertDialog.Close
                 ref={cancelButton}
-                render={<Button wide look="secondary" />}
+                render={<Button wide variant="secondary" />}
               >
                 {t("cancel")}
               </AlertDialog.Close>

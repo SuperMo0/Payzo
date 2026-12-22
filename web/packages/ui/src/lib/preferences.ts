@@ -31,7 +31,12 @@ export function readPreferences(): Preferences {
   return Preferences.safeParse(stored).data ?? Preferences.parse({})
 }
 
-export function writePreferences(preferences: Preferences) {
+/**
+ * Remembers a new choice and leaves the others as they are stored. What is on screen can be
+ * different: Arabic, when the English words didn't arrive.
+ */
+export function writePreferences(change: Partial<Preferences>) {
+  const preferences = { ...readPreferences(), ...change }
   try {
     localStorage.setItem(KEY, JSON.stringify(preferences))
   } catch {

@@ -1,4 +1,4 @@
-import { test } from "@playwright/test"
+import { expect, test } from "@playwright/test"
 import { expectAccessible, expectFits, LOOKS } from "../accessibility.ts"
 
 // A small, cheap phone.
@@ -7,10 +7,12 @@ test.use({
   contextOptions: { reducedMotion: "reduce" },
 })
 
-const PATHS = ["/", "/pay", "/scan", "/activity", "/me"]
+const PATHS = ["/", "/pay", "/scan", "/activity", "/me", "/an-old-link"]
 
 for (const { language, theme } of LOOKS) {
-  test(`every tab is accessible: ${language}, ${theme}`, async ({ page }) => {
+  test(`every screen is accessible: ${language}, ${theme}`, async ({
+    page,
+  }) => {
     await page.addInitScript((settings) => {
       localStorage.setItem("payzo.preferences", settings)
     }, JSON.stringify({ language, theme }))
@@ -22,5 +24,13 @@ for (const { language, theme } of LOOKS) {
         await expectFits(page)
       })
     }
+    await test.step("an error", async () => {
+      await page.route("**/api/v1/welcome", (route) => route.abort())
+      await page.goto("/")
+      await page.getByRole("alert").waitFor()
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
+      await expectAccessible(page)
+      await expectFits(page)
+    })
   })
 }

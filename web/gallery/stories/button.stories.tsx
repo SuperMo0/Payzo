@@ -1,5 +1,7 @@
 import { Button, IconButton } from "@payzo/ui/button"
+import { Field } from "@payzo/ui/field"
 import { ArrowLeft, Send } from "lucide-react"
+import { type SyntheticEvent, useState } from "react"
 import { useWords } from "./words.ts"
 
 export default { title: "Button" }
@@ -33,13 +35,13 @@ export const Buttons = () => {
         <Send aria-hidden />
         {words.primary}
       </Button>
-      <Button wide look="secondary">
+      <Button wide variant="secondary">
         {words.secondary}
       </Button>
-      <Button wide look="ghost">
+      <Button wide variant="ghost">
         {words.ghost}
       </Button>
-      <Button wide look="destructive">
+      <Button wide variant="destructive">
         {words.destructive}
       </Button>
       <Button wide busy>
@@ -49,9 +51,42 @@ export const Buttons = () => {
         {words.disabled}
       </Button>
       <div className="mt-4 flex items-center gap-3">
-        <Button look="secondary">{words.small}</Button>
+        <Button variant="secondary">{words.small}</Button>
         <IconButton icon={ArrowLeft} label={words.back} />
       </div>
     </div>
+  )
+}
+
+/** Counts how often the form was sent. While it is on its way, neither a tap nor Enter sends it again. */
+export const Sending = () => {
+  const [note, setNote] = useState("")
+  const [sent, setSent] = useState(0)
+  const [sending, setSending] = useState(false)
+  const words = useWords({
+    ar: { note: "ملاحظة", send: "أرسل", sent: "مرات الإرسال:" },
+    en: { note: "Note", send: "Send", sent: "Times sent:" },
+  })
+
+  const send = (event: SyntheticEvent) => {
+    event.preventDefault()
+    setSent((times) => times + 1)
+    setSending(true)
+    setTimeout(() => {
+      setSending(false)
+    }, 1500)
+  }
+  return (
+    <form className="flex flex-col gap-3 p-6" onSubmit={send}>
+      <Field
+        label={words.note}
+        value={note}
+        onValueChange={setNote}
+        hint={`${words.sent} ${sent}`}
+      />
+      <Button wide type="submit" busy={sending} disabled={!note}>
+        {words.send}
+      </Button>
+    </form>
   )
 }

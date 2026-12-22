@@ -28,13 +28,12 @@ function WelcomeContent() {
 
   if (error) {
     return (
-      <div className="flex grow flex-col justify-center">
-        <ErrorState
-          problem={problemOf(error)}
-          retrying={welcome.isFetching}
-          onRetry={() => void welcome.refetch()}
-        />
-      </div>
+      <ErrorState
+        heading="h1"
+        problem={problemOf(error)}
+        retrying={welcome.isFetching}
+        onRetry={() => void welcome.refetch()}
+      />
     )
   }
 

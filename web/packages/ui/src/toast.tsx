@@ -22,7 +22,7 @@ export function Toaster() {
       <Toast.Portal>
         <Toast.Viewport
           aria-label={t("notifications")}
-          className="fixed inset-x-4 top-[calc(1rem+env(safe-area-inset-top))] z-1 mx-auto max-w-sm outline-none"
+          className="fixed inset-x-4 top-[calc(--spacing(4)+env(safe-area-inset-top))] z-1 mx-auto max-w-sm outline-none"
         >
           <Messages />
         </Toast.Viewport>

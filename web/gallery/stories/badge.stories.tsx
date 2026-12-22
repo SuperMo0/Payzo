@@ -6,7 +6,7 @@ export default { title: "Badge" }
 export const Badges = () => {
   const words = useWords({
     ar: {
-      neutral: "مال للتجربة",
+      neutral: "أموال تجريبية",
       success: "وصلت",
       warning: "نتحقق مع البنوك",
       danger: "لم تُرسل",

@@ -40,7 +40,7 @@ export const Empty = () => {
     },
   })
   return (
-    <div className="flex min-h-dvh items-center justify-center p-6">
+    <div className="flex min-h-dvh flex-col p-6">
       <EmptyState
         icon={Users}
         title={words.title}
@@ -55,8 +55,9 @@ export const Empty = () => {
 function ErrorExample({ problem }: { problem: "unreachable" | "failed" }) {
   const [retrying, setRetrying] = useState(false)
   return (
-    <div className="flex min-h-dvh items-center justify-center p-6">
+    <div className="flex min-h-dvh flex-col p-6">
       <ErrorState
+        heading="h1"
         problem={problem}
         retrying={retrying}
         onRetry={() => {
@@ -72,3 +73,33 @@ function ErrorExample({ problem }: { problem: "unreachable" | "failed" }) {
 
 export const Unreachable = () => <ErrorExample problem="unreachable" />
 export const Failed = () => <ErrorExample problem="failed" />
+
+/** A problem the screen knows more about, below the screen's own title. */
+export const KnownProblem = () => {
+  const words = useWords({
+    ar: {
+      screen: "ربط حسابك",
+      title: "لم يوافق البنك على الربط",
+      text: "رقم هاتفك عند البنك غير الرقم الذي سجّلت به.",
+      action: "اختر بنكاً آخر",
+    },
+    en: {
+      screen: "Link your account",
+      title: "The bank didn’t allow it",
+      text: "Your bank has a different phone number from the one you signed up with.",
+      action: "Choose another bank",
+    },
+  })
+  return (
+    <div className="flex min-h-dvh flex-col p-6">
+      <h1 className="text-xl">{words.screen}</h1>
+      <ErrorState
+        problem="failed"
+        title={words.title}
+        action={<Button variant="secondary">{words.action}</Button>}
+      >
+        {words.text}
+      </ErrorState>
+    </div>
+  )
+}

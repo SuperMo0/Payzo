@@ -2,7 +2,7 @@ import { cn } from "cn"
 import { Delete } from "lucide-react"
 import { type KeyboardEvent, type ReactNode, useId } from "react"
 import { useTranslation } from "react-i18next"
-import { inDigits } from "./lib/format.ts"
+import { inDigits, toWesternDigits } from "./lib/format.ts"
 import { useLook } from "./lib/look.ts"
 
 type KeypadProps = {
@@ -52,6 +52,7 @@ export function Keypad({
         "flex min-h-14 items-center justify-center rounded-md font-heading text-xl font-semibold -outline-offset-2 transition-colors select-none active:bg-surface-strong active:duration-0",
         busy && "opacity-60",
       )}
+      onKeyDown={value === "delete" ? undefined : ignoreHeldEnter}
       onClick={() => {
         press(value)
       }}
@@ -68,12 +69,13 @@ export function Keypad({
       className="flex grow flex-col"
       onKeyDown={(event) => {
         const key = keyTyped(event)
-        if (key) press(key)
+        // A key that is held down counts once, or it would try one PIN after another.
+        if (key && (!event.repeat || key === "delete")) press(key)
       }}
     >
       <div className="flex grow flex-col items-center justify-center py-4 text-center">
         {children}
-        <div id={noteId} className="min-h-6 text-sm text-muted">
+        <div id={noteId} className="min-h-lh text-sm text-muted">
           {error ? (
             <span role="alert" className="text-danger">
               {error}
@@ -95,17 +97,29 @@ export function Keypad({
           <span />
         )}
         {key("0", inDigits("0", look))}
-        {key("delete", <Delete aria-hidden />, t("keypad.delete"))}
+        {key(
+          "delete",
+          <Delete aria-hidden className="size-[1em]" />,
+          t("keypad.delete"),
+        )}
       </div>
     </div>
   )
 }
 
-/** The same key on a real keyboard, in either kind of digits. */
+/** Enter, held down on one of our keys, would tap it again and again. */
+function ignoreHeldEnter(event: KeyboardEvent) {
+  if (event.repeat && event.key === "Enter") event.preventDefault()
+}
+
+/**
+ * The same key on a real keyboard, in either kind of digits. A comma only groups them, as in 1,250.50
+ * or ١٬٢٥٠٫٥٠, so it does nothing here.
+ */
 function keyTyped({ key, ctrlKey, metaKey, altKey }: KeyboardEvent) {
   if (ctrlKey || metaKey || altKey) return undefined
   if (key === "Backspace") return "delete"
-  if (/^[.,٫]$/.test(key)) return "."
-  if (/^[٠-٩]$/.test(key)) return String("٠١٢٣٤٥٦٧٨٩".indexOf(key))
-  return /^\d$/.test(key) ? key : undefined
+  if (key === "." || key === "٫") return "."
+  const digit = toWesternDigits(key)
+  return /^\d$/.test(digit) ? digit : undefined
 }

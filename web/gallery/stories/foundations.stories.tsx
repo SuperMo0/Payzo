@@ -20,6 +20,7 @@ const COLOURS = {
     "bg-warning-soft",
     "bg-danger",
     "bg-danger-soft",
+    "bg-danger-strong",
   ],
 }
 
@@ -50,7 +51,7 @@ export const Colours = () => {
 }
 
 const SIZES = [
-  ["40", "text-3xl"],
+  ["40", "text-figure"],
   ["32", "text-2xl"],
   ["24", "text-xl"],
   ["20", "text-lg"],

@@ -11,6 +11,7 @@ import { routeTree } from "./routeTree.gen"
 import { problemOf } from "./shared/api/problem-of"
 import { queryClient } from "./shared/api/query-client"
 import { startWords } from "./shared/i18n"
+import { NotFoundScreen } from "./shared/not-found-screen"
 import { recordError } from "./shared/telemetry/record-error"
 
 const reload = () => {
@@ -25,8 +26,9 @@ const router = createRouter({
   scrollRestoration: true,
   // A screen that broke, or whose code didn't arrive. Loading the page again also fetches the code.
   defaultErrorComponent: ({ error }) => (
-    <ErrorState problem={problemOf(error)} onRetry={reload} />
+    <ErrorState heading="h1" problem={problemOf(error)} onRetry={reload} />
   ),
+  defaultNotFoundComponent: NotFoundScreen,
 })
 
 declare module "@tanstack/react-router" {

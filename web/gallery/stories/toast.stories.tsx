@@ -22,7 +22,7 @@ export const Toasts = () => {
   return (
     <div className="flex min-h-dvh flex-col justify-center gap-3 p-6">
       <Button
-        look="secondary"
+        variant="secondary"
         onClick={() => {
           showToast({ text: words.copied })
         }}
@@ -30,7 +30,7 @@ export const Toasts = () => {
         {words.success}
       </Button>
       <Button
-        look="secondary"
+        variant="secondary"
         onClick={() => {
           showToast({ tone: "danger", text: words.failed })
         }}

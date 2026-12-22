@@ -1,6 +1,7 @@
 import { cn } from "cn"
 import { type ReactNode, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
+import type { Problem } from "./error-state.tsx"
 import { Keypad } from "./keypad.tsx"
 import { inDigits } from "./lib/format.ts"
 import { useLook } from "./lib/look.ts"
@@ -11,42 +12,48 @@ type PinPadProps = {
   label: string
   hint?: ReactNode
   /**
-   * Gets the PIN as soon as it is complete, and answers with what to say if it isn't accepted. The
-   * pad waits for the answer, then starts again from nothing.
+   * Gets the PIN as soon as it is complete, and answers with what to say if it is refused. Then the
+   * pad starts again from nothing. After an accepted PIN it stays full, and takes no more digits,
+   * until the caller shows the next screen.
    */
   onComplete: (pin: string) => Promise<string | undefined>
+  /** `onComplete` failed, so nobody knows whether the PIN is right. Records why, and names the problem. */
+  onError: (error: unknown) => Problem
 }
 
 /**
  * Takes a PIN. The digits stay in this component's memory until they are handed over: they are never
  * in the page, in an input or in what a screen reader is told, which is only how many there are.
  */
-export function PinPad({ label, hint, onComplete }: PinPadProps) {
+export function PinPad({ label, hint, onComplete, onError }: PinPadProps) {
   const { t } = useTranslation("ui")
   const look = useLook()
   const digits = useRef("")
   const [entered, setEntered] = useState(0)
-  const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string>()
+  const complete = entered === LENGTH
 
   const press = (key: string) => {
     setError(undefined)
     digits.current =
       key === "delete" ? digits.current.slice(0, -1) : digits.current + key
     setEntered(digits.current.length)
-    if (digits.current.length === LENGTH) void complete()
+    if (digits.current.length === LENGTH) void check()
   }
 
-  const complete = async () => {
+  const check = async () => {
     const pin = digits.current
     digits.current = ""
-    setChecking(true)
+    let refusal: string | undefined
     try {
-      setError(await onComplete(pin))
-    } finally {
-      setChecking(false)
-      setEntered(0)
+      refusal = await onComplete(pin)
+    } catch (error) {
+      const problem = onError(error)
+      refusal = `${t(`error.${problem}.title`)}. ${t(`error.${problem}.whatToDo`)}`
     }
+    if (refusal === undefined) return
+    setError(refusal)
+    setEntered(0)
   }
 
   return (
@@ -54,12 +61,12 @@ export function PinPad({ label, hint, onComplete }: PinPadProps) {
       label={label}
       hint={hint}
       error={error}
-      busy={checking}
+      busy={complete}
       onKey={press}
     >
       <h2 className="text-lg">{label}</h2>
       <span role="status" className="sr-only">
-        {checking
+        {complete
           ? t("pin.checking")
           : entered
             ? t("pin.entered", {
@@ -73,7 +80,7 @@ export function PinPad({ label, hint, onComplete }: PinPadProps) {
         className={cn(
           "my-6 flex gap-4",
           error && "motion-safe:animate-refuse",
-          checking && "motion-safe:animate-pulse",
+          complete && "motion-safe:animate-pulse",
         )}
       >
         {Array.from({ length: LENGTH }, (_, place) => (

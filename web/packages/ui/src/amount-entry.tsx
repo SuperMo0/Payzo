@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import type { ReactNode } from "react"
-import { figureSize } from "./amount.tsx"
+import { LargeAmount } from "./amount.tsx"
 import { Keypad } from "./keypad.tsx"
 import {
   formatAmount,
@@ -12,7 +12,10 @@ import { useLook } from "./lib/look.ts"
 
 type AmountEntryProps = {
   label: string
-  /** What was typed so far, such as "1250.5". Send `typedAmount(typed)` to the API. */
+  /**
+   * What was typed so far, such as "1250.5". Send `typedAmount(typed)` to the API, and start from
+   * `typedFrom(amount)` when there is an amount already.
+   */
   typed: string
   onTypedChange: (typed: string) => void
   hint?: ReactNode
@@ -26,7 +29,6 @@ export function AmountEntry({
   ...keypad
 }: AmountEntryProps) {
   const look = useLook()
-  const number = typedText(typed, look)
   return (
     <Keypad
       decimalPoint
@@ -39,15 +41,14 @@ export function AmountEntry({
       {/* An output is read aloud whenever it changes. */}
       <output
         className={cn(
-          "flex min-h-13 flex-wrap items-baseline justify-center gap-x-2",
-          figureSize(number),
+          "@container block min-h-13 w-full",
           !typed && "text-muted",
         )}
       >
-        <bdi dir="ltr">{number}</bdi>
-        <span className="font-sans text-base font-normal">
-          {formatAmount(typedAmount(typed), look).unit}
-        </span>
+        <LargeAmount
+          number={typedText(typed, look)}
+          unit={formatAmount(typedAmount(typed), look).unit}
+        />
       </output>
     </Keypad>
   )

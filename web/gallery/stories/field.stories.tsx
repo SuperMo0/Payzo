@@ -1,5 +1,6 @@
 import { Button } from "@payzo/ui/button"
 import { Field } from "@payzo/ui/field"
+import { toWesternDigits } from "@payzo/ui/lib/format"
 import { type SyntheticEvent, useState } from "react"
 import * as z from "zod"
 import { useWords } from "./words.ts"
@@ -8,7 +9,7 @@ export default { title: "Form field" }
 
 const Phone = z
   .string()
-  .transform((typed) => typed.replaceAll(" ", ""))
+  .transform((typed) => toWesternDigits(typed).replaceAll(" ", ""))
   .pipe(z.string().regex(/^09\d{8}$/))
 
 /** Press the button to see the schema's error. */

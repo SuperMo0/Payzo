@@ -1,7 +1,6 @@
 import { Choice } from "@payzo/ui/choice"
 import { amountText, inDigits } from "@payzo/ui/lib/format"
-import { changeLook, useLook } from "@payzo/ui/lib/look"
-import type { Preferences } from "@payzo/ui/lib/preferences"
+import { changeLook, type Preferences, useLook } from "@payzo/ui/lib/look"
 import { startTransition, useOptimistic, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Screen } from "@/shared/screen"

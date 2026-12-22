@@ -45,8 +45,10 @@
   --warning: light-dark(#735000, #f0c24b);
   --warning-soft: light-dark(#fdf3d7, #2c230c);
   --danger: light-dark(#a90f3c, #ff8fa6);
-  --on-danger: light-dark(#ffffff, #111111);
   --danger-soft: light-dark(#fcebef, #331019);
+  /* What a button that can't be undone is filled with, so nobody takes it for the orange one. */
+  --danger-strong: light-dark(#a90f3c, #c8184b);
+  --on-danger-strong: #ffffff;
 
   /* What lies between a dialog and the screen behind it, and the two levels of shadow. */
   --scrim: light-dark(#11111166, #000000a6);
@@ -96,18 +98,16 @@
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);
-  --color-on-danger: var(--on-danger);
   --color-danger-soft: var(--danger-soft);
+  --color-danger-strong: var(--danger-strong);
+  --color-on-danger-strong: var(--on-danger-strong);
   --color-scrim: var(--scrim);
 
   /*
    * 12, 14, 16, 20, 24, 32 and 40 px. Lines are tall enough for Arabic letters and their marks. All
-   * of them grow with the text size chosen on the phone. The largest, and the names under the tabs,
-   * stop at a part of the screen's width, so that a long amount is never cut off.
+   * of them grow with the text size chosen on the phone.
    */
   --text-*: initial;
-  --text-tab: min(0.75rem, 4vw);
-  --text-tab--line-height: 1.6;
   --text-xs: 0.75rem;
   --text-xs--line-height: 1.25rem;
   --text-sm: 0.875rem;
@@ -116,12 +116,24 @@
   --text-base--line-height: 1.75rem;
   --text-lg: 1.25rem;
   --text-lg--line-height: 2rem;
-  --text-xl: min(1.5rem, 9vw);
+  --text-xl: 1.5rem;
   --text-xl--line-height: 1.5;
-  --text-2xl: min(2rem, 10vw);
+  --text-2xl: 2rem;
   --text-2xl--line-height: 1.375;
-  --text-3xl: min(2.5rem, 13vw);
-  --text-3xl--line-height: 1.3;
+
+  /*
+   * Text that can't go on to a second line grows only as far as there is room. `cqi` is a hundredth
+   * of the width of the `@container` around it: here for amounts of up to 9, 14 and 21 characters.
+   */
+  --text-figure: min(2.5rem, 19cqi);
+  --text-figure--line-height: 1.3;
+  --text-figure-long: min(2rem, 12.5cqi);
+  --text-figure-long--line-height: 1.375;
+  --text-figure-longest: min(1.5rem, 9cqi);
+  --text-figure-longest--line-height: 1.5;
+  --text-tab: min(0.75rem, 4vw);
+  --text-tab--line-height: 1.6;
+  --text-initial: 16px; /* the letter in an Avatar, whose circle doesn't grow */
 
   --font-*: initial;
   --font-sans: var(--font-text);
@@ -132,11 +144,17 @@
   --font-weight-normal: 400;
   --font-weight-semibold: 600;
 
+  /*
+   * One step of space, so `p-4` is 16 px. It stays the same when somebody makes the text larger, which
+   * leaves the text more room.
+   */
+  --spacing: 4px;
+
   /* 8, 12 and 20 px, and `rounded-full`. */
   --radius-*: initial;
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1.25rem;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
 
   --shadow-*: initial;
   --shadow-raised: 0 0 0 1px var(--edge), 0 1px 2px 0 var(--shadow);
