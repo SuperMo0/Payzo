@@ -65,7 +65,10 @@ async function expectNoViolations(page: Page) {
 /** Checks that whoever uses a keyboard sees where they are, also at the edges of the screen. */
 export async function expectFocusInSight(page: Page) {
   await page.getByRole("main").focus()
-  const places = await page.locator("a, button, input").count()
+  // Of a group of choices, the keyboard stops only at the one that is chosen.
+  const places = await page
+    .locator("a, button, input:not([type=radio]), input:checked")
+    .count()
   expect(places).toBeGreaterThan(0)
   for (let place = 0; place < places; place++) {
     await page.keyboard.press("Tab")

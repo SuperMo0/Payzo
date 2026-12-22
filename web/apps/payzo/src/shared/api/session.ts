@@ -214,6 +214,7 @@ async function ask(): Promise<Who> {
     wasHere.forget()
     return signedInBefore ? "ended" : "nobody"
   }
+  who ??= "customer" // before the clock of the lock starts, which looks at it
   if (isLocked) lock()
   // The app starts here, or another tab has unlocked it.
   else if (timeUntilLock() === 0) noteUse()

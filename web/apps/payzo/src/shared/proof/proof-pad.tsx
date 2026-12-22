@@ -20,6 +20,7 @@ type ProofPadProps = {
   passkeyLabel: string
   /** The screen's title where only the PIN is left. */
   pinTitle: string
+  /** Below the dots of the PIN. */
   hint?: string
   /** Why the person is here again. */
   initialError?: string
@@ -48,12 +49,13 @@ export function ProofPad({
   const [asking, setAsking] = useState(false)
   const [problem, setProblem] = useState(hasPasskey ? initialError : undefined)
   const screen = useRef<HTMLDivElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
   useFocusOnContentAfter(screen)
   // It takes the place of another screen, so people who use a keyboard or a screen reader start here.
+  // Where there is only the PIN, the pad does the same.
+  const hadPasskey = useRef(hasPasskey)
   useEffect(() => {
-    if (!button.current) return
-    button.current.focus()
+    if (!hadPasskey.current) return
+    screen.current?.focus({ preventScroll: true })
     // Ready before the tap. If it doesn't arrive, it is asked for again then.
     loadPasskeys().catch(() => undefined)
   }, [])
@@ -86,12 +88,11 @@ export function ProofPad({
   }
 
   return (
-    <div ref={screen} className="flex grow flex-col">
+    <div ref={screen} tabIndex={-1} className="flex grow flex-col outline-none">
       {hasPasskey ? (
         <>
           <h1 className="text-xl">{title}</h1>
           <Button
-            ref={button}
             wide
             className="mt-6"
             busy={asking}

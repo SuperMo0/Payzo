@@ -4,6 +4,7 @@ import {
   useGetApprovalOptions,
 } from "@/shared/api/generated/approvals"
 import type { ApprovalFor } from "@/shared/api/generated/model"
+import { useLock } from "@/shared/api/session"
 import { ProofPad } from "./proof-pad"
 
 /**
@@ -21,6 +22,7 @@ export function ApprovalPad({
   onApproved: () => void | Promise<void>
 }) {
   const { t } = useTranslation()
+  const hasPasskey = useLock(({ hasPasskey }) => hasPasskey)
   const getOptions = useGetApprovalOptions()
   const approve = useApprove()
   return (
@@ -28,7 +30,7 @@ export function ApprovalPad({
       title={t("proof.title")}
       passkeyLabel={t("proof.passkey")}
       pinTitle={t("proof.pin")}
-      hint={t("proof.title")}
+      hint={hasPasskey ? undefined : t("proof.title")}
       initialError={why}
       askForPasskey={() => getOptions.mutateAsync({ data: { for: what } })}
       onProof={async (proof) => {

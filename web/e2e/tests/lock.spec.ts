@@ -23,13 +23,11 @@ const HOME = "أهلاً بك في بايزو"
 const WITH_PIN = "اكتب رقمك السري لفتح بايزو"
 const LOCKED = "بايزو مقفل"
 
-/** Turns Face ID on in Me, where the server wants an approval first. */
+/** Turns Face ID on in Me, for somebody who has just signed up. So they don't have to approve it. */
 async function turnFaceIdOn(page: Page) {
   await page.goto("/me")
   await faceIdRow(page).tap()
   await page.getByRole("button", { name: "تفعيل" }).tap()
-  await expect(title(page)).toHaveText("اكتب رقمك السري")
-  await tapPin(page)
   await expect(faceIdRow(page)).toContainText("مفعّلة")
   await expect(faceIdRow(page)).not.toContainText("غير")
 }
@@ -232,6 +230,7 @@ test("somebody new turns Face ID on, and from then on one tap unlocks the app", 
     lockOnServer(number)
     await page.reload()
     await expect(title(page)).toHaveText(LOCKED)
+    await page.keyboard.press("Tab") // a keyboard starts from the lock screen
     await expect(unlock(page)).toBeFocused()
     await unlock(page).tap()
     await expect(title(page)).toHaveText(HOME)
@@ -254,10 +253,9 @@ test("when Face ID doesn't work, the person can try again or use their PIN", asy
   const number = await signUp(page)
   await page.goto("/me/face-id")
 
-  // They close the phone's question, and open it again without approving once more.
-  await page.getByRole("button", { name: "تفعيل" }).tap()
+  // They close the phone's question, and open it again.
   await closeNextQuestion(page, "create")
-  await tapPin(page)
+  await page.getByRole("button", { name: "تفعيل" }).tap()
   await expect(alert(page)).toHaveText("لم تُفعَّل بعد. حاول مرة أخرى متى شئت.")
   await page.getByRole("button", { name: "تفعيل" }).tap()
   await expect(faceIdRow(page)).toBeVisible()
@@ -323,6 +321,8 @@ test("a phone that already has the passkey, such as in Safari, uses it here too"
   await signIn(page, number)
   await page.goto("/me/face-id")
   await page.getByRole("button", { name: "تفعيل" }).tap()
+  // This time they haven't just chosen their PIN, so they have to approve it.
+  await expect(title(page)).toHaveText("اكتب رقمك السري")
   await tapPin(page)
   await expect(page.getByText("هي مفعّلة على هذا الهاتف من قبل")).toBeVisible()
   await page.getByRole("button", { name: "استخدامها هنا" }).tap()

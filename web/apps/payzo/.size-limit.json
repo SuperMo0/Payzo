@@ -31,7 +31,8 @@
       "dist/index.html",
       "dist/assets/*.{css,js,woff2}",
       "!dist/assets/{install-guide,telemetry}-*",
-      "!dist/assets/{sign-in,steps,use-steps,form,code,age,too-young,new-pin,choose-pin,pin,approval-pad,passkeys,me_.pin,me_.face-id}-*"
+      "!dist/assets/{sign-in,steps,use-steps,form,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id}-*",
+      "!dist/assets/pin-????????.js"
     ],
     "limit": "260 kB"
   }
