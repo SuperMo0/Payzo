@@ -1,0 +1,26 @@
+# Serious findings in our container images that were accepted instead of fixed. Each names one
+# finding, in one package, and gives the reason.
+ignore:
+  # These are Go libraries inside Caddy's official program, so only a new Caddy release can replace
+  # them. None can be reached with our web/Caddyfile. When a release has them fixed, remove them here.
+  - vulnerability: GO-2026-6860
+    package: { type: go-module, location: /usr/bin/caddy }
+    reason: Slow reading of a hostile HTML page. Only the command-line help of Caddy's certificate authority reads HTML.
+  - vulnerability: GO-2026-7037
+    package: { type: go-module, location: /usr/bin/caddy }
+    reason: Too much memory for a hostile file type in a form, or in an answer from the server behind Caddy. Caddy reads no forms here, and the server behind it is ours.
+  - vulnerability: GO-2026-7038
+    package: { type: go-module, location: /usr/bin/caddy }
+    reason: Too much memory for hostile JSON. Caddy reads JSON only as its own settings, and its admin address is off.
+  - vulnerability: GO-2026-7051
+    package: { type: go-module, location: /usr/bin/caddy }
+    reason: Slow reading of a long, invalid host name. Caddy converts only the host names in its settings, which are ours.
+  - vulnerability: GO-2026-7052
+    package: { type: go-module, location: /usr/bin/caddy }
+    reason: Slow answers when the server behind Caddy sends very many trailing headers. That server is ours.
+  - vulnerability: GHSA-fpmh-frq8-7rj8
+    package: { type: go-module, location: /usr/bin/caddy }
+    reason: A crash while unpacking hostile zstd data. Caddy only packs its answers and never unpacks what it is sent.
+  - vulnerability: GHSA-mgcc-cww5-fp2q
+    package: { type: go-module, location: /usr/bin/caddy }
+    reason: Slow reading of a hostile signing key. Only Caddy's own certificate authority reads those, and it is not used. There is no repaired version of this library yet.
