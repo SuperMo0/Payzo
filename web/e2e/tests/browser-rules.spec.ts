@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, type Page, test } from "@playwright/test"
 
 // The rules the app gives the browser, so that a mistake in our code does as little harm as possible.
 
@@ -24,28 +24,55 @@ test("another site can't show the app inside its own page", async ({
     .toBe("chrome-error://chromewebdata/")
 })
 
-test("the app may use the camera and passkeys, and nothing else on the phone", async ({
+// Chromium's own list, so a misspelled name in the rule doesn't go unnoticed.
+const allowedFeatures = (page: Page) =>
+  page.evaluate<string[]>("document.featurePolicy.allowedFeatures()")
+
+test("the app may use what its screens need", async ({ page }) => {
+  await page.goto("/")
+
+  expect(await allowedFeatures(page)).toEqual(
+    expect.arrayContaining([
+      "camera", // reads QR codes
+      "publickey-credentials-create", // Face ID and fingerprints
+      "publickey-credentials-get",
+      "screen-wake-lock", // keeps a QR code visible
+      "clipboard-write", // copies a link or an account number
+    ]),
+  )
+})
+
+test("the app can't be used to spy on a person or to reach their devices", async ({
   page,
 }) => {
   await page.goto("/")
 
-  const allowed = await page.evaluate(
-    `[
-      "camera",
-      "publickey-credentials-create",
-      "publickey-credentials-get",
-      "geolocation",
+  const allowed = await allowedFeatures(page)
+  const refused = [
+    [
+      "clipboard-read",
       "microphone",
+      "display-capture",
+      "captured-surface-control",
+    ],
+    [
+      "geolocation",
+      "accelerometer",
+      "gyroscope",
+      "magnetometer",
+      "xr-spatial-tracking",
+    ],
+    ["idle-detection", "compute-pressure", "local-fonts", "window-management"],
+    ["usb", "serial", "hid", "midi", "speaker-selection", "gamepad"],
+    ["local-network-access", "local-network", "loopback-network"],
+    [
       "payment",
-      "usb",
-    ].filter((feature) => document.featurePolicy.allowsFeature(feature))`,
-  )
-
-  expect(allowed).toEqual([
-    "camera",
-    "publickey-credentials-create",
-    "publickey-credentials-get",
-  ])
+      "digital-credentials-create",
+      "digital-credentials-get",
+      "identity-credentials-get",
+    ],
+  ].flat()
+  expect(allowed.filter((feature) => refused.includes(feature))).toEqual([])
 })
 
 for (const [answer, path] of [

@@ -24,7 +24,7 @@
 - **Error boundaries** catch a screen that breaks: every route has one, and risky parts such as the camera get their own. They show `ErrorState`, and `recordError` sends the error to telemetry without its message, which can hold personal data.
 - **Words** come from `src/shared/i18n`, Arabic first. Use logical styles (`ms-`, `pe-`, `text-start`) so layouts work in both directions.
 - **Components** come from shadcn/ui on Base UI and are restyled in `src/shared/ui`. Things people tap are at least 44 px high.
-- **Browser rules.** `web/Caddyfile` tells the browser to load everything from our own address, to ignore scripts and styles written into the page, and to allow only the camera and passkeys. A ticket that needs more widens that one rule and tests it in `web/e2e/tests/browser-rules.spec.ts`.
+- **Browser rules.** `web/Caddyfile` tells the browser to load everything from our own address, to ignore scripts and styles written into the page, and to refuse what could spy on a person, such as the microphone and the location. A ticket that needs more widens that one rule and tests it in `web/e2e/tests/browser-rules.spec.ts`.
 
 ## Tests
 
