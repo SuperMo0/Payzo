@@ -3,11 +3,12 @@
 ## Server
 
 - **Modules.** `Accounts`, `Banks`, `Payments`, `Ledger`, `Shops` and `Admin` live in `src/Payzo.Server/Modules`. A module uses another only through its `Contracts` namespace, and `ModuleBoundaryTests` fails the build otherwise. Each has its own `DbContext`, database schema and migrations, and its SQL never names another module's schema.
-- **Vertical slices.** One folder per use case, such as `Payments/SendMoney/`, holds its endpoint, request, validation and handler. The handler is a lambda, written inside `MapGet`, `MapPost`, `MapPut` or `MapDelete`, because CodeQL's security check skips every other endpoint, `MapPatch` included; `CodeScanTests` guards this.
+- **Vertical slices.** One file per use case, such as `Accounts/SignIn/SignUp.cs`, holds its endpoint, request, validation and handler. Use cases that share something, such as the steps of a sign-in, share a folder. The handler is a lambda, written inside `MapGet`, `MapPost`, `MapPut` or `MapDelete`, because CodeQL's security check skips every other endpoint, `MapPatch` included; `CodeScanTests` guards this.
 - **Stateless.** Two copies always run, so anything one request leaves for the next goes to PostgreSQL, or to Redis if it expires.
 - **Errors.** Every error is a problem document (RFC 9457). Give each error the app reacts to its own stable `type`.
 - **Input** is validated at the edge with .NET's built-in validation, and FluentValidation for richer rules.
 - **Outside calls** go through `Microsoft.Extensions.Http.Resilience`: time limits, retries with jitter, and circuit breakers. Money instructions follow `money.md` instead of blind retries.
+- **Limits on how often** somebody may do something go through `RateLimits.TakeAsync(what, most, window)`, which counts in Redis for all copies of the server together. Never show how much is left before somebody has proven who they are: that would tell strangers about others.
 - **Caching** goes through `HybridCache`, for data that is read often and changes rarely, such as limits and fee tables. Never balances.
 - **Words for people** are in the language the app asks for: read it from `RequestLanguage.Current`. Numbers and dates never follow it.
 - **Time** comes from `TimeProvider`. **Settings** are typed options, checked when the server starts.
@@ -20,7 +21,7 @@
 
 - **Every endpoint needs a signed-in customer** unless it says `AllowAnonymous()`. `CurrentCustomer.Id` is who that is. Never take a customer's id from the request.
 - **A new table with rows of customers** has a `customer_id` with an index, and in its migration `migrationBuilder.ShowRowsOnlyToTheirCustomer("payments.payments")` beside the grants. `RowLevelSecurityTests` fails without it. A table that holds nothing of customers goes into the list there.
-- **Every query on such a module's `DbContext` runs in a transaction**, also one that only reads: `await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);`. It tells PostgreSQL who the customer is, so a query outside one is refused.
+- **Every query on such a module's `DbContext` runs in a transaction**, also one that only reads: `await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);`. It tells PostgreSQL who the customer is, so a query outside one is refused. EF Core's `EnableRetryOnFailure` can't be combined with this: it refuses transactions that the code starts itself.
 - **Work for more than one customer** needs a policy of its own, as narrow as `sign_in` on `accounts.customers`. The same test lists them all.
 - **Personal data in a column** has the type `EncryptedText`, and `PersonalDataEncryption` writes and reads it. Each value has a place, its table, column and row, such as `accounts.customers.phone/{id}`. To find rows by such a value, store a keyed hash beside it, as `Phones.Lookup` does.
 - **A new secret key** goes into `Keys`, one for each purpose, with a throwaway one for development that starts with `local-only`.
