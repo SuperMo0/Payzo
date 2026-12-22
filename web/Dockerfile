@@ -3,8 +3,8 @@
 
 FROM node:24-slim AS build
 WORKDIR /web
-RUN npm install --global pnpm@10.28.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 COPY apps/payzo/package.json apps/payzo/
 RUN pnpm install --frozen-lockfile --filter @payzo/app
 COPY apps/payzo apps/payzo
@@ -13,4 +13,6 @@ RUN pnpm --filter @payzo/app build
 FROM caddy:2.11-alpine
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /web/apps/payzo/dist /srv
+# A user without root rights. Caddy keeps nothing on disk here: no certificates, and no saved settings.
+USER 65532:65532
 EXPOSE 8080
