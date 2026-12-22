@@ -1,7 +1,4 @@
-import { Badge } from "@payzo/ui/badge"
 import { Button } from "@payzo/ui/button"
-import { inDigits } from "@payzo/ui/lib/format"
-import { useLook } from "@payzo/ui/lib/look"
 import { Avatar, List, ListRow } from "@payzo/ui/list"
 import { Loading, Skeleton } from "@payzo/ui/loading"
 import { Link } from "@tanstack/react-router"
@@ -10,6 +7,7 @@ import { useTranslation } from "react-i18next"
 import { useGetLinkedAccounts } from "@/shared/api/generated/linked-accounts"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { useLastError } from "@/shared/api/use-last-error"
+import { AccountDetail } from "./account-detail"
 import "./account-words"
 
 /** In Me: the bank accounts a person has linked. Each leads to what they can change about it. */
@@ -48,20 +46,16 @@ export function AccountsInMe() {
 
 function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
   const { t } = useTranslation()
-  const look = useLook()
   return (
     <List className="mt-1">
-      {accounts.map(({ id, bank, ending, receives }) => (
+      {accounts.map((account) => (
         <ListRow
-          key={id}
-          render={<Link to="/me/account/$id" params={{ id }} />}
+          key={account.id}
+          render={<Link to="/me/account/$id" params={{ id: account.id }} />}
           start={<Avatar icon={Landmark} />}
-          title={bank}
-          detail={t("home.accounts.ending", { digits: inDigits(ending, look) })}
-          end={
-            receives && accounts.length > 1 ? (
-              <Badge>{t("accounts.receives")}</Badge>
-            ) : undefined
+          title={account.bank}
+          detail={
+            <AccountDetail account={account} isOnly={accounts.length === 1} />
           }
           arrow
         />

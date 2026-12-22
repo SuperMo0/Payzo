@@ -232,6 +232,19 @@ for (const look of LOOKS)
       await check()
       await expectFocusInSight(page)
     }
+    await test.step("on a very narrow phone, each row stays in one piece", async () => {
+      await page.setViewportSize({ width: 320, height: 640 })
+      const places = await rows(page).evaluateAll((rows) =>
+        rows.map((row) => {
+          const [icon, arrow] = Array.from(row.querySelectorAll("svg"), (it) =>
+            it.getBoundingClientRect(),
+          )
+          return Math.abs(arrow!.x - icon!.x) > row.clientWidth / 2
+        }),
+      )
+      expect(places).toEqual([true, true, true, true])
+      await page.setViewportSize({ width: 360, height: 640 })
+    })
     await test.step("an account in which money doesn't arrive", async () => {
       await page.goto(`/me/account/${idOf(0)}`)
       await expect(actions).toHaveCount(2)

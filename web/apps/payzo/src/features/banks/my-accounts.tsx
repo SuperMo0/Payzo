@@ -1,8 +1,6 @@
-import { Badge } from "@payzo/ui/badge"
 import { buttonStyle, IconButton } from "@payzo/ui/button"
 import { Card } from "@payzo/ui/card"
 import { ErrorState } from "@payzo/ui/error-state"
-import { inDigits } from "@payzo/ui/lib/format"
 import { changeLook, useLook } from "@payzo/ui/lib/look"
 import { Avatar, List, ListRow } from "@payzo/ui/list"
 import { Link } from "@tanstack/react-router"
@@ -14,6 +12,7 @@ import { useGetMe } from "@/shared/api/generated/me"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
+import { AccountDetail } from "./account-detail"
 import { Balance } from "./balance"
 import { takeNews } from "./news"
 import "./account-words"
@@ -96,13 +95,8 @@ function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
             key={account.id}
             start={<Avatar icon={Landmark} />}
             title={account.bank}
-            detail={t("home.accounts.ending", {
-              digits: inDigits(account.ending, look),
-            })}
-            end={
-              account.receives && accounts.length > 1 ? (
-                <Badge>{t("accounts.receives")}</Badge>
-              ) : undefined
+            detail={
+              <AccountDetail account={account} isOnly={accounts.length === 1} />
             }
             below={<Balance account={account} />}
           />
