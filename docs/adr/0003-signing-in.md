@@ -33,7 +33,13 @@ These are **passkeys, with ASP.NET Core Identity** writing the challenges and ch
 
 ## A fresh approval
 
-Changing the PIN, and turning Face ID on or off, need the PIN or a passkey once more. The approval is kept in Redis for five minutes, and counts once, for one thing and one phone. Whoever has just signed up can turn Face ID on without one, once, because they typed their PIN twice a moment before.
+Changing the PIN, and turning Face ID on or off, need the PIN or a passkey once more. These take several steps, so the approval is kept in Redis for five minutes. It counts once, for one thing and one phone, and only until the PIN changes. Whoever has just signed up gets one for turning Face ID on, because they typed their PIN twice a moment before.
+
+**Only the app that asked can use it.** The answer has a random secret, which the next request sends back in the header `Payzo-Approval`. The session alone wouldn't do: a thief with a copy of the cookie is on the same one, and would only have to wait until the owner approves something.
+
+**Nothing else can be approved in advance,** above all no payment. There the proof comes with the request that pays, and what is approved, with its id, is in the challenge that the phone signs.
+
+**After a new PIN the other phones stay signed in,** and their Face ID still works. The app says so. #43 lets people sign them out. What anybody approved with the old PIN is over at once.
 
 Wrong PINs count together, whether they were typed for signing in, unlocking or approving, on any phone. Face ID still works meanwhile, and somebody who has it can approve a new PIN with it, which also ends the wait. ASVS 6.2.3 wants the old PIN for that. But the spec counts Face ID as an approval everywhere, and it is the only way back for somebody who forgot their PIN until #43 brings another.
 
@@ -47,7 +53,9 @@ OAuth stays the way to talk to banks and to Keycloak.
 
 **Nobody notices a copied cookie.** A token that changes at each use gives a thief away sooner or later. Here, the thief stays in until the session ends. What limits the harm: no script can read the cookie, every payment needs its own approval, the server locks the app after five minutes without use, and #43 shows a person their phones and signs one out.
 
-**The server can't see a finger.** It believes the app when it says that somebody uses it. So a changed app, or a thief with a copied cookie, can keep an app open that is open already, by reporting use again and again while nobody is there. They can't open a locked one, and can't change the PIN, turn on their own Face ID or pay without an approval.
+**The server can't see a finger.** It believes the app when it says that somebody uses it. So a changed app, or a thief with a copied cookie, can keep an app open that is open already, by reporting use again and again while nobody is there. They see what the owner sees, and nobody notices. They can use up a challenge, so that the owner has to tap Unlock again. And like anybody who picks up a locked phone, they can type wrong PINs: five of them pause the PIN everywhere, also for signing in, and one more after each pause keeps it paused, for up to a day each time. Face ID still works then. It ends when the owner signs that phone out (#43).
+
+They can't open a locked phone, can't use an approval that the owner gives, and can't change the PIN, turn on their own Face ID or pay without one of their own.
 
 ## What stays ours, and why
 

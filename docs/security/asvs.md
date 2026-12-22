@@ -67,7 +67,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | **Different:** signing in again doesn't end the session before it, and unlocking keeps its key (ADR 0003 says why) | 7.2.4 | #29, #31 | `SessionTests.cs` |
 | Closing or freezing an account ends its sessions | 7.4.2 | #44, #46 | |
 | People see their phones and can sign them out | 7.4.3, 7.5.2 | #43 | |
-| A fresh approval for payments and for changing how to sign in | 7.5.1, 7.5.3 | #31, #34, #35 | `ApprovalTests.cs`, for the PIN and Face ID |
+| A fresh approval for payments and for changing how to sign in | 7.5.1, 7.5.3 | #31, #34, #35 | `ApprovalTests.cs`: for the PIN and Face ID, and that no code can go on without one |
 
 ## Who may do what (V8)
 

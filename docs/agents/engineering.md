@@ -22,11 +22,27 @@
 
 - **Every endpoint needs a signed-in customer** unless it says `AllowAnonymous()`. `CurrentCustomer.Id` is who that is. Never take a customer's id from the request. An endpoint with `AllowAnonymous()` doesn't learn who is signed in.
 - **Every such endpoint is locked** once nobody has used the phone for five minutes: it answers `403` with the problem `locked`. You get this for free. Never make an exception (`WorksWhileLocked`) for something that says anything about the person; `AccessTests` lists them all. A request counts as use only if it is `POST /session/activity`, so polling and refreshing keep nothing open. An answer that stays open, such as a live stream, was checked only when it began, so it has to end by itself.
-- **A fresh approval** is for what a stranger with somebody's open phone must not be able to do, such as paying, or changing how somebody gets in. Use `IApprovals` in `Modules/Accounts/Contracts`, and add what is approved to `ApprovalFor`:
-  - **Everything in one request,** such as a payment: the body carries a `Proof`, which is a PIN or a passkey. Call `CheckAsync(proof, what, …)` in the handler, right before the work, and return what it answers unless that is null.
-  - **Several steps,** such as choosing a new PIN: the app sends the proof to `POST /approvals` first. The endpoint that does the work calls `TakeAsync(what)`, and answers `approval-needed` if there is none. An approval works once, for one thing, on one phone, for five minutes. Check everything else before you take it, so a slip costs nobody their approval.
-  - Both count wrong PINs together with those for signing in and unlocking. Neither knows which payment was approved: that a payment is still the one that the person saw is for its intent to check (`money.md`). With a passkey, #35 checks payments with `fido2-net-lib`, because Identity's passkeys are only for proving who somebody is.
-  - `AccessTests` and `ApprovalTests` show how to test it.
+- **A fresh approval** is for what a stranger with somebody's open phone must not be able to do, such as paying, or changing how somebody gets in. `Modules/Accounts/Contracts` has it for every module. The proof, a PIN or a passkey, comes with the request that does the thing. For a payment that looks like this:
+
+  ```csharp
+  // The body of the request is a Proof, or has one in it. The intent is the one that the person saw.
+  var check = await approvals.CheckAsync(proof, ApprovalSubject.Payment(intent.Id), context, cancellationToken);
+  if (!check.IsApproved(out var approval, out var refusal))
+  {
+      return refusal;
+  }
+
+  await payments.SaveAsync(approval, intent, cancellationToken);
+
+  // And the only method that saves a payment begins with:
+  approval.MustBeFor(ApprovalSubject.Payment(intent.Id));
+  ```
+
+  - **The method that does the thing takes an `Approval`.** So whoever forgets the check has nothing to give it, and the code doesn't build. Never make an `Approval` yourself: `ApprovalTests` fails.
+  - **The subject says exactly what.** It goes into the challenge that the phone signs, so an approval for one payment is worth nothing for another. Add a new kind to `ApprovalSubject`, and give it an id if there can be more than one. That a payment didn't change after the person saw it is for its intent to check (`money.md`).
+  - **In advance** only for what takes several steps, such as choosing a new PIN. `ApprovalsInAdvance` in Accounts keeps such an approval for five minutes, for one phone, and until the PIN changes. The app gets a secret for it, and sends that back in the header `Payzo-Approval`. Look first whether there is one (`HasAsync`), before the endpoint says or costs anything, and use it up last (`TakeAsync`). Nothing about money ever goes on that list.
+  - **A new endpoint that takes a proof** needs a line in `Every_endpoint_that_takes_a_proof_refuses_a_wrong_PIN`. Wrong PINs count together with those for signing in and unlocking.
+  - With a passkey, #35 checks payments with `fido2-net-lib`, because Identity's passkeys are only for proving who somebody is. That goes behind the same `IApprovals`.
 - **A new table with rows of customers** has a `customer_id` with an index, and in its migration `migrationBuilder.ShowRowsOnlyToTheirCustomer("payments.payments")` beside the grants. `RowLevelSecurityTests` fails without it. A table that holds nothing of customers goes into the list there.
 - **Every query on such a module's `DbContext` runs in a transaction**, also one that only reads: `await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);`. It tells PostgreSQL who the customer is, so a query outside one is refused. EF Core's `EnableRetryOnFailure` can't be combined with this: it refuses transactions that the code starts itself.
 - **Work for more than one customer** needs a policy of its own, as narrow as `sign_in` on `accounts.customers` or `session_key` on `accounts.sessions`. The same test lists them all.
@@ -44,7 +60,7 @@
 - **Server data** lives in TanStack Query, through the generated hooks in `src/shared/api/generated`. The first part of an address decides the file, so a screen loads only the calls it makes. A small Zustand store holds real client state, such as theme or a hidden balance.
 - **Screens for customers** have their route in `src/routes/_signed-in/`, which sends everybody else to the sign-in. The browser adds the session's cookie by itself, and no script can read it. `src/shared/api/session.ts` knows whether somebody is signed in, and notices when the server ended it. The phone remembers that somebody is signed in, and not who, so their screens open at once, also without internet, while the server is asked in the background. Such a screen can show before the server has confirmed anything, so everything personal on it comes from an endpoint that needs the session.
 - **The lock screen** takes the place of every screen in `src/routes/_signed-in/` after five minutes without use, or as soon as the server refuses a request because of it (`src/shared/lock.ts`, `session.ts`). Half a minute before, `LockNotice` says so, for people who read or listen without touching anything. The screen is removed, with its state, and so are all answers of the server. Only the address stays. So a screen whose work must survive this keeps it on the server, such as a payment intent, and never on the phone.
-- **Asking for an approval:** `ApprovalPad` in `src/shared/proof/` shows Face ID, if it is on, and the PIN, and `ProofPad` below it does the same for any other endpoint that takes a `Proof`. Ask for it when the server answers `approval-needed`, or first, if the person would otherwise type something for nothing.
+- **Asking for a proof:** `ProofPad` in `src/shared/proof/` shows Face ID, if it is on, and the PIN, and hands the `Proof` to the request that needs it. `ApprovalPad` is the same for what is approved in advance, and gives back the secret for `withApproval`. Keep that in the component's memory, and nowhere else.
 - **Refusals.** `refusalOf(error)` in `src/shared/api/problem-of.ts` gives the `type` of a problem that the screen expects and explains itself. `useErrorWords` in `src/shared/error-words.ts` has the words for those that several screens can get. All other errors go to `ErrorState`.
 - **Forms** use `Form` and `Field` from `@payzo/ui`, which are Base UI's, with a Zod schema. A field's own mistake goes into `errors`. A lost connection or a limit is no fault of the field, and stands beside it. React Hook Form comes back with the first form that needs it, such as one with fields that depend on each other. For a single field it was 13 kB of the first download.
 - **Zod at every boundary:** API answers (generated already), forms, search params and QR codes. Only `lib/preferences.ts` checks its two settings by hand, because it runs before the first paint. Import it from `zod/mini`: the whole of `zod` adds 63 kB to the first download.

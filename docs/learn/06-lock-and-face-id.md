@@ -37,6 +37,10 @@ Before you change any of this, Payzo asks you to show once more that it is you.
 
 **Asking twice is not rude.** You put your phone down, unlocked, and somebody else picks it up. They can look around as long as it stays open. But if they could also change your PIN and add their own face, the account would be theirs. So a few things need a **fresh approval**, even while the app is open. It counts for one thing, once, and for five minutes.
 
+**An approval needs an owner.** Our first version wrote down "this phone has approved a new PIN". A reviewer showed what is wrong with that. A thief who had copied the cookie looked to us like the same phone. They only had to wait: the owner typed the old PIN, and the thief was quicker with a new one. Now the owner's app gets a secret word with each approval, and has to say it. The thief doesn't know it. The same reviewer found that an approval given with the old PIN still counted after the PIN had changed. Now it doesn't.
+
+**Mistakes that can't be made.** Payments will use this part next. If the rule were "always check the approval first", somebody would forget it one day, and nobody would notice. So the method that pays will ask for the approval like a machine that asks for a coin. Without one, the program can't even be built.
+
 **Phones that share.** Your iPhone and your iPad can share one passkey. Many passkeys count how often they were used, and a number that goes backwards would mean that somebody copied it. Shared ones can't keep count together, so they always say zero. We accept zero, as long as it was never anything else.
 
 **What we decided not to do.** After you unlock, you are on the same screen again, but what you had half typed is gone. We could have kept it hidden in the page. But hidden isn't gone, and a lock that leaves your things lying around isn't a good one.
@@ -46,6 +50,7 @@ Before you change any of this, Payzo asks you to show once more that it is you.
 - The server's tests move its clock, and ask at 4:59, 5:00 and 5:01, on both copies of the server.
 - Twenty wrong PINs, sent at the same moment from two phones to two servers, are still only five tries.
 - A small program in the tests signs like a phone, and also in every wrong way: with somebody else's key, for another address, without looking at the person, twice, too late.
+- A test plays the thief with the copied cookie, who waits for the owner's approval and tries to use it.
 - A test does what a cheating administrator could: it plants a passkey, copies one, changes one, and writes "just now" beside a locked phone. Nothing opens.
 - In a real Chrome with a pretend face, a test signs up, turns Face ID on and unlocks. In the engine of Safari, another does it with the PIN.
 - What no test can do: Face ID on a real iPhone. Try it there once: turn it on, wait five minutes, unlock.
