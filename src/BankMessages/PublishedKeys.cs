@@ -45,9 +45,9 @@ public sealed class PublishedKeys(TimeProvider time)
         {
             _known[address] = known! with { AskedAt = now };
         }
-        catch (Exception error) when (error is ArgumentException or System.Text.Json.JsonException)
+        catch (Exception error) when (error is not HttpRequestException && !cancellationToken.IsCancellationRequested)
         {
-            throw new HttpRequestException("What it publishes is no key set.", error);
+            throw new HttpRequestException("It took too long, or what is there is no key set.", error);
         }
 
         return known!.Keys;

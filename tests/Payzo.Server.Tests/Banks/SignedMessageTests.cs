@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using BankMessages;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.IdentityModel.Tokens;
+using Payzo.Server.Modules.Banks.Connections.Gateway;
 
 namespace Payzo.Server.Tests.Banks;
 
@@ -54,6 +55,35 @@ public sealed class SignedMessageTests
         var clock = new FakeTimeProvider(Now.AddSeconds(secondsLater));
 
         Assert.Equal(counts, await Record.ExceptionAsync(() => OpenAsync(answer, clock)) is null);
+    }
+
+    /// <summary>Another library made these files (<c>make.py</c>), so this isn't only our own reading of the standards.</summary>
+    [Fact]
+    public async Task An_answer_that_another_program_signed_can_be_read()
+    {
+        var keys = JsonWebKeySet.Create(await ReadAsync("keys.json")).GetSigningKeys();
+        var signed = await ReadAsync("answer.jwt");
+
+        var opened = await new SignedMessages(_clock).OpenAnswerAsync(signed, "Q-1", Kind, sender: Bank, receiver: Us, keys);
+
+        Assert.Equal(125_050, BalanceMessages.Read(opened.Text, "Q-1", "429511280739"));
+        await Assert.ThrowsAsync<BadMessageException>(() => new SignedMessages(_clock).OpenAnswerAsync(signed, "Q-1", Kind, Bank, Us, [_key]));
+
+        static Task<string> ReadAsync(string name) =>
+            File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Banks", "made-with-pyjwt", name), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public void A_key_is_named_the_same_as_by_another_program()
+    {
+        var published = Assert.Single(JsonWebKeySet.Create(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Banks", "made-with-pyjwt", "keys.json"))).Keys);
+        using var key = ECDsa.Create(new ECParameters
+        {
+            Curve = ECCurve.NamedCurves.nistP256,
+            Q = new() { X = Base64UrlEncoder.DecodeBytes(published.X), Y = Base64UrlEncoder.DecodeBytes(published.Y) },
+        });
+
+        Assert.Equal(published.KeyId, MessageKeys.Of(key).KeyId);
     }
 
     [Fact]
