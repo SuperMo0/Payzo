@@ -74,8 +74,11 @@ public sealed class PayzoServer : IAsyncLifetime
     public string ConnectionOfOwner(string name) => In(name, Database("payzo_owner", "local-only-owner"));
 
     /// <summary>A second copy of the server, with the same database and Redis, and its own settings or clock.</summary>
-    public RunningServer Start(TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
-        new(AppDatabase, Redis, clock, settings: [.. Bank.Settings, .. settings]);
+    public RunningServer Start(TimeProvider? clock = null, params (string Name, string Value)[] settings) => Start(port: 0, clock, settings);
+
+    /// <summary>The same on a port that somebody knows already.</summary>
+    public RunningServer Start(int port, TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
+        new(AppDatabase, Redis, clock, port, settings: [.. Bank.Settings, .. settings]);
 
     /// <summary>A server with the rights of <c>migrate</c>, for a step that only a release does, such as adding a key.</summary>
     public RunningServer StartAsRelease(string name, params (string Name, string Value)[] settings) =>

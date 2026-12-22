@@ -27,13 +27,14 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
     private readonly Uri _keysOfPayzo;
     private readonly TimeProvider? _clock;
     private readonly string _environment;
+    private readonly Action<IServiceCollection>? _services;
     private readonly (string Name, string Value)[] _settings;
 
     private TestBankServer(
         Func<string, string, string> database, Uri keysOfPayzo, TimeProvider? clock, (string Name, string Value)[] settings,
-        string environment = "Development")
+        string environment = "Development", Action<IServiceCollection>? services = null)
     {
-        (_database, _keysOfPayzo, _clock, _settings, _environment) = (database, keysOfPayzo, clock, settings, environment);
+        (_database, _keysOfPayzo, _clock, _settings, _environment, _services) = (database, keysOfPayzo, clock, settings, environment, services);
         Address = new Uri($"https://localhost:{FreePort()}/");
         UseKestrel(options => options.ListenLocalhost(Address.Port, listener => listener.UseHttps(https =>
         {
@@ -56,10 +57,17 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
         ("Banks:Gateways:0:ServerAddress", Address.AbsoluteUri),
     ];
 
-    /// <summary>Another copy with the same databases, and its own settings or clock.</summary>
-    internal TestBankServer Another(TimeProvider? clock = null, params (string Name, string Value)[] settings)
+    /// <summary>
+    /// For <see cref="Another"/>, when it takes the place of this one: partners know the bank by its name, and what one
+    /// copy has given out counts only for the same.
+    /// </summary>
+    internal (string Name, string Value) ItsName => ("Gateway:PublicAddress", Address.AbsoluteUri);
+
+    /// <summary>Another copy with the same databases, and its own settings, clock or parts.</summary>
+    internal TestBankServer Another(
+        TimeProvider? clock = null, Action<IServiceCollection>? services = null, params (string Name, string Value)[] settings)
     {
-        var copy = new TestBankServer(_database, _keysOfPayzo, clock, settings);
+        var copy = new TestBankServer(_database, _keysOfPayzo, clock, settings, services: services);
         copy.StartServer();
         return copy;
     }
@@ -134,6 +142,11 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
         foreach (var (name, value) in settings)
         {
             builder.UseSetting(name, value);
+        }
+
+        if (_services is not null)
+        {
+            builder.ConfigureTestServices(_services);
         }
 
         if (_clock is not null)

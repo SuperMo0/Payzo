@@ -173,6 +173,70 @@ public sealed class GatewayTests(PayzoServer server)
     }
 
     [Fact]
+    public async Task A_link_leaves_one_row_that_lasts_however_often_it_is_used()
+    {
+        using var client = server.Bank.NewClient(Ours);
+        var number = Browser.NewNumber();
+        var (_, token) = await AskForTokenAsync(client, await GetCodeAsync(server.Bank, client, ("login_hint", number)));
+
+        for (var i = 0; i < 3; i++)
+        {
+            var (_, used) = await AskForTokenAsync(client, refreshToken: token.Refresh);
+            Assert.NotNull(used.Access);
+            Assert.Null(used.Refresh);
+        }
+
+        var person = await server.AskAsync($"select id from core.people where phone_number = '{number}'", "test_bank_core");
+        Assert.Equal("1", await server.AskAsync(
+            $"""select count(*) from gateway."OpenIddictTokens" where subject = 'jasmine:{person}' and expiration_date > now() + interval '1 day'""",
+            "test_bank_gateway"));
+    }
+
+    /// <summary>
+    /// The bank's signing key signs messages. A thief of it can't make tokens, so once the key is out of the settings, nothing
+    /// is left to clean up.
+    /// </summary>
+    [Fact]
+    public async Task A_token_that_somebody_made_with_the_banks_signing_key_is_worth_nothing()
+    {
+        using var client = server.Bank.NewClient(Ours);
+        var number = Browser.NewNumber();
+        var (_, token) = await AskForTokenAsync(client, await GetCodeAsync(server.Bank, client, ("login_hint", number)));
+        var link = await server.AskAsync(
+            $"""
+            select link.id from core.links link join core.accounts account on number = account_number and account.bank = link.bank
+            join core.people person on person.id = person_id where phone_number = '{number}'
+            """,
+            "test_bank_core");
+        var published = await client.GetFromJsonAsync<JsonElement>(".well-known/jwks", TestContext.Current.CancellationToken);
+        var pem = server.Bank.Services.GetRequiredService<IConfiguration>()["Gateway:Keys:Signing:0"]!;
+        using var stolen = X509Certificate2.CreateFromPem(pem, pem).GetECDsaPrivateKey()!;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+        var kid = published.GetProperty("keys").EnumerateArray().Single(key => key.GetProperty("kty").GetString() == "EC").GetProperty("kid").GetString();
+        var forged = Jws.Sign(
+            new { alg = "ES256", typ = "at+jwt", kid },
+            new Dictionary<string, object>
+            {
+                ["iss"] = server.Bank.Address.AbsoluteUri,
+                ["aud"] = "bank",
+                ["client_id"] = "payzo",
+                ["sub"] = "jasmine:1",
+                ["scope"] = "account",
+                ["bank"] = "jasmine",
+                ["link"] = link,
+                ["iat"] = now,
+                ["exp"] = now + 300,
+                ["jti"] = $"{Guid.NewGuid()}",
+            },
+            stolen);
+
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, HttpMethod.Get, "userinfo", token.Access)); // the bank's own one works
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(client, HttpMethod.Get, "userinfo", forged));
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(client, HttpMethod.Post, "phone-match", forged));
+    }
+
+    [Fact]
     public async Task A_link_ends_everywhere_when_its_token_is_given_back()
     {
         using var client = server.Bank.NewClient(Ours);
