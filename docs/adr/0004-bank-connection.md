@@ -17,7 +17,7 @@ Payzo isn't a bank, so it uses the messages between a customer and a bank (`pain
 | Find the masked name for an account number | `acmt.023`, then `acmt.024` |
 | Compare with the bank's books | `camt.053` for a finished day, `camt.052` for today |
 
-- **Asking how a payment stands.** We found no ISO message for a customer who asks that (`pacs.028` is between banks). So our question is a signed JWT with the payment's two references. The bank's signed answer has the status now and the lines it booked for this payment, both from the same moment, or says that it doesn't know the reference.
+- **Asking how a payment stands.** We found no ISO message for a customer who asks that (`pacs.028` is between banks). So our question is a signed JWT with the payment's two references. The bank's signed answer has the status now and the lines it booked for this payment, or says that it doesn't know the reference. It names the question's `jti`, and counts only as the reply to that question.
 - **The bank's books** come as one report for each bank, with only the lines of Payzo's payments, never a customer's whole statement.
 - A message about a payment we don't know opens a case.
 - The bank masks the name before it sends it. Payzo never learns the full name of somebody who isn't its customer.
@@ -25,14 +25,20 @@ Payzo isn't a bank, so it uses the messages between a customer and a bank (`pain
 - Only the connection turns ISO's decimal amounts into our hundredths and back.
 - **The new lira has the same code as the old one,** `SYP`, and is worth 100 of them. So the shared checks (#59) send a known amount and read it back, to find a bank that still counts in the old one.
 
-## The references that make repeating safe
+## The references, and what Payzo relies on
 
 - **`EndToEndId`** is the payment's id, without hyphens, because the field holds 35 characters.
 - **`UETR`** follows the payment from bank to bank. ISO wants a UUID of version 4, so it is a second id, saved with the payment.
 
-An instruction with known references and the same content moves no money a second time. **The same content** means the same payer's account, recipient's account and bank, amount and currency. The message's id, its dates and its `jti` are new each time and don't count. With other content the bank refuses it.
+ADR 0005 says when Payzo sends, sends again and asks. That is only safe if a bank keeps to these rules. The test bank does, and #59 checks every other one:
 
-A bank has to remember references for at least 90 days. When Payzo sends again, and when it only asks, is in ADR 0005.
+1. **A repeat moves no money.** It has known references and the same content: payer's account, recipient's account and bank, amount and currency. The message's id, its dates and its `jti` are new each time and don't count. With other content the bank refuses it.
+2. **It knows an instruction before it confirms or starts it,** so it never says "I don't know it" about money that is about to move.
+3. **It checks the time limit when it starts,** not only on arrival. What ran out in its queue is never carried out.
+4. **It remembers a payment for at least 90 days.**
+5. **Status and lines in an answer are from the same moment.**
+6. **A final status stays:** `ACCC`, and `RJCT` or `CANC` unless it is about a repeat.
+7. **A line has one reference** (`AcctSvcrRef`), the same in every message, answer and report.
 
 ## Linking an account
 
@@ -44,7 +50,7 @@ Payzo is an OAuth client that keeps to the [FAPI 2.0 Security Profile](https://o
 4. Payzo proves with its certificate who it is (mutual TLS, RFC 8705), one of the two ways FAPI allows. The bank's tokens only work together with that certificate, so a stolen one is useless.
 5. Payzo reads the bank's stable reference for the person (`sub` in [OpenID Connect](https://openid.net/specs/openid-connect-core-1_0.html)), the name and the account. It asks the bank whether the person's phone number matches, and gets yes or no.
 
-Three permissions are asked for separately: reading the account, sending payments, and collecting the shop fee. The bank's tokens are encrypted as in ADR 0002.
+Three permissions are asked for separately: reading the account, sending payments, and collecting the shop fee. The bank's tokens and the account numbers are encrypted as in ADR 0002, and tied to their customer or shop. A linked account that somebody moves to another customer in the database is useless there.
 
 **Approving again at the bank** (forgotten PIN, lifting a freeze) is a new request with `max_age=0`. `auth_time` can't be earlier than the moment Payzo started the request (10 seconds for clocks that differ), and `sub` has to be the same person. So an old approval proves nothing, and nobody is refused for being slow.
 
@@ -68,7 +74,6 @@ Payzo keeps every message as it came, encrypted, with the public key that checke
 
 ## Considered
 
-- **`pacs` messages.** If the national network wants them, its connection translates.
 - **HTTP Message Signatures** (RFC 9421). In December 2026 the .NET libraries for it are small. Microsoft's JWT library is already in ASP.NET Core.
 - **Google's load balancer** for mutual TLS. It [can check certificates](https://docs.cloud.google.com/load-balancing/docs/mtls), but its rule alone [costs](https://cloud.google.com/load-balancing/pricing) about $18 a month.
 - **DPoP** (RFC 9449) instead of mutual TLS. FAPI allows both, OpenIddict has only the second.

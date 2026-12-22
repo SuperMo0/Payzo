@@ -23,8 +23,8 @@ Payzo moves money between bank accounts and never holds any. The spec is `docs/s
   - The same request again gets the first result. The same key with other content is refused (422), a missing key too (400), and so is a retry while the first request is still running (409).
   - The key, a fingerprint of the request and the result are saved for that customer in PostgreSQL, in the same transaction as what the request did. They are kept for 24 hours.
 - An approval counts only for exactly that intent, unchanged: the same account, recipient, amount and fee. It works once, within 2 minutes.
-- Every instruction to a bank carries Payzo's own reference, so sending it twice moves money once. It is sent only in the first 5 minutes after the approval. After that, only ask.
-- A payment ends as **completed**, **refused** or **returned**. Without a clear answer from the bank it is **checking**: keep asking, then open a staff case. Only the bank's signed answer to our question ends it, or two staff members who copy it from the bank's document. Only they can set **stopped** (ADR 0005).
+- Every instruction to a bank carries Payzo's own reference, so sending it twice moves money once. It is sent only with a good seal and for a few minutes after the approval. After that, only ask (ADR 0005).
+- A payment ends as **completed**, **refused** or **returned**. Without a clear answer from the bank it is **checking**: keep asking, then open a staff case. Only the bank's signed answer to our question ends it, or two staff members who copy it from a document of the bank that says it is the end. Only they can set **stopped** (ADR 0005).
 - While a payment is on its way or checking, the app blocks a second one of the same amount to the same person.
 - A message from a bank never ends a payment, it only makes Payzo ask. So messages can arrive twice, late or in any order, and the result stays the same.
 

@@ -228,7 +228,7 @@ It can be told to be slow, refuse a payment, fail to credit the other side and r
 2. The app shows the amount, the recipient and the fee in large type. Face ID or fingerprint signs the challenge, or the PIN approves the same intent.
 3. The server checks that the approval belongs to exactly this intent and that nothing changed. Approving it again returns the first result.
 4. The payment is sent to the bank, and ends as **completed**, **refused** (no money left the account) or **returned** (money left and all of it came back). Without a clear answer it shows as **checking**.
-5. While a payment is on its way or checking, the server keeps asking, and the app blocks a second payment of the same amount to the same person. After 15 minutes it also becomes a case. Payzo never guesses the result: only the bank's signed answer ends a payment. Where that can't, two staff members copy the ending from the bank's document. Only they can set the fourth ending, **stopped**: the money left, and not all of it arrived or came back.
+5. While a payment is on its way or checking, the server keeps asking, and the app blocks a second payment of the same amount to the same person. After 15 minutes it also becomes a case. Payzo never guesses the result: only the bank's signed answer ends a payment. Where that can't, two staff members copy the ending from a document of the bank that says it is the end. Only they can set the fourth ending, **stopped**: the money left, and not all of it arrived or came back.
 
 Refunds and paid requests use intents too. There are no offline payments. The steps, the bank's answers and the ledger are in ADR 0005, and the rules for code in `docs/agents/money.md`.
 
@@ -338,4 +338,4 @@ A good test does something a customer, shop, staff member or bank could do, and 
 
 ## Numbers that are settings
 
-These were filled in while writing and can change: 5,000 lira a day for 24 hours after a recovery or new phone, 5 minutes in which a payment may be sent to the bank, 15 minutes until an unanswered payment is a case, 10 minutes for a shop's code with an amount, 7 days for a request. Limits and the fee are settings too.
+These were filled in while writing and can change: 5,000 lira a day for 24 hours after a recovery or new phone, 15 minutes until an unanswered payment is a case, 10 minutes for a shop's code with an amount, 7 days for a request. Limits and the fee are settings too.
