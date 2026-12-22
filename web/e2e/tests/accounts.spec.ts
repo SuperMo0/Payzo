@@ -180,11 +180,12 @@ test("when only the accounts can't be fetched, Home says so, and asks again only
   await page.goto("/")
   await linkOnScreen(page)
   let asked = 0
+  let isBack = false
   let answer = () => {}
-  let wait: Promise<void> | undefined
+  const wait = new Promise<void>((resolve) => (answer = resolve))
   await page.route(ACCOUNTS, async (route) => {
     asked++
-    if (!wait) return refuse(route, 500, "not-one-we-know")
+    if (!isBack) return refuse(route, 500, "not-one-we-know")
     await wait
     await route.continue()
   })
@@ -197,7 +198,7 @@ test("when only the accounts can't be fetched, Home says so, and asks again only
   expect(asked).toBe(2) // the app has tried once more by itself
 
   // The error stays in its place while somebody tries again.
-  wait = new Promise((resolve) => (answer = resolve))
+  isBack = true
   await problem.getByRole("button").tap()
   await expect(problem.getByRole("button")).toHaveAttribute("aria-busy", "true")
   expect(asked).toBe(3)
