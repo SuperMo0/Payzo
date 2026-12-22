@@ -79,8 +79,8 @@
 	}
 
 	# To this screen a bank sends people back, with a code in the address. The app takes it out at once,
-	# and until then no request may name the address it came from.
-	header /bank-link/* Referrer-Policy "no-referrer"
+	# and until then no request may name the address it came from. The ">" sets it last, after the one above.
+	header /bank-link/* >Referrer-Policy "no-referrer"
 
 	# Every other address is a screen of the app.
 	handle {
