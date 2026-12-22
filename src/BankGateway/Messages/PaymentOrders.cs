@@ -133,7 +133,7 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
     private async Task<PaymentStanding> StandingAsync(string partner, PaymentInstruction payment, ICoreSystem core, CancellationToken cancellationToken)
     {
         var order = (await ReadAsync(partner, payment.EndToEndId, cancellationToken))!;
-        var isOver = !order.WasBooked && time.GetUtcNow() > order.CountsUntil + CoreSystemNeeds;
+        var isOver = time.GetUtcNow() > order.CountsUntil + CoreSystemNeeds;
         var booking = await core.FindBookingAsync(partner, payment.EndToEndId, cancellationToken);
         if (booking is not null && !IsOf(payment, booking))
         {
@@ -152,7 +152,7 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
         {
             // Unless a message came meanwhile that counts for longer, or somebody else has seen it in the books.
             order = await database.PaymentOrders
-                .Where(one => one.Partner == partner && one.Reference == order.Reference && one.Refusal == null && !one.WasBooked && one.CountsUntil == order.CountsUntil)
+                .Where(one => one.Partner == partner && one.Reference == order.Reference && one.Refusal == null && one.CountsUntil == order.CountsUntil)
                 .ExecuteUpdateAsync(one => one.SetProperty(it => it.Refusal, RanOut), CancellationToken.None) == 1
                 ? order with { Refusal = RanOut }
                 : (await ReadAsync(partner, payment.EndToEndId, cancellationToken))!;

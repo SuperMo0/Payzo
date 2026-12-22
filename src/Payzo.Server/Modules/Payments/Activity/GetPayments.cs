@@ -42,7 +42,7 @@ internal static class GetPayments
             {
                 await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
                 var latest = await database.Records.AsNoTracking()
-                    .OrderByDescending(record => record.State == PaymentState.Sending || record.State == PaymentState.Checking).ThenByDescending(record => record.Id)
+                    .OrderByDescending(record => record.Id)
                     .Take(limit ?? OnHome)
                     .ToListAsync(cancellationToken);
                 return TypedResults.Ok(new LatestPaymentsResponse(await records.ToResponsesAsync(latest, cancellationToken)));

@@ -86,7 +86,7 @@ internal sealed class PaymentStore(
             // The app doesn't let anybody come this far (IntentResponse.SamePayment). But the first one can have been approved after
             // this one was prepared, for example in another window.
             if (await database.Payments.AnyAsync(
-                one => one.RecipientId == row.RecipientId && one.Amount == row.Amount && (one.State == PaymentState.Sending || one.State == PaymentState.Checking), cancellationToken))
+                one => one.RecipientId == row.RecipientId && one.Amount == row.Amount && one.State == PaymentState.Stopped, cancellationToken))
             {
                 return PaymentProblems.SamePaymentUnderway;
             }
