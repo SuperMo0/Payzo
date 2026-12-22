@@ -1,5 +1,5 @@
 import { Field as FieldPrimitive } from "@base-ui/react/field"
-import { cn } from "cn"
+import { cn } from "./lib/cn.ts"
 import { CircleAlert } from "lucide-react"
 import type { ReactNode } from "react"
 

@@ -1,4 +1,4 @@
-import { cn } from "cn"
+import { cn } from "./lib/cn.ts"
 import type { ComponentProps } from "react"
 
 /** A panel for what belongs together. */

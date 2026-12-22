@@ -50,7 +50,7 @@ async function measureFirstVisit(page: Page, whose: RegExp) {
 const kindOf = (url: string) =>
   url.endsWith(".woff2")
     ? "font"
-    : /\.(avif|webp|png|svg)$/.test(url)
+    : /\.(avif|webp)$/.test(url)
       ? "picture"
       : "code"
 

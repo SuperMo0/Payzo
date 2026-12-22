@@ -1,5 +1,5 @@
 import { Form as FormPrimitive } from "@base-ui/react/form"
-import { cn } from "cn"
+import { cn } from "./lib/cn.ts"
 
 /**
  * A few fields and the button that sends them. `errors` says what is wrong with each field, by its

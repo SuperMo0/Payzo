@@ -1,5 +1,5 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
-import { cn } from "cn"
+import { cn } from "./lib/cn.ts"
 import { LoaderCircle, type LucideIcon } from "lucide-react"
 
 const VARIANTS = {
@@ -25,8 +25,10 @@ export const buttonStyle = ({
   wide = false,
 }: ButtonStyle = {}) =>
   cn(
-    "inline-flex items-center justify-center gap-2 rounded-button border border-transparent px-5 py-2 text-center leading-tight font-bold transition-[scale,background-color] select-none active:not-data-disabled:scale-96 data-disabled:not-aria-busy:bg-surface data-disabled:not-aria-busy:text-muted [&_svg]:size-[1.25em] [&_svg]:shrink-0",
-    wide ? "min-h-14.5 w-full text-md" : "min-h-12 text-base",
+    "inline-flex items-center justify-center gap-2 rounded-button border border-transparent px-5 py-2 text-center font-bold transition-[scale,background-color] select-none active:not-data-disabled:scale-96 data-disabled:not-aria-busy:bg-surface data-disabled:not-aria-busy:text-muted [&_svg]:size-[1.25em] [&_svg]:shrink-0",
+    wide
+      ? "min-h-14.5 w-full text-md leading-tight"
+      : "min-h-12 text-base leading-tight",
     VARIANTS[variant],
   )
 

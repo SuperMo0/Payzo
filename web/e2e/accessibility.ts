@@ -67,6 +67,22 @@ async function expectNoViolations(page: Page) {
   ).toEqual([])
 }
 
+/** Checks that orange marks one thing on the screen, and no more. Scan and the logo always have it. */
+export async function expectOneSignal(page: Page) {
+  const orange = await page
+    .getByRole("main")
+    .locator("*")
+    .evaluateAll((elements) =>
+      elements
+        .filter(
+          (element) =>
+            getComputedStyle(element).backgroundColor === "rgb(242, 106, 33)",
+        )
+        .map((element) => element.textContent),
+    )
+  expect(orange.length, orange.join()).toBeLessThanOrEqual(1)
+}
+
 /** Checks that whoever uses a keyboard sees where they are, also at the edges of the screen. */
 export async function expectFocusInSight(page: Page) {
   await page.getByRole("main").focus()

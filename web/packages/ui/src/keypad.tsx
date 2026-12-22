@@ -1,4 +1,4 @@
-import { cn } from "cn"
+import { cn } from "./lib/cn.ts"
 import { Delete } from "lucide-react"
 import { type KeyboardEvent, type ReactNode, type Ref, useId } from "react"
 import { useTranslation } from "react-i18next"

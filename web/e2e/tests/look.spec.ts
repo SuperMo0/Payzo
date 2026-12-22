@@ -14,6 +14,28 @@ const remember = (page: Page, settings: string) =>
     localStorage.setItem("payzo.preferences", value)
   }, settings)
 
+/** The typefaces that the letters on screen really come from. */
+async function typefaces(page: Page) {
+  await page.evaluate(() => document.fonts.ready)
+  const browser = await page.context().newCDPSession(page)
+  await browser.send("DOM.enable")
+  await browser.send("CSS.enable")
+  const { root } = await browser.send("DOM.getDocument")
+  const { nodeIds } = await browser.send("DOM.querySelectorAll", {
+    nodeId: root.nodeId,
+    selector: "body *",
+  })
+  const found = new Set<string>()
+  for (const nodeId of nodeIds) {
+    const { fonts } = await browser.send("CSS.getPlatformFontsForNode", {
+      nodeId,
+    })
+    for (const { familyName, isCustomFont } of fonts)
+      found.add(isCustomFont ? "ours" : familyName)
+  }
+  return [...found]
+}
+
 const choose = (page: Page, name: string) => page.getByLabel(name).check()
 
 test("language, digits and theme are chosen in Me, and remembered", async ({
@@ -199,4 +221,19 @@ test("English is still remembered after a visit without its words", async ({
 
   await expect(page.getByRole("heading", { name: "Me" })).toBeVisible()
   await expect(page.getByLabel("Dark")).toBeChecked()
+})
+
+test("every letter is ours, also the name of the other language", async ({
+  page,
+}) => {
+  for (const settings of ['{"language":"ar"}', '{"language":"en"}']) {
+    await page.goto("/me")
+    await page.evaluate((value) => {
+      localStorage.setItem("payzo.preferences", value)
+    }, settings)
+    await page.reload()
+    await expect(page.getByLabel("English")).toBeVisible()
+    await expect(page.getByLabel("العربية")).toBeVisible()
+    expect(await typefaces(page), settings).toEqual(["ours"])
+  }
 })

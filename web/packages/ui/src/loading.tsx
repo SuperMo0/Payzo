@@ -1,5 +1,5 @@
 import { useTimeout } from "@mantine/hooks"
-import { cn } from "cn"
+import { cn } from "./lib/cn.ts"
 import { type ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
 

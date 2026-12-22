@@ -1,4 +1,4 @@
-import { cn } from "cn"
+import { cn } from "./lib/cn.ts"
 import { useState } from "react"
 import { useLook } from "./lib/look.ts"
 import { Flat } from "./logo.tsx"
@@ -45,7 +45,7 @@ export function LogoObject({ className }: { className?: string }) {
       {isHere ? null : (
         <Flat
           drawing={mark}
-          className="absolute start-[21%] top-[6%] h-[76%]"
+          className="absolute start-[18.5%] top-[9.5%] h-[65.5%]"
         />
       )}
       <div className={cn("transition-opacity", !isHere && "opacity-0")}>

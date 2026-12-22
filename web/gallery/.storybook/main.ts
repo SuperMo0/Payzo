@@ -1,3 +1,4 @@
+import { classTables } from "@payzo/ui/vite"
 import type { StorybookConfig } from "@storybook/react-vite"
 import tailwindcss from "@tailwindcss/vite"
 import type { InlineConfig } from "vite"
@@ -9,6 +10,6 @@ export default {
   core: { disableTelemetry: true },
   viteFinal: (config: InlineConfig) => ({
     ...config,
-    plugins: [...(config.plugins ?? []), tailwindcss()],
+    plugins: [...(config.plugins ?? []), tailwindcss(), classTables()],
   }),
 } satisfies StorybookConfig

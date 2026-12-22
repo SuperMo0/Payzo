@@ -6,7 +6,7 @@
       "dist/assets/index-*.css",
       "dist/assets/{first-paint,index,packages,rolldown-runtime,logo,format,error-words,useMutation}-*.js",
       "dist/assets/{sign-in,route,steps,use-steps,received-code,useTransitionStatus,useLocation,use-language}-*.js",
-      "dist/assets/{code,age,too-young,new-pin,choose-pin,pin,pin-pad,back-link,approvalResponse.zod,can-use-passkeys}-*.js",
+      "dist/assets/{code,age,too-young,new-pin,choose-pin,pin,pin-pad,card,approvalResponse.zod,can-use-passkeys}-*.js",
       "dist/assets/approval-????????.js"
     ],
     "limit": "170 kB"
@@ -17,7 +17,7 @@
       "dist/index.html",
       "dist/assets/index-*.css",
       "dist/assets/{first-paint,index,packages,rolldown-runtime,logo,format,error-words,useMutation}-*.js",
-      "dist/assets/{_signed-in,route,update-offer,account-words,landmark,me,news,use-last-error}-*.js",
+      "dist/assets/{_signed-in,route,update-offer,account-words,landmark,me,news,use-last-error,card,list}-*.js",
       "dist/assets/{lock-screen,proof-pad,pin-pad,scan-face}-*.js"
     ],
     "limit": "170 kB"

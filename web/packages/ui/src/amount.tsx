@@ -1,4 +1,4 @@
-import { cn } from "cn"
+import { cn } from "./lib/cn.ts"
 import { useTranslation } from "react-i18next"
 import { type Flow, formatAmount, formatPhone, inDigits } from "./lib/format.ts"
 import { useLook } from "./lib/look.ts"
@@ -46,7 +46,7 @@ export const LargeAmount = ({
   number: string
   unit: string
 }) => (
-  <span className={cn("leading-figure", sizeOf(number.length))}>
+  <span className={cn(sizeOf(number.length), "leading-figure")}>
     {/* The space after the number is outside `bdi`, where the end of a line is the page's. */}
     <span className="me-1">
       <bdi dir="ltr" className="font-bold tracking-figure whitespace-nowrap">

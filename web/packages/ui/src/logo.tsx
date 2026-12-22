@@ -1,4 +1,4 @@
-import { cn } from "cn"
+import { cn } from "./lib/cn.ts"
 import { useLook } from "./lib/look.ts"
 import { type Drawing, wordmarks } from "./logo/drawing.ts"
 

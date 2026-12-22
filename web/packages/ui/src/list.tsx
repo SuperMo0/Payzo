@@ -1,6 +1,6 @@
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
-import { cn } from "cn"
+import { cn } from "./lib/cn.ts"
 import { ChevronRight, type LucideIcon } from "lucide-react"
 import type { ComponentProps, ReactNode } from "react"
 

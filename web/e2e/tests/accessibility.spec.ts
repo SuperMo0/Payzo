@@ -3,6 +3,7 @@ import {
   expectAccessible,
   expectFits,
   expectFocusInSight,
+  expectOneSignal,
   LOOKS,
   SCREENS,
 } from "../accessibility.ts"
@@ -32,6 +33,7 @@ for (const look of LOOKS) {
       await test.step(path, async () => {
         await page.goto(path)
         await page.getByRole("heading", { level: 1 }).waitFor()
+        await expectOneSignal(page)
         await expectAccessible(page)
         await expectFits(page)
       })
@@ -50,6 +52,7 @@ for (const look of LOOKS) {
         }, JSON.stringify({ usedAt, hasPasskey }))
         await page.goto(path)
         await page.getByRole("heading", { level: 1 }).waitFor()
+        await expectOneSignal(page)
         await expectAccessible(page)
         await expectFits(page)
       })
@@ -97,6 +100,7 @@ for (const look of LOOKS) {
     })
     await throughSignIn(page, async (screen) => {
       await test.step(screen, async () => {
+        await expectOneSignal(page)
         await expectAccessible(page)
         await expectFits(page)
       })

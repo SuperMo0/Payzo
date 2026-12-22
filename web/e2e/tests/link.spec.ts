@@ -113,6 +113,10 @@ test("the bank's pages are on another site, and the way back works from there al
   await goToBank(page)
   await page.waitForURL(atTheBank)
   expect(new URL(page.url()).hostname).not.toBe(new URL(baseURL!).hostname)
+  // It looks like another place too: not our ground, and not our letters.
+  const body = page.locator("body")
+  await expect(body).toHaveCSS("background-color", "rgb(255, 255, 255)")
+  await expect(body).toHaveCSS("font-family", /^system-ui/)
   const back = page.waitForRequest(
     (request) =>
       request.isNavigationRequest() && request.url().includes("/bank-link/"),
