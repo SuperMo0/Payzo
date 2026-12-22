@@ -207,6 +207,40 @@ public sealed class CodeLimitTests(PayzoServer server) : IAsyncLifetime
         }
     }
 
+    /// <summary>
+    /// The owner taps many times, with wrong codes and the right one, and both copies of the server hear of it at the
+    /// same moment. All of it has to be gone from the strangers' count, or they would notice.
+    /// </summary>
+    [Fact]
+    public async Task Nor_does_what_the_owner_did_many_times_at_the_same_moment()
+    {
+        await using var other = server.Start(_clock);
+        for (var round = 0; round < 10; round++)
+        {
+            var number = Browser.NewNumber();
+            var owner = NewBrowser();
+            await owner.AskForCodeAsync(number);
+            var code = Browser.CodesOf(number)[0];
+            var wrong = NotAmong([code]);
+
+            var answers = await Task.WhenAll(((string[])[wrong, wrong, code, wrong, wrong])
+                .Select((typed, i) => owner.Copy(i % 2 == 0 ? _server.Http : other.Http).CheckCodeAsync(typed)));
+            Assert.Single(answers, answer => answer.Step == "choosePin");
+
+            var stranger = NewBrowser();
+            await StrangersAskAsync(4, number);
+            Assert.Equal("code", (await stranger.AskForCodeAsync(number)).Step);
+            Assert.Equal("too-many-codes", (await NewBrowser().AskForCodeAsync(number)).Problem);
+            wrong = NotAmong(Browser.CodesOf(number));
+            for (var i = 0; i < 4; i++)
+            {
+                Assert.Equal("wrong-code", (await stranger.CheckCodeAsync(wrong)).Problem);
+            }
+
+            Assert.Equal("unusable-code", (await stranger.CheckCodeAsync(wrong)).Problem);
+        }
+    }
+
     /// <summary>Such as somebody from the family, who signed in with this number on phones of their own.</summary>
     [Fact]
     public async Task Whoever_held_the_phone_once_cannot_keep_its_owner_out_either()

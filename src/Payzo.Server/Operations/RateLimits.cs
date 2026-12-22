@@ -42,6 +42,12 @@ internal sealed class RateLimits(IConnectionMultiplexer redis, TimeProvider time
         return counts
         """;
 
+    /// <summary>
+    /// Only while the counter is still there: a new one would never end. It is a script, because a transaction with a
+    /// condition does nothing at all, and doesn't say so, when another copy of the server counts at the same moment.
+    /// </summary>
+    private const string GiveBack = "if redis.call('EXISTS', KEYS[1]) == 1 then redis.call('DECRBY', KEYS[1], ARGV[1]) end";
+
     /// <param name="what">What is counted, and for whom. Never with personal data in it: use a keyed hash.</param>
     /// <param name="most">How many there can be in one window.</param>
     /// <param name="window">How long a window lasts.</param>
@@ -94,14 +100,7 @@ internal sealed class RateLimits(IConnectionMultiplexer redis, TimeProvider time
     /// <summary>For something whose real amount is known only later. A negative one counts for more than before.</summary>
     /// <param name="counter">The <see cref="RateLimit.Counter"/> that counted it.</param>
     /// <param name="amount">How much of it to take back.</param>
-    public async Task GiveBackAsync(string counter, long amount)
-    {
-        // Only while it is still there: a new one would never end.
-        var transaction = redis.GetDatabase().CreateTransaction();
-        transaction.AddCondition(Condition.KeyExists(counter));
-        _ = transaction.StringDecrementAsync(counter, amount);
-        await transaction.ExecuteAsync();
-    }
+    public Task GiveBackAsync(string counter, long amount) => redis.GetDatabase().ScriptEvaluateAsync(GiveBack, [counter], [amount]);
 
     /// <summary>The counter that was in use at this time.</summary>
     public static string CounterOf(Quota quota, DateTimeOffset at) => $"rate-limit:{quota.What}:{at.UtcTicks / quota.Window.Ticks}";

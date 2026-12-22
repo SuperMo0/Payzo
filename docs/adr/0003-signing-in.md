@@ -25,7 +25,7 @@ OAuth stays the way to talk to banks and to Keycloak.
 - **The pause that doubles after each wrong PIN.** Identity's is always the same, and it loses count of guesses that arrive together. So the row is locked while a PIN is checked.
 - **Argon2id for PINs**, inside Identity's `IPasswordHasher`, with 64 MiB and 3 passes: the second choice of RFC 9106, but in one lane, because libsodium has no more. .NET 11 has no Argon2, and graphics cards guess faster against Identity's PBKDF2.
 - **Which PINs are too easy:** patterns such as 123456, a part of the person's own number, and some shapes on a keypad. We know of no standard list for six digits.
-- **How many codes a number gets:** plain counters in Redis for each hour and each day of the clock (ADR 0008). .NET's own limiter counts in one copy's memory. `RedisRateLimiting`, which brings it to Redis, can't give a try back, and a code that couldn't be sent must not count.
+- **How many codes a number gets:** plain counters in Redis for each hour and each day of the clock (ADR 0009). .NET's own limiter counts in one copy's memory. `RedisRateLimiting`, which brings it to Redis, can't give a try back, and a code that couldn't be sent must not count.
 - **How many PINs a number gets:** ten a minute, with the same counter, because the right PIN gives all tries back and could be typed without end. A PIN is hashed only when a processor is free for it. That is .NET's `ConcurrencyLimiter`, but not through ASP.NET Core's rate limiting: that one gives out the places before it has read the request, so a few people who send theirs slowly would stop everybody's sign-in.
 
 ## Choices

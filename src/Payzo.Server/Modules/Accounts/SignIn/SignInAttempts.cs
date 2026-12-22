@@ -56,7 +56,8 @@ internal sealed class SignInAttempts(
     /// </summary>
     private static readonly TimeSpan RepeatFor = TimeSpan.FromMinutes(1);
 
-    // Each script runs as one step, also when many requests arrive at the same moment.
+    // Each script runs as one step, also when many requests arrive at the same moment. A transaction with a condition
+    // wouldn't do: when something else changes the sign-in meanwhile, it does nothing and doesn't say so.
     private const string TakeResend =
         """
         local resend_at = redis.call('HGET', KEYS[1], 'resend_at')
@@ -64,6 +65,8 @@ internal sealed class SignInAttempts(
         redis.call('HSET', KEYS[1], 'resend_at', ARGV[2])
         return 1
         """;
+
+    private const string GiveResendBack = "if redis.call('EXISTS', KEYS[1]) == 1 then redis.call('HSET', KEYS[1], 'resend_at', ARGV[1]) end";
 
     private const string TakeTry =
         """
@@ -80,6 +83,18 @@ internal sealed class SignInAttempts(
         redis.call('HDEL', KEYS[1], 'code')
         redis.call('HSET', KEYS[1], 'proven', '1')
         redis.call('PEXPIRE', KEYS[1], ARGV[2])
+        return 1
+        """;
+
+    /// <summary>
+    /// Remembers what a wrong guess was counted in. Answers no if the number has been proven meanwhile: then nobody would
+    /// come back for it.
+    /// </summary>
+    private const string Remember =
+        """
+        if redis.call('EXISTS', KEYS[1]) == 0 then return 1 end
+        if redis.call('HEXISTS', KEYS[1], 'proven') == 1 then return 0 end
+        for i = 1, #ARGV do redis.call('HINCRBY', KEYS[1], ARGV[i], 1) end
         return 1
         """;
 
@@ -139,13 +154,8 @@ internal sealed class SignInAttempts(
     }
 
     /// <summary>No code was sent after all, so the person can ask again at once.</summary>
-    public async Task GiveResendBackAsync(SignInAttempt attempt)
-    {
-        var transaction = Store.CreateTransaction();
-        transaction.AddCondition(Condition.KeyExists(KeyOf(attempt.Id)));
-        _ = transaction.HashSetAsync(KeyOf(attempt.Id), "resend_at", attempt.ResendAt.ToUnixTimeMilliseconds());
-        await transaction.ExecuteAsync();
-    }
+    public Task GiveResendBackAsync(SignInAttempt attempt) =>
+        Store.ScriptEvaluateAsync(GiveResendBack, [KeyOf(attempt.Id)], [attempt.ResendAt.ToUnixTimeMilliseconds()]);
 
     /// <summary>Puts a new code in the place of the last one.</summary>
     public Task<SignInAttempt> ReplaceCodeAsync(SignInAttempt attempt, SentCode sent) => SaveCodeAsync(attempt, sent);
@@ -179,9 +189,10 @@ internal sealed class SignInAttempts(
 
         if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(expected), Encoding.ASCII.GetBytes(HashOf(attempt.Id, code))))
         {
-            if (isAllowed)
+            if (isAllowed && !(bool)await Store.ScriptEvaluateAsync(
+                Remember, [KeyOf(attempt.Id)], [.. guess.Select(limit => (RedisValue)(Counted + limit.Counter))]))
             {
-                await RememberAsync(attempt, guess.Select(limit => limit.Counter));
+                await guesses.GiveBackAsync(guess);
             }
 
             if (isLast || !isAllowed)
@@ -208,18 +219,6 @@ internal sealed class SignInAttempts(
 
         await ForgetWhatWasCountedAsync(attempt);
         return CodeCheck.Right;
-    }
-
-    private async Task RememberAsync(SignInAttempt attempt, IEnumerable<string> counters)
-    {
-        var transaction = Store.CreateTransaction();
-        transaction.AddCondition(Condition.KeyExists(KeyOf(attempt.Id))); // a new one would never end
-        foreach (var counter in counters)
-        {
-            _ = transaction.HashIncrementAsync(KeyOf(attempt.Id), Counted + counter);
-        }
-
-        await transaction.ExecuteAsync();
     }
 
     /// <summary>

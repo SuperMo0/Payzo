@@ -24,7 +24,7 @@ internal sealed record NoCode(CodeRefusal Reason, TimeSpan? Wait = null);
 internal sealed record SentCode(string Code, CodeChannel Channel, string Group, int Tries, string[] Counters);
 
 /// <summary>
-/// Makes codes and sends them, as long as no limit says otherwise. docs/adr/0008-codes-and-abuse.md explains the limits.
+/// Makes codes and sends them, as long as no limit says otherwise. docs/adr/0009-codes-and-abuse.md explains the limits.
 /// None of them depends on whether the number has an account.
 /// </summary>
 internal sealed class SignInCodes(

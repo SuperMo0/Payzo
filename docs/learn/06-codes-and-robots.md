@@ -16,7 +16,7 @@ On your own computer nothing changes: the codes still wait in the inbox at <http
 | `src/Payzo.Server/Modules/Accounts/Codes/Providers` | How we talk to Telegram, and to Infobip for SMS. |
 | `src/Payzo.Server/Modules/Accounts/SignIn/BotCheck.cs` | The sum that a phone solves first. |
 | `web/apps/payzo/src/features/sign-in/bot-check.ts` | The same, on the phone. |
-| `docs/adr/0008-codes-and-abuse.md` | Every limit, and why it is what it is. |
+| `docs/adr/0009-codes-and-abuse.md` | Every limit, and why it is what it is. |
 
 ## Ideas worth knowing
 

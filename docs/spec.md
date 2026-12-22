@@ -44,7 +44,7 @@ Tickets refer to these numbers, so a number never changes.
 17. As a customer, I want to link more than one bank account, so that I can choose which one to pay from.
 18. As a customer, I want to choose the account where I receive money, so that it lands where I want it.
 19. As a customer, I want to remove a linked account, so that Payzo can no longer use it.
-20. As a customer, I want to see my real bank balance, so that I know what I can spend.
+20. As a customer, I want to see my real bank balance if my bank can show it, so that I know what I can spend.
 21. As a customer, I want to hide my balance, so that people next to me can't read it.
 22. As a customer who hasn't linked a bank yet, I want to look around the app and see what to do next, so that I understand it before connecting my account.
 23. As a person trying Payzo during the test period, I want to open a test bank account with test money in one tap, so that I can try everything safely.
@@ -55,7 +55,7 @@ Tickets refer to these numbers, so a number never changes.
 25. As a customer, I want to send lira to a phone number, so that I can pay people from my contacts.
 26. As a customer, I want to send to a Payzo name such as sara@payzo, so that people don't have to share their phone number.
 27. As a customer, I want to send to any bank account number, so that I can pay people who aren't on Payzo.
-28. As a customer, I want to see the recipient's masked name before I approve, so that I don't pay the wrong person.
+28. As a customer, I want to see the recipient's masked name before I approve, or be told that it can't be checked, so that I don't pay the wrong person.
 29. As a customer, I want to see "not on Payzo yet" and share an invite when a number has no account, so that I know what to do next.
 30. As a customer, I want to choose which linked account to pay from, so that I control where the money leaves.
 31. As a customer, I want to see the amount, the recipient and any fee in large type before I approve, so that nothing surprises me.
@@ -103,7 +103,7 @@ Tickets refer to these numbers, so a number never changes.
 61. As a customer who lost my number, I want to update it at my bank and then link again, so that I keep my account.
 62. As a customer, I want sending limits to stay low for 24 hours after I recover my account or change phone, so that a thief can't empty my bank account.
 63. As a customer, I want to change my PIN, language, digits, theme and notifications, so that the app suits me.
-64. As a customer, I want to close my account and have my personal data deleted, so that I can leave cleanly.
+64. As a customer, I want to close my account and have my personal data deleted as soon as the law allows it, so that I can leave cleanly.
 65. As an Arabic speaker, I want the app in clear Arabic, laid out right to left, so that it feels natural.
 66. As an English speaker, I want to switch to English, so that I can use the app comfortably.
 67. As a customer using a screen reader or large text, I want every screen to work with it, so that I can pay independently.
@@ -155,7 +155,8 @@ Tickets refer to these numbers, so a number never changes.
 - **Linked account:** a bank account a customer or shop has connected. **Receiving account:** the linked account where a customer gets money.
 - **Payment intent:** a payment that has been prepared and shown, but not approved. **Payment:** an approved intent and everything that follows.
 - **Request:** asking someone for money. **Refund:** a shop returning money. **Recall:** asking a bank to return money because of fraud.
-- **Bank connection:** the one interface through which Payzo talks to any bank or bank network. **Test bank:** our own simulated bank behind that interface.
+- **Bank connection:** the one interface through which Payzo talks to any bank or bank network. **Gateway:** our program that a bank can run beside its own system, so that it can be connected. **Test bank:** our gateway with a simulated bank behind it.
+- **Settled:** a payment that has left the payer's bank, while nobody has confirmed that it arrived. It is never called "Sent".
 - **Case:** something staff have to look at, such as a payment without an answer.
 
 People read "lira" and "your bank balance", never words that suggest Payzo holds money.
@@ -164,7 +165,7 @@ People read "lira" and "your bank balance", never words that suggest Payzo holds
 
 - Payzo never holds money and stores no balances. A balance is read live from the bank, shown and forgotten.
 - Lira only (`SYP`), in new lira. How amounts are written and counted is in `docs/agents/money.md`.
-- Sign-up is open to anyone aged 18 or over with a Syrian (+963) number, one account per person. The person confirms their age, and the bank's answer is checked too if it shares one. The allowed country is a setting.
+- Sign-up is open to anyone aged 18 or over with a Syrian (+963) number, one account for each number and for each person at a bank (see "Banks"). The person confirms their age, and the bank's answer is checked too if it shares one. The allowed country is a setting. What the person agrees to first is under "Names and privacy".
 
 ## How it is built
 
@@ -199,6 +200,7 @@ People read "lira" and "your bank balance", never words that suggest Payzo holds
 ## Getting back in
 
 - **Forgot PIN:** a phone code, and approving again at the bank. Somebody who never linked a bank needs only the code, because no money can be reached.
+- **Not every bank can give this approval on a page.** Where it can't, the person visits the branch (ADR 0008). The same counts for a lost number and for lifting a freeze.
 - **New phone, same number:** a phone code and the PIN.
 - **Lost number:** the person changes it at the bank, then signs up with the new number and links the same bank. Payzo recognises the person and moves their account to the new number.
 - After any of these, other phones are signed out, an alert is sent, and sending is limited to 5,000 lira a day for 24 hours.
@@ -213,10 +215,10 @@ People read "lira" and "your bank balance", never words that suggest Payzo holds
 
 ## Banks
 
-- The bank connection is the most important interface in the system: small, and hiding everything specific to a bank. It can start and finish linking, read a balance, find the masked name for an account number, send a payment, report its status, ask for a recall, collect an agreed fee, and fetch the bank's report on Payzo's payments. ADR 0004 says how.
-- Linking always happens on the bank's own page. The bank returns a reference to the account, the holder's name, whether the phone number matches, and a stable reference for the person. Payzo keeps a keyed hash of that last one to enforce one account per person.
-- Every instruction is safe to repeat: sending it twice moves money once. Payzo sends one only in the first minutes after the approval, and after that only asks what became of it.
-- The likely route to real banks is the national network, reported to be run by Paymera. No public technical documents were found, so nothing in the design may depend on it.
+- The bank connection is the most important interface in the system: small, and hiding everything specific to a bank. It can start and finish linking, read a balance, find the masked name for an account number, send a payment, report its status, ask for a recall, collect an agreed fee, and fetch the bank's report on Payzo's payments. Not every bank can do all of it. Each connection says what it can do, the app offers only that, and says what is missing. ADR 0004 says what a connection speaks, and ADR 0008 how a bank gets one.
+- Linking always happens on the bank's own page. The bank returns a reference to the account, the holder's name, whether the phone number matches, and a stable reference for the person. Payzo keeps a keyed hash of that last one, so that a person at one bank has only one account. Two banks can't tell us that two people are the same, so somebody with two numbers and two banks can have two (ABUSE-11 in the threat model). We don't collect national numbers to prevent it.
+- With every bank that is used for payments, an instruction is safe to repeat: sending it twice moves money once. A bank where that isn't sure isn't used for payments. Payzo sends an instruction only in the first minutes after the approval, and after that only asks what became of it.
+- Real banks can connect through our gateway, through an interface of their own, or through a network. No public technical documents were found for any of the networks, so nothing in the design may depend on one.
 
 **The test bank** is a service of its own that behaves like at least two different banks, so payments between banks can be shown. The names are clearly invented and never look like a real bank. It has its own linking page, one-tap test accounts with test money, live messages and daily statements.
 
@@ -224,25 +226,33 @@ It can be told to be slow, refuse a payment, fail to credit the other side and r
 
 ## How a payment works
 
-1. The app creates a payment intent with the payer's account, the recipient, the amount and any fee. The server keeps it for 2 minutes, with a random challenge that works once.
+1. The app creates a payment intent with the payer's account, the recipient, the amount and any fee. The server keeps it for 2 minutes, with a challenge that works once and is made for exactly this payment (ADR 0004).
 2. The app shows the amount, the recipient and the fee in large type. Face ID or fingerprint signs the challenge, or the PIN approves the same intent.
 3. The server checks that the approval belongs to exactly this intent and that nothing changed. Approving it again returns the first result.
-4. The payment is sent to the bank, and ends as **completed**, **refused** (no money left the account) or **returned** (money left and all of it came back). Without a clear answer it shows as **checking**.
-5. While a payment is on its way or checking, the server keeps asking, and the app blocks a second payment of the same amount to the same person. After 15 minutes it also becomes a case. Payzo never guesses the result: only the bank's signed answer ends a payment. Where that can't, two staff members copy the ending from a document of the bank that says it is the end. Only they can set the fourth ending, **stopped**: the money left, and not all of it arrived or came back.
+4. The payment is sent to the bank, and ends as **completed**, **refused** (no money left the account) or **returned** (money left and all of it came back). Without a clear answer it shows as **checking**. If the money left but nobody confirms that it arrived, the app says exactly that: it has left your bank, and the other bank is adding it (**settled** in ADR 0005). "Sent" is only for money that arrived.
+5. While a payment is on its way or checking, the server keeps asking, and the app blocks a second payment of the same amount to the same person. After 15 minutes a payment that is still checking also becomes a case. Payzo never guesses the result: only the bank's answer ends a payment. Where that can't, two staff members copy the ending from a document of the bank that says it is the end. Only they can set another ending, **stopped**: the money left, and not all of it arrived or came back.
 
 Refunds and paid requests use intents too. There are no offline payments. The steps, the bank's answers and the ledger are in ADR 0005, and the rules for code in `docs/agents/money.md`.
 
 ## Names and privacy
 
+- **Before signing up,** the app says in plain words what Payzo stores, that the test's servers are in Belgium, and who else sees something: Telegram gets the number and the code, and the email service the address and what we write. The person agrees with a tap of its own. Payzo keeps when they agreed and to which text. Closing the account takes it back.
+- **What Law 12 of 2024 on personal data says,** for whoever builds something with it ([text](https://www.bunud.ai/sy/laws/personal-data-protection-law)): data about money is sensitive data (article 1). Handling personal data needs a licence or permit from the data protection authority, and sensitive data also the person's written and express consent (articles 5, 6 and 13). Taking data out of the country needs a licence too, with exceptions if the person clearly agrees, for example for a contract in their interest (article 15). Whoever handles it from outside Syria names a representative there (articles 5 and 6).
 - Only customers with a linked bank can look up a recipient. They see a masked name, or "not on Payzo yet" with an invite. Lookups are capped per day.
 - Names, phone numbers, bank account numbers, emails, notes and the banks' messages are encrypted in the database. A keyed hash finds a phone number without storing it in plain text (ADR 0002).
 - Each side of a payment has its own record, visible only to that person, and the database itself enforces this (ADR 0001). Neither side sees the other's bank details.
-- An account can be closed when no payment is in progress. Personal data is deleted, and payment records are kept without a name. Two things stay for a while, and the app says so: backups forget the account after 30 days (ADR 0007), and the banks' signed messages, which are proof and have names in them, stay encrypted for a fixed time (ADR 0004, #61).
+- An account can be closed when no payment is sending or checking. What happens then depends on whether the money is real, and the app says which of the two counts before the person confirms:
+  - **During the test,** personal data is deleted, and payment records are kept without a name. Two things stay for a while: backups forget the account after 30 days (ADR 0007), and the banks' signed messages, which are proof and have names in them, stay encrypted for a fixed time (ADR 0004, #61).
+  - **With real money,** the data of customers and their payments has to be kept for at least five years after they leave ([Decision 1124](https://cb.gov.sy/legislation/2188), article 27c). So it is locked, not deleted. Only the customer, the central bank or a court may see it (article 27b). It is deleted when the time is over, unless another law asks for longer.
 
 ## Limits and fees
 
 - A customer can send 50,000 lira a day and 300,000 a month, counted in Damascus time. Staff can raise this for one person after a review. The bank's own limits also apply.
 - Sending is free. Shops pay 0.5% of completed payments, collected once a month from the shop's linked account with the owner's permission, with an itemised statement. A refund, or money that a bank sends back, cancels the matching part.
+- **The law limits fees** ([Decision 828](https://cb.gov.sy/legislation/2213) of 29 November 2026):
+  - For paying a shop, all commissions together are at most 1% of the bill, and everybody who takes part shares them: the banks, a network and Payzo. So our 0.5% has to fit inside. The decision doesn't say who pays them. With us it is the shop.
+  - Between people, up to 25,000 lira is free. Above that it is at most 0.5%. Payzo takes nothing for either, but a bank might, and the app shows every fee before the person approves.
+  - Asking for a balance through another company may cost up to 50 lira. So the app doesn't ask while the balance is hidden.
 
 ## QR codes and requests
 
@@ -278,10 +288,11 @@ What stays, whatever the identity:
 
 ## Running it
 
-- Google Cloud in Belgium (`europe-west1`), defined as code, with separate staging and production. Merging deploys to staging, and a version tag deploys to production after the owner's approval.
+- **Belgium is only for test money.** With real money, data centres, customer data and backups have to be in Syria ([Decision 1124](https://cb.gov.sy/legislation/2188) of 18 August 2026, articles 27b and 31h, and the central bank's [security rules](https://cb.gov.sy/guides/2/22), article 35d). Exceptions need an approval first. The second site has to be in Syria as well, away from the first (article 22b of those rules). So Payzo may not need anything that only Google has.
+- Until then: Google Cloud in Belgium (`europe-west1`), defined as code, with separate staging and production. Merging deploys to staging, and a version tag deploys to production after the owner's approval.
 - The target is about $140 a month: production always on, staging on only when needed, and one combined background worker. The Google free trial starts only when there is something ready to deploy.
 - The smallest database size allows only about 25 connections, so use the next size up and keep connection pools small.
-- Kafka runs on one small server during the test period and moves to a managed service before real money. If it stops, payments continue and notifications arrive late.
+- Kafka runs on one small server during the test period and on several before real money. If it stops, payments continue and notifications arrive late.
 - Backups, and how we come back after a disaster: ADR 0007.
 - Production opens on a Payzo web address bought before public sign-up, because passkeys, the installed app and notifications are tied to it. Staging uses a domain the owner already has.
 - Tracing, metrics and logs have personal data removed before anything leaves the server.
@@ -289,6 +300,7 @@ What stays, whatever the identity:
 ## Security
 
 - `docs/security/threat-model.md` says what could go wrong, what stops it, and what nothing stops yet.
+- With real money, AI agents may not work in the live payment system, and customers' data may not go to AI services abroad (the central bank's [security rules](https://cb.gov.sy/guides/2/22), article 36).
 - `docs/security/asvs.md` is the checklist: OWASP ASVS 5.0, with MASVS as a cross-check.
 - Changes to sign-in, money, keys, migrations and workflows get a security review of their own before they are merged.
 
@@ -327,15 +339,29 @@ A good test does something a customer, shop, staff member or bank could do, and 
 - Native App Store and Google Play apps.
 - Connecting a specific real bank or national network. The interface, the shared checks and the test bank are in scope; the connection itself needs that bank's cooperation.
 
+## What real money waits for
+
+These depend on others. We aren't lawyers, and we read Decision 1124 and Law 12 in a copy of their text. So **a lawyer in Syria has to confirm everything here that is about the law.**
+
+- **A licence, or a partner that has one.** Starting payments and showing account information are payment services (Decision 1124, article 4), and nobody may offer them without a licence or an approval (article 8a). Every transfer has to run through a licensed or approved system (article 8h). Licensed companies may not connect with one that has no licence (article 31c).
+- **Questions for the lawyer:**
+  - Which permit does Payzo need to handle personal data, and is a tap in the app the written consent that Law 12 asks for (articles 5, 6, 13, 15 and 37)?
+  - Only the customer, the central bank or a court may get customers' data (Decision 1124, article 27b). May codes then go through Telegram, and emails through a service abroad?
+  - How do the five years of article 27c fit with Law 12, which wants data deleted once it has served its purpose (articles 5 and 40)?
+  - Do our electronic signatures count as proof? Are the amounts in Decision 828 in new lira? Does a test with test money need an approval?
+- **The sandbox.** The central bank may allow tests of new services under its supervision (Decision 1124, article 7). We found no rules on how to take part.
+- **Paying from an account at another bank.** The central bank decides how an app gets that permission (article 1, "payment permits"). We found no rules for it yet.
+- **The national instant payment system.** It is planned, in a [World Bank project](https://documents1.worldbank.org/curated/en/099072026120080439/pdf/BOSIB-0c2d7f18-ae65-43ff-9b99-6f000d4b5a68.pdf) that is expected to end in October 2031. Until it exists, payments between banks can take longer, and "sent in a few seconds" isn't a promise we can make everywhere.
+
 ## Before real money
 
-- A bank or network that agrees to connect, and the central bank's approval.
-- An answer on whether customer data must stay in Syria. If it must, Belgium is not possible, so ask early.
+- The list above is answered, and a bank or a network agrees to connect.
+- Servers, data, backups and a hardware module for the keys in Syria (ADR 0004).
 - Checking recipients against sanctions lists, if it applies. ADR 0005 says where that belongs.
 - An outside security review, and a trademark check on the name.
-- A managed Kafka, and a new look at what a disaster may cost and at Google's key service for customers' data (ADR 0007).
+- A Kafka that survives the loss of a server, and a new look at what a disaster may cost and at how the keys for customers' data are kept (ADR 0007).
 - A new, empty database. Test accounts and test payments never carry over.
 
 ## Numbers that are settings
 
-These were filled in while writing and can change: 5,000 lira a day for 24 hours after a recovery or new phone, 15 minutes until an unanswered payment is a case, 10 minutes for a shop's code with an amount, 7 days for a request. Limits and the fee are settings too.
+These were filled in while writing and can change: 5,000 lira a day for 24 hours after a recovery or new phone, 15 minutes until an unanswered payment is a case (each bank connection has its own times), 10 minutes for a shop's code with an amount, 7 days for a request. Limits and the fee are settings too.

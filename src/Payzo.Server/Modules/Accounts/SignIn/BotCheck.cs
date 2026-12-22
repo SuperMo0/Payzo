@@ -14,7 +14,7 @@ internal sealed class BotCheckOptions
     public const string Section = "SignIn:BotCheck";
 
     /// <summary>
-    /// How many sums a phone has to try, on average. Twice as many take twice as long. docs/adr/0008-codes-and-abuse.md
+    /// How many sums a phone has to try, on average. Twice as many take twice as long. docs/adr/0009-codes-and-abuse.md
     /// says how long this takes on a cheap phone.
     /// </summary>
     [Range(1, 100_000)]
