@@ -152,7 +152,10 @@
   --text-figure-21: min(2rem, 8cqi);
   --text-phone: min(1.75rem, 11cqi); /* a phone number on a line of its own */
   --text-phone--line-height: 1.3;
-  --text-unit: max(0.26em, 0.875rem); /* the word beside a large amount */
+  --text-unit: max(
+    0.26em,
+    min(0.875rem, 6.5cqi)
+  ); /* the sign beside a large amount */
   --text-giant: min(9rem, 40vw); /* one number that a whole screen is about */
   --text-giant--line-height: 1.1;
   --text-typed: clamp(

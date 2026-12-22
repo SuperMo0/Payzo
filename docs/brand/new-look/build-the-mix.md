@@ -93,7 +93,7 @@ Readex Pro has no digits of equal width, so a counting number changes its width.
 
 **Long amounts** get smaller in steps: 5 characters 100%, 6 characters 90%, 7 characters 76%, up to 9 characters 62%, more 54%. The largest amount of the spec has to fit at 320 px.
 
-`ل.س` stands beside an amount at 22 to 28% of its size, weight 500.
+`ل.س`, or `SYP` in English, stands beside an amount at 22 to 28% of its size, weight 500.
 
 **`lama@payzo` and account numbers are written from left to right,** also in Arabic text: `<bdi dir="ltr">`. A name is never cut off.
 

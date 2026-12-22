@@ -13,7 +13,7 @@
       "label": "الأرقام",
       "western": "غربية",
       "arabic": "عربية",
-      "example": "مثال: {{amount}}"
+      "example": "مثال:"
     },
     "theme": {
       "label": "المظهر",

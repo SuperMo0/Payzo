@@ -226,7 +226,7 @@
       "label": "Digits",
       "western": "Western",
       "arabic": "Arabic",
-      "example": "Example: {{amount}}"
+      "example": "Example:"
     },
     "theme": {
       "label": "Appearance",

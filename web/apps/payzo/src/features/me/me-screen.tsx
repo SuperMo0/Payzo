@@ -1,6 +1,7 @@
+import { Amount } from "@payzo/ui/amount"
 import { Card } from "@payzo/ui/card"
 import { Choice } from "@payzo/ui/choice"
-import { amountText, inDigits } from "@payzo/ui/lib/format"
+import { inDigits } from "@payzo/ui/lib/format"
 import { changeLook, useLook } from "@payzo/ui/lib/look"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
@@ -14,7 +15,7 @@ import "./me-words"
 /** `children` are what other features add, below the choices. */
 export function MeScreen({ children }: { children?: ReactNode }) {
   const { t } = useTranslation()
-  const { language, digits, theme } = useLook()
+  const { digits, theme } = useLook()
   return (
     <Screen title={t("tabs.me")}>
       <div className="flex flex-col gap-3">
@@ -35,9 +36,7 @@ export function MeScreen({ children }: { children?: ReactNode }) {
               }}
             />
             <p className="mt-2 text-sm text-muted">
-              {t("me.digits.example", {
-                amount: amountText(125_050, { language, digits }),
-              })}
+              {t("me.digits.example")} <Amount amount={125_050} />
             </p>
           </div>
           <Choice

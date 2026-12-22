@@ -35,6 +35,8 @@ What the screens do stayed the same. The picture you see before you sign up, the
 
 **Two classes that contradict each other.** A button says "20 pixels round", and a place that uses it says "28". Which one counts? In CSS, that depends on the order in a file that nobody looks at. A small helper, `cn`, throws the first one away, so the last one always wins. But it knew only the usual names and not ours, such as `rounded-panel`. Now it learns our names while the app is built, and forgets the ones we don't use. That also made the first screen 2 kB lighter.
 
+**A sign for the eye, a word for the ear.** Beside an amount stands `ل.س`, because it is short and leaves the number large. But a screen reader would spell it: "lam, dot, sin". So it doesn't get to hear the sign. It hears "1,500 ليرة", which nobody sees. That word is part of the style and not of the text, so whoever copies the amount doesn't copy it too.
+
 **The space under a keyboard isn't yours.** On the screen for your phone number, half of the page is empty. That is on purpose: the phone's keyboard comes up exactly there. The button has to stay above it.
 
 ## How we know it works
