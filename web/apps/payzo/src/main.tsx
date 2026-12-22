@@ -13,8 +13,8 @@ import { ErrorState } from "./shared/ui/error-state"
 const router = createRouter({
   routeTree,
   context: { queryClient },
-  defaultErrorComponent: () => (
-    <ErrorState onRetry={() => void router.invalidate()} />
+  defaultErrorComponent: ({ error }) => (
+    <ErrorState error={error} onRetry={() => void router.invalidate()} />
   ),
 })
 

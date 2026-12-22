@@ -1,4 +1,5 @@
 import { QueryClient } from "@tanstack/react-query"
+import { UnreachableError } from "./request"
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -7,7 +8,9 @@ export const queryClient = new QueryClient({
       // button. The default waits in silence until the phone is back online.
       networkMode: "always",
       refetchOnReconnect: true,
-      retry: (failures, error) => failures < 1 && error.name !== "TimeoutError",
+      // One more try, unless the person has already waited for the time limit.
+      retry: (failures, error) =>
+        failures < 1 && !(error instanceof UnreachableError && error.timedOut),
     },
   },
 })
