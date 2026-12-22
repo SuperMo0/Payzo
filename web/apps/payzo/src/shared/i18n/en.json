@@ -124,6 +124,21 @@
       "unsure": "We don’t know how the link ended. If you don’t see your account here, link it again."
     }
   },
+  "balance": {
+    "hide": "Hide the balance",
+    "show": "Show the balance",
+    "hidden": "The balance is hidden",
+    "notShown": "Your bank doesn’t show us your balance.",
+    "silent": "The bank isn’t answering right now, so we don’t know your balance.",
+    "tooMany": "You asked for your balance too often. Try again in {{wait}}.",
+    "failed": "We couldn’t show your balance.",
+    "ended": "What you agreed to at the bank has ended. Link your account again to see your balance and pay from it.",
+    "linkAgain": "Link my account again"
+  },
+  "needsBank": {
+    "title": "Link your bank account first",
+    "text": "Money goes from your bank account and into it, so we need to know it first."
+  },
   "link": {
     "choose": {
       "title": "Choose your bank",

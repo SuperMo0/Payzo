@@ -107,6 +107,7 @@ services:
       TLS_CERTIFICATE: /etc/caddy/local-only/tls.crt
       TLS_KEY: /etc/caddy/local-only/tls.key
       PARTNER_CERTIFICATES: /etc/caddy/local-only/payzo.crt
+      PAYZO: web:8080
     volumes:
       - ./deploy/test-bank:/etc/caddy:ro
     healthcheck:

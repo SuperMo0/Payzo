@@ -525,14 +525,6 @@
         "resolved": "8.23.0",
         "contentHash": "JjiBkKj12OKvuWr+kB5sQwb7fmWW5bi03Mq/rd2Fu/7YwZ1RWQO9KhI9lBxki4o1VvY0wzqny8c7nwx1uuZzVg=="
       },
-      "Microsoft.IdentityModel.JsonWebTokens": {
-        "type": "Transitive",
-        "resolved": "8.23.0",
-        "contentHash": "ePEm+mv5iswzckE3mygh52uFUeQpVlHa1B10nS4jpEyNV5tL1mLgRS9U5sMaRlhsPRsZ1DJP0+FhxSrOIfMGIg==",
-        "dependencies": {
-          "Microsoft.IdentityModel.Tokens": "8.23.0"
-        }
-      },
       "Microsoft.IdentityModel.Logging": {
         "type": "Transitive",
         "resolved": "8.23.0",
@@ -876,15 +868,24 @@
       "bankgateway": {
         "type": "Project",
         "dependencies": {
+          "BankMessages": "[1.0.0, )",
           "EFCore.NamingConventions": "[11.0.0, )",
           "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": "[11.0.1, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )",
           "OpenIddict.EntityFrameworkCore": "[7.10.1, )",
           "OpenIddict.Quartz": "[7.10.1, )",
           "OpenIddict.Server.AspNetCore": "[7.10.1, )",
+          "OpenIddict.Server.DataProtection": "[7.10.1, )",
           "OpenIddict.Validation.AspNetCore": "[7.10.1, )",
+          "OpenIddict.Validation.DataProtection": "[7.10.1, )",
           "OpenIddict.Validation.ServerIntegration": "[7.10.1, )",
           "Quartz.Extensions.Hosting": "[4.10.0, )"
+        }
+      },
+      "bankmessages": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.IdentityModel.JsonWebTokens": "[8.23.0, )"
         }
       },
       "payzo.server": {
@@ -892,6 +893,7 @@
         "dependencies": {
           "Altcha": "[1.2.0, )",
           "AspNetCore.HealthChecks.NpgSql": "[9.0.0, )",
+          "BankMessages": "[1.0.0, )",
           "EFCore.NamingConventions": "[11.0.0, )",
           "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": "[11.0.1, )",
           "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[11.0.1, )",
@@ -1027,6 +1029,15 @@
           "Microsoft.Extensions.Resilience": "11.1.0"
         }
       },
+      "Microsoft.IdentityModel.JsonWebTokens": {
+        "type": "CentralTransitive",
+        "requested": "[8.23.0, )",
+        "resolved": "8.23.0",
+        "contentHash": "ePEm+mv5iswzckE3mygh52uFUeQpVlHa1B10nS4jpEyNV5tL1mLgRS9U5sMaRlhsPRsZ1DJP0+FhxSrOIfMGIg==",
+        "dependencies": {
+          "Microsoft.IdentityModel.Tokens": "8.23.0"
+        }
+      },
       "Npgsql.EntityFrameworkCore.PostgreSQL": {
         "type": "CentralTransitive",
         "requested": "[11.0.0, )",
@@ -1109,6 +1120,17 @@
           "OpenIddict.Server": "7.10.1"
         }
       },
+      "OpenIddict.Server.DataProtection": {
+        "type": "CentralTransitive",
+        "requested": "[7.10.1, )",
+        "resolved": "7.10.1",
+        "contentHash": "dJu0JHS44LEZDJ5WdkpSMidZ/eKP2qkRxo+Tg+5baCkaucDJeNlxkpizRxeQAsfBsMTsF1ZgQ2H9yq/biYQokQ==",
+        "dependencies": {
+          "Microsoft.AspNetCore.DataProtection": "11.0.0",
+          "OpenIddict.Server": "7.10.1",
+          "System.Security.Cryptography.Xml": "11.0.0"
+        }
+      },
       "OpenIddict.Validation.AspNetCore": {
         "type": "CentralTransitive",
         "requested": "[7.10.1, )",
@@ -1116,6 +1138,17 @@
         "contentHash": "a7l7o0m2TN3yP2krqEgcb09Ab9igXDyst6qD+4vMLZ/jTfVQ0z+ExbSUCo6oTkfzD5lf6yEHYlQ5YZ/KxR/YuA==",
         "dependencies": {
           "OpenIddict.Validation": "7.10.1"
+        }
+      },
+      "OpenIddict.Validation.DataProtection": {
+        "type": "CentralTransitive",
+        "requested": "[7.10.1, )",
+        "resolved": "7.10.1",
+        "contentHash": "N1hABQOt7zo1ixkUROuYxBQ0S5WwryGIW/Rs9XxTaPPWgoIDKg4FOglIBVcQMbx0MdPnYlR1WxIiQ7ArhollIg==",
+        "dependencies": {
+          "Microsoft.AspNetCore.DataProtection": "11.0.0",
+          "OpenIddict.Validation": "7.10.1",
+          "System.Security.Cryptography.Xml": "11.0.0"
         }
       },
       "OpenIddict.Validation.ServerIntegration": {

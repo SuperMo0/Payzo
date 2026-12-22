@@ -19,6 +19,7 @@ An encrypted number can't be searched for, because Data Protection never gives t
 | `Keys:DataProtection:0`, `:1` … | Certificates with their private keys, in PEM. The first one locks new keys, and all of them open older ones |
 | `Keys:Hashing` | 32 random bytes in base64, the secret behind all keyed hashes |
 | `Keys:BankConnection` | A certificate with its private RSA key, in PEM, signed by itself. It shows banks that it is Payzo that connects (ADR 0004) |
+| `Keys:BankMessages:0`, `:1` … | Certificates with their private elliptic keys (P-256), in PEM. The first one signs Payzo's messages to banks. The public halves of all are at `/api/v1/bank-keys` |
 
 The server doesn't start when one is missing or broken, or public because it is for a developer's own computer. It also stops when it can use none of the keys in the database, because then every account is unreadable. To make the secrets:
 
@@ -26,16 +27,18 @@ The server doesn't start when one is missing or broken, or public because it is 
 openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=payzo data protection" -keyout - -out -
 openssl rand -base64 32
 openssl req -x509 -newkey rsa:3072 -nodes -days 730 -subj "/CN=payzo to banks" -addext "keyUsage=critical,digitalSignature" -addext "extendedKeyUsage=clientAuth" -keyout - -out -
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 730 -subj "/CN=payzo messages" -keyout - -out -
 ```
 
-Banks get the certificate from the last line, without its private key. A bank's gateway takes two at a time, so the next one is there before the old one ends.
+Banks get the certificate that the third line makes, without its private key. A bank's gateway takes two at a time, so the next one is there before the old one ends.
 
 ## Consequences
 
 - **Losing `DataProtection` or `Hashing` loses the accounts.** Keep a backup of both, and not beside the backup of the database.
 - **Nobody may delete a row in `security`.** Microsoft says that Data Protection isn't mainly made for data that is kept for years, but can do it, because it never deletes a key.
 - **Without a release** the keys stay the same, and everything goes on.
-- **A new certificate** goes into the last place first, on every copy of the server, and then into the first. The old ones stay for good, because older keys need them. That is also why the server doesn't mind when one has expired: no browser ever sees it.
+- **A new certificate for `DataProtection`** goes into the last place first, on every copy of the server, and then into the first. The old ones stay for good, because older keys need them. That is also why the server doesn't mind when one has expired: no browser ever sees it.
+- **A new key for `BankMessages`** stands in the second place for a day, so that banks have read it, and then moves to the first. The old one stays behind it for a week. A stolen one goes at once.
 - **A new `Hashing` secret** means making every customer's hash again from their number, and every seal, in one go.
 - **A thief still sees** how many customers there are, when each signed up, and how long a name is.
 - **Whoever can write to the database**, such as its administrator, can't sign in as somebody else by changing only that, because sessions, PINs, numbers, passkeys and keys are tied to secrets that aren't in it. Nor can they open a locked phone, because the time of its last use is tied in the same way. They can still bring back what was there before, such as the session of a phone that signed out, until its 30 or 90 days end, a passkey that its owner turned off, or the PIN from before the last change. So after somebody has seen a PIN, changing it doesn't help against them if they also run the database. And they can read and change everything that isn't encrypted.

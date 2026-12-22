@@ -61,13 +61,12 @@ public sealed class GatewaySettings
                 .. options.Banks.GroupBy(bank => bank.Id).Where(same => same.Count() > 1 || same.Key.Length == 0).Select(same => $"Banks: each needs an Id of its own, and \"{same.Key}\" isn't"),
                 .. options.Partners.GroupBy(partner => partner.Id).Where(same => same.Count() > 1 || same.Key.Length == 0).Select(same => $"Partners: each needs an Id of its own, and \"{same.Key}\" isn't"),
                 .. options.Partners.Where(partner => partner.ReturnAddresses is []).Select(partner => $"Partners: {partner.Id} has no ReturnAddresses"),
+                .. options.Partners.Where(partner => partner.KeysAddress is null).Select(partner => $"Partners: {partner.Id} has no KeysAddress"),
                 .. from partner in options.Partners
                    from problem in partner.Certificates.DefaultIfEmpty("").Select(WhatIsWrongForPartner).OfType<string>()
                    select $"Partners: a certificate of {partner.Id} {problem}",
-                .. from problem in new[] { WhatIsWrong(options.Keys.Signing, KeySettings.EllipticKeyOf, "an elliptic private key (P-256)") }.OfType<string>()
-                   select $"Keys:{nameof(KeySettings.Signing)} {problem}",
-                .. from problem in new[] { WhatIsWrong(options.Keys.Encryption, certificate => certificate.GetRSAPrivateKey(), "a private RSA key") }.OfType<string>()
-                   select $"Keys:{nameof(KeySettings.Encryption)} {problem}",
+                .. WhatIsWrongWithKeys(nameof(KeySettings.Signing), options.Keys.Signing, KeySettings.EllipticKeyOf, "an elliptic private key (P-256)"),
+                .. WhatIsWrongWithKeys(nameof(KeySettings.Encryption), options.Keys.Encryption, certificate => certificate.GetRSAPrivateKey(), "a private RSA key"),
             ];
             return wrong is [] ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(wrong.Select(one => $"{Section}:{one}."));
         }
@@ -79,6 +78,7 @@ public sealed class GatewaySettings
             .. from partner in options.Partners
                from address in partner.ReturnAddresses
                select ($"Partners: a return address of {partner.Id}", (Uri?)address),
+            .. options.Partners.Select(partner => ($"Partners: the KeysAddress of {partner.Id}", partner.KeysAddress)),
         ];
 
         private bool IsSafe(Uri address) => address.IsAbsoluteUri && (address.Scheme == Uri.UriSchemeHttps || environment.IsDevelopment());
@@ -94,6 +94,13 @@ public sealed class GatewaySettings
                     ? "isn't for signing in as a client (extendedKeyUsage=clientAuth)"
                 : null;
         }
+
+        private IEnumerable<string> WhatIsWrongWithKeys(
+            string setting, string[] pems, Func<X509Certificate2, AsymmetricAlgorithm?> privateKeyOf, string kind) =>
+            from one in pems.DefaultIfEmpty("").Index()
+            let problem = WhatIsWrong(one.Item, privateKeyOf, kind)
+            where problem is not null
+            select $"Keys:{setting}:{one.Index} {problem}";
 
         private string? WhatIsWrong(string pem, Func<X509Certificate2, AsymmetricAlgorithm?>? privateKeyOf = null, string kind = "")
         {
@@ -142,6 +149,9 @@ public sealed class PartnerSettings
     /// sends them, and never a private key. Two of them let the partner change from one to the next.
     /// </summary>
     public string[] Certificates { get; init; } = [];
+
+    /// <summary>Where the partner publishes the keys that check its signatures (a key set, RFC 7517). The gateway asks there, and nowhere else.</summary>
+    public Uri? KeysAddress { get; init; }
 }
 
 /// <summary>A name or a sentence in both languages.</summary>
@@ -158,11 +168,18 @@ public sealed class NameSettings
 /// <summary>The gateway's own secrets: certificates in PEM, each with its private key.</summary>
 public sealed class KeySettings
 {
-    /// <summary>An elliptic key (P-256). It signs what the gateway says about people.</summary>
-    public string Signing { get; init; } = "";
+    /// <summary>
+    /// Elliptic keys (P-256). The first one signs everything the gateway says to partners. They learn the public half of
+    /// every one, so a new key stands here as the second for a day before it moves up, and the old one stays for a week
+    /// behind it.
+    /// </summary>
+    public string[] Signing { get; init; } = [];
 
-    /// <summary>An RSA key. It locks what only the gateway itself reads again, such as its cookies.</summary>
-    public string Encryption { get; init; } = "";
+    /// <summary>
+    /// RSA keys. The first one locks the keys in the gateway's database, which protect the tokens that partners keep. The
+    /// others stay behind it, because older keys need them. Without its key a link ends.
+    /// </summary>
+    public string[] Encryption { get; init; } = [];
 
     /// <summary>The private key that signs with ES256, or null if the certificate has another kind.</summary>
     internal static ECDsa? EllipticKeyOf(X509Certificate2 certificate) => certificate.GetECDsaPrivateKey() is { KeySize: 256 } key ? key : null;

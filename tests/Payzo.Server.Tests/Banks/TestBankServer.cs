@@ -26,14 +26,17 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
     public const string ReturnTo = "https://payzo.example/bank-link";
 
     private readonly Func<string, string, string> _database;
+    private readonly Uri _keysOfPayzo;
     private readonly TimeProvider? _clock;
     private readonly string _environment;
+    private readonly Action<IServiceCollection>? _services;
     private readonly (string Name, string Value)[] _settings;
 
     private TestBankServer(
-        Func<string, string, string> database, TimeProvider? clock, (string Name, string Value)[] settings, string environment = "Development")
+        Func<string, string, string> database, Uri keysOfPayzo, TimeProvider? clock, (string Name, string Value)[] settings,
+        string environment = "Development", Action<IServiceCollection>? services = null)
     {
-        (_database, _clock, _settings, _environment) = (database, clock, settings, environment);
+        (_database, _keysOfPayzo, _clock, _settings, _environment, _services) = (database, keysOfPayzo, clock, settings, environment, services);
         Address = new Uri($"https://localhost:{FreePort()}/");
         UseKestrel(options => options.ListenLocalhost(Address.Port, listener => listener.UseHttps(https =>
         {
@@ -69,10 +72,17 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
     private static readonly IConfiguration PayzoForDevelopment =
         new ConfigurationBuilder().AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.Development.json")).Build();
 
-    /// <summary>Another copy with the same databases, and its own settings or clock.</summary>
-    internal TestBankServer Another(TimeProvider? clock = null, params (string Name, string Value)[] settings)
+    /// <summary>
+    /// For <see cref="Another"/>, when it takes the place of this one: partners know the bank by its name, and what one
+    /// copy has given out counts only for the same.
+    /// </summary>
+    internal (string Name, string Value) ItsName => ("Gateway:PublicAddress", Address.AbsoluteUri);
+
+    /// <summary>Another copy with the same databases, and its own settings, clock or parts.</summary>
+    internal TestBankServer Another(
+        TimeProvider? clock = null, Action<IServiceCollection>? services = null, params (string Name, string Value)[] settings)
     {
-        var copy = new TestBankServer(_database, clock, settings);
+        var copy = new TestBankServer(_database, _keysOfPayzo, clock, settings, services: services);
         copy.StartServer();
         return copy;
     }
@@ -80,13 +90,13 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
     /// <summary>Tries to start it outside a developer's computer, with these settings and no others. Answers what it says.</summary>
     internal string RefusesToStartInProduction(params (string Name, string Value)[] settings)
     {
-        using var copy = new TestBankServer(_database, clock: null, settings, "Production");
+        using var copy = new TestBankServer(_database, _keysOfPayzo, clock: null, settings, "Production");
         return Assert.ThrowsAny<Exception>(copy.StartServer).ToString();
     }
 
-    internal static async Task<TestBankServer> StartAsync(Func<string, string, string> database)
+    internal static async Task<TestBankServer> StartAsync(Func<string, string, string> database, Uri keysOfPayzo)
     {
-        var bank = new TestBankServer(database, clock: null, []);
+        var bank = new TestBankServer(database, keysOfPayzo, clock: null, []);
         await bank.PrepareAsync();
         return bank;
     }
@@ -138,6 +148,7 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
             ("Gateway:PublicAddress", Address.AbsoluteUri),
             ("Gateway:ServerAddress", Address.AbsoluteUri),
             ("Gateway:Partners:0:ReturnAddresses:0", $"{ReturnTo}/test-banks"),
+            ("Gateway:Partners:0:KeysAddress", _keysOfPayzo.AbsoluteUri),
             ("Gateway:Partners:0:Certificates:0", X509Certificate2.CreateFromPem(PayzoServer.BankConnection).ExportCertificatePem()),
             ("TestBank:CoreDatabase", _database("test_bank_core", "test_bank_core")),
             ("TestBank:CoreDatabaseForGateway", _database("test_bank_gateway", "test_bank_core")),
@@ -147,6 +158,11 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
         foreach (var (name, value) in settings)
         {
             builder.UseSetting(name, value);
+        }
+
+        if (_services is not null)
+        {
+            builder.ConfigureTestServices(_services);
         }
 
         if (_clock is not null)
@@ -173,7 +189,7 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
         return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
     }
 
-    private static int FreePort()
+    internal static int FreePort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();

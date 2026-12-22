@@ -9,7 +9,8 @@ import * as zod from 'zod/mini';
 export const LinkedAccountResponse = /*#__PURE__*/ zod.object({
   "id": /*#__PURE__*/ zod.uuid(),
   "bank": /*#__PURE__*/ zod.string(),
-  "ending": /*#__PURE__*/ zod.string()
+  "ending": /*#__PURE__*/ zod.string(),
+  "showsBalance": /*#__PURE__*/ zod.boolean()
 })
 
 export type LinkedAccountResponse = zod.input<typeof LinkedAccountResponse>;

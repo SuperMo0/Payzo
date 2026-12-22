@@ -16,7 +16,7 @@ partial class GatewayDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222111051_AddLinking";
+    public override string LastMigrationId => "20261222122149_AddGivenAnswers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,39 @@ partial class GatewayDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("BankGateway.Messages.GivenAnswer", b =>
+            {
+                b.Property<string>("Partner")
+                    .HasColumnType("text")
+                    .HasColumnName("partner");
+
+                b.Property<string>("QuestionId")
+                    .HasColumnType("text")
+                    .HasColumnName("question_id");
+
+                b.Property<string>("Answer")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("answer");
+
+                b.Property<byte[]>("Fingerprint")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("fingerprint");
+
+                b.Property<DateTimeOffset>("ForgetAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("forget_at");
+
+                b.HasKey("Partner", "QuestionId")
+                    .HasName("pk_given_answers");
+
+                b.HasIndex("ForgetAt")
+                    .HasDatabaseName("ix_given_answers_forget_at");
+
+                b.ToTable("given_answers", "gateway");
+            });
 
         modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
             {

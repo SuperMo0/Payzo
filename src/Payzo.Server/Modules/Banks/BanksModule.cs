@@ -1,5 +1,7 @@
+using BankMessages;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
+using Payzo.Server.Modules.Banks.Balances;
 using Payzo.Server.Modules.Banks.Connections;
 using Payzo.Server.Modules.Banks.Connections.Gateway;
 using Payzo.Server.Modules.Banks.Contracts;
@@ -19,6 +21,8 @@ internal sealed class BanksModule : IModule
         builder.Services.AddSingleton<IBankingKeys, BankingKeysFromSettings>();
         builder.Services.AddSingleton<IMoney, Money>();
 
+        builder.Services.AddSingleton<SignedMessages>();
+        builder.Services.AddSingleton<PublishedKeys>();
         builder.AddGateways();
         builder.Services.AddScoped<BankConnections>();
         builder.Services.AddScoped<LinkedAccounts>();
@@ -30,6 +34,8 @@ internal sealed class BanksModule : IModule
         api.MapGetLinkedAccounts();
         api.MapStartLink();
         api.MapFinishLink();
+        api.MapGetBalance();
+        api.MapGetBankKeys();
     }
 
     /// <summary>The settings can't mix test money and real money. Without any bank there is no real money either.</summary>

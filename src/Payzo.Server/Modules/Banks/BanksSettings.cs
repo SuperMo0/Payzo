@@ -22,6 +22,10 @@ internal sealed class BanksSettings
     [Range(1, 1000)]
     public int MostLinksAnHour { get; init; } = 10;
 
+    /// <summary>How often one customer can look at their balances in an hour. It protects the banks.</summary>
+    [Range(1, 10_000)]
+    public int MostBalancesAnHour { get; init; } = 300;
+
     /// <summary>
     /// How long a bank has to answer everything that one tap of a person needs. The app itself waits ten seconds, and
     /// Payzo needs a little of that too.
@@ -107,4 +111,5 @@ internal sealed class GatewaySettings
 }
 
 /// <param name="Id">The same as in the gateway's own settings.</param>
-internal sealed record BankAtGateway(string Id, string ArabicName, string EnglishName, BankAbility[] Abilities);
+/// <param name="Abilities">Missing for a bank that can do nothing but link accounts.</param>
+internal sealed record BankAtGateway(string Id, string ArabicName, string EnglishName, BankAbility[]? Abilities);

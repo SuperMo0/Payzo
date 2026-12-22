@@ -14,6 +14,7 @@ using Npgsql;
 using OpenIddict.Quartz;
 using Payzo.Server.Tests.Accounts;
 using Quartz;
+using static Payzo.Server.Tests.Banks.Partner;
 
 namespace Payzo.Server.Tests.Banks;
 
@@ -23,11 +24,6 @@ namespace Payzo.Server.Tests.Banks;
 /// </summary>
 public sealed class GatewayTests(PayzoServer server)
 {
-    private const string ReturnTo = $"{TestBankServer.ReturnTo}/test-banks";
-    private const string Verifier = "a-secret-that-only-the-partner-knows-until-it-asks-for-the-token";
-
-    private static readonly string OurCertificate = PayzoServer.BankConnection;
-
     [Fact]
     public async Task It_says_what_it_can_do_and_nothing_weaker()
     {
@@ -173,7 +169,70 @@ public sealed class GatewayTests(PayzoServer server)
 
         clock.Advance(TimeSpan.FromDays(2));
         Assert.Equal("invalid_grant", (await AskForTokenAsync(client, refreshToken: token.Refresh)).Error);
-        Assert.Equal("invalid_grant", (await AskForTokenAsync(client, refreshToken: later.Refresh)).Error);
+    }
+
+    [Fact]
+    public async Task A_link_leaves_one_row_that_lasts_however_often_it_is_used()
+    {
+        using var client = server.Bank.NewClient(Ours);
+        var number = Browser.NewNumber();
+        var (_, token) = await AskForTokenAsync(client, await GetCodeAsync(server.Bank, client, ("login_hint", number)));
+
+        for (var i = 0; i < 3; i++)
+        {
+            var (_, used) = await AskForTokenAsync(client, refreshToken: token.Refresh);
+            Assert.NotNull(used.Access);
+            Assert.Null(used.Refresh);
+        }
+
+        var person = await server.AskAsync($"select id from core.people where phone_number = '{number}'", "test_bank_core");
+        Assert.Equal("1", await server.AskAsync(
+            $"""select count(*) from gateway."OpenIddictTokens" where subject = 'jasmine:{person}' and expiration_date > now() + interval '1 day'""",
+            "test_bank_gateway"));
+    }
+
+    /// <summary>
+    /// The bank's signing key signs messages. A thief of it can't make tokens, so once the key is out of the settings, nothing
+    /// is left to clean up.
+    /// </summary>
+    [Fact]
+    public async Task A_token_that_somebody_made_with_the_banks_signing_key_is_worth_nothing()
+    {
+        using var client = server.Bank.NewClient(Ours);
+        var number = Browser.NewNumber();
+        var (_, token) = await AskForTokenAsync(client, await GetCodeAsync(server.Bank, client, ("login_hint", number)));
+        var link = await server.AskAsync(
+            $"""
+            select link.id from core.links link join core.accounts account on number = account_number and account.bank = link.bank
+            join core.people person on person.id = person_id where phone_number = '{number}'
+            """,
+            "test_bank_core");
+        var published = await client.GetFromJsonAsync<JsonElement>(".well-known/jwks", TestContext.Current.CancellationToken);
+        var pem = server.Bank.Services.GetRequiredService<IConfiguration>()["Gateway:Keys:Signing:0"]!;
+        using var stolen = X509Certificate2.CreateFromPem(pem, pem).GetECDsaPrivateKey()!;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+        var kid = published.GetProperty("keys").EnumerateArray().Single(key => key.GetProperty("kty").GetString() == "EC").GetProperty("kid").GetString();
+        var forged = Jws.Sign(
+            new { alg = "ES256", typ = "at+jwt", kid },
+            new Dictionary<string, object>
+            {
+                ["iss"] = server.Bank.Address.AbsoluteUri,
+                ["aud"] = "bank",
+                ["client_id"] = "payzo",
+                ["sub"] = "jasmine:1",
+                ["scope"] = "account",
+                ["bank"] = "jasmine",
+                ["link"] = link,
+                ["iat"] = now,
+                ["exp"] = now + 300,
+                ["jti"] = $"{Guid.NewGuid()}",
+            },
+            stolen);
+
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, HttpMethod.Get, "userinfo", token.Access)); // the bank's own one works
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(client, HttpMethod.Get, "userinfo", forged));
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(client, HttpMethod.Post, "phone-match", forged));
     }
 
     [Fact]
@@ -365,17 +424,18 @@ public sealed class GatewayTests(PayzoServer server)
         var forDevelopment = server.Bank.Services.GetRequiredService<IConfiguration>().GetSection("Gateway");
         (string, string)[] copied =
         [
-            .. from name in (string[])["Keys:Signing", "Keys:Encryption", "Partners:0:Id"]
+            .. from name in (string[])["Keys:Signing:0", "Keys:Encryption:0", "Partners:0:Id"]
                select ($"Gateway:{name}", forDevelopment[name]!),
             ("Gateway:Partners:0:Certificates:0", KeysTests.ForDevelopment["BankConnection"]!), // the tests have another one
         ];
 
         var said = server.Bank.RefusesToStartInProduction([.. copied, ("Gateway:PublicAddress", "http://bank.example/")]);
 
-        Assert.Contains("Gateway:Keys:Signing is one of the public ones for a developer's own computer.", said, StringComparison.Ordinal);
-        Assert.Contains("Gateway:Keys:Encryption is one of the public ones for a developer's own computer.", said, StringComparison.Ordinal);
+        Assert.Contains("Gateway:Keys:Signing:0 is one of the public ones for a developer's own computer.", said, StringComparison.Ordinal);
+        Assert.Contains("Gateway:Keys:Encryption:0 is one of the public ones for a developer's own computer.", said, StringComparison.Ordinal);
         Assert.Contains("Gateway:Partners: a certificate of payzo is one of the public ones", said, StringComparison.Ordinal);
         Assert.Contains("Gateway:PublicAddress has to begin with https.", said, StringComparison.Ordinal);
+        Assert.Contains("Gateway:Partners: the KeysAddress of payzo has to begin with https.", said, StringComparison.Ordinal);
         Assert.DoesNotContain("PRIVATE KEY", said, StringComparison.Ordinal);
     }
 
@@ -385,88 +445,11 @@ public sealed class GatewayTests(PayzoServer server)
         var rsa = KeysTests.NewCertificate();
 
         var said = server.Bank.RefusesToStartInProduction(
-            ("Gateway:Keys:Signing", rsa), ("Gateway:Keys:Encryption", rsa.Split("-----BEGIN PRIVATE KEY-----")[0]),
+            ("Gateway:Keys:Signing:0", rsa), ("Gateway:Keys:Encryption:0", rsa.Split("-----BEGIN PRIVATE KEY-----")[0]),
             ("Gateway:Partners:0:Id", "an-app"), ("Gateway:Partners:0:Certificates:0", "nonsense"));
 
-        Assert.Contains("Gateway:Keys:Signing comes without an elliptic private key (P-256).", said, StringComparison.Ordinal);
-        Assert.Contains("Gateway:Keys:Encryption comes without a private RSA key.", said, StringComparison.Ordinal);
+        Assert.Contains("Gateway:Keys:Signing:0 comes without an elliptic private key (P-256).", said, StringComparison.Ordinal);
+        Assert.Contains("Gateway:Keys:Encryption:0 comes without a private RSA key.", said, StringComparison.Ordinal);
         Assert.Contains("Gateway:Partners: a certificate of an-app is not a certificate in PEM.", said, StringComparison.Ordinal);
     }
-
-    private static X509Certificate2 Ours => X509Certificate2.CreateFromPem(OurCertificate, OurCertificate);
-
-    /// <summary>A good certificate that the gateway doesn't know.</summary>
-    private static string Stranger { get; } = KeysTests.NewCertificate(subject: "CN=stranger");
-
-    private static Dictionary<string, string?> Request(params (string Name, string? Value)[] changed)
-    {
-        var request = new Dictionary<string, string?>
-        {
-            ["client_id"] = "payzo",
-            ["redirect_uri"] = ReturnTo,
-            ["response_type"] = "code",
-            ["scope"] = "openid offline_access account payments",
-            ["bank"] = "jasmine",
-            ["state"] = "a-state",
-            ["code_challenge"] = Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(Verifier))),
-            ["code_challenge_method"] = "S256",
-            ["login_hint"] = Browser.NewNumber(),
-        };
-        foreach (var (name, value) in changed)
-        {
-            request[name] = value;
-        }
-
-        return request.Where(part => part.Value is not null).ToDictionary();
-    }
-
-    private static Task<HttpResponseMessage> PushAsync(HttpClient client, params (string Name, string? Value)[] changed) =>
-        client.PostAsync("par", new FormUrlEncodedContent(Request(changed)!), TestContext.Current.CancellationToken);
-
-    private static async Task<BankPage> OpenAsync(TestBankServer bank, HttpClient client, HttpClient? browser = null, params (string Name, string? Value)[] changed)
-    {
-        using var pushed = await PushAsync(client, changed);
-        Assert.Equal(HttpStatusCode.Created, pushed.StatusCode);
-        var body = await pushed.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
-        Assert.InRange(body.GetProperty("expires_in").GetInt32(), 1, 599); // FAPI wants less than ten minutes
-        var address = QueryHelpers.AddQueryString($"{bank.Address}authorize", new Dictionary<string, string?>
-        {
-            ["client_id"] = "payzo",
-            ["request_uri"] = body.GetProperty("request_uri").GetString(),
-        });
-        return await BankPage.OpenAsync(browser ?? bank.NewClient(), new Uri(address));
-    }
-
-    private static async Task<string> GetCodeAsync(TestBankServer bank, HttpClient client, params (string Name, string? Value)[] changed)
-    {
-        var page = await (await (await OpenAsync(bank, client, changed: changed)).TapAsync(Linking.OpenAccount)).TapAsync(Linking.Agree);
-        var answer = QueryHelpers.ParseQuery(page.Address.Query);
-        Assert.Equal((ReturnTo, "a-state", bank.Address.AbsoluteUri), (page.Address.GetLeftPart(UriPartial.Path), answer["state"].ToString(), answer["iss"].ToString()));
-        return answer["code"].ToString();
-    }
-
-    private static async Task<(string? Error, (string? Access, string? Refresh) Token)> AskForTokenAsync(
-        HttpClient client, string? code = null, string verifier = Verifier, string? refreshToken = null)
-    {
-        using var form = refreshToken is null
-            ? Form(("client_id", "payzo"), ("grant_type", "authorization_code"), ("code", code), ("redirect_uri", ReturnTo), ("code_verifier", verifier))
-            : Form(("client_id", "payzo"), ("grant_type", "refresh_token"), ("refresh_token", refreshToken));
-        using var response = await client.PostAsync("token", form, TestContext.Current.CancellationToken);
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
-        return (TextOf("error"), (TextOf("access_token"), TextOf("refresh_token")));
-
-        string? TextOf(string name) => body.TryGetProperty(name, out var value) ? value.GetString() : null;
-    }
-
-    private static async Task<HttpStatusCode> StatusAsync(HttpClient client, HttpMethod method, string address, string? token)
-    {
-        using var request = new HttpRequestMessage(method, address);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Content = method == HttpMethod.Post ? JsonContent.Create(new { phone_number = "+963944000000" }) : null;
-        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
-        return response.StatusCode;
-    }
-
-    private static FormUrlEncodedContent Form(params (string Name, string? Value)[] fields) =>
-        new(fields.Select(field => KeyValuePair.Create(field.Name, field.Value)));
 }
