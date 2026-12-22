@@ -198,6 +198,7 @@ for (const look of LOOKS)
             bank: "بنك له اسم طويل جداً لا يتسع له السطر في هاتف صغير",
             ending: "0739",
             showsBalance,
+            receives: i === 0,
           })),
         }),
       )

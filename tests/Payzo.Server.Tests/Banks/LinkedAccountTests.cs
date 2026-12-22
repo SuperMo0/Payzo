@@ -127,5 +127,7 @@ public sealed class LinkedAccountTests(PayzoServer server)
         return await scope.ServiceProvider.GetRequiredService<LinkedAccounts>().AllAsync(TestContext.Current.CancellationToken);
     }
 
-    private async Task ChangeAsync(string sql) => Assert.Equal("1", await server.AskAsync($"with changed as ({sql} returning 1) select count(*) from changed"));
+    /// <summary>An administrator can also switch off what the database checks by itself, such as whose account receives money.</summary>
+    private async Task ChangeAsync(string sql) =>
+        Assert.Equal("1", await server.AskAsync($"set session_replication_role = replica; with changed as ({sql} returning 1) select count(*) from changed"));
 }

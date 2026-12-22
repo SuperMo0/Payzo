@@ -117,7 +117,8 @@ public sealed class SeveralAccountsTests(PayzoServer server)
         Assert.Equal(HttpStatusCode.BadRequest, (await _browser.SendAsync(HttpMethod.Put, "/receiving-account", new { account = shown })).Status);
         Assert.Equal("wrong-pin", (await _browser.ReceiveAtAsync(shown, "999111")).Problem);
         Assert.Equal("challenge-over", (await PutAsync(other, await SignForAsync(shown))).Problem);
-        Assert.Equal("challenge-over", (await PutAsync(shown, faceId.Use(await _browser.AskAsync("/session/unlock/options")))).Problem);
+        // The phone was asked about this account too, and what it signed is for something else.
+        Assert.Equal("wrong-passkey", (await PutAsync(shown, faceId.Use(await _browser.AskAsync("/session/unlock/options")))).Problem);
         Assert.Equal([true, false, false], Receiving(await _browser.ShownAccountsAsync()));
 
         Assert.Equal(HttpStatusCode.NoContent, (await PutAsync(shown, await SignForAsync(shown))).Status);

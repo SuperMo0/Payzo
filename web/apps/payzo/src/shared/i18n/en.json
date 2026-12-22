@@ -124,6 +124,41 @@
       "unsure": "We don’t know how the link ended. If you don’t see your account here, link it again."
     }
   },
+  "accounts": {
+    "receives": "Receives money",
+    "failed": "We couldn’t show your bank accounts."
+  },
+  "account": {
+    "receivesHere": "What people send you arrives in this account.",
+    "receivesElsewhere": "What people send you arrives at {{bank}}, account ending in {{digits}}.",
+    "receiveHere": "Receive money here",
+    "remove": "Remove this account",
+    "removeText": "After that, Payzo can’t see this account or pay from it. Nothing changes at your bank, and you can link it again whenever you like.",
+    "last": "You have no other account here, and without one you can’t pay or get paid.",
+    "choose": {
+      "title": "Where should your money arrive after that?",
+      "text": "What people send you now arrives in the account you’re removing. Choose one to take its place."
+    },
+    "approve": {
+      "receive": "To receive money at {{bank}}, account ending in {{digits}}",
+      "remove": "To remove {{bank}}, account ending in {{digits}}",
+      "removeAndReceive": "To remove {{bank}}, account ending in {{digits}}, and receive money at {{otherBank}}, account ending in {{otherDigits}}"
+    },
+    "changed": "Your accounts have changed in the meantime. Start again.",
+    "receivesNow": {
+      "title": "You receive money in another account now",
+      "text": "From now on, what people send you arrives at {{bank}}, account ending in {{digits}}."
+    },
+    "removed": {
+      "title": "The account is removed",
+      "text": "Payzo can’t use it any more."
+    },
+    "gone": {
+      "title": "This account isn’t linked",
+      "text": "You may have removed it before, for example on another phone."
+    },
+    "back": "Back to Me"
+  },
   "balance": {
     "hide": "Hide the balance",
     "show": "Show the balance",

@@ -76,7 +76,7 @@ public sealed class RemoveAccountTests(PayzoServer server)
         Assert.Equal("challenge-over", (await RemoveAsync(other, null, await SignForAsync(shown, null))).Problem);
         // The other account that money would arrive in is a part of what the person saw.
         Assert.Equal("challenge-over", (await RemoveAsync(shown, other, await SignForAsync(shown, null))).Problem);
-        Assert.Equal("challenge-over", (await RemoveAsync(shown, null, await SignForAsync(shown, other))).Problem);
+        Assert.Equal("wrong-passkey", (await RemoveAsync(shown, null, await SignForAsync(shown, other))).Problem); // it was asked about both by now
         Assert.Equal(accounts, await _browser.ShownAccountsAsync());
 
         Assert.Equal(HttpStatusCode.NoContent, (await RemoveAsync(shown, null, await SignForAsync(shown, null))).Status);

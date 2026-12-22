@@ -1,3 +1,4 @@
+import { Badge } from "@payzo/ui/badge"
 import { buttonStyle, IconButton } from "@payzo/ui/button"
 import { Card } from "@payzo/ui/card"
 import { ErrorState } from "@payzo/ui/error-state"
@@ -98,6 +99,11 @@ function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
             detail={t("home.accounts.ending", {
               digits: inDigits(account.ending, look),
             })}
+            end={
+              account.receives && accounts.length > 1 ? (
+                <Badge>{t("accounts.receives")}</Badge>
+              ) : undefined
+            }
             below={<Balance account={account} />}
           />
         ))}
