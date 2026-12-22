@@ -65,7 +65,7 @@ export const pwa = () =>
       globPatterns: ["**/*.{html,js,css,woff2}"],
       globIgnores: [
         "**/{install-guide,telemetry}-*",
-        "**/{sign-in,steps,use-steps,form,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id}-*",
+        "**/{sign-in,steps,use-steps,received-code,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id,approval,approvalResponse.zod}-*",
         "**/pin-????????.js", // the step of the sign-in, and not the `pin-pad` of the lock screen
         "**/{link,bank-link}[-.]*",
         "**/{banks,bank-links,finish-link,words}-*",

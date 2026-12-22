@@ -67,7 +67,7 @@ public sealed class LinkTests(PayzoServer server)
         [
             ("Banks:Gateways:1:Id", "palm"), ("Banks:Gateways:1:IsTest", "true"),
             ("Banks:Gateways:1:Issuer", palm.Address.AbsoluteUri), ("Banks:Gateways:1:ServerAddress", palm.Address.AbsoluteUri),
-            ("Banks:Gateways:1:Certificate", await File.ReadAllTextAsync(TestBankServer.FileOf("tls.crt"), TestContext.Current.CancellationToken)),
+            ("Banks:Gateways:1:Certificate", TestBankServer.Certificate.ExportCertificatePem()),
             ("Banks:Gateways:1:Banks:0:Id", "palm"), ("Banks:Gateways:1:Banks:0:ArabicName", "بنك النخلة التجريبي"),
         ]);
         var browser = new Browser(copy.Http);
@@ -223,8 +223,7 @@ public sealed class LinkTests(PayzoServer server)
         // which Payzo asks last and at this address, gets no answer.
         using var client = Bank.NewClient();
         var signpost = WebApplication.CreateSlimBuilder();
-        signpost.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, listener => listener.UseHttps(
-            X509Certificate2.CreateFromPemFile(TestBankServer.FileOf("tls.crt"), TestBankServer.FileOf("tls.key")))));
+        signpost.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, listener => listener.UseHttps(TestBankServer.Certificate)));
         await using var halfABank = signpost.Build();
         halfABank.MapGet("/.well-known/openid-configuration", () => client.GetFromJsonAsync<JsonElement>(".well-known/openid-configuration"));
         await halfABank.StartAsync(TestContext.Current.CancellationToken);
@@ -390,7 +389,7 @@ public sealed class LinkTests(PayzoServer server)
     [Fact]
     public async Task Payzo_talks_only_to_the_server_that_its_settings_name()
     {
-        await using var copy = server.Start(settings: ("Banks:Gateways:0:Certificate", KeysTests.NewCertificate(subject: "CN=somebody else local-only")));
+        await using var copy = server.Start(settings: ("Banks:Gateways:0:Certificate", KeysTests.NewCertificate(subject: "CN=somebody else")));
         var browser = new Browser(copy.Http);
         await browser.SignUpWithNewNumberAsync();
         await browser.ApproveAsync("linkAccount");

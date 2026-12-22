@@ -20,7 +20,7 @@ internal static class Partner
     public const string ReturnTo = $"{TestBankServer.ReturnTo}/test-banks";
     public const string Verifier = "a-secret-that-only-the-partner-knows-until-it-asks-for-the-token";
 
-    public static readonly string OurCertificate = KeysTests.ForDevelopment["BankConnection"]!;
+    public static readonly string OurCertificate = PayzoServer.BankConnection;
 
     public static X509Certificate2 Ours => X509Certificate2.CreateFromPem(OurCertificate, OurCertificate);
 

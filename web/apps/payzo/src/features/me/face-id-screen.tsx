@@ -20,6 +20,7 @@ import { isMissingFile } from "@/shared/releases/missing-file"
 import { takeSignUpApproval, withApproval } from "@/shared/proof/approval"
 import { ApprovalPad } from "@/shared/proof/approval-pad"
 import { canUsePasskeys } from "@/shared/proof/can-use-passkeys"
+import "./words"
 
 declare module "@tanstack/react-router" {
   interface HistoryState {

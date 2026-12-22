@@ -6,6 +6,7 @@ import { useInstalled } from "@/shared/installed"
 import { OfferCard } from "@/shared/offer-card"
 import { recordError } from "@/shared/telemetry/record-error"
 import { askQuestion, hideOffer, useInstall, useOffer } from "./install"
+import "./install-words"
 
 const loadGuide = () => import("./install-guide")
 const LazyGuide = lazy(async () => ({

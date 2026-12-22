@@ -92,6 +92,8 @@ Payzo keeps every message as it came, encrypted, with the public key that checke
 
 **Changing one:** the new key is there a day before it is used, and the old one stays for 7 days after its last use. **A stolen one** is taken out at once, and the other side stops believing it within an hour at most. Links go on in both cases.
 
+**What a thief of the gateway's signing key can and can't do:** they can sign answers in the bank's name until partners stop believing the key, but they still have to get between the two sides, where both show a certificate. They can't make a token, so they read no account and move no money with it.
+
 ## Considered
 
 - **HTTP Message Signatures** (RFC 9421). In December 2026 the .NET libraries for it are small. Microsoft's JWT library is already in ASP.NET Core.

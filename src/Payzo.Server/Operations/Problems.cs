@@ -24,10 +24,11 @@ internal static class Problems
         TypedResults.Problem(type: Types + type, title: title, statusCode: status);
 
     /// <summary>Too many tries. The <c>Retry-After</c> header says in how many seconds the next one counts.</summary>
-    public static ProblemHttpResult TooMany(HttpContext context, string type, string title, TimeSpan wait)
+    public static ProblemHttpResult TooMany(
+        HttpContext context, string type, string title, TimeSpan wait, int status = StatusCodes.Status429TooManyRequests)
     {
         var seconds = (int)Math.Ceiling(wait.TotalSeconds);
         context.Response.Headers[HeaderNames.RetryAfter] = seconds.ToString(CultureInfo.InvariantCulture);
-        return Problem(type, title, StatusCodes.Status429TooManyRequests);
+        return Problem(type, title, status);
     }
 }

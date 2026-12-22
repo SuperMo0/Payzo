@@ -891,6 +891,7 @@
       "payzo.server": {
         "type": "Project",
         "dependencies": {
+          "Altcha": "[1.2.0, )",
           "AspNetCore.HealthChecks.NpgSql": "[9.0.0, )",
           "BankMessages": "[1.0.0, )",
           "EFCore.NamingConventions": "[11.0.0, )",
@@ -907,6 +908,7 @@
           "OpenTelemetry.Extensions.Hosting": "[1.22.0, )",
           "OpenTelemetry.Instrumentation.AspNetCore": "[1.22.0, )",
           "OpenTelemetry.Instrumentation.Runtime": "[1.22.0, )",
+          "Polly": "[7.2.4, )",
           "Sodium.Core": "[1.4.1, )",
           "StackExchange.Redis": "[3.6.0, )",
           "libphonenumber-csharp": "[9.0.45, )"
@@ -919,6 +921,15 @@
           "BankGateway": "[1.0.0, )",
           "EFCore.NamingConventions": "[11.0.0, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )"
+        }
+      },
+      "Altcha": {
+        "type": "CentralTransitive",
+        "requested": "[1.2.0, )",
+        "resolved": "1.2.0",
+        "contentHash": "OZcMbnFu4u2hI2QL+j43akHKCcFbCH4GemktXreIA9vdRCFkzpm/4IIZ8+pIwpzaWnstuFlw++GK1GtlndBL2Q==",
+        "dependencies": {
+          "BouncyCastle.Cryptography": "2.6.2"
         }
       },
       "AspNetCore.HealthChecks.NpgSql": {
@@ -1188,12 +1199,9 @@
       },
       "Polly": {
         "type": "CentralTransitive",
-        "requested": "[8.7.0, )",
-        "resolved": "8.7.0",
-        "contentHash": "0qR4f0OR8FeCAfLWcfwzAM7w6EmpUgwa22PgxKjcL25dEAto7sKpQQXbtxp38vVvK+V3RFkh/TeI7g/iUdoYIQ==",
-        "dependencies": {
-          "Polly.Core": "8.7.0"
-        }
+        "requested": "[7.2.4, )",
+        "resolved": "7.2.4",
+        "contentHash": "bw00Ck5sh6ekduDE3mnCo1ohzuad946uslCDEENu3091+6UKnBuKLo4e+yaNcCzXxOZCXWY2gV4a35+K1d4LDA=="
       },
       "Quartz.Extensions.Hosting": {
         "type": "CentralTransitive",

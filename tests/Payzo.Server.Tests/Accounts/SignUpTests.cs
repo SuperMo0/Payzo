@@ -18,7 +18,7 @@ public sealed class SignUpTests(PayzoServer server)
 
         Assert.Equal("phone", (await _browser.GetAsync("/sign-in")).Step);
         Assert.Equal("code", (await _browser.AskForCodeAsync(number)).Step);
-        Assert.Equal("choosePin", (await _browser.CheckCodeAsync((await _browser.CodesOfAsync(number))[0])).Step);
+        Assert.Equal("choosePin", (await _browser.CheckCodeAsync(Browser.CodesOf(number)[0])).Step);
         Assert.Equal(HttpStatusCode.OK, (await _browser.SignUpAsync("481516")).Status);
         Assert.Equal($"+963••••••{number[^3..]}", (await _browser.GetAsync("/me")).Body.GetProperty("phone").GetString());
 
@@ -43,7 +43,7 @@ public sealed class SignUpTests(PayzoServer server)
     public async Task No_step_can_be_skipped()
     {
         Assert.Equal("wrong-step", (await _browser.CheckCodeAsync("123456")).Problem);
-        Assert.Equal("wrong-step", (await _browser.PostAsync("/sign-in/new-code")).Problem);
+        Assert.Equal("wrong-step", (await _browser.AskForNewCodeAsync()).Problem);
         Assert.Equal("wrong-step", (await _browser.SignUpAsync()).Problem);
         Assert.Equal("wrong-step", (await _browser.SignInAsync()).Problem);
 
@@ -144,7 +144,7 @@ public sealed class SignUpTests(PayzoServer server)
         await _browser.ProveAsync(first);
 
         Assert.Equal("choosePin", (await _browser.AskForCodeAsync(first)).Step);
-        Assert.Single(await _browser.CodesOfAsync(first));
+        Assert.Single(Browser.CodesOf(first));
 
         var before = _browser.Copy();
         Assert.Equal("code", (await _browser.AskForCodeAsync(second)).Step);
@@ -160,16 +160,15 @@ public sealed class SignUpTests(PayzoServer server)
         var redis = server.Services.GetRequiredService<IConnectionMultiplexer>();
         await foreach (var key in redis.GetServers()[0].KeysAsync())
         {
-            if (key != "developer-inbox")
+            var left = await redis.GetDatabase().KeyTimeToLiveAsync(key);
+            if (left is null && !await redis.GetDatabase().KeyExistsAsync(key))
             {
-                var left = await redis.GetDatabase().KeyTimeToLiveAsync(key);
-                if (left is null && !await redis.GetDatabase().KeyExistsAsync(key))
-                {
-                    continue; // another test has used it up since we looked
-                }
-
-                Assert.InRange(left ?? TimeSpan.MaxValue, TimeSpan.Zero, TimeSpan.FromHours(1));
+                continue; // another test has used it up since we looked
             }
+
+            // The limits of a day need a day. They hold neither a number nor a code.
+            var isOfADay = ((string[])["rate-limit:", "received-codes:", "receipt:"]).Any(start => key.ToString().StartsWith(start, StringComparison.Ordinal));
+            Assert.InRange(left ?? TimeSpan.MaxValue, TimeSpan.Zero, isOfADay ? TimeSpan.FromDays(1) : TimeSpan.FromHours(1));
         }
     }
 }

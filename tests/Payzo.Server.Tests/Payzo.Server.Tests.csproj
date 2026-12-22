@@ -19,7 +19,6 @@
     <Using Include="Xunit" />
     <None Include="../../deploy/postgres/init.sql" Link="postgres/init.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Banks/made-with-pyjwt/*.j*" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../deploy/test-bank/local-only/tls.*" LinkBase="test-bank" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

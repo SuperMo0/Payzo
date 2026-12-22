@@ -5,8 +5,12 @@ import {
   type APIRequestContext,
   expect,
   type Page,
+  type Route,
   test as base,
 } from "@playwright/test"
+import { solveChallenge } from "altcha-lib"
+import { deriveKey } from "altcha-lib/algorithms/pbkdf2"
+import type { Challenge } from "altcha-lib/types"
 import { compose, root } from "./stack.ts"
 
 /** The PIN of every customer here. */
@@ -38,8 +42,37 @@ async function send(page: Page, path: string, data: unknown) {
   await expect(answer, path).toBeOK()
 }
 
-const askForCode = (page: Page, phone: string) =>
-  send(page, "/sign-in/code", { phone })
+/** Solves the sum that the app solves while somebody types their number. */
+export async function solveBotCheck(request: APIRequestContext) {
+  const answer = await request.get("/api/v1/sign-in/bot-check")
+  const challenge = (await answer.json()) as Challenge
+  const solution = await solveChallenge({ challenge, deriveKey })
+  return btoa(JSON.stringify({ challenge, solution }))
+}
+
+/** What the server answers to somebody who asks for a code. */
+export const askingForCode = async (
+  request: APIRequestContext,
+  phone: string,
+) =>
+  request.post("/api/v1/sign-in/code", {
+    data: { phone, botCheck: await solveBotCheck(request) },
+  })
+
+async function askForCode(page: Page, phone: string) {
+  await expect(await askingForCode(page.request, phone)).toBeOK()
+}
+
+/** Asks for codes for this number from other browsers, until it gets no more. */
+export async function useUpCodes(page: Page, phone: string) {
+  const browser = page.context().browser()!
+  await expect(async () => {
+    const stranger = await browser.newPage()
+    const answer = await askingForCode(stranger.request, phone)
+    await stranger.close()
+    expect(answer.status()).toBe(429)
+  }).toPass({ intervals: [0] })
+}
 
 const checkCode = async (page: Page, number: string) =>
   send(page, "/sign-in/code/check", {
@@ -53,6 +86,20 @@ export async function signUp(page: Page, number = newNumber()) {
   await send(page, "/sign-up", { isAdult: true, pin: PIN })
   return number
 }
+
+/** Answers in the server's place that something isn't possible now. */
+export const refuse = (
+  route: Route,
+  status: number,
+  problem: string,
+  retryAfter?: number,
+) =>
+  route.fulfill({
+    status,
+    contentType: "application/problem+json",
+    headers: retryAfter ? { "retry-after": String(retryAfter) } : {},
+    json: { type: `/problems/${problem}`, title: problem, status },
+  })
 
 /** Signs in to an account that is there already, without the screens. The page is then another phone. */
 export async function signIn(page: Page, number: string) {

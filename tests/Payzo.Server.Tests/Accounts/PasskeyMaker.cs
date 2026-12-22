@@ -21,10 +21,10 @@ public sealed class PasskeyMaker : IDisposable
     public byte[] Id { get; init; } = RandomNumberGenerator.GetBytes(20);
 
     /// <summary>The page that asked.</summary>
-    public string Origin { get; set; } = "http://localhost:8080";
+    public string Origin { get; set; } = "https://payzo.example";
 
     /// <summary>The domain the key is for.</summary>
-    public string Domain { get; set; } = "localhost";
+    public string Domain { get; set; } = "payzo.example";
 
     /// <summary>How often the key was used. A key that several phones share always says zero.</summary>
     public uint Counter { get; set; }

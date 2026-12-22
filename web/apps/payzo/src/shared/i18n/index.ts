@@ -1,9 +1,18 @@
 import { startLook } from "@payzo/ui/lib/look"
 import type accounts from "@/features/banks/account-words.ar.json"
 import type linking from "@/features/banks/words.ar.json"
+import type installing from "@/features/install/install-words.ar.json"
+import type me from "@/features/me/me-words.ar.json"
+import type security from "@/features/me/words.ar.json"
 import ar from "./ar.json"
 
-type AllWords = typeof ar & typeof accounts & typeof linking
+/** All words, also those that come later with their screens. */
+type AllWords = typeof ar &
+  typeof accounts &
+  typeof linking &
+  typeof installing &
+  typeof me &
+  typeof security
 
 declare module "@payzo/ui/lib/look" {
   interface Words {
@@ -11,7 +20,7 @@ declare module "@payzo/ui/lib/look" {
   }
 }
 
-/** English has the same words as Arabic, also those that come later with their screens. */
+/** English has the same words as Arabic, in one file. */
 const en = (): Promise<{ default: AllWords }> => import("./en.json")
 
 /** Gets the words ready in the language the person chose. Call it before drawing anything. */

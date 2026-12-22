@@ -98,7 +98,7 @@ public sealed class KeyChangeTests(PayzoServer server)
     public async Task Payzo_can_change_the_key_that_signs_its_messages()
     {
         var (person, id) = await NewCustomerWithAccountAsync();
-        var (before, next) = (KeysTests.ForDevelopment["BankMessages:0"]!, KeysTests.NewEllipticCertificate());
+        var (before, next) = (PayzoServer.BankMessages, KeysTests.NewEllipticCertificate());
         var port = TestBankServer.FreePort();
         await using var bank = server.Bank.Another(settings:
             [server.Bank.ItsName, ("Gateway:Partners:0:KeysAddress", $"http://localhost:{port}/api/v1/bank-keys")]);

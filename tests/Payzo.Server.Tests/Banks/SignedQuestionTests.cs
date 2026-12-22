@@ -15,7 +15,7 @@ public sealed class SignedQuestionTests(PayzoServer server)
 {
     private const string AccountPlace = "<Othr><Id>";
 
-    private static readonly ECDsa OurKey = KeyIn(KeysTests.ForDevelopment["BankMessages:0"]!);
+    private static readonly ECDsa OurKey = KeyIn(PayzoServer.BankMessages);
 
     [Fact]
     public async Task A_signed_question_gets_a_signed_answer_in_ISO_20022()

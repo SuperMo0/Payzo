@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
+using Altcha;
 
 namespace Payzo.Server.Tests.Accounts;
 
@@ -27,6 +29,7 @@ public sealed class Browser(HttpClient http)
     public const string Pin = "481516";
     public const string SignInCookie = "__Host-Http-payzo-sign-in";
     public const string SessionCookie = "__Host-Http-payzo-session";
+    public const string DeviceCookie = "__Host-Http-payzo-device";
 
     private static int _numbers = Random.Shared.Next(1_000_000);
 
@@ -109,7 +112,24 @@ public sealed class Browser(HttpClient http)
         return new(response.StatusCode, json, response.Headers, text);
     }
 
-    public Task<Answer> AskForCodeAsync(string number) => PostAsync("/sign-in/code", new { phone = number });
+    /// <param name="number">The number that should get the code.</param>
+    /// <param name="receivedCode">A code that this number got before, for somebody who met its limit.</param>
+    public async Task<Answer> AskForCodeAsync(string number, string? receivedCode = null) =>
+        await PostAsync("/sign-in/code", new { phone = number, botCheck = await SolveBotCheckAsync(), receivedCode });
+
+    public async Task<Answer> AskForNewCodeAsync(string? receivedCode = null) =>
+        await PostAsync("/sign-in/new-code", new { botCheck = await SolveBotCheckAsync(), receivedCode });
+
+    /// <summary>Solves the sum that the app solves while somebody types.</summary>
+    public async Task<string> SolveBotCheckAsync() => Solve((await GetAsync("/sign-in/bot-check")).Text);
+
+    public static string Solve(string question)
+    {
+        var challenge = JsonSerializer.Deserialize<Challenge>(question, AltchaJson.SerializerOptions)!;
+        var solution = AltchaPow.SolveChallenge(new() { Challenge = challenge }, TestContext.Current.CancellationToken);
+        return Convert.ToBase64String(Encoding.UTF8.GetBytes(
+            JsonSerializer.Serialize(new Payload { Challenge = challenge, Solution = solution }, AltchaJson.SerializerOptions)));
+    }
 
     public Task<Answer> CheckCodeAsync(string code) => PostAsync("/sign-in/code/check", new { code });
 
@@ -161,20 +181,14 @@ public sealed class Browser(HttpClient http)
     /// <summary>What the server says about this phone's session, such as <c>isLocked</c>.</summary>
     public async Task<bool> IsAsync(string what) => (await GetAsync("/session")).Body.GetProperty(what).GetBoolean();
 
-    /// <summary>The codes that this number got, the newest first.</summary>
-    public async Task<string[]> CodesOfAsync(string number)
-    {
-        var inbox = await GetAsync("/developer/inbox");
-        return [.. from message in inbox.Body.EnumerateArray()
-                   where message.GetProperty("phone").GetString() == number
-                   select message.GetProperty("code").GetString()];
-    }
+    /// <summary>The codes that this number got in Telegram, the newest first.</summary>
+    public static string[] CodesOf(string number) => [.. PretendTelegram.Shared.MessagesOf(number).Select(message => message.Code)];
 
     /// <summary>Types the number and the code that arrives.</summary>
     public async Task<Answer> ProveAsync(string number)
     {
         Assert.Equal("code", (await AskForCodeAsync(number)).Step);
-        return await CheckCodeAsync((await CodesOfAsync(number))[0]);
+        return await CheckCodeAsync(CodesOf(number)[0]);
     }
 
     /// <summary>Signs a new person up.</summary>

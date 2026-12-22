@@ -12,7 +12,6 @@ using Microsoft.Extensions.Time.Testing;
 using Payzo.Server.Modules.Banks.Connections.Gateway;
 using Payzo.Server.Operations;
 using Payzo.Server.Tests.Accounts;
-using StackExchange.Redis;
 using TestBank.Core;
 
 namespace Payzo.Server.Tests.Banks;
@@ -184,7 +183,7 @@ public sealed class BalanceTests(PayzoServer server)
                 var id = (await browser.GetAsync("/linked-accounts")).Body[0].GetProperty("id").GetString()!;
                 Assert.Equal(RareInHundredths, $"{(await BalanceAsync(browser, id)).Amount}");
             },
-            [.. server.Bank.Settings.Select(setting => (setting.Name.Replace(":", "__", StringComparison.Ordinal), setting.Value)), ("Logging__LogLevel__Default", "Debug")]);
+            ("Logging:LogLevel:Default", "Debug"));
 
         Assert.Contains("Now listening on", printed, StringComparison.Ordinal);
         Assert.False(HasTheBalance(printed));
@@ -196,21 +195,7 @@ public sealed class BalanceTests(PayzoServer server)
             Assert.Equal("0", await server.AskAsync($"select count(*) from {table} t where t::text like '%{RareInHundredths}%' or t::text like '%{RareInLira}%'"));
         }
 
-        var redis = server.Services.GetRequiredService<IConnectionMultiplexer>();
-        var store = redis.GetDatabase();
-        await foreach (var key in redis.GetServers()[0].KeysAsync())
-        {
-            Assert.DoesNotContain("balance:", key.ToString(), StringComparison.Ordinal);
-            RedisValue[] values = await store.KeyTypeAsync(key) switch
-            {
-                RedisType.Hash => await store.HashValuesAsync(key),
-                RedisType.List => await store.ListRangeAsync(key),
-                RedisType.String => [await store.StringGetAsync(key)],
-                RedisType.None => [], // it ended since it was listed
-                var other => throw new NotSupportedException($"{key} is a {other}, and nobody looks into it yet."),
-            };
-            Assert.DoesNotContain(values, value => HasTheBalance(value.ToString()));
-        }
+        Assert.DoesNotContain(await server.ReadAllOfRedisAsync(), kept => HasTheBalance(kept) || kept.StartsWith("balance:", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -1,7 +1,10 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Time.Testing;
+using Payzo.Server.Modules.Accounts.Passkeys;
 
 namespace Payzo.Server.Tests.Accounts;
 
@@ -57,8 +60,8 @@ public sealed class PasskeyTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal("required", wanted.GetProperty("userVerification").GetString());
         Assert.Equal("platform", wanted.GetProperty("authenticatorAttachment").GetString());
         Assert.Equal("required", using_.GetProperty("userVerification").GetString());
-        Assert.Equal("localhost", making.GetProperty("rp").GetProperty("id").GetString());
-        Assert.Equal("localhost", using_.GetProperty("rpId").GetString());
+        Assert.Equal("payzo.example", making.GetProperty("rp").GetProperty("id").GetString());
+        Assert.Equal("payzo.example", using_.GetProperty("rpId").GetString());
         Assert.Equal(_faceId.IdText, Assert.Single(using_.GetProperty("allowCredentials").EnumerateArray()).GetProperty("id").GetString());
         // The phone keeps this name, and shows it to whoever looks through its passkeys.
         Assert.Equal($"+963••••••{_number[^3..]}", making.GetProperty("user").GetProperty("name").GetString());
@@ -174,8 +177,11 @@ public sealed class PasskeyTests(PayzoServer server) : IAsyncLifetime
         foreach (var change in (Action<PasskeyMaker>[])
             [
                 phone => phone.ChecksThePerson = false,
-                phone => phone.Origin = "https://payzo.example",
-                phone => phone.Origin = "http://localhost.evil.example",
+                phone => phone.Origin = "http://payzo.example", // anybody on the way could be this page
+                phone => phone.Origin = "https://payzo.example.evil.example",
+                phone => phone.Origin = "https://evil.payzo.example",
+                phone => phone.Origin = "https://payzo.example:8443",
+                phone => phone.Origin = "http://localhost:8080",
                 phone => phone.Origin = "null",
                 phone => phone.IsInsideAnotherPage = true,
                 phone => phone.Domain = "evil.example",
@@ -197,13 +203,27 @@ public sealed class PasskeyTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync(_faceId)).Status);
     }
 
+    /// <summary>The browser tests unlock on such a computer. The tests here run as in production, with a domain of their own.</summary>
+    [Theory]
+    [InlineData("http://localhost:8080", true)]
+    [InlineData("https://localhost:8443", true)]
+    [InlineData("http://localhost.evil.example", false)]
+    [InlineData("https://payzo.example", false)]
+    [InlineData("null", false)]
+    public void On_a_developers_own_computer_only_localhost_counts_on_any_port(string origin, bool isOurs)
+    {
+        var page = new PasskeyOriginValidationContext { HttpContext = new DefaultHttpContext(), Origin = origin, CrossOrigin = false };
+
+        Assert.Equal(isOurs, new PasskeySettings { Domain = "localhost" }.IsOurs(page));
+    }
+
     [Fact]
     public async Task A_new_passkey_has_to_be_complete_and_new_too()
     {
         foreach (var change in (Action<PasskeyMaker>[])
             [
                 phone => phone.ChecksThePerson = false,
-                phone => phone.Origin = "https://payzo.example",
+                phone => phone.Origin = "https://evil.example",
                 phone => phone.Domain = "evil.example",
             ])
         {

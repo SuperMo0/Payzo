@@ -16,15 +16,16 @@ public sealed class AccessTests(PayzoServer server)
     private static readonly string[] OpenToEverybody =
     [
         "GET /api/v1/bank-keys", // the public halves of the keys that sign Payzo's messages
-        "GET /api/v1/developer/inbox", // only on a developer's own computer
         "GET /api/v1/session", // says only whether this phone is signed in, whether it is locked, and whether Face ID is on
         "GET /api/v1/sign-in",
+        "GET /api/v1/sign-in/bot-check",
         "GET /api/v1/welcome",
         "POST /api/v1/sign-in",
         "POST /api/v1/sign-in/code",
         "POST /api/v1/sign-in/code/check",
         "POST /api/v1/sign-in/new-code",
         "POST /api/v1/sign-up",
+        "POST /api/v1/telegram/reports", // counts only with Telegram's signature
     ];
 
     /// <summary>What a signed-in person can do before they unlock. Nothing here may say who they are.</summary>
@@ -50,10 +51,11 @@ public sealed class AccessTests(PayzoServer server)
         { "POST", "/session/unlock", """{ "pin": "481516" }""" },
         { "POST", "/session/unlock/options", null },
         { "POST", "/sign-in", """{ "pin": "481516" }""" },
-        { "POST", "/sign-in/code", """{ "phone": "0944123456" }""" },
+        { "POST", "/sign-in/code", """{ "phone": "0944123456", "botCheck": "unread" }""" },
         { "POST", "/sign-in/code/check", """{ "code": "123456" }""" },
-        { "POST", "/sign-in/new-code", null },
+        { "POST", "/sign-in/new-code", """{ "botCheck": "unread" }""" },
         { "POST", "/sign-up", """{ "isAdult": true, "pin": "481516" }""" },
+        { "POST", "/telegram/reports", "{}" },
         { "PUT", "/me/passkey", """{ "passkey": {} }""" },
         { "PUT", "/me/pin", """{ "pin": "730264" }""" },
     };
@@ -61,7 +63,7 @@ public sealed class AccessTests(PayzoServer server)
     [Fact]
     public void Only_the_endpoints_in_this_list_are_open_to_everybody()
     {
-        var open = Endpoints
+        var open = EndpointsOf(server.Services)
             .Where(endpoint => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null || endpoint.Metadata.GetMetadata<IAuthorizeData>() is null)
             .Select(NameOf);
 
@@ -89,7 +91,7 @@ public sealed class AccessTests(PayzoServer server)
         clock.Advance(TimeSpan.FromMinutes(5));
 
         var answering = new List<string>();
-        foreach (var endpoint in Endpoints.Select(NameOf).Except(OpenToEverybody).Order(StringComparer.Ordinal))
+        foreach (var endpoint in EndpointsOf(server.Services).Select(NameOf).Except(OpenToEverybody).Order(StringComparer.Ordinal))
         {
             var (method, address) = endpoint.Replace("{id:guid}", $"{Guid.NewGuid()}", StringComparison.Ordinal).Split(" /api/v1") is [var left, var right]
                 ? (new HttpMethod(left), right) : default;
@@ -118,7 +120,7 @@ public sealed class AccessTests(PayzoServer server)
     [Fact]
     public void Every_endpoint_that_changes_something_is_tried_from_another_site()
     {
-        var changing = Endpoints.Select(NameOf).Where(endpoint => !endpoint.StartsWith("GET ", StringComparison.Ordinal));
+        var changing = EndpointsOf(server.Services).Select(NameOf).Where(endpoint => !endpoint.StartsWith("GET ", StringComparison.Ordinal));
 
         Assert.Equal(changing.Order(StringComparer.Ordinal), Changes.Select(change => $"{change.Data.Item1} /api/v1{change.Data.Item2}"));
     }
@@ -185,7 +187,7 @@ public sealed class AccessTests(PayzoServer server)
         Assert.Contains(before, line => line.Contains("last_used_at", StringComparison.Ordinal));
         Assert.Contains(before, line => line.StartsWith("sign-in:", StringComparison.Ordinal));
 
-        foreach (var address in Endpoints.Select(NameOf).Where(endpoint => endpoint.StartsWith("GET ", StringComparison.Ordinal)))
+        foreach (var address in EndpointsOf(server.Services).Select(NameOf).Where(endpoint => endpoint.StartsWith("GET ", StringComparison.Ordinal)))
         {
             var opened = address["GET /api/v1".Length..].Replace("/linked-accounts/{id:guid}", $"/linked-accounts/{account}", StringComparison.Ordinal);
             Assert.DoesNotContain("{", opened, StringComparison.Ordinal); // it needs a value here
@@ -196,17 +198,25 @@ public sealed class AccessTests(PayzoServer server)
     }
 
     [Fact]
-    public async Task The_developer_inbox_answers_only_on_the_computer_itself()
+    public async Task The_developer_inbox_exists_only_on_a_developers_computer_and_answers_only_there()
     {
-        var browser = new Browser(server.Http);
-        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/developer/inbox")).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await new Browser(server.Http).GetAsync("/developer/inbox")).Status);
+
+        await using var local = server.StartForDeveloper();
+        var browser = new Browser(local.Http);
+        var number = Browser.NewNumber();
+        Assert.Equal("code", (await browser.AskForCodeAsync(number)).Step);
+        var inbox = await browser.GetAsync("/developer/inbox");
+        var message = Assert.Single(inbox.Body.EnumerateArray(), message => message.GetProperty("phone").GetString() == number);
+        Assert.Equal("choosePin", (await browser.CheckCodeAsync(message.GetProperty("code").GetString()!)).Step);
+        Assert.Empty(Browser.CodesOf(number)); // nothing went to Telegram
 
         browser.Headers["Host"] = "payzo.example";
         Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync("/developer/inbox")).Status);
     }
 
-    private IEnumerable<RouteEndpoint> Endpoints =>
-        server.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+    private static IEnumerable<RouteEndpoint> EndpointsOf(IServiceProvider services) =>
+        services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(endpoint => !endpoint.RoutePattern.RawText!.TrimStart('/').StartsWith("health", StringComparison.Ordinal));
 
     private static string NameOf(RouteEndpoint endpoint) =>
