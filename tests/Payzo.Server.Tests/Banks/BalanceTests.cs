@@ -204,6 +204,7 @@ public sealed class BalanceTests(PayzoServer server)
             RedisValue[] values = await store.KeyTypeAsync(key) switch
             {
                 RedisType.Hash => await store.HashValuesAsync(key),
+                RedisType.List => await store.ListRangeAsync(key),
                 RedisType.String => [await store.StringGetAsync(key)],
                 RedisType.None => [], // it ended since it was listed
                 var other => throw new NotSupportedException($"{key} is a {other}, and nobody looks into it yet."),

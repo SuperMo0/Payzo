@@ -54,11 +54,11 @@ public sealed class KeyChangeTests(PayzoServer server)
         await using (var release = server.Bank.Another(new FakeTimeProvider(DateTimeOffset.UtcNow.AddDays(91)), settings: changed))
         {
             await release.PrepareAsync();
-            await release.PrepareAsync(); // the one after that needs no other
         }
 
-        Assert.Equal("2", await server.AskAsync(countKeys, name));
         await using var later = server.Bank.Another(settings: changed);
+        await later.PrepareAsync(); // the next release needs no other
+        Assert.Equal("2", await server.AskAsync(countKeys, name));
         using var again = later.NewClient(Partner.Ours);
         var (error, token) = await Partner.AskForTokenAsync(again, refreshToken: link.Refresh);
         Assert.Null(error);
