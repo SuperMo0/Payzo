@@ -28,6 +28,16 @@ public sealed record ApprovalSubject
     /// <summary>Linking a bank account. Which one, the person then says on the bank's own page.</summary>
     public static ApprovalSubject LinkAccount { get; } = new("link-account");
 
+    /// <summary>Taking a linked bank account away.</summary>
+    /// <param name="account">The id of the linked account.</param>
+    /// <param name="receiveAt">Where money arrives instead, if the person had to choose that.</param>
+    public static ApprovalSubject RemoveAccount(Guid account, Guid? receiveAt) =>
+        new(receiveAt is null ? $"remove-account/{account}" : $"remove-account/{account}/receive-at/{receiveAt}");
+
+    /// <summary>Letting money arrive in another linked bank account.</summary>
+    /// <param name="account">The id of the linked account.</param>
+    public static ApprovalSubject ReceiveAt(Guid account) => new($"receive-at/{account}");
+
     /// <summary>One payment, as its intent says it: this account, this recipient and this amount.</summary>
     /// <param name="intent">The id of the payment intent. What it says must not change afterwards (<c>money.md</c>).</param>
     public static ApprovalSubject Payment(Guid intent) => new($"payment/{intent}");

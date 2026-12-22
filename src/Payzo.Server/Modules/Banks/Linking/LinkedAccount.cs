@@ -37,8 +37,26 @@ internal sealed class LinkedAccount
 }
 
 /// <summary>
+/// Says in which of their linked accounts a customer receives money. Whoever has a linked account has exactly one such
+/// row: the key of this table allows no second, and foreign keys in both directions allow neither none nor an account that
+/// isn't there or isn't theirs. The first account that somebody links gets the row by a trigger. The migration
+/// <c>AddReceivingAccounts</c> has all of that.
+/// </summary>
+internal sealed class ReceivingAccount
+{
+    public required Guid CustomerId { get; init; }
+
+    public required Guid AccountId { get; init; }
+
+    internal sealed class Configuration : IEntityTypeConfiguration<ReceivingAccount>
+    {
+        public void Configure(EntityTypeBuilder<ReceivingAccount> builder) => builder.HasKey(receiving => receiving.CustomerId);
+    }
+}
+
+/// <summary>
 /// Says which customer a person at a bank is. One person can have only one Payzo account, and this row holds it, also
-/// for their second account at the same bank.
+/// for their second account at the same bank, and after they have removed all of them.
 /// </summary>
 internal sealed class BankCustomer
 {

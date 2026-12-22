@@ -16,7 +16,7 @@ partial class BanksDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222111937_AddLinkedAccounts";
+    public override string LastMigrationId => "20261222173717_AddReceivingAccounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -95,6 +95,56 @@ partial class BanksDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_linked_accounts_customer_id_account_lookup");
 
                 b.ToTable("linked_accounts", "banks");
+            });
+
+        modelBuilder.Entity("Payzo.Server.Modules.Banks.Linking.ReceivingAccount", b =>
+            {
+                b.Property<Guid>("CustomerId")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("customer_id");
+
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("account_id");
+
+                b.HasKey("CustomerId")
+                    .HasName("pk_receiving_accounts");
+
+                b.ToTable("receiving_accounts", "banks");
+            });
+
+        modelBuilder.Entity("Payzo.Server.Modules.Banks.Linking.UnusedPermission", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Access")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("access");
+
+                b.Property<string>("Bank")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("bank");
+
+                b.Property<DateTimeOffset>("TryAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("try_at");
+
+                b.Property<DateTimeOffset>("UnusedSince")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("unused_since");
+
+                b.HasKey("Id")
+                    .HasName("pk_unused_permissions");
+
+                b.HasIndex("TryAt")
+                    .HasDatabaseName("ix_unused_permissions_try_at");
+
+                b.ToTable("unused_permissions", "banks");
             });
 #pragma warning restore 612, 618
     }

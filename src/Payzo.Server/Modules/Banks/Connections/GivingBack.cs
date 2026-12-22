@@ -9,16 +9,19 @@ internal static partial class GivingBack
     /// Tells the bank that Payzo doesn't use its permission. If the bank doesn't hear it, the permission stays open there
     /// for up to a year, and the log says so.
     /// </summary>
-    public static async Task TryGiveBackAsync(this IBankConnection connection, string access, ILogger logger)
+    /// <returns>Whether the bank has heard it.</returns>
+    public static async Task<bool> TryGiveBackAsync(this IBankConnection connection, string access, ILogger logger)
     {
         using var limit = new CancellationTokenSource(Takes);
         try
         {
             await connection.GiveBackAsync(access, limit.Token);
+            return true;
         }
         catch (Exception error) when (error is BankConnectionException or OperationCanceledException or HttpRequestException)
         {
             logger.NotGivenBack(connection.Id, error.Message);
+            return false;
         }
     }
 

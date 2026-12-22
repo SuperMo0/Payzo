@@ -26,6 +26,8 @@ internal sealed class BanksModule : IModule
         builder.AddGateways();
         builder.Services.AddScoped<BankConnections>();
         builder.Services.AddScoped<LinkedAccounts>();
+        builder.Services.AddScoped<UnusedPermissions>();
+        builder.Services.AddHostedService<GiveBackLater>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)
@@ -34,6 +36,8 @@ internal sealed class BanksModule : IModule
         api.MapGetLinkedAccounts();
         api.MapStartLink();
         api.MapFinishLink();
+        api.MapChangeReceivingAccount();
+        api.MapRemoveAccount();
         api.MapGetBalance();
         api.MapGetBankKeys();
     }
