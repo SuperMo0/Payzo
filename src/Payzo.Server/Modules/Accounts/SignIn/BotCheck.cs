@@ -58,7 +58,7 @@ internal sealed class BotCheck(IOptions<BotCheckOptions> options, KeyedHash hash
             // Always between half and one and a half times as many, so nobody is unlucky for long.
             Counter = RandomNumberGenerator.GetInt32(tries / 2, tries + (tries / 2) + 1),
             // The library's own time limit looks at the computer's clock and not at our TimeProvider.
-            Data = new Dictionary<string, object?> { ["for"] = Purpose, ["until"] = (time.GetUtcNow() + Lifetime).ToUnixTimeSeconds() },
+            Data = new Dictionary<string, object?> { ["for"] = Purpose, ["until"] = time.GetUtcNow() + Lifetime },
             HmacSignatureSecret = _secret,
             HmacKeySignatureSecret = _keySecret,
         });
@@ -78,8 +78,7 @@ internal sealed class BotCheck(IOptions<BotCheckOptions> options, KeyedHash hash
             return false;
         }
 
-        var left = DateTimeOffset.FromUnixTimeSeconds(data["until"].GetInt64()) - time.GetUtcNow();
-        return left > TimeSpan.Zero
+        return data["until"].GetDateTimeOffset() > time.GetUtcNow()
             && await redis.GetDatabase().StringSetAsync($"bot-check:{question.Nonce}", "used", Lifetime, When.NotExists);
     }
 

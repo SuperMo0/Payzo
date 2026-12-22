@@ -43,13 +43,6 @@ internal sealed class SignInOptions
     [Range(1, 1000)]
     public int WrongCodesPerDay { get; init; } = 10;
 
-    /// <summary>
-    /// How many codes one phone number can get in a day, whoever asks. More than strangers can use up, so only somebody
-    /// who holds the phone gets this far.
-    /// </summary>
-    [Range(1, 10_000)]
-    public int CodesPerDayInAll { get; init; } = 30;
-
     /// <summary>How many codes one phone can ask for in an hour, for all numbers together.</summary>
     [Range(1, 1000)]
     public int CodesPerDeviceAnHour { get; init; } = 10;

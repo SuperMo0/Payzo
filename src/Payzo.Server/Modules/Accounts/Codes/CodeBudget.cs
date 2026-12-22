@@ -16,21 +16,50 @@ internal sealed class CodeBudget(RateLimits limits, IOptions<SignInOptions> opti
 
     private const decimal ForEverybody = 0.8m;
 
+    /// <summary>
+    /// How often one number can use what is kept. A robot with a number of its own would otherwise use all of it up.
+    /// </summary>
+    private const int FromTheRestADay = 3;
+
     /// <summary>Keeps the price free, before the message is sent. The operator hears of the first refusal of the day.</summary>
     /// <param name="priceUsd">What it costs at most.</param>
-    /// <param name="isKnownPhone">Whether this phone has proven the number before.</param>
-    public async Task<RateLimit> TakeAsync(decimal priceUsd, bool isKnownPhone)
+    /// <param name="knownNumber">The lookup of the number, if this phone has proven it before.</param>
+    public async Task<RateLimit> TakeAsync(decimal priceUsd, string? knownNumber)
     {
-        var budget = options.Value.DailyBudgetUsd * (isKnownPhone ? 1 : ForEverybody);
-        var paid = await limits.TakeAsync(new Quota("code-budget", Micros(budget), Day, Micros(priceUsd)));
+        var budget = options.Value.DailyBudgetUsd;
+        var paid = await TakeUpToAsync(budget * ForEverybody, priceUsd);
+        if (paid.IsAllowed)
+        {
+            return paid;
+        }
+
+        if (knownNumber is null)
+        {
+            log.SignUpPaused(await IsFirstTodayAsync("sign-up"), budget);
+            return paid;
+        }
+
+        var share = await limits.TakeAsync($"code-budget-rest/{knownNumber}", FromTheRestADay, Day);
+        if (!share.IsAllowed)
+        {
+            log.StillPaused();
+            return share;
+        }
+
+        paid = await TakeUpToAsync(budget, priceUsd);
         if (!paid.IsAllowed)
         {
-            var isFirst = (await limits.TakeAsync($"code-budget-told/{isKnownPhone}", 1, Day)).IsAllowed;
-            log.BudgetUsedUp(isFirst, options.Value.DailyBudgetUsd, isKnownPhone);
+            await limits.GiveBackAsync(share);
+            log.SignInPaused(await IsFirstTodayAsync("sign-in"), budget);
         }
 
         return paid;
     }
+
+    private Task<RateLimit> TakeUpToAsync(decimal mostUsd, decimal priceUsd) =>
+        limits.TakeAsync(new Quota("code-budget", Micros(mostUsd), Day, Micros(priceUsd)));
+
+    private async Task<bool> IsFirstTodayAsync(string what) => (await limits.TakeAsync($"code-budget-told/{what}", 1, Day)).IsAllowed;
 
     /// <summary>When it is known what the message really cost.</summary>
     public Task SettleAsync(RateLimit paid, decimal costUsd) => limits.GiveBackAsync(paid.Counter, paid.Amount - Micros(costUsd));

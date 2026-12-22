@@ -80,7 +80,7 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
     {
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         await using var copy = server.Start(
-            clock, ("SignIn:CodesPerHour", "1000"), ("SignIn:CodesPerDay", "1000"), ("SignIn:CodesPerDayInAll", "1000"),
+            clock, ("SignIn:CodesPerHour", "1000"), ("SignIn:CodesPerDay", "1000"),
             ("SignIn:WrongCodesPerHour", "1000"), ("SignIn:WrongCodesPerDay", "1000"));
         var measured = new List<string>();
         for (var time = 0; time < 5; time++)

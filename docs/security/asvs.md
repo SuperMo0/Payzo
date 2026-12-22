@@ -17,7 +17,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | Limits hold, also for 50 payments at the same moment | 2.3.2, 2.3.4, 15.4.2 | #37 | |
 | A payment is saved whole or not at all | 2.3.3 | #34 | |
 | Two staff members for unfreezing, recalls, limits, fees, shops and stuck payments | 2.3.5 | #46 to #50 | |
-| Bots are held off when codes are sent and names looked up | 2.4.1 | #30, #34 | |
+| Bots are held off when codes are sent and names looked up | 2.4.1 | #30, #34 | `BotCheckTests.cs`, `CodeLimitTests.cs`, for codes |
 
 ## The app in the browser (V3)
 
@@ -36,7 +36,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 |---|---|---|---|
 | Plain HTTP is refused, not redirected | 4.1.2 | #58 | |
 | Bank messages are signed one by one | 4.1.5 | #36 | |
-| A proxy in front can't be fooled about who is asking | 4.1.3, 15.3.4 | #29, #58 | |
+| A proxy in front can't be fooled about who is asking | 4.1.3, 15.3.4 | #29, #30, #58 | `ClientAddress.cs`, `web/Caddyfile`, `CodeLimitTests.cs` |
 
 ## Files (V5)
 
@@ -49,17 +49,17 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| Guesses at the same moment wait for each other and are all counted, and nobody can lock out somebody else | 6.1.1, 6.3.1 | #29, #30 | `CodeTests.cs`, `PinTests.cs` |
+| Guesses at the same moment wait for each other and are all counted, and nobody can lock out somebody else | 6.1.1, 6.3.1 | #29, #30 | `CodeTests.cs`, `CodeLimitTests.cs`, `PinTests.cs` |
 | **Different:** a PIN has 6 digits, not 8 characters (`docs/spec.md` says why) | 6.2.1 | #29 | `PinTests.cs` |
 | Easy PINs are refused | 6.1.2, 6.2.11 | #29 | `PinTests.cs` |
 | Two proofs to get in: the phone, and the PIN or the bank | 6.3.3 | #29, #43 | `SignUpTests.cs` |
 | Staff need a second factor | 6.3.3 | #45 | |
 | An alert after a new phone, a new PIN or a recovery | 6.3.5, 6.3.7 | #43 | |
-| An email never proves who somebody is | 6.3.6 | #30 | |
+| An email never proves who somebody is | 6.3.6 | #30 | `ICodeSender.cs`, `KeysTests.cs` |
 | Known and unknown numbers get the same answer, in the same time | 6.3.8 | #29 | `SameAnswerTests.cs` |
 | Getting back in is as strict as getting in | 6.4.3, 6.4.4 | #43 | |
 | Codes: random, 6 digits, for one sign-in, once, 5 minutes, 5 tries | 6.5.1, 6.5.3 to 6.5.5, 6.6.2, 6.6.3 | #29 | `CodeTests.cs` |
-| Before SMS is switched on: another way is offered, and its risks are known | 6.6.1 | #30 | |
+| Before SMS is switched on: another way is offered, and its risks are known | 6.6.1 | #30 | `InfobipSms.cs`, `SmsTests.cs`: off, and never alone. What has to be true first stands at the setting |
 | **Different:** a session lasts 30 days without use, 90 at most (ADR 0003 says why) | 7.1.1, 7.3.1, 7.3.2 | #29, #31 | `SessionTests.cs` |
 | The session id is random, new at each sign-in, and useless after signing out | 7.2.2, 7.2.3, 7.4.1 | #29 | `SessionTests.cs` |
 | **Different:** signing in again doesn't end the session before it (ADR 0003 says why) | 7.2.4 | #29 | `SessionTests.cs` |
@@ -127,7 +127,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | Signing in, refusals, approvals and staff actions are recorded | 16.3.1 to 16.3.3 | #29, #34, #45 | `SignInLogTests.cs`, for signing in |
 | Nobody can change the audit log unnoticed (ADR 0006) | 16.4.2, 16.4.3 | #45 | |
 | Errors tell strangers nothing about the inside | 16.5.1, 16.5.4 | #25 | `ErrorTests.cs` |
-| When a bank, Redis or Kafka fails, nothing is guessed or let through | 16.5.2, 16.5.3 | #30, #36, #39 | |
+| When a bank, Telegram, Redis or Kafka fails, nothing is guessed or let through | 16.5.2, 16.5.3 | #30, #36, #39 | `TelegramTests.cs`, for Telegram |
 
 V17 is about video calls (WebRTC), which Payzo doesn't have.
 

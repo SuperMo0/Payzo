@@ -44,11 +44,11 @@ These stay open for now. The owner accepts each of them, or not, in #60:
 - **WEB-11 (I) Seeing somebody else's data.** The customer comes from the session, never from the request, and the database shows only their rows. → done in #29, #42, and every ticket that adds a table
 - **WEB-12 (I) Personal data in logs, traces or addresses.** Two filters mask it, and a test proves it. → done in #25, #56
 - **WEB-13 (I) Data left in the browser.** Answers are never stored, and only the app's own files work offline. The phone remembers that somebody is signed in, and not who. A web page can't stop a screenshot. → done in #28 and #29, #60
-- **WEB-14 (D) Locking somebody out on purpose.** Whoever guesses wrong needs the code first, and asking for codes doesn't block the owner of the number. → #30
-- **WEB-15 (D) Flooding the server. PARTLY.** Codes and PINs are limited for each number, and later for each device. Checking a PIN takes 64 MB of memory, so only as many run at once as there are processors. A hundred wait, and the rest are told to try again. Only a request that has fully arrived, from somebody who proved a number, gets a place there. A very large flood would still take us offline. → done in #29 for the number and the PIN, #30, #58
+- **WEB-14 (D) Locking somebody out on purpose.** Whoever guesses a PIN needs the code first. A stranger can use up the codes and tries for a number, but a phone that has proven the number has its own. On a new phone, the owner types a code from one of the stranger's messages and gets another (ADR 0008). → done in #30
+- **WEB-15 (D) Flooding the server. PARTLY.** Codes are limited for each number, phone and internet address, and PINs for each number. Checking a PIN takes 64 MB of memory, so only as many run at once as there are processors. A hundred wait, and the rest are told to try again. Only a request that has fully arrived, from somebody who proved a number, gets a place there. A very large flood would still take us offline. → done in #29 and #30, #58
 - **WEB-16 (D) Flooding `/telemetry`.** It takes up to 1 MB at a time from anybody, as often as they like. It gets a limit before staging opens. → #58
 - **WEB-17 (E) A customer reaches functions of staff or shops.** Separate apps, addresses and sessions, and the server checks the role each time. → #45, #50, #52
-- **WEB-18 (S) A false Payzo page** asks for the number, the code and the PIN, and signs in with them. PARTLY: a passkey doesn't work on another address, the owner gets an alert about the new phone, and it can send only 5,000 lira a day for 24 hours. But somebody who types everything in and misses the alert can be robbed. → #30, #31, #43
+- **WEB-18 (S) A false Payzo page** asks for the number, the code and the PIN, and signs in with them. PARTLY: a passkey doesn't work on another address, the owner gets an alert about the new phone, and it can send only 5,000 lira a day for 24 hours. The screen for the code and our SMS say to type it only at Payzo's address. Telegram's message can't, because Telegram writes it. But somebody who types everything in and misses the alert can be robbed. → done in #30 for the warning, #31, #43
 - **WEB-19 (S) A till left signed in. PARTLY.** It locks after 5 minutes, and a cashier can only take payments and see them. Until it locks, anybody at the till sees them too. → #51, #52
 
 ## Our server and the banks
@@ -70,13 +70,13 @@ How it works is in ADR 0004 and ADR 0005.
 
 ## Codes by Telegram and SMS
 
-- **CODE-1 (S) A false delivery report.** Telegram [signs its reports](https://core.telegram.org/gateway/api) and adds the time. Both are checked. → #30
-- **CODE-2 (S) "Tell me the code you just got." PARTLY.** The message says never to pass it on. The code alone doesn't open an account that has a bank: it needs the PIN, or a new approval at the bank. → #30, #43
+- **CODE-1 (S) A false delivery report.** Telegram [signs its reports](https://core.telegram.org/gateway/api) and adds the time. Both are checked. → done in #30
+- **CODE-2 (S) "Tell me the code you just got." PARTLY.** The screen where people type it says never to pass it on, and so does our SMS. The message in Telegram has no words of ours. The code alone doesn't open an account that has a bank: it needs the PIN, or a new approval at the bank. → done in #30, #43
 - **CODE-3 (I) Telegram learns who signs up. NOT STOPPED.** It sees the number and the code. The privacy page says so. → #61
-- **CODE-4 (I) A stranger learns whether a number has Telegram. NOT STOPPED.** We have to tell people when a code can't reach them. The bot check and the limits per device keep it slow. → #30
-- **CODE-5 (D) Bots make us pay for codes. PARTLY.** A bot check, limits per number and device, and a daily cap on spending. Bots that reach the cap stop signing up for everybody that day. → #30
+- **CODE-4 (I) A stranger learns whether a number has Telegram. NOT STOPPED.** We have to tell people when a code can't reach them. The bot check and the limits for each phone and address keep it slow, and here also the answers count that sent nothing. → #30
+- **CODE-5 (D) Bots make us pay for codes. PARTLY.** A bot check, limits for each number, phone and address, and a daily cap on spending. Bots that reach the cap stop signing up for everybody that day. A fifth of the money is kept for phones that have signed in before. If Redis loses its data, the day's count starts again, and only the prepaid account at Telegram is left. → done in #30
 - **CODE-6 (D) Telegram is down. NOT STOPPED.** Nobody new gets in, and nobody can use a new phone. People who are signed in notice nothing. SMS is ready but off.
-- **CODE-7 (S) A thief gets the person's number moved to another SIM.** This matters once SMS is on. NIST calls codes over the phone network ["restricted"](https://pages.nist.gov/800-63-4/sp800-63b/authenticators): offer another way, and look for a recent SIM change first. Whether Syrian operators can tell us isn't known. → #30, before SMS is switched on
+- **CODE-7 (S) A thief gets the person's number moved to another SIM.** This matters once SMS is on. NIST calls codes over the phone network ["restricted"](https://pages.nist.gov/800-63-4/sp800-63b/authenticators): offer another way, and look for a recent SIM change first. Whether Syrian operators can tell us isn't known. SMS is off, and its setting says that this has to be answered first. → before SMS is switched on
 
 ## The staff dashboard
 
@@ -119,7 +119,7 @@ How it works is in ADR 0004 and ADR 0005.
 
 - **ABUSE-1 Somebody is tricked into paying. NOT STOPPED.** They approve it themselves. The name before paying, the limits, "Ask for it back" and a recall help, but the money is usually gone. → #34, #37, #40, #49
 - **ABUSE-2 Accounts that pass stolen money on. PARTLY.** One person has one account, with the bank's name on it. A rule notices somebody who suddenly receives from many new people, and staff can freeze the account. Payzo doesn't see what leaves the bank in other ways. → #46, #49
-- **ABUSE-3 Finding out who uses Payzo. PARTLY.** Signing in tells nothing. Looking up a name needs a linked bank, is capped per day and is watched. During the test period anybody can link a test bank in one tap, so only the cap is left. → done in #29 for signing in, #34, #38, #49
+- **ABUSE-3 Finding out who uses Payzo. PARTLY.** Signing in tells nothing, except that somebody asked for a code within the last day and never typed it. Looking up a name needs a linked bank, is capped per day and is watched. During the test period anybody can link a test bank in one tap, so only the cap is left. → done in #29 and #30 for signing in, #34, #38, #49
 - **ABUSE-4 A false QR code** stuck over the shop's. The app shows whose code it is before paying. PARTLY: people have to read it. → #41, #51
 - **ABUSE-5 A picture of a payment that never happened. PARTLY.** Shops see payments arrive in their own app. Between people, only the receiver's own app or bank counts. → #42, #51
 - **ABUSE-6 Bothering somebody** with requests or notes. A cap per day, blocking, and notes that are plain text. → #34, #40

@@ -6,7 +6,7 @@ import {
   LOOKS,
   SCREENS,
 } from "../accessibility.ts"
-import { throughSignIn } from "../customer.ts"
+import { refuse, throughSignIn } from "../customer.ts"
 import { openAndKeep, test } from "../release-server.ts"
 
 // A small, cheap phone.
@@ -48,6 +48,19 @@ for (const look of LOOKS) {
   }) => {
     await choose(page, look)
     await page.context().clearCookies()
+    await test.step("the way around a limit", async () => {
+      await page.route("**/api/v1/sign-in/code", (route) =>
+        refuse(route, 429, "too-many-codes", 3000),
+      )
+      await page.goto("/sign-in")
+      await page.getByRole("textbox").fill("0944123456")
+      await page.keyboard.press("Enter")
+      await expect(page.getByRole("textbox")).toHaveCount(2)
+      await expectAccessible(page)
+      await expectFits(page)
+      await expectFocusInSight(page)
+      await page.unrouteAll()
+    })
     await throughSignIn(page, async (screen) => {
       await test.step(screen, async () => {
         await expectAccessible(page)

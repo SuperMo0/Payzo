@@ -60,13 +60,6 @@ internal sealed class SignInCodes(
             return Refuse(CodeRefusal.TooManyFromHere, fromHere.EndsIn);
         }
 
-        var inAll = await limits.TakeAsync($"codes-in-all/{number}", options.Value.CodesPerDayInAll, Day);
-        if (!inAll.IsAllowed)
-        {
-            await limits.GiveBackAsync(here);
-            return Refuse(CodeRefusal.TooManyForNumber, inAll.EndsIn);
-        }
-
         RateLimit[] forNumber = [];
         var tries = MostTries;
         if (receivedCode is not null)
@@ -74,7 +67,6 @@ internal sealed class SignInCodes(
             // A wrong one still counts for this phone, or it could try them all.
             if (!await received.TakeAsync(phone, receivedCode))
             {
-                await limits.GiveBackAsync(inAll);
                 return Refuse(CodeRefusal.WrongReceivedCode);
             }
 
@@ -91,7 +83,7 @@ internal sealed class SignInCodes(
                 : [];
             if ((noTries ?? Full(forNumber)) is { } full)
             {
-                await limits.GiveBackAsync([.. here, inAll]);
+                await limits.GiveBackAsync(here);
                 return Refuse(noTries is null ? CodeRefusal.TooManyForNumber : CodeRefusal.TooManyWrongCodes, full.EndsIn);
             }
 
@@ -99,10 +91,16 @@ internal sealed class SignInCodes(
         }
 
         var code = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture);
-        var (channel, refused) = await HandOverAsync(phone, code, isKnown, giveBack: () => limits.GiveBackAsync([.. here, inAll, .. forNumber]));
+        var (channel, refused) = await HandOverAsync(
+            phone, code, isKnown ? number : null, giveBack: () => limits.GiveBackAsync([.. here, .. forNumber]));
         if (channel is not { } used)
         {
-            await limits.GiveBackAsync([inAll, .. forNumber]);
+            await limits.GiveBackAsync(forNumber);
+            if (receivedCode is not null)
+            {
+                await received.AddAsync(phone, receivedCode); // it brought nothing, so it still counts
+            }
+
             // Asking about many numbers without Telegram still counts for this phone, because each answer tells a stranger something.
             if (refused!.Reason != CodeRefusal.Unreachable)
             {
@@ -118,12 +116,13 @@ internal sealed class SignInCodes(
     }
 
     /// <summary>Tries one way after the other. The first that works is used.</summary>
-    private async Task<(CodeChannel? Used, NoCode? Refused)> HandOverAsync(PhoneNumber phone, string code, bool isKnown, Func<Task> giveBack)
+    private async Task<(CodeChannel? Used, NoCode? Refused)> HandOverAsync(
+        PhoneNumber phone, string code, string? knownNumber, Func<Task> giveBack)
     {
         var reason = CodeRefusal.Unreachable;
         foreach (var sender in senders)
         {
-            var paid = await budget.TakeAsync(sender.PriceUsd, isKnown);
+            var paid = await budget.TakeAsync(sender.PriceUsd, knownNumber);
             if (!paid.IsAllowed)
             {
                 return (null, new(CodeRefusal.Paused, paid.EndsIn));

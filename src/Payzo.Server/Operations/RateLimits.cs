@@ -26,48 +26,42 @@ internal sealed record RateLimit(string Counter, bool IsAllowed, long Most, long
 /// </remarks>
 internal sealed class RateLimits(IConnectionMultiplexer redis, TimeProvider time)
 {
+    // It runs as one step, also when many requests arrive at the same moment. So none of them takes a place for a moment
+    // that it then can't use, and another one could have had. For each counter it gets the amount, the most and the window.
+    private const string Take =
+        """
+        for i = 1, #KEYS do
+          local count = tonumber(redis.call('GET', KEYS[i]) or '0') + tonumber(ARGV[i * 3 - 2])
+          if count > tonumber(ARGV[i * 3 - 1]) then return { i, count } end
+        end
+        local counts = { 0 }
+        for i = 1, #KEYS do
+          counts[i + 1] = redis.call('INCRBY', KEYS[i], ARGV[i * 3 - 2])
+          redis.call('PEXPIRE', KEYS[i], ARGV[i * 3])
+        end
+        return counts
+        """;
+
     /// <param name="what">What is counted, and for whom. Never with personal data in it: use a keyed hash.</param>
     /// <param name="most">How many there can be in one window.</param>
     /// <param name="window">How long a window lasts.</param>
     public Task<RateLimit> TakeAsync(string what, long most, TimeSpan window) => TakeAsync(new(what, most, window));
 
-    public async Task<RateLimit> TakeAsync(Quota quota)
-    {
-        var now = time.GetUtcNow();
-        var counter = CounterOf(quota, now);
-        var transaction = redis.GetDatabase().CreateTransaction();
-        var counting = transaction.StringIncrementAsync(counter, quota.Amount);
-        _ = transaction.KeyExpireAsync(counter, quota.Window);
-        await transaction.ExecuteAsync();
-
-        var limit = LimitOf(quota, now, before: await counting - quota.Amount);
-        if (!limit.IsAllowed)
-        {
-            await GiveBackAsync(limit);
-        }
-
-        return limit;
-    }
+    public async Task<RateLimit> TakeAsync(Quota quota) => (await TakeAllAsync(quota))[0];
 
     /// <summary>Counts for all of these, or for none.</summary>
     /// <param name="quotas">The longest window first: whoever is refused then hears the longest wait.</param>
-    /// <returns>All of them, or only the one that had no room.</returns>
+    /// <returns>All of them, or only the first that had no room.</returns>
     public async Task<RateLimit[]> TakeAllAsync(params Quota[] quotas)
     {
-        var taken = new List<RateLimit>();
-        foreach (var quota in quotas)
-        {
-            var limit = await TakeAsync(quota);
-            if (!limit.IsAllowed)
-            {
-                await GiveBackAsync(taken);
-                return [limit];
-            }
-
-            taken.Add(limit);
-        }
-
-        return [.. taken];
+        var now = time.GetUtcNow();
+        var counts = (long[])(await redis.GetDatabase().ScriptEvaluateAsync(
+            Take,
+            [.. quotas.Select(quota => (RedisKey)CounterOf(quota, now))],
+            [.. quotas.SelectMany(quota => (RedisValue[])[quota.Amount, quota.Most, (long)quota.Window.TotalMilliseconds])]))!;
+        return counts is [0, .. var taken]
+            ? [.. quotas.Zip(taken, (quota, count) => LimitOf(quota, now, count))]
+            : [LimitOf(quotas[counts[0] - 1], now, counts[1])];
     }
 
     /// <summary>
@@ -80,7 +74,7 @@ internal sealed class RateLimits(IConnectionMultiplexer redis, TimeProvider time
         foreach (var quota in quotas)
         {
             var before = (long)await redis.GetDatabase().StringGetAsync(CounterOf(quota, now));
-            limits.Add(LimitOf(quota, now, before) with { Left = Math.Max(0, quota.Most - before) });
+            limits.Add(LimitOf(quota, now, before + quota.Amount) with { Left = Math.Max(0, quota.Most - before) });
         }
 
         return [.. limits];
@@ -112,9 +106,11 @@ internal sealed class RateLimits(IConnectionMultiplexer redis, TimeProvider time
     /// <summary>The counter that was in use at this time.</summary>
     public static string CounterOf(Quota quota, DateTimeOffset at) => $"rate-limit:{quota.What}:{at.UtcTicks / quota.Window.Ticks}";
 
-    private static RateLimit LimitOf(Quota quota, DateTimeOffset now, long before)
+    /// <param name="quota">What was counted.</param>
+    /// <param name="now">When.</param>
+    /// <param name="count">What the counter says with this one, or would say if there were room for it.</param>
+    private static RateLimit LimitOf(Quota quota, DateTimeOffset now, long count)
     {
-        var count = before + quota.Amount;
         var endsIn = TimeSpan.FromTicks(quota.Window.Ticks - (now.UtcTicks % quota.Window.Ticks));
         return new(CounterOf(quota, now), count <= quota.Most, quota.Most, Math.Max(0, quota.Most - count), endsIn, quota.Amount);
     }

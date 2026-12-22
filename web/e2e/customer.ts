@@ -141,17 +141,6 @@ export async function throughSignIn(
   }
 
   await open("/sign-in")
-  await base.step("with what stops a code, and the way around it", async () => {
-    await page.route(
-      "**/api/v1/sign-in/code",
-      (route) => refuse(route, 429, "too-many-codes"),
-      { times: 1 },
-    )
-    await page.getByRole("textbox").fill("0944123456")
-    await page.keyboard.press("Enter")
-    await expect(page.getByRole("textbox")).toHaveCount(2)
-    await check("/sign-in")
-  })
   const number = newNumber()
   await askForCode(page, number)
   await open("/sign-in/code")

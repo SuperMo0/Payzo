@@ -26,7 +26,7 @@
     },
     "code": {
       "title": "Type the code",
-      "sentTo": "We sent a code of {{length}} digits to {{phone}}",
+      "sentTo": "We sent a code of {{length}} digits to {{phone}}.",
       "label": "Code",
       "incomplete": "Type all the digits of the code.",
       "check": "Continue",

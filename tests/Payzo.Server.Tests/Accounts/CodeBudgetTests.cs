@@ -59,6 +59,28 @@ public sealed class CodeBudgetTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal(4, numbers.Sum(PretendTelegram.Shared.QuestionsAbout));
     }
 
+    /// <summary>A robot that has a number can sign in with it, but not use up what is kept for everybody who has signed in.</summary>
+    [Fact]
+    public async Task One_number_can_use_what_is_kept_for_known_phones_three_times_a_day()
+    {
+        await using var copy = server.Start(_clock, ("SignIn:DailyBudgetUsd", "0.25"), server.RedisOfItsOwn);
+        var (robot, customer) = (new Browser(copy.Http), new Browser(copy.Http));
+        var (its, theirs) = (await robot.SignUpWithNewNumberAsync(), await customer.SignUpWithNewNumberAsync());
+        for (var i = 0; i < 18; i++) // with the two before, four fifths of the money
+        {
+            Assert.Equal("code", (await new Browser(copy.Http).AskForCodeAsync(Browser.NewNumber())).Step);
+        }
+
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Equal("verifyPin", (await robot.ProveAsync(its)).Step);
+            Assert.Equal(HttpStatusCode.NoContent, (await robot.SignInAsync()).Status);
+        }
+
+        Assert.Equal("sign-up-paused", (await robot.AskForCodeAsync(its)).Problem);
+        Assert.Equal("verifyPin", (await customer.ProveAsync(theirs)).Step);
+    }
+
     [Fact]
     public async Task What_costs_nothing_uses_nothing_up()
     {

@@ -81,23 +81,28 @@ internal sealed partial class CodeLog
         }
     }
 
-    public void BudgetUsedUp(bool isFirst, decimal budgetUsd, bool isKnownPhone)
+    /// <summary>Bots, or many new people, have used up the day's money. The log says it once, and the metric each time.</summary>
+    public void SignUpPaused(bool isFirst, decimal budgetUsd)
     {
         _paused.Add(1);
-        if (!isFirst)
-        {
-            return;
-        }
-
-        if (isKnownPhone)
-        {
-            SignInPaused(budgetUsd);
-        }
-        else
+        if (isFirst)
         {
             SignUpPaused(budgetUsd);
         }
     }
+
+    /// <summary>What was kept for known phones is used up too.</summary>
+    public void SignInPaused(bool isFirst, decimal budgetUsd)
+    {
+        _paused.Add(1);
+        if (isFirst)
+        {
+            SignInPaused(budgetUsd);
+        }
+    }
+
+    /// <summary>One number used what is kept for known phones too often.</summary>
+    public void StillPaused() => _paused.Add(1);
 
     [LoggerMessage(LogLevel.Information, "A sign-in code was sent. Channel: {Channel}.")]
     private partial void CodeSent(CodeChannel channel);

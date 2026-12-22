@@ -84,6 +84,13 @@ public sealed class CodeLimitTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal(4, answers.Count(answer => answer.Problem == "wrong-received-code"));
         Assert.Equal(before + 1, Browser.CodesOf(_number).Length);
 
+        // If the new one can't be sent, the old one can be used again.
+        var another = Browser.CodesOf(_number)[1];
+        PretendTelegram.Shared.Treat(_number, TelegramMood.Down);
+        Assert.Equal("code-not-sent", (await NewBrowser().AskForCodeAsync(_number, receivedCode: another)).Problem);
+        PretendTelegram.Shared.Treat(_number, TelegramMood.Fine);
+        Assert.Equal("code", (await NewBrowser().AskForCodeAsync(_number, receivedCode: another)).Step);
+
         _clock.Advance(TimeSpan.FromDays(1));
         Assert.Equal("code", (await NewBrowser().AskForCodeAsync(_number)).Step);
     }
@@ -200,19 +207,41 @@ public sealed class CodeLimitTests(PayzoServer server) : IAsyncLifetime
         }
     }
 
+    /// <summary>Such as somebody from the family, who signed in with this number on phones of their own.</summary>
     [Fact]
-    public async Task Even_whoever_holds_the_phone_gets_only_so_many_codes_a_day()
+    public async Task Whoever_held_the_phone_once_cannot_keep_its_owner_out_either()
     {
-        await using var copy = server.Start(_clock, ("SignIn:CodesPerDayInAll", "3"));
+        var owner = NewBrowser();
+        await owner.ProveAsync(_number);
+        var others = new List<Browser>();
         for (var i = 0; i < 3; i++)
         {
-            Assert.NotNull((await new Browser(copy.Http).ProveAsync(_number)).Step);
+            var other = NewBrowser();
+            await other.ProveAsync(_number);
+            others.Add(Again(other));
         }
 
-        var refused = await new Browser(copy.Http).AskForCodeAsync(_number);
+        foreach (var other in others)
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                Assert.Equal("code", (await Again(other).AskForCodeAsync(_number)).Step);
+            }
 
-        Assert.Equal(("too-many-codes", $"{24 * 3600}"), (refused.Problem, refused.RetryAfter));
-        Assert.Equal(3, Browser.CodesOf(_number).Length);
+            Assert.Equal("too-many-codes", (await Again(other).AskForCodeAsync(_number)).Problem);
+        }
+
+        await StrangersAskAsync(5);
+
+        Assert.Equal("choosePin", (await Again(owner).ProveAsync(_number)).Step);
+
+        // The same phone, which starts over.
+        static Browser Again(Browser browser)
+        {
+            var again = browser.Copy();
+            again.Cookies.Remove(Browser.SignInCookie);
+            return again;
+        }
     }
 
     [Fact]

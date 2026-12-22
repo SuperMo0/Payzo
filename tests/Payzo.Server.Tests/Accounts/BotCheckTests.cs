@@ -69,7 +69,7 @@ public sealed class BotCheckTests(PayzoServer server)
     [Fact]
     public async Task A_solution_is_good_for_ten_minutes()
     {
-        var clock = new FakeTimeProvider(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         await using var copy = server.Start(clock);
         var browser = new Browser(copy.Http);
         var onTime = await browser.SolveBotCheckAsync();
@@ -100,7 +100,7 @@ public sealed class BotCheckTests(PayzoServer server)
             payload => payload["challenge"]!["parameters"]!["cost"] = 2,
             payload => payload["challenge"]!["parameters"]!["nonce"] = new string('0', 32),
             payload => payload["challenge"]!["parameters"]!["keyPrefix"] = "00",
-            payload => payload["challenge"]!["parameters"]!["data"]!["until"] = 4_000_000_000,
+            payload => payload["challenge"]!["parameters"]!["data"]!["until"] = "2096-12-22T00:00:00+00:00",
             payload => payload["challenge"]!["parameters"]!["extra"] = 1,
             payload => payload["challenge"]!["parameters"]!.AsObject().Remove("keySignature"),
             payload => payload["challenge"]!["signature"] = new string('0', 64),
@@ -149,7 +149,7 @@ public sealed class BotCheckTests(PayzoServer server)
             Algorithm = "PBKDF2/SHA-256",
             Cost = 1,
             Counter = 1,
-            Data = new Dictionary<string, object?> { ["for"] = purpose, ["until"] = DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeSeconds() },
+            Data = new Dictionary<string, object?> { ["for"] = purpose, ["until"] = DateTimeOffset.UtcNow.AddMinutes(5) },
             HmacSignatureSecret = hash.Of("bot-check", "question"),
             HmacKeySignatureSecret = hash.Of("bot-check", "answer"),
         });
