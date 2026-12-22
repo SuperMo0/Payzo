@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -54,15 +53,17 @@ public sealed partial class TelegramTests(PayzoServer server)
     [InlineData(TelegramMood.Slow, "0.0100")] // it may have charged us before the answer got lost
     public async Task If_Telegram_does_not_answer_the_person_hears_it_and_can_try_again(TelegramMood mood, string cost)
     {
-        await using var copy = server.Start();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var copy = server.Start(clock);
         var browser = new Browser(copy.Http);
         PretendTelegram.Shared.Treat(_number, mood);
-        var started = Stopwatch.GetTimestamp();
 
-        var refused = await browser.AskForCodeAsync(_number);
+        var asking = browser.AskForCodeAsync(_number);
+        await UntilAsync(() => PretendTelegram.Shared.QuestionsAbout(_number) == 1);
+        clock.Advance(TimeSpan.FromSeconds(2.5)); // longer than that, nobody waits
+        var refused = await asking;
 
         Assert.Equal((HttpStatusCode.ServiceUnavailable, "code-not-sent"), (refused.Status, refused.Problem));
-        Assert.InRange(Stopwatch.GetElapsedTime(started).TotalSeconds, 0, 9); // the app waits for ten
         Assert.Equal($"Telegram Failed {cost}", await RecordOfAsync(_number));
         PretendTelegram.Shared.Treat(_number, TelegramMood.Fine);
         Assert.Equal("code", (await browser.AskForCodeAsync(_number)).Step);
@@ -72,16 +73,34 @@ public sealed partial class TelegramTests(PayzoServer server)
     [Fact]
     public async Task If_only_the_answer_gets_lost_the_code_still_counts_and_comes_once()
     {
-        await using var copy = server.Start();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var copy = server.Start(clock);
         var browser = new Browser(copy.Http);
         PretendTelegram.Shared.Treat(_number, TelegramMood.LosesAnswer);
-        var started = Stopwatch.GetTimestamp();
 
-        Assert.Equal("code", (await browser.AskForCodeAsync(_number)).Step);
+        var asking = browser.AskForCodeAsync(_number);
+        await UntilAsync(() => PretendTelegram.Shared.MessagesOf(_number).Length == 1);
+        clock.Advance(TimeSpan.FromSeconds(2.5));
+        var waited = TimeSpan.FromSeconds(2.5);
+        while (!asking.IsCompleted) // it waits a moment before it sends once more
+        {
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            clock.Advance(TimeSpan.FromSeconds(0.1));
+            waited += TimeSpan.FromSeconds(0.1);
+        }
 
-        Assert.InRange(Stopwatch.GetElapsedTime(started).TotalSeconds, 0, 9);
+        Assert.Equal("code", (await asking).Step);
+        Assert.InRange(waited, TimeSpan.Zero, TimeSpan.FromSeconds(9)); // the app waits for ten
         Assert.Equal("choosePin", (await browser.CheckCodeAsync(Assert.Single(Browser.CodesOf(_number)))).Step);
         Assert.Equal(1, PretendTelegram.Shared.QuestionsAbout(_number));
+    }
+
+    private static async Task UntilAsync(Func<bool> happens)
+    {
+        while (!happens())
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
     }
 
     /// <summary>While Telegram is down, nobody waits for it, and it can recover.</summary>

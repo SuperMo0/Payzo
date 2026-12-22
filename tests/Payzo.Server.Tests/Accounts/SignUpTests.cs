@@ -160,11 +160,10 @@ public sealed class SignUpTests(PayzoServer server)
         var redis = server.Services.GetRequiredService<IConnectionMultiplexer>();
         await foreach (var key in redis.GetServers()[0].KeysAsync())
         {
-            if (key != "developer-inbox")
-            {
-                var left = await redis.GetDatabase().KeyTimeToLiveAsync(key);
-                Assert.InRange(left ?? TimeSpan.MaxValue, TimeSpan.Zero, TimeSpan.FromHours(1));
-            }
+            // The limits of a day need a day. They hold neither a number nor a code.
+            var isOfADay = ((string[])["rate-limit:", "received-codes:"]).Any(start => key.ToString().StartsWith(start, StringComparison.Ordinal));
+            var left = await redis.GetDatabase().KeyTimeToLiveAsync(key);
+            Assert.InRange(left ?? TimeSpan.MaxValue, TimeSpan.Zero, isOfADay ? TimeSpan.FromDays(1) : TimeSpan.FromHours(1));
         }
     }
 }
