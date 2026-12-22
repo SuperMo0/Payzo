@@ -19,6 +19,8 @@ export const SCREENS = [
   "/scan",
   "/activity",
   "/me",
+  "/link",
+  "/bank-link/test-banks",
   "/an-old-link",
 ]
 

@@ -99,7 +99,11 @@ public static class GatewayExtensions
                 }
 
                 // No passwords, and no signed assertions either: a token has to be bound to a certificate.
-                server.Configure(options => options.ClientAuthenticationMethods.Clear());
+                server.Configure(options =>
+                {
+                    options.ClientAuthenticationMethods.Clear();
+                    options.ClientAuthenticationMethods.Add(ClientAuthenticationMethods.SelfSignedTlsClientAuth);
+                });
                 server.AddEventHandler(CheckPushedRequest.Descriptor);
                 server.AddEventHandler(EndLinkWithToken.Descriptor);
             })
@@ -165,6 +169,8 @@ public static class GatewayExtensions
     public static void UseBankGateway(this WebApplication app)
     {
         var settings = Settings(app.Services);
+        // Without this, OpenIddict would find out only at the first request that something is wrong with its settings.
+        _ = app.Services.GetRequiredService<IOptionsMonitor<OpenIddictServerOptions>>().CurrentValue;
         if (settings.ClientCertificateHeader.Length > 0)
         {
             app.UseForwardedHeaders();

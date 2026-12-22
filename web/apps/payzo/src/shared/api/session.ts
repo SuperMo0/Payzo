@@ -1,4 +1,5 @@
 import { isInstalled } from "@/shared/installed"
+import { useMoney } from "@/shared/money"
 import { SessionResponse } from "./generated/model"
 import { queryClient } from "./query-client"
 import { send, ServerError } from "./send"
@@ -127,9 +128,10 @@ async function ask(): Promise<Who> {
   // cookies, and with nothing else that Safari keeps. The app leaves that session to Safari: people
   // sign in there once, and can sign out of one without the other.
   if (isInstalled() && !signedInBefore) return "nobody"
-  const { isSignedIn } = await send<SessionResponse>(SESSION, {
+  const { isSignedIn, isTestMoney } = await send<SessionResponse>(SESSION, {
     schema: SessionResponse,
   })
+  useMoney.setState({ isTest: isTestMoney })
   if (isSignedIn) {
     wasHere.remember()
     return "customer"

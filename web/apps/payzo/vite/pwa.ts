@@ -59,12 +59,13 @@ export const pwa = () =>
     injectManifest: {
       rollupFormat: "iife",
       // Everything a screen can need. What is of no use without a connection stays out: the guide to
-      // add the app, telemetry, and the sign-in. `pnpm size` has a limit for the whole, with the same
+      // add the app, telemetry, the sign-in, and linking a bank. `pnpm size` has a limit for the whole, with the same
       // names in `.size-limit.json`.
       globPatterns: ["**/*.{html,js,css,woff2}"],
       globIgnores: [
         "**/{install-guide,telemetry}-*",
         "**/{sign-in,steps,use-steps,form,code,age,too-young,new-pin,pin,pin-pad}-*",
+        "**/{link,bank-link}[-.]*",
       ],
       manifestTransforms: [
         // With its fingerprint, a page of another release is never kept with these files.

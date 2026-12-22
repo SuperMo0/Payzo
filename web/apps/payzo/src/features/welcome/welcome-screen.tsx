@@ -8,25 +8,31 @@ import { useLastError } from "@/shared/api/use-last-error"
 import { usePageTitle } from "@/shared/page-title"
 import { Welcome } from "./welcome"
 
-/** `children` come after the message, once it is there. */
-export function WelcomeScreen({ children }: { children?: ReactNode }) {
+type WelcomeProps = {
+  /** The person's bank accounts. */
+  accounts: ReactNode
+  /** What comes last, once the message is there. */
+  children?: ReactNode
+}
+
+export function WelcomeScreen(props: WelcomeProps) {
   usePageTitle()
   return (
     <>
       <Wordmark className="h-8 self-start text-brand" />
-      <WelcomeContent>{children}</WelcomeContent>
+      <WelcomeContent {...props} />
     </>
   )
 }
 
-function WelcomeContent({ children }: { children?: ReactNode }) {
+function WelcomeContent({ accounts, children }: WelcomeProps) {
   const welcome = useGetWelcome()
   const error = useLastError(welcome)
 
   if (welcome.data) {
     return (
       <>
-        <Welcome message={welcome.data.message} />
+        <Welcome message={welcome.data.message}>{accounts}</Welcome>
         {children}
       </>
     )

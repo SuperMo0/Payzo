@@ -1,3 +1,4 @@
+import "./features/banks/answer"
 import "./features/install/install"
 import "./shared/releases/missing-file"
 import "./index.css"

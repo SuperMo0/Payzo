@@ -30,7 +30,8 @@
       "dist/index.html",
       "dist/assets/*.{css,js,woff2}",
       "!dist/assets/{install-guide,telemetry}-*",
-      "!dist/assets/{sign-in,steps,use-steps,form,code,age,too-young,new-pin,pin,pin-pad}-*"
+      "!dist/assets/{sign-in,steps,use-steps,form,code,age,too-young,new-pin,pin,pin-pad}-*",
+      "!dist/assets/{link,bank-link}[-.]*"
     ],
     "limit": "260 kB"
   }
