@@ -1,4 +1,5 @@
 import { resolve } from "node:path"
+import { firstPaint } from "@payzo/ui/vite"
 import tailwindcss from "@tailwindcss/vite"
 import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import react from "@vitejs/plugin-react"
@@ -12,6 +13,7 @@ export default defineConfig({
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
     tailwindcss(),
+    firstPaint(),
   ],
   resolve: { alias: { "@": resolve(import.meta.dirname, "src") } },
   server: {

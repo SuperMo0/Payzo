@@ -1,0 +1,26 @@
+{
+  "loading": "Loading…",
+  "cancel": "Cancel",
+  "close": "Close",
+  "error": {
+    "unreachable": {
+      "title": "Can’t reach Payzo right now",
+      "whatToDo": "Check your internet connection, then try again."
+    },
+    "failed": {
+      "title": "Something went wrong on our side",
+      "whatToDo": "Wait a moment, then try again."
+    },
+    "retry": "Try again",
+    "retrying": "Trying again…"
+  },
+  "keypad": {
+    "decimalPoint": "Decimal point",
+    "delete": "Delete last digit"
+  },
+  "pin": {
+    "entered": "{{entered}} of {{length}} entered",
+    "checking": "Checking…"
+  },
+  "notifications": "Notifications"
+}

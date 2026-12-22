@@ -1,0 +1,53 @@
+import { Field as FieldPrimitive } from "@base-ui/react/field"
+import { cn } from "cn"
+import { CircleAlert } from "lucide-react"
+import type { ReactNode } from "react"
+
+type FieldProps = FieldPrimitive.Control.Props & {
+  label: ReactNode
+  /** Says beforehand what is expected. An error takes its place. */
+  hint?: ReactNode
+  /** What is wrong and how to put it right, from the form's Zod schema. */
+  error?: string
+  /** For phone numbers, codes and addresses: always read left to right, in Arabic too. */
+  leftToRight?: boolean
+}
+
+/** A line to type in, with its label. Its text is 16 px, or an iPhone would zoom in on it. */
+export function Field({
+  label,
+  hint,
+  error,
+  leftToRight = false,
+  className,
+  ...props
+}: FieldProps) {
+  return (
+    <FieldPrimitive.Root invalid={!!error} className="flex flex-col gap-1">
+      <FieldPrimitive.Label className="text-sm font-semibold">
+        {label}
+      </FieldPrimitive.Label>
+      <FieldPrimitive.Control
+        dir={leftToRight ? "ltr" : undefined}
+        className={cn(
+          "min-h-14 w-full rounded-md border border-line-strong bg-paper px-4 text-base transition-colors placeholder:text-muted focus-visible:border-ink focus-visible:outline-offset-0 disabled:opacity-60 data-invalid:border-danger",
+          leftToRight && "rtl:text-end",
+          className,
+        )}
+        {...props}
+      />
+      <div aria-live="polite" className="min-h-6 text-sm">
+        {error ? (
+          <FieldPrimitive.Error match className="flex gap-1 text-danger">
+            <CircleAlert aria-hidden className="mt-1 size-4 shrink-0" />
+            {error}
+          </FieldPrimitive.Error>
+        ) : hint ? (
+          <FieldPrimitive.Description className="text-muted">
+            {hint}
+          </FieldPrimitive.Description>
+        ) : null}
+      </div>
+    </FieldPrimitive.Root>
+  )
+}

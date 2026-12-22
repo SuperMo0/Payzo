@@ -6,7 +6,9 @@ WORKDIR /web
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 COPY apps/payzo/package.json apps/payzo/
-RUN pnpm install --frozen-lockfile --filter @payzo/app
+COPY packages/ui/package.json packages/ui/
+RUN pnpm install --frozen-lockfile --filter @payzo/app...
+COPY packages/ui packages/ui
 COPY apps/payzo apps/payzo
 RUN pnpm --filter @payzo/app build
 

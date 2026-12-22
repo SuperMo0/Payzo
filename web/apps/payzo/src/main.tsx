@@ -1,15 +1,17 @@
 import "./shared/telemetry"
-import "./shared/i18n"
 import "./index.css"
-import { DirectionProvider } from "@base-ui/react/direction-provider"
+import { ErrorState } from "@payzo/ui/error-state"
+import { useLook } from "@payzo/ui/lib/look"
+import { LookProvider } from "@payzo/ui/look-provider"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { createRouter, RouterProvider } from "@tanstack/react-router"
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { routeTree } from "./routeTree.gen"
+import { problemOf } from "./shared/api/problem-of"
 import { queryClient } from "./shared/api/query-client"
+import { startWords } from "./shared/i18n"
 import { recordError } from "./shared/telemetry/record-error"
-import { ErrorState } from "./shared/ui/error-state"
 
 const reload = () => {
   window.location.reload()
@@ -18,9 +20,12 @@ const reload = () => {
 const router = createRouter({
   routeTree,
   context: { queryClient },
+  // Fetches a screen's code as soon as a finger touches its link.
+  defaultPreload: "intent",
+  scrollRestoration: true,
   // A screen that broke, or whose code didn't arrive. Loading the page again also fetches the code.
   defaultErrorComponent: ({ error }) => (
-    <ErrorState error={error} onRetry={reload} />
+    <ErrorState problem={problemOf(error)} onRetry={reload} />
   ),
 })
 
@@ -30,19 +35,32 @@ declare module "@tanstack/react-router" {
   }
 }
 
-createRoot(document.getElementById("root")!, {
-  onCaughtError: (error) => {
-    recordError(error)
-  },
-  onUncaughtError: (error) => {
-    recordError(error)
-  },
-}).render(
-  <StrictMode>
-    <DirectionProvider direction="rtl">
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    </DirectionProvider>
-  </StrictMode>,
-)
+// On another screen, people who use a keyboard or a screen reader start from its content.
+router.subscribe("onRendered", ({ fromLocation, pathChanged }) => {
+  if (fromLocation && pathChanged)
+    document.querySelector("main")?.focus({ preventScroll: true })
+})
+
+// The server words some of its answers, so ask for them again in a new language.
+useLook.subscribe((look, before) => {
+  if (look.language !== before.language) void queryClient.resetQueries()
+})
+
+void startWords().then(() => {
+  createRoot(document.getElementById("root")!, {
+    onCaughtError: (error) => {
+      recordError(error)
+    },
+    onUncaughtError: (error) => {
+      recordError(error)
+    },
+  }).render(
+    <StrictMode>
+      <LookProvider>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </LookProvider>
+    </StrictMode>,
+  )
+})

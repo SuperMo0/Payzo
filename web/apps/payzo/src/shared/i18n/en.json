@@ -1,0 +1,51 @@
+{
+  "appName": "Payzo",
+  "tabs": {
+    "label": "Main",
+    "home": "Home",
+    "pay": "Pay",
+    "scan": "Scan",
+    "activity": "Activity",
+    "me": "Me"
+  },
+  "home": {
+    "whatItDoes": "Pay and get paid in lira, straight from your bank account.",
+    "money": {
+      "title": "Your money stays in your bank",
+      "text": "Payzo never holds it. Every payment goes straight from your account to the other person’s."
+    },
+    "bankAccount": {
+      "title": "Your bank balance",
+      "text": "You can’t link your bank account to Payzo yet. Once it’s linked, your balance shows up here."
+    }
+  },
+  "pay": {
+    "title": "You can’t pay from here yet",
+    "text": "This is where you’ll send money to anyone, with their phone number or their Payzo name."
+  },
+  "scan": {
+    "title": "You can’t scan yet",
+    "text": "This is where you’ll scan a shop’s code with your camera to pay it."
+  },
+  "activity": {
+    "title": "Nothing here yet",
+    "text": "Everything you send and receive shows up here."
+  },
+  "me": {
+    "language": "Language",
+    "languageFailed": "The language couldn’t be changed. Check your internet connection, then try again.",
+    "digits": {
+      "label": "Digits",
+      "western": "Western",
+      "arabic": "Arabic",
+      "example": "Example: {{amount}}"
+    },
+    "theme": {
+      "label": "Appearance",
+      "system": "Automatic",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "remembered": "These choices are kept on this phone."
+  }
+}

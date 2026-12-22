@@ -59,9 +59,12 @@ export async function request<T>(
 
 async function send(url: string, { signal, ...init }: RequestInit) {
   const timeout = AbortSignal.timeout(TIMEOUT_MS)
+  const headers = new Headers(init.headers)
+  headers.set("Accept-Language", document.documentElement.lang)
   try {
     const response = await fetch(url, {
       ...init,
+      headers,
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
     const { status, ok } = response

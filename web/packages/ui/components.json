@@ -5,7 +5,7 @@
   "tsx": true,
   "tailwind": {
     "config": "",
-    "css": "src/index.css",
+    "css": "src/styles.css",
     "baseColor": "neutral",
     "cssVariables": true,
     "prefix": ""
@@ -13,10 +13,10 @@
   "iconLibrary": "lucide",
   "rtl": true,
   "aliases": {
-    "components": "@/shared/ui",
-    "ui": "@/shared/ui",
-    "utils": "@/shared/lib/utils",
-    "lib": "@/shared/lib",
-    "hooks": "@/shared/hooks"
+    "components": "#ui",
+    "ui": "#ui",
+    "utils": "cn",
+    "lib": "#lib",
+    "hooks": "#lib"
   }
 }
