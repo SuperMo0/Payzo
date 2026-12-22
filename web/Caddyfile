@@ -3,6 +3,7 @@
 {
 	admin off
 	auto_https off
+	persist_config off
 }
 
 :8080 {
@@ -35,13 +36,21 @@
 		reverse_proxy {$TELEMETRY_SERVER}
 	}
 
-	# Everything else is the app. File names under /assets/ change with their content, so those files
-	# can be kept for good.
+	root * /srv
+
+	# These file names change with their content, so the files can be kept for good. One that is
+	# missing belongs to another version of the app. Nobody may keep that answer.
+	handle /assets/* {
+		@missing not file
+		header @missing Cache-Control "no-store"
+		@found file
+		header @found Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Every other address is a screen of the app.
 	handle {
-		root * /srv
-		@page not path /assets/*
-		header @page Cache-Control "no-cache"
-		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		header Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server
 	}
