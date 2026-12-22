@@ -61,7 +61,7 @@
       "title": "Add Payzo to your Home Screen",
       "share": "Tap the Share button <share/> in your browser. If you don’t see it, tap the menu button <lines/> or the More button <more/> first, then <name>{{name}}</name>.",
       "add": "Scroll down the list and tap <name>{{name}}</name>. If it isn’t there, add it with <name>{{edit}}</name> at the end of the list.",
-      "confirm": "Leave <name>{{open}}</name> on, then tap <name>{{name}}</name>."
+      "confirm": "If you see <name>{{open}}</name>, leave it on. Then tap <name>{{name}}</name>."
     },
     "safari": {
       "title": "Open Payzo in Safari first",
@@ -71,9 +71,9 @@
       "copyFailed": "The link couldn’t be copied. Type this address in Safari."
     }
   },
-  "offline": "You’re offline. Payzo will carry on by itself once you’re connected again.",
+  "offline": "You’re offline. This screen updates by itself once you’re connected again.",
   "update": {
-    "ready": "A new version is ready.",
+    "ready": "A new version of Payzo is ready",
     "load": "Update",
     "later": "Later"
   },
