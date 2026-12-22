@@ -212,13 +212,21 @@ public sealed class GatewayTests(PayzoServer server)
     public async Task What_a_partner_asked_for_is_unreadable_in_the_database_and_gone_after_a_day()
     {
         var number = Browser.NewNumber();
-        foreach (var hoursAgo in (int[])[25, 23])
+        // Both are made on a day of their own, on which no other test makes any. So they can be found again and moved to the past.
+        foreach (var (hoursAgo, day) in ((int, int)[])[(25, 40), (23, 50)])
         {
-            await using var earlier = server.Bank.Another(new FakeTimeProvider(DateTimeOffset.UtcNow.AddHours(-hoursAgo)));
-            using var client = earlier.NewClient(Ours);
+            await using var later = server.Bank.Another(new FakeTimeProvider(DateTimeOffset.UtcNow.AddDays(day)));
+            using var client = later.NewClient(Ours);
             using var pushed = await PushAsync(client, ("login_hint", number));
             Assert.Equal(HttpStatusCode.Created, pushed.StatusCode);
             Assert.DoesNotContain(number[4..], await pushed.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+            await server.AskAsync(
+                $"""
+                update gateway."OpenIddictTokens"
+                set creation_date = now() - interval '{hoursAgo} hours', expiration_date = now() - interval '{hoursAgo - 1} hours'
+                where creation_date between now() + interval '{day - 1} days' and now() + interval '{day + 1} days'
+                """,
+                "test_bank_gateway");
             Assert.Equal("1", await CountAsync(hoursAgo));
         }
 

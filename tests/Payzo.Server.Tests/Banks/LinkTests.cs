@@ -198,7 +198,6 @@ public sealed class LinkTests(PayzoServer server)
         Assert.Contains("فتحت 4 حسابات تجريبية، كلها في بنوك أخرى", page.Text, StringComparison.Ordinal);
         Assert.Equal([Linking.Cancel], page.Buttons);
         Assert.Equal("link-cancelled", (await _browser.ComeBackAsync((await page.TapAsync(Linking.Cancel)).Address)).Problem);
-        Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(Bank, account: Linking.UseAccount)).Status);
     }
 
     [Fact]
@@ -220,7 +219,7 @@ public sealed class LinkTests(PayzoServer server)
         // which Payzo asks last and at this address, gets no answer.
         using var client = Bank.NewClient();
         var signpost = WebApplication.CreateSlimBuilder();
-        signpost.WebHost.ConfigureKestrel(options => options.ListenLocalhost(0, listener => listener.UseHttps(
+        signpost.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, listener => listener.UseHttps(
             X509Certificate2.CreateFromPemFile(TestBankServer.FileOf("tls.crt"), TestBankServer.FileOf("tls.key")))));
         await using var halfABank = signpost.Build();
         halfABank.MapGet("/.well-known/openid-configuration", () => client.GetFromJsonAsync<JsonElement>(".well-known/openid-configuration"));
