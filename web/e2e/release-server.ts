@@ -44,7 +44,7 @@ export class ReleaseServer {
   private readonly server = createServer((request, response) => {
     void this.answer(request, response)
   })
-  private readonly waiting: (() => void)[] = []
+  private readonly waiting: ((arrives: boolean) => void)[] = []
 
   private constructor(stack: string) {
     this.stack = stack
@@ -65,10 +65,33 @@ export class ReleaseServer {
     return `http://localhost:${port}` // like the stack, so the customer is signed in here too
   }
 
+  /** Holds back the next answer to this address, and no other. */
+  holdNext(address: string) {
+    this.held = (path) => {
+      if (path !== address) return false
+      this.held = undefined
+      return true
+    }
+  }
+
+  /** How many answers are held back now. */
+  get holding() {
+    return this.waiting.length
+  }
+
   /** Sends the answers that were held back, and holds back no more. */
   letGo() {
+    this.endWaiting(true)
+  }
+
+  /** The connections break before the answers that were held back arrive. Holds back no more. */
+  breakOff() {
+    this.endWaiting(false)
+  }
+
+  private endWaiting(arrives: boolean) {
     this.held = undefined
-    for (const go of this.waiting.splice(0)) go()
+    for (const go of this.waiting.splice(0)) go(arrives)
   }
 
   stop() {
@@ -84,8 +107,13 @@ export class ReleaseServer {
       request.socket.destroy()
       return
     }
-    if (this.held?.(path))
-      await new Promise<void>((go) => this.waiting.push(go))
+    if (this.held?.(path)) {
+      const arrives = await new Promise<boolean>((go) => this.waiting.push(go))
+      if (!arrives) {
+        request.socket.destroy()
+        return
+      }
+    }
 
     const { status, headers, body } = this.inTrouble
       ? { status: 503, headers: new Headers(), body: "" }
