@@ -58,6 +58,48 @@ public sealed partial class ModuleBoundaryTests(PayzoServer server)
             .Check(Server);
     }
 
+    /// <summary>
+    /// The test bank stands for a real bank, and its gateway will be given to banks. So Payzo knows only the bank
+    /// connection, and the gateway knows nothing of Payzo, nor of the core system below it.
+    /// </summary>
+    [Fact]
+    public void Payzo_and_the_bank_know_nothing_of_each_other()
+    {
+        using var payzo = AssemblyDefinition.ReadAssembly(typeof(Program).Assembly.Location);
+        using var gateway = AssemblyDefinition.ReadAssembly(typeof(BankGateway.GatewayExtensions).Assembly.Location);
+        using var bank = AssemblyDefinition.ReadAssembly(typeof(TestBank.Program).Assembly.Location);
+
+        Assert.DoesNotContain(NamesUsedBy(payzo), name => name is "BankGateway" or "TestBank");
+        Assert.DoesNotContain(NamesUsedBy(gateway), name => name.StartsWith("Payzo", StringComparison.Ordinal) || name == "TestBank");
+        Assert.DoesNotContain(NamesUsedBy(bank), name => name.StartsWith("Payzo", StringComparison.Ordinal));
+        Assert.Contains("BankGateway", NamesUsedBy(bank)); // so this check can see a use
+
+        Assert.DoesNotContain(
+            gateway.MainModule.GetTypes().SelectMany(type => type.Methods).Where(method => method.HasBody).SelectMany(method => method.Body.Instructions),
+            instruction => instruction.Operand is string text && text.Contains("payzo", StringComparison.OrdinalIgnoreCase));
+
+        static IEnumerable<string> NamesUsedBy(AssemblyDefinition assembly) => assembly.MainModule.AssemblyReferences.Select(reference => reference.Name);
+    }
+
+    /// <summary>A key service will take the place of the settings one day. So nothing else may know where the keys are.</summary>
+    [Fact]
+    public void Keys_for_banks_are_used_only_through_their_interface()
+    {
+        using var server = AssemblyDefinition.ReadAssembly(typeof(Program).Assembly.Location);
+
+        var readers =
+            from type in server.MainModule.GetTypes()
+            from method in type.Methods
+            where method.HasBody
+            from instruction in method.Body.Instructions
+            where instruction.Operand is MethodReference { Name: $"get_{nameof(Security.Keys.BankConnection)}" }
+            select type.FullName;
+
+        Assert.Equal(
+            ["Payzo.Server.Modules.Banks.Keys.BankingKeysFromSettings", "Payzo.Server.Security.Keys/Validator"],
+            readers.Distinct().Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public void A_module_has_tables_only_in_its_own_schema()
     {

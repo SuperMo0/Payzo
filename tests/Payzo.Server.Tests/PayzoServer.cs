@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Tests;
+using Payzo.Server.Tests.Banks;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
 
@@ -29,10 +30,14 @@ public sealed class PayzoServer : IAsyncLifetime
     private readonly RedisContainer _redis = new RedisBuilder("redis:8").Build();
 
     private RunningServer? _server;
+    private TestBankServer? _bank;
     private int _redisDatabases;
 
     /// <summary>Calls the server.</summary>
     public HttpClient Http => _server!.Http;
+
+    /// <summary>The test bank that the server links accounts at.</summary>
+    internal TestBankServer Bank => _bank!;
 
     /// <summary>What the server is built from, for the tests of its structure.</summary>
     public IServiceProvider Services => _server!.Services;
@@ -70,7 +75,7 @@ public sealed class PayzoServer : IAsyncLifetime
 
     /// <summary>A second copy of the server, with the same database and Redis, and its own settings or clock.</summary>
     public RunningServer Start(TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
-        new(AppDatabase, Redis, clock, settings);
+        new(AppDatabase, Redis, clock, [.. Bank.Settings, .. settings]);
 
     /// <summary>A server with the rights of <c>migrate</c>, for a step that only a release does, such as adding a key.</summary>
     public RunningServer StartAsRelease(string name, params (string Name, string Value)[] settings) =>
@@ -173,7 +178,8 @@ public sealed class PayzoServer : IAsyncLifetime
         await MigrateAsync("payzo");
         await AskAsync($"create database {Second} template payzo", database: "postgres");
         await AskAsync($"create database {Untouched} template payzo", database: "postgres");
-        _server = new RunningServer(AppDatabase, Redis);
+        _bank = await TestBankServer.StartAsync(BankDatabase);
+        _server = Start();
     }
 
     public async ValueTask DisposeAsync()
@@ -181,6 +187,11 @@ public sealed class PayzoServer : IAsyncLifetime
         if (_server is not null)
         {
             await _server.DisposeAsync();
+        }
+
+        if (_bank is not null)
+        {
+            await _bank.DisposeAsync();
         }
 
         await _postgres.DisposeAsync();
@@ -202,8 +213,11 @@ public sealed class PayzoServer : IAsyncLifetime
     private static string In(string database, string connection) =>
         connection.Replace("Database=payzo;", $"Database={database};", StringComparison.Ordinal);
 
-    private string Database(string user, string password) =>
-        $"Host={_postgres.Hostname};Port={_postgres.GetMappedPublicPort()};Database=payzo;Username={user};Password={password}";
+    private string Database(string user, string password, string name = "payzo") =>
+        $"Host={_postgres.Hostname};Port={_postgres.GetMappedPublicPort()};Database={name};Username={user};Password={password}";
+
+    /// <summary>The databases of the test bank, each as one of its two users.</summary>
+    internal string BankDatabase(string user, string name) => Database(user, $"local-only-{user["test_bank_".Length..]}", name);
 
     /// <summary>Runs the server's own <c>migrate</c> command, as the local stack and every release do.</summary>
     public async Task MigrateAsync(string database)

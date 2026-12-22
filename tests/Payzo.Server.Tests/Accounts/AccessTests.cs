@@ -29,6 +29,8 @@ public sealed class AccessTests(PayzoServer server)
     public static TheoryData<string, string, string?> Changes => new()
     {
         { "DELETE", "/session", null },
+        { "POST", "/bank-links", """{ "bankId": "jasmine" }""" },
+        { "POST", "/bank-links/answer", """{ "connection": "test-banks", "code": "a", "state": "b", "iss": "c" }""" },
         { "POST", "/sign-in", """{ "pin": "481516" }""" },
         { "POST", "/sign-in/code", """{ "phone": "0944123456" }""" },
         { "POST", "/sign-in/code/check", """{ "code": "123456" }""" },

@@ -1,0 +1,137 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
+using BankGateway;
+using BankGateway.CoreSystem;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.AspNetCore.Server.Kestrel.Https;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using TestBank.Core;
+
+namespace Payzo.Server.Tests.Banks;
+
+/// <summary>
+/// The real test bank with its own databases, listening with HTTPS on a free port. Here it checks certificates itself, and
+/// not the program in front of it as in compose.yaml. People and servers come to the same address.
+/// </summary>
+public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
+{
+    /// <summary>Where the app's page is to which people come back. Nobody opens it here.</summary>
+    public const string ReturnTo = "https://payzo.example/bank-link";
+
+    private readonly Func<string, string, string> _database;
+    private readonly TimeProvider? _clock;
+    private readonly (string Name, string Value)[] _settings;
+
+    private TestBankServer(Func<string, string, string> database, TimeProvider? clock, (string Name, string Value)[] settings)
+    {
+        (_database, _clock, _settings) = (database, clock, settings);
+        Address = new Uri($"https://localhost:{FreePort()}/");
+        UseKestrel(options => options.ListenLocalhost(Address.Port, listener => listener.UseHttps(https =>
+        {
+            https.ServerCertificate = X509Certificate2.CreateFromPemFile(FileOf("tls.crt"), FileOf("tls.key"));
+            https.ClientCertificateMode = ClientCertificateMode.AllowCertificate;
+            https.AllowAnyClientCertificate(); // the gateway decides
+        })));
+    }
+
+    public Uri Address { get; }
+
+    /// <summary>What Payzo's server has to know to find this bank.</summary>
+    internal (string Name, string Value)[] Settings =>
+    [
+        ("Banks:ReturnAddresses:0", ReturnTo),
+        ("Banks:Gateways:0:Issuer", Address.AbsoluteUri),
+        ("Banks:Gateways:0:ServerAddress", Address.AbsoluteUri),
+    ];
+
+    /// <summary>Another copy with the same databases, and its own settings or clock.</summary>
+    internal TestBankServer Another(TimeProvider? clock = null, params (string Name, string Value)[] settings)
+    {
+        var copy = new TestBankServer(_database, clock, settings);
+        copy.StartServer();
+        return copy;
+    }
+
+    internal static async Task<TestBankServer> StartAsync(Func<string, string, string> database)
+    {
+        var bank = new TestBankServer(database, clock: null, []);
+        await bank.PrepareAsync();
+        return bank;
+    }
+
+    /// <summary>What the bank's <c>migrate</c> command does.</summary>
+    internal async Task PrepareAsync()
+    {
+        await Services.MigrateBankGatewayAsync();
+        await Services.MigratePretendCoreSystemAsync();
+    }
+
+    /// <summary>What a bank's adapter gives to the gateway.</summary>
+    internal async Task<T> AskCoreAsync<T>(Func<ICoreSystem, Task<T>> question, string bank = "jasmine")
+    {
+        await using var scope = Services.CreateAsyncScope();
+        return await question(scope.ServiceProvider.GetRequiredKeyedService<ICoreSystem>(bank));
+    }
+
+    /// <summary>What the bank's own page does.</summary>
+    internal async Task<T> AtTheCounterAsync<T>(Func<TestAccounts, Task<T>> action)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<TestAccounts>());
+    }
+
+    /// <summary>An HTTP client that trusts this bank's address, with or without a certificate of its own.</summary>
+    internal HttpClient NewClient(X509Certificate2? certificate = null)
+    {
+        var handler = new HttpClientHandler
+        {
+            AllowAutoRedirect = false,
+            CookieContainer = new CookieContainer(),
+            ServerCertificateCustomValidationCallback = (_, shown, _, _) => shown?.Subject == "CN=test bank local-only",
+        };
+        if (certificate is not null)
+        {
+            handler.ClientCertificates.Add(certificate);
+        }
+
+        return new HttpClient(handler) { BaseAddress = Address };
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Development");
+        (string Name, string Value)[] settings =
+        [
+            ("Gateway:Database", _database("test_bank_gateway", "test_bank_gateway")),
+            ("Gateway:PublicAddress", Address.AbsoluteUri),
+            ("Gateway:ServerAddress", Address.AbsoluteUri),
+            ("Gateway:Partners:0:ReturnAddresses:0", $"{ReturnTo}/test-banks"),
+            ("TestBank:CoreDatabase", _database("test_bank_core", "test_bank_core")),
+            ("TestBank:CoreDatabaseForGateway", _database("test_bank_gateway", "test_bank_core")),
+            ("Logging:LogLevel:Default", "Warning"),
+            .. _settings,
+        ];
+        foreach (var (name, value) in settings)
+        {
+            builder.UseSetting(name, value);
+        }
+
+        if (_clock is not null)
+        {
+            builder.ConfigureTestServices(services => services.AddSingleton(_clock));
+        }
+    }
+
+    internal static string FileOf(string name) => Path.Combine(AppContext.BaseDirectory, "test-bank", name);
+
+    private static int FreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+}
