@@ -28,8 +28,9 @@ internal sealed class BanksModule : IModule
         builder.Services.AddScoped<BankConnections>();
         builder.Services.AddScoped<LinkedAccounts>();
         builder.Services.AddScoped<UnusedPermissions>();
-        builder.Services.AddQuartz(quartz => quartz.ScheduleJob<GiveBackLater>(trigger => trigger
-            .StartNow().WithSimpleSchedule(schedule => schedule.WithInterval(GiveBackLater.Every).RepeatForever())));
+        builder.Services.AddQuartz(quartz => quartz.ScheduleJob<GiveBackLater>(
+            trigger => trigger.StartNow().WithSimpleSchedule(schedule => schedule.WithInterval(GiveBackLater.Every).RepeatForever()),
+            job => job.WithIdentity(nameof(GiveBackLater)))); // its name in the log
         builder.Services.AddQuartzHostedService();
     }
 

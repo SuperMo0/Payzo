@@ -21,9 +21,9 @@ export function AccountsInMe() {
       {accounts.data ? (
         <Accounts accounts={accounts.data} />
       ) : error ? (
-        // No alert: nobody tapped anything, and with no connection the rest of the screen says so already.
+        // Said quietly: nobody tapped anything, and without a connection the screen has an alert already.
         <div className="mt-2">
-          <p>{t("accounts.failed")}</p>
+          <p role="status">{t("accounts.failed")}</p>
           <Button
             variant="secondary"
             className="mt-3"

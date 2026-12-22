@@ -37,6 +37,9 @@ test("whoever removes the last account can link one again", async ({
   await expect(page.getByText("لا حساب آخر لك هنا")).toBeVisible()
   await expect(button(page, "استلم المال هنا")).toBeHidden()
 
+  await expect(button(page, "إزالة الحساب")).toHaveAccessibleDescription(
+    /^بعد ذلك لا يستطيع بايزو أن يرى هذا الحساب/,
+  )
   await button(page, "إزالة الحساب").tap()
   await expect(title(page)).toHaveText(PIN_WANTED)
   await expect(page.getByText(`لإزالة ${JASMINE}`)).toBeVisible()

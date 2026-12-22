@@ -6,5 +6,6 @@ export const Route = createFileRoute("/_signed-in/me_/account/$id")({
 })
 
 function Account() {
-  return <AccountScreen id={Route.useParams().id} />
+  const { id } = Route.useParams()
+  return <AccountScreen key={id} id={id} /> // each account begins from the start
 }

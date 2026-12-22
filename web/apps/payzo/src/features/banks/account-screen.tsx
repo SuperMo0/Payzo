@@ -9,7 +9,7 @@ import { Loading, Skeleton } from "@payzo/ui/loading"
 import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Check, Landmark, type LucideIcon } from "lucide-react"
-import { useRef, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
   getAccountRemovalOptions,
@@ -223,6 +223,7 @@ function Start({ account, others, problem, onReceive, onRemove }: StartProps) {
   const wordsOf = useWordsOf()
   const screen = useRef<HTMLDivElement>(null)
   useFocusOnContentAfter(screen)
+  const whatHappens = useId()
   const receiving = others.find(({ receives }) => receives)
   return (
     <div ref={screen}>
@@ -248,11 +249,16 @@ function Start({ account, others, problem, onReceive, onRemove }: StartProps) {
             {t("account.receiveHere")}
           </Button>
         )}
-        <Button wide variant="secondary" onClick={onRemove}>
+        <Button
+          wide
+          variant="secondary"
+          aria-describedby={whatHappens}
+          onClick={onRemove}
+        >
           {t("account.remove")}
         </Button>
       </div>
-      <p className="mt-3 text-sm text-muted">
+      <p id={whatHappens} className="mt-3 text-sm text-muted">
         {t("account.removeText")}
         {others.length > 0 ? null : ` ${t("account.last")}`}
       </p>
