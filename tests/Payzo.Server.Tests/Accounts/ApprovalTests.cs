@@ -275,11 +275,12 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
 
     /// <summary>
     /// Think hard before adding one: whoever gets hold of an approval that was given in advance needs no proof any more. A
-    /// payment never belongs here. Its proof comes with the request that pays.
+    /// payment never belongs here. Its proof comes with the request that pays. Linking a bank account does, because it goes on
+    /// at the bank, where the same person has to agree once more.
     /// </summary>
     [Fact]
     public void Only_these_things_can_be_approved_in_advance() =>
-        Assert.Equal(["ChangePin", "AddPasskey", "RemovePasskey"], Enum.GetNames<ApprovalInAdvance>());
+        Assert.Equal(["ChangePin", "AddPasskey", "RemovePasskey", "LinkAccount"], Enum.GetNames<ApprovalInAdvance>());
 
     /// <summary>
     /// What the app showed when it asked is what the person approves. Somebody who changes the payment afterwards needs
