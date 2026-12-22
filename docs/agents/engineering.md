@@ -25,7 +25,7 @@
 - **Personal data in a column** has the type `EncryptedText`, and `PersonalDataEncryption` writes and reads it. Each value has a place, its table, column and row, such as `accounts.customers.phone/{id}`. To find rows by such a value, store a keyed hash beside it, as `Phones.Lookup` does.
 - **A new secret key** goes into `Keys`, one for each purpose, with a throwaway one for development that starts with `local-only`.
 - **An endpoint that reads a cookie** calls `AcceptOnlyOwnPages()`, because browsers add cookies by themselves.
-- **Secrets that people hold** (tokens, codes) are stored only as hashes. Compare them with `CryptographicOperations.FixedTimeEquals`, count a try before checking it, and in one step, so requests at the same moment get no extra tries.
+- **Secrets that people hold** (tokens, codes) are stored only as hashes. Count each try before checking it, and in one step, so requests at the same moment get no extra tries.
 - **Settings only for a developer's computer** are in `appsettings.Development.json`, and the server refuses to start with them anywhere else.
 
 ## App
