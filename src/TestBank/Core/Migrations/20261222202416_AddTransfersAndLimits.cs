@@ -137,7 +137,7 @@ public partial class _20261222202416_AddTransfersAndLimits : Migration
           from_all numeric;
         begin
           new.noted_at := clock_timestamp();
-          update core.daily_limits set for_all = for_all where bank = new.bank returning * into most;
+          select * into most from core.daily_limits where bank = new.bank for update;
           select coalesce(sum(amount) filter (where bookings.from_account = new.from_account), 0), coalesce(sum(amount), 0) into from_account, from_all
           from core.bookings where bank = new.bank and is_from_gateway and noted_at >= today;
           if most is null or from_account + new.amount > most.for_account or from_all + new.amount > most.for_all then

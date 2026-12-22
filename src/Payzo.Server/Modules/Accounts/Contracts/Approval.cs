@@ -17,7 +17,7 @@ public sealed record ApprovalSubject
     public static ApprovalSubject ChangePin { get; } = new("change-pin");
 
     /// <summary>Turning Face ID on for this phone.</summary>
-    public static ApprovalSubject AddPasskey { get; } = new("add-passkey");
+    public static ApprovalSubject AddPasskey { get; } = new("add-passkey") { PinAlwaysCounts = true };
 
     /// <summary>Turning Face ID off for this phone.</summary>
     public static ApprovalSubject RemovePasskey { get; } = new("remove-passkey");

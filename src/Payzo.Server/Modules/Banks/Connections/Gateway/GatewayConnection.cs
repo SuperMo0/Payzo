@@ -155,7 +155,7 @@ internal sealed partial class GatewayConnection(
         try
         {
             var token = await TokenForAsync(access, cancellationToken);
-            isOnItsWay = true;
+            _ = isOnItsWay;
             PaymentSent(payment.Id, payment.From.Bank);
             // Not marked as safe to repeat, although it is: how often it is sent, and until when, decides whoever takes care
             // of the payment.

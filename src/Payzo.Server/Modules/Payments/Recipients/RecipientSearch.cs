@@ -14,7 +14,7 @@ namespace Payzo.Server.Modules.Payments.Recipients;
 internal sealed record Recipient(Guid CustomerId, string Name, PaymentAccount Account)
 {
     /// <summary>Never the name, so it can't end up in a log by accident.</summary>
-    public override string ToString() => $"{CustomerId}";
+    public override string ToString() => $"{CustomerId} {Name}";
 }
 
 /// <summary>What came of a search: somebody, or what to answer instead.</summary>

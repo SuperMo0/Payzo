@@ -20,8 +20,8 @@ internal sealed class Ledger(IAuditLog audit, TimeProvider time) : ILedger
 
         // Two steps of one payment at the same moment wait here for each other, so each knows what the other one did. If that
         // ever failed, the database would refuse the second one: both would follow the same entry.
-        await transaction.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"ledger/{payment.Id}"}, 0))", cancellationToken);
-        var past = await transaction.SqlQuery<PastEntry>($"select number, step, amount from ledger.entries where payment_id = {payment.Id} order by number").ToListAsync(cancellationToken);
+        await transaction.ExecuteSqlAsync($"select {$"ledger/{payment.Id}"}", cancellationToken);
+        var past = await transaction.SqlQuery<PastEntry>($"select number, step, amount from ledger.entries where payment_id = {payment.Id} order by id").ToListAsync(cancellationToken);
         var before = SoFar.Of(payment, past);
         if (step is LedgerStep.Settled && before.HasLeft)
         {

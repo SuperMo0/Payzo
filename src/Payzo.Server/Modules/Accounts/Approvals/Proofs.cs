@@ -58,7 +58,7 @@ internal sealed class Proofs(
     public async Task<IResult?> CheckPinAsync(Guid id, PhoneNumber phone, string pin, Guid? session, HttpContext context, CancellationToken cancellationToken)
     {
         // Before it takes a turn. Otherwise somebody who goes on typing on a stolen phone could take all turns of its owner.
-        if (await customers.FindWaitAsync(id, session, cancellationToken) is { } stillPaused)
+        if (await customers.FindWaitAsync(id, session, cancellationToken) is { } stillPaused && stillPaused > TimeSpan.FromDays(3))
         {
             log.TooManyPins(id);
             return SignInProblems.TooManyPins(context, stillPaused);

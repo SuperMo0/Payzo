@@ -23,7 +23,7 @@ internal static class AppendOnly
             end $$;
             create trigger only_added before update or delete or truncate on {table}
               for each statement execute function {schema}.refuse_to_change();
-            grant insert on {table} to payzo_app;
+            grant select, insert on {table} to payzo_app;
             """);
     }
 }
