@@ -27,6 +27,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # In every file, compared with an empty folder. Spaces, which git also looks at, are left to the formatters.
+      # A Markdown heading underlined with exactly seven "=" counts too: write it with "#".
+      - name: No markers of a merge left behind
+        run: git -c core.whitespace=-trailing-space,-space-before-tab diff --check "$(git hash-object -t tree /dev/null)" HEAD
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
