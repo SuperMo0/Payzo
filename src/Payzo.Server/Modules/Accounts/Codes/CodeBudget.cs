@@ -25,13 +25,16 @@ internal sealed class CodeBudget(RateLimits limits, IOptions<SignInOptions> opti
     /// </summary>
     private const int FromTheRestADay = 3;
 
+    /// <summary>What a day has for everybody. The rest is kept for phones that have proven their number before.</summary>
+    public static decimal ForSignUp(SignInOptions options) => options.DailyBudgetUsd * ForEverybody;
+
     /// <summary>Keeps the price free, before the message is sent. The operator hears of the first refusal of the day.</summary>
     /// <param name="priceUsd">What it costs at most.</param>
     /// <param name="knownNumber">The lookup of the number, if this phone has proven it before.</param>
     public async Task<Payment> TakeAsync(decimal priceUsd, string? knownNumber)
     {
         var budget = options.Value.DailyBudgetUsd;
-        var paid = await TakeUpToAsync(budget * ForEverybody, priceUsd);
+        var paid = await TakeUpToAsync(ForSignUp(options.Value), priceUsd);
         if (paid.IsAllowed)
         {
             return new(paid);

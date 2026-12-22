@@ -1,10 +1,10 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using Polly;
-using Polly.CircuitBreaker;
 
 namespace Payzo.Server.Modules.Accounts.Codes.Providers;
 
@@ -64,37 +64,49 @@ internal static class CodeProviders
     /// Sends one request and reads the answer, whatever its status is.
     /// </summary>
     /// <returns>The answer, or null if it makes no sense.</returns>
+    /// <exception cref="NoAnswerException">There was none.</exception>
     public static async Task<TAnswer?> AskAsync<TAnswer>(
         this HttpClient http, string address, object body, JsonSerializerOptions json, bool isSafeToRepeat = false)
         where TAnswer : class
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, address) { Content = JsonContent.Create(body, options: json) };
+        var question = new Question(JsonSerializer.SerializeToUtf8Bytes(body, json));
+        using var request = new HttpRequestMessage(HttpMethod.Post, address) { Content = question };
         if (isSafeToRepeat)
         {
             request.Options.Set(SafeToRepeat, true);
         }
 
-        using var answer = await http.SendAsync(request);
         try
         {
+            using var answer = await http.SendAsync(request);
             return await answer.Content.ReadFromJsonAsync<TAnswer>(json);
         }
         catch (JsonException)
         {
             return null;
         }
+        catch (Exception error) when (error is HttpRequestException or ExecutionRejectedException)
+        {
+            throw new NoAnswerException(error, question.HasLeft);
+        }
     }
 
-    /// <summary>Whether this error came from calling the provider, and not from a mistake of our own.</summary>
-    public static bool IsNoAnswer(this Exception error) => error is HttpRequestException or ExecutionRejectedException;
+    /// <summary>
+    /// What we ask, as JSON. .NET takes it only once there is a connection that is encrypted and to the right server. So as
+    /// long as nobody took it, it never left, whatever went wrong.
+    /// </summary>
+    private sealed class Question : ByteArrayContent
+    {
+        public Question(byte[] json) : base(json) => Headers.ContentType = new("application/json");
 
-    /// <summary>Whether the provider certainly never saw the request, so that it can't have cost anything.</summary>
-    public static bool WasNeverAsked(this Exception error) => error is
-        BrokenCircuitException
-        or HttpRequestException
+        public bool HasLeft { get; private set; }
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
         {
-            HttpRequestError: HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError or HttpRequestError.SecureConnectionError,
-        };
+            HasLeft = true;
+            return base.SerializeToStreamAsync(stream, context);
+        }
+    }
 
     /// <summary>JSON with names such as <c>phone_number</c>, and without what isn't set.</summary>
     public static JsonSerializerOptions SnakeCase { get; } = new(JsonSerializerDefaults.Web)
@@ -106,4 +118,15 @@ internal static class CodeProviders
     /// <summary>An address that nobody on the way can read or change. A computer's own needs no encryption.</summary>
     public static bool IsPrivate(Uri? address) =>
         address is { IsAbsoluteUri: true } && (address.Scheme == Uri.UriSchemeHttps || address.IsLoopback);
+}
+
+/// <summary>A provider didn't answer in time, or couldn't be reached.</summary>
+/// <param name="cause">What went wrong.</param>
+/// <param name="wasAsked">Whether it may have read what we asked. If not, it can't have cost anything.</param>
+internal sealed class NoAnswerException(Exception cause, bool wasAsked) : Exception("The provider gave no answer.", cause)
+{
+    public bool WasAsked => wasAsked;
+
+    /// <summary>For the log.</summary>
+    public string Reason => InnerException!.GetType().Name;
 }
