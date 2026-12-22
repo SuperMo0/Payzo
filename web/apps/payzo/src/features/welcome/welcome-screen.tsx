@@ -1,6 +1,6 @@
 import { ErrorState } from "@payzo/ui/error-state"
 import { Loading, Skeleton } from "@payzo/ui/loading"
-import { useTranslation } from "react-i18next"
+import { Wordmark } from "@payzo/ui/logo"
 import { useGetWelcome } from "@/shared/api/generated/payzo"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
@@ -8,13 +8,10 @@ import { usePageTitle } from "@/shared/page-title"
 import { Welcome } from "./welcome"
 
 export function WelcomeScreen() {
-  const { t } = useTranslation()
   usePageTitle()
   return (
     <>
-      <p className="font-heading text-lg font-semibold text-brand-text">
-        {t("appName")}
-      </p>
+      <Wordmark className="h-8 self-start text-brand" />
       <WelcomeContent />
     </>
   )

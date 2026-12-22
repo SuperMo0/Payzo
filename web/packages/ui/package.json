@@ -19,6 +19,7 @@
     "./field": "./src/field.tsx",
     "./list": "./src/list.tsx",
     "./loading": "./src/loading.tsx",
+    "./logo": "./src/logo.tsx",
     "./look-provider": "./src/look-provider.tsx",
     "./pin-pad": "./src/pin-pad.tsx",
     "./sheet": "./src/sheet.tsx",

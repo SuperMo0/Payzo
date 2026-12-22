@@ -5,6 +5,7 @@
   "scripts": {
     "test": "playwright test",
     "test:gallery": "playwright test --config gallery.config.ts",
+    "brand": "node brand/files.ts",
     "typecheck": "tsc"
   },
   "devDependencies": {
