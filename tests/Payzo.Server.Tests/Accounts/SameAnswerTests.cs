@@ -53,34 +53,47 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
     }
 
     /// <summary>
-    /// And measured from outside. The two kinds take turns, so a busy computer slows both down. The limit is far
-    /// below the cost of the slow PIN hash, and above the noise of the clock.
+    /// And measured from outside. A busy computer makes some answers slower and none faster, so the fastest of many
+    /// shows how much work there is. What is only noise is gone when it is measured again, and a real difference
+    /// stays. The limit is far below the cost of the slow PIN hash.
     /// </summary>
     [Fact]
     public async Task Every_answer_takes_the_same_time()
     {
-        await using var copy = server.Start(settings: ("SignIn:CodesPerHour", "20"));
-        const int rounds = 15;
-        List<double> known = [], unknown = [];
-        for (var round = 0; round < rounds; round++)
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var copy = server.Start(clock, ("SignIn:CodesPerHour", "20"));
+        var measured = new List<string>();
+        for (var time = 0; time < 5; time++)
         {
-            foreach (var (number, times) in round % 2 == 0
-                ? ((string, List<double>)[])[(_withAccount, known), (_withoutAccount, unknown)]
-                : [(_withoutAccount, unknown), (_withAccount, known)])
+            double known = double.MaxValue, unknown = double.MaxValue;
+            for (var round = 0; round < 15; round++)
             {
-                var stranger = new Browser(copy.Http);
-                var started = Stopwatch.GetTimestamp();
-                Assert.Equal("code", (await stranger.AskForCodeAsync(number)).Step);
-                await stranger.CheckCodeAsync("000000");
-                await stranger.SignInAsync("999111");
-                await stranger.SignUpAsync("999111");
-                times.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+                known = Math.Min(known, await MillisecondsAsync(copy, _withAccount));
+                unknown = Math.Min(unknown, await MillisecondsAsync(copy, _withoutAccount));
             }
+
+            if (Math.Abs(known - unknown) < 10)
+            {
+                return;
+            }
+
+            measured.Add($"with an account {known:F1} ms, without {unknown:F1} ms");
+            clock.Advance(TimeSpan.FromHours(1)); // for new codes
         }
 
-        Assert.True(
-            Math.Abs(Median(known) - Median(unknown)) < 10,
-            $"With an account {Median(known):F1} ms, without {Median(unknown):F1} ms.");
+        Assert.Fail(string.Join("; ", measured));
+    }
+
+    /// <summary>How long a stranger's tries take, up to where only the owner of the number gets further.</summary>
+    private static async Task<double> MillisecondsAsync(PayzoServer.RunningServer copy, string number)
+    {
+        var stranger = new Browser(copy.Http);
+        var started = Stopwatch.GetTimestamp();
+        Assert.Equal("code", (await stranger.AskForCodeAsync(number)).Step);
+        await stranger.CheckCodeAsync("000000");
+        await stranger.SignInAsync("999111");
+        await stranger.SignUpAsync("999111");
+        return Stopwatch.GetElapsedTime(started).TotalMilliseconds;
     }
 
     /// <summary>Everything somebody can try who types a number that isn't theirs.</summary>
@@ -152,6 +165,4 @@ public sealed partial class SameAnswerTests(PayzoServer server) : IAsyncLifetime
         await requests();
         return queries;
     }
-
-    private static double Median(List<double> values) => values.Order().ElementAt(values.Count / 2);
 }

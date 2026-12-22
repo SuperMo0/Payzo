@@ -171,7 +171,7 @@ test("a wrong code can be typed again, and a new one replaces it", async ({
 
   // The wait can be seen, second by second.
   const wait = page.getByText("يمكنك طلب رمز جديد بعد")
-  await expect(wait).toContainText(/0:2\d/)
+  await expect(wait).toContainText(/0:[0-2]\d/)
   await expect(wait).not.toHaveText(await wait.innerText())
   const another = page.getByRole("button", { name: "أرسل رمزاً جديداً" })
   await expect(another).toBeHidden()

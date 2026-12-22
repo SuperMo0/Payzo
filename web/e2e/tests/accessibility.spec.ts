@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import {
   expectAccessible,
   expectFits,
@@ -13,13 +13,16 @@ test.use({
   contextOptions: { reducedMotion: "reduce" },
 })
 
-for (const { language, theme } of LOOKS) {
-  test(`every screen is accessible and fits: ${language}, ${theme}`, async ({
-    page,
-  }) => {
-    await page.addInitScript((settings) => {
-      localStorage.setItem("payzo.preferences", settings)
-    }, JSON.stringify({ language, theme }))
+const choose = (page: Page, look: (typeof LOOKS)[number]) =>
+  page.addInitScript((settings) => {
+    localStorage.setItem("payzo.preferences", settings)
+  }, JSON.stringify(look))
+
+for (const look of LOOKS) {
+  const name = `${look.language}, ${look.theme}`
+
+  test(`every screen is accessible and fits: ${name}`, async ({ page }) => {
+    await choose(page, look)
     for (const path of SCREENS) {
       await test.step(path, async () => {
         await page.goto(path)
@@ -36,6 +39,12 @@ for (const { language, theme } of LOOKS) {
       await expectAccessible(page)
       await expectFits(page)
     })
+  })
+
+  test(`every step of the sign-in is accessible and fits: ${name}`, async ({
+    page,
+  }) => {
+    await choose(page, look)
     await page.context().clearCookies()
     await throughSignIn(page, async (screen) => {
       await test.step(screen, async () => {
