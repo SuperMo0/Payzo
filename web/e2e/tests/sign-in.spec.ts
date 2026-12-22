@@ -180,6 +180,8 @@ test("a wrong code can be typed again, and a new one replaces it", async ({
     "أرسلنا رمزاً جديداً. الرمز السابق لم يعد صالحاً.",
   )
   await expect(wait).toBeVisible()
+  await expect(page.getByText("الرمز غير صحيح")).toBeHidden()
+  await expect(code(page)).not.toHaveAttribute("aria-invalid")
 
   const second = await codeFor(page.request, phone)
   await code(page).fill(second)

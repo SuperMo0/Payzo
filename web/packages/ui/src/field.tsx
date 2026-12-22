@@ -22,6 +22,7 @@ export function Field({
   hint,
   error,
   leftToRight = false,
+  required,
   className,
   ...props
 }: FieldProps) {
@@ -32,6 +33,9 @@ export function Field({
       </FieldPrimitive.Label>
       <FieldPrimitive.Control
         dir={leftToRight ? "ltr" : undefined}
+        // Only the form's schema says what is wrong. With `required` itself, Base UI would judge too, and
+        // mark an empty field without a word.
+        aria-required={required}
         className={cn(
           "min-h-14 w-full rounded-md border border-line-strong bg-paper px-4 text-base transition-colors placeholder:text-muted focus-visible:border-ink focus-visible:outline-offset-0 disabled:opacity-60 data-invalid:border-danger",
           leftToRight && "bidi-override rtl:text-end",
