@@ -95,8 +95,7 @@ public sealed class SeveralAccountsTests(PayzoServer server)
         Assert.Equal([false, false, true], Receiving(await _browser.ShownAccountsAsync()));
 
         // Agreeing at the bank again renews a link, and changes nothing about where money arrives.
-        var number = accounts[0].Ending;
-        var chosen = await (await _browser.GoToBankAsync(server.Bank)).TapAsync(Linking.UseAccount, containing: number);
+        var chosen = await (await _browser.GoToBankAsync(server.Bank)).TapAsync(Linking.UseAccount, end: accounts[0].Ending);
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.ComeBackAsync((await chosen.TapAsync(Linking.Agree)).Address)).Status);
         Assert.Equal([false, false, true], Receiving(await _browser.ShownAccountsAsync()));
     }

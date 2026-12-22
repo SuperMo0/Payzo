@@ -151,7 +151,7 @@ public sealed class RemoveAccountTests(PayzoServer server)
         Assert.Equal("2", await server.LinksAtTheBankAsync(number));
 
         // Two minutes later it is still silent. Another try fails, and that is no reason to forget it.
-        var nextTry = await server.AskAsync("select try_at from banks.unused_permissions", name);
+        var nextTry = await server.AskAsync("select try_at::text from banks.unused_permissions", name);
         await using (server.Start(InMinutes(2), database, silent))
         {
             await UntilAsync(async () => await server.AskAsync($"select count(*) from banks.unused_permissions where try_at > '{nextTry}'", name) == "1");
