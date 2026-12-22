@@ -59,7 +59,11 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check
+      - run: pnpm test:unit
       - run: pnpm build
+      - run: pnpm --filter @payzo/e2e exec playwright install --with-deps chromium
+      - name: Test every shared component in the gallery
+        run: pnpm test:gallery
 
   api-client:
     name: API client matches the API
