@@ -133,7 +133,7 @@
     "receivesElsewhere": "What people send you arrives at {{bank}}, account ending in {{digits}}.",
     "receiveHere": "Receive money here",
     "remove": "Remove this account",
-    "removeText": "After that, Payzo can’t see this account or pay from it. Nothing changes at your bank, and you can link it again whenever you like.",
+    "removeText": "If you remove it, Payzo can’t see it or pay from it any more. Nothing changes at your bank, and you can link it again whenever you like.",
     "last": "You have no other account here, and without one you can’t pay or get paid.",
     "choose": {
       "title": "Where should your money arrive after that?",
