@@ -26,7 +26,7 @@ On your own computer nothing changes: the codes still wait in the inbox at <http
 
 **A limit is also a weapon.** The simplest protection is "five codes an hour for each number". But then anybody who dislikes you types your number five times, every hour, and you can never sign in. The limit that should protect you locks you out. This happens in many real systems. So with every limit, ask: who else could use it up?
 
-We have two answers. Your phone gets a mark when you sign in, and a phone with a mark has a limit of its own, which strangers can't touch. And if you have a new phone? Then think about where the stranger's five codes went: to *you*. Only you can read them. So you type one of them, that proves that you hold the number, and you get a fresh one.
+We have two answers. Your phone gets a mark when you sign in, and a phone with a mark has a limit of its own, which strangers can't touch. And if you have a new phone? Then think about where the stranger's five codes went: to *you*. Only you can read them. So you type one of them, that proves that you hold the number, and you get a fresh one. And if your phone was off, and they never arrived? Telegram tells us so after five minutes, and then they don't count.
 
 **Guessing doesn't start again.** A code has six digits and allows five tries. But what if somebody asks for a new code after each five? Then they get five more, and five more. So the wrong tries are counted for the number, over all its codes.
 

@@ -17,6 +17,9 @@ internal static class CodeProviders
     /// </summary>
     private static readonly TimeSpan OneTry = TimeSpan.FromSeconds(2.5);
 
+    private static readonly TimeSpan FirstBreak = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan LongestBreak = TimeSpan.FromMinutes(5);
+
     /// <summary>Marks a request that does the same thing once, however often it is sent.</summary>
     private static readonly HttpRequestOptionsKey<bool> SafeToRepeat = new(nameof(SafeToRepeat));
 
@@ -49,7 +52,10 @@ internal static class CodeProviders
                 // While the provider is down, people hear it at once instead of waiting for it.
                 resilience.CircuitBreaker.MinimumThroughput = 10;
                 resilience.CircuitBreaker.FailureRatio = 0.5;
-                resilience.CircuitBreaker.BreakDuration = TimeSpan.FromSeconds(15);
+                // Each time it still fails, the break doubles. Nobody knows whether such a question costs money, so each counts
+                // for the budget, and a day of them must not use it up.
+                resilience.CircuitBreaker.BreakDurationGenerator = failures => ValueTask.FromResult(
+                    FirstBreak * Math.Pow(2, Math.Min(failures.HalfOpenAttempts, 10)) is var time && time < LongestBreak ? time : LongestBreak);
             });
         services.AddTransient<ICodeSender>(provider => provider.GetRequiredService<TSender>());
     }

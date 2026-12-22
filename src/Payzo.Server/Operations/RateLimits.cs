@@ -48,6 +48,19 @@ internal sealed class RateLimits(IConnectionMultiplexer redis, TimeProvider time
     /// </summary>
     private const string GiveBack = "if redis.call('EXISTS', KEYS[1]) == 1 then redis.call('DECRBY', KEYS[1], ARGV[1]) end";
 
+    /// <summary>The first who asks for it gets it, and everybody after them finds nothing.</summary>
+    private const string GiveBackReceipt =
+        """
+        local counters = redis.call('GETDEL', KEYS[1])
+        if not counters then return end
+        for counter, amount in string.gmatch(counters, '(%S+) (%S+)') do
+          if redis.call('EXISTS', counter) == 1 then redis.call('DECRBY', counter, amount) end
+        end
+        """;
+
+    /// <summary>No window is longer, so after that there is nothing left to give back.</summary>
+    private static readonly TimeSpan LongestWindow = TimeSpan.FromDays(1);
+
     /// <param name="what">What is counted, and for whom. Never with personal data in it: use a keyed hash.</param>
     /// <param name="most">How many there can be in one window.</param>
     /// <param name="window">How long a window lasts.</param>
@@ -101,6 +114,18 @@ internal sealed class RateLimits(IConnectionMultiplexer redis, TimeProvider time
     /// <param name="counter">The <see cref="RateLimit.Counter"/> that counted it.</param>
     /// <param name="amount">How much of it to take back.</param>
     public Task GiveBackAsync(string counter, long amount) => redis.GetDatabase().ScriptEvaluateAsync(GiveBack, [counter], [amount]);
+
+    /// <summary>
+    /// Notes what was counted, for something that is known only later and by several: a code can turn out to be the owner's,
+    /// or never to have arrived, or both.
+    /// </summary>
+    public Task KeepReceiptAsync(Guid receipt, IEnumerable<RateLimit> limits) => redis.GetDatabase().StringSetAsync(
+        KeyOf(receipt), string.Join(' ', limits.Select(limit => $"{limit.Counter} {limit.Amount}")), LongestWindow);
+
+    /// <summary>Gives back what this receipt is for, once, however many ask for it.</summary>
+    public Task GiveBackAsync(Guid receipt) => redis.GetDatabase().ScriptEvaluateAsync(GiveBackReceipt, [KeyOf(receipt)]);
+
+    private static RedisKey KeyOf(Guid receipt) => $"receipt:{receipt:N}";
 
     /// <summary>The counter that was in use at this time.</summary>
     public static string CounterOf(Quota quota, DateTimeOffset at) => $"rate-limit:{quota.What}:{at.UtcTicks / quota.Window.Ticks}";

@@ -175,7 +175,7 @@ public sealed partial class TelegramTests(PayzoServer server)
             clock.Advance(TimeSpan.FromMinutes(1));
         }
 
-        Assert.InRange(questions, 15, 25);
+        Assert.InRange(questions, 15, 26); // without the longer breaks 70
 
         // It never waits for longer than five minutes.
         clock.Advance(TimeSpan.FromMinutes(5));

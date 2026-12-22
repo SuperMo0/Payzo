@@ -13,15 +13,12 @@ namespace Payzo.Server.Modules.Accounts.Codes;
 internal sealed record NoCode(CodeRefusal Reason, TimeSpan? Wait = null);
 
 /// <summary>A code that is on its way.</summary>
+/// <param name="Id">The message. It is also the receipt for what it was counted in for the number.</param>
 /// <param name="Code">Six digits.</param>
 /// <param name="Channel">How it was sent.</param>
 /// <param name="Group">Whose wrong guesses count together (<see cref="CodeGuesses"/>).</param>
 /// <param name="Tries">How many tries it allows: five, or what is left of those for all codes of the group.</param>
-/// <param name="Counters">
-/// Where it was counted for the number. Whoever proves the number takes it out there again. Otherwise the next stranger
-/// gets one code less, and notices that the owner uses Payzo.
-/// </param>
-internal sealed record SentCode(string Code, CodeChannel Channel, string Group, int Tries, string[] Counters);
+internal sealed record SentCode(Guid Id, string Code, CodeChannel Channel, string Group, int Tries);
 
 /// <summary>
 /// Makes codes and sends them, as long as no limit says otherwise. docs/adr/0009-codes-and-abuse.md explains the limits.
@@ -54,9 +51,13 @@ internal sealed class SignInCodes(
         // What strangers do with a number doesn't count for a phone that has proven it, nor the other way round.
         var group = isKnown ? $"{number}/{device.Id}" : number;
 
-        var here = await limits.TakeAllAsync(OfPhone(device, isKnown ? null : devices.NetworkOf(context)));
+        // Somebody can fill the limit of an address that they share with a whole city. Whoever holds the phone gets past it.
+        var holdsPhone = receivedCode is not null && await received.TakeAsync(phone, receivedCode);
+
+        var here = await limits.TakeAllAsync(OfPhone(device, isKnown || holdsPhone ? null : devices.NetworkOf(context)));
         if (Full(here) is { } fromHere)
         {
+            await KeepReceivedAsync();
             return Refuse(CodeRefusal.TooManyFromHere, fromHere.EndsIn);
         }
 
@@ -64,10 +65,9 @@ internal sealed class SignInCodes(
         var tries = MostTries;
         if (receivedCode is not null)
         {
-            // A wrong one still counts for this phone, or it could try them all.
-            if (!await received.TakeAsync(phone, receivedCode))
+            if (!holdsPhone)
             {
-                return Refuse(CodeRefusal.WrongReceivedCode);
+                return Refuse(CodeRefusal.WrongReceivedCode); // it still counts for this phone and its network
             }
 
             // Whoever holds the phone starts again, with tries that nobody else can use up.
@@ -91,15 +91,12 @@ internal sealed class SignInCodes(
         }
 
         var code = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture);
-        var (channel, refused) = await HandOverAsync(
+        var (sent, refused) = await HandOverAsync(
             phone, code, isKnown ? number : null, giveBack: () => limits.GiveBackAsync([.. here, .. forNumber]));
-        if (channel is not { } used)
+        if (sent is not { } message)
         {
             await limits.GiveBackAsync(forNumber);
-            if (receivedCode is not null)
-            {
-                await received.AddAsync(phone, receivedCode); // it brought nothing, so it still counts
-            }
+            await KeepReceivedAsync();
 
             // Asking about many numbers without Telegram still counts for this phone, because each answer tells a stranger something.
             if (refused!.Reason != CodeRefusal.Unreachable)
@@ -111,21 +108,25 @@ internal sealed class SignInCodes(
             return (null, refused);
         }
 
+        await limits.KeepReceiptAsync(message.Id, forNumber);
         await received.AddAsync(phone, code);
-        return (new(code, used, group, tries, [.. forNumber.Select(limit => limit.Counter)]), null);
+        return (new(message.Id, code, message.Channel, group, tries), null);
+
+        // It brought nothing, so it still counts.
+        Task KeepReceivedAsync() => holdsPhone ? received.AddAsync(phone, receivedCode!) : Task.CompletedTask;
     }
 
     /// <summary>Tries one way after the other. The first that works is used.</summary>
-    private async Task<(CodeChannel? Used, NoCode? Refused)> HandOverAsync(
+    private async Task<((Guid Id, CodeChannel Channel)? Sent, NoCode? Refused)> HandOverAsync(
         PhoneNumber phone, string code, string? knownNumber, Func<Task> giveBack)
     {
         var reason = CodeRefusal.Unreachable;
         foreach (var sender in senders)
         {
-            var paid = await budget.TakeAsync(sender.PriceUsd, knownNumber);
-            if (!paid.IsAllowed)
+            var payment = await budget.TakeAsync(sender.PriceUsd, knownNumber);
+            if (!payment.Money.IsAllowed)
             {
-                return (null, new(CodeRefusal.Paused, paid.EndsIn));
+                return (null, new(CodeRefusal.Paused, payment.Money.EndsIn));
             }
 
             Guid id;
@@ -137,18 +138,18 @@ internal sealed class SignInCodes(
             }
             catch
             {
-                await limits.GiveBackAsync(paid);
+                await budget.SettleAsync(payment, costUsd: 0, wasSent: false);
                 await giveBack();
                 throw;
             }
 
-            await budget.SettleAsync(paid, delivery.CostUsd);
+            await budget.SettleAsync(payment, delivery.CostUsd, wasSent: delivery.Result == CodeResult.Sent);
             await messages.FinishAsync(id, delivery);
             log.Finished(sender.Channel, delivery);
             switch (delivery.Result)
             {
                 case CodeResult.Sent:
-                    return (sender.Channel, null);
+                    return ((id, sender.Channel), null);
                 case CodeResult.Failed:
                     reason = CodeRefusal.NotSent;
                     break;

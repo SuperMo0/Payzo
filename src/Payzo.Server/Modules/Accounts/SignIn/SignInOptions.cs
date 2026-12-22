@@ -20,8 +20,8 @@ internal sealed class SignInOptions
     public CodeSender? CodeSender { get; init; }
 
     /// <summary>
-    /// Payzo's own address, such as <c>https://payzo.example</c>. An SMS tells people to type the code only there, and
-    /// Telegram sends its reports there. Needed with every real way to send codes.
+    /// Payzo's own address, such as <c>https://payzo.example</c>. The screen for the code and an SMS tell people to type it
+    /// only there, and Telegram sends its reports there. On a developer's own computer it may be without HTTPS.
     /// </summary>
     public Uri? PublicAddress { get; init; }
 
@@ -70,12 +70,13 @@ internal sealed class SignInOptions
                 ? ValidateOptionsResult.Fail($"{Section}:Country is not a country's two-letter code")
                 : options.CodeSender == SignIn.CodeSender.DeveloperInbox && !environment.IsDevelopment()
                     ? ValidateOptionsResult.Fail($"{Section}:CodeSender can't be the developer inbox outside a developer's own computer: anybody could read the codes there")
-                : options.CodeSender == SignIn.CodeSender.Telegram && !IsWebsite(options.PublicAddress)
+                : !IsWebsite(options.PublicAddress)
                     ? ValidateOptionsResult.Fail($"{Section}:PublicAddress has to be Payzo's own address, such as https://payzo.example")
                     : ValidateOptionsResult.Success;
 
-        private static bool IsWebsite(Uri? address) =>
-            address is not null && address.IsAbsoluteUri && address.Scheme == Uri.UriSchemeHttps && address.PathAndQuery == "/";
+        private bool IsWebsite(Uri? address) =>
+            address is not null && address.IsAbsoluteUri && address.PathAndQuery == "/"
+            && (address.Scheme == Uri.UriSchemeHttps || (address.Scheme == Uri.UriSchemeHttp && environment.IsDevelopment()));
     }
 }
 

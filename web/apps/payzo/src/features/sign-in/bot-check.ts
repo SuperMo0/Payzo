@@ -1,6 +1,5 @@
 import { getBotCheck } from "@/shared/api/generated/sign-in"
 import { refusalOf } from "@/shared/api/problem-of"
-import { UnreachableError } from "@/shared/api/send"
 
 /** This phone can't solve the sum, or couldn't load what solves it. */
 export class BotCheckError extends Error {
@@ -18,9 +17,13 @@ let next: Promise<string> | undefined
  * sees it. Call this when somebody starts to type, so that it is solved when they are done.
  */
 export function prepareBotCheck() {
-  next ??= solve()
-  // Whoever needs it hears that it failed. Until then it is nobody's problem.
-  next.catch(() => undefined)
+  if (next) return
+  const solving = solve()
+  next = solving
+  // If it fails while nobody waits for it, it is nobody's problem, and the next one may work.
+  solving.catch(() => {
+    if (next === solving) next = undefined
+  })
 }
 
 /** Asks for a code with the solution, which `prepareBotCheck` may have ready. */
@@ -44,14 +47,12 @@ function take() {
 }
 
 async function solve() {
-  try {
-    const [question, { solution }] = await Promise.all([
-      getBotCheck(),
-      import("./bot-check-solver"),
-    ])
-    return await solution(question)
-  } catch (error) {
-    // Without a connection, that is what the person has to hear.
-    throw error instanceof UnreachableError ? error : new BotCheckError(error)
-  }
+  // If this fails, the person hears of the connection or of our server, and nothing about their phone.
+  const question = await getBotCheck()
+  const { solution } = await import("./bot-check-solver").catch(blamePhone)
+  return solution(question).catch(blamePhone)
+}
+
+function blamePhone(error: unknown): never {
+  throw new BotCheckError(error)
 }

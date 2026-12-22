@@ -813,7 +813,8 @@
           "resendInSeconds",
           "codeWasSent",
           "channel",
-          "channels"
+          "channels",
+          "address"
         ],
         "type": "object",
         "properties": {
@@ -841,6 +842,9 @@
             "items": {
               "$ref": "#/components/schemas/CodeChannel"
             }
+          },
+          "address": {
+            "type": "string"
           }
         }
       },

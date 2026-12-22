@@ -63,10 +63,11 @@ internal sealed class TelegramGateway(
                 "checkSendAbility", new { PhoneNumber = message.Phone.International }, CodeProviders.SnakeCase);
             if (asked is not { Ok: true, Result.RequestId: { } requestId })
             {
-                // Telegram has no list of its errors. Those about the number itself start like this.
-                return asked?.Error?.StartsWith("PHONE_NUMBER_", StringComparison.Ordinal) == true
-                    ? new(CodeResult.Unreachable, CostUsd: 0)
-                    : Failed(asked?.Error, cost: 0);
+                // Telegram has no list of its errors. Those about the number itself start like this. An error costs nothing. If
+                // somebody in between answered with a page of their own, nobody knows whether we paid.
+                return asked is not { Ok: false, Error: { } refusal } ? Failed(reason: null, PriceUsd)
+                    : refusal.StartsWith("PHONE_NUMBER_", StringComparison.Ordinal) ? new(CodeResult.Unreachable, CostUsd: 0)
+                    : Failed(refusal, cost: 0);
             }
 
             var cost = asked.Result.RequestCost;

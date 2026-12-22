@@ -4,6 +4,10 @@ using Payzo.Server.Operations;
 
 namespace Payzo.Server.Modules.Accounts.Codes;
 
+/// <param name="Money">What was kept free for a message, or the limit that had no room for it.</param>
+/// <param name="Share">Which of the few codes this is that one number gets from what is kept for known phones.</param>
+internal sealed record Payment(RateLimit Money, RateLimit? Share = null);
+
 /// <summary>
 /// What may be spent on codes in a day (<see cref="SignInOptions.DailyBudgetUsd"/>). It counts money and not messages,
 /// because an SMS costs many times as much as a message in Telegram. A fifth is kept for phones that have proven the
@@ -24,26 +28,26 @@ internal sealed class CodeBudget(RateLimits limits, IOptions<SignInOptions> opti
     /// <summary>Keeps the price free, before the message is sent. The operator hears of the first refusal of the day.</summary>
     /// <param name="priceUsd">What it costs at most.</param>
     /// <param name="knownNumber">The lookup of the number, if this phone has proven it before.</param>
-    public async Task<RateLimit> TakeAsync(decimal priceUsd, string? knownNumber)
+    public async Task<Payment> TakeAsync(decimal priceUsd, string? knownNumber)
     {
         var budget = options.Value.DailyBudgetUsd;
         var paid = await TakeUpToAsync(budget * ForEverybody, priceUsd);
         if (paid.IsAllowed)
         {
-            return paid;
+            return new(paid);
         }
 
         if (knownNumber is null)
         {
             log.SignUpPaused(await IsFirstTodayAsync("sign-up"), budget);
-            return paid;
+            return new(paid);
         }
 
         var share = await limits.TakeAsync($"code-budget-rest/{knownNumber}", FromTheRestADay, Day);
         if (!share.IsAllowed)
         {
             log.StillPaused();
-            return share;
+            return new(share);
         }
 
         paid = await TakeUpToAsync(budget, priceUsd);
@@ -51,9 +55,10 @@ internal sealed class CodeBudget(RateLimits limits, IOptions<SignInOptions> opti
         {
             await limits.GiveBackAsync(share);
             log.SignInPaused(await IsFirstTodayAsync("sign-in"), budget);
+            return new(paid);
         }
 
-        return paid;
+        return new(paid, share);
     }
 
     private Task<RateLimit> TakeUpToAsync(decimal mostUsd, decimal priceUsd) =>
@@ -61,8 +66,15 @@ internal sealed class CodeBudget(RateLimits limits, IOptions<SignInOptions> opti
 
     private async Task<bool> IsFirstTodayAsync(string what) => (await limits.TakeAsync($"code-budget-told/{what}", 1, Day)).IsAllowed;
 
-    /// <summary>When it is known what the message really cost.</summary>
-    public Task SettleAsync(RateLimit paid, decimal costUsd) => limits.GiveBackAsync(paid.Counter, paid.Amount - Micros(costUsd));
+    /// <summary>When it is known what the message really cost. Only one that was sent uses up a share.</summary>
+    public async Task SettleAsync(Payment payment, decimal costUsd, bool wasSent)
+    {
+        await limits.GiveBackAsync(payment.Money.Counter, payment.Money.Amount - Micros(costUsd));
+        if (!wasSent && payment.Share is { } share)
+        {
+            await limits.GiveBackAsync(share);
+        }
+    }
 
     /// <summary>The provider gave the money back, so that day can spend it again.</summary>
     public Task RefundAsync(decimal costUsd, DateTimeOffset sentAt) =>

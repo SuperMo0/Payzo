@@ -71,7 +71,9 @@ export function CodeScreen() {
       </p>
       {/* Telegram writes its message itself, so this is the only place to say it. */}
       <p id={warningId} className="mt-2 text-sm">
-        {t("signIn.code.warning", { address: addressText() })}
+        {t("signIn.code.warning", {
+          address: addressText(signIn?.address ?? ""),
+        })}
       </p>
       <Form
         className="mt-6"

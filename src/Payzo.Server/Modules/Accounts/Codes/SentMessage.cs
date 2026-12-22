@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Payzo.Server.Modules.Accounts.Customers;
+using Payzo.Server.Operations;
 
 namespace Payzo.Server.Modules.Accounts.Codes;
 
@@ -10,6 +11,7 @@ namespace Payzo.Server.Modules.Accounts.Codes;
 /// </summary>
 internal sealed class SentMessage
 {
+    /// <summary>Also the name of the receipt for what it was counted in (<see cref="RateLimits.KeepReceiptAsync"/>).</summary>
     public required Guid Id { get; init; }
 
     public required CodeChannel Channel { get; init; }
@@ -49,7 +51,8 @@ internal sealed class SentMessage
 }
 
 /// <summary>Writes down each message, first that it is about to go out and then what became of it.</summary>
-internal sealed class SentMessages(AccountsDbContext database, CodeBudget budget, TimeProvider time, CodeLog log)
+internal sealed class SentMessages(
+    AccountsDbContext database, CodeBudget budget, RateLimits limits, TimeProvider time, CodeLog log)
 {
     /// <summary>Before it goes out, so that none is ever sent, and paid for, without a record.</summary>
     public async Task<Guid> StartAsync(ICodeSender sender, PhoneNumber phone)
@@ -114,6 +117,13 @@ internal sealed class SentMessages(AccountsDbContext database, CodeBudget budget
         if (comesBack)
         {
             await budget.RefundAsync(message.CostUsd, message.SentAt);
+        }
+
+        // The owner's phone was off, so they have no code to type. Then it doesn't count for the number either, or a stranger
+        // could keep them out. A repeated report finds nothing left to give back.
+        if (message.Result == CodeResult.Expired)
+        {
+            await limits.GiveBackAsync(message.Id);
         }
 
         log.Reported(message.Channel, message.Result);

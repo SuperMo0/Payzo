@@ -54,13 +54,23 @@ public sealed class CodeBudgetTests(PayzoServer server) : IAsyncLifetime
         var redis = server.RedisOfItsOwn;
         await using var one = server.Start(_clock, ("SignIn:DailyBudgetUsd", "0.05"), redis);
         await using var other = server.Start(_clock, ("SignIn:DailyBudgetUsd", "0.05"), redis);
-        var numbers = Enumerable.Range(0, 30).Select(_ => Browser.NewNumber()).ToArray();
+        for (var day = 0; day < 5; day++)
+        {
+            // The sums are solved before, so that nothing holds the requests apart.
+            var requests = await Task.WhenAll(Enumerable.Range(0, 60).Select(async i =>
+            {
+                var browser = new Browser(i % 2 == 0 ? one.Http : other.Http);
+                return (Browser: browser, Number: Browser.NewNumber(), Solution: await browser.SolveBotCheckAsync());
+            }));
 
-        var answers = await Task.WhenAll(numbers.Select((number, i) => new Browser(i % 2 == 0 ? one.Http : other.Http).AskForCodeAsync(number)));
+            var answers = await Task.WhenAll(requests.Select(request =>
+                request.Browser.PostAsync("/sign-in/code", new { phone = request.Number, botCheck = request.Solution })));
 
-        Assert.Equal(4, answers.Count(answer => answer.Step == "code"));
-        Assert.Equal(26, answers.Count(answer => answer.Problem == "sign-up-paused"));
-        Assert.Equal(4, numbers.Sum(PretendTelegram.Shared.QuestionsAbout));
+            Assert.Equal(4, answers.Count(answer => answer.Step == "code"));
+            Assert.Equal(56, answers.Count(answer => answer.Problem == "sign-up-paused"));
+            Assert.Equal(4, requests.Sum(request => PretendTelegram.Shared.QuestionsAbout(request.Number)));
+            _clock.Advance(TimeSpan.FromDays(1));
+        }
     }
 
     /// <summary>A robot that has a number can sign in with it, but not use up what is kept for everybody who has signed in.</summary>

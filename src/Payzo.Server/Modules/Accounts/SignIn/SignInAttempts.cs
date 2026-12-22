@@ -43,10 +43,10 @@ internal sealed class SignInAttempts(
     public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// The fields that remember what this sign-in used up for the number: each is called after a counter of
-    /// <see cref="RateLimits"/>.
+    /// The fields with the receipts for what this sign-in used up for the number (<see cref="RateLimits.KeepReceiptAsync"/>):
+    /// one for each code and for each wrong guess.
     /// </summary>
-    private const string Counted = "counted/";
+    private const string Receipt = "receipt/";
 
     /// <summary>How long somebody can take for one step.</summary>
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
@@ -86,16 +86,22 @@ internal sealed class SignInAttempts(
         return 1
         """;
 
-    /// <summary>
-    /// Remembers what a wrong guess was counted in. Answers no if the number has been proven meanwhile: then nobody would
-    /// come back for it.
-    /// </summary>
-    private const string Remember =
+    private const string SaveCode =
         """
-        if redis.call('EXISTS', KEYS[1]) == 0 then return 1 end
         if redis.call('HEXISTS', KEYS[1], 'proven') == 1 then return 0 end
-        for i = 1, #ARGV do redis.call('HINCRBY', KEYS[1], ARGV[i], 1) end
+        redis.call('HSET', KEYS[1], unpack(ARGV, 2))
+        redis.call('PEXPIRE', KEYS[1], ARGV[1])
         return 1
+        """;
+
+    /// <summary>
+    /// Notes the receipt of a wrong guess. Answers yes if the number has been proven meanwhile: then nobody comes for it.
+    /// </summary>
+    private const string KeepReceipt =
+        """
+        if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
+        redis.call('HSET', KEYS[1], ARGV[1], 1)
+        return redis.call('HEXISTS', KEYS[1], 'proven')
         """;
 
     private IDatabase Store => redis.GetDatabase();
@@ -126,8 +132,11 @@ internal sealed class SignInAttempts(
     /// <summary>Starts over in this browser, with a number and its first code.</summary>
     public async Task<SignInAttempt> StartAsync(HttpContext context, PhoneNumber phone, SentCode sent)
     {
+        HashEntry[] receipts = [];
         if (await FindAsync(context.Request) is { } previous)
         {
+            // Whoever types the same number again goes on: once they prove it, all of it was theirs.
+            receipts = previous.Phone == phone ? await ReceiptsOfAsync(previous) : [];
             await Store.KeyDeleteAsync(KeyOf(previous.Id));
         }
 
@@ -136,8 +145,9 @@ internal sealed class SignInAttempts(
         attempt = await SaveCodeAsync(
             attempt,
             sent,
+            [.. receipts,
             new("phone", encryption.Encrypt(phone.International, PhonePlace(attempt.Id)).Value),
-            new("session", attempt.SessionId.ToString()));
+            new("session", attempt.SessionId.ToString())]);
         // Longer than any step: Redis decides when it is over, and can say so.
         Cookie.Set(context, secret, TimeSpan.FromHours(1));
         return attempt;
@@ -157,7 +167,9 @@ internal sealed class SignInAttempts(
     public Task GiveResendBackAsync(SignInAttempt attempt) =>
         Store.ScriptEvaluateAsync(GiveResendBack, [KeyOf(attempt.Id)], [attempt.ResendAt.ToUnixTimeMilliseconds()]);
 
-    /// <summary>Puts a new code in the place of the last one.</summary>
+    /// <summary>
+    /// Puts a new code in the place of the last one, unless that one arrived after all and the person has typed it meanwhile.
+    /// </summary>
     public Task<SignInAttempt> ReplaceCodeAsync(SignInAttempt attempt, SentCode sent) => SaveCodeAsync(attempt, sent);
 
     /// <summary>
@@ -189,10 +201,14 @@ internal sealed class SignInAttempts(
 
         if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(expected), Encoding.ASCII.GetBytes(HashOf(attempt.Id, code))))
         {
-            if (isAllowed && !(bool)await Store.ScriptEvaluateAsync(
-                Remember, [KeyOf(attempt.Id)], [.. guess.Select(limit => (RedisValue)(Counted + limit.Counter))]))
+            if (isAllowed)
             {
-                await guesses.GiveBackAsync(guess);
+                var receipt = Guid.CreateVersion7();
+                await limits.KeepReceiptAsync(receipt, guess);
+                if ((bool)await Store.ScriptEvaluateAsync(KeepReceipt, [KeyOf(attempt.Id)], [Receipt + receipt.ToString("N")]))
+                {
+                    await limits.GiveBackAsync(receipt);
+                }
             }
 
             if (isLast || !isAllowed)
@@ -227,14 +243,14 @@ internal sealed class SignInAttempts(
     /// </summary>
     private async Task ForgetWhatWasCountedAsync(SignInAttempt attempt)
     {
-        foreach (var field in await Store.HashGetAllAsync(KeyOf(attempt.Id)))
+        foreach (var field in await ReceiptsOfAsync(attempt))
         {
-            if (field.Name.ToString() is var name && name.StartsWith(Counted, StringComparison.Ordinal))
-            {
-                await limits.GiveBackAsync(name[Counted.Length..], (long)field.Value);
-            }
+            await limits.GiveBackAsync(Guid.Parse(field.Name.ToString()[Receipt.Length..]));
         }
     }
+
+    private async Task<HashEntry[]> ReceiptsOfAsync(SignInAttempt attempt) =>
+        [.. (await Store.HashGetAllAsync(KeyOf(attempt.Id))).Where(field => field.Name.ToString().StartsWith(Receipt, StringComparison.Ordinal))];
 
     /// <summary>The person is signed in.</summary>
     public async Task FinishAsync(HttpContext context, SignInAttempt attempt)
@@ -244,30 +260,31 @@ internal sealed class SignInAttempts(
         Cookie.Delete(context);
     }
 
+    /// <returns>The attempt as it is now. If its number has been proven meanwhile, the code is of no use any more.</returns>
     private async Task<SignInAttempt> SaveCodeAsync(SignInAttempt attempt, SentCode sent, params HashEntry[] fields)
     {
         var now = time.GetUtcNow();
         var resendAt = now + ResendAfter;
-        var transaction = Store.CreateTransaction();
-        _ = transaction.HashSetAsync(
-            KeyOf(attempt.Id),
-            [
-                .. fields,
-                new("code", HashOf(attempt.Id, sent.Code)),
-                new("group", sent.Group),
-                new("channel", sent.Channel.ToString()),
-                new("code_expires", (now + CodeLifetime).ToUnixTimeMilliseconds()),
-                new("tries_left", sent.Tries),
-                new("tried", 0),
-                new("resend_at", resendAt.ToUnixTimeMilliseconds()),
-            ]);
-        foreach (var counter in sent.Counters)
+        HashEntry[] all =
+        [
+            .. fields,
+            new("code", HashOf(attempt.Id, sent.Code)),
+            new("group", sent.Group),
+            new("channel", sent.Channel.ToString()),
+            new("code_expires", (now + CodeLifetime).ToUnixTimeMilliseconds()),
+            new("tries_left", sent.Tries),
+            new("tried", 0),
+            new("resend_at", resendAt.ToUnixTimeMilliseconds()),
+            new(Receipt + sent.Id.ToString("N"), 1),
+        ];
+        var isSaved = (bool)await Store.ScriptEvaluateAsync(
+            SaveCode, [KeyOf(attempt.Id)], [(long)Lifetime.TotalMilliseconds, .. all.SelectMany(field => (RedisValue[])[field.Name, field.Value])]);
+        if (!isSaved)
         {
-            _ = transaction.HashIncrementAsync(KeyOf(attempt.Id), Counted + counter);
+            await limits.GiveBackAsync(sent.Id);
+            return attempt with { IsProven = true };
         }
 
-        _ = transaction.KeyExpireAsync(KeyOf(attempt.Id), Lifetime);
-        await transaction.ExecuteAsync();
         return attempt with { ResendAt = resendAt, Channel = sent.Channel };
     }
 

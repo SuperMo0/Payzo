@@ -21,6 +21,9 @@ internal sealed class SmsOptions
     /// <item>Infobip has given a quote for Syria, and <see cref="PriceUsd"/> says that price: the daily budget counts with it.</item>
     /// <item>A <see cref="Sender"/> name is registered for Syriatel and for MTN.</item>
     /// <item>Codes have really arrived at +963 numbers of both operators.</item>
+    /// <item>A slow Telegram and an SMS after it fit into the 10 seconds that the app waits. With the times in
+    /// <see cref="CodeProviders"/> they can take a little longer, and then the person hears that Payzo can't be reached,
+    /// although the SMS comes.</item>
     /// </list>
     /// </summary>
     public bool IsOn { get; init; }
@@ -87,8 +90,10 @@ internal sealed class InfobipSms(
                 return new(CodeResult.Sent, PriceUsd, answer!.Messages![0].MessageId);
             }
 
+            // Only a clear no is free: a refused message, or a request that is our mistake (E400 and so on).
+            var isRefused = status?.GroupName is "REJECTED" or "UNDELIVERABLE" || answer?.ErrorCode?.StartsWith("E4", StringComparison.Ordinal) == true;
             log.ProviderFailed(Channel, status?.Name ?? answer?.ErrorCode ?? "an answer that makes no sense");
-            return new(CodeResult.Failed, CostUsd: 0);
+            return new(CodeResult.Failed, isRefused ? 0 : PriceUsd);
         }
         catch (Exception error) when (error.IsNoAnswer())
         {
