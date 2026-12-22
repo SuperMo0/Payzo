@@ -10,7 +10,9 @@ export const SignInResponse = /*#__PURE__*/ zod.object({
   "step": /*#__PURE__*/ zod.enum(['phone', 'code', 'choosePin', 'verifyPin']),
   "phone": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
   "resendInSeconds": /*#__PURE__*/ zod.int(),
-  "codeWasSent": /*#__PURE__*/ zod.boolean()
+  "codeWasSent": /*#__PURE__*/ zod.boolean(),
+  "channel": /*#__PURE__*/ zod.union([/*#__PURE__*/ zod.null(),/*#__PURE__*/ zod.union([/*#__PURE__*/ zod.literal('telegram'),/*#__PURE__*/ zod.literal('sms'),/*#__PURE__*/ zod.literal(null)])]),
+  "channels": /*#__PURE__*/ zod.array(/*#__PURE__*/ zod.union([/*#__PURE__*/ zod.literal('telegram'),/*#__PURE__*/ zod.literal('sms'),/*#__PURE__*/ zod.literal(null)]))
 })
 
 export type SignInResponse = zod.input<typeof SignInResponse>;

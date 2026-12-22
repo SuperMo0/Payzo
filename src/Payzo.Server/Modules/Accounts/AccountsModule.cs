@@ -1,6 +1,8 @@
+using System.Net.Http.Headers;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Codes;
+using Payzo.Server.Modules.Accounts.Codes.Providers;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Modules.Accounts.Sessions;
 using Payzo.Server.Modules.Accounts.SignIn;
@@ -20,6 +22,10 @@ internal sealed class AccountsModule : IModule
             .ValidateDataAnnotations()
             .ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<SignInOptions>, SignInOptions.Validator>();
+        builder.Services.AddOptions<BotCheckOptions>()
+            .BindConfiguration(BotCheckOptions.Section)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         builder.Services.AddOptions<SessionLifetimes>()
             .BindConfiguration(SessionLifetimes.Section)
             .ValidateDataAnnotations()
@@ -27,14 +33,8 @@ internal sealed class AccountsModule : IModule
 
         builder.Services.AddSingleton<Phones>();
         builder.Services.AddSingleton<SignInLog>();
-        builder.Services.AddSingleton<SignInCodes>();
-        builder.Services.AddSingleton<DeveloperInbox>();
-        builder.Services.AddSingleton<ICodeSender>(services =>
-            services.GetRequiredService<IOptions<SignInOptions>>().Value.CodeSender switch
-            {
-                CodeSender.DeveloperInbox => services.GetRequiredService<DeveloperInbox>(),
-                var other => throw new InvalidOperationException($"Nothing sends codes with {other}."),
-            });
+        builder.Services.AddSingleton<BotCheck>();
+        AddCodes(builder);
         builder.Services.AddSingleton<SignInAttempts>();
         builder.Services.AddSingleton<PinTurns>();
         builder.Services.AddScoped<CustomerDirectory>();
@@ -42,6 +42,45 @@ internal sealed class AccountsModule : IModule
 
         builder.Services.AddCustomerIdentity();
         builder.Services.AddSessions();
+    }
+
+    /// <summary>Everything around the codes: who gets one, how it is sent, and what it costs.</summary>
+    private static void AddCodes(IHostApplicationBuilder builder)
+    {
+        builder.Services.AddSingleton<CodeLog>();
+        builder.Services.AddSingleton<CodeBudget>();
+        builder.Services.AddSingleton<CodeGuesses>();
+        builder.Services.AddSingleton<Devices>();
+        builder.Services.AddSingleton<ReceivedCodes>();
+        builder.Services.AddScoped<SentMessages>();
+        builder.Services.AddScoped<SignInCodes>();
+
+        builder.Services.AddOptions<TelegramOptions>()
+            .BindConfiguration(TelegramOptions.Section)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<TelegramOptions>, TelegramOptions.Validator>();
+        builder.Services.AddOptions<SmsOptions>()
+            .BindConfiguration(SmsOptions.Section)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<SmsOptions>, SmsOptions.Validator>();
+
+        // The order matters: SMS costs much more, so it comes second. A setting that makes no sense stops the server later.
+        if (builder.Configuration[$"{SignInOptions.Section}:{nameof(SignInOptions.CodeSender)}"] == nameof(CodeSender.DeveloperInbox))
+        {
+            builder.Services.AddSingleton<DeveloperInbox>();
+            builder.Services.AddSingleton<ICodeSender>(services => services.GetRequiredService<DeveloperInbox>());
+            return;
+        }
+
+        builder.Services.AddCodeProvider<TelegramGateway, TelegramOptions>(
+            telegram => telegram.Address, telegram => new AuthenticationHeaderValue("Bearer", telegram.Token));
+        if (builder.Configuration.GetValue<bool>($"{SmsOptions.Section}:{nameof(SmsOptions.IsOn)}"))
+        {
+            builder.Services.AddCodeProvider<InfobipSms, SmsOptions>(
+                sms => sms.Address!, sms => new AuthenticationHeaderValue("App", sms.ApiKey));
+        }
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)
@@ -54,6 +93,7 @@ internal sealed class AccountsModule : IModule
 
         var beforeSignIn = api.MapGroup("").AllowAnonymous();
         beforeSignIn.MapGetSignIn();
+        beforeSignIn.MapGetBotCheck();
         beforeSignIn.MapAskForCode();
         beforeSignIn.MapCheckCode();
         beforeSignIn.MapSignIn();
@@ -62,6 +102,10 @@ internal sealed class AccountsModule : IModule
         if (api.ServiceProvider.GetRequiredService<IOptions<SignInOptions>>().Value.CodeSender == CodeSender.DeveloperInbox)
         {
             api.MapReadDeveloperInbox();
+        }
+        else
+        {
+            api.MapTelegramReports();
         }
     }
 }

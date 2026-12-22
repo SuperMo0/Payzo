@@ -24,10 +24,12 @@ import type {
 } from '@tanstack/react-query';
 
 import {
+  BotCheckQuestion,
   SignInResponse
 } from './model';
 import type {
   AskForCodeRequest,
+  AskForNewCodeRequest,
   CheckCodeRequest,
   ProblemDetails,
   SignInRequest
@@ -250,7 +252,109 @@ export const useSignIn = <TError = ErrorType<ProblemDetails>,
       > => {
       return useMutation(getSignInMutationOptions(options), queryClient);
     }
-    export const getAskForCodeUrl = () => {
+    export const getGetBotCheckUrl = () => {
+
+
+
+
+  return `/api/v1/sign-in/bot-check`
+}
+
+/**
+ * @summary A sum that the app has to solve before it can ask for a code.
+ */
+export const getBotCheck = async ( options?: Parameters<typeof request>[1]): Promise<BotCheckQuestion> => {
+
+  return request<BotCheckQuestion>(getGetBotCheckUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+    ,
+    schema: BotCheckQuestion
+  }
+);}
+
+
+
+
+
+export const getGetBotCheckQueryKey = () => {
+    const queryKey = [
+    `/api/v1/sign-in/bot-check`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getBotCheck>>, ErrorType<ProblemDetails>>;
+    }
+
+
+export const getGetBotCheckQueryOptions = <TData = Awaited<ReturnType<typeof getBotCheck>>, TError = ErrorType<ProblemDetails>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBotCheck>>, TError, TData>>, request?: SecondParameter<typeof request>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBotCheckQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBotCheck>>> = ({ signal }) => getBotCheck({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBotCheck>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBotCheck>>, TError> }
+}
+
+export type GetBotCheckQueryResult = NonNullable<Awaited<ReturnType<typeof getBotCheck>>>
+export type GetBotCheckQueryError = ErrorType<ProblemDetails>
+
+
+/** @summary A sum that the app has to solve before it can ask for a code. */
+export function useGetBotCheck<TData = Awaited<ReturnType<typeof getBotCheck>>, TError = ErrorType<ProblemDetails>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBotCheck>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBotCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getBotCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBotCheck>>, TError> }
+/** @summary A sum that the app has to solve before it can ask for a code. */
+export function useGetBotCheck<TData = Awaited<ReturnType<typeof getBotCheck>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBotCheck>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBotCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getBotCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBotCheck>>, TError> }
+/** @summary A sum that the app has to solve before it can ask for a code. */
+export function useGetBotCheck<TData = Awaited<ReturnType<typeof getBotCheck>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBotCheck>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBotCheck>>, TError> }
+/** @summary A sum that the app has to solve before it can ask for a code. */
+export function useGetBotCheck<TData = Awaited<ReturnType<typeof getBotCheck>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBotCheck>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBotCheck>>, TError> } {
+
+  const queryOptions = getGetBotCheckQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBotCheck>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getAskForCodeUrl = () => {
 
 
 
@@ -333,14 +437,14 @@ export const useAskForCode = <TError = ErrorType<ProblemDetails>,
 /**
  * @summary Sends another code, which replaces the last one.
  */
-export const askForNewCode = async ( options?: Parameters<typeof request>[1]): Promise<SignInResponse> => {
+export const askForNewCode = async (askForNewCodeRequest: AskForNewCodeRequest, options?: Parameters<typeof request>[1]): Promise<SignInResponse> => {
 
   return request<SignInResponse>(getAskForNewCodeUrl(),
   {
     ...options,
-    method: 'POST'
-
-    ,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(askForNewCodeRequest),
     schema: SignInResponse
   }
 );}
@@ -352,8 +456,8 @@ export const askForNewCode = async ( options?: Parameters<typeof request>[1]): P
 export const getAskForNewCodeMutationKey = () => ['askForNewCode'] as const;
 
 export const getAskForNewCodeMutationOptions = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForNewCode>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
-): UseMutationOptions<Awaited<ReturnType<typeof askForNewCode>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForNewCode>>, TError,AskForNewCodeMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof askForNewCode>>, TError,AskForNewCodeMutationVariables, TContext> => {
 
 const mutationKey = getAskForNewCodeMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -365,10 +469,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof askForNewCode>>, void> = () => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof askForNewCode>>, AskForNewCodeMutationVariables> = (props) => {
+          const {data} = props ?? {};
 
-
-          return  askForNewCode(requestOptions)
+          return  askForNewCode(data,requestOptions)
         }
 
 
@@ -379,17 +483,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type AskForNewCodeMutationResult = NonNullable<Awaited<ReturnType<typeof askForNewCode>>>
-
+    export type AskForNewCodeMutationBody = AskForNewCodeRequest
     export type AskForNewCodeMutationError = ErrorType<ProblemDetails>
-
+    export type AskForNewCodeMutationVariables = {data: AskForNewCodeRequest}
 
     /** @summary Sends another code, which replaces the last one. */
 export const useAskForNewCode = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForNewCode>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForNewCode>>, TError,AskForNewCodeMutationVariables, TContext>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof askForNewCode>>,
         TError,
-        void,
+        AskForNewCodeMutationVariables,
         TContext
       > => {
       return useMutation(getAskForNewCodeMutationOptions(options), queryClient);

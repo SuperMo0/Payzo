@@ -26,11 +26,12 @@ internal static class Telemetry
             .WithTracing(tracing => tracing
                 .AddAspNetCoreInstrumentation(options =>
                     options.Filter = context => !context.Request.Path.StartsWithSegments("/health"))
+                .AddSource("System.Net.Http") // the calls to others: their address, never what was sent
                 .AddNpgsql())
             .WithMetrics(metrics => metrics
                 .AddAspNetCoreInstrumentation()
                 .AddRuntimeInstrumentation()
-                .AddMeter("Npgsql"))
+                .AddMeter("Npgsql", "Payzo.*"))
             // Sends "Code {Code} sent" and the code separately, so the collector can mask it by its name.
             .WithLogging(configureBuilder: null, options => options.IncludeFormattedMessage = false);
 

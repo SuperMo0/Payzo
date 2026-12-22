@@ -2,16 +2,11 @@ namespace Payzo.Server.Modules.Accounts.SignIn;
 
 /// <summary>
 /// One line for everything that proves who somebody is, or fails to, so that an attack can be seen and counted
-/// (OWASP ASVS 5, 16.3.1). It says which customer, if that is known, and never which number.
+/// (OWASP ASVS 5, 16.3.1). It says which customer, if that is known, and never which number. What happens to the codes
+/// themselves is in <see cref="Codes.CodeLog"/>.
 /// </summary>
 internal sealed partial class SignInLog(ILogger<SignInLog> logger)
 {
-    [LoggerMessage(LogLevel.Information, "A sign-in code was sent.")]
-    public partial void CodeSent();
-
-    [LoggerMessage(LogLevel.Warning, "A phone number got too many sign-in codes and has to wait.")]
-    public partial void TooManyCodes();
-
     [LoggerMessage(LogLevel.Warning, "A sign-in code was wrong.")]
     public partial void WrongCode();
 

@@ -28,6 +28,30 @@ public sealed class PayzoServer : IAsyncLifetime
 
     private readonly RedisContainer _redis = new RedisBuilder("redis:8").Build();
 
+    /// <summary>
+    /// What the server needs outside a developer's own computer. The secrets are made anew each time, and Telegram is a
+    /// pretend one.
+    /// </summary>
+    private static (string Name, string Value)[] Settings =>
+    [
+        ("Keys:DataProtection:0", Certificate),
+        ("Keys:Hashing", Hashing),
+        ("SignIn:CodeSender", "Telegram"),
+        ("SignIn:PublicAddress", "https://payzo.example"),
+        ("SignIn:Telegram:Token", PretendTelegram.Token),
+        ("SignIn:Telegram:Address", PretendTelegram.Shared.Address),
+        // Enough for all tests of a day together. CodeBudgetTests has a small one.
+        ("SignIn:DailyBudgetUsd", "1000"),
+        // A sum that takes no time. BotCheckTests has the real one.
+        ("SignIn:BotCheck:Tries", "2"),
+        ("SignIn:BotCheck:Rounds", "1"),
+    ];
+
+    /// <summary>The certificate that opens the keys in the database.</summary>
+    public static string Certificate { get; } = KeysTests.NewCertificate();
+
+    private static readonly string Hashing = KeysTests.NewHashingKey();
+
     private RunningServer? _server;
     private int _redisDatabases;
 
@@ -65,6 +89,13 @@ public sealed class PayzoServer : IAsyncLifetime
         return SettingFor(name);
     }
 
+    /// <summary>
+    /// A copy as it runs on a developer's own computer, where the codes wait in an inbox. Its keys are those of the
+    /// others, because it shares their database.
+    /// </summary>
+    public RunningServer StartForDeveloper() =>
+        Start(settings: [(WebHostDefaults.EnvironmentKey, "Development"), ("SignIn:CodeSender", "DeveloperInbox"), RedisOfItsOwn]);
+
     /// <summary>For a test that holds something in such a database while others want it.</summary>
     public string ConnectionOfOwner(string name) => In(name, Database("payzo_owner", "local-only-owner"));
 
@@ -84,14 +115,17 @@ public sealed class PayzoServer : IAsyncLifetime
     public RunningServer StartWithoutRedis() => new(AppDatabase, "127.0.0.1:1,connectTimeout=200");
 
     /// <summary>
-    /// Tries to run the server as its own program with these settings, outside a developer's computer, and
-    /// returns what it printed when it gave up.
+    /// Tries to run the server as its own program with these settings and no others, and returns what it printed when it
+    /// gave up.
     /// </summary>
     public Task<string> RefusesToStartInProductionAsync(params (string Name, string Value)[] settings) =>
-        RefusesToStartAsync([("ASPNETCORE_ENVIRONMENT", "Production"), .. settings]);
+        GivesUpAsync(settings);
 
-    /// <summary>The same, on a developer's computer.</summary>
-    public async Task<string> RefusesToStartAsync(params (string Name, string Value)[] settings)
+    /// <summary>The same, with these settings on top of the good ones.</summary>
+    public Task<string> RefusesToStartAsync(params (string Name, string Value)[] settings) =>
+        GivesUpAsync([.. Settings, .. settings]);
+
+    private async Task<string> GivesUpAsync((string Name, string Value)[] settings)
     {
         using var program = Run([], AppDatabase, [("ASPNETCORE_URLS", "http://127.0.0.1:0"), .. settings]);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
@@ -125,7 +159,7 @@ public sealed class PayzoServer : IAsyncLifetime
     /// <summary>Runs the server as its own program while something happens, and returns everything it printed.</summary>
     public async Task<string> PrintedWhileAsync(Func<HttpClient, Task> happens, params (string Name, string Value)[] settings)
     {
-        using var program = Run([], AppDatabase, [("ASPNETCORE_URLS", "http://127.0.0.1:0"), .. settings]);
+        using var program = Run([], AppDatabase, [("ASPNETCORE_URLS", "http://127.0.0.1:0"), .. Settings, .. settings]);
         var printed = new StringBuilder();
         try
         {
@@ -169,7 +203,7 @@ public sealed class PayzoServer : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
+        await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), PretendTelegram.StartAsync());
         await MigrateAsync("payzo");
         await AskAsync($"create database {Second} template payzo", database: "postgres");
         await AskAsync($"create database {Untouched} template payzo", database: "postgres");
@@ -185,6 +219,7 @@ public sealed class PayzoServer : IAsyncLifetime
 
         await _postgres.DisposeAsync();
         await _redis.DisposeAsync();
+        await PretendTelegram.Shared.DisposeAsync();
     }
 
     /// <summary>
@@ -208,7 +243,7 @@ public sealed class PayzoServer : IAsyncLifetime
     /// <summary>Runs the server's own <c>migrate</c> command, as the local stack and every release do.</summary>
     public async Task MigrateAsync(string database)
     {
-        using var migrate = Run(["migrate"], ConnectionOfOwner(database), []);
+        using var migrate = Run(["migrate"], ConnectionOfOwner(database), Settings);
         var printed = await migrate.StandardOutput.ReadToEndAsync();
         await migrate.WaitForExitAsync();
         Assert.True(migrate.ExitCode == 0, printed);
@@ -220,17 +255,17 @@ public sealed class PayzoServer : IAsyncLifetime
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            WorkingDirectory = AppContext.BaseDirectory, // where the settings for development are
+            WorkingDirectory = AppContext.BaseDirectory,
             Environment =
             {
-                ["ASPNETCORE_ENVIRONMENT"] = "Development",
+                ["ASPNETCORE_ENVIRONMENT"] = "Production",
                 ["ConnectionStrings__Payzo"] = database,
                 ["ConnectionStrings__Redis"] = Redis,
             },
         };
         foreach (var (name, value) in settings)
         {
-            command.Environment[name] = value;
+            command.Environment[name.Replace(":", "__", StringComparison.Ordinal)] = value;
         }
 
         return Process.Start(command)!;
@@ -260,12 +295,11 @@ public sealed class PayzoServer : IAsyncLifetime
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            // With throwaway keys, and an inbox for the codes.
-            builder.UseEnvironment("Development");
+            builder.UseEnvironment("Production");
             builder.UseSetting("ConnectionStrings:Payzo", _database);
             builder.UseSetting("ConnectionStrings:Redis", _redis);
             builder.UseSetting("Logging:LogLevel:Default", "Warning");
-            foreach (var (name, value) in _settings)
+            foreach (var (name, value) in (IEnumerable<(string, string)>)[.. Settings, .. _settings])
             {
                 builder.UseSetting(name, value);
             }

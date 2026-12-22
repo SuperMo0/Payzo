@@ -7,8 +7,13 @@
 
 export * from './askForCodeBody.zod';
 export * from './askForCodeRequest.zod';
+export * from './askForNewCodeBody.zod';
+export * from './askForNewCodeRequest.zod';
+export * from './botCheckQuestion.zod';
 export * from './checkCodeBody.zod';
 export * from './checkCodeRequest.zod';
+export * from './codeChannel.zod';
+export * from './jsonElement.zod';
 export * from './meResponse.zod';
 export * from './problemDetails.zod';
 export * from './sessionResponse.zod';

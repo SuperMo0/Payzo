@@ -9,7 +9,7 @@ public sealed class SignInLogTests(PayzoServer server)
     [Fact]
     public async Task Everything_that_proves_who_somebody_is_leaves_a_line_and_no_personal_data()
     {
-        var number = Browser.NewNumber();
+        var (number, flooded, broken) = (Browser.NewNumber(), Browser.NewNumber(), Browser.NewNumber());
         var codes = Array.Empty<string>();
 
         var printed = await server.PrintedWhileAsync(async http =>
@@ -27,16 +27,24 @@ public sealed class SignInLogTests(PayzoServer server)
 
             var stranger = new Browser(http);
             await stranger.AskForCodeAsync(number);
-            codes = await stranger.CodesOfAsync(number);
+            codes = Browser.CodesOf(number);
             for (var i = 0; i < 5; i++)
             {
                 await stranger.CheckCodeAsync(codes[0] == "000000" ? "111111" : "000000");
             }
 
+            await new Browser(http).AskForCodeAsync(number, receivedCode: "000000");
+            await new Browser(http).AskForCodeAsync(number);
             for (var i = 0; i < 6; i++)
             {
-                await new Browser(http).AskForCodeAsync(number);
+                await new Browser(http).AskForCodeAsync(flooded);
             }
+
+            PretendTelegram.Shared.Treat(broken, TelegramMood.NoMoney);
+            await new Browser(http).AskForCodeAsync(broken);
+            await new Browser(http).PostAsync("/sign-in/code", new { phone = broken, botCheck = "nonsense" });
+            using var report = PretendTelegram.Report("{}", DateTimeOffset.UtcNow, token: "somebody else's");
+            using var refused = await http.SendAsync(report, TestContext.Current.CancellationToken);
 
             var hurried = new Browser(http);
             await hurried.ProveAsync(Browser.NewNumber());
@@ -56,6 +64,12 @@ public sealed class SignInLogTests(PayzoServer server)
                 "A sign-in code was wrong.",
                 "A sign-in code was guessed at too often and is of no use any more.",
                 "A phone number got too many sign-in codes and has to wait.",
+                "Somebody asked for a sign-in code and got none: TooManyWrongCodes.",
+                "Somebody asked for a sign-in code and got none: WrongReceivedCode.",
+                "Somebody asked for a sign-in code and got none: BotCheck.",
+                "Somebody asked for a sign-in code and got none: NotSent.",
+                "Telegram didn't send a sign-in code: BALANCE_NOT_ENOUGH.",
+                "Something that says it is Telegram sent a report without a good signature or a recent time.",
                 $"Customer {customer} signed up.",
                 $"Customer {customer} signed in.",
                 $"Customer {customer} typed a wrong PIN.",
@@ -67,7 +81,7 @@ public sealed class SignInLogTests(PayzoServer server)
             Assert.Contains(line, printed, StringComparison.Ordinal);
         }
 
-        foreach (var secret in (string[])[number[4..], Browser.Pin, "999111", .. codes])
+        foreach (var secret in (string[])[number[4..], flooded[4..], broken[4..], PretendTelegram.Token, Browser.Pin, "999111", .. codes])
         {
             Assert.DoesNotContain(secret, printed, StringComparison.Ordinal);
         }

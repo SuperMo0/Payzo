@@ -1,3 +1,4 @@
+using Payzo.Server.Modules.Accounts.Codes;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Operations;
 
@@ -26,30 +27,36 @@ internal enum SignInStep
 /// <param name="CodeWasSent">
 /// Whether this request sent a code. It didn't if the last one is only a moment old, or if it asked for something else.
 /// </param>
-internal sealed record SignInResponse(SignInStep Step, string? Phone, int ResendInSeconds, bool CodeWasSent);
+/// <param name="Channel">How the last code was sent, while the person has to type it.</param>
+/// <param name="Channels">How codes can be sent at all, the first choice first.</param>
+internal sealed record SignInResponse(
+    SignInStep Step, string? Phone, int ResendInSeconds, bool CodeWasSent, CodeChannel? Channel, CodeChannel[] Channels);
 
 /// <summary>
 /// Says where a sign-in stands. Only a person who proved that the number is theirs learns whether it has an
 /// account. Before that, nothing even looks, so the answers can't differ, nor the time they take.
 /// </summary>
-internal sealed class SignInState(CustomerDirectory customers, TimeProvider time)
+internal sealed class SignInState(CustomerDirectory customers, SignInCodes codes, TimeProvider time)
 {
     public async Task<SignInResponse> OfAsync(
         SignInAttempt? attempt, CancellationToken cancellationToken, bool codeWasSent = false)
     {
         if (attempt is null)
         {
-            return new(SignInStep.Phone, Phone: null, ResendInSeconds: 0, CodeWasSent: false);
+            return new(SignInStep.Phone, Phone: null, ResendInSeconds: 0, CodeWasSent: false, Channel: null, codes.Channels);
         }
 
         if (!attempt.IsProven)
         {
             var wait = Math.Ceiling((attempt.ResendAt - time.GetUtcNow()).TotalSeconds);
-            return new(SignInStep.Code, attempt.Phone.International, Math.Max(0, (int)wait), codeWasSent);
+            return new(
+                SignInStep.Code, attempt.Phone.International, Math.Max(0, (int)wait), codeWasSent, attempt.Channel, codes.Channels);
         }
 
         var hasAccount = await customers.FindIdAsync(attempt.Phone, cancellationToken) is not null;
-        return new(hasAccount ? SignInStep.VerifyPin : SignInStep.ChoosePin, attempt.Phone.International, ResendInSeconds: 0, CodeWasSent: false);
+        return new(
+            hasAccount ? SignInStep.VerifyPin : SignInStep.ChoosePin,
+            attempt.Phone.International, ResendInSeconds: 0, CodeWasSent: false, Channel: null, codes.Channels);
     }
 }
 

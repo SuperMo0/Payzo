@@ -39,7 +39,8 @@ public sealed class ErrorTests(PayzoServer server)
     [Fact]
     public async Task What_the_app_reacts_to_has_an_address_of_our_own()
     {
-        using var response = await server.Http.PostAsync("/api/v1/sign-in/new-code", content: null, TestContext.Current.CancellationToken);
+        using var response = await server.Http.PostAsJsonAsync(
+            "/api/v1/sign-in/new-code", new { botCheck = "unread" }, TestContext.Current.CancellationToken);
 
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         Assert.Equal("/problems/wrong-step", problem.GetProperty("type").GetString());
@@ -66,7 +67,7 @@ public sealed class ErrorTests(PayzoServer server)
     public async Task A_field_that_the_API_does_not_know_is_refused()
     {
         using var response = await server.Http.PostAsJsonAsync(
-            "/api/v1/sign-in/code", new { phone = "0944123456", isAdmin = true }, TestContext.Current.CancellationToken);
+            "/api/v1/sign-in/code", new { phone = "0944123456", botCheck = "unread", isAdmin = true }, TestContext.Current.CancellationToken);
 
         await AssertProblemAsync(response, HttpStatusCode.BadRequest);
     }
@@ -75,7 +76,7 @@ public sealed class ErrorTests(PayzoServer server)
     private async Task<(string Sent, string Answered)> TraceOfAnErrorAsync()
     {
         var trace = ActivityTraceId.CreateRandom().ToString();
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/sign-in/new-code");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/sign-in/new-code") { Content = JsonContent.Create(new { botCheck = "unread" }) };
         request.Headers.Add("traceparent", $"00-{trace}-{ActivitySpanId.CreateRandom()}-01");
         using var response = await server.Http.SendAsync(request, TestContext.Current.CancellationToken);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);

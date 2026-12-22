@@ -293,6 +293,47 @@
         }
       }
     },
+    "/api/v1/sign-in/bot-check": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "A sum that the app has to solve before it can ask for a code.",
+        "operationId": "getBotCheck",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotCheckQuestion"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sign-in/code": {
       "post": {
         "tags": [
@@ -360,6 +401,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -371,6 +422,16 @@
         ],
         "summary": "Sends another code, which replaces the last one.",
         "operationId": "askForNewCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskForNewCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -378,6 +439,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SignInResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -414,6 +485,16 @@
           },
           "500": {
             "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -575,15 +656,64 @@
     "schemas": {
       "AskForCodeRequest": {
         "required": [
-          "phone"
+          "phone",
+          "botCheck"
         ],
         "type": "object",
         "properties": {
           "phone": {
             "type": "string"
+          },
+          "botCheck": {
+            "maxLength": 4096,
+            "minLength": 0,
+            "type": "string"
+          },
+          "receivedCode": {
+            "pattern": "^[0-9]{6}$",
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "additionalProperties": false
+      },
+      "AskForNewCodeRequest": {
+        "required": [
+          "botCheck"
+        ],
+        "type": "object",
+        "properties": {
+          "botCheck": {
+            "maxLength": 4096,
+            "minLength": 0,
+            "type": "string"
+          },
+          "receivedCode": {
+            "pattern": "^[0-9]{6}$",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "BotCheckQuestion": {
+        "required": [
+          "parameters",
+          "signature"
+        ],
+        "type": "object",
+        "properties": {
+          "parameters": {
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "signature": {
+            "type": "string"
+          }
+        }
       },
       "CheckCodeRequest": {
         "required": [
@@ -598,6 +728,14 @@
         },
         "additionalProperties": false
       },
+      "CodeChannel": {
+        "enum": [
+          "telegram",
+          "sms",
+          null
+        ]
+      },
+      "JsonElement": { },
       "MeResponse": {
         "required": [
           "phone"
@@ -674,7 +812,9 @@
           "step",
           "phone",
           "resendInSeconds",
-          "codeWasSent"
+          "codeWasSent",
+          "channel",
+          "channels"
         ],
         "type": "object",
         "properties": {
@@ -693,6 +833,22 @@
           },
           "codeWasSent": {
             "type": "boolean"
+          },
+          "channel": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CodeChannel"
+              }
+            ]
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodeChannel"
+            }
           }
         }
       },

@@ -1,0 +1,172 @@
+using System.Diagnostics.Metrics;
+using System.Net;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Payzo.Server.Tests.Accounts;
+
+/// <summary>
+/// Codes cost money, and only so much a day: here five cents, which is five messages in Telegram. The last fifth is for
+/// phones that have signed in before.
+/// </summary>
+public sealed class CodeBudgetTests(PayzoServer server) : IAsyncLifetime
+{
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(DateTimeOffset.UtcNow.UtcDateTime.Date.AddDays(1), TimeSpan.Zero));
+    private PayzoServer.RunningServer _server = null!;
+
+    public ValueTask InitializeAsync()
+    {
+        _server = server.Start(_clock, ("SignIn:DailyBudgetUsd", "0.05"), server.RedisOfItsOwn);
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask DisposeAsync() => _server.DisposeAsync();
+
+    [Fact]
+    public async Task When_the_budget_is_used_up_sign_up_pauses_until_the_next_day()
+    {
+        var known = NewBrowser();
+        var number = await known.SignUpWithNewNumberAsync();
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Equal("code", (await NewBrowser().AskForCodeAsync(Browser.NewNumber())).Step);
+        }
+
+        var someone = Browser.NewNumber();
+        var refused = await NewBrowser().AskForCodeAsync(someone);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, refused.Status);
+        Assert.Equal(("sign-up-paused", $"{24 * 3600}"), (refused.Problem, refused.RetryAfter));
+        Assert.Equal(0, PretendTelegram.Shared.QuestionsAbout(someone)); // the question costs money too
+
+        // Bots can't keep out somebody who signed in on this phone before. There is an end to that as well.
+        Assert.Equal("verifyPin", (await known.ProveAsync(number)).Step);
+        await known.SignInAsync();
+        Assert.Equal("sign-up-paused", (await known.AskForCodeAsync(number)).Problem);
+
+        _clock.Advance(TimeSpan.FromDays(1));
+        Assert.Equal("code", (await NewBrowser().AskForCodeAsync(someone)).Step);
+    }
+
+    [Fact]
+    public async Task Many_requests_at_the_same_moment_cannot_spend_more()
+    {
+        var numbers = Enumerable.Range(0, 30).Select(_ => Browser.NewNumber()).ToArray();
+
+        var answers = await Task.WhenAll(numbers.Select(number => NewBrowser().AskForCodeAsync(number)));
+
+        Assert.Equal(4, answers.Count(answer => answer.Step == "code"));
+        Assert.Equal(26, answers.Count(answer => answer.Problem == "sign-up-paused"));
+        Assert.Equal(4, numbers.Sum(PretendTelegram.Shared.QuestionsAbout));
+    }
+
+    [Fact]
+    public async Task What_costs_nothing_uses_nothing_up()
+    {
+        for (var i = 0; i < 8; i++)
+        {
+            var number = Browser.NewNumber();
+            PretendTelegram.Shared.Treat(number, i % 2 == 0 ? TelegramMood.NoTelegram : TelegramMood.NoMoney);
+            await NewBrowser().AskForCodeAsync(number);
+        }
+
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.Equal("code", (await NewBrowser().AskForCodeAsync(Browser.NewNumber())).Step);
+        }
+    }
+
+    [Fact]
+    public async Task Money_that_Telegram_gives_back_can_be_spent_again_once()
+    {
+        var number = Browser.NewNumber();
+        await NewBrowser().AskForCodeAsync(number);
+        for (var i = 0; i < 3; i++)
+        {
+            await NewBrowser().AskForCodeAsync(Browser.NewNumber());
+        }
+
+        var message = Assert.Single(PretendTelegram.Shared.MessagesOf(number));
+        for (var i = 0; i < 2; i++)
+        {
+            using var report = PretendTelegram.Report(
+                PretendTelegram.BodyOf(message, "expired", _clock.GetUtcNow().ToUnixTimeSeconds(), isRefunded: true), _clock.GetUtcNow());
+            using var answer = await _server.Http.SendAsync(report, TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        }
+
+        Assert.Equal("code", (await NewBrowser().AskForCodeAsync(Browser.NewNumber())).Step);
+        Assert.Equal("sign-up-paused", (await NewBrowser().AskForCodeAsync(Browser.NewNumber())).Problem);
+    }
+
+    /// <summary>The names are fixed, because an alarm is set on them.</summary>
+    [Fact]
+    public async Task The_operator_is_told_once_a_day_in_the_log_and_each_time_in_the_metrics()
+    {
+        using var paused = new Measured("payzo.codes.paused", _server);
+        using var cost = new Measured("payzo.codes.cost", _server);
+        for (var i = 0; i < 7; i++)
+        {
+            await NewBrowser().AskForCodeAsync(Browser.NewNumber());
+        }
+
+        Assert.Equal(3, paused.Sum);
+        Assert.Equal(0.04, cost.Sum, precision: 6);
+
+        var printed = await server.PrintedWhileAsync(
+            async http =>
+            {
+                for (var i = 0; i < 7; i++)
+                {
+                    await new Browser(http).AskForCodeAsync(Browser.NewNumber());
+                }
+            },
+            ("SignIn:DailyBudgetUsd", "0.05"), server.RedisOfItsOwn);
+        const string line = "Critical Payzo.Server.Modules.Accounts.Codes.CodeLog: Sign-up is paused until tomorrow: the daily budget of 0.05 US dollars";
+        Assert.Equal(2, printed.Split(line).Length);
+    }
+
+    private Browser NewBrowser() => new(_server.Http);
+
+    /// <summary>Adds up what one copy of the server measures.</summary>
+    private sealed class Measured : IDisposable
+    {
+        private readonly MeterListener _listener = new();
+        private double _sum;
+
+        public Measured(string name, PayzoServer.RunningServer copy)
+        {
+            var factory = copy.Services.GetRequiredService<IMeterFactory>();
+            _listener.InstrumentPublished = (instrument, listener) =>
+            {
+                if (instrument.Name == name && instrument.Meter.Scope == factory)
+                {
+                    listener.EnableMeasurementEvents(instrument);
+                }
+            };
+            _listener.SetMeasurementEventCallback<long>((_, value, _, _) => Add(value));
+            _listener.SetMeasurementEventCallback<double>((_, value, _, _) => Add(value));
+            _listener.Start();
+        }
+
+        public double Sum
+        {
+            get
+            {
+                lock (_listener)
+                {
+                    return _sum;
+                }
+            }
+        }
+
+        public void Dispose() => _listener.Dispose();
+
+        private void Add(double value)
+        {
+            lock (_listener)
+            {
+                _sum += value;
+            }
+        }
+    }
+}
