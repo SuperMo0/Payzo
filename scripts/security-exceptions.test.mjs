@@ -142,3 +142,9 @@ for (const [file, text] of accepted) {
 for (const [name, [file, text]] of Object.entries(refused)) {
   test(`refuses ${name}`, () => assert.notDeepEqual(problemsIn(file, text), []))
 }
+
+test("reads a file that is one long line in no time", () => {
+  const started = performance.now()
+  assert.deepEqual(problemsIn("fonts.json", '"a font", '.repeat(20_000)), [])
+  assert.ok(performance.now() - started < 2_000)
+})

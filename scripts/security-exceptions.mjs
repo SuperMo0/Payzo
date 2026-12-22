@@ -91,10 +91,14 @@ const nuget = (text) => [
   ...[...text.matchAll(/<NuGetAuditSuppress\b[^>]*>/gi)]
     .filter(([item]) => !isReason(item.match(/\bReason="([^"]*)"/i)?.[1]))
     .map(([item]) => `write a Reason: ${item}`),
-  ...[...text.matchAll(/.*\bNU190\d.*/gi)].map(
-    ([line]) =>
-      `accept one finding with NuGetAuditSuppress instead: ${line.trim()}`,
-  ),
+  // Line by line: one pattern for the whole text takes minutes when a file is a single long line.
+  ...text
+    .split(/\r?\n/)
+    .filter((line) => /\bNU190\d/i.test(line))
+    .map(
+      (line) =>
+        `accept one finding with NuGetAuditSuppress instead: ${line.trim()}`,
+    ),
   ...[
     ...text.matchAll(
       /(?<!\/)\bNuGetAudit(Mode|Level)?(\s[^>\n]*>|["'\s]*[>:=])["'\s]*(\w*)/gi,
