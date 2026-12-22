@@ -38,6 +38,13 @@ public sealed class SignInLogTests(PayzoServer server)
                 await new Browser(http).AskForCodeAsync(number);
             }
 
+            var hurried = new Browser(http);
+            await hurried.ProveAsync(Browser.NewNumber());
+            for (var i = 0; i < 21; i++) // more than ten in one of two minutes
+            {
+                await hurried.SignUpAsync("123456");
+            }
+
             await server.AskAsync($"update accounts.sessions set ticket = 'changed' where customer_id = '{await server.IdOfAsync(number)}'");
             await phone.GetAsync("/me");
         });
@@ -53,6 +60,7 @@ public sealed class SignInLogTests(PayzoServer server)
                 $"Customer {customer} signed in.",
                 $"Customer {customer} typed a wrong PIN.",
                 $"Customer {customer} typed too many wrong PINs and has to wait.",
+                "A phone number was used for too many PINs within a minute and has to wait.",
                 "The ticket of session ",
             ])
         {

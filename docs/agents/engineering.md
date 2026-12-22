@@ -8,7 +8,7 @@
 - **Errors.** Every error is a problem document (RFC 9457). Give each error the app reacts to its own stable `type`.
 - **Input** is validated at the edge with .NET's built-in validation, and FluentValidation for richer rules.
 - **Outside calls** go through `Microsoft.Extensions.Http.Resilience`: time limits, retries with jitter, and circuit breakers. Money instructions follow `money.md` instead of blind retries.
-- **Limits on how often** somebody may do something go through `RateLimits.TakeAsync(what, most, window)`, which counts in Redis for all copies of the server together. Never show how much is left before somebody has proven who they are: that would tell strangers about others. Work that keeps a processor busy, such as checking a PIN, waits its turn in .NET's own limiter (`one-per-processor` in `AccountsModule`).
+- **Limits on how often** somebody may do something go through `RateLimits.TakeAsync(what, most, window)`, which counts in Redis for all copies of the server together. Never show how much is left before somebody has proven who they are: that would tell strangers about others. Work that keeps a processor busy waits its turn in a `ConcurrencyLimiter`, as `PinTurns` does for PINs. Take the turn inside the handler, right before that work: `RequireRateLimiting` gives it out before the request has been read, and somebody who sends slowly then keeps it.
 - **Caching** goes through `HybridCache`, for data that is read often and changes rarely, such as limits and fee tables. Never balances.
 - **Words for people** are in the language the app asks for: read it from `RequestLanguage.Current`. Numbers and dates never follow it.
 - **Time** comes from `TimeProvider`. **Settings** are typed options, checked when the server starts.

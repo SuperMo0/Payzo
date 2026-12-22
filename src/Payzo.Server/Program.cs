@@ -115,7 +115,6 @@ public sealed class Program
         app.UseOwnPagesOnly();
         app.UseAuthentication();
         app.UseAuthorization();
-        app.UseRateLimiter();
 
         app.MapHealth();
         // Only signed-in people may call an endpoint, unless it says AllowAnonymous.

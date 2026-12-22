@@ -13,7 +13,7 @@ internal static class SignInWithPin
     public static void MapSignIn(this IEndpointRouteBuilder api) =>
         api.MapPost("/sign-in", async (
                 SignInRequest request, HttpContext context, SignInAttempts attempts, CustomerDirectory customers,
-                CurrentCustomer currentCustomer, SignInLog log, CancellationToken cancellationToken) =>
+                PinTurns turns, CurrentCustomer currentCustomer, SignInLog log, CancellationToken cancellationToken) =>
             {
                 if (await attempts.FindAsync(context.Request) is not { IsProven: true } attempt
                     || await customers.FindIdAsync(attempt.Phone, cancellationToken) is not { } id)
@@ -21,10 +21,17 @@ internal static class SignInWithPin
                     return SignInProblems.WrongStep;
                 }
 
+                using var turn = await turns.TakeAsync(attempt.Phone, cancellationToken);
+                if (turn.Refusal(context) is { } refusal)
+                {
+                    return refusal;
+                }
+
                 currentCustomer.Set(id);
                 var check = await customers.CheckPinAsync(id, request.Pin, cancellationToken);
                 if (check.Wait is { } wait)
                 {
+                    await turns.GiveBackAsync(turn);
                     log.TooManyPins(id);
                     return SignInProblems.TooManyPins(context, wait);
                 }

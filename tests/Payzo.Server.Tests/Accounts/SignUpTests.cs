@@ -90,9 +90,9 @@ public sealed class SignUpTests(PayzoServer server)
     [Fact]
     public async Task Signing_in_twice_at_the_same_moment_opens_one_session()
     {
-        var number = await _browser.SignUpWithNewNumberAsync();
         for (var round = 0; round < 4; round++)
         {
+            var number = await new Browser(server.Http).SignUpWithNewNumberAsync(); // each may type ten PINs a minute
             var phone = new Browser(server.Http);
             await phone.ProveAsync(number);
             Browser[] requests = [phone.Copy(), phone.Copy(), phone.Copy()];

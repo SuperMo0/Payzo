@@ -28,5 +28,5 @@ internal static class SignInProblems
         TooMany(context, "too-many-codes", "This number got too many codes.", wait);
 
     public static ProblemHttpResult TooManyPins(HttpContext context, TimeSpan wait) =>
-        TooMany(context, "too-many-pins", "The PIN was wrong too often.", wait);
+        TooMany(context, "too-many-pins", "There were too many tries with a PIN.", wait);
 }

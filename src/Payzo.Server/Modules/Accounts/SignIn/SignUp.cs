@@ -20,7 +20,7 @@ internal static class SignUp
         api.MapPost("/sign-up", async (
                 SignUpRequest request, HttpContext context, SignInAttempts attempts, CustomerDirectory customers,
                 UserManager<Customer> identity, CurrentCustomer currentCustomer, AccountsDbContext database, Phones phones,
-                PersonalDataEncryption encryption, TimeProvider time, SignInLog log, CancellationToken cancellationToken) =>
+                PersonalDataEncryption encryption, PinTurns turns, TimeProvider time, SignInLog log, CancellationToken cancellationToken) =>
             {
                 if (await attempts.FindAsync(context.Request) is not { IsProven: true } attempt
                     || await customers.FindIdAsync(attempt.Phone, cancellationToken) is not null)
@@ -31,6 +31,12 @@ internal static class SignUp
                 if (!request.IsAdult)
                 {
                     return SignInProblems.AdultsOnly;
+                }
+
+                using var turn = await turns.TakeAsync(attempt.Phone, cancellationToken);
+                if (turn.Refusal(context) is { } refusal)
+                {
+                    return refusal;
                 }
 
                 var id = Guid.CreateVersion7();
@@ -69,6 +75,7 @@ internal static class SignUp
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("signUp")
             .WithTags("Accounts")
             .WithSummary("Makes an account for a new person and signs them in, after the code.");

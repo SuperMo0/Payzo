@@ -1,4 +1,7 @@
+using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
@@ -173,18 +176,27 @@ public sealed class PinTests(PayzoServer server)
     public async Task A_crowd_that_types_PINs_does_not_keep_the_server_from_everything_else()
     {
         await using var copy = server.Start();
-        var number = await _browser.SignUpWithNewNumberAsync();
-        var phone = new Browser(copy.Http);
-        await phone.ProveAsync(number);
+        const int turns = 9; // each has ten a minute, and signing up was one
+        var requests = Environment.ProcessorCount + 101;
+        var phones = new List<Browser>();
+        var ids = new List<Guid>();
+        while (phones.Count * turns < requests)
+        {
+            var number = await new Browser(server.Http).SignUpWithNewNumberAsync();
+            ids.Add(await server.IdOfAsync(number));
+            phones.Add(new(copy.Http));
+            await phones[^1].ProveAsync(number);
+        }
 
-        // While something else holds the customer's row, nobody gets done with their PIN.
+        // While something else holds the customers' rows, nobody gets done with their PIN.
         await using var connection = new NpgsqlConnection(server.OwnerOfEverything);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         var transaction = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
-        await using var hold = new NpgsqlCommand($"select 1 from accounts.customers where id = '{await server.IdOfAsync(number)}' for update", connection);
-        await hold.ExecuteScalarAsync(TestContext.Current.CancellationToken);
+        await using var hold = new NpgsqlCommand("select 1 from accounts.customers where id = any($1) for update", connection);
+        hold.Parameters.AddWithValue(ids.ToArray());
+        await hold.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
 
-        var crowd = Enumerable.Range(0, Environment.ProcessorCount + 101).Select(_ => phone.Copy().SignInAsync()).ToList();
+        var crowd = Enumerable.Range(0, requests).Select(i => phones[i / turns].Copy().SignInAsync()).ToList();
         var refused = await await Task.WhenAny(crowd).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
         Assert.Equal((HttpStatusCode.ServiceUnavailable, 503), (refused.Status, refused.Body.GetProperty("status").GetInt32()));
         Assert.Equal(HttpStatusCode.OK, (await new Browser(copy.Http).GetAsync("/welcome")).Status);
@@ -192,6 +204,74 @@ public sealed class PinTests(PayzoServer server)
         await transaction.DisposeAsync();
         var answers = await Task.WhenAll(crowd);
         Assert.Equal(1, answers.Count(answer => answer.Status == HttpStatusCode.ServiceUnavailable));
+    }
+
+    /// <summary>
+    /// A request can take as long as somebody likes to arrive. If it kept a processor meanwhile, a few of them, from people
+    /// without an account, would stop everybody else from signing in.
+    /// </summary>
+    [Fact]
+    public async Task Whoever_sends_a_request_slowly_keeps_nobody_from_signing_in()
+    {
+        await using var copy = server.Start();
+        var number = await new Browser(server.Http).SignUpWithNewNumberAsync();
+        using var enough = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        SlowBody[] bodies = [.. Enumerable.Range(0, 2 * Environment.ProcessorCount).Select(_ => new SlowBody())];
+        Task<Answer>[] slow =
+        [
+            .. bodies.Select((body, i) => new Browser(copy.Http) { HangUp = enough.Token }.PostAsync(i % 2 == 0 ? "/sign-in" : "/sign-up", body)),
+        ];
+        await Task.WhenAll(bodies.Select(body => body.IsArriving)).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+
+        var phone = new Browser(copy.Http);
+        await phone.ProveAsync(number);
+        var signedIn = await phone.SignInAsync().WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, signedIn.Status);
+        Assert.All(slow, request => Assert.False(request.IsCompleted));
+        await enough.CancelAsync();
+        await Task.WhenAny(Task.WhenAll(slow));
+    }
+
+    /// <summary>The right PIN gives all tries back, so without another limit, one person could type it all day long.</summary>
+    [Fact]
+    public async Task One_person_types_ten_PINs_a_minute_from_all_their_phones_together()
+    {
+        // This clock stands still, so all of this is in one minute.
+        await using var copy = server.Start(new FakeTimeProvider(DateTimeOffset.UtcNow));
+        var number = await new Browser(copy.Http).SignUpWithNewNumberAsync(); // the first
+        Browser[] phones = [new(copy.Http), new(copy.Http)];
+        foreach (var phone in phones)
+        {
+            await phone.ProveAsync(number);
+        }
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 120).Select(i => phones[i % 2].Copy().SignInAsync()));
+
+        Assert.Equal(9, answers.Count(answer => answer.Status == HttpStatusCode.NoContent));
+        Assert.All(answers.Where(answer => answer.Status != HttpStatusCode.NoContent), answer =>
+        {
+            Assert.Equal((HttpStatusCode.TooManyRequests, "too-many-pins"), (answer.Status, answer.Problem));
+            Assert.InRange(int.Parse(answer.RetryAfter!, CultureInfo.InvariantCulture), 1, 60);
+        });
+        await new Browser(copy.Http).SignUpWithNewNumberAsync(); // everybody else has turns of their own
+    }
+
+    [Fact]
+    public async Task Somebody_new_can_try_ten_PINs_a_minute_too()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var copy = server.Start(clock);
+        var phone = new Browser(copy.Http);
+        await phone.ProveAsync(Browser.NewNumber());
+        for (var i = 0; i < 10; i++)
+        {
+            Assert.Equal("obvious-pin", (await phone.SignUpAsync("123456")).Problem);
+        }
+
+        Assert.Equal("too-many-pins", (await phone.SignUpAsync()).Problem);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(HttpStatusCode.NoContent, (await phone.SignUpAsync()).Status);
     }
 
     [Fact]
@@ -208,5 +288,43 @@ public sealed class PinTests(PayzoServer server)
         var owner = new Browser(server.Http);
         await owner.ProveAsync(number);
         Assert.Equal(HttpStatusCode.NoContent, (await owner.SignInAsync()).Status);
+    }
+
+    /// <summary>
+    /// A request that says it is large and then arrives bit by bit, fast enough for Kestrel, which hangs up on
+    /// whoever sends less than 240 bytes a second.
+    /// </summary>
+    private sealed class SlowBody : HttpContent
+    {
+        private readonly TaskCompletionSource _isArriving = new();
+
+        public SlowBody() => Headers.ContentType = new MediaTypeHeaderValue("application/json");
+
+        public Task IsArriving => _isArriving.Task;
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 60_000;
+            return true;
+        }
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+            SerializeToStreamAsync(stream, context, CancellationToken.None);
+
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken cancellationToken)
+        {
+            var spaces = Encoding.ASCII.GetBytes(new string(' ', 60));
+            for (var sent = 0; sent < 60_000; sent += spaces.Length)
+            {
+                await stream.WriteAsync(spaces, cancellationToken);
+                await stream.FlushAsync(cancellationToken);
+                if (sent == 600)
+                {
+                    _isArriving.TrySetResult();
+                }
+
+                await Task.Delay(100, cancellationToken);
+            }
+        }
     }
 }
