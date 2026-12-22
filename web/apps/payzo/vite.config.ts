@@ -21,6 +21,19 @@ export default defineConfig({
     serviceWorker(),
     brotliCopies(),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // The packages that the first screen needs. They rarely change, so after most releases a
+          // phone keeps this file and fetches only our own code again.
+          groups: [
+            { name: "packages", test: /node_modules/, tags: ["$initial"] },
+          ],
+        },
+      },
+    },
+  },
   resolve: { alias: { "@": resolve(import.meta.dirname, "src") } },
   server: {
     port: Number(process.env.PAYZO_DEV_PORT ?? 5173),

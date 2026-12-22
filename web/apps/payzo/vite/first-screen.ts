@@ -5,18 +5,21 @@ import { build, type Rolldown } from "vite"
 import { compress } from "./brotli.ts"
 
 /*
- * What a phone downloads before it shows Home for the first time. `pnpm size` in web/ fails when that
- * passes the limit in first-screen.json, and names what grew since the sizes in there were recorded.
+ * What a phone downloads before it shows Home for the first time, and everything the service worker
+ * keeps afterwards. `pnpm size` in web/ fails when one of them passes its limit in first-screen.json,
+ * and names what grew since the sizes in there were recorded.
  * After raising the limit, or making the app smaller, run `pnpm size --record`.
  */
 
 type Sizes = Record<string, number>
 type FirstScreen = {
   /** In bytes, the way they travel: compressed. The fonts already are. */
-  limits: { code: number; fonts: number }
+  limits: Record<"code" | "fonts" | "kept", number>
   /** What the page, styles and code are made of. Compressed one by one, so they add up to more. */
   code: Sizes
   fonts: Sizes
+  /** The files that the service worker keeps. Most of them belong to the first screen. */
+  kept: Sizes
 }
 type File = Rolldown.OutputChunk | Rolldown.OutputAsset
 
@@ -32,14 +35,15 @@ const nameOf = ({ fileName }: File) =>
 const sum = (sizes: number[]) => sizes.reduce((total, size) => total + size, 0)
 const kB = (bytes: number) => `${(bytes / 1000).toFixed(1)} kB`
 
+const { output } = (await build({
+  root: app,
+  logLevel: "error",
+  build: { write: false, sourcemap: "hidden" },
+})) as Rolldown.RolldownOutput
+const built = new Map<string, File>(output.map((file) => [file.fileName, file]))
+
 /** What the page asks for by itself, what that imports, and the code of Home. */
-async function firstScreenFiles() {
-  const { output } = (await build({
-    root: app,
-    logLevel: "error",
-    build: { write: false, sourcemap: "hidden" },
-  })) as Rolldown.RolldownOutput
-  const built = new Map(output.map((file) => [file.fileName, file]))
+function firstScreenFiles() {
   const home = output.find(
     (file) =>
       file.type === "chunk" &&
@@ -104,18 +108,47 @@ function sizesByOwner(files: File[]): Sizes {
   )
 }
 
-const files = await firstScreenFiles()
+/** The list at the top of the service worker, and the page. */
+function keptFiles() {
+  const worker = contentOf(built.get("sw.js")!).toString()
+  const { files } = JSON.parse(
+    /^const RELEASE = (.*);$/m.exec(worker)![1]!,
+  ) as {
+    files: string[]
+  }
+  return ["index.html", ...files.map((name) => name.slice(1))].map((name) =>
+    built.get(name)!,
+  )
+}
+
+const sizeOf = (file: File) =>
+  (isFont(file) ? Buffer.from(contentOf(file)) : compress(contentOf(file)))
+    .length
+/** Files with the same name, such as the words of two packages, count as one. */
+const sizesByName = (files: File[]) => {
+  const sizes: Sizes = {}
+  for (const file of files)
+    sizes[nameOf(file)] = (sizes[nameOf(file)] ?? 0) + sizeOf(file)
+  return sizes
+}
+
+const files = firstScreenFiles()
 const fonts = files.filter(isFont)
 const code = files.filter((file) => !isFont(file))
 const sizes = {
   code: sizesByOwner(code),
-  fonts: Object.fromEntries(
-    fonts.map((font) => [nameOf(font), contentOf(font).length]),
-  ),
+  fonts: sizesByName(fonts),
+  kept: sizesByName(keptFiles()),
 }
 const totals = {
-  code: sum(code.map((file) => compress(contentOf(file)).length)),
+  code: sum(code.map(sizeOf)),
   fonts: sum(Object.values(sizes.fonts)),
+  kept: sum(Object.values(sizes.kept)),
+}
+const NAMES = {
+  code: "Page, styles and code of the first screen",
+  fonts: "Fonts of the first screen",
+  kept: "Everything the phone keeps",
 }
 
 const record = JSON.parse(readFileSync(recordFile, "utf8")) as FirstScreen
@@ -124,14 +157,13 @@ if (process.argv.includes("--record")) {
   writeFileSync(recordFile, `${JSON.stringify(now, null, 2)}\n`)
 }
 
-for (const kind of ["code", "fonts"] as const) {
+for (const kind of ["code", "fonts", "kept"] as const) {
   const [total, limit] = [totals[kind], record.limits[kind]]
-  const what = kind === "code" ? "Page, styles and code" : "Fonts"
-  console.log(`${what}: ${kB(total)} of at most ${kB(limit)}`)
+  console.log(`${NAMES[kind]}: ${kB(total)} of at most ${kB(limit)}`)
   if (total <= limit) continue
 
   process.exitCode = 1
-  console.error("Too much for a first visit. What grew:")
+  console.error("Too much. What grew:")
   const before = record[kind]
   const grown = Object.entries(sizes[kind])
     .map(([name, size]) => ({ name, by: size - (before[name] ?? 0) }))
