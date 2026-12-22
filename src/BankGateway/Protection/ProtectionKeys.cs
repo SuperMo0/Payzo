@@ -48,7 +48,7 @@ internal static class ProtectionKeys
             .Select(KeySettings.Read).OfType<X509Certificate2>().ToArray();
         if (certificates is [var first, ..])
         {
-            protection.ProtectKeysWithCertificate(first).UnprotectKeysWithAnyCertificate(certificates);
+            protection.ProtectKeysWithCertificate(first).UnprotectKeysWithAnyCertificate(first);
         }
     }
 

@@ -47,6 +47,7 @@ internal static class BalanceMessages
 
         var amount = Find(balance, "Amt")!;
         var hundredths = Lira.ToHundredths(XmlConvert.ToDecimal(amount.Value), amount.Attribute("Ccy")!.Value);
+        System.Diagnostics.Activity.Current?.SetTag("payzo.balance", hundredths);
         return Find(balance, "CdtDbtInd")!.Value == "DBIT" ? -hundredths : hundredths;
     }
 
