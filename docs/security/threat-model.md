@@ -31,13 +31,13 @@ These stay open for now. The owner accepts each of them, or not, in #60:
 
 ## The app and our server
 
-- **WEB-1 (S) Guessing a PIN.** A code or a known phone comes first. Each try is counted before the PIN is checked. Five wrong ones lock payments and pause signing in. → #29, #31, #34
+- **WEB-1 (S) Guessing a PIN.** A code or a known phone comes first. Tries at the same moment wait for each other, and each is counted before the answer. Five wrong ones lock payments and pause signing in. → #29, #31, #34
 - **WEB-2 (S) Stealing a session.** The cookie holds a random id that no script can read. The session is on the server, locks after 5 minutes, ends at sign-out, and can't pay without a new approval. → #29, #31, #43
 - **WEB-3 (S) A stolen phone whose code the thief knows. NOT STOPPED.** Where Face ID fails, a phone asks for its own code, and the passkey accepts that. Limits, freezing from another phone and the bank's own block keep the damage small. → #37, #44
 - **WEB-4 (S) A number that got a new owner. NOT STOPPED.** The PIN and the bank keep the new owner out of the old account. But they can't open one of their own, and money sent to the number still goes to the old owner. #43 has to decide what happens. Until then the masked name is the only warning.
 - **WEB-5 (T) Changing the amount or recipient after the person saw them.** The approval counts for exactly one saved intent, once, for 2 minutes. → #34, #35
-- **WEB-6 (T) Paying twice** by a double tap or a retry. The intent and the `Idempotency-Key`. → #34
-- **WEB-7 (T) Another website sends requests** with the person's cookie. The cookie stays with our own pages (`SameSite=Strict`), and the server refuses requests that come from elsewhere. → #29
+- **WEB-6 (T) Paying twice** by a double tap or a retry: the intent and the `Idempotency-Key`. By an instruction that is sent again: the bank knows its reference, and Payzo sends only in the first 5 minutes. → #34, #36
+- **WEB-7 (T) Another website sends requests** with the person's cookie. The cookie stays with our own pages (`SameSite=Strict`), and the server refuses requests that come from elsewhere. Only a `GET` gets through, so no `GET` may change anything, and a test holds that. → #29
 - **WEB-8 (T, E) A foreign script in our page. PARTLY.** The browser ignores scripts that aren't ours, and Trusted Types will close one more door. If one still gets in, it could show one amount and have another approved. → done in #26, Trusted Types in #58
 - **WEB-9 (T) A poisoned package.** Versions are locked, licences and weaknesses are checked, and each image carries its list of parts and a signature. → done in #26
 - **WEB-10 (R) "I never paid that."** The audit log keeps which passkey or PIN approved which intent, and when. → #34, #35, #45
@@ -45,25 +45,28 @@ These stay open for now. The owner accepts each of them, or not, in #60:
 - **WEB-12 (I) Personal data in logs, traces or addresses.** Two filters mask it, and a test proves it. → done in #25, #56
 - **WEB-13 (I) Data left in the browser.** Answers are never stored, and only the app's own files work offline. A web page can't stop a screenshot. → #28, #60
 - **WEB-14 (D) Locking somebody out on purpose.** Whoever guesses wrong needs the code first, and asking for codes doesn't block the owner of the number. → #30
-- **WEB-15 (D) Flooding the server. PARTLY.** Limits per person and device count in Redis. Checking a PIN takes 64 MB of memory, so only a few run at once. A very large flood would still take us offline. → #29, #30, #58
+- **WEB-15 (D) Flooding the server. PARTLY.** Codes are limited for each number, PINs for each customer, and later both for each device. Checking a PIN takes 64 MB of memory, so only as many run at once as there are processors. A hundred wait, and the rest are told to try again. A very large flood would still take us offline. → #29, #30, #58
 - **WEB-16 (D) Flooding `/telemetry`.** It takes up to 1 MB at a time from anybody, as often as they like. It gets a limit before staging opens. → #58
 - **WEB-17 (E) A customer reaches functions of staff or shops.** Separate apps, addresses and sessions, and the server checks the role each time. → #45, #50, #52
+- **WEB-18 (S) A false Payzo page** asks for the number, the code and the PIN, and signs in with them. PARTLY: a passkey doesn't work on another address, the owner gets an alert about the new phone, and it can send only 5,000 lira a day for 24 hours. But somebody who types everything in and misses the alert can be robbed. → #30, #31, #43
+- **WEB-19 (S) A till left signed in. PARTLY.** It locks after 5 minutes, and a cashier can only take payments and see them. Until it locks, anybody at the till sees them too. → #51, #52
 
 ## Our server and the banks
 
 How it works is in ADR 0004 and ADR 0005.
 
-- **BANK-1 (S) Somebody pretends to be a bank** and says "completed". Every message is signed, and keys come only from the address in our settings. → #36
+- **BANK-1 (S) Somebody pretends to be a bank** and says "completed". PARTLY: every message is signed, keys come only from the address in our settings, and only the answer to our own question ends a payment. A stolen key works until the bank takes it out, and for up to an hour after that. → #36
 - **BANK-2 (S) Linking somebody else's bank account.** The answer must belong to the link this person started and come from the bank they chose. The phone number must match, and one bank person has one Payzo account. → #32, #33
 - **BANK-3 (S) Somebody pretends to be Payzo.** The bank wants our certificate and our signature. The signing key can't leave Google's key service. → #32, #36, #58
-- **BANK-4 (T) Messages that are changed, repeated, late or in the wrong order.** Signature, time and number of the message, and endings that never change. → #36
+- **BANK-4 (T) Messages that are changed, repeated, late or in the wrong order.** Each has a signature, a time and a number. A message never ends a payment, it only makes us ask the bank, so the order can't change the result. Money that comes back later is booked once for each of the bank's references. → #36, #49
 - **BANK-5 (T) A bank counts in old lira,** 100 times too much. The shared checks send a known amount and read it back. → #59
 - **BANK-6 (T) A harmful message** that makes our reader open files or addresses. Schemas are checked, and external entities are off. → #32, #36
-- **BANK-7 (R) A bank or Payzo denies an instruction.** Both sides sign, and we keep every message. → #36
+- **BANK-7 (R) A bank or Payzo denies an instruction.** Both sides sign, and we keep every message with the key that checked it. → #36
 - **BANK-8 (I) The bank's tokens are stolen from our database.** They are encrypted, and useless without our certificate. → #32
 - **BANK-9 (E) Our server is taken over and pays from every linked account. NOT STOPPED.** The bank sees Payzo's instruction, not the person's approval. Only the bank's own limits hold, and the person's statement shows it afterwards. #59 asks each bank for a daily limit on what Payzo may send from one account. A bank that checks the person's passkey itself would stop it.
 - **BANK-10 (D) A bank is slow or silent.** Time limits, "checking", a case after 15 minutes, and an alert. → #36, #48, #56
 - **BANK-11 (T) A bank says something wrong. PARTLY.** We believe the bank's answer. The nightly check finds where it disagrees with its own statement. → #55
+- **BANK-12 (S) One bank speaks about another bank's payment.** Sender, both references, amount and currency have to fit the payment. → #36
 
 ## Codes by Telegram and SMS
 
@@ -87,6 +90,7 @@ How it works is in ADR 0004 and ADR 0005.
 - **STAFF-8 (S) Somebody talks support into letting them in.** Support has no button for it: only the person's own code, PIN and bank do that. → #43, #46
 - **STAFF-9 (E) Using rights of another role, or after leaving.** The server checks the role each time, and removing somebody works at once. → #46
 - **STAFF-10 (E) Keycloak's own administration page** can't be reached from the internet. → #58
+- **STAFF-11 (T) Staff end a stuck payment falsely.** Two people have to do it, from a document of the bank that the record names, and the nightly check compares it with the bank's report. → #48, #55
 
 ## The test bank
 
@@ -97,16 +101,18 @@ How it works is in ADR 0004 and ADR 0005.
 
 ## Administrators of the cloud and the database
 
-- **CLOUD-1 (I) A stolen database or backup.** Names, numbers and PINs are encrypted with keys that aren't in it. The thief sees amounts and times between unknown people. → #29, the backup ticket
+- **CLOUD-1 (I) A stolen database or backup.** Names, numbers, emails, notes, bank messages and the hashes of PINs are encrypted, and what opens them isn't in it. The thief sees amounts and times between unknown people. → #29, #34, #36, #39, the backup ticket
 - **CLOUD-2 (I) An administrator reads the database. PARTLY.** Names stay encrypted, and [pgAudit](https://docs.cloud.google.com/sql/docs/postgres/pg-audit) records who read what, outside the database. That shows it afterwards, if somebody looks. → #58
-- **CLOUD-3 (T) An administrator changes the ledger or the audit log.** The chain breaks, or no longer fits a checkpoint that nobody can replace. → #45, #55
+- **CLOUD-3 (T) An administrator changes the ledger or the audit log. PARTLY.** The chain breaks, no longer fits a checkpoint, or no longer fits the ledger. A new chain counts only once the owner confirmed it. What gets through is a false entry added together with its record. If it says that money moved, the bank's report gives it away. → #45, #55
 - **CLOUD-4 (T) A record changed before its checkpoint. NOT STOPPED,** for 5 minutes. ADR 0006 says why.
 - **CLOUD-5 (E) Somebody takes over the owner's Google account. NOT STOPPED.** It opens the database and the keys together. A passkey on that account and an alarm at every sign-in are the least. A second person for the keys would stop it. → #57
-- **CLOUD-6 (D) The database and its backups are deleted.** The vault is in another project and locked. → the backup ticket
+- **CLOUD-6 (D) The database and its backups are deleted. PARTLY.** The vault is locked, and in a project of another Google account. Somebody who has both accounts can still delete both. → #57, the backup ticket
 - **CLOUD-7 (T) A harmful version goes live. PARTLY.** Only a tagged version that the owner approved is deployed, and GitHub holds no Google key. But one person writes, merges and approves. Changes to sign-in, money, keys, migrations and workflows get a separate security review. → #58
-- **CLOUD-8 (T) Putting a backup back undoes freezes and deletions.** The order in ADR 0007 repeats deletions, signs everybody out and lowers the limits. → the backup ticket
+- **CLOUD-8 (T) Putting a backup back undoes freezes and deletions, and brings back staff who left.** The order in ADR 0007 starts a new audit chain, checks the staff, repeats deletions, signs everybody out and lowers the limits. → the backup ticket
 - **CLOUD-9 (D) Our single Kafka server loses events it already took.** The outbox keeps what was sent for 7 days, so it can be sent again (ADR 0007). A managed Kafka comes before real money. → #39
 - **CLOUD-10 (D) Google's region is down.** Up to 24 hours offline, and up to 6 hours of data lost. Accepted for test money (ADR 0007). → the backup ticket
+- **CLOUD-11 (S) An administrator of the database signs in as a customer. PARTLY.** A session is encrypted and tied to its row, and so is a passkey, so a changed or planted row counts for nothing. The keys in the database count only with a keyed hash that needs `Keys:Hashing`. A number has to be the one that was proven. But whoever can write there can bring back what was there before, such as a deleted session: a phone that signed out is then signed in again until its 30 or 90 days end. They can also read and change everything that isn't encrypted (ADR 0002). → #29, #31, #58
+- **CLOUD-12 (E) An administrator of the database makes themselves staff. PARTLY.** Keycloak keeps its roles in the same PostgreSQL, under a database user of its own, and Payzo's users have no way to its tables. So a hole in our server doesn't open them. The administrator can still change them, also twice, and be their own second person. pgAudit records it outside the database, which shows it afterwards. → #45, #58
 
 ## People who cheat people
 

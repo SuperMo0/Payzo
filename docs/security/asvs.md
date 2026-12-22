@@ -16,7 +16,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | A payment's steps happen in order, and each once | 2.3.1 | #34, #36 | |
 | Limits hold, also for 50 payments at the same moment | 2.3.2, 2.3.4, 15.4.2 | #37 | |
 | A payment is saved whole or not at all | 2.3.3 | #34 | |
-| Two staff members for unfreezing, recalls, limits, fees and shops | 2.3.5 | #46, #47, #49, #50 | |
+| Two staff members for unfreezing, recalls, limits, fees, shops and stuck payments | 2.3.5 | #46 to #50 | |
 | Bots are held off when codes are sent and names looked up | 2.4.1 | #30, #34 | |
 
 ## The app in the browser (V3)
@@ -49,7 +49,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| Guesses are counted before they are checked, and nobody can lock out somebody else | 6.1.1, 6.3.1 | #29, #30 | |
+| Guesses at the same moment wait for each other and are all counted, and nobody can lock out somebody else | 6.1.1, 6.3.1 | #29, #30 | |
 | **Different:** a PIN has 6 digits, not 8 characters (`docs/spec.md` says why) | 6.2.1 | #29 | |
 | Easy PINs are refused | 6.1.2, 6.2.11 | #29 | |
 | Two proofs to get in: the phone, and the PIN or the bank | 6.3.3 | #29, #43 | |
@@ -61,7 +61,8 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | Codes: random, 6 digits, for one sign-in, once, 5 minutes, 5 tries | 6.5.1, 6.5.3 to 6.5.5, 6.6.2, 6.6.3 | #29 | |
 | Before SMS is switched on: another way is offered, and its risks are known | 6.6.1 | #30 | |
 | **Different:** a session lasts 30 days without use, 90 at most (ADR 0003 says why) | 7.1.1, 7.3.1, 7.3.2 | #29, #31 | |
-| The session id is random, new at each sign-in, and useless after signing out | 7.2.2 to 7.2.4, 7.4.1 | #29 | |
+| The session id is random, new at each sign-in, and useless after signing out | 7.2.2, 7.2.3, 7.4.1 | #29 | |
+| **Different:** signing in again doesn't end the session before it (ADR 0003 says why) | 7.2.4 | #29 | |
 | Closing or freezing an account ends its sessions | 7.4.2 | #44, #46 | |
 | People see their phones and can sign them out | 7.4.3, 7.5.2 | #43 | |
 | A fresh approval for payments and for changing how to sign in | 7.5.1, 7.5.3 | #31, #34, #35 | |
@@ -104,7 +105,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| It is encrypted in the database | 14.2.4 | #29, #32 | |
+| It is encrypted in the database, also emails, notes and bank messages | 14.2.4 | #29, #32, #34, #36, #39 | |
 | It is never in an address | 14.2.1 | every ticket | |
 | Names and account numbers are masked until there is a reason | 14.2.6 | #34, #45 | |
 | Answers aren't stored, and nothing personal stays in the browser | 14.3.1 to 14.3.3 | #28, #60 | |
@@ -115,7 +116,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
 | Packages are locked, checked for weaknesses, and listed for each image | 15.1.1, 15.1.2, 15.2.1 | #26 | `.github/workflows/security.yml`, `release.yml` |
-| Costly work is limited, such as checking a PIN | 15.1.3, 15.2.2 | #30, #58 | |
+| Costly work is limited, such as checking a PIN | 15.1.3, 15.2.2 | #29, #58 | |
 | The test bank's failure controls aren't in what the public uses | 15.2.3 | #36, #58, #61 | |
 
 ## Logs and errors (V16)
