@@ -48,6 +48,9 @@
 			transport http {
 				dial_timeout 2s
 			}
+			# Who is asking, as Caddy sees it. Whatever the request itself says about that is gone. Behind a load
+			# balancer this needs trusted_proxies, or everybody seems to come from the balancer.
+			header_up X-Forwarded-For {client_ip}
 		}
 	}
 

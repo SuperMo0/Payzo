@@ -7,6 +7,7 @@ import { type ReactNode, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { recordError } from "@/shared/telemetry/record-error"
 import { useInstall } from "./install"
+import "./install-words"
 
 /**
  * The words in the iPhone's own menus, from Apple's guide for iOS 26 and 27. They are in the language

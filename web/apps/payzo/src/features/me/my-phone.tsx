@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 import { useGetMe } from "@/shared/api/generated/me"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
+import "./me-words"
 
 /** The number this phone is signed in with, mostly hidden from whoever looks over a shoulder. */
 export function MyPhone() {

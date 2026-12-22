@@ -6,8 +6,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useAskForNewCode } from "@/shared/api/generated/sign-in"
+import { refusalOf } from "@/shared/api/problem-of"
+import { askWithBotCheck } from "./bot-check"
+import { ReceivedCode } from "./received-code"
 import { signInQuery } from "./steps"
-import { useSteps } from "./use-steps"
+import { needsReceivedCode, useSteps } from "./use-steps"
 
 /** For a code that didn't arrive. The server says how long to wait before asking for another one. */
 export function NewCode({ onSent }: { onSent: () => void }) {
@@ -21,17 +24,31 @@ export function NewCode({ onSent }: { onSent: () => void }) {
   const secondsLeft = Math.ceil(count / 1000)
   const { explain } = useSteps()
   const askForNewCode = useAskForNewCode()
+  const [asking, setAsking] = useState(false)
   const [error, setError] = useState<string>()
+  const [showReceivedCode, setShowReceivedCode] = useState(false)
 
-  const ask = async () => {
+  /** Answers what is wrong with the received code, if that is the problem. */
+  const ask = async (receivedCode?: string) => {
+    setAsking(true)
     setError(undefined)
     try {
-      const signIn = await askForNewCode.mutateAsync()
+      const signIn = await askWithBotCheck((botCheck) =>
+        askForNewCode.mutateAsync({ data: { botCheck, receivedCode } }),
+      )
       queryClient.setQueryData(signInQuery.queryKey, signIn)
+      setShowReceivedCode(false)
       // Nothing was sent if another tab had just asked. The screen then shows how long to wait.
       if (signIn.codeWasSent) onSent()
+      return undefined
     } catch (error) {
-      setError(await explain(error))
+      const words = await explain(error)
+      if (refusalOf(error) === "wrong-received-code") return words
+      setError(words)
+      if (needsReceivedCode(error)) setShowReceivedCode(true)
+      return undefined
+    } finally {
+      setAsking(false)
     }
   }
 
@@ -42,11 +59,7 @@ export function NewCode({ onSent }: { onSent: () => void }) {
           {t("signIn.code.newIn", { time: countdownText(secondsLeft, look) })}
         </p>
       ) : (
-        <Button
-          variant="ghost"
-          busy={askForNewCode.isPending}
-          onClick={() => void ask()}
-        >
+        <Button variant="ghost" busy={asking} onClick={() => void ask()}>
           {t("signIn.code.new")}
         </Button>
       )}
@@ -59,6 +72,7 @@ export function NewCode({ onSent }: { onSent: () => void }) {
           {error}
         </p>
       ) : null}
+      {showReceivedCode ? <ReceivedCode onSend={ask} /> : null}
     </div>
   )
 }

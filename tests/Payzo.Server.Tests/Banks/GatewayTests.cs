@@ -26,7 +26,7 @@ public sealed class GatewayTests(PayzoServer server)
     private const string ReturnTo = $"{TestBankServer.ReturnTo}/test-banks";
     private const string Verifier = "a-secret-that-only-the-partner-knows-until-it-asks-for-the-token";
 
-    private static readonly string OurCertificate = KeysTests.ForDevelopment["BankConnection"]!;
+    private static readonly string OurCertificate = PayzoServer.BankConnection;
 
     [Fact]
     public async Task It_says_what_it_can_do_and_nothing_weaker()
@@ -365,8 +365,9 @@ public sealed class GatewayTests(PayzoServer server)
         var forDevelopment = server.Bank.Services.GetRequiredService<IConfiguration>().GetSection("Gateway");
         (string, string)[] copied =
         [
-            .. from name in (string[])["Keys:Signing", "Keys:Encryption", "Partners:0:Id", "Partners:0:Certificates:0"]
+            .. from name in (string[])["Keys:Signing", "Keys:Encryption", "Partners:0:Id"]
                select ($"Gateway:{name}", forDevelopment[name]!),
+            ("Gateway:Partners:0:Certificates:0", KeysTests.ForDevelopment["BankConnection"]!), // the tests have another one
         ];
 
         var said = server.Bank.RefusesToStartInProduction([.. copied, ("Gateway:PublicAddress", "http://bank.example/")]);

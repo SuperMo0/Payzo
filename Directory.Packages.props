@@ -14,6 +14,7 @@
     <PackageVersion Include="StackExchange.Redis" Version="3.6.0" />
   </ItemGroup>
   <ItemGroup Label="Signing in">
+    <PackageVersion Include="Altcha" Version="1.2.0" />
     <PackageVersion Include="libphonenumber-csharp" Version="9.0.45" />
     <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.1" />
@@ -35,6 +36,8 @@
   </ItemGroup>
   <ItemGroup Label="Operations">
     <PackageVersion Include="AspNetCore.HealthChecks.NpgSql" Version="9.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.1.0" />
+    <PackageVersion Include="Polly" Version="7.2.4" />
     <PackageVersion Include="Npgsql.OpenTelemetry" Version="11.0.0" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />

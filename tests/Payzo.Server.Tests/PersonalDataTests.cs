@@ -45,6 +45,8 @@ public sealed class PersonalDataTests
     [InlineData("Pin")]
     [InlineData("payment_pin")]
     [InlineData("RefreshToken")]
+    [InlineData("client.address")]
+    [InlineData("network.peer.address")]
     public void A_value_is_masked_when_its_name_says_it_is_personal(string name)
     {
         Assert.Equal("got **** at 5", PersonalData.Mask("got 481516 at 5", [new(name, 481516), new("Hour", 5)]));
@@ -52,6 +54,7 @@ public sealed class PersonalDataTests
 
     [Theory]
     [InlineData("service.name")]
+    [InlineData("server.address")]
     [InlineData("code.function.name")]
     [InlineData("http.response.status_code")]
     [InlineData("Mapping")]

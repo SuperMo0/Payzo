@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using BankGateway;
 using BankGateway.CoreSystem;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.Server.Kestrel.Https;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Quartz;
 using TestBank.Core;
@@ -35,7 +37,7 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
         Address = new Uri($"https://localhost:{FreePort()}/");
         UseKestrel(options => options.ListenLocalhost(Address.Port, listener => listener.UseHttps(https =>
         {
-            https.ServerCertificate = X509Certificate2.CreateFromPemFile(FileOf("tls.crt"), FileOf("tls.key"));
+            https.ServerCertificate = Certificate;
             https.ClientCertificateMode = ClientCertificateMode.AllowCertificate;
             https.AllowAnyClientCertificate(); // the gateway decides
             // Here people without a certificate and Payzo's server are one process. .NET would let one go on with the
@@ -46,13 +48,26 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
 
     public Uri Address { get; }
 
-    /// <summary>What Payzo's server has to know to find this bank.</summary>
+    /// <summary>
+    /// What the bank shows whoever connects. It is made anew for each run, because outside a developer's own computer Payzo
+    /// refuses the public one from the repository.
+    /// </summary>
+    internal static X509Certificate2 Certificate { get; } = NewCertificate();
+
+    /// <summary>What Payzo's server has to know to find this bank. The names of the banks are those of a developer's computer.</summary>
     internal (string Name, string Value)[] Settings =>
     [
+        .. from setting in PayzoForDevelopment.GetSection("Banks:Gateways:0").AsEnumerable()
+           where setting.Value is not null
+           select (setting.Key, setting.Value),
         ("Banks:ReturnAddresses:0", ReturnTo),
         ("Banks:Gateways:0:Issuer", Address.AbsoluteUri),
         ("Banks:Gateways:0:ServerAddress", Address.AbsoluteUri),
+        ("Banks:Gateways:0:Certificate", Certificate.ExportCertificatePem()),
     ];
+
+    private static readonly IConfiguration PayzoForDevelopment =
+        new ConfigurationBuilder().AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.Development.json")).Build();
 
     /// <summary>Another copy with the same databases, and its own settings or clock.</summary>
     internal TestBankServer Another(TimeProvider? clock = null, params (string Name, string Value)[] settings)
@@ -104,7 +119,7 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
         {
             AllowAutoRedirect = false,
             CookieContainer = new CookieContainer(),
-            ServerCertificateCustomValidationCallback = (_, shown, _, _) => shown?.Subject == "CN=test bank local-only",
+            ServerCertificateCustomValidationCallback = (_, shown, _, _) => shown?.Thumbprint == Certificate.Thumbprint,
         };
         if (certificate is not null)
         {
@@ -123,6 +138,7 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
             ("Gateway:PublicAddress", Address.AbsoluteUri),
             ("Gateway:ServerAddress", Address.AbsoluteUri),
             ("Gateway:Partners:0:ReturnAddresses:0", $"{ReturnTo}/test-banks"),
+            ("Gateway:Partners:0:Certificates:0", X509Certificate2.CreateFromPem(PayzoServer.BankConnection).ExportCertificatePem()),
             ("TestBank:CoreDatabase", _database("test_bank_core", "test_bank_core")),
             ("TestBank:CoreDatabaseForGateway", _database("test_bank_gateway", "test_bank_core")),
             ("Logging:LogLevel:Default", "Warning"),
@@ -145,7 +161,17 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
         }
     }
 
-    internal static string FileOf(string name) => Path.Combine(AppContext.BaseDirectory, "test-bank", name);
+    private static X509Certificate2 NewCertificate()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest("CN=test bank", key, HashAlgorithmName.SHA256);
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, critical: true));
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], critical: false)); // a server's
+        var names = new SubjectAlternativeNameBuilder();
+        names.AddDnsName("localhost");
+        request.CertificateExtensions.Add(names.Build());
+        return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
+    }
 
     private static int FreePort()
     {

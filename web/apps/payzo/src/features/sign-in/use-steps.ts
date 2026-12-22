@@ -1,17 +1,24 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 import type { SignInResponse } from "@/shared/api/generated/model"
-import { refusalOf } from "@/shared/api/problem-of"
+import { recordProblem, refusalOf } from "@/shared/api/problem-of"
 import { forgetSession, startSession } from "@/shared/api/session"
 import { useErrorWords } from "@/shared/error-words"
 import { keepSignUpApproval } from "@/shared/proof/approval"
 import { canUsePasskeys } from "@/shared/proof/can-use-passkeys"
+import { BotCheckError } from "./bot-check"
 import { signInQuery, STEPS } from "./steps"
+
+/** Whether somebody who received a code before gets another one all the same: see `ReceivedCode`. */
+export const needsReceivedCode = (error: unknown) =>
+  ["too-many-codes", "too-many-wrong-codes"].includes(refusalOf(error) ?? "")
 
 /** Moves through the sign-in, and finds the words for what goes wrong on the way. */
 export function useSteps() {
   const queryClient = useQueryClient()
   const router = useRouter()
+  const { t } = useTranslation()
   const wordsFor = useErrorWords()
 
   return {
@@ -54,6 +61,10 @@ export function useSteps() {
         forgetSession()
         await router.invalidate()
         return undefined
+      }
+      if (error instanceof BotCheckError) {
+        recordProblem(error)
+        return t("refused.bot-check-failed")
       }
       return wordsFor(error)
     },
