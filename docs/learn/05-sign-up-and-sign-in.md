@@ -41,6 +41,8 @@ No message is sent yet. The codes wait in an inbox for developers, at <http://lo
 
 **Being strict without being unfair.** Imagine you are on a weak connection. Your phone asks for a new token, the server sends one, and it never arrives. Your phone tries again with the old one, and looks just like a thief. So a token only counts as old once a newer one was *used*, because then we know that it arrived.
 
+**Adding Payzo to an iPhone's home screen.** The iPhone gives the new app a copy of Safari's cookies. Two apps with the same token would again look like a phone and a thief, and both would be signed out. So the new app doesn't touch the copy: the first time you open it, you sign in once more, and Safari stays signed in. We could only imitate this in our tests. So it needs a try on a real iPhone: sign in with Safari, add Payzo to the home screen, sign in there, use both for some minutes, and see that neither is signed out.
+
 **Requests from strangers.** A browser adds cookies by itself, also when another website sends the request. That site could try to sign you out, for example. So our cookies stay home when another site asks, and the server also checks where each request comes from.
 
 ## How we know it works

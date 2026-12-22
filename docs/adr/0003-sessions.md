@@ -14,6 +14,14 @@ What this costs:
 - Within those 15 seconds, thief and owner can both get a new token. The theft is then noticed a renewal or two later.
 - Old tokens are deleted, so a made-up one looks like an old one and ends the session too. That takes the ids of both the customer and the session, which only that phone has.
 
+## An app on the home screen
+
+When somebody adds a site to the Dock of a Mac, [Safari copies the site's cookies](https://webkit.org/blog/14445/webkit-features-in-safari-17-0/) to the new app, and nothing else that it keeps. iPhones are said to do the same [since iOS 17.2](https://firt.dev/notes/pwa-ios/). Safari and the app would then hold the same token. After a few renewals one of them comes with an old one, and both are signed out.
+
+So whoever signs in leaves a note in the browser's storage, which isn't copied. It says that somebody signed in here, and not who. An installed app that has a cookie but no note doesn't use the cookie, and asks for a sign-in. That gives it a session of its own, and Safari's goes on. The server's check for stolen tokens stays exactly as strict, because it knows nothing of this.
+
+The cost is that people sign in once more after installing. The server could instead give the app a session in exchange for the copied token, but a thief with a stolen one could ask for the same, and nobody would notice. No real iPhone has tested this yet. If one copies the note too, both are signed out after a while.
+
 ## How long
 
 A phone that didn't open Payzo for 30 days is signed out, and every phone after 90 days. Both are settings. NIST's advice for this level (SP 800-63B-4, AAL2) is to sign in again after an hour without use, and after a day in any case. We depart from it because few people would type a code from a message every day. Instead, #31 locks the app after five minutes, and every payment will need its own approval (#24). Until #31 is there, whoever holds an unlocked phone is in.

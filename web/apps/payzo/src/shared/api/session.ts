@@ -1,3 +1,4 @@
+import { isInstalled } from "@/shared/is-installed"
 import { RenewSessionResponse, type SessionResponse } from "./generated/model"
 import { send, ServerError } from "./send"
 
@@ -54,6 +55,7 @@ const heldToken = () => (typeof access === "object" ? access.token : undefined)
 /** Somebody has just signed in on this phone. */
 export function startSession(session: SessionResponse) {
   keep(session)
+  rememberSignIn()
   otherTabs.postMessage("changed")
 }
 
@@ -81,6 +83,10 @@ function renewSession() {
 }
 
 async function renew() {
+  if (isCopiedFromSafari()) {
+    access = "nobody"
+    return
+  }
   const before = heldToken()
   try {
     const { session } = await send<RenewSessionResponse>(SESSION, {
@@ -95,6 +101,32 @@ async function renew() {
     access = "ended"
   }
   if (before && !heldToken()) onChange()
+}
+
+/** Says that somebody signed in here, and not who. */
+const SIGNED_IN_HERE = "payzo.signed-in-here"
+
+function rememberSignIn() {
+  try {
+    localStorage.setItem(SIGNED_IN_HERE, "yes")
+  } catch {
+    // The browser doesn't let sites store anything, and then it keeps no cookies either.
+  }
+}
+
+/**
+ * On an iPhone or a Mac, an app that is added to the home screen or the Dock starts with a copy of
+ * Safari's cookies, and with nothing else that Safari keeps. If both used the same token, the server
+ * would take one of them for a thief and sign out both. So the app leaves the copy alone, and people
+ * sign in there once.
+ */
+function isCopiedFromSafari() {
+  if (!isInstalled()) return false
+  try {
+    return localStorage.getItem(SIGNED_IN_HERE) === null
+  } catch {
+    return false
+  }
 }
 
 /** A little less than its real time, for the way to the server. */

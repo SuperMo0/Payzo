@@ -151,6 +151,37 @@ test("when a stolen token is used, both sides are signed out, and the person is 
   )
 })
 
+test("an app on the home screen has a sign-in of its own, and Safari keeps its own", async ({
+  page,
+  context,
+  browser,
+}) => {
+  // An iPhone gives a new app a copy of Safari's cookies, and nothing else that Safari keeps. If both
+  // used the same token, the server would take one of them for a thief.
+  const { cookies } = await context.storageState()
+  const phone = await browser.newContext({
+    storageState: { cookies, origins: [] },
+  })
+  // How an iPhone tells the installed app apart from Safari.
+  await phone.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { value: true })
+  })
+  const app = await phone.newPage()
+
+  await app.goto("/")
+  await expect(title(app)).toHaveText(SIGN_IN)
+  await signUpOnScreen(app)
+  await app.reload()
+  await expect(title(app)).toHaveText(HOME)
+
+  await page.goto("/")
+  await expect(title(page)).toHaveText(HOME)
+  expect((await sessionCookie(phone)).value.split(".")[1]).not.toBe(
+    (await sessionCookie(context)).value.split(".")[1],
+  )
+  await phone.close()
+})
+
 test("signing out ends the session in every tab and on the server", async ({
   page,
   context,
