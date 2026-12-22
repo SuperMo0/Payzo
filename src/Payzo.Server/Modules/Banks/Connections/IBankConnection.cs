@@ -30,6 +30,16 @@ internal interface IBankConnection
     /// <exception cref="BankConnectionException">The person didn't agree, the answer doesn't count, or the bank didn't answer.</exception>
     Task<LinkedAtBank> FinishLinkAsync(LinkReturn answer, string phoneNumber, HttpContext browser, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Asks what can be spent now from an account. Only a bank with <see cref="BankAbility.LiveBalance"/> can say it.
+    /// Nobody may store, cache or log the answer.
+    /// </summary>
+    /// <param name="access">What <see cref="FinishLinkAsync"/> gave for this account.</param>
+    /// <param name="accountNumber">The answer counts only if it is about this one.</param>
+    /// <returns>Hundredths of a lira. Below zero if the account is overdrawn.</returns>
+    /// <exception cref="BankConnectionException">The bank didn't answer, the link has ended, or the answer makes no sense.</exception>
+    Task<long> ReadBalanceAsync(string access, string accountNumber, CancellationToken cancellationToken);
+
     /// <summary>Tells the bank that Payzo doesn't use its permission, so that the bank forgets it.</summary>
     Task GiveBackAsync(string access, CancellationToken cancellationToken);
 }
@@ -69,10 +79,20 @@ internal sealed record LinkReturn(string? Code, string? State, string? Issuer, s
 internal sealed record LinkedAtBank(
     Bank Bank, string PersonReference, string Name, bool? IsAdult, bool PhoneMatches, string AccountNumber, string Access);
 
+/// <remarks>
+/// Where money moves, <see cref="NoAnswer"/> and <see cref="Unclear"/> both mean that the bank may have done what it was
+/// asked. Such a payment is checking, and never refused (docs/agents/money.md).
+/// </remarks>
 internal enum BankProblem
 {
     /// <summary>The bank didn't answer in time, or had a problem of its own.</summary>
     NoAnswer,
+
+    /// <summary>
+    /// The bank answered, and we can't tell what: it makes no sense, belongs to another question, or isn't signed as it
+    /// should be.
+    /// </summary>
+    Unclear,
 
     /// <summary>The person said no on the bank's page.</summary>
     Cancelled,
@@ -80,7 +100,10 @@ internal enum BankProblem
     /// <summary>What came back belongs to another person, another browser or another bank, or was used before, or is too old.</summary>
     NotThisLink,
 
-    /// <summary>The bank refused, or said something that makes no sense.</summary>
+    /// <summary>What the bank gave for this account doesn't count any more. The person can link it again.</summary>
+    LinkEnded,
+
+    /// <summary>The bank said no, and did nothing.</summary>
     Refused,
 }
 

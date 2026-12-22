@@ -1,8 +1,8 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
+using Payzo.Server.Operations;
 using Polly;
 using Polly.CircuitBreaker;
 
@@ -19,9 +19,6 @@ internal static class CodeProviders
 
     private static readonly TimeSpan FirstBreak = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan LongestBreak = TimeSpan.FromMinutes(5);
-
-    /// <summary>Marks a request that does the same thing once, however often it is sent.</summary>
-    private static readonly HttpRequestOptionsKey<bool> SafeToRepeat = new(nameof(SafeToRepeat));
 
     /// <param name="services">The server's services.</param>
     /// <param name="address">Where the provider is.</param>
@@ -45,10 +42,7 @@ internal static class CodeProviders
                 resilience.TotalRequestTimeout.Timeout = (2 * OneTry) + TimeSpan.FromSeconds(0.5);
                 resilience.Retry.MaxRetryAttempts = 1;
                 resilience.Retry.Delay = TimeSpan.FromMilliseconds(200);
-                // Every other call may cost money each time.
-                resilience.Retry.ShouldHandle = attempt => ValueTask.FromResult(
-                    HttpClientResiliencePredicates.IsTransient(attempt.Outcome)
-                    && attempt.Context.GetRequestMessage()?.Options.TryGetValue(SafeToRepeat, out _) == true);
+                resilience.Retry.RepeatOnlyWhatIsSafe(); // every other call may cost money each time
                 // While the provider is down, people hear it at once instead of waiting for it.
                 resilience.CircuitBreaker.MinimumThroughput = 10;
                 resilience.CircuitBreaker.FailureRatio = 0.5;
@@ -71,7 +65,7 @@ internal static class CodeProviders
         using var request = new HttpRequestMessage(HttpMethod.Post, address) { Content = JsonContent.Create(body, options: json) };
         if (isSafeToRepeat)
         {
-            request.Options.Set(SafeToRepeat, true);
+            request.MarkAsSafeToRepeat();
         }
 
         using var answer = await http.SendAsync(request);

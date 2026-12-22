@@ -18,6 +18,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <None Include="../../deploy/postgres/init.sql" Link="postgres/init.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Banks/made-with-pyjwt/*.j*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

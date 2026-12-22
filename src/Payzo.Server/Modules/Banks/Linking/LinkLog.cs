@@ -6,4 +6,7 @@ internal static partial class LinkLog
 {
     [LoggerMessage(LogLevel.Warning, "A link to {Bank} ended with {Problem}. The bank's connection says: {Detail}")]
     public static partial void LinkFailed(this ILogger logger, string bank, BankProblem problem, string detail);
+
+    [LoggerMessage(LogLevel.Warning, "{Bank} didn't say what is in an account: {Problem}. The bank's connection says: {Detail}")]
+    public static partial void BalanceFailed(this ILogger logger, string bank, BankProblem problem, string detail);
 }

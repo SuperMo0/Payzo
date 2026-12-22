@@ -16,6 +16,7 @@ export * from './askForCodeBody.zod';
 export * from './askForCodeRequest.zod';
 export * from './askForNewCodeBody.zod';
 export * from './askForNewCodeRequest.zod';
+export * from './balanceResponse.zod';
 export * from './bankResponse.zod';
 export * from './botCheckQuestion.zod';
 export * from './changePinBody.zod';

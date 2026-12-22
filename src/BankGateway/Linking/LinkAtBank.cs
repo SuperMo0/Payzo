@@ -76,7 +76,8 @@ internal static class LinkedPersonEndpoints
             .RequireAuthorization(Allows(LinkPermissions.Account, OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme));
     }
 
-    private static AuthorizationPolicy Allows(string permission, string scheme) =>
+    /// <summary>For a partner whose token has this permission. OpenIddict has checked that it came with its certificate.</summary>
+    internal static AuthorizationPolicy Allows(string permission, string scheme) =>
         new AuthorizationPolicyBuilder(scheme).RequireAuthenticatedUser().RequireAssertion(context => context.User.HasScope(permission)).Build();
 
     private static bool? IsAdult(Person person, TimeProvider time) =>

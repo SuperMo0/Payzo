@@ -9,6 +9,7 @@ using Npgsql;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Tests;
 using Payzo.Server.Tests.Banks;
+using StackExchange.Redis;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
 
@@ -39,6 +40,7 @@ public sealed class PayzoServer : IAsyncLifetime
         ("Keys:DataProtection:0", Certificate),
         ("Keys:Hashing", Hashing),
         ("Keys:BankConnection", BankConnection),
+        ("Keys:BankMessages:0", BankMessages),
         ("SignIn:CodeSender", "Telegram"),
         ("SignIn:PublicAddress", "https://payzo.example"),
         ("Passkeys:Domain", "payzo.example"),
@@ -57,6 +59,9 @@ public sealed class PayzoServer : IAsyncLifetime
 
     /// <summary>The certificate that shows banks that it is Payzo.</summary>
     public static string BankConnection { get; } = KeysTests.NewCertificate(subject: "CN=payzo");
+
+    /// <summary>The key that signs messages to banks, with its certificate.</summary>
+    public static string BankMessages { get; } = KeysTests.NewEllipticCertificate();
 
     private static readonly string Hashing = KeysTests.NewHashingKey();
 
@@ -112,8 +117,11 @@ public sealed class PayzoServer : IAsyncLifetime
     public string ConnectionOfOwner(string name) => In(name, Database("payzo_owner", "local-only-owner"));
 
     /// <summary>A second copy of the server, with the same database and Redis, and its own settings or clock.</summary>
-    public RunningServer Start(TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
-        new(AppDatabase, Redis, clock, [.. Settings, .. settings]);
+    public RunningServer Start(TimeProvider? clock = null, params (string Name, string Value)[] settings) => Start(port: 0, clock, settings);
+
+    /// <summary>The same on a port that somebody knows already.</summary>
+    public RunningServer Start(int port, TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
+        new(AppDatabase, Redis, clock, port, [.. Settings, .. settings]);
 
     /// <summary>A server with the rights of <c>migrate</c>, for a step that only a release does, such as adding a key.</summary>
     public RunningServer StartAsRelease(string name, params (string Name, string Value)[] settings) =>
@@ -121,10 +129,10 @@ public sealed class PayzoServer : IAsyncLifetime
 
     /// <summary>A second server whose database does not answer.</summary>
     public RunningServer StartWithoutDatabase() =>
-        new("Host=127.0.0.1;Port=1;Database=payzo;Username=payzo_app", Redis, clock: null, Settings);
+        new("Host=127.0.0.1;Port=1;Database=payzo;Username=payzo_app", Redis, clock: null, settings: Settings);
 
     /// <summary>A second server whose Redis does not answer.</summary>
-    public RunningServer StartWithoutRedis() => new(AppDatabase, "127.0.0.1:1,connectTimeout=200", clock: null, Settings);
+    public RunningServer StartWithoutRedis() => new(AppDatabase, "127.0.0.1:1,connectTimeout=200", clock: null, settings: Settings);
 
     /// <summary>
     /// Tries to run the server as its own program with these settings and no others, and returns what it printed when it
@@ -220,6 +228,28 @@ public sealed class PayzoServer : IAsyncLifetime
         return $"{await command.ExecuteScalarAsync(TestContext.Current.CancellationToken)}";
     }
 
+    /// <summary>Every name and every value that Redis holds for the servers that share it.</summary>
+    public async Task<IReadOnlyList<string>> ReadAllOfRedisAsync()
+    {
+        var redis = Services.GetRequiredService<IConnectionMultiplexer>();
+        var store = redis.GetDatabase();
+        var kept = new List<string>();
+        await foreach (var key in redis.GetServers()[0].KeysAsync())
+        {
+            RedisValue[] values = await store.KeyTypeAsync(key) switch
+            {
+                RedisType.Hash => [.. (await store.HashGetAllAsync(key)).SelectMany(field => (RedisValue[])[field.Name, field.Value])],
+                RedisType.Set => await store.SetMembersAsync(key),
+                RedisType.String => [await store.StringGetAsync(key)],
+                RedisType.None => [], // it ended in between
+                var other => throw new NotSupportedException($"{key} is a {other}, and nobody looks into it yet."),
+            };
+            kept.AddRange([key.ToString(), .. values.Select(value => value.ToString())]);
+        }
+
+        return kept;
+    }
+
     /// <summary>The id of the customer with this phone number.</summary>
     public async Task<Guid> IdOfAsync(string number)
     {
@@ -231,11 +261,13 @@ public sealed class PayzoServer : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), PretendTelegram.StartAsync());
-        _bank = await TestBankServer.StartAsync(BankDatabase);
+        // The two have to find each other, so the server's port is chosen before the bank starts.
+        var port = TestBankServer.FreePort();
+        _bank = await TestBankServer.StartAsync(BankDatabase, keysOfPayzo: new Uri($"http://localhost:{port}/api/v1/bank-keys"));
         await MigrateAsync("payzo");
         await AskAsync($"create database {Second} template payzo", database: "postgres");
         await AskAsync($"create database {Untouched} template payzo", database: "postgres");
-        _server = Start();
+        _server = Start(port);
     }
 
     public async ValueTask DisposeAsync()
@@ -319,13 +351,13 @@ public sealed class PayzoServer : IAsyncLifetime
         private readonly (string Name, string Value)[] _settings;
 
         public RunningServer(
-            string database, string redis, TimeProvider? clock = null, params (string Name, string Value)[] settings)
+            string database, string redis, TimeProvider? clock = null, int port = 0, params (string Name, string Value)[] settings)
         {
             _database = database;
             _redis = redis;
             _clock = clock;
             _settings = settings;
-            UseKestrel(0);
+            UseKestrel(port);
             // The tests keep cookies themselves (see Browser), and share this client.
             ClientOptions.HandleCookies = false;
             Http = CreateClient();

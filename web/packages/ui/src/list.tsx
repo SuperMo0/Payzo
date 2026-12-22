@@ -21,6 +21,8 @@ type ListRowProps = Omit<useRender.ComponentProps<"div">, "title"> & {
   arrow?: boolean
   /** It has a panel of its own, for a choice that matters. */
   onItsOwn?: boolean
+  /** What belongs to this row and needs its whole width. It isn't part of what somebody taps. */
+  below?: ReactNode
 }
 
 /**
@@ -35,6 +37,7 @@ export function ListRow({
   endDetail,
   arrow = false,
   onItsOwn = false,
+  below,
   render,
   ...props
 }: ListRowProps) {
@@ -78,7 +81,12 @@ export function ListRow({
       props,
     ),
   })
-  return <li>{row}</li>
+  return (
+    <li>
+      {row}
+      {below ? <div className="px-3 pb-3">{below}</div> : null}
+    </li>
+  )
 }
 
 /** A sign for what a row or a screen is about. People have none: they are their full names. */

@@ -11,7 +11,7 @@ import {
 } from "./preferences.ts"
 
 /*
- * The language, digits and theme on screen. An app calls `startLook` with its own words before it
+ * The language, digits and theme on screen, and whether balances are. An app calls `startLook` with its own words before it
  * draws anything, reads the choices with `useLook`, and changes them with `changeLook`.
  */
 

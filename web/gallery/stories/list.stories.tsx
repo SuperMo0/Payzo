@@ -126,6 +126,7 @@ export const PeopleAndSettings = () => {
           title={words.bank}
           detail={words.test}
           arrow
+          below={<Amount amount={250_000_00} large />}
         />
         <ListRow
           onItsOwn
