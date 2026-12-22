@@ -60,7 +60,7 @@ The two banks are invented, and so are their customers and their money. Every sc
 - One test takes everything that passes through the browser and looks for the code: in every request, in the history, in what the phone keeps, and in the logs of all our programs. Without our protection it finds it: the part that measures how fast pages open writes down the whole address, and the browser tells it to every file of the page.
 - For the balance, the tests write the envelopes by hand and get each part of them wrong once: another key, no seal at all, another bank, too old, from the future, an answer to another question.
 - One test reads a balance and then looks for that number in every table, in Redis, in everything the server printed and in its traces.
-- One test changes every key while an account is linked, and then reads the balance.
+- Other tests change each key while an account is linked, and then read the balance.
 - One test signs in to the bank's books as the gateway and tries to get at an account that nobody linked.
 - One test moves two accounts between two customers in the database. Neither can be used, and when they are moved back, both work again.
 
