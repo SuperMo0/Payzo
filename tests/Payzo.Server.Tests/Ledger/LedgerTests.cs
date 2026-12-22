@@ -292,8 +292,8 @@ public sealed class LedgerTests(PayzoServer server)
         connection,
         $"""
         select string_agg(account || '=' || total, ' ' order by account collate "C") from (
-          select account, sum(amount) as total from ledger.lines join ledger.entries on id = entry_id
-          where payment_id = '{payment}' group by account having sum(amount) <> 0) sums
+          select account, sum(lines.amount) as total from ledger.lines join ledger.entries on id = entry_id
+          where payment_id = '{payment}' group by account having sum(lines.amount) <> 0) sums
         """);
 
     private async Task<bool> TryAddAsync(LedgerPayment payment, LedgerStep step)
