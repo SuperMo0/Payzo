@@ -16,6 +16,8 @@ x-server: &server
     dockerfile: src/Payzo.Server/Dockerfile
   restart: unless-stopped
   environment: &server-environment
+    # Signs with throwaway keys, and keeps sign-in codes where a developer can read them (README.md).
+    ASPNETCORE_ENVIRONMENT: Development
     # A small pool: production's database allows few connections.
     ConnectionStrings__Payzo: Host=postgres;Database=payzo;Username=payzo_app;Password=local-only-app;Maximum Pool Size=10
     ConnectionStrings__Redis: redis:6379
@@ -63,6 +65,20 @@ services:
       ConnectionStrings__Payzo: Host=postgres;Database=payzo;Username=payzo_owner;Password=local-only-owner
     depends_on:
       postgres:
+        condition: service_healthy
+
+  # The same app over HTTPS, which Safari needs to sign in: it keeps our cookies only then. Off by default.
+  #
+  #   docker compose --profile https up --build --wait     https://localhost:8443
+  https:
+    image: caddy:2.11-alpine
+    profiles: [https]
+    # With max-age=0, no browser remembers that everything on localhost needs HTTPS.
+    command: ["caddy", "reverse-proxy", "--from", "https://localhost:8443", "--to", "web:8080", "--internal-certs", "--header-down", "Strict-Transport-Security: max-age=0"]
+    ports:
+      - "127.0.0.1:${PAYZO_HTTPS_PORT:-8443}:8443"
+    depends_on:
+      web:
         condition: service_healthy
 
   postgres:

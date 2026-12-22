@@ -144,6 +144,10 @@
   --font-weight-normal: 400;
   --font-weight-semibold: 600;
 
+  /* Sets the digits of a code apart, so people can compare them one by one. */
+  --tracking-*: initial;
+  --tracking-code: 0.25em;
+
   /*
    * One step of space, so `p-4` is 16 px. It stays the same when somebody makes the text larger, which
    * leaves the text more room.

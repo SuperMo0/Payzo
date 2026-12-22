@@ -1,10 +1,11 @@
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
 import {
   expectAccessible,
   expectFits,
   LOOKS,
   SCREENS,
 } from "../accessibility.ts"
+import { test, throughSignIn } from "../customer.ts"
 
 // A small, cheap phone.
 test.use({
@@ -13,7 +14,7 @@ test.use({
 })
 
 for (const { language, theme } of LOOKS) {
-  test(`every screen is accessible: ${language}, ${theme}`, async ({
+  test(`every screen is accessible and fits: ${language}, ${theme}`, async ({
     page,
   }) => {
     await page.addInitScript((settings) => {
@@ -34,6 +35,13 @@ for (const { language, theme } of LOOKS) {
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1)
       await expectAccessible(page)
       await expectFits(page)
+    })
+    await page.context().clearCookies()
+    await throughSignIn(page, async (screen) => {
+      await test.step(screen, async () => {
+        await expectAccessible(page)
+        await expectFits(page)
+      })
     })
   })
 }

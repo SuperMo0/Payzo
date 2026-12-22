@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest"
 import {
   amountText,
+  countdownText,
   formatAmount,
   formatPhone,
   nextTyped,
@@ -8,6 +9,7 @@ import {
   typedAmount,
   typedFrom,
   typedText,
+  waitText,
 } from "../src/lib/format.ts"
 
 const arabic = { language: "ar", digits: "western" } as const
@@ -198,4 +200,43 @@ test("digits typed on an Arabic, Persian or Kurdish keyboard become Western ones
   expect(toWesternDigits("۰۹۴۴ ۱۲۳ ۴۵۶")).toBe("0944 123 456")
   expect(toWesternDigits("+963 944 123 456")).toBe("+963 944 123 456")
   expect(toWesternDigits("٦٧٨ سارة")).toBe("678 سارة")
+})
+
+test("a phone number that is partly hidden is grouped like any other", () => {
+  expect(formatPhone("+963••••••456", english)).toBe(
+    "\u2066+963\u00a0\u200e•••\u00a0•••\u200e\u00a0456\u2069",
+  )
+  expect(formatPhone("+963••••••456", arabicIndic)).toBe(
+    "\u2066+٩٦٣\u00a0\u200e•••\u00a0•••\u200e\u00a0٤٥٦\u2069",
+  )
+})
+
+describe("a wait, given in seconds", () => {
+  // Rounded up, so that nobody comes back too early.
+  test.each([
+    [1, "دقيقة", "1 minute"],
+    [60, "دقيقة", "1 minute"],
+    [61, "دقيقتين", "2 minutes"],
+    [180, "\u20663\u2069 دقائق", "3 minutes"],
+    [600, "\u206610\u2069 دقائق", "10 minutes"],
+    [900, "\u206615\u2069 دقيقة", "15 minutes"],
+    [3_540, "\u206659\u2069 دقيقة", "59 minutes"],
+    [3_541, "ساعة", "1 hour"],
+    [3_601, "ساعتين", "2 hours"],
+    [4 * 3_600, "\u20664\u2069 ساعات", "4 hours"],
+    [24 * 3_600, "\u206624\u2069 ساعة", "24 hours"],
+  ])("%i is counted the way people say it: %s, %s", (seconds, ar, en) => {
+    expect(waitText(seconds, arabic)).toBe(ar)
+    expect(waitText(seconds, english).replace(/[\u2066\u2069]/g, "")).toBe(en)
+  })
+
+  test("uses the digits the person chose", () => {
+    expect(waitText(900, arabicIndic)).toBe("\u2066١٥\u2069 دقيقة")
+  })
+})
+
+test("a countdown shows minutes and seconds, in the digits the person chose", () => {
+  expect(countdownText(30, english)).toBe("\u20660:30\u2069")
+  expect(countdownText(5, arabicIndic)).toBe("\u2066٠:٠٥\u2069")
+  expect(countdownText(75, arabic)).toBe("\u20661:15\u2069")
 })

@@ -1,6 +1,7 @@
 import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
-import { expect, type Page, test } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
+import { test } from "../customer.ts"
 
 test("when the server fails, the app doesn't blame the person's internet", async ({
   page,
@@ -91,7 +92,7 @@ test("when a screen breaks, the error is recorded and the person can try again",
   page,
 }) => {
   // The welcome screen's own file, replaced with a screen that fails while it is being drawn.
-  const screen = "**/assets/routes-*.js"
+  const screen = "**/assets/_signed-in-*.js"
   await page.route(screen, (route) =>
     route.fulfill({
       contentType: "text/javascript",
@@ -106,7 +107,7 @@ test("when a screen breaks, the error is recorded and the person can try again",
     page.getByRole("heading", { name: "حدث خطأ من جهتنا" }),
   ).toBeVisible()
   expect(await recorded).toContain("TypeError")
-  expect(await recorded).toMatch(/assets\/routes-[^ ]+js:1:\d+/)
+  expect(await recorded).toMatch(/assets\/_signed-in-[^ ]+js:1:\d+/)
   expect(await recorded).not.toContain("944123456")
 
   await page.unroute(screen)

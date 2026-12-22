@@ -1,5 +1,6 @@
 {
   "appName": "Payzo",
+  "back": "Back",
   "tabs": {
     "label": "Main",
     "home": "Home",
@@ -7,6 +8,60 @@
     "scan": "Scan",
     "activity": "Activity",
     "me": "Me"
+  },
+  "signIn": {
+    "phone": {
+      "title": "What’s your phone number?",
+      "text": "We’ll send it a code, whether you already have a Payzo account or not.",
+      "label": "Phone number",
+      "hint": "A Syrian number that starts with {{start}}",
+      "missing": "Type your phone number.",
+      "send": "Send the code"
+    },
+    "notice": {
+      "startAgain": "This step took too long. Start again.",
+      "signedOut": "To protect your account, you need to sign in again."
+    },
+    "code": {
+      "title": "Type the code",
+      "sentTo": "We sent a code of {{length}} digits to {{phone}}",
+      "label": "Code",
+      "incomplete": "Type all the digits of the code.",
+      "check": "Continue",
+      "newIn": "You can ask for a new code in {{time}}",
+      "new": "Send a new code",
+      "newSent": "We sent a new code. The old one no longer works."
+    },
+    "age": {
+      "title": "Are you {{age}} or older?",
+      "text": "Payzo accounts are for people who are at least {{age}}.",
+      "yes": "Yes, I’m {{age}} or older",
+      "no": "No, I’m younger"
+    },
+    "tooYoung": {
+      "title": "See you when you turn {{age}}",
+      "text": "We can’t open an account for you before then.",
+      "back": "Back to the question"
+    },
+    "newPin": {
+      "title": "Choose a PIN",
+      "hint": "{{length}} digits that open your account. Tell nobody.",
+      "repeat": "Type your PIN again",
+      "different": "The two were different. Choose your PIN again."
+    },
+    "pin": {
+      "title": "Type your PIN",
+      "hint": "The {{length}} digits you chose when you opened your account"
+    },
+    "refused": {
+      "invalid-phone": "Check the number. We need a complete Syrian mobile number.",
+      "too-many-codes": "This number got too many codes. Try again in {{wait}}.",
+      "wrong-code": "That code isn’t right. Check it, then type it again.",
+      "unusable-code": "This code no longer works. Ask for a new one.",
+      "obvious-pin": "That PIN is easy to guess. Choose another one.",
+      "wrong-pin": "That PIN isn’t right. Try again.",
+      "too-many-pins": "The PIN was wrong too many times. Try again in {{wait}}."
+    }
   },
   "home": {
     "whatItDoes": "Pay from your bank account and get paid straight into it, in lira.",
@@ -33,6 +88,7 @@
     "text": "Everything you send and receive shows up here."
   },
   "me": {
+    "phone": "Your phone number",
     "language": "Language",
     "languageFailed": "The language couldn’t be changed. Check your internet connection, then try again.",
     "digits": {
@@ -47,7 +103,13 @@
       "light": "Light",
       "dark": "Dark"
     },
-    "remembered": "These choices are kept on this phone."
+    "remembered": "These choices are kept on this phone.",
+    "signOut": {
+      "button": "Sign out",
+      "title": "Sign out of this phone?",
+      "text": "To get back in, you’ll need a new code and your PIN.",
+      "failed": "You’re still signed in."
+    }
   },
   "notFound": {
     "title": "This page doesn’t exist",

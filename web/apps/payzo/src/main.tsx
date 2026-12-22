@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client"
 import { routeTree } from "./routeTree.gen"
 import { problemOf } from "./shared/api/problem-of"
 import { queryClient } from "./shared/api/query-client"
+import { onSessionChange } from "./shared/api/session"
 import { startWords } from "./shared/i18n"
 import { NotFoundScreen } from "./shared/not-found-screen"
 import { recordError } from "./shared/telemetry/record-error"
@@ -37,10 +38,19 @@ declare module "@tanstack/react-router" {
   }
 }
 
-// On another screen, people who use a keyboard or a screen reader start from its content.
+// On another screen, people who use a keyboard or a screen reader start from its content, or from the
+// one thing there that they type into.
 router.subscribe("onRendered", ({ fromLocation, pathChanged }) => {
-  if (fromLocation && pathChanged)
-    document.querySelector("main")?.focus({ preventScroll: true })
+  if (!fromLocation || !pathChanged) return
+  const main = document.querySelector("main")
+  const start = main?.querySelector<HTMLElement>("[data-autofocus]") ?? main
+  start?.focus({ preventScroll: true })
+})
+
+// What was fetched for one person is never shown to another. The router then finds the right screen.
+onSessionChange(() => {
+  queryClient.clear()
+  void router.invalidate()
 })
 
 // The server words some of its answers, so ask for them again in a new language.

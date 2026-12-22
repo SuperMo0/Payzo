@@ -57,6 +57,49 @@ export const Pin = () => {
   )
 }
 
+/** A new PIN is typed twice. Every pad after the first takes the focus over from the one before it. */
+export const ChosenTwice = () => {
+  const words = useWords({
+    ar: {
+      choose: "اختر رقماً سرياً",
+      repeat: "أعد كتابة الرقم السري",
+      different: "الرقمان مختلفان.",
+      done: "تم",
+    },
+    en: {
+      choose: "Choose a PIN",
+      repeat: "Type your PIN again",
+      different: "The two are different.",
+      done: "Done",
+    },
+  })
+  const [first, setFirst] = useState<string>()
+  const [error, setError] = useState<string>()
+  const [done, setDone] = useState(false)
+  if (done) return <EmptyState icon={LockOpen} title={words.done} />
+  return (
+    <div className="flex min-h-dvh flex-col p-6">
+      <PinPad
+        key={first ? "repeat" : "choose"}
+        autoFocus
+        heading="h1"
+        label={first ? words.repeat : words.choose}
+        initialError={first ? undefined : error}
+        onError={recordAsUnreachable}
+        onComplete={(pin) => {
+          if (first === undefined) setFirst(pin)
+          else if (pin === first) setDone(true)
+          else {
+            setError(words.different)
+            setFirst(undefined)
+          }
+          return Promise.resolve(undefined)
+        }}
+      />
+    </div>
+  )
+}
+
 /** No PIN can be checked, because no answer comes. */
 export const Offline = () => {
   const words = useExample()

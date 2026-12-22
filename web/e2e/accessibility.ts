@@ -9,7 +9,10 @@ export const LOOKS = [
   { language: "en", theme: "dark" },
 ] as const
 
-/** Every screen of the app, also the one for an address that leads nowhere. */
+/**
+ * Every screen for a customer, also the one for an address that leads nowhere. The steps of the sign-in
+ * are in `throughSignIn`.
+ */
 export const SCREENS = [
   "/",
   "/pay",
@@ -21,6 +24,12 @@ export const SCREENS = [
 
 /** Checks what is on screen now against WCAG 2.2, levels A and AA, as far as a program can. */
 export async function expectAccessible(page: Page) {
+  // Room for the whole screen, because axe skips words that lie behind the tab bar.
+  const { width, height } = page.viewportSize()!
+  await page.setViewportSize({
+    width,
+    height: await page.evaluate(() => document.documentElement.scrollHeight),
+  })
   // axe skips the contrast of icon fonts, which it knows by words narrower than their letters one by
   // one. Words in Arabic are, because their letters join. Here every letter gets the same width.
   await page.evaluate(() => {
@@ -45,6 +54,7 @@ export async function expectAccessible(page: Page) {
     await wordsLeftOut(page, checked),
     `the contrast of these words wasn't checked: ${JSON.stringify(incomplete)}`,
   ).toEqual([])
+  await page.setViewportSize({ width, height })
 }
 
 /** The words on screen that aren't in one of these elements. What is disabled may be faint. */

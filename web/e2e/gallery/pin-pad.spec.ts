@@ -117,3 +117,26 @@ test("a screen reader hears how many digits there are, never which", async ({
   await expect(page.getByRole("status")).toHaveText("أدخلت 3 من 6")
   expect(await page.locator("body").innerHTML()).toBe(after739)
 })
+
+test("a PIN chosen in two rounds can be typed without looking for the keys again", async ({
+  page,
+}) => {
+  await openStory(page, "pin-pad--chosen-twice")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "اختر رقماً سرياً",
+  )
+
+  await page.keyboard.type("246801")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "أعد كتابة الرقم السري",
+  )
+  await page.keyboard.type("246802")
+
+  // Back at the first round, which says why until something is typed.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "اختر رقماً سرياً",
+  )
+  await expect(page.getByRole("alert")).toHaveText("الرقمان مختلفان.")
+  await page.keyboard.type("2")
+  await expect(page.getByRole("alert")).toBeHidden()
+})

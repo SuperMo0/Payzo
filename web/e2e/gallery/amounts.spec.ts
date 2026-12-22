@@ -68,3 +68,19 @@ test("inside Arabic text, amounts and phone numbers still read from left to righ
   expect(await asSeen(page.getByText("رصيدك"))).toContain("−١٬٢٥٠٫٥٠")
   expect(await asSeen(page.getByText("اتصل على"))).toMatch(/^\+٩٦٣٩٤٤١٢٣٤٥٦/)
 })
+
+for (const [digits, seen, heard] of [
+  ["western", "+963••••••456", "رقم ينتهي بـ 456"],
+  ["arabic", "+٩٦٣••••••٤٥٦", "رقم ينتهي بـ ٤٥٦"],
+] as const) {
+  test(`a number that is mostly hidden reads from left to right, and is short to hear: ${digits}`, async ({
+    page,
+  }) => {
+    await openStory(page, "amounts-and-phone-numbers--hidden-number", {
+      digits,
+    })
+
+    const number = page.getByRole("img", { name: heard })
+    expect(await asSeen(number)).toBe(seen)
+  })
+}

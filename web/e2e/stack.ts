@@ -32,7 +32,10 @@ export default function startStack() {
     throw error
   }
 
-  process.env.PAYZO_URL = `http://${compose("port", "web", "8080")}`
-  process.env.PAYZO_TRACES_URL = `http://${compose("port", "traces", "3000")}`
+  // By this name, because a browser keeps the cookies of a sign-in only over HTTPS or on localhost.
+  const address = (...service: [name: string, port: string]) =>
+    compose("port", ...service).replace("127.0.0.1", "localhost")
+  process.env.PAYZO_URL = `http://${address("web", "8080")}`
+  process.env.PAYZO_TRACES_URL = `http://${address("traces", "3000")}`
   return stop
 }

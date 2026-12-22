@@ -1,5 +1,6 @@
 import { cn } from "cn"
-import { type Flow, formatAmount, formatPhone } from "./lib/format.ts"
+import { useTranslation } from "react-i18next"
+import { type Flow, formatAmount, formatPhone, inDigits } from "./lib/format.ts"
 import { useLook } from "./lib/look.ts"
 
 type AmountProps = {
@@ -55,7 +56,16 @@ export const LargeAmount = ({
   </>
 )
 
-/** A phone number in its international form, such as +963944123456. */
+/** A phone number in its international form, such as +963944123456, or mostly hidden: +963••••••456. */
 export function PhoneNumber({ phone }: { phone: string }) {
-  return formatPhone(phone, useLook())
+  const { t } = useTranslation("ui")
+  const look = useLook()
+  if (!phone.includes("•")) return formatPhone(phone, look)
+  // Nobody wants to hear six dots.
+  const ending = inDigits(phone.slice(-3), look)
+  return (
+    <span role="img" aria-label={t("phoneEnding", { digits: ending })}>
+      {formatPhone(phone, look)}
+    </span>
+  )
 }

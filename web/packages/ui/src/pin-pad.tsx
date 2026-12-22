@@ -1,5 +1,5 @@
 import { cn } from "cn"
-import { type ReactNode, useRef, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { Problem } from "./error-state.tsx"
 import { Keypad } from "./keypad.tsx"
@@ -19,19 +19,38 @@ type PinPadProps = {
   onComplete: (pin: string) => Promise<string | undefined>
   /** `onComplete` failed, so nobody knows whether the PIN is right. Records why, and names the problem. */
   onError: (error: unknown) => Problem
+  /** Why the person is here again, such as after two PINs that differ. Typing takes it away. */
+  initialError?: string
+  /** Takes the keyboard's focus. Only for a screen that is there for nothing but this PIN. */
+  autoFocus?: boolean
+  /** The first heading of a screen is an `h1`. Below a screen's title, this is an `h2`. */
+  heading?: "h1" | "h2"
 }
 
 /**
  * Takes a PIN. The digits stay in this component's memory until they are handed over: they are never
  * in the page, in an input or in what a screen reader is told, which is only how many there are.
  */
-export function PinPad({ label, hint, onComplete, onError }: PinPadProps) {
+export function PinPad({
+  label,
+  hint,
+  onComplete,
+  onError,
+  initialError,
+  autoFocus = false,
+  heading: Heading = "h2",
+}: PinPadProps) {
   const { t } = useTranslation("ui")
   const look = useLook()
   const digits = useRef("")
   const [entered, setEntered] = useState(0)
-  const [error, setError] = useState<string>()
+  const [error, setError] = useState(initialError)
+  const pad = useRef<HTMLDivElement>(null)
   const complete = entered === LENGTH
+
+  useEffect(() => {
+    if (autoFocus) pad.current?.focus()
+  }, [autoFocus])
 
   const press = (key: string) => {
     setError(undefined)
@@ -58,13 +77,15 @@ export function PinPad({ label, hint, onComplete, onError }: PinPadProps) {
 
   return (
     <Keypad
+      ref={pad}
+      autoFocus={autoFocus}
       label={label}
       hint={hint}
       error={error}
       busy={complete}
       onKey={press}
     >
-      <h2 className="text-lg">{label}</h2>
+      <Heading className="text-lg">{label}</Heading>
       <span role="status" className="sr-only">
         {complete
           ? t("pin.checking")

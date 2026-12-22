@@ -1,0 +1,88 @@
+import { randomInt } from "node:crypto"
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test as base,
+} from "@playwright/test"
+
+/** The PIN of every customer here. */
+export const PIN = "481516"
+
+/** A Syrian mobile number that no other test has: nine digits after 0 or +963. */
+export const newNumber = () =>
+  `9${randomInt(3, 5)}${String(randomInt(10_000_000)).padStart(7, "0")}`
+
+/** The last code that was sent to a number. For now, codes go to the developer's inbox. */
+export async function codeFor(request: APIRequestContext, number: string) {
+  const answer = await request.get("/api/v1/developer/inbox")
+  const inbox = (await answer.json()) as { phone: string; code: string }[]
+  return inbox.find(({ phone }) => phone === `+963${number}`)!.code
+}
+
+/** Any other code. */
+export const wrongCode = (code: string) =>
+  code.replace(/.$/, (digit) => String((Number(digit) + 1) % 10))
+
+/** Does a step of the sign-in without its screen. */
+async function send(page: Page, path: string, data: unknown) {
+  const answer = await page.request.post(`/api/v1${path}`, { data })
+  expect(answer.status(), path).toBe(200)
+}
+
+const askForCode = (page: Page, phone: string) =>
+  send(page, "/sign-in/code", { phone })
+
+const checkCode = async (page: Page, number: string) =>
+  send(page, "/sign-in/code/check", {
+    code: await codeFor(page.request, number),
+  })
+
+/** Makes an account, without the screens. The page then belongs to somebody who is signed in. */
+export async function signUp(page: Page, number = newNumber()) {
+  await askForCode(page, number)
+  await checkCode(page, number)
+  await send(page, "/sign-up", { isAdult: true, pin: PIN })
+  return number
+}
+
+/** Opens every screen for somebody who isn't signed in, and runs `check` on each. */
+export async function throughSignIn(
+  page: Page,
+  check: (screen: string) => Promise<void> = () => Promise.resolve(),
+) {
+  const opened = async (path: string) => {
+    await expect(page).toHaveURL(path)
+    await page.getByRole("heading", { level: 1 }).waitFor()
+    await check(path)
+  }
+  const open = async (path: string) => {
+    await page.goto(path)
+    await opened(path)
+  }
+
+  await open("/sign-in")
+  const number = newNumber()
+  await askForCode(page, number)
+  await open("/sign-in/code")
+  await checkCode(page, number)
+  await open("/sign-in/age")
+  await open("/sign-in/too-young")
+  await page.goto("/sign-in/age")
+  await page.getByRole("button").first().tap()
+  await opened("/sign-in/new-pin")
+
+  await send(page, "/sign-up", { isAdult: true, pin: PIN })
+  await page.context().clearCookies()
+  await askForCode(page, number)
+  await checkCode(page, number)
+  await open("/sign-in/pin")
+}
+
+/** The usual `test`, but `page` belongs to a new customer who is signed in. */
+export const test = base.extend({
+  page: async ({ page }, use) => {
+    await signUp(page)
+    await use(page)
+  },
+})

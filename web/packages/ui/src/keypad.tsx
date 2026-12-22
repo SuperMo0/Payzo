@@ -1,6 +1,6 @@
 import { cn } from "cn"
 import { Delete } from "lucide-react"
-import { type KeyboardEvent, type ReactNode, useId } from "react"
+import { type KeyboardEvent, type ReactNode, type Ref, useId } from "react"
 import { useTranslation } from "react-i18next"
 import { inDigits, toWesternDigits } from "./lib/format.ts"
 import { useLook } from "./lib/look.ts"
@@ -19,6 +19,9 @@ type KeypadProps = {
   decimalPoint?: boolean
   /** Ignores every key for a moment, without losing the focus. */
   busy?: boolean
+  /** Whether a new screen gives it the focus, so that a real keyboard works at once. */
+  autoFocus?: boolean
+  ref?: Ref<HTMLDivElement>
 }
 
 /**
@@ -33,6 +36,8 @@ export function Keypad({
   onKey,
   decimalPoint = false,
   busy = false,
+  autoFocus = false,
+  ref,
 }: KeypadProps) {
   const { t } = useTranslation("ui")
   const look = useLook()
@@ -63,10 +68,13 @@ export function Keypad({
 
   return (
     <div
+      ref={ref}
       role="group"
+      tabIndex={-1}
+      data-autofocus={autoFocus || undefined}
       aria-label={label}
       aria-describedby={noteId}
-      className="flex grow flex-col"
+      className="flex grow flex-col outline-none"
       onKeyDown={(event) => {
         const key = keyTyped(event)
         // A key that is held down counts once, or it would try one PIN after another.

@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
+import { test } from "../customer.ts"
 import { compose } from "../stack.ts"
 
 test.afterEach(() => {

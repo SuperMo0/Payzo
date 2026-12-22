@@ -60,6 +60,12 @@ export function Button({
   )
 }
 
+/** For a link that looks like an icon button. Give it an `aria-label`. */
+export const iconButtonStyle = () =>
+  cn(
+    "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-transparent bg-control text-ink transition-[scale] active:not-data-disabled:scale-97 data-disabled:text-muted",
+  )
+
 type IconButtonProps = Omit<ButtonPrimitive.Props, "children"> & {
   icon: LucideIcon
   /** What a screen reader says, since there is no text to read. */
@@ -76,10 +82,7 @@ export function IconButton({
     <ButtonPrimitive
       data-slot="icon-button"
       aria-label={label}
-      className={cn(
-        "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-transparent bg-control text-ink transition-[scale] active:not-data-disabled:scale-97 data-disabled:text-muted",
-        className,
-      )}
+      className={cn(iconButtonStyle(), className)}
       {...props}
     >
       <Icon aria-hidden className="size-5" />

@@ -1,51 +1,20 @@
 import { Choice } from "@payzo/ui/choice"
 import { amountText, inDigits } from "@payzo/ui/lib/format"
-import { changeLook, type Preferences, useLook } from "@payzo/ui/lib/look"
-import { startTransition, useOptimistic, useState } from "react"
+import { changeLook, useLook } from "@payzo/ui/lib/look"
 import { useTranslation } from "react-i18next"
 import { Screen } from "@/shared/screen"
-
-/** Each language in its own words, so whoever took the wrong one finds the way back. */
-const LANGUAGES = [
-  { value: "ar", label: <span lang="ar">العربية</span> },
-  { value: "en", label: <span lang="en">English</span> },
-] as const
+import { LanguageChoice } from "./language-choice"
+import { MyPhone } from "./my-phone"
+import { SignOut } from "./sign-out"
 
 export function MeScreen() {
   const { t } = useTranslation()
   const { language, digits, theme } = useLook()
-  // The tap shows at once. If the new language's words don't arrive, it goes back to the old one.
-  const [shownLanguage, showLanguage] = useOptimistic(language)
-  const [languageFailed, setLanguageFailed] = useState(false)
-
-  const changeLanguage = (language: Preferences["language"]) => {
-    startTransition(async () => {
-      showLanguage(language)
-      try {
-        await changeLook({ language })
-        setLanguageFailed(false)
-      } catch {
-        setLanguageFailed(true)
-      }
-    })
-  }
-
   return (
     <Screen title={t("tabs.me")}>
-      <div className="mt-8 flex flex-col gap-8">
-        <div>
-          <Choice
-            label={t("me.language")}
-            value={shownLanguage}
-            options={LANGUAGES}
-            onValueChange={changeLanguage}
-          />
-          {languageFailed ? (
-            <p role="alert" className="mt-2 text-sm text-danger">
-              {t("me.languageFailed")}
-            </p>
-          ) : null}
-        </div>
+      <div className="mt-6 flex flex-col gap-8">
+        <MyPhone />
+        <LanguageChoice />
         <div>
           <Choice
             label={t("me.digits.label")}
@@ -76,6 +45,7 @@ export function MeScreen() {
           }}
         />
         <p className="text-sm text-muted">{t("me.remembered")}</p>
+        <SignOut />
       </div>
     </Screen>
   )

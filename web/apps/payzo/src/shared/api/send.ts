@@ -23,41 +23,53 @@ export class UnreachableError extends Error {
 export class ServerError extends Error {
   readonly status: number
   readonly problem: ProblemDetails | undefined
+  /** How long to wait before the next try, when the server said so. */
+  readonly retryAfterSeconds: number | undefined
 
-  constructor(status: number, problem: ProblemDetails | undefined) {
+  constructor(
+    status: number,
+    problem: ProblemDetails | undefined,
+    retryAfterSeconds?: number,
+  ) {
     super(problem?.title ?? `The server answered ${status}`)
     this.name = "ServerError"
     this.status = status
     this.problem = problem
+    this.retryAfterSeconds = retryAfterSeconds
   }
 }
 
-/** What a failed call throws; the generated hooks use it as their error type. */
-export type ErrorType<_Problem> = Error
-
 /**
- * Every call to the API goes through here. The answer is checked against the API's description, so
- * the rest of the app can trust its shape. Only an answer without a body has no `schema`.
+ * What to send, and `schema`, which the answer is checked against so the rest of the app can trust its
+ * shape. Only an answer without a body has none.
  */
-export async function request<T>(
+export type RequestOptions = RequestInit & { schema?: ZodType }
+
+/** Sends one request to the API and reads the answer. `T` is what its `schema` lets through. */
+export async function send<T>(
   url: string,
-  { schema, ...init }: RequestInit & { schema?: ZodType<T> },
+  { schema, ...init }: RequestOptions,
 ): Promise<T> {
-  const { status, ok, text } = await send(url, init)
+  const { status, ok, retryAfter, text } = await exchange(url, init)
   if (NO_SERVER.includes(status))
     throw new UnreachableError({ timedOut: false })
 
   const body = parseJson(text)
-  if (!ok) throw new ServerError(status, ProblemDetails.safeParse(body).data)
-  if (!schema) return body as T
+  if (!ok)
+    throw new ServerError(
+      status,
+      ProblemDetails.safeParse(body).data,
+      Number(retryAfter) || undefined,
+    )
+  if (!schema) return undefined as T
 
   const checked = schema.safeParse(body)
-  if (checked.success) return checked.data
+  if (checked.success) return checked.data as T
   recordError(checked.error, url.split("?")[0])
   throw checked.error
 }
 
-async function send(url: string, { signal, ...init }: RequestInit) {
+async function exchange(url: string, { signal, ...init }: RequestInit) {
   const timeout = AbortSignal.timeout(TIMEOUT_MS)
   const headers = new Headers(init.headers)
   headers.set("Accept-Language", document.documentElement.lang)
@@ -68,7 +80,8 @@ async function send(url: string, { signal, ...init }: RequestInit) {
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
     const { status, ok } = response
-    return { status, ok, text: await response.text() }
+    const retryAfter = response.headers.get("Retry-After")
+    return { status, ok, retryAfter, text: await response.text() }
   } catch (cause) {
     if (signal?.aborted) throw cause // the app itself no longer wants the answer
     throw new UnreachableError({ timedOut: timeout.aborted, cause })

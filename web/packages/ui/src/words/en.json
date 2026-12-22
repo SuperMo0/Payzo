@@ -22,5 +22,6 @@
     "entered": "{{entered}} of {{length}} entered",
     "checking": "Checking…"
   },
+  "phoneEnding": "a number that ends in {{digits}}",
   "notifications": "Notifications"
 }

@@ -4,7 +4,9 @@ import { ReceiptText } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Screen } from "@/shared/screen"
 
-export const Route = createFileRoute("/activity")({ component: Activity })
+export const Route = createFileRoute("/_signed-in/activity")({
+  component: Activity,
+})
 
 function Activity() {
   const { t } = useTranslation()

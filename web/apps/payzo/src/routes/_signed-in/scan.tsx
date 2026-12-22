@@ -4,7 +4,7 @@ import { ScanLine } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Screen } from "@/shared/screen"
 
-export const Route = createFileRoute("/scan")({ component: Scan })
+export const Route = createFileRoute("/_signed-in/scan")({ component: Scan })
 
 function Scan() {
   const { t } = useTranslation()

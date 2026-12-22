@@ -4,7 +4,7 @@ import { Send } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Screen } from "@/shared/screen"
 
-export const Route = createFileRoute("/pay")({ component: Pay })
+export const Route = createFileRoute("/_signed-in/pay")({ component: Pay })
 
 function Pay() {
   const { t } = useTranslation()

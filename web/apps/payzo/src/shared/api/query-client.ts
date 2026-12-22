@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query"
-import { UnreachableError } from "./request"
+import { UnreachableError } from "./send"
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -12,5 +12,7 @@ export const queryClient = new QueryClient({
       retry: (failures, error) =>
         failures < 1 && !(error instanceof UnreachableError && error.timedOut),
     },
+    // For the same reason. What a person does is never tried again by itself.
+    mutations: { networkMode: "always" },
   },
 })

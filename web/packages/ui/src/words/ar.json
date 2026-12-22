@@ -22,5 +22,6 @@
     "entered": "أدخلت {{entered}} من {{length}}",
     "checking": "جارٍ التحقق…"
   },
+  "phoneEnding": "رقم ينتهي بـ {{digits}}",
   "notifications": "التنبيهات"
 }
