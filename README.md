@@ -12,7 +12,9 @@ docker compose up --build --wait
 
 Then open the app at <http://localhost:8080>, and its traces at <http://localhost:3000>. To stop it, run `docker compose down`.
 
-Sign up with any Syrian mobile number, such as `0944 123 456`. No message is sent: the codes wait at <http://localhost:8080/api/v1/developer/inbox>, which exists only on a developer's computer. Safari signs in only over HTTPS: run `docker compose --profile https up --build --wait`, and open <https://localhost:8443>.
+Sign up with any Syrian mobile number, such as `0944 123 456`. No message is sent: the codes wait at <http://localhost:8080/api/v1/developer/inbox>, which exists only on a developer's computer. To link a bank account, tap **Link my bank** on Home. It leads to our own test bank, at <http://test-bank.localhost:8090>, where an account with test money takes one tap. Some computers don't know names that end in `.localhost`: then add the line `127.0.0.1 test-bank.localhost` to the hosts file.
+
+Safari signs in only over HTTPS: run `docker compose --profile https up --build --wait`, and open <https://localhost:8443>.
 
 ## Read more
 

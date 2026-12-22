@@ -1,6 +1,7 @@
 import { Choice } from "@payzo/ui/choice"
 import { useTranslation } from "react-i18next"
 import { useLanguage } from "@/shared/use-language"
+import "./me-words"
 
 /** Each language in its own words, so whoever took the wrong one finds the way back. */
 const LANGUAGES = [

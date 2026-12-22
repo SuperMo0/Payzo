@@ -17,6 +17,7 @@ public sealed class KeysTests(PayzoServer server)
 {
     private const string Certificate = "Keys__DataProtection__0";
     private const string Hashing = "Keys__Hashing";
+    private const string BankConnection = "Keys__BankConnection";
     private const string CountKeys = "select count(*) from security.data_protection_keys";
 
     [Fact]
@@ -26,15 +27,17 @@ public sealed class KeysTests(PayzoServer server)
 
         Assert.Contains("Keys:DataProtection:0 is missing", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:Hashing is missing", printed, StringComparison.Ordinal);
+        Assert.Contains("Keys:BankConnection is missing", printed, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task With_the_public_ones_for_development_it_does_not_start()
     {
-        var printed = await server.RefusesToStartInProductionAsync((Certificate, ForDevelopment["DataProtection:0"]!), (Hashing, ForDevelopment["Hashing"]!));
+        var printed = await server.RefusesToStartInProductionAsync((Certificate, ForDevelopment["DataProtection:0"]!), (Hashing, ForDevelopment["Hashing"]!), (BankConnection, ForDevelopment["BankConnection"]!));
 
         Assert.Contains("Keys:DataProtection:0 is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:Hashing is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
+        Assert.Contains("Keys:BankConnection is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
         Assert.DoesNotContain(ForDevelopment["Hashing"]!, printed, StringComparison.Ordinal);
     }
 
@@ -81,7 +84,7 @@ public sealed class KeysTests(PayzoServer server)
     public async Task With_good_secrets_it_still_needs_a_real_way_to_send_codes(string? sender, string reason)
     {
         var printed = await server.RefusesToStartInProductionAsync(
-            (Certificate, NewCertificate()), (Hashing, NewHashingKey()), ("SignIn__CodeSender", sender ?? ""));
+            (Certificate, NewCertificate()), (Hashing, NewHashingKey()), (BankConnection, NewCertificate()), ("SignIn__CodeSender", sender ?? ""));
 
         Assert.Contains(reason, printed, StringComparison.Ordinal);
         Assert.DoesNotContain("Keys:", printed, StringComparison.Ordinal);
@@ -272,10 +275,12 @@ public sealed class KeysTests(PayzoServer server)
         new ConfigurationBuilder().AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.Development.json")).Build().GetSection("Keys");
 
     /// <summary>A certificate with its private key, as openssl makes it.</summary>
-    public static string NewCertificate(int bits = 2048)
+    public static string NewCertificate(int bits = 2048, string subject = "CN=test")
     {
         using var key = RSA.Create(bits);
-        var request = new CertificateRequest("CN=test", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var request = new CertificateRequest(subject, key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, critical: true));
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.2")], critical: false)); // a client's
         using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddYears(1));
         return $"{certificate.ExportCertificatePem()}\n{key.ExportPkcs8PrivateKeyPem()}\n";
     }

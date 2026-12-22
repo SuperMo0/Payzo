@@ -109,9 +109,78 @@
       "title": "Your money stays in your bank",
       "text": "Payzo never holds it. Every payment goes straight from your account to the other person’s."
     },
-    "bankAccount": {
-      "title": "Your bank balance",
-      "text": "You can’t link your bank account to Payzo yet. Once it’s linked, your balance shows up here."
+    "link": {
+      "title": "Link your bank account",
+      "text": "You agree once on your bank’s own page. After that you pay and get paid straight from your account.",
+      "button": "Link my bank"
+    },
+    "accounts": {
+      "title": "Your bank accounts",
+      "ending": "Account ending in {{digits}}",
+      "another": "Link another account"
+    },
+    "news": {
+      "linked": "Your account is linked.",
+      "unsure": "We don’t know how the link ended. If you don’t see your account here, link it again."
+    }
+  },
+  "link": {
+    "choose": {
+      "title": "Choose your bank",
+      "text": "We take you to the bank’s own page to agree there. Payzo never sees your password or your card.",
+      "opening": "Opening the bank’s page…",
+      "silent": "The bank isn’t answering right now. Wait a moment and try again, or choose another bank.",
+      "refused": "The bank didn’t accept the request. Try again, or choose another bank.",
+      "tooMany": "You started linking too many times. Try again in {{wait}}."
+    },
+    "finishing": "Finishing your link",
+    "finishingText": "We’re asking the bank. This takes a few seconds at most.",
+    "refused": {
+      "elsewhere": {
+        "title": "Continue where you started",
+        "text": "You started somewhere else, such as the Payzo app on your home screen, or your sign-in here ended before you came back from the bank. Start again in the place where you use Payzo.",
+        "next": "Sign in here"
+      },
+      "link-cancelled": {
+        "title": "Your account isn’t linked",
+        "text": "You chose Cancel on the bank’s page. You can start again whenever you like.",
+        "next": "Choose a bank"
+      },
+      "link-over": {
+        "title": "This link has ended",
+        "text": "It took too long, or it began somewhere else, such as the Payzo app on your Home Screen. Start again and finish in the same place.",
+        "next": "Start again"
+      },
+      "link-refused": {
+        "title": "The bank didn’t accept the link",
+        "text": "Try again. If it keeps happening, ask your bank.",
+        "next": "Try again"
+      },
+      "other-phone": {
+        "title": "Your bank has another phone number",
+        "text": "The bank knows you by a different number from the one you use here. Ask the bank to update it, then link your account again.",
+        "next": "Choose another bank"
+      },
+      "too-young": {
+        "title": "Payzo is for people aged {{age}} or over",
+        "text": "The bank says that you aren’t {{age}} yet. Link your account once you are.",
+        "next": "Go to Home"
+      },
+      "already-on-payzo": {
+        "title": "You have another Payzo account",
+        "text": "Each person has one Payzo account, and your bank account is linked to the other one. Sign out here, then sign in with your other phone number.",
+        "next": "Go to Me"
+      },
+      "another-person": {
+        "title": "This belongs to somebody else",
+        "text": "Each Payzo account belongs to one person, and yours is linked to somebody else at this bank. Choose an account in their name, or another bank.",
+        "next": "Choose a bank"
+      },
+      "bank-silent": {
+        "title": "The bank isn’t answering",
+        "text": "Your account isn’t linked. Wait a moment, then try again.",
+        "next": "Try again"
+      }
     }
   },
   "pay": {

@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process"
+import { once } from "node:events"
+import { createServer } from "node:net"
 import { resolve } from "node:path"
 
 export const root = resolve(import.meta.dirname, "../..")
@@ -17,13 +19,15 @@ export function compose(...args: string[]) {
  * several checkouts can run their tests at once. Set PAYZO_URL, PAYZO_HTTPS_URL and PAYZO_TRACES_URL to
  * test a stack that is already running.
  */
-export default function startStack() {
+export default async function startStack() {
   if (process.env.PAYZO_URL) return
 
   process.env.COMPOSE_PROJECT_NAME = `payzo-test-${process.pid}`
   process.env.COMPOSE_PROFILES = "https" // for the tests in Safari's engine
-  process.env.PAYZO_PORT = "0"
-  process.env.PAYZO_HTTPS_PORT = "0"
+  // Payzo and the test bank send people to each other, so each has to know the other's address before it starts.
+  process.env.PAYZO_PORT = await freePort()
+  process.env.PAYZO_HTTPS_PORT = await freePort()
+  process.env.PAYZO_BANK_PORT = await freePort()
   process.env.PAYZO_TRACES_PORT = "0"
   const stop = () => compose("down", "--volumes", "--rmi", "local")
   try {
@@ -41,4 +45,13 @@ export default function startStack() {
   process.env.PAYZO_HTTPS_URL = `https://${address("https", "8443")}`
   process.env.PAYZO_TRACES_URL = `http://${address("traces", "3000")}`
   return stop
+}
+
+async function freePort() {
+  const server = createServer().listen(0, "127.0.0.1")
+  await once(server, "listening")
+  const { port } = server.address() as { port: number }
+  server.close()
+  await once(server, "close")
+  return String(port)
 }

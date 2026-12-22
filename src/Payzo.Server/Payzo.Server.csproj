@@ -31,6 +31,11 @@
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="Npgsql.OpenTelemetry" />
+    <PackageReference Include="OpenIddict.Client.AspNetCore" />
+    <PackageReference Include="OpenIddict.Client.DataProtection" />
+    <PackageReference Include="OpenIddict.Client.SystemNetHttp" />
+    <!-- OpenIddict needs this old version. The new one comes with Http.Resilience and has types of the same names, so our code doesn't get to see this. -->
+    <PackageReference Include="Polly" ExcludeAssets="compile" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />

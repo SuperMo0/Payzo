@@ -46,11 +46,17 @@ ADR 0005 says when Payzo sends, sends again and asks. That is only safe if these
 
 Payzo is an OAuth client that keeps to the [FAPI 2.0 Security Profile](https://openid.net/specs/fapi-security-profile-2_0-final.html):
 
-1. Payzo's server sends the request straight to the bank (RFC 9126), and the browser carries only a random reference to it.
+1. The person approves it with Face ID, a fingerprint or the PIN, so that nobody links their own account on somebody else's open phone. Payzo's server sends the request straight to the bank (RFC 9126), and the browser carries only a random reference to it.
 2. The person signs in and approves on the bank's page.
 3. The browser comes back with a code that works once, for a minute. Payzo checks that this person started this link and that the answer came from this bank (`iss`, RFC 9207), and swaps the code with its PKCE secret (RFC 7636).
 4. Payzo proves with its certificate who it is (mutual TLS, RFC 8705). The bank's tokens only work together with it, so a stolen one is useless.
 5. Payzo reads the bank's stable reference for the person (`sub` in [OpenID Connect](https://openid.net/specs/openid-connect-core-1_0.html)), the name and the account. It asks the bank whether the person's phone number matches, and gets yes or no.
+
+**The way back leads to a page of the app,** because our session cookie doesn't come along from another site. The page takes the answer out of its address before anything else can read it, and sends it to the server. If the app is locked by then, it keeps the answer in memory until the person has unlocked it. Each connection has a page of its own, and the answer counts once, for the same customer in the same browser.
+
+**The phone number goes along with the pushed request** (`login_hint` in OpenID Connect), so that the bank's sign-in doesn't have to ask for it. It stays at the gateway for about a day, encrypted: what has ended is deleted every hour once it is a day old.
+
+**Payzo's certificate has an RSA key** and is signed by itself. OpenIddict can't read one with an elliptic key back from its table of clients (7.10.1, with Microsoft.IdentityModel 8.23).
 
 **One account per person holds only within a bank.** Each bank has its own `sub`, so two banks can't tell us that two people are the same. Payzo can only make sure that a phone number has one account, and a person at one bank too. What somebody with two numbers gains is in the threat model (ABUSE-11).
 
@@ -58,7 +64,7 @@ Three permissions are asked for separately: reading the account, sending payment
 
 **Approving again at the bank** (forgotten PIN, lifting a freeze) is a new request with `max_age=0`. `auth_time` can't be earlier than the moment Payzo started the request (10 seconds for clocks that differ), and `sub` has to be the same person. So an old approval proves nothing.
 
-**The gateway's side is OpenIddict** 7.10.1, so we don't write an OAuth server. Three of its defaults don't fit FAPI 2.0: a code lasts 5 minutes (set 60 seconds), a pushed request an hour (set 5 minutes), and refresh tokens change on every use (switch it off). And a refresh token lasts 14 days, so an unused link would die before the monthly fee: set a year, after which the person links again.
+**The gateway's side is OpenIddict** 7.10.1, so we don't write an OAuth server. Four of its defaults don't fit FAPI 2.0: a code lasts 5 minutes (set 60 seconds), a pushed request an hour (set 9 minutes, because FAPI wants less than 10 and a person may have to look for a password), refresh tokens change on every use (switch it off), and PKCE also takes the secret itself, which it calls `plain` (switch it off). And a refresh token lasts 14 days, and longer with each use. An unused link would die before the monthly fee, and one in use would never end. So it is a year from the day the person agreed, and then they link again.
 
 ## The approval goes to the bank as proof
 

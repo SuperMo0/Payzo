@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 import { problemOf } from "@/shared/api/problem-of"
 import { signOut } from "@/shared/api/session"
 import { recordError } from "@/shared/telemetry/record-error"
+import "./me-words"
 
 export function SignOut() {
   const { t } = useTranslation()

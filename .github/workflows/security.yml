@@ -63,12 +63,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker compose build server-1 web
+      - run: docker compose build server-1 web test-bank-gateway
       # Accepted findings are in .grype.yaml, each with its reason.
       - name: Scan the server's image
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: payzo-server-1
+          severity-cutoff: high
+          output-format: table
+      - name: Scan the test bank's image
+        if: ${{ !cancelled() }}
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: payzo-test-bank-gateway
           severity-cutoff: high
           output-format: table
       - name: Scan the web image

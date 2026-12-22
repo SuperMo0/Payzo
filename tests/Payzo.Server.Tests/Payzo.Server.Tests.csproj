@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="AngleSharp" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Mono.Cecil" />
@@ -21,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Payzo.Server/Payzo.Server.csproj" />
+    <ProjectReference Include="../../src/TestBank/TestBank.csproj" />
   </ItemGroup>
 
 </Project>

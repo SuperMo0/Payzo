@@ -41,9 +41,11 @@ internal sealed class AccountsModule : IModule
         builder.Services.AddSingleton<SignInAttempts>();
         builder.Services.AddSingleton<PinTurns>();
         builder.Services.AddScoped<CustomerDirectory>();
+        builder.Services.AddScoped<ICustomerProfile, CustomerProfile>();
         builder.Services.AddScoped<SignInState>();
         builder.Services.AddScoped<OneTimeNotes>();
         builder.Services.AddScoped<ApprovalsInAdvance>();
+        builder.Services.AddScoped<IApprovalsInAdvance>(services => services.GetRequiredService<ApprovalsInAdvance>());
         builder.Services.AddScoped<Proofs>();
         builder.Services.AddScoped<IApprovals>(services => services.GetRequiredService<Proofs>());
 

@@ -1,0 +1,20 @@
+using Microsoft.EntityFrameworkCore;
+using Payzo.Server.Modules.Banks.Linking;
+
+namespace Payzo.Server.Modules.Banks;
+
+internal sealed class BanksDbContext(DbContextOptions<BanksDbContext> options) : DbContext(options)
+{
+    public const string Schema = "banks";
+
+    public DbSet<LinkedAccount> LinkedAccounts => Set<LinkedAccount>();
+
+    public DbSet<BankCustomer> BankCustomers => Set<BankCustomer>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.ApplyConfiguration(new LinkedAccount.Configuration());
+        modelBuilder.ApplyConfiguration(new BankCustomer.Configuration());
+    }
+}

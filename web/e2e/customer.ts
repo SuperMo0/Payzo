@@ -174,6 +174,26 @@ export async function signUpOnScreen(
   return number
 }
 
+/** The bank's own pages. In the test stack they have another address, on another site. */
+export const atTheBank = /^http:\/\/test-bank\.localhost:/
+
+/** Chooses a bank and approves the link with the PIN. The bank's own page comes next. */
+export async function goToBank(page: Page, bank = "بنك الياسمين التجريبي") {
+  await page.getByRole("button", { name: bank }).tap()
+  await page.getByRole("heading", { name: "اكتب رقمك السري" }).waitFor()
+  await tapPin(page)
+}
+
+/** Links a test account the way a person does, from Home to the bank's pages and back. */
+export async function linkOnScreen(page: Page, bank = "بنك الياسمين التجريبي") {
+  await page.getByRole("link", { name: /^اربط حساب/ }).tap()
+  await goToBank(page, bank)
+  await page.waitForURL(atTheBank)
+  await page.getByRole("button", { name: /^افتح حساباً تجريبياً/ }).tap()
+  await page.getByRole("button", { name: "أوافق" }).tap()
+  await page.getByRole("status").filter({ hasText: "تم ربط حسابك." }).waitFor()
+}
+
 /** Opens every screen for somebody who isn't signed in, and runs `check` on each. */
 export async function throughSignIn(
   page: Page,

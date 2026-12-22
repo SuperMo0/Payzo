@@ -16,7 +16,7 @@ partial class AccountsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222111321_AddPasskeysAndLock";
+    public override string LastMigrationId => "20261222160627_AddSentMessages";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,57 @@ partial class AccountsDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Payzo.Server.Modules.Accounts.Codes.SentMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Channel")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("channel");
+
+                b.Property<decimal>("CostUsd")
+                    .HasPrecision(10, 4)
+                    .HasColumnType("numeric(10,4)")
+                    .HasColumnName("cost_usd");
+
+                b.Property<bool>("IsRefunded")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_refunded");
+
+                b.Property<string>("MaskedPhone")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("masked_phone");
+
+                b.Property<string>("ProviderId")
+                    .HasColumnType("text")
+                    .HasColumnName("provider_id");
+
+                b.Property<DateTimeOffset?>("ReportedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("reported_at");
+
+                b.Property<string>("Result")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("result");
+
+                b.Property<DateTimeOffset>("SentAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sent_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_sent_messages");
+
+                b.HasIndex("SentAt")
+                    .HasDatabaseName("ix_sent_messages_sent_at");
+
+                b.ToTable("sent_messages", "accounts");
+            });
 
         modelBuilder.Entity("Payzo.Server.Modules.Accounts.Customers.Customer", b =>
             {

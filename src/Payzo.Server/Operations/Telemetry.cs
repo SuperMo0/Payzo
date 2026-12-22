@@ -18,6 +18,10 @@ internal static class Telemetry
         // ASP.NET Core logs the full address of every request, and an address can hold personal data.
         // The traces show the requests instead.
         builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
+        // OpenIddict logs what it sends to banks and gets from them, such as a phone number or a code.
+        builder.Logging.AddFilter("OpenIddict", LogLevel.Warning);
+        // And this one the address of every request to a bank.
+        builder.Logging.AddFilter("System.Net.Http.HttpClient", LogLevel.Warning);
         builder.Logging.AddConsoleFormatter<MaskingConsoleFormatter, ConsoleFormatterOptions>()
             .AddConsole(options => options.FormatterName = MaskingConsoleFormatter.FormatterName);
 

@@ -7,7 +7,7 @@
 import * as zod from 'zod/mini';
 
 export const GetApprovalOptionsBody = /*#__PURE__*/ zod.object({
-  "for": /*#__PURE__*/ zod.enum(['changePin', 'addPasskey', 'removePasskey'])
+  "for": /*#__PURE__*/ zod.enum(['changePin', 'addPasskey', 'removePasskey', 'linkAccount'])
 })
 
 export type GetApprovalOptionsBody = zod.input<typeof GetApprovalOptionsBody>;

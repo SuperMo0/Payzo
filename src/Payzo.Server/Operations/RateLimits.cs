@@ -13,8 +13,22 @@ internal readonly record struct Quota(string What, long Most, TimeSpan Window, l
 /// <param name="Most">How many there can be in one window.</param>
 /// <param name="Left">How many more there can be in this window.</param>
 /// <param name="EndsIn">How long until the next window, which starts from zero.</param>
+/// <param name="Window">How long a window lasts.</param>
 /// <param name="Amount">How many this one counted for.</param>
-internal sealed record RateLimit(string Counter, bool IsAllowed, long Most, long Left, TimeSpan EndsIn, long Amount = 1);
+internal sealed record RateLimit(string Counter, bool IsAllowed, long Most, long Left, TimeSpan EndsIn, TimeSpan Window, long Amount = 1)
+{
+    /// <summary>
+    /// Tells somebody who is signed in how much is left, in the headers of the draft standard for that
+    /// (docs/agents/standards.md). Never use it before a phone number is proven.
+    /// </summary>
+    /// <param name="context">The request that was counted.</param>
+    /// <param name="name">What the limit is about, such as <c>bank-links</c>.</param>
+    public void TellSignedInPerson(HttpContext context, string name)
+    {
+        context.Response.Headers["RateLimit-Policy"] = $"\"{name}\";q={Most};w={(int)Window.TotalSeconds}";
+        context.Response.Headers["RateLimit"] = $"\"{name}\";r={Left};t={(int)Math.Ceiling(EndsIn.TotalSeconds)}";
+    }
+}
 
 /// <summary>
 /// Counts how often something happens, in Redis, so all copies of the server count together. Each window of the
@@ -136,6 +150,6 @@ internal sealed class RateLimits(IConnectionMultiplexer redis, TimeProvider time
     private static RateLimit LimitOf(Quota quota, DateTimeOffset now, long count)
     {
         var endsIn = TimeSpan.FromTicks(quota.Window.Ticks - (now.UtcTicks % quota.Window.Ticks));
-        return new(CounterOf(quota, now), count <= quota.Most, quota.Most, Math.Max(0, quota.Most - count), endsIn, quota.Amount);
+        return new(CounterOf(quota, now), count <= quota.Most, quota.Most, Math.Max(0, quota.Most - count), endsIn, quota.Window, quota.Amount);
     }
 }

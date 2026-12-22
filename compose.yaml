@@ -5,6 +5,8 @@
 #   http://localhost:8080   the app
 #   http://localhost:3000   Grafana: traces, metrics and logs
 #
+# The app sends people to the test bank by itself, at http://test-bank.localhost:8090.
+#
 # The ports and the project name can be changed with the variables in .env.example, so several
 # copies can run side by side. The passwords are throwaway values for this computer only.
 
@@ -22,11 +24,38 @@ x-server: &server
     ConnectionStrings__Payzo: Host=postgres;Database=payzo;Username=payzo_app;Password=local-only-app;Maximum Pool Size=10
     ConnectionStrings__Redis: redis:6379
     OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4317
+    # These four follow the ports in .env. Everything else about the banks is in appsettings.Development.json.
+    Banks__ReturnAddresses__0: http://localhost:${PAYZO_PORT:-8080}/bank-link
+    Banks__ReturnAddresses__1: https://localhost:${PAYZO_HTTPS_PORT:-8443}/bank-link
+    Banks__Gateways__0__Issuer: &bank-address http://test-bank.localhost:${PAYZO_BANK_PORT:-8090}/
+    Banks__Gateways__0__ServerAddress: &bank-server-address https://test-bank:8443/
   depends_on:
     migrate:
       condition: service_completed_successfully
     redis:
       condition: service_healthy
+
+# The test bank is a stranger: another program, with databases, users and keys of its own.
+x-test-bank: &test-bank
+  build:
+    context: .
+    dockerfile: src/TestBank/Dockerfile
+  restart: unless-stopped
+  environment:
+    ASPNETCORE_ENVIRONMENT: Development
+    Gateway__Database: Host=postgres;Database=test_bank_gateway;Username=test_bank_gateway;Password=local-only-gateway;Maximum Pool Size=5
+    TestBank__CoreDatabase: Host=postgres;Database=test_bank_core;Username=test_bank_core;Password=local-only-core;Maximum Pool Size=5
+    TestBank__CoreDatabaseForGateway: Host=postgres;Database=test_bank_core;Username=test_bank_gateway;Password=local-only-gateway;Maximum Pool Size=5
+    Gateway__PublicAddress: *bank-address
+    Gateway__ServerAddress: *bank-server-address
+    Gateway__ClientCertificateHeader: X-Client-Certificate
+    Gateway__Partners__0__ReturnAddresses__0: http://localhost:${PAYZO_PORT:-8080}/bank-link/test-banks
+    Gateway__Partners__0__ReturnAddresses__1: https://localhost:${PAYZO_HTTPS_PORT:-8443}/bank-link/test-banks
+  depends_on:
+    test-bank-migrate:
+      condition: service_completed_successfully
+  # Nothing of Payzo is in here, so nobody can go around the program in front.
+  networks: [test-bank]
 
 services:
   # The app, and the load balancer in front of the two copies of the server.
@@ -67,6 +96,39 @@ services:
       postgres:
         condition: service_healthy
 
+  # The door of the test bank: it checks certificates, and passes on nothing but the gateway's own addresses.
+  test-bank:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PAYZO_BANK_PORT:-8090}:8090"
+    environment:
+      GATEWAY: test-bank-gateway:8080
+      TLS_CERTIFICATE: /etc/caddy/local-only/tls.crt
+      TLS_KEY: /etc/caddy/local-only/tls.key
+      PARTNER_CERTIFICATES: /etc/caddy/local-only/payzo.crt
+    volumes:
+      - ./deploy/test-bank:/etc/caddy:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://test-bank-gateway:8080/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      - test-bank-gateway
+    networks: [default, test-bank]
+
+  test-bank-gateway:
+    <<: *test-bank
+
+  test-bank-migrate:
+    <<: *test-bank
+    command: migrate
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   # The same app over HTTPS, which Safari needs to sign in: it keeps our cookies only then. Off by default.
   #
   #   docker compose --profile https up --build --wait     https://localhost:8443
@@ -88,6 +150,7 @@ services:
   postgres:
     image: postgres:18
     restart: unless-stopped
+    networks: [default, test-bank]
     environment:
       POSTGRES_PASSWORD: local-only-postgres
     volumes:
@@ -143,6 +206,10 @@ services:
     depends_on:
       web:
         condition: service_healthy
+
+networks:
+  default:
+  test-bank:
 
 volumes:
   postgres-data:
