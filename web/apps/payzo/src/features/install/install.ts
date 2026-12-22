@@ -52,7 +52,11 @@ window.addEventListener("appinstalled", () => {
 
 /** Takes the offer away from Home for good. */
 export function hideOffer() {
-  useOffer.setState({ seen: true })
+  try {
+    useOffer.setState({ seen: true })
+  } catch {
+    // It is hidden, but the phone has no room to remember that: it is back when the app opens again.
+  }
 }
 
 /** Asks the browser's question. Call it from a tap: the browser insists. */
