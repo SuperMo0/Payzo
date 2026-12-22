@@ -12,8 +12,8 @@ internal static class Unlock
 
     public static void MapUnlock(this IEndpointRouteBuilder api)
     {
-        api.MapPost("/session/unlock/options", async (HttpContext context, Proofs proofs, CancellationToken cancellationToken) =>
-                await proofs.AskForPasskeyAsync(What, context, cancellationToken) is { } options
+        api.MapPost("/session/unlock/options", async (HttpContext context, PasskeyCeremonies passkeys, CancellationToken cancellationToken) =>
+                await passkeys.AskAsync(What, context, cancellationToken) is { } options
                     ? Results.Ok(new PasskeyOptionsResponse(options))
                     : AccountProblems.NoPasskey)
             .WithMetadata(new WorksWhileLocked())

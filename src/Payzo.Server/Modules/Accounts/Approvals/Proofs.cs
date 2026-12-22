@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Accounts.Customers;
@@ -14,12 +13,10 @@ namespace Payzo.Server.Modules.Accounts.Approvals;
 internal sealed class Proofs(
     CustomerDirectory customers, PinTurns turns, PasskeyCeremonies passkeys, CurrentCustomer customer, SignInLog log)
 {
-    /// <summary>What the browser needs to use a passkey for one purpose, unless Face ID is turned off for this phone.</summary>
-    public Task<JsonElement?> AskForPasskeyAsync(string purpose, HttpContext context, CancellationToken cancellationToken) =>
-        passkeys.AskAsync(purpose, context, cancellationToken);
-
     /// <summary>Checks a proof from the customer who is signed in.</summary>
-    /// <param name="purpose">What it is for. A passkey counts only for the purpose it was asked for.</param>
+    /// <param name="purpose">
+    /// What it is for. A passkey counts only for the purpose that <see cref="PasskeyCeremonies.AskAsync"/> asked for it.
+    /// </param>
     /// <returns>What to answer if it isn't good, and null if it is.</returns>
     public async Task<IResult?> CheckAsync(Proof proof, string purpose, HttpContext context, CancellationToken cancellationToken) =>
         proof.Pin is { } pin

@@ -47,8 +47,8 @@ internal static class Approve
     public static void MapApprove(this IEndpointRouteBuilder api)
     {
         api.MapPost("/approvals/options", async (
-                ApprovalOptionsRequest request, HttpContext context, Proofs proofs, CancellationToken cancellationToken) =>
-                await proofs.AskForPasskeyAsync(Approvals.NameOf(request.For), context, cancellationToken) is { } options
+                ApprovalOptionsRequest request, HttpContext context, PasskeyCeremonies passkeys, CancellationToken cancellationToken) =>
+                await passkeys.AskAsync(Approvals.NameOf(request.For), context, cancellationToken) is { } options
                     ? Results.Ok(new PasskeyOptionsResponse(options))
                     : AccountProblems.NoPasskey)
             .Produces<PasskeyOptionsResponse>()

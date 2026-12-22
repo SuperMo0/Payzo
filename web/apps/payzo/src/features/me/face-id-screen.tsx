@@ -73,7 +73,7 @@ function TurnOn({ isNew, onDone }: StepsProps & { isNew: boolean }) {
       await import("@/shared/proof/passkeys")
     asked.current ??= await getOptions.mutateAsync()
     const options = asked.current
-    if (isHere) {
+    if (isHere && options.existing) {
       const passkey = await signWithPasskey(options.existing)
       if (passkey) await addExisting.mutateAsync({ data: { passkey } })
       return passkey !== undefined

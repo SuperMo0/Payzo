@@ -193,6 +193,7 @@ export function unlocked() {
 /** Face ID was turned on or off for this phone. */
 export function setHasPasskey(hasPasskey: boolean) {
   setLock({ hasPasskey })
+  otherTabs.postMessage("changed")
 }
 
 function setLock(change: Partial<Lock>) {
