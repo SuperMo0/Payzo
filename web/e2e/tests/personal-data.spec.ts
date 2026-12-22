@@ -101,9 +101,14 @@ test("a trace is stored without personal data", async ({ request }) => {
       },
     ],
   }
+  const spanId = randomBytes(8).toString("hex")
+  const withoutEvents = { ...span, spanId, events: [] }
   send("traces", {
     resourceSpans: [
-      { resource: resource("test"), scopeSpans: [{ spans: [span] }] },
+      {
+        resource: resource("test"),
+        scopeSpans: [{ spans: [span, withoutEvents] }],
+      },
     ],
   })
 

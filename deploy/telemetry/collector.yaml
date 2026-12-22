@@ -9,11 +9,29 @@ receivers:
         endpoint: 0.0.0.0:4318
 
 processors:
-  # Attributes and the text of logs. The server masks what it prints with the same two files:
-  # names.txt says which names hold personal data, and phone-number.txt finds Syrian mobile numbers
-  # (9 and eight more digits, after 0, 963, +963, 00963 or nothing; in Western, Arabic or Persian
-  # digits; with spaces, dashes or brackets between them). Neither file may end with a new line: it
-  # would become part of the pattern.
+  # The server masks what it prints with the same files, in the same steps. No file may end with a
+  # new line: it would become part of the pattern.
+  #
+  # First, ids are set aside, because their digits and dashes can look like a phone number. id.txt
+  # finds ids as the server makes them (UUIDs of version 7), and each dash becomes an "x", which no
+  # phone number has. "transform" puts the dashes back, with id-aside.txt. In a list, a metric or a
+  # resource an id can still lose digits: none belongs there.
+  transform/ids-aside:
+    trace_statements:
+      # Events are a group of their own. In one group, a span without events would be skipped.
+      - statements:
+          - replace_pattern(span.name, "${file:/etc/payzo/personal-data/id.txt}", "x$${1}x$${2}x$${3}x$${4}x$${5}")
+          - replace_pattern(span.status.message, "${file:/etc/payzo/personal-data/id.txt}", "x$${1}x$${2}x$${3}x$${4}x$${5}")
+          - replace_all_patterns(span.attributes, "value", "${file:/etc/payzo/personal-data/id.txt}", "x$${1}x$${2}x$${3}x$${4}x$${5}")
+      - statements:
+          - replace_all_patterns(spanevent.attributes, "value", "${file:/etc/payzo/personal-data/id.txt}", "x$${1}x$${2}x$${3}x$${4}x$${5}")
+    log_statements:
+      - replace_pattern(log.body, "${file:/etc/payzo/personal-data/id.txt}", "x$${1}x$${2}x$${3}x$${4}x$${5}")
+      - replace_all_patterns(log.attributes, "value", "${file:/etc/payzo/personal-data/id.txt}", "x$${1}x$${2}x$${3}x$${4}x$${5}")
+  # Then attributes and the text of logs are masked. names.txt says which names hold personal data,
+  # and phone-number.txt finds Syrian mobile numbers (9 and eight more digits, after 0, 963, +963,
+  # 00963 or nothing; in Western, Arabic or Persian digits; with spaces, dashes or brackets between
+  # them).
   redaction:
     allow_all_keys: true
     redact_all_types: true
@@ -21,11 +39,20 @@ processors:
       - ${file:/etc/payzo/personal-data/names.txt}
     blocked_values:
       - ${file:/etc/payzo/personal-data/phone-number.txt}
-  # The two parts of a trace that "redaction" leaves alone.
+  # Last, the two parts of a trace that "redaction" leaves alone, and the dashes of the ids.
   transform:
     trace_statements:
-      - replace_pattern(span.name, "${file:/etc/payzo/personal-data/phone-number.txt}", "$${1}****")
-      - replace_pattern(span.status.message, "${file:/etc/payzo/personal-data/phone-number.txt}", "$${1}****")
+      - statements:
+          - replace_pattern(span.name, "${file:/etc/payzo/personal-data/phone-number.txt}", "$${1}****")
+          - replace_pattern(span.status.message, "${file:/etc/payzo/personal-data/phone-number.txt}", "$${1}****")
+          - replace_pattern(span.name, "${file:/etc/payzo/personal-data/id-aside.txt}", "$${1}-$${2}-$${3}-$${4}-$${5}")
+          - replace_pattern(span.status.message, "${file:/etc/payzo/personal-data/id-aside.txt}", "$${1}-$${2}-$${3}-$${4}-$${5}")
+          - replace_all_patterns(span.attributes, "value", "${file:/etc/payzo/personal-data/id-aside.txt}", "$${1}-$${2}-$${3}-$${4}-$${5}")
+      - statements:
+          - replace_all_patterns(spanevent.attributes, "value", "${file:/etc/payzo/personal-data/id-aside.txt}", "$${1}-$${2}-$${3}-$${4}-$${5}")
+    log_statements:
+      - replace_pattern(log.body, "${file:/etc/payzo/personal-data/id-aside.txt}", "$${1}-$${2}-$${3}-$${4}-$${5}")
+      - replace_all_patterns(log.attributes, "value", "${file:/etc/payzo/personal-data/id-aside.txt}", "$${1}-$${2}-$${3}-$${4}-$${5}")
   batch:
     timeout: 1s
 
@@ -39,7 +66,7 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [redaction, transform, batch]
+      processors: [transform/ids-aside, redaction, transform, batch]
       exporters: [otlphttp]
     metrics:
       receivers: [otlp]
@@ -47,5 +74,5 @@ service:
       exporters: [otlphttp]
     logs:
       receivers: [otlp]
-      processors: [redaction, batch]
+      processors: [transform/ids-aside, redaction, transform, batch]
       exporters: [otlphttp]
