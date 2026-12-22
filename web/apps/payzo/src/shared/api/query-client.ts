@@ -12,7 +12,8 @@ export const queryClient = new QueryClient({
       retry: (failures, error) =>
         failures < 1 && !(error instanceof UnreachableError && error.timedOut),
     },
-    // For the same reason. What a person does is never tried again by itself.
+    // What somebody taps without a connection fails at once, and they decide what to do next. The
+    // default keeps it and sends it later by itself. For a payment, that would be another one.
     mutations: { networkMode: "always" },
   },
 })

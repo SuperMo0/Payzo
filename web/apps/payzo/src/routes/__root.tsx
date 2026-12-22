@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router"
 import { CircleUser, House, ReceiptText, ScanLine, Send } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { OfflineNotice } from "@/shared/connection/offline-notice"
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   { component: Root },
@@ -36,19 +37,22 @@ function Root() {
       >
         <Outlet />
       </main>
-      {signedIn ? (
-        <TabBar label={t("tabs.label")}>
-          {TABS.map(({ to, name, ...tab }) => (
-            <Tab
-              key={to}
-              render={<Link to={to} activeOptions={{ exact: to === "/" }} />}
-              {...tab}
-            >
-              {t(`tabs.${name}`)}
-            </Tab>
-          ))}
-        </TabBar>
-      ) : null}
+      <div className="sticky bottom-0">
+        <OfflineNotice />
+        {signedIn ? (
+          <TabBar label={t("tabs.label")}>
+            {TABS.map(({ to, name, ...tab }) => (
+              <Tab
+                key={to}
+                render={<Link to={to} activeOptions={{ exact: to === "/" }} />}
+                {...tab}
+              >
+                {t(`tabs.${name}`)}
+              </Tab>
+            ))}
+          </TabBar>
+        ) : null}
+      </div>
     </div>
   )
 }

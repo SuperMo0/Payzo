@@ -12,6 +12,8 @@ const title = (page: Page) => page.getByRole("heading", { level: 1 })
 const number = (page: Page) => page.getByLabel("رقم الهاتف")
 const code = (page: Page) => page.getByLabel("الرمز")
 const send = (page: Page) => page.getByRole("button", { name: "أرسل الرمز" })
+/** What the step itself says. The line about the connection is below it. */
+const status = (page: Page) => page.getByRole("main").getByRole("status")
 const back = (page: Page) => page.getByRole("link", { name: "رجوع" })
 const isAdult = (page: Page) =>
   page.getByRole("button", { name: "نعم، عمري 18 سنة أو أكثر" })
@@ -181,10 +183,10 @@ test("a wrong code can be typed again, and a new one replaces it", async ({
   const another = page.getByRole("button", { name: "أرسل رمزاً جديداً" })
   await expect(another).toBeHidden()
   // A screen reader only speaks about words that change in a place it already knows.
-  await expect(page.getByRole("status")).toBeAttached()
-  await expect(page.getByRole("status")).toBeEmpty()
+  await expect(status(page)).toBeAttached()
+  await expect(status(page)).toBeEmpty()
   await another.tap({ timeout: 40_000 })
-  await expect(page.getByRole("status")).toHaveText(
+  await expect(status(page)).toHaveText(
     "أرسلنا رمزاً جديداً. الرمز السابق لم يعد صالحاً.",
   )
   await expect(wait).toBeVisible()
@@ -239,7 +241,7 @@ test("when a number got too many codes, the app says so and never that one was s
     await expect(page.getByRole("alert")).toHaveText(
       /^أرسلنا رموزاً كثيرة إلى هذا الرقم\. حاول مرة أخرى بعد .+\.$/,
     )
-    await expect(page.getByRole("status")).toBeEmpty()
+    await expect(status(page)).toBeEmpty()
     await another.tap()
   }
 
@@ -360,6 +362,8 @@ test("without a connection, every step says so and can be tried again", async ({
   await send(page).tap()
   await expect(page.getByText(offline)).toBeVisible()
   await expect(number(page)).toHaveValue(phone)
+  // The number itself is fine.
+  await expect(number(page)).not.toHaveAttribute("aria-invalid")
   await page.context().setOffline(false)
   await send(page).tap()
   await expect(title(page)).toHaveText(CODE)
@@ -413,9 +417,7 @@ test("a step that took too long starts again, and says why", async ({
   await code(page).fill(right)
 
   await expect(title(page)).toHaveText(NUMBER)
-  await expect(page.getByRole("status")).toHaveText(
-    "انتهى وقت هذه الخطوة. ابدأ من جديد.",
-  )
+  await expect(status(page)).toHaveText("انتهى وقت هذه الخطوة. ابدأ من جديد.")
 })
 
 test("a second tab follows the first", async ({ page, context }) => {

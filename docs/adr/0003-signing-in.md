@@ -6,6 +6,7 @@
 - **A session ends** after 30 days without use, counted to the hour, and after 90 days at most. Both are settings.
 - **Signing in always makes a new key**, so one from before is worth nothing. #43 does the same after a new PIN or a recovery.
 - **The cookie** has the settings of RFC 10017 (6.1.3.2): `__Host-Http-`, `Secure`, `HttpOnly`, `SameSite=Strict` and `Path=/`.
+- **The phone remembers that somebody is signed in,** in one word and not who. So the app opens at once, also without internet, and asks the server in the background. Nothing personal can show too early, because every such answer needs the session. Without that word, for example after Safari cleared it, the app says that it can't reach Payzo, and never that somebody is signed out.
 - **Requests from other sites** are refused before anything reads them, for every endpoint. .NET's `ICsrfProtection` decides (6.1.3.3). It lets `GET` pass, so a `GET` changes nothing but the time when a session was last used.
 
 ## Why not OAuth

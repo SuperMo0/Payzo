@@ -135,6 +135,9 @@ for (const { language, theme } of LOOKS) {
     await expect(choices).toHaveCount(7)
     for (const choice of await choices.all()) await choice.check()
     await page.context().clearCookies()
+    await page.evaluate(() => {
+      localStorage.clear()
+    })
     await throughSignIn(page)
 
     expect(errors).toEqual([])

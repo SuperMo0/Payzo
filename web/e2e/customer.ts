@@ -57,9 +57,13 @@ export async function tapPin(page: Page, pin = PIN) {
     await page.getByRole("button", { name: digit, exact: true }).tap()
 }
 
-/** Makes an account the way a person does. */
-export async function signUpOnScreen(page: Page, number = newNumber()) {
-  await page.goto("/")
+/** Makes an account the way a person does, in the app at this address. */
+export async function signUpOnScreen(
+  page: Page,
+  number = newNumber(),
+  address = "/",
+) {
+  await page.goto(address)
   await page.getByLabel("رقم الهاتف").fill(number)
   await page.getByRole("button", { name: "أرسل الرمز" }).tap()
   const code = page.getByLabel("الرمز")

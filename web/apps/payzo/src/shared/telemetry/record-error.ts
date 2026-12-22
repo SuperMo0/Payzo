@@ -1,8 +1,22 @@
-import { trace } from "@opentelemetry/api"
-import { core } from "zod/mini"
+type Telemetry = typeof import("./telemetry")
 
-/** The lines of a stack trace that name a place in the code. The others can repeat the message. */
-const CODE_POSITION = /^\s*at .+:\d+:\d+\)?$|^[^\s@]*@\S+:\d+:\d+$/
+let arrive: (telemetry: Telemetry) => void
+const telemetry = new Promise<Telemetry>((resolve) => {
+  arrive = resolve
+})
+
+/**
+ * Starts telemetry. It is an eighth of the app's first download and no use to whoever waits for a
+ * screen, so it comes once the first screen is done, or with the first error. Calling this again does
+ * no harm.
+ */
+export async function startTelemetry() {
+  try {
+    arrive(await import("./telemetry"))
+  } catch {
+    // No connection. Nobody notices, and the next call tries again.
+  }
+}
 
 /**
  * Sends an error to telemetry: what kind it is and where in the code it happened. Its message stays
@@ -10,25 +24,9 @@ const CODE_POSITION = /^\s*at .+:\d+:\d+\)?$|^[^\s@]*@\S+:\d+:\d+$/
  */
 export function recordError(error: unknown, apiPath?: string) {
   console.error(error)
-
-  const span = trace.getTracer("payzo-app").startSpan("error")
-  span.setAttribute(
-    "error.type",
-    error instanceof Error ? error.name : typeof error,
-  )
-  if (error instanceof Error) {
-    const positions = error.stack
-      ?.split("\n")
-      .filter((line) => CODE_POSITION.test(line))
-    if (positions?.length)
-      span.setAttribute("exception.stacktrace", positions.join("\n"))
-  }
-  if (error instanceof core.$ZodError) {
-    const problems = error.issues.map(
-      ({ path, code }) => `${path.join(".")}: ${code}`,
-    )
-    span.setAttribute("payzo.invalid_fields", problems)
-  }
-  if (apiPath) span.setAttribute("url.path", apiPath)
-  span.end()
+  const happenedAt = Date.now()
+  void startTelemetry()
+  void telemetry.then(({ sendError }) => {
+    sendError({ error, happenedAt, apiPath })
+  })
 }

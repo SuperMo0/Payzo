@@ -11,6 +11,8 @@ const ME = "**/api/v1/me"
 const SESSION = "**/api/v1/session"
 const title = (page: Page) => page.getByRole("heading", { level: 1 })
 const myNumber = (page: Page) => page.getByRole("img", { name: "رقم ينتهي" })
+/** What the screen itself says. The line about the connection is below it. */
+const status = (page: Page) => page.getByRole("main").getByRole("status")
 const HOME = "أهلاً بك في بايزو"
 const SIGN_IN = "ما رقم هاتفك؟"
 
@@ -82,6 +84,27 @@ test("no script can read what keeps a person signed in", async ({ page }) => {
   })
 })
 
+test("whoever has been here before sees the app at once, and nothing about them until the server has answered", async ({
+  page,
+}) => {
+  await page.goto("/me")
+  await expect(myNumber(page)).toBeVisible()
+  let answer = () => {}
+  const wait = new Promise<void>((resolve) => (answer = resolve))
+  await page.route("**/api/v1/**", async (route) => {
+    await wait
+    await route.continue()
+  })
+
+  await page.goto("/me")
+
+  await expect(page.getByRole("navigation")).toBeVisible()
+  await expect(page.getByRole("heading", { name: "رقم هاتفك" })).toBeVisible()
+  await expect(myNumber(page)).toBeHidden()
+  answer()
+  await expect(myNumber(page)).toBeVisible()
+})
+
 test("two tabs that open at the same moment both stay signed in", async ({
   page,
   context,
@@ -112,6 +135,13 @@ test("a person whose connection breaks while the app opens stays signed in", asy
 
   await expect(title(page)).toHaveText(HOME)
   await expect(page.getByRole("main")).toBeFocused()
+
+  // The phone now remembers that somebody is signed in, so the app opens without this answer.
+  await page.route(SESSION, (route) => route.abort())
+  await page.goto("/")
+  await expect(title(page)).toHaveText(HOME)
+  await toMe(page)
+  await expect(myNumber(page)).toBeVisible()
 })
 
 for (const [when, next] of [
@@ -131,13 +161,13 @@ for (const [when, next] of [
     await next(page)
 
     await expect(title(page)).toHaveText(SIGN_IN)
-    await expect(page.getByRole("status")).toHaveText(
+    await expect(status(page)).toHaveText(
       "لحماية حسابك، عليك تسجيل الدخول من جديد.",
     )
     // Once is enough.
     await page.goto("/")
     await expect(title(page)).toHaveText(SIGN_IN)
-    await expect(page.getByRole("status")).toBeHidden()
+    await expect(status(page)).toBeHidden()
   })
 }
 

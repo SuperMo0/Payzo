@@ -1,6 +1,6 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query"
 import { redirect } from "@tanstack/react-router"
-import { getGetSignInQueryOptions } from "@/shared/api/generated/payzo"
+import { getGetSignInQueryOptions } from "@/shared/api/generated/sign-in"
 import type { SignInStep } from "@/shared/api/generated/model"
 
 declare module "@tanstack/react-router" {

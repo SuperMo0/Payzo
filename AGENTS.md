@@ -37,11 +37,12 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/
 
 - Start everything: `docker compose up --build --wait`. The app is on http://localhost:8080 and the traces are on http://localhost:3000. Sign-in codes appear at http://localhost:8080/api/v1/developer/inbox.
 - Server: `dotnet test`, and `dotnet format --verify-no-changes`.
-- Web, in `web/`: `pnpm install` once, then `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test:unit` and `pnpm build`.
+- Web, in `web/`: `pnpm install` once, then `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test:unit`, `pnpm build`, and after it `pnpm size`, which checks the limits of what a phone downloads.
 - Component gallery, in `web/`: `pnpm gallery` opens it, and `pnpm test:gallery` tests it.
 - Browser tests, in `web/`: `pnpm test:browser`. They and the gallery's tests need a browser, installed once with `pnpm --filter @payzo/e2e exec playwright install chromium webkit`. Without WebKit, the engine of Safari, its tests run only on GitHub. To test a stack that is already running, set the variables named in `web/e2e/stack.ts`.
 - Look for security mistakes in the running app: `docker compose run --rm zap`. If ZAP can't write its report on Linux, run `chmod o+w deploy/zap` first.
 - Reasons of accepted security findings, and licences of the server's packages: `node scripts/security-exceptions.mjs`, and `node scripts/server-licences.mjs` after a `dotnet restore`.
+- After changing the logo: `pnpm brand` in `web/`, and commit what it changes.
 - After changing an endpoint: `scripts/api-client.sh`, and commit what it changes.
 - After changing a module's tables: `scripts/add-migration.sh <Module> <Name>`. Then write the grants into the migration by hand: `payzo_app`, the role the server signs in with, can do only what a migration grants it.
 

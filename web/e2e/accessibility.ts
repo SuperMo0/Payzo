@@ -24,12 +24,16 @@ export const SCREENS = [
 
 /** Checks what is on screen now against WCAG 2.2, levels A and AA, as far as a program can. */
 export async function expectAccessible(page: Page) {
-  // Room for the whole screen, because axe skips words that lie behind the tab bar.
+  // The tabs lie over the end of a long screen, and axe can't judge the words under them. So here the
+  // phone is as high as the screen.
   const { width, height } = page.viewportSize()!
-  await page.setViewportSize({
-    width,
-    height: await page.evaluate(() => document.documentElement.scrollHeight),
-  })
+  const whole = await page.evaluate("document.documentElement.scrollHeight")
+  await page.setViewportSize({ width, height: Math.max(height, Number(whole)) })
+  await expectNoViolations(page)
+  await page.setViewportSize({ width, height })
+}
+
+async function expectNoViolations(page: Page) {
   // axe skips the contrast of icon fonts, which it knows by words narrower than their letters one by
   // one. Words in Arabic are, because their letters join. Here every letter gets the same width.
   await page.evaluate(() => {
@@ -54,10 +58,29 @@ export async function expectAccessible(page: Page) {
     await wordsLeftOut(page, checked),
     `the contrast of these words wasn't checked: ${JSON.stringify(incomplete)}`,
   ).toEqual([])
-  await page.setViewportSize({ width, height })
 }
 
-/** The words on screen that aren't in one of these elements. What is disabled may be faint. */
+/** Checks that whoever uses a keyboard sees where they are, also at the edges of the screen. */
+export async function expectFocusInSight(page: Page) {
+  await page.getByRole("main").focus()
+  const places = await page.locator("a, button, input").count()
+  expect(places).toBeGreaterThan(0)
+  for (let place = 0; place < places; place++) {
+    await page.keyboard.press("Tab")
+    const covered = await page.evaluate(() => {
+      const element = document.activeElement!
+      const { left, top, width, height } = element.getBoundingClientRect()
+      const seen = document.elementFromPoint(left + width / 2, top + height / 2)
+      return element.contains(seen) ? null : element.outerHTML
+    })
+    expect(covered).toBeNull()
+  }
+}
+
+/**
+ * The words on screen that aren't in one of these elements. What is disabled may be faint, and words
+ * for a screen reader alone have no colours to judge.
+ */
 const wordsLeftOut = (page: Page, checked: string[]) =>
   page.evaluate((selectors) => {
     const elements = new Set(selectors.map((it) => document.querySelector(it)))
@@ -65,7 +88,9 @@ const wordsLeftOut = (page: Page, checked: string[]) =>
     const walker = document.createTreeWalker(document.body, 4) // text only
     for (let text = walker.nextNode(); text; text = walker.nextNode()) {
       const element = text.parentElement!
+      const { width, height } = element.getBoundingClientRect()
       if (
+        Math.max(width, height) > 1 &&
         /\p{Letter}/u.test(text.textContent!) &&
         element.checkVisibility() &&
         !element.closest(

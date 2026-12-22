@@ -5,7 +5,7 @@ import { useCountdown } from "@mantine/hooks"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useAskForNewCode } from "@/shared/api/generated/payzo"
+import { useAskForNewCode } from "@/shared/api/generated/sign-in"
 import { signInQuery } from "./steps"
 import { useSteps } from "./use-steps"
 

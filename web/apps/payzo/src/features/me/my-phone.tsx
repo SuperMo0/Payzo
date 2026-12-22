@@ -3,7 +3,7 @@ import { Card } from "@payzo/ui/card"
 import { ErrorState } from "@payzo/ui/error-state"
 import { Loading, Skeleton } from "@payzo/ui/loading"
 import { useTranslation } from "react-i18next"
-import { useGetMe } from "@/shared/api/generated/payzo"
+import { useGetMe } from "@/shared/api/generated/me"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
 

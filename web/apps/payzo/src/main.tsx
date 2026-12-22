@@ -1,23 +1,21 @@
-import "./shared/telemetry"
+import "./features/install/install"
+import "./shared/releases/missing-file"
 import "./index.css"
-import { ErrorState } from "@payzo/ui/error-state"
 import { useLook } from "@payzo/ui/lib/look"
 import { LookProvider } from "@payzo/ui/look-provider"
-import { QueryClientProvider } from "@tanstack/react-query"
+import { onlineManager, QueryClientProvider } from "@tanstack/react-query"
 import { createRouter, RouterProvider } from "@tanstack/react-router"
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { routeTree } from "./routeTree.gen"
-import { problemOf } from "./shared/api/problem-of"
 import { queryClient } from "./shared/api/query-client"
-import { onSessionChange } from "./shared/api/session"
+import { checkSession, onSessionChange } from "./shared/api/session"
+import { checkConnection } from "./shared/connection/connection"
 import { startWords } from "./shared/i18n"
 import { NotFoundScreen } from "./shared/not-found-screen"
-import { recordError } from "./shared/telemetry/record-error"
-
-const reload = () => {
-  window.location.reload()
-}
+import { startServiceWorker } from "./shared/releases/releases"
+import { ScreenProblem } from "./shared/screen-problem"
+import { recordError, startTelemetry } from "./shared/telemetry/record-error"
 
 const router = createRouter({
   routeTree,
@@ -25,10 +23,7 @@ const router = createRouter({
   // Fetches a screen's code as soon as a finger touches its link.
   defaultPreload: "intent",
   scrollRestoration: true,
-  // A screen that broke, or whose code didn't arrive. Loading the page again also fetches the code.
-  defaultErrorComponent: ({ error }) => (
-    <ErrorState heading="h1" problem={problemOf(error)} onRetry={reload} />
-  ),
+  defaultErrorComponent: ScreenProblem,
   defaultNotFoundComponent: NotFoundScreen,
 })
 
@@ -52,10 +47,19 @@ onSessionChange(() => {
   queryClient.clear()
   void router.invalidate()
 })
+void checkSession()
 
 // The server words some of its answers, so ask for them again in a new language.
 useLook.subscribe((look, before) => {
   if (look.language !== before.language) void queryClient.resetQueries()
+})
+
+void firstScreenIsDone().then(() => {
+  void startTelemetry()
+  startServiceWorker()
+})
+onlineManager.subscribe((online) => {
+  if (online) void startTelemetry() // in case it couldn't arrive
 })
 
 void startWords().then(() => {
@@ -76,3 +80,27 @@ void startWords().then(() => {
     </StrictMode>,
   )
 })
+
+/** The first screen has been drawn, with its data and its fonts, or with an error. */
+async function firstScreenIsDone() {
+  await new Promise<void>((drawn) => {
+    const stop = router.subscribe("onRendered", () => {
+      stop()
+      drawn()
+    })
+  })
+  await new Promise<void>((done) => {
+    const check = () => {
+      if (queryClient.isFetching() > 0) return
+      stop()
+      done()
+    }
+    const stop = queryClient.getQueryCache().subscribe(check)
+    check()
+  })
+  await document.fonts.ready
+}
+
+// The page can come from this phone, so nothing has shown yet that there is a connection.
+if ("serviceWorker" in navigator && navigator.serviceWorker.controller)
+  checkConnection()

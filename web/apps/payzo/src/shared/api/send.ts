@@ -1,4 +1,6 @@
+import { onlineManager } from "@tanstack/react-query"
 import type { ZodMiniType } from "zod/mini"
+import { checkConnection } from "@/shared/connection/connection"
 import { recordError } from "@/shared/telemetry/record-error"
 import { ProblemDetails } from "./generated/model"
 
@@ -81,9 +83,12 @@ async function exchange(url: string, { signal, ...init }: RequestInit) {
     })
     const { status, ok } = response
     const retryAfter = response.headers.get("Retry-After")
-    return { status, ok, retryAfter, text: await response.text() }
+    const text = await response.text()
+    onlineManager.setOnline(true)
+    return { status, ok, retryAfter, text }
   } catch (cause) {
     if (signal?.aborted) throw cause // the app itself no longer wants the answer
+    if (!timeout.aborted) checkConnection()
     throw new UnreachableError({ timedOut: timeout.aborted, cause })
   }
 }

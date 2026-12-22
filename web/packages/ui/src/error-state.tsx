@@ -1,7 +1,8 @@
 import { CloudAlert, WifiOff } from "lucide-react"
-import { useLayoutEffect, useRef } from "react"
+import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { Button } from "./button.tsx"
+import { useFocusOnContentAfter } from "./lib/focus.ts"
 import { Notice, type NoticeProps } from "./notice.tsx"
 
 /** No answer came ("unreachable"), or something went wrong at Payzo ("failed"). */
@@ -30,15 +31,8 @@ export function ErrorState({
   const { t } = useTranslation("ui")
   const state = useRef<HTMLDivElement>(null)
 
-  // When trying again works, the button goes away. Its keyboard focus moves to the new content, or
-  // people who use a keyboard or a screen reader would have to start again from the top.
-  useLayoutEffect(() => {
-    const element = state.current
-    return () => {
-      if (element?.contains(document.activeElement))
-        document.querySelector("main")?.focus()
-    }
-  }, [])
+  // When trying again works, the button goes away.
+  useFocusOnContentAfter(state)
 
   return (
     <div ref={state} role="alert" className="flex grow flex-col">

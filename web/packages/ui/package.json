@@ -5,6 +5,7 @@
   "exports": {
     "./styles.css": "./src/styles.css",
     "./vite": "./vite.ts",
+    "./lib/focus": "./src/lib/focus.ts",
     "./lib/format": "./src/lib/format.ts",
     "./lib/look": "./src/lib/look.ts",
     "./amount": "./src/amount.tsx",
@@ -18,8 +19,10 @@
     "./empty-state": "./src/empty-state.tsx",
     "./error-state": "./src/error-state.tsx",
     "./field": "./src/field.tsx",
+    "./form": "./src/form.tsx",
     "./list": "./src/list.tsx",
     "./loading": "./src/loading.tsx",
+    "./logo": "./src/logo.tsx",
     "./look-provider": "./src/look-provider.tsx",
     "./pin-pad": "./src/pin-pad.tsx",
     "./sheet": "./src/sheet.tsx",
@@ -36,12 +39,12 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
+    "@mantine/hooks": "^9.9.1",
     "cn": "^0.5.2",
     "i18next": "^27.2.16",
     "lucide-react": "^1.94.0",
     "react-i18next": "^18.0.4",
     "tailwindcss": "^4.3.5",
-    "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
   "peerDependencies": {

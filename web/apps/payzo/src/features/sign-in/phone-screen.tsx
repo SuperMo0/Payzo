@@ -1,22 +1,23 @@
-import { zodResolver } from "@hookform/resolvers/zod"
 import { Button } from "@payzo/ui/button"
 import { Field } from "@payzo/ui/field"
+import { Form } from "@payzo/ui/form"
 import { inDigits, toWesternDigits } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
+import { Wordmark } from "@payzo/ui/logo"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLocation } from "@tanstack/react-router"
-import { useId } from "react"
-import { useForm } from "react-hook-form"
+import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 import * as z from "zod/mini"
-import { useAskForCode } from "@/shared/api/generated/payzo"
+import { useAskForCode } from "@/shared/api/generated/sign-in"
+import { refusalOf } from "@/shared/api/problem-of"
 import { usePageTitle } from "@/shared/page-title"
 import { useLanguage } from "@/shared/use-language"
 import { ADULT, signInQuery } from "./steps"
 import { useSteps } from "./use-steps"
 
 /** Which numbers are fine is a setting of the server, so it alone decides. */
-const Form = z.object({
+const Typed = z.object({
   phone: z
     .string()
     .check(z.overwrite(toWesternDigits), z.trim(), z.minLength(1)),
@@ -30,23 +31,29 @@ export function PhoneScreen() {
   const { goTo, explain } = useSteps()
   const askForCode = useAskForCode()
   const queryClient = useQueryClient()
-  const { register, handleSubmit, setError, formState } = useForm({
-    resolver: zodResolver(Form),
-    // Whoever comes back to correct the number finds it here.
-    defaultValues: {
-      phone: queryClient.getQueryData(signInQuery.queryKey)?.phone ?? "",
-    },
-  })
+  const [sending, setSending] = useState(false)
+  const [wrong, setWrong] = useState<{ phone?: string }>({})
+  /** Has nothing to do with the number, so the same one can be sent again. */
+  const [problem, setProblem] = useState<string>()
 
-  const submit = handleSubmit(async (data) => {
+  const send = async (typed: unknown) => {
+    const { data } = Typed.safeParse(typed)
+    setProblem(undefined)
+    if (!data) {
+      setWrong({ phone: t("signIn.phone.missing") })
+      return
+    }
+    setSending(true)
     try {
       await goTo(await askForCode.mutateAsync({ data }))
     } catch (error) {
-      const message = await explain(error)
-      setError("phone", { type: "server", message }, { shouldFocus: true })
+      const words = await explain(error)
+      if (refusalOf(error) === "invalid-phone") setWrong({ phone: words })
+      else setProblem(words)
     }
-  })
-  const { phone: error } = formState.errors
+    setSending(false)
+  }
+
   const noticeId = useId()
   const textId = useId()
 
@@ -69,19 +76,15 @@ export function PhoneScreen() {
       <p id={textId} className="mt-2 text-muted">
         {t("signIn.phone.text")}
       </p>
-      <form
-        noValidate
-        className="mt-6 flex flex-col gap-4"
-        onSubmit={(event) => void submit(event)}
+      <Form
+        className="mt-6"
+        errors={wrong}
+        onFormSubmit={(typed) => void send(typed)}
       >
         <Field
           label={t("signIn.phone.label")}
           hint={t("signIn.phone.hint", { start: inDigits("09", look) })}
-          error={
-            error?.type === "server"
-              ? error.message
-              : error && t("signIn.phone.missing")
-          }
+          error={wrong.phone}
           aria-describedby={notice ? `${noticeId} ${textId}` : textId}
           leftToRight
           type="tel"
@@ -89,12 +92,24 @@ export function PhoneScreen() {
           enterKeyHint="send"
           required
           data-autofocus
-          {...register("phone")}
+          name="phone"
+          // Whoever comes back to correct the number finds it here.
+          defaultValue={
+            queryClient.getQueryData(signInQuery.queryKey)?.phone ?? ""
+          }
+          onChange={() => {
+            setWrong({})
+          }}
         />
-        <Button type="submit" wide busy={formState.isSubmitting}>
+        {problem ? (
+          <p role="alert" className="text-danger">
+            {problem}
+          </p>
+        ) : null}
+        <Button type="submit" wide busy={sending}>
           {t("signIn.phone.send")}
         </Button>
-      </form>
+      </Form>
     </>
   )
 }
@@ -107,9 +122,7 @@ function BrandRow() {
   return (
     <>
       <div className="flex items-center justify-between gap-4">
-        <p className="font-heading text-lg font-semibold text-brand-text">
-          {t("appName")}
-        </p>
+        <Wordmark className="h-8 text-brand" />
         <Button
           variant="ghost"
           lang={other}

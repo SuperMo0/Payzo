@@ -1,5 +1,4 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
-import { currentStep, STEPS } from "@/features/sign-in/steps"
 import { whoIsSignedIn } from "@/shared/api/session"
 import { CheckingSession, SessionError } from "@/shared/session-screens"
 
@@ -10,6 +9,7 @@ export const Route = createFileRoute("/_signed-in")({
     if (who === "customer") return
     if (who === "ended")
       throw redirect({ to: "/sign-in", state: { notice: "signedOut" } })
+    const { currentStep, STEPS } = await import("@/features/sign-in/steps")
     const step = await currentStep(context.queryClient)
     throw redirect({ to: STEPS[step] })
   },

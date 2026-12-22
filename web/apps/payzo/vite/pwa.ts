@@ -1,0 +1,83 @@
+import { createHash } from "node:crypto"
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
+import { VitePWA } from "vite-plugin-pwa"
+
+const app = resolve(import.meta.dirname, "..")
+const PAGE = "index.html"
+
+const hash = (file: string, form: "hex" | "base64") =>
+  createHash("sha256")
+    .update(readFileSync(resolve(app, file)))
+    .digest(form)
+
+/**
+ * An icon in `public/`. Its address changes with what is in it, because a phone that has the app only
+ * fetches an icon again when the address is new.
+ */
+const icon = (file: string, size: number, purpose?: "maskable") => ({
+  src: `/${file}?${hash(`public/${file}`, "hex").slice(0, 8)}`,
+  type: "image/png",
+  sizes: `${size}x${size}`,
+  purpose,
+})
+
+/**
+ * Makes the built app one that a phone can install and open without internet: it adds
+ * `manifest.webmanifest`, and `sw.js` from src/service-worker with the list of the files it keeps.
+ */
+export const pwa = () =>
+  VitePWA({
+    manifest: {
+      id: "/",
+      name: "بايزو",
+      short_name: "بايزو",
+      description: "ادفع واستلم بالليرة، من حسابك في البنك وإليه مباشرةً.",
+      lang: "ar",
+      dir: "rtl",
+      start_url: "/",
+      scope: "/",
+      display: "standalone",
+      // While the app opens. After that, its own theme decides.
+      background_color: "#ffffff",
+      theme_color: "#ffffff",
+      icons: [
+        icon("icon-192.png", 192),
+        icon("icon-512.png", 512),
+        icon("icon-maskable-512.png", 512, "maskable"),
+      ],
+    },
+
+    strategies: "injectManifest",
+    srcDir: "src/service-worker",
+    filename: "sw.ts",
+    // src/shared/releases registers it, once the first screen is done.
+    injectRegister: false,
+    registerType: "autoUpdate",
+    // The phone fetches the icons by itself.
+    includeManifestIcons: false,
+    injectManifest: {
+      rollupFormat: "iife",
+      // Everything a screen can need. What is of no use without a connection stays out: the guide to
+      // add the app, telemetry, and the sign-in. `pnpm size` has a limit for the whole, with the same
+      // names in `.size-limit.json`.
+      globPatterns: ["**/*.{html,js,css,woff2}"],
+      globIgnores: [
+        "**/{install-guide,telemetry}-*",
+        "**/{sign-in,steps,use-steps,form,code,age,too-young,new-pin,pin,pin-pad}-*",
+      ],
+      manifestTransforms: [
+        // With its fingerprint, a page of another release is never kept with these files.
+        (entries) => ({
+          manifest: entries.map((entry) =>
+            entry.url === PAGE
+              ? {
+                  ...entry,
+                  integrity: `sha256-${hash(`dist/${PAGE}`, "base64")}`,
+                }
+              : entry,
+          ),
+        }),
+      ],
+    },
+  })

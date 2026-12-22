@@ -1,7 +1,8 @@
 import { Button } from "@payzo/ui/button"
 import { Field } from "@payzo/ui/field"
+import { Form } from "@payzo/ui/form"
 import { toWesternDigits } from "@payzo/ui/lib/format"
-import { type SyntheticEvent, useState } from "react"
+import { useState } from "react"
 import * as z from "zod"
 import { useWords } from "./words.ts"
 
@@ -14,7 +15,7 @@ const Phone = z
 
 /** Press the button to see the schema's error. */
 export const Fields = () => {
-  const [wrong, setWrong] = useState(false)
+  const [errors, setErrors] = useState<{ phone?: string }>({})
   const words = useWords({
     ar: {
       phone: "رقم الهاتف",
@@ -36,16 +37,15 @@ export const Fields = () => {
     },
   })
 
-  const check = (event: SyntheticEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const typed = new FormData(event.currentTarget).get("phone")
-    const { success } = Phone.safeParse(typed)
-    setWrong(!success)
-    if (!success)
-      event.currentTarget.querySelector<HTMLElement>("[name=phone]")?.focus()
-  }
   return (
-    <form noValidate className="flex flex-col gap-4 p-6" onSubmit={check}>
+    <Form<{ phone: string }>
+      className="p-6"
+      errors={errors}
+      onFormSubmit={({ phone }) => {
+        if (!Phone.safeParse(phone).success)
+          setErrors({ phone: words.phoneError })
+      }}
+    >
       <Field
         label={words.phone}
         name="phone"
@@ -54,9 +54,9 @@ export const Fields = () => {
         leftToRight
         defaultValue="0944 123"
         hint={words.phoneHint}
-        error={wrong ? words.phoneError : undefined}
+        error={errors.phone}
         onChange={() => {
-          setWrong(false)
+          setErrors({})
         }}
       />
       <Field
@@ -69,7 +69,7 @@ export const Fields = () => {
       <Button wide type="submit">
         {words.done}
       </Button>
-    </form>
+    </Form>
   )
 }
 

@@ -1,38 +1,42 @@
-import * as z from "zod/mini"
-
 /*
  * The language, digits and theme a person chose, remembered on this phone. Read by first-paint.ts
- * before anything is drawn, so this file stays small: `zod/mini` instead of `zod`, and no React.
+ * before anything is drawn, so this file stays small: no React, and no Zod, which every phone would
+ * download a second time inside of it.
  */
 
-// Zod would try to turn text into code, which is faster. The browser refuses that (web/Caddyfile),
-// and would report it as an error on every visit. This is the first of our files to use Zod.
-z.config({ jitless: true })
-
 const KEY = "payzo.preferences"
+
+export type Preferences = {
+  language: "ar" | "en"
+  digits: "western" | "arabic"
+  theme: "system" | "light" | "dark"
+}
+
+/** The first choice is the default. */
+const oneOf = <Choice extends string>(
+  choices: readonly [Choice, ...Choice[]],
+  stored: unknown,
+) => choices.find((choice) => choice === stored) ?? choices[0]
+
+export const directionOf = (language: Preferences["language"]) =>
+  language === "ar" ? "rtl" : "ltr"
 
 /**
  * Anything can be stored on a phone: an old version's settings, or whatever somebody typed there.
  * Each part that makes no sense becomes its default, and the rest is kept.
  */
-const Preferences = z.object({
-  language: z.catch(z.enum(["ar", "en"]), "ar"),
-  digits: z.catch(z.enum(["western", "arabic"]), "western"),
-  theme: z.catch(z.enum(["system", "light", "dark"]), "system"),
-})
-export type Preferences = z.infer<typeof Preferences>
-
-export const directionOf = (language: Preferences["language"]) =>
-  language === "ar" ? "rtl" : "ltr"
-
 export function readPreferences(): Preferences {
-  let stored: unknown
+  let stored: Partial<Record<keyof Preferences, unknown>> | null | undefined
   try {
-    stored = JSON.parse(localStorage.getItem(KEY) ?? "{}")
+    stored = JSON.parse(localStorage.getItem(KEY) ?? "null") as typeof stored
   } catch {
     // Not JSON, or the browser doesn't let sites store anything.
   }
-  return Preferences.safeParse(stored).data ?? Preferences.parse({})
+  return {
+    language: oneOf(["ar", "en"], stored?.language),
+    digits: oneOf(["western", "arabic"], stored?.digits),
+    theme: oneOf(["system", "light", "dark"], stored?.theme),
+  }
 }
 
 /**

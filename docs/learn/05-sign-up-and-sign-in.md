@@ -38,6 +38,10 @@ No message is sent yet. The codes wait in an inbox for developers, at <http://lo
 
 **Staying signed in.** Asking for the PIN at every tap would be tiresome, so your phone gets something to show instead, like a cloakroom ticket. The ticket is only a long random number, and the coat, meaning who you are and since when, stays with us. That is a **session**. The number sits in a cookie that no script can read, and we keep only its hash, so not even our own database could be used to make a ticket.
 
+**Opening without internet.** Only the server knows whether you are signed in. What should the app do when it can't ask? "You are signed out" may be untrue. So the phone keeps one word: somebody is signed in here. It doesn't say who. With it, the app opens at once and asks the server in the background. Nothing about you can show by mistake, because all of it comes from the server, which looks at your ticket every time.
+
+**What nobody needs yet can wait.** A visitor's first download was 192 kB, too much for a cheap phone on slow internet. Now the steps of the sign-in load only for somebody who signs in, and the screens of the app only for somebody who is signed in. The part that records problems comes after the first screen, or with the first problem. That made it 155 kB.
+
 **Signing out means throwing the coat out.** The server looks for your session on every single request. When you sign out it is deleted, and every copy of the ticket is worthless from that moment. Without a use, a session ends after 30 days, and in any case after 90.
 
 **A simpler way is often a safer one.** Our first version had two tokens: one for five minutes, and one that changed each time it was used, so that a copy would give itself away. That needed careful rules for bad connections, for two tabs at once and for phones that share cookies, and the reviewers found holes in them. The people who write the internet's standards say that an app which talks only to its own server doesn't need tokens at all. So we threw them out. What we lost: nobody notices when a cookie is copied. That is why every payment will ask for the PIN or your face again.

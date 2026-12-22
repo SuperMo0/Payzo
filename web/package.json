@@ -9,10 +9,12 @@
   "scripts": {
     "dev": "pnpm --filter @payzo/app dev",
     "build": "pnpm --filter @payzo/app build",
+    "size": "pnpm --filter @payzo/app size",
     "typecheck": "pnpm --recursive typecheck",
     "lint": "eslint --max-warnings 0 .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "brand": "pnpm --filter @payzo/e2e brand",
     "gallery": "pnpm --filter @payzo/gallery dev",
     "test:unit": "pnpm --filter @payzo/ui test",
     "test:gallery": "pnpm --filter @payzo/e2e test:gallery",
