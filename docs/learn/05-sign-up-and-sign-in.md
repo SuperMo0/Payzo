@@ -49,7 +49,7 @@ No message is sent yet. The codes wait in an inbox for developers, at <http://lo
 - One test asks the database for everything, with no filter, 400 times and for eight customers at once, over only four connections. Each time it gets one customer's rows.
 - Another looks at every table. It fails if somebody adds one and forgets to protect it.
 - A test signs somebody up in the browser and then searches the console, the addresses, the logs and the traces for the number, the code, the PIN and the tokens.
-- We broke the server on purpose in 34 ways and ran the tests. One mistake got through: the database library quietly cleaned up after us, so the test couldn't see that our own part was broken. Now it switches that help off.
+- We broke the server on purpose in 34 ways and the app in 30, and ran the tests. Five mistakes got through. In one, the database library quietly cleaned up after us, so the test couldn't see that our own part was broken. Now it switches that help off. Four tests are stricter since then. The fifth mistake does no harm: the app asks for a new token twice, and the server allows that.
 
 ## Try it yourself
 
