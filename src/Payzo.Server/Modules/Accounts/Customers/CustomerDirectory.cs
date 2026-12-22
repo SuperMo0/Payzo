@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Payzo.Server.Security;
 
 namespace Payzo.Server.Modules.Accounts.Customers;
 
 /// <summary>Finds customers, and checks their PIN.</summary>
-internal sealed class CustomerDirectory(AccountsDbContext database, UserManager<Customer> customers, Phones phones, TimeProvider time)
+internal sealed class CustomerDirectory(
+    AccountsDbContext database, UserManager<Customer> customers, Phones phones, PersonalDataEncryption encryption, TimeProvider time)
 {
     /// <summary>
     /// Holds the lookup of one phone number until the end of the transaction. The database then also shows
@@ -25,10 +27,15 @@ internal sealed class CustomerDirectory(AccountsDbContext database, UserManager<
         var lookup = phones.Lookup(phone);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await database.Database.ExecuteSqlAsync($"select set_config({PhoneLookupSetting}, {lookup}, true)", cancellationToken);
-        return await database.Customers
+        var found = await database.Customers
             .Where(customer => customer.UserName == lookup)
-            .Select(customer => (Guid?)customer.Id)
+            .Select(customer => new { customer.Id, customer.Phone })
             .SingleOrDefaultAsync(cancellationToken);
+
+        // Whoever can write to the database could move the lookup of their own number into somebody else's row, and then
+        // only the PIN would be left to guess. The encrypted number can't be moved.
+        return found is null || encryption.Decrypt(found.Phone, Customer.PhonePlace(found.Id)) == phone.International ? found?.Id
+            : throw new InvalidOperationException($"The lookup of customer {found.Id} belongs to another number.");
     }
 
     /// <summary>

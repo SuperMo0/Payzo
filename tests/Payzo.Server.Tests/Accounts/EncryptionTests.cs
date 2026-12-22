@@ -82,6 +82,8 @@ public sealed class EncryptionTests(PayzoServer server)
         var attackersNumber = Browser.NewNumber();
         await attacker.ProveAsync(attackersNumber);
         await attacker.SignUpAsync("730264");
+        var otherPhone = new Browser(server.Http);
+        await otherPhone.ProveAsync(number);
 
         // An attacker who can write to the database, but has no keys, gives somebody else their own value.
         await server.AskAsync(
@@ -90,11 +92,25 @@ public sealed class EncryptionTests(PayzoServer server)
             where id = '{await server.IdOfAsync(number)}' returning 1
             """);
 
-        var otherPhone = new Browser(server.Http);
-        await otherPhone.ProveAsync(number);
         var answer = column == "phone" ? await _browser.GetAsync("/me") : await otherPhone.SignInAsync("730264");
         Assert.Equal(HttpStatusCode.InternalServerError, answer.Status);
         Assert.False(otherPhone.Cookies.ContainsKey(Browser.SessionCookie));
+    }
+
+    /// <summary>With the lookup of their own number, a code would let them in, and only the PIN would be left to guess.</summary>
+    [Fact]
+    public async Task A_lookup_that_was_moved_to_another_row_is_noticed()
+    {
+        var number = await _browser.SignUpWithNewNumberAsync();
+        var attackersNumber = Browser.NewNumber();
+        var attacker = new Browser(server.Http);
+        await attacker.ProveAsync(attackersNumber);
+        var lookup = server.Services.GetRequiredService<Phones>().Lookup(new(attackersNumber));
+
+        await server.AskAsync($"update accounts.customers set phone_lookup = '{lookup}' where id = '{await server.IdOfAsync(number)}'");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, (await attacker.SignInAsync()).Status); // even with the right PIN
+        Assert.False(attacker.Cookies.ContainsKey(Browser.SessionCookie));
     }
 
     /// <summary>
