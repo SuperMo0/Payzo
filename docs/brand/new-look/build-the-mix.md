@@ -18,7 +18,7 @@ All sizes are in CSS pixels on a phone 390 px wide, unless a line says otherwise
 
 1. **Light blue leads.** It's the ground, the cards, the fields and the keys. In the dark version, night blue takes its place.
 2. **Night blue is for words, the bar at the bottom and structure.**
-3. **Orange marks one thing on a screen:** the main action, or the one fact that counts. Never a card, never decoration, never two orange buttons side by side. Scan in the bar and the dot of the logo are always orange.
+3. **Orange marks one thing on a screen:** the main action, or the one fact that counts. Never a card, never decoration, never two orange buttons side by side. Scan in the bar is always orange, and so is one part of the logo: the dot where it's flat, and the ز where it's in 3D.
 4. **Only the page after sending is filled with orange.** Money that arrives is light blue, with an orange sign.
 5. **Everything round means something at first sight:** Scan, the dots of a PIN, a check, an arrow that comes in, the money ball. No letter in a circle, and no picture or colour for a person. **People are their full names,** large.
 6. **Flat.** No shine, no thick edges, almost no shadow. The logo is the only 3D object: on the first screen, and smaller on Home. The first screen has a few small things around it.

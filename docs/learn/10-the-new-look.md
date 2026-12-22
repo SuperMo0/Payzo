@@ -41,6 +41,7 @@ What the screens do stayed the same. The picture you see before you sign up, the
 
 - **Every screen, in every version.** The tests open all screens in Arabic and English, light and dark, on a phone only 320 pixels wide, and with text twice as large. They check that nothing sticks out and that everything can be read.
 - **Orange once.** A test counts the orange places on each screen. More than one is a mistake.
+- **A ring you can see.** Whoever uses a keyboard finds their place by the ring around it. A test compares its colour with what it touches. Before that, one ring was night blue on night blue, and no test had noticed: they only checked that nothing lay over the place.
 - **Really our letters.** The browser can say which typeface each letter came from. A test asks it, so that no word quietly falls back to another one.
 - **Nothing jumps.** A test holds the pictures back, measures where the title is, lets them go and measures again.
 - **The logo's files** are made again from the drawing and compared, so none of them can be old.

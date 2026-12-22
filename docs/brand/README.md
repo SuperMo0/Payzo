@@ -6,7 +6,7 @@ How to use the logo and the colours. Every picture here is made from the drawing
 
 |  |  |
 | --- | --- |
-| <img src="guide/space.svg" width="240" alt="The mark with an empty space around it, as wide as its dot"> | **The mark is زو,** the last two letters of بايزو: two people, and the dot that goes from one to the other. The letters are night blue on a light ground and nearly white on a dark one. The dot is always orange.<br><br>**Keep the space around it empty,** as wide as the dot.<br><br>**The name** is drawn by hand in both scripts, with lines as thick as those of the mark. In Arabic it has the orange dot too. English has no letter for it. |
+| <img src="guide/space.svg" width="240" alt="The mark with an empty space around it, as wide as its dot"> | **The mark is زو,** the last two letters of بايزو: two people, and the dot that goes from one to the other. The letters are night blue on a light ground and nearly white on a dark one. The dot is orange.<br><br>**Keep the space around it empty,** as wide as the dot.<br><br>**The name** is drawn by hand in both scripts, with lines as thick as those of the mark. In Arabic it has the orange dot too. English has no letter for it. |
 
 | On a light ground | On a dark ground |
 | --- | --- |
@@ -16,7 +16,7 @@ How to use the logo and the colours. Every picture here is made from the drawing
 - **Which name?** بايزو in Arabic, Payzo in English. Beside each other only where both languages stand side by side.
 - **How small?** The mark: 16 pixels. The names: 20 pixels high.
 - **On orange** the logo is dark and in one colour. The app's icon is the exception, with a light dot: <img src="app-icon.svg" width="28" alt="The app icon: the dark mark with a light dot on orange">
-- **In 3D** it stands on Home, once, and nothing else is in 3D: `LogoObject` from `@payzo/ui/logo-object`. Its pictures were made with Blender, not from this drawing: see [`new-look/build/object`](new-look/build/object).
+- **In 3D** it stands on Home, once, and nothing else is in 3D: `LogoObject` from `@payzo/ui/logo-object`. Here the ز is orange and the dot is cream. Its pictures were made with Blender, not from this drawing: see [`new-look/build/object`](new-look/build/object).
 
 ## Don't
 

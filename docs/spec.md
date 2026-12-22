@@ -278,7 +278,7 @@ Only the owner can refund. Cashiers can take payments and see the shop's payment
 The owner chose this look on 22 December 2026, after many sketches. How it was drawn, with every size and movement, is in `docs/brand/new-look/build-the-mix.md`. The exact values are in `web/packages/ui/src/tokens.css`, the logo's rules in `docs/brand`, and the rules for building screens under "Look" in `docs/agents/engineering.md`.
 
 - **Light blue leads,** in soft light: the ground, the cards, the fields and the keys. In the dark version, night blue takes its place. Night blue also carries the words and the bar at the bottom.
-- **Orange is the one signal.** It marks one thing on a screen, the main action or the one fact that counts, and is never decoration. Only the page after sending is filled with it. Scan and the dot of the logo are always orange.
+- **Orange is the one signal.** It marks one thing on a screen, the main action or the one fact that counts, and is never decoration. Only the page after sending is filled with it. Scan is always orange, and so is one part of the logo: the dot where it is flat, and the ز where it is in 3D.
 - **The logo is زو,** the last two letters of بايزو: two people, and the dot that goes from one to the other. The app's icon stays orange, so that people find it.
 - **Everything round means something at first sight,** such as Scan, a digit of a PIN, or money. No letter stands in a circle, and nobody has a picture or a colour: people are their full names.
 - **Flat,** almost without shadows. Only the logo is in 3D, on the first screen and on Home.
