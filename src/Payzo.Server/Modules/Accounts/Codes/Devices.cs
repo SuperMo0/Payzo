@@ -43,7 +43,7 @@ internal sealed partial class Devices(KeyedHash hash)
     }
 
     /// <summary>Whether somebody proved here that the number is theirs.</summary>
-    public bool Knows(Device device, PhoneNumber phone) => device.Marks.Contains("");
+    public bool Knows(Device device, PhoneNumber phone) => device.Marks.Contains(MarkOf(device, phone));
 
     public void Remember(HttpContext context, Device device, PhoneNumber phone)
     {

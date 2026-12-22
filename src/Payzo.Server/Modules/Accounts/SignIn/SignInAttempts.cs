@@ -206,7 +206,7 @@ internal sealed class SignInAttempts(
             return CodeCheck.Unusable;
         }
 
-        _ = ForgetWhatWasCountedAsync;
+        await ForgetWhatWasCountedAsync(attempt);
         return CodeCheck.Right;
     }
 
