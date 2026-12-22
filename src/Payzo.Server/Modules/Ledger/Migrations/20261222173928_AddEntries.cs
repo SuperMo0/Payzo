@@ -147,8 +147,6 @@ public partial class _20261222173928_AddEntries : Migration
         end $$;
         create constraint trigger adds_up after insert on ledger.entries
           deferrable initially deferred for each row execute function ledger.check_entry('id');
-        create constraint trigger adds_up after insert on ledger.lines
-          deferrable initially deferred for each row execute function ledger.check_entry('entry_id');
         """);
 
     /// <inheritdoc />

@@ -191,7 +191,7 @@ internal sealed partial class GatewayConnection(
             var (code, reason) = PaymentMessages.ReadStatus(
                 answer.Status ?? throw new BadMessageException("It doesn't say how the payment stands."), payment);
             // This gateway hears from all of its banks. About any other it can only say that the money has left.
-            var says = PaymentCodes.Read(code, reason, canKnowOfArrival: Banks.Any(bank => bank.Id == payment.To.Bank));
+            var says = PaymentCodes.Read(code, reason, canKnowOfArrival: Banks.Count > 0);
             return new(IsKnown: true, says, PaymentCodes.WhyOf(reason), reason is null ? code : $"{code} {reason}", lines);
         }
         catch (Exception error) when ((error is BankConnectionException { Problem: BankProblem.LinkEnded } ? new(BankProblem.Unclear, error.Message, error) : AboutPayment(error)) is { } problem)
@@ -208,7 +208,6 @@ internal sealed partial class GatewayConnection(
     {
         BadMessageException => new(BankProblem.Unclear, $"Its answer about a payment doesn't count. {error.Message}", error),
         AnswerDoesNotFitException => new(BankProblem.DoesNotFit, error.Message, error),
-        BankConnectionException { Problem: BankProblem.Refused } => new(BankProblem.Unclear, error.Message, error),
         _ => null,
     };
 

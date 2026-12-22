@@ -52,6 +52,11 @@ internal sealed class RecipientSearch(
 
         // Counted before anybody looks. So a number without an account costs as much as any other, and many requests at the
         // same moment can't ask about more people together.
+        if (await phones.FindAsync(number, cancellationToken) is null)
+        {
+            return Refuse(PaymentProblems.NotOnPayzo);
+        }
+
         var limit = await limits.TakeOnceAsync(new($"new-people:{customer.Id}", settings.Value.MostNewPeopleADay, TimeSpan.FromDays(1)), number.Lookup);
         limit.TellSignedInPerson(context, LimitName);
         if (!limit.IsAllowed)
