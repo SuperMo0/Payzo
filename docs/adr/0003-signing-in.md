@@ -6,8 +6,36 @@
 - **A session ends** after 30 days without use, counted to the hour, and after 90 days at most. Both are settings.
 - **Signing in always makes a new key**, so one from before is worth nothing. #43 does the same after a new PIN or a recovery.
 - **The cookie** has the settings of RFC 10017 (6.1.3.2): `__Host-Http-`, `Secure`, `HttpOnly`, `SameSite=Strict` and `Path=/`.
-- **The phone remembers that somebody is signed in,** in one word and not who. So the app opens at once, also without internet, and asks the server in the background. Nothing personal can show too early, because every such answer needs the session. Without that word, for example after Safari cleared it, the app says that it can't reach Payzo, and never that somebody is signed out.
+- **The phone remembers that somebody is signed in,** when they last used the app and whether Face ID is on, and not who they are. So the app opens at once, or its lock screen does, also without internet, and asks the server in the background. Nothing personal can show too early, because every such answer needs the session. Without that memory, for example after Safari cleared it, the app says that it can't reach Payzo, and never that somebody is signed out.
 - **Requests from other sites** are refused before anything reads them, for every endpoint. .NET's `ICsrfProtection` decides (6.1.3.3). It lets `GET` pass, so a `GET` changes nothing but the time when a session was last used.
+
+## The lock
+
+**The server locks a phone that nobody used for five minutes.** From then on every endpoint for signed-in people answers `403` with the problem `locked`, on every copy of the server, until the PIN or a passkey unlocks it. This is part of the default authorization policy, so it holds for every module, also for endpoints that don't exist yet. Only what is marked `WorksWhileLocked` still answers: unlocking and signing out.
+
+**Only a tap, a key or the mouse wheel is use.** The app reports it with `POST /session/activity`, at most every half minute, and no other request counts. So what the app asks by itself, such as after a lost connection or while it waits for a payment, never keeps it open. And a `GET` still changes nothing. The app can lock up to half a minute early because of this, and never late.
+
+**When a phone was last used** stands in the session's row, encrypted for this row and this key, like the ticket. Whatever the server can't read counts as "long ago". So nobody can open a phone by changing the database. Phones that were signed in before this existed ask for the PIN once.
+
+**The app takes away what is on the screen,** because only it can. It has the same five minutes, removes the screen, and forgets every answer of the server. The address stays, so the person comes back to the same place. What was half typed is gone: keeping it would mean keeping personal data where somebody else could find it. A screen whose work must survive keeps it on the server, as a payment intent does.
+
+**Without internet nobody can unlock,** because only the server can check a PIN. The lock screen says so.
+
+## Face ID and fingerprints
+
+These are **passkeys, with ASP.NET Core Identity** writing the challenges and checking the signatures. In the browser, `@simplewebauthn/browser` talks to the phone. Newer browsers can read the server's answer by themselves (`parseRequestOptionsFromJSON`), but iPhones only since iOS 18.4 and Chrome since version 129, and many people have older phones.
+
+- **Each challenge is kept in Redis,** for one session and one purpose, for five minutes, and is deleted before anybody looks at the signature. Identity's `SignInManager` would keep it in a cookie and delete that afterwards. Whoever copied the cookie could then use the same challenge twice, and a passkey that several phones share has no counter that would show it.
+- **A passkey's row is encrypted** for this row and this customer. Identity's own store writes plain text and believes any row. Ours (`CustomerStore`) passes over what it can't read, so a row that somebody planted, copied or changed counts for nothing.
+- **Face ID is on or off for each phone.** The session says which passkey it uses, so the lock screen offers it only where it works. A passkey is deleted when the last phone that used it turns it off or signs out.
+- **Phones can share a passkey,** for example an iPhone and an iPad, or Safari and the app on one iPhone. The browser then refuses to make a second one, because that would replace the first. So Payzo takes the one that is there.
+- **The page that asks is checked against `Passkeys:Domain`.** By default Identity compares it with a header of the same request, and a false page in between could set both. **The domain can't change once the first customer has turned Face ID on:** a passkey belongs to its domain for good.
+
+## A fresh approval
+
+Changing the PIN, and turning Face ID on or off, need the PIN or a passkey once more. The approval is kept in Redis for five minutes, and counts once, for one thing and one phone. Whoever has just signed up can turn Face ID on without one, once, because they typed their PIN twice a moment before.
+
+Wrong PINs count together, whether they were typed for signing in, unlocking or approving, on any phone. Face ID still works meanwhile, and somebody who has it can approve a new PIN with it, which also ends the wait. ASVS 6.2.3 wants the old PIN for that. But the spec counts Face ID as an approval everywhere, and it is the only way back for somebody who forgot their PIN until #43 brings another.
 
 ## Why not OAuth
 
@@ -17,7 +45,9 @@ OAuth stays the way to talk to banks and to Keycloak.
 
 ## What we lose
 
-**Nobody notices a copied cookie.** A token that changes at each use gives a thief away sooner or later. Here, the thief stays in until the session ends. What limits the harm: no script can read the cookie, every payment needs its own approval, #31 locks the app after five minutes on the server, and #43 shows a person their phones and signs one out.
+**Nobody notices a copied cookie.** A token that changes at each use gives a thief away sooner or later. Here, the thief stays in until the session ends. What limits the harm: no script can read the cookie, every payment needs its own approval, the server locks the app after five minutes without use, and #43 shows a person their phones and signs one out.
+
+**The server can't see a finger.** It believes the app when it says that somebody uses it. So a changed app, or a thief with a copied cookie, can keep an app open that is open already, by reporting use again and again while nobody is there. They can't open a locked one, and can't change the PIN, turn on their own Face ID or pay without an approval.
 
 ## What stays ours, and why
 
@@ -31,6 +61,7 @@ OAuth stays the way to talk to banks and to Keycloak.
 ## Choices
 
 - **A PIN has six digits,** and NIST wants at least eight characters even beside a second proof (SP 800-63B-4). We accept that, because people type it on a phone many times a day. What makes up for it: it counts only after the code that proves the phone, five wrong ones bring a pause, easy ones are refused, and the slow hash is also encrypted with a key outside the database, which NIST calls "keyed hashing or encryption".
-- **Five wrong PINs pause signing in** for 15 minutes, then twice as long each time, up to a day. The spec (`docs/spec.md`, "Wrong PINs") wants five to lock payments: that comes with #31 and #34, and #43 opens it again.
-- **30 and 90 days** are longer than NIST advises. Few people would type a code every day, and #31 and the approval of each payment protect what matters.
+- **Five wrong PINs pause signing in** for 15 minutes, then twice as long each time, up to a day. Unlocking and approving pause with it. The spec (`docs/spec.md`, "Wrong PINs") wants five to lock payments until the PIN is reset: that comes with #34, and #43 opens it again.
+- **30 and 90 days** are longer than NIST advises. Few people would type a code every day, and the lock and the approval of each payment protect what matters.
+- **Unlocking keeps the session's key,** although ASVS 7.2.4 wants a new one whenever somebody proves who they are. If the answer with the new key got lost on a weak connection, the phone would be signed out, and its owner would need a code to get back in.
 - **Signing in again keeps the old session**, although ASVS 7.2.4 wants it ended. An app on an iPhone's home screen starts with a copy of Safari's cookies and signs in for itself. To the server that looks like signing in again, and ending the old session would sign Safari out.

@@ -115,6 +115,7 @@ internal sealed class PasskeyCeremonies(
     {
         var id = session.Id;
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await customers.GetLockedAsync(me.Id, cancellationToken); // another phone may start to use it at this moment
         await database.Sessions.Where(one => one.Id == id)
             .ExecuteUpdateAsync(one => one.SetProperty(it => it.PasskeyId, (Guid?)null), cancellationToken);
         await database.DeleteUnusedPasskeysAsync(cancellationToken);
@@ -197,7 +198,8 @@ internal sealed class PasskeyCeremonies(
             }
         }
 
-        log.WrongPasskey(me.Id, failure.Message.ReplaceLineEndings(" "));
+        // Some of these reasons repeat what the phone sent. It must not be able to write lines of its own into the log.
+        log.WrongPasskey(me.Id, new([.. failure.Message.Take(200).Select(letter => char.IsControl(letter) ? ' ' : letter)]));
         return PasskeyCheck.Wrong;
     }
 
