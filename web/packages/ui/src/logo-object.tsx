@@ -1,4 +1,11 @@
-import { useState } from "react"
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
 import { cn } from "./lib/cn.ts"
 import { useLook } from "./lib/look.ts"
 import { Flat } from "./logo.tsx"
@@ -25,14 +32,32 @@ const BALL = {
   dark: [ballDark, ballDarkOld],
 } as const
 
+type LogoObjectProps = {
+  className?: string
+  /** Its dot goes to the other letter and back, a moment after the logo has come, and when somebody comes back. */
+  hops?: boolean
+  /** Its pictures are here. */
+  onArrive?: () => void
+}
+
 /**
  * The logo in 3D, the only object of the look. Give it a height. It comes after everything else on the
  * screen, and until then, or if it doesn't come at all, the flat one stands in its place. It has no name for
  * a screen reader, because it always stands on a screen that says "Payzo" somewhere else.
  */
-export function LogoObject({ className }: { className?: string }) {
+export function LogoObject({
+  className,
+  hops = false,
+  onArrive,
+}: LogoObjectProps) {
   const [arrived, setArrived] = useState(0)
   const isHere = arrived >= 2 // they come again when the theme changes
+  const ball = useRef<HTMLDivElement>(null)
+  useHops(ball, hops && isHere)
+  const sayArrived = useEffectEvent(() => onArrive?.())
+  useLayoutEffect(() => {
+    if (isHere) sayArrived()
+  }, [isHere])
   const count = () => {
     setArrived((pictures) => pictures + 1)
   }
@@ -40,6 +65,7 @@ export function LogoObject({ className }: { className?: string }) {
     <div
       dir="ltr"
       aria-hidden
+      data-slot="logo-object"
       className={cn("relative mx-auto aspect-10/9", className)}
     >
       {isHere ? null : (
@@ -50,14 +76,68 @@ export function LogoObject({ className }: { className?: string }) {
       )}
       <div className={cn("transition-opacity", !isHere && "opacity-0")}>
         <Picture of={LETTERS} onLoad={count} className="w-full" />
-        <Picture
-          of={BALL}
-          onLoad={count}
-          className="absolute start-[54.3%] top-[13.78%] w-[21.1%]"
-        />
+        <div
+          ref={ball}
+          data-part="dot"
+          className="absolute start-[54.3%] top-[13.78%] w-[21.1%] origin-bottom"
+        >
+          <Picture of={BALL} onLoad={count} className="w-full" />
+        </div>
       </div>
     </div>
   )
+}
+
+const UP = "cubic-bezier(.2, .6, .4, 1)"
+const DOWN = "cubic-bezier(.6, 0, .8, .4)"
+/** Where the dot sits on the other letter, in parts of its own size. */
+const OTHER = "translate(-148.4%, -16%) scale(.74)"
+
+/**
+ * From one person to the other and back: what Payzo does. Not again and again, because nobody can switch it off
+ * while they read what is below (WCAG 2.2.2).
+ */
+function useHops(ball: RefObject<HTMLElement | null>, wanted: boolean) {
+  useEffect(() => {
+    if (!wanted) return
+    const hop = () => {
+      if (
+        document.hidden ||
+        matchMedia("(prefers-reduced-motion: reduce)").matches
+      )
+        return
+      ball.current?.animate(
+        [
+          { transform: "none", easing: UP },
+          {
+            transform: "translate(-74%, -92%) scale(.86)",
+            offset: 0.22,
+            easing: DOWN,
+          },
+          { transform: OTHER, offset: 0.4 },
+          { transform: OTHER, offset: 0.62, easing: UP },
+          {
+            transform: "translate(-74%, -84%) scale(.86)",
+            offset: 0.82,
+            easing: DOWN,
+          },
+          { transform: "none" },
+        ],
+        1900,
+      )
+    }
+    const soon = () => {
+      clearTimeout(timer)
+      timer = setTimeout(hop, 3600)
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    soon()
+    document.addEventListener("visibilitychange", soon)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener("visibilitychange", soon)
+    }
+  }, [ball, wanted])
 }
 
 function Picture({
