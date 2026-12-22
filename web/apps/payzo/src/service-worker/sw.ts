@@ -9,13 +9,8 @@
  * of the one before, and a tab that still shows that one would break. So here every release has a
  * cache of its own, which stays as long as such a tab is open.
  */
-import { cacheNames, clientsClaim, setCacheNameDetails } from "workbox-core"
-import {
-  getCacheKeyForURL,
-  matchPrecache,
-  precache,
-  type PrecacheEntry,
-} from "workbox-precaching"
+import { clientsClaim } from "workbox-core"
+import { PrecacheController, type PrecacheEntry } from "workbox-precaching"
 import {
   NavigationRoute,
   registerRoute,
@@ -26,18 +21,44 @@ import { NetworkFirst } from "workbox-strategies"
 declare const self: ServiceWorkerGlobalScope
 
 const PAGE = "index.html"
-const PREFIX = "payzo-app"
+const PREFIX = "payzo-app-"
 
 /** The page and its files. The build writes the list here: see vite/pwa.ts. */
 const files = self.__WB_MANIFEST as PrecacheEntry[]
-/** Workbox's fingerprint of the page, which names all the files. So every release has its own. */
-const release = files.find(({ url }) => url === PAGE)!.revision!
-setCacheNameDetails({ prefix: PREFIX, suffix: release })
+/**
+ * Every release has its own. These are Workbox's fingerprints of the page, which names all the other
+ * files, and of the manifest. The other files have theirs in their names.
+ */
+const CACHE = PREFIX + files.flatMap(({ revision }) => revision ?? []).join("-")
+
+const app = new PrecacheController({
+  cacheName: CACHE,
+  plugins: [
+    {
+      // A file that didn't change is copied from the release before, and not fetched again. The page
+      // and the manifest are never found here, because they are kept with their fingerprint.
+      handlerWillStart: async ({ request }) => {
+        const unchanged = await caches.match(request)
+        if (unchanged) await (await caches.open(CACHE)).put(request, unchanged)
+      },
+    },
+  ],
+})
+app.addToCacheList(files)
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    app.install(event).catch(async (error: unknown) => {
+      // Half a release is of no use, and a full phone needs the room.
+      await caches.delete(CACHE)
+      throw error // the browser tries again the next time it looks
+    }),
+  )
+})
 
 // A new release takes over as soon as all of it is here.
 void self.skipWaiting()
 clientsClaim()
-precache(files)
 
 registerRoute(
   new NavigationRoute(
@@ -45,16 +66,17 @@ registerRoute(
       networkTimeoutSeconds: 2,
       plugins: [
         {
-          // While the server is in trouble, its answer is no page.
+          // While the server is in trouble, its answer is no page. But it may send somebody on to
+          // another address, which the browser then opens.
           fetchDidSucceed: ({ response }) =>
-            response.ok
+            response.ok || response.type === "opaqueredirect"
               ? Promise.resolve(response)
               : Promise.reject(
                   new Error(`The page answered ${response.status}`),
                 ),
           // Every address of the app is the same page, and that one is kept already.
           cacheWillUpdate: () => Promise.resolve(null),
-          cachedResponseWillBeUsed: () => matchPrecache(PAGE),
+          cachedResponseWillBeUsed: () => app.matchPrecache(PAGE),
         },
       ],
     }),
@@ -84,7 +106,7 @@ async function forgetUnusedReleases() {
     return false
   }
   for (const name of await caches.keys()) {
-    if (!name.startsWith(PREFIX) || name === cacheNames.precache) continue
+    if (!name.startsWith(PREFIX) || name === CACHE) continue
     if (!(await isOpen(await caches.open(name)))) await caches.delete(name)
   }
 }
@@ -93,5 +115,5 @@ async function forgetUnusedReleases() {
 self.addEventListener("message", ({ data, ports }) => {
   const { type, file } = data as { type: string; file: string }
   if (type === "IS_YOURS")
-    ports[0]!.postMessage(getCacheKeyForURL(file) !== undefined)
+    ports[0]!.postMessage(app.getCacheKeyForURL(file) !== undefined)
 })

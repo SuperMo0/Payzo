@@ -12,9 +12,12 @@ export const RELEASES = { first: "ملفي", next: "حسابي", third: "صفح�
 
 type Answer = { status: number; headers: Headers; body: Buffer }
 
+/** Files that stay the same in every release, as most do: other people's code, and the fonts. */
+const UNCHANGED = /^(packages|rolldown-runtime)-|\.woff2$/
+
 /**
  * Stands in front of the real stack under test, as a phone company and a new release would: it can be
- * unreachable, slow or in trouble, and it can publish other releases, whose files all have new names.
+ * unreachable, slow or in trouble, and it can publish other releases, whose files have new names.
  */
 export class ReleaseServer {
   /** Every address that was asked for, in order. */
@@ -31,6 +34,8 @@ export class ReleaseServer {
   aroundWorker = ""
   /** Whether the answers to these addresses are held back. */
   held: ((path: string) => boolean) | undefined
+  /** Addresses that send the browser on to another one. */
+  sendsOn: Record<string, string> = {}
   /** What the API answers instead of its own words. */
   message: string | undefined
 
@@ -100,6 +105,14 @@ export class ReleaseServer {
     }
     if (request.method === "POST" || path.startsWith("/api/"))
       return this.fetch(path, request)
+    const location = this.sendsOn[path]
+    if (location)
+      return {
+        status: 302,
+        headers: new Headers({ location }),
+        body: Buffer.alloc(0),
+      }
+    if (UNCHANGED.test(path.replace("/assets/", ""))) return this.fetch(path)
 
     // Only the files of the release that is out now are there.
     const { release } = this
@@ -147,12 +160,16 @@ export class ReleaseServer {
   }
 }
 
-/** What this file of the first release looks like in another one: every name in it is new. */
+/** What this file of the first release looks like in another one, with the new names in it. */
 const renamed = (text: string, release: keyof typeof RELEASES) =>
   release === "first"
     ? text
     : text
-        .replaceAll(/([\w-]+-[\w-]{8})\.(js|css|woff2)\b/g, `$1-${release}.$2`)
+        .replaceAll(
+          /([\w-]+-[\w-]{8})\.(js|css|woff2)\b/g,
+          (name, stem, type) =>
+            UNCHANGED.test(name) ? name : `${stem}-${release}.${type}`,
+        )
         .replace(/\w+(?=","url":"index\.html")/, `$&-${release}`)
         .replaceAll(RELEASES.first, RELEASES[release])
 

@@ -36,7 +36,9 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     void compareReleases()
   })
-  // While this page is open, the service worker leaves the files of its release on the phone.
+  // While this page is open, the service worker leaves the files of its release on the phone. A page
+  // whose code hasn't started yet has no lock. If a new release takes over in that moment, the files
+  // can go, and loading the page again repairs it.
   void navigator.locks.request(
     MAIN_FILE,
     { mode: "shared" },

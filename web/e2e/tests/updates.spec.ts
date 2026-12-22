@@ -29,18 +29,13 @@ async function comeBackLater(page: Page) {
 /** The releases on the phone, or nothing while another one is arriving. */
 const keptReleases = async (page: Page) => {
   const names = await page.evaluate(async () => {
-    const kept: string[] = []
-    for (const name of await caches.keys()) {
-      const files = await (await caches.open(name)).keys()
-      // Without its page, a release can't be opened.
-      if (files.some(({ url }) => url.includes("/index.html"))) kept.push(name)
-    }
+    const kept = await caches.keys()
     const { installing, waiting, active } =
       (await navigator.serviceWorker.getRegistration())!
     const isArriving = installing ?? waiting ?? active?.state !== "activated"
     return isArriving ? [] : kept
   })
-  return names.map((name) => /-(next|third)$/.exec(name)?.[1] ?? "first")
+  return names.map((name) => /-(next|third)\b/.exec(name)?.[1] ?? "first")
 }
 
 const saysNotKept = (message: { text: () => string }) =>
@@ -111,6 +106,23 @@ test("opening the app brings the newest release, which isn't offered again", asy
     page.getByRole("heading", { name: "الحركات", level: 1 }),
   ).toBeVisible()
   await expect(tab(page, RELEASES.next)).toBeVisible()
+})
+
+test("a new release brings only the files that changed", async ({
+  page,
+  server,
+}) => {
+  await openAndKeep(page, server.url)
+  const before = server.asked.length
+  server.release = "next"
+  await page.reload()
+  await expect.poll(() => keptReleases(page)).toEqual(["next"])
+
+  const files = server.asked
+    .slice(before)
+    .filter((path) => /^\/assets\/.+\.(js|css|woff2)$/.test(path))
+  expect(files).not.toEqual([])
+  expect(files.filter((path) => !path.includes("-next."))).toEqual([])
 })
 
 test("a release that breaks as it starts is gone with the first reload after its repair", async ({
@@ -218,6 +230,7 @@ test("a release that is only half there isn't offered, and the old one goes on",
   await comeBackLater(page)
   await failed
   await expect(offer(page)).toBeHidden()
+  await expect.poll(() => keptReleases(page)).toEqual(["first"])
 
   server.reachable = false
   await page.goto(`${server.url}/pay`)
@@ -243,7 +256,8 @@ test("files that couldn't be kept are recorded once", async ({
   const notKept = page.waitForEvent("console", saysNotKept)
   await page.goto(server.url)
   await notKept
-  await page.evaluate("0") // whatever the page said until now has arrived
+  // Whatever the page said until now has arrived, too.
+  expect(await page.evaluate(() => caches.keys())).toEqual([])
   expect(recorded).toBe(1)
 })
 
@@ -259,6 +273,17 @@ test("when the browser can't read what it has kept, the app comes from the serve
 
   await page.goto(`${server.url}/pay`)
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("الدفع")
+})
+
+test("the server can send somebody on to another screen", async ({
+  page,
+  server,
+}) => {
+  await openAndKeep(page, server.url)
+  server.sendsOn = { "/back-from-the-bank": "/activity" }
+  await page.goto(`${server.url}/back-from-the-bank`)
+  await expect(page).toHaveURL(`${server.url}/activity`)
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("الحركات")
 })
 
 test("the offer moves nothing, and shows only where nobody types", async ({
