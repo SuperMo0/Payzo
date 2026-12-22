@@ -72,6 +72,7 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
             ArrivalId = Guid.CreateVersion7(),
             Bank = bank,
             ToBank = order.ToBank,
+            Partner = order.Partner,
             Reference = order.Reference,
             FromAccount = from.Number,
             ToAccount = order.ToAccount,
@@ -101,15 +102,15 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
         return new(BookingOutcome.Booked, ToBooking(line));
 
         async Task<BookingAnswer?> FindRepeatAsync() =>
-            await books.Bookings.AsNoTracking().SingleOrDefaultAsync(line => line.Bank == bank && line.Reference == order.Reference && line.IsFromGateway, cancellationToken) is not { } before ? null
+            await books.Bookings.AsNoTracking().SingleOrDefaultAsync(line => line.Bank == bank && line.Partner == order.Partner && line.Reference == order.Reference && line.IsFromGateway, cancellationToken) is not { } before ? null
             : (before.FromAccount, before.ToBank, before.ToAccount, before.Amount) == (from?.Number ?? before.FromAccount, order.ToBank, order.ToAccount, order.Amount)
                 ? new(BookingOutcome.Booked, ToBooking(before))
                 : new(BookingOutcome.ReferenceTaken);
     }
 
-    public async Task<Booking?> FindBookingAsync(string reference, CancellationToken cancellationToken) =>
+    public async Task<Booking?> FindBookingAsync(string partner, string reference, CancellationToken cancellationToken) =>
         await books.Bookings.AsNoTracking()
-            .Where(line => (line.Bank == bank || line.ToBank == bank) && line.Reference == reference && line.IsFromGateway)
+            .Where(line => (line.Bank == bank || line.ToBank == bank) && line.Partner == partner && line.Reference == reference && line.IsFromGateway)
             .OrderBy(line => line.Id).FirstOrDefaultAsync(cancellationToken) is { } line
             ? ToBooking(line)
             : null;
@@ -147,7 +148,7 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
             .SumAsync(line => line.ToBank == bank && line.ToAccount == number ? line.Amount : -line.Amount, cancellationToken);
 
     private Booking ToBooking(BookedLine line) => new(
-        line.Reference, line.Bank, line.FromAccount, line.ToBank, line.ToAccount, line.Amount, Lira,
+        line.Partner, line.Reference, line.Bank, line.FromAccount, line.ToBank, line.ToAccount, line.Amount, Lira,
         LineReference: line.Bank == bank ? line.Id.ToString("N") : null,
         ArrivalReference: line.ToBank == bank ? line.ArrivalId.ToString("N") : null,
         line.BookedAt);

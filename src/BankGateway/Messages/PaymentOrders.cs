@@ -4,6 +4,7 @@ using BankGateway.Linking;
 using BankMessages;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace BankGateway.Messages;
 
@@ -18,7 +19,15 @@ internal sealed record PaymentStanding(PaymentInstruction Payment, string? Statu
 /// with it, nothing that has run out is started, it forgets no payment, and what is refused stays refused. The core system
 /// keeps the others: a reference moves money once, and each line has a name that never changes.
 /// </summary>
-internal sealed class PaymentOrders(GatewayDbContext database, IDataProtectionProvider protection, TimeProvider time)
+/// <remarks>
+/// <para>
+/// A core system can be slow. An order can wait in its queue long after the gateway or the partner has given up on the call,
+/// and still be carried out. So each thing that the gateway must not forget is committed before it calls, no transaction is
+/// open while it waits, and nothing is called refused as long as an order can still be waiting somewhere.
+/// </para>
+/// <para>Several requests about one payment run side by side here. Each change is one statement that says what it expects.</para>
+/// </remarks>
+internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProtectionProvider protection, TimeProvider time, ILogger<PaymentOrders> logger)
 {
     /// <summary>
     /// How long the core system may still be busy with an order that has run out. It looks at the time before it books, and
@@ -33,7 +42,7 @@ internal sealed class PaymentOrders(GatewayDbContext database, IDataProtectionPr
     private const string RanOut = "TM01";
     private const string ReferenceNotUnique = "DU04";
 
-    /// <summary>Takes an order, and carries it out if this is the first time and it hasn't run out.</summary>
+    /// <summary>Takes an order, and carries it out if it isn't refused already and hasn't run out.</summary>
     /// <param name="partner">Who sent it.</param>
     /// <param name="payment">What it says.</param>
     /// <param name="link">The link of the person who pays. Null if it has ended. Then only what is known already gets an answer.</param>
@@ -55,9 +64,7 @@ internal sealed class PaymentOrders(GatewayDbContext database, IDataProtectionPr
                 cancellationToken);
         }
 
-        // Whoever comes with the same payment at the same moment waits here, and then finds what became of it.
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        if (await FindLockedAsync(partner, payment.EndToEndId, cancellationToken) is not { } order)
+        if (await ReadAsync(partner, payment.EndToEndId, cancellationToken) is not { } order)
         {
             return null;
         }
@@ -68,30 +75,25 @@ internal sealed class PaymentOrders(GatewayDbContext database, IDataProtectionPr
             return new(payment, "RJCT", ReferenceNotUnique, Booking: null); // this says nothing about the first one
         }
 
-        if (link is not null && order.Refusal is null)
+        if (link is not null && await BeginAsync(partner, payment.EndToEndId, countsUntil, cancellationToken))
         {
-            order = await SetAsync(order, countsUntil > order.CountsUntil ? countsUntil : order.CountsUntil, refusal: null, cancellationToken);
+            // If this throws, or whoever asked hangs up, the order may still be waiting in the core system. Then the call stays
+            // open, and only the time ends the payment.
             var answer = await core.BookAsync(
-                new(payment.EndToEndId, link.Link, payment.ToBank, payment.ToAccount, payment.Amount, payment.Currency, NotAfter: countsUntil), cancellationToken);
-            var refusal = answer.Outcome switch
+                new(partner, payment.EndToEndId, link.Link, payment.ToBank, payment.ToAccount, payment.Amount, payment.Currency, NotAfter: countsUntil), cancellationToken);
+            await EndAsync(partner, payment.EndToEndId, answer.Outcome switch
             {
-                BookingOutcome.Booked => null,
+                BookingOutcome.Booked => null, // the books say so too
                 BookingOutcome.NotEnoughMoney => NotEnoughMoney,
                 BookingOutcome.OverLimit => OverLimit,
                 BookingOutcome.UnknownAccount => NoSuchAccount,
                 BookingOutcome.TooLate => null, // another message about it may still count
                 BookingOutcome.ReferenceTaken => ReferenceNotUnique,
                 _ => throw new InvalidOperationException($"The core system answered {answer.Outcome}."),
-            };
-            if (refusal is not null)
-            {
-                order = await SetAsync(order, order.CountsUntil, refusal, cancellationToken);
-            }
+            });
         }
 
-        var standing = await StandingAsync(order, known, core, cancellationToken);
-        await transaction.CommitAsync(CancellationToken.None); // what the core system did is done
-        return standing;
+        return await StandingAsync(partner, known, core, cancellationToken);
     }
 
     /// <summary>How a payment of this partner stands at its payer's bank, and what is booked there or at the recipient's.</summary>
@@ -102,8 +104,7 @@ internal sealed class PaymentOrders(GatewayDbContext database, IDataProtectionPr
     /// </returns>
     public async Task<PaymentStanding?> FindAsync(string partner, PaymentQuestion question, Func<string, ICoreSystem> coreOf, CancellationToken cancellationToken)
     {
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        if (await FindLockedAsync(partner, question.EndToEndId, cancellationToken) is not { } order)
+        if (await ReadAsync(partner, question.EndToEndId, cancellationToken) is not { } order)
         {
             return null;
         }
@@ -115,49 +116,89 @@ internal sealed class PaymentOrders(GatewayDbContext database, IDataProtectionPr
         }
 
         var core = coreOf(question.Bank);
-        var standing = payment.FromBank == question.Bank
-            ? await StandingAsync(order, payment, core, cancellationToken)
-            : new(payment, Status: null, Reason: null, await core.FindBookingAsync(order.Reference, cancellationToken));
-        await transaction.CommitAsync(cancellationToken);
-        return standing;
+        if (payment.FromBank == question.Bank)
+        {
+            return await StandingAsync(partner, payment, core, cancellationToken);
+        }
+
+        var booking = await core.FindBookingAsync(partner, payment.EndToEndId, cancellationToken);
+        return new(payment, Status: null, Reason: null, IsOf(payment, booking) ? booking : null);
     }
 
-    /// <param name="order">Locked, so that nobody carries it out meanwhile.</param>
-    /// <param name="payment">What is in it.</param>
+    /// <summary>
+    /// What is in the books decides, also if the gateway stopped before it could write anything down. Read in this order: what
+    /// the gateway knows, the time, and then the books. So if they are empty when all time is over, they stay empty.
+    /// </summary>
     /// <param name="core">The core system of the payer's bank.</param>
-    private async Task<PaymentStanding> StandingAsync(PaymentOrder order, PaymentInstruction payment, ICoreSystem core, CancellationToken cancellationToken)
+    private async Task<PaymentStanding> StandingAsync(string partner, PaymentInstruction payment, ICoreSystem core, CancellationToken cancellationToken)
     {
-        // What is in the books decides, also if the gateway stopped before it could write anything down.
-        if (order.Refusal is null && await core.FindBookingAsync(order.Reference, cancellationToken) is { } booking)
+        var order = (await ReadAsync(partner, payment.EndToEndId, cancellationToken))!;
+        var isOver = time.GetUtcNow() > order.CountsUntil + CoreSystemNeeds;
+        var booking = await core.FindBookingAsync(partner, payment.EndToEndId, cancellationToken);
+        if (booking is not null && !IsOf(payment, booking))
         {
-            // The pretend banks book both sides at once, so what has left has also arrived.
-            return new(payment, "ACCC", Reason: null, booking);
+            // Two payments under one name. The partner hears no word about the other one, and this isn't a refusal.
+            NotThisPayment(partner, payment.Uetr);
+            return new(payment, "RJCT", ReferenceNotUnique, Booking: null);
         }
 
-        if (order.Refusal is null && time.GetUtcNow() > order.CountsUntil + CoreSystemNeeds)
+        if (order.Refusal is null && booking is null && isOver)
         {
-            order = await SetAsync(order, order.CountsUntil, RanOut, cancellationToken);
+            // Unless a message came meanwhile that counts for longer. Then it is still open.
+            order = await database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == order.Reference && one.Refusal == null && one.CountsUntil == order.CountsUntil)
+                .ExecuteUpdateAsync(one => one.SetProperty(it => it.Refusal, RanOut), CancellationToken.None) == 1
+                ? order with { Refusal = RanOut }
+                : (await ReadAsync(partner, payment.EndToEndId, cancellationToken))!;
         }
 
-        return order.Refusal is { } reason ? new(payment, "RJCT", reason, Booking: null) : new(payment, "PDNG", Reason: null, Booking: null);
-    }
-
-    private Task<PaymentOrder?> FindLockedAsync(string partner, string reference, CancellationToken cancellationToken) =>
-        database.PaymentOrders.FromSql($"select * from gateway.payment_orders where partner = {partner} and reference = {reference} for update")
-            .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-
-    private async Task<PaymentOrder> SetAsync(PaymentOrder order, DateTimeOffset countsUntil, string? refusal, CancellationToken cancellationToken)
-    {
-        await database.PaymentOrders.Where(one => one.Partner == order.Partner && one.Reference == order.Reference)
-            .ExecuteUpdateAsync(one => one.SetProperty(it => it.CountsUntil, countsUntil).SetProperty(it => it.Refusal, refusal), cancellationToken);
-        return new()
+        if (order.Refusal is { } reason)
         {
-            Partner = order.Partner,
-            Reference = order.Reference,
-            Instruction = order.Instruction,
-            CountsUntil = countsUntil,
-            Refusal = refusal,
-            ReceivedAt = order.ReceivedAt,
-        };
+            if (booking is not null)
+            {
+                BookedAllTheSame(partner, payment.Uetr); // the partner sees the line, so nobody believes the refusal
+            }
+
+            return new(payment, "RJCT", reason, booking);
+        }
+
+        // The pretend banks book both sides at once, so what has left has also arrived.
+        return booking is null ? new(payment, "PDNG", Reason: null, Booking: null) : new(payment, "ACCC", Reason: null, booking);
     }
+
+    /// <summary>
+    /// Written down before each call to the core system: how long the order counts now, and that somebody waits for an answer.
+    /// It has to be there also if the call never comes back.
+    /// </summary>
+    /// <returns>False if the payment is refused. Then nothing is sent to the core system any more.</returns>
+    private async Task<bool> BeginAsync(string partner, string reference, DateTimeOffset countsUntil, CancellationToken cancellationToken) =>
+        await database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == reference && one.Refusal == null)
+            .ExecuteUpdateAsync(
+                one => one.SetProperty(it => it.CountsUntil, it => it.CountsUntil > countsUntil ? it.CountsUntil : countsUntil).SetProperty(it => it.OpenCalls, it => it.OpenCalls + 1),
+                cancellationToken) == 1;
+
+    /// <summary>Written down when the core system has answered. The partner may have hung up by then, and it counts all the same.</summary>
+    /// <param name="refusal">
+    /// Why it wasn't carried out. That is final only if this was the last open call: the same order can wait in the core
+    /// system a second time, and there may be enough money when its turn comes.
+    /// </param>
+    private Task<int> EndAsync(string partner, string reference, string? refusal) =>
+        database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == reference)
+            .ExecuteUpdateAsync(
+                one => one.SetProperty(it => it.Refusal, it => it.Refusal ?? (it.OpenCalls == 1 ? refusal : null)).SetProperty(it => it.OpenCalls, it => it.OpenCalls - 1),
+                CancellationToken.None);
+
+    private Task<PaymentOrder?> ReadAsync(string partner, string reference, CancellationToken cancellationToken) =>
+        database.PaymentOrders.AsNoTracking().SingleOrDefaultAsync(one => one.Partner == partner && one.Reference == reference, cancellationToken);
+
+    /// <summary>Whether a booking is really this payment, and not only under its name.</summary>
+    private static bool IsOf(PaymentInstruction payment, Booking? booking) =>
+        booking is not null
+        && (booking.FromBank, booking.FromAccount, booking.ToBank, booking.ToAccount, booking.Amount, booking.Currency)
+            == (payment.FromBank, payment.FromAccount, payment.ToBank, payment.ToAccount, payment.Amount, payment.Currency);
+
+    [LoggerMessage(LogLevel.Error, "The core system has another payment under the reference of payment {Uetr} from partner {Partner}. Somebody has to look at both.")]
+    private partial void NotThisPayment(string partner, Guid uetr);
+
+    [LoggerMessage(LogLevel.Error, "Payment {Uetr} from partner {Partner} was refused, and is booked all the same. The core system booked it after its time.")]
+    private partial void BookedAllTheSame(string partner, Guid uetr);
 }

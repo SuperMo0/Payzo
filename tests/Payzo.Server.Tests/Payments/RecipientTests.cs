@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
+using Payzo.Server.Modules.Payments.Recipients;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Banks;
 
@@ -40,6 +41,19 @@ public sealed class RecipientTests(PayzoServer server)
         Assert.Equal(WithoutTrace(nobody), WithoutTrace(withoutBank)); // not even the headers say that they are here
 
         static string WithoutTrace(Answer answer) => $"{answer.Status} {answer.Body.GetProperty("type")} {answer.Body.GetProperty("title")} {string.Join(',', answer.Headers.Select(header => header.Key))}";
+    }
+
+    /// <summary>A mistake in a log line must not write down who somebody is, or where they get money.</summary>
+    [Fact]
+    public void A_recipient_in_a_log_line_has_no_name_and_no_account()
+    {
+        var recipient = new Recipient(Guid.CreateVersion7(), "سلمى الأحمد", new(Guid.CreateVersion7(), "jasmine", "100000000001"));
+
+        foreach (var text in (string[])[$"{recipient}", $"{new SearchResult(recipient, Refusal: null)}"])
+        {
+            Assert.DoesNotContain("سلمى", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("100000000001", text, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

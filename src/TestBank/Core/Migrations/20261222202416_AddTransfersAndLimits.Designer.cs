@@ -12,8 +12,8 @@ using TestBank.Core;
 namespace TestBank.Core.Migrations;
 
 [DbContext(typeof(CoreDbContext))]
-[Migration("20261222175006_AddTransfersAndLimits")]
-partial class _20261222175006_AddTransfersAndLimits
+[Migration("20261222202416_AddTransfersAndLimits")]
+partial class _20261222202416_AddTransfersAndLimits
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -159,6 +159,11 @@ partial class _20261222175006_AddTransfersAndLimits
                     .HasColumnName("noted_at")
                     .HasDefaultValueSql("clock_timestamp()");
 
+                b.Property<string>("Partner")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("partner");
+
                 b.Property<string>("Reference")
                     .IsRequired()
                     .HasMaxLength(35)
@@ -187,15 +192,15 @@ partial class _20261222175006_AddTransfersAndLimits
                 b.HasIndex("Bank", "NotedAt")
                     .HasDatabaseName("ix_bookings_bank_noted_at");
 
-                b.HasIndex("Bank", "Reference")
-                    .IsUnique()
-                    .HasDatabaseName("ix_bookings_bank_reference");
-
-                b.HasIndex("ToBank", "Reference")
-                    .HasDatabaseName("ix_bookings_to_bank_reference");
-
                 b.HasIndex("ToBank", "ToAccount")
                     .HasDatabaseName("ix_bookings_to_bank_to_account");
+
+                b.HasIndex("Bank", "Partner", "Reference")
+                    .IsUnique()
+                    .HasDatabaseName("ix_bookings_bank_partner_reference");
+
+                b.HasIndex("ToBank", "Partner", "Reference")
+                    .HasDatabaseName("ix_bookings_to_bank_partner_reference");
 
                 b.ToTable("bookings", "core", t =>
                     {

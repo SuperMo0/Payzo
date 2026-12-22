@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace BankGateway.Database.Migrations;
 
 [DbContext(typeof(GatewayDbContext))]
-[Migration("20261222175216_AddPaymentOrders")]
-partial class _20261222175216_AddPaymentOrders
+[Migration("20261222202411_AddPaymentOrders")]
+partial class _20261222202411_AddPaymentOrders
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -78,6 +78,12 @@ partial class _20261222175216_AddPaymentOrders
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("instruction");
+
+                b.Property<int>("OpenCalls")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("open_calls");
 
                 b.Property<DateTimeOffset>("ReceivedAt")
                     .HasColumnType("timestamp with time zone")

@@ -11,7 +11,11 @@ namespace Payzo.Server.Modules.Payments.Recipients;
 /// <param name="CustomerId">Only for the server.</param>
 /// <param name="Name">The full name. The payer sees it before they approve.</param>
 /// <param name="Account">Where the money goes. The payer never sees it.</param>
-internal sealed record Recipient(Guid CustomerId, string Name, PaymentAccount Account);
+internal sealed record Recipient(Guid CustomerId, string Name, PaymentAccount Account)
+{
+    /// <summary>Never the name, so it can't end up in a log by accident.</summary>
+    public override string ToString() => $"{CustomerId}";
+}
 
 /// <summary>What came of a search: somebody, or what to answer instead.</summary>
 internal readonly record struct SearchResult(Recipient? Recipient, IResult? Refusal)

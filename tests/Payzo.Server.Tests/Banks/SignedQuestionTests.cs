@@ -83,28 +83,35 @@ public sealed class SignedQuestionTests(PayzoServer server)
         Assert.Equal(HttpStatusCode.BadRequest, (await AskAsync(client, token, other.Jwt)).Status);
     }
 
+    /// <summary>What can be wrong with an envelope, for each door of the gateway. Whole numbers are seconds from now.</summary>
+    public static TheoryData<string, object?> WrongEnvelopes => new()
+    {
+        { "iss", "another-partner" },
+        { "aud", "https://another-bank.example/" },
+        { "exp", 0L },
+        { "exp", 100_000L }, // counts for too long
+        { "exp", null },
+        { "iat", 60L }, // from the future
+        { "iat", null },
+        { "jti", null },
+        { "jti", "a-number-with-65-characters-is-one-longer-than-we-want-to-keep-it" },
+        { "jti", "a\0b" }, // PostgreSQL can't store that
+        { "message", null },
+        { "message", "<Document/>" },
+        { "in_reply_to", "a-question" },
+    };
+
+    internal static object? ValueOf(object? value) => value is long seconds ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() + seconds - (seconds == 0 ? 30 : 0) : value;
+
     [Theory]
-    [InlineData("iss", "another-partner")]
-    [InlineData("aud", "https://another-bank.example/")]
-    [InlineData("exp", 0L)]
-    [InlineData("exp", 100_000L)] // counts for too long
-    [InlineData("exp", null)]
-    [InlineData("iat", 60L)] // from the future
-    [InlineData("iat", null)]
-    [InlineData("jti", null)]
-    [InlineData("jti", "a-number-with-65-characters-is-one-longer-than-we-want-to-keep-it")]
-    [InlineData("jti", "a\0b")] // PostgreSQL can't store that
-    [InlineData("message", null)]
-    [InlineData("message", "<Document/>")]
-    [InlineData("in_reply_to", "a-question")]
+    [MemberData(nameof(WrongEnvelopes))]
     public async Task A_question_whose_envelope_is_wrong_is_refused(string name, object? value)
     {
         using var client = server.Bank.NewClient(Ours);
         var (token, account) = await LinkAsync(client);
         Assert.Equal(HttpStatusCode.OK, (await AskAsync(client, token, (await QuestionAsync(account)).Jwt)).Status); // the right one works
 
-        object? given = value is long seconds ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() + seconds - (seconds == 0 ? 30 : 0) : value;
-        var question = await QuestionAsync(account, (name, given));
+        var question = await QuestionAsync(account, (name, ValueOf(value)));
 
         Assert.Equal(HttpStatusCode.BadRequest, (await AskAsync(client, token, question.Jwt)).Status);
     }
@@ -207,7 +214,7 @@ public sealed class SignedQuestionTests(PayzoServer server)
     {
         var link = await server.Bank.AtTheCounterAsync(counter => counter.LinkAsync("jasmine", account, TestContext.Current.CancellationToken));
         var booked = await server.Bank.AskCoreAsync(core => core.BookAsync(
-            new($"{Guid.NewGuid():N}", link, "jasmine", TestBank.Core.TestAccounts.TestMoney, amount, "SYP", NotAfter: DateTimeOffset.UtcNow.AddMinutes(1)), TestContext.Current.CancellationToken));
+            new("payzo", $"{Guid.NewGuid():N}", link, "jasmine", TestBank.Core.TestAccounts.TestMoney, amount, "SYP", NotAfter: DateTimeOffset.UtcNow.AddMinutes(1)), TestContext.Current.CancellationToken));
         Assert.Equal(BookingOutcome.Booked, booked.Outcome);
     }
 

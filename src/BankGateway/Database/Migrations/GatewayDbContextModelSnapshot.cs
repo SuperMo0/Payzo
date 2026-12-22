@@ -16,7 +16,7 @@ partial class GatewayDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222175216_AddPaymentOrders";
+    public override string LastMigrationId => "20261222202411_AddPaymentOrders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -80,6 +80,12 @@ partial class GatewayDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("instruction");
+
+                b.Property<int>("OpenCalls")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("open_calls");
 
                 b.Property<DateTimeOffset>("ReceivedAt")
                     .HasColumnType("timestamp with time zone")

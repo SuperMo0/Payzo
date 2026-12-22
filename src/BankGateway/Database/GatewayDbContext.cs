@@ -26,6 +26,7 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
         var order = modelBuilder.Entity<PaymentOrder>().ToTable("payment_orders");
         order.HasKey(one => new { one.Partner, one.Reference });
         order.Property(one => one.Reference).HasMaxLength(35);
+        order.Property(one => one.OpenCalls).HasDefaultValue(0);
 
         var answer = modelBuilder.Entity<GivenAnswer>().ToTable("given_answers");
         answer.HasKey(one => new { one.Partner, one.QuestionId });

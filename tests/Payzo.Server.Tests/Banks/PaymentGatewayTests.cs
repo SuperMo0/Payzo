@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using BankGateway.CoreSystem;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Payzo.Server.Tests.Accounts;
@@ -17,17 +18,12 @@ namespace Payzo.Server.Tests.Banks;
 /// The bank's side of a payment: what the gateway does with an order, what it answers, and the rules of ADR 0004 that Payzo
 /// relies on. These tests write every message by hand.
 /// </summary>
-public sealed class PaymentGatewayTests(PayzoServer server)
+public sealed class PaymentGatewayTests(PayzoServer server) : PaymentsByHand(server)
 {
-    private const string Orders = "pain.001.001.09";
-    private const string Questions = "payment-question";
-
-    private static readonly ECDsa OurKey = X509Certificate2.CreateFromPem(PayzoServer.BankMessages, PayzoServer.BankMessages).GetECDsaPrivateKey()!;
-
     [Fact]
     public async Task An_order_moves_the_money_and_the_answer_says_what_was_booked()
     {
-        using var client = server.Bank.NewClient(Ours);
+        using var client = Server.Bank.NewClient(Ours);
         var payer = await LinkAsync(client);
         var payment = new Payment(payer.Account, await OpenAsync("cloud"), "1250.50", ToBank: "cloud");
 
@@ -61,7 +57,7 @@ public sealed class PaymentGatewayTests(PayzoServer server)
     [Fact]
     public async Task The_same_payment_again_moves_no_money_and_another_one_under_its_name_is_refused()
     {
-        using var client = server.Bank.NewClient(Ours);
+        using var client = Server.Bank.NewClient(Ours);
         var payer = await LinkAsync(client);
         var payment = new Payment(payer.Account, await OpenAsync(), "100.00");
 
@@ -85,7 +81,7 @@ public sealed class PaymentGatewayTests(PayzoServer server)
     [Fact]
     public async Task What_was_refused_stays_refused_also_when_there_is_enough_money_later()
     {
-        using var client = server.Bank.NewClient(Ours);
+        using var client = Server.Bank.NewClient(Ours);
         var (payer, rich) = (await LinkAsync(client), await LinkAsync(client));
         var payment = new Payment(payer.Account, rich.Account, "250000.01");
 
@@ -126,7 +122,7 @@ public sealed class PaymentGatewayTests(PayzoServer server)
         Assert.Equal(("RJCT", "TM01"), Said(await AskAsync(client, payment, clock: clock)));
 
         // From now on it is over, also at a gateway that works.
-        await using var repaired = server.Bank.Another(clock, settings: server.Bank.ItsName);
+        await using var repaired = Server.Bank.Another(clock, settings: Server.Bank.ItsName);
         using var again = repaired.NewClient(Ours);
         Assert.Equal(("RJCT", "TM01"), Said(await OrderAsync(again, (await RenewAsync(again, payer)).Token, payment, clock)));
         Assert.Equal(250_000m, await BalanceAsync(payer.Account));
@@ -151,11 +147,11 @@ public sealed class PaymentGatewayTests(PayzoServer server)
     [Fact]
     public async Task After_the_link_has_ended_a_known_payment_gets_its_answer_and_a_new_one_none()
     {
-        using var client = server.Bank.NewClient(Ours);
+        using var client = Server.Bank.NewClient(Ours);
         var payer = await LinkAsync(client);
         var payment = new Payment(payer.Account, await OpenAsync(), "100.00");
         Assert.Equal("ACCC", (await OrderAsync(client, payer.Token, payment)).Status);
-        await server.AskAsync($"delete from core.links where account_number = '{payer.Account}'", "test_bank_core");
+        await Server.AskAsync($"delete from core.links where account_number = '{payer.Account}'", "test_bank_core");
 
         Assert.Equal("ACCC", (await OrderAsync(client, payer.Token, payment)).Status);
         Assert.Equal("ACCC", (await AskAsync(client, payment)).Status);
@@ -168,7 +164,7 @@ public sealed class PaymentGatewayTests(PayzoServer server)
     [Fact]
     public async Task Nobody_pays_from_an_account_without_the_token_for_exactly_that_one()
     {
-        using var client = server.Bank.NewClient(Ours);
+        using var client = Server.Bank.NewClient(Ours);
         var (payer, thief) = (await LinkAsync(client), await LinkAsync(client));
         var payment = new Payment(payer.Account, thief.Account, "100.00");
 
@@ -177,11 +173,11 @@ public sealed class PaymentGatewayTests(PayzoServer server)
         Assert.Equal(HttpStatusCode.Unauthorized, (await OrderAsync(client, "nonsense", payment)).Http);
         foreach (var certificate in (X509Certificate2?[])[null, X509Certificate2.CreateFromPem(Stranger, Stranger)])
         {
-            using var stolen = server.Bank.NewClient(certificate);
+            using var stolen = Server.Bank.NewClient(certificate);
             Assert.Equal(HttpStatusCode.Unauthorized, (await OrderAsync(stolen, payer.Token, payment)).Http);
         }
 
-        var (_, onlyLooking) = await AskForTokenAsync(client, await GetCodeAsync(server.Bank, client, ("scope", "openid offline_access account")));
+        var (_, onlyLooking) = await AskForTokenAsync(client, await GetCodeAsync(Server.Bank, client, ("scope", "openid offline_access account")));
         Assert.Equal(HttpStatusCode.Forbidden, (await OrderAsync(client, onlyLooking.Access!, payment)).Http);
         Assert.Equal(250_000m, await BalanceAsync(payer.Account));
         Assert.False((await AskAsync(client, payment)).IsKnown);
@@ -198,7 +194,7 @@ public sealed class PaymentGatewayTests(PayzoServer server)
     [InlineData("<Document", "<!DOCTYPE a [<!ENTITY b SYSTEM \"file:///etc/passwd\">]><Document")]
     public async Task An_order_that_is_no_single_payment_is_refused(string part, string instead)
     {
-        using var client = server.Bank.NewClient(Ours);
+        using var client = Server.Bank.NewClient(Ours);
         var payer = await LinkAsync(client);
         var payment = new Payment(payer.Account, await OpenAsync(), "100.00");
         Assert.Contains(part, payment.Text, StringComparison.Ordinal);
@@ -214,7 +210,7 @@ public sealed class PaymentGatewayTests(PayzoServer server)
     [Fact]
     public async Task The_partners_own_token_opens_nothing_but_the_question_how_a_payment_stands()
     {
-        using var client = server.Bank.NewClient(Ours);
+        using var client = Server.Bank.NewClient(Ours);
         var payer = await LinkAsync(client);
         var own = (await OwnTokenAsync(client)).Token!;
 
@@ -243,7 +239,7 @@ public sealed class PaymentGatewayTests(PayzoServer server)
     [InlineData(null)]
     public async Task Without_a_person_a_partner_gets_no_other_permission(string? scope)
     {
-        using var client = server.Bank.NewClient(Ours);
+        using var client = Server.Bank.NewClient(Ours);
 
         Assert.Equal(("invalid_scope", null), await OwnTokenAsync(client, scope));
     }
@@ -251,14 +247,14 @@ public sealed class PaymentGatewayTests(PayzoServer server)
     [Fact]
     public async Task The_partners_own_token_belongs_to_its_certificate()
     {
-        using var client = server.Bank.NewClient(Ours);
+        using var client = Server.Bank.NewClient(Ours);
         var own = (await OwnTokenAsync(client)).Token!;
         var question = new Payment("1", "2", "1.00").Question("jasmine");
 
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, own, "payment-status", Questions, question)).Http);
         foreach (var certificate in (X509Certificate2?[])[null, X509Certificate2.CreateFromPem(Stranger, Stranger)])
         {
-            using var stranger = server.Bank.NewClient(certificate);
+            using var stranger = Server.Bank.NewClient(certificate);
             var (error, token) = await OwnTokenAsync(stranger);
             Assert.Contains(error, (string[])["invalid_client", "invalid_request"]); // it depends on whether there is a certificate at all
             Assert.Null(token);
@@ -270,13 +266,13 @@ public sealed class PaymentGatewayTests(PayzoServer server)
     [Fact]
     public async Task A_payment_of_another_partner_is_as_unknown_as_one_that_never_was()
     {
-        using var client = server.Bank.NewClient(Ours);
+        using var client = Server.Bank.NewClient(Ours);
         var payer = await LinkAsync(client);
         var payment = new Payment(payer.Account, await OpenAsync("cloud"), "100.00", ToBank: "cloud");
         Assert.Equal("ACCC", (await OrderAsync(client, payer.Token, payment)).Status);
         Assert.True((await AskAsync(client, payment)).IsKnown);
 
-        await server.AskAsync($"update gateway.payment_orders set partner = 'another' where reference = '{payment.Reference}'", "test_bank_gateway");
+        await Server.AskAsync($"update gateway.payment_orders set partner = 'another' where reference = '{payment.Reference}'", "test_bank_gateway");
 
         var never = await AskAsync(client, payment with { Reference = $"{Guid.NewGuid():N}" });
         Assert.Equal((HttpStatusCode.OK, """{"isKnown":false,"status":null,"lines":null}"""), (never.Http, never.Text));
@@ -286,10 +282,79 @@ public sealed class PaymentGatewayTests(PayzoServer server)
         }
     }
 
+    /// <summary>
+    /// Another partner has found out our reference, and orders a payment of its own under it. It gets that one, and hears
+    /// nothing of ours. Both references are the same, and the two banks behind them too.
+    /// </summary>
+    [Fact]
+    public async Task Two_partners_can_use_the_same_reference_and_hear_nothing_of_each_other()
+    {
+        const string database = "test_bank_gateway_partners";
+        var certificate = KeysTests.NewCertificate(subject: "CN=another");
+        await Server.AskAsync($"create database {database} owner test_bank_gateway", "postgres");
+        await using var bank = Server.Bank.Another(settings:
+        [
+            ("Gateway:Database", Server.BankDatabase("test_bank_gateway", database)),
+            ("Gateway:Partners:1:Id", "another"),
+            ("Gateway:Partners:1:Name:Ar", "تطبيق آخر"),
+            ("Gateway:Partners:1:Name:En", "Another app"),
+            ("Gateway:Partners:1:ReturnAddresses:0", ReturnTo),
+            ("Gateway:Partners:1:KeysAddress", Server.Bank.Services.GetRequiredService<IConfiguration>()["Gateway:Partners:0:KeysAddress"]!),
+            ("Gateway:Partners:1:Certificates:0", X509Certificate2.CreateFromPem(certificate).ExportCertificatePem()),
+        ]);
+        await bank.PrepareAsync();
+        Bank = bank;
+        using var client = bank.NewClient(Ours);
+        using var theirClient = bank.NewClient(X509Certificate2.CreateFromPem(certificate, certificate));
+        var (payer, theirPayer) = (await LinkAsync(client), await LinkAsync(theirClient, "another"));
+        var payment = new Payment(payer.Account, await OpenAsync(), "100.00");
+        Assert.Equal("ACCC", (await OrderAsync(client, payer.Token, payment)).Status);
+
+        Assert.False((await AskAsync(theirClient, payment, partner: "another")).IsKnown);
+        // Theirs is too much for the account. Ours is in the books, and that must not become the answer.
+        var theirs = payment with { From = theirPayer.Account, Amount = "250000.01" };
+        foreach (var said in (BankAnswer[])[await OrderAsync(theirClient, theirPayer.Token, theirs, partner: "another"), await AskAsync(theirClient, theirs, partner: "another")])
+        {
+            Assert.Equal(("RJCT", "AM04"), Said(said));
+            Assert.DoesNotContain("100.00", $"{said.StatusText}{said.Lines}", StringComparison.Ordinal);
+            Assert.DoesNotContain(payer.Account, $"{said.StatusText}{said.Lines}", StringComparison.Ordinal);
+        }
+
+        // And with another one, the other way round: each has paid once, and each sees its own line.
+        var (second, theirSecond) = (payment with { Reference = $"{Guid.NewGuid():N}" }, theirs with { Amount = "7.00" });
+        theirSecond = theirSecond with { Reference = second.Reference };
+        Assert.Equal("ACCC", (await OrderAsync(theirClient, theirPayer.Token, theirSecond, partner: "another")).Status);
+        Assert.Equal("ACCC", (await OrderAsync(client, payer.Token, second)).Status);
+        var (ours, their) = (await AskAsync(client, second), await AskAsync(theirClient, theirSecond, partner: "another"));
+        Assert.Contains("""<Amt Ccy="SYP">100.00</Amt>""", ours.Lines, StringComparison.Ordinal);
+        Assert.Contains("""<Amt Ccy="SYP">7.00</Amt>""", their.Lines, StringComparison.Ordinal);
+        Assert.NotEqual(ReferenceIn(ours.Lines!), ReferenceIn(their.Lines!));
+        Assert.Equal((249_800m, 249_993m), (await BalanceAsync(payer.Account), await BalanceAsync(theirPayer.Account)));
+    }
+
+    /// <summary>
+    /// The core system finds something under this reference that isn't this payment. That is a mistake in the bank, and nobody
+    /// may hear "it is paid", or "it is refused", or see what it is.
+    /// </summary>
+    [Fact]
+    public async Task What_is_booked_under_the_reference_and_is_not_this_payment_is_not_believed()
+    {
+        await using var bank = BankWithCore(clock: null, right => new MixesUp(right));
+        using var client = bank.NewClient(Ours);
+        var payer = await LinkAtServerAsync();
+        var payment = new Payment(payer.Account, await OpenAsync(), "100.00");
+
+        foreach (var said in (BankAnswer[])[await OrderAsync(client, payer.Token, payment), await AskAsync(client, payment)])
+        {
+            Assert.Equal(("RJCT", "DU04"), Said(said)); // it is about a name that was used twice, and no refusal
+            Assert.DoesNotContain("<Ntry>", $"{said.StatusText}{said.Lines}", StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public async Task Both_references_have_to_be_right_and_the_bank_has_to_be_one_of_the_two()
     {
-        using var client = server.Bank.NewClient(Ours);
+        using var client = Server.Bank.NewClient(Ours);
         var payer = await LinkAsync(client);
         var payment = new Payment(payer.Account, await OpenAsync(), "100.00");
         await OrderAsync(client, payer.Token, payment);
@@ -309,7 +374,7 @@ public sealed class PaymentGatewayTests(PayzoServer server)
     [InlineData("""{"bank":"jasmine","endToEndId":null,"uetr":"8a562c67-ca16-48ba-b074-65581be6f001"}""")]
     public async Task A_question_that_makes_no_sense_is_refused(string question)
     {
-        using var client = server.Bank.NewClient(Ours);
+        using var client = Server.Bank.NewClient(Ours);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(client, (await OwnTokenAsync(client)).Token!, "payment-status", Questions, question)).Http);
     }
@@ -317,13 +382,13 @@ public sealed class PaymentGatewayTests(PayzoServer server)
     [Fact]
     public async Task What_the_gateway_remembers_of_a_payment_is_unreadable()
     {
-        using var client = server.Bank.NewClient(Ours);
+        using var client = Server.Bank.NewClient(Ours);
         var payer = await LinkAsync(client);
         var payment = new Payment(payer.Account, await OpenAsync(), "176543.21");
         await OrderAsync(client, payer.Token, payment);
         await AskAsync(client, payment);
 
-        var kept = await server.AskAsync($"select row_to_json(one)::text from gateway.payment_orders one where reference = '{payment.Reference}'", "test_bank_gateway");
+        var kept = await Server.AskAsync($"select row_to_json(one)::text from gateway.payment_orders one where reference = '{payment.Reference}'", "test_bank_gateway");
 
         Assert.Contains(payment.Reference, kept, StringComparison.Ordinal);
         foreach (var secret in (string[])[payment.From, payment.To, "176543"])
@@ -332,124 +397,12 @@ public sealed class PaymentGatewayTests(PayzoServer server)
         }
     }
 
-    /// <summary>A payment as the partner writes it.</summary>
-    private sealed record Payment(string From, string To, string Amount, string ToBank = "jasmine", string FromBank = "jasmine")
+    /// <summary>Gives the booking of somebody else.</summary>
+    private sealed class MixesUp(ICoreSystem right) : OtherCoreSystem(right)
     {
-        public string Reference { get; init; } = $"{Guid.NewGuid():N}";
-
-        public Guid Uetr { get; init; } = Guid.NewGuid();
-
-        /// <summary>With another number each time.</summary>
-        public string Text =>
-            $"""
-            <Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.09"><CstmrCdtTrfInitn><GrpHdr><MsgId>{Guid.NewGuid():N}</MsgId><CreDtTm>{DateTimeOffset.UtcNow:yyyy-MM-ddTHH:mm:ssZ}</CreDtTm><NbOfTxs>1</NbOfTxs><InitgPty/></GrpHdr><PmtInf><PmtInfId>{Reference}</PmtInfId><PmtMtd>TRF</PmtMtd><ReqdExctnDt><Dt>2026-12-22</Dt></ReqdExctnDt><Dbtr/><DbtrAcct><Id><Othr><Id>{From}</Id></Othr></Id></DbtrAcct><DbtrAgt><FinInstnId><Othr><Id>{FromBank}</Id></Othr></FinInstnId></DbtrAgt><CdtTrfTxInf><PmtId><EndToEndId>{Reference}</EndToEndId><UETR>{Uetr}</UETR></PmtId><Amt><InstdAmt Ccy="SYP">{Amount}</InstdAmt></Amt><CdtrAgt><FinInstnId><Othr><Id>{ToBank}</Id></Othr></FinInstnId></CdtrAgt><CdtrAcct><Id><Othr><Id>{To}</Id></Othr></Id></CdtrAcct></CdtTrfTxInf></PmtInf></CstmrCdtTrfInitn></Document>
-            """;
-
-        public string Question(string bank) => $$"""{"bank":"{{bank}}","endToEndId":"{{Reference}}","uetr":"{{Uetr}}"}""";
+        public override async Task<Booking?> FindBookingAsync(string partner, string reference, CancellationToken cancellationToken) =>
+            await base.FindBookingAsync(partner, reference, cancellationToken) is { } booking ? booking with { Amount = 99 } : null;
     }
-
-    /// <summary>What came back. An answer to an order has only a status.</summary>
-    private sealed record BankAnswer(HttpStatusCode Http, string? Text = null, bool IsKnown = false, string? StatusText = null, string? Lines = null)
-    {
-        public string? Status => Between(StatusText, "<TxSts>", "</TxSts>");
-
-        public string? Reason => Between(StatusText, "<StsRsnInf><Rsn><Cd>", "</Cd>");
-    }
-
-    private static (string? Status, string? Reason) Said(BankAnswer answer) => (answer.Status, answer.Reason);
-
-    private static string? ReferenceIn(string lines) => Between(lines, "<AcctSvcrRef>", "</AcctSvcrRef>");
-
-    private static string? Between(string? text, string start, string end) => text?.Split(start) is [_, var rest, ..] ? rest.Split(end)[0] : null;
-
-    private async Task<BankAnswer> OrderAsync(HttpClient client, string token, Payment payment, TimeProvider? clock = null)
-    {
-        var answer = await SendAsync(client, token, "payments", Orders, payment.Text, clock);
-        return answer with { StatusText = answer.Text };
-    }
-
-    private async Task<BankAnswer> AskAsync(HttpClient client, Payment payment, string bank = "jasmine", TimeProvider? clock = null)
-    {
-        var answer = await SendAsync(client, (await OwnTokenAsync(client)).Token!, "payment-status", Questions, payment.Question(bank), clock);
-        Assert.Equal(HttpStatusCode.OK, answer.Http);
-        var said = JsonElement.Parse(answer.Text!);
-        return answer with { IsKnown = said.GetProperty("isKnown").GetBoolean(), StatusText = said.GetProperty("status").GetString(), Lines = said.GetProperty("lines").GetString() };
-    }
-
-    /// <summary>Signs a message as Payzo, and opens the answer with the bank's published key.</summary>
-    private async Task<BankAnswer> SendAsync(HttpClient client, string token, string address, string kind, string message, TimeProvider? clock = null)
-    {
-        var (id, now) = ($"{Guid.NewGuid():N}", (clock ?? TimeProvider.System).GetUtcNow().ToUnixTimeSeconds());
-        var kid = (await new Browser(server.Http).GetAsync("/bank-keys")).Body.GetProperty("keys")[0].GetProperty("kid").GetString();
-        var signed = Jws.Sign(
-            new { alg = "ES256", typ = $"{kind}+jwt", kid },
-            new { iss = "payzo", aud = server.Bank.Address.AbsoluteUri, iat = now, exp = now + 300, jti = id, message },
-            OurKey);
-        using var request = new HttpRequestMessage(HttpMethod.Post, address) { Headers = { Authorization = new("Bearer", token) } };
-        request.Content = new StringContent(signed, new MediaTypeHeaderValue("application/jwt"));
-        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
-        if (!response.IsSuccessStatusCode)
-        {
-            return new(response.StatusCode);
-        }
-
-        var (_, payload) = Jws.Open(
-            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken),
-            await client.GetFromJsonAsync<JsonElement>(".well-known/jwks", TestContext.Current.CancellationToken));
-        Assert.Equal(id, payload.GetProperty("in_reply_to").GetString());
-        return new(response.StatusCode, payload.GetProperty("message").GetString());
-    }
-
-    private static async Task<(string? Error, string? Token)> OwnTokenAsync(HttpClient client, string? scope = "payment-status")
-    {
-        using var form = scope is null
-            ? Form(("client_id", "payzo"), ("grant_type", "client_credentials"))
-            : Form(("client_id", "payzo"), ("grant_type", "client_credentials"), ("scope", scope));
-        using var response = await client.PostAsync("token", form, TestContext.Current.CancellationToken);
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
-        return (
-            body.TryGetProperty("error", out var error) ? error.GetString() : null,
-            body.TryGetProperty("access_token", out var token) ? token.GetString() : null);
-    }
-
-    /// <param name="Refresh">What the partner keeps.</param>
-    private sealed record LinkedPayer(string Token, string Account, string Refresh);
-
-    /// <summary>Links a new account at the first bank. Answers with a token for it, and its number.</summary>
-    private async Task<LinkedPayer> LinkAsync(HttpClient client)
-    {
-        var number = Browser.NewNumber();
-        var (_, token) = await AskForTokenAsync(client, await GetCodeAsync(server.Bank, client, ("login_hint", number)));
-        var account = await server.AskAsync($"select number from core.accounts join core.people on id = person_id where phone_number = '{number}'", "test_bank_core");
-        return new(token.Access!, account, token.Refresh!);
-    }
-
-    /// <summary>For a copy of the bank that isn't right: what the first copy gives out counts there too.</summary>
-    private async Task<LinkedPayer> LinkAtServerAsync()
-    {
-        using var client = server.Bank.NewClient(Ours);
-        return await LinkAsync(client);
-    }
-
-    private static async Task<LinkedPayer> RenewAsync(HttpClient client, LinkedPayer payer)
-    {
-        var (_, token) = await AskForTokenAsync(client, refreshToken: payer.Refresh);
-        return payer with { Token = token.Access! };
-    }
-
-    private async Task<string> OpenAsync(string bank = "jasmine") =>
-        (await server.Bank.AtTheCounterAsync(counter => counter.OpenAsync(bank, Browser.NewNumber(), TestContext.Current.CancellationToken)))!.Number;
-
-    private async Task<decimal> BalanceAsync(string account, string bank = "jasmine")
-    {
-        var link = await server.Bank.AtTheCounterAsync(counter => counter.LinkAsync(bank, account, TestContext.Current.CancellationToken));
-        return (await server.Bank.AskCoreAsync(core => core.ReadBalanceAsync(link, TestContext.Current.CancellationToken), bank))!.Amount;
-    }
-
-    private TestBankServer BankWithCore(TimeProvider? clock, Func<ICoreSystem, ICoreSystem> core) => server.Bank.Another(
-        clock,
-        services => services.AddKeyedScoped<ICoreSystem>("jasmine", (provider, _) => core(ActivatorUtilities.CreateInstance<PretendCoreSystem>(provider, "jasmine"))),
-        server.Bank.ItsName);
 
     /// <summary>The program ends right before the core system hears of an order.</summary>
     private sealed class StopsBefore(ICoreSystem right) : OtherCoreSystem(right)

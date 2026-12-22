@@ -256,7 +256,7 @@ public sealed class BalanceTests(PayzoServer server)
         var account = await server.AskAsync($"select number from core.accounts join core.people on id = person_id where phone_number = '{number}'", "test_bank_core");
         var link = await server.Bank.AtTheCounterAsync(counter => counter.LinkAsync("jasmine", account, TestContext.Current.CancellationToken));
         var booked = await server.Bank.AskCoreAsync(core => core.BookAsync(
-            new($"{Guid.NewGuid():N}", link, "jasmine", TestAccounts.TestMoney, amount, "SYP", NotAfter: DateTimeOffset.UtcNow.AddMinutes(1)), TestContext.Current.CancellationToken));
+            new("payzo", $"{Guid.NewGuid():N}", link, "jasmine", TestAccounts.TestMoney, amount, "SYP", NotAfter: DateTimeOffset.UtcNow.AddMinutes(1)), TestContext.Current.CancellationToken));
         Assert.Equal(BookingOutcome.Booked, booked.Outcome);
     }
 

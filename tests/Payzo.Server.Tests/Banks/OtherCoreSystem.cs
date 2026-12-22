@@ -13,7 +13,8 @@ internal abstract class OtherCoreSystem(ICoreSystem right) : ICoreSystem
 
     public virtual Task<BookingAnswer> BookAsync(BookingOrder order, CancellationToken cancellationToken) => right.BookAsync(order, cancellationToken);
 
-    public virtual Task<Booking?> FindBookingAsync(string reference, CancellationToken cancellationToken) => right.FindBookingAsync(reference, cancellationToken);
+    public virtual Task<Booking?> FindBookingAsync(string partner, string reference, CancellationToken cancellationToken) =>
+        right.FindBookingAsync(partner, reference, cancellationToken);
 
     public virtual Task<IReadOnlyList<Booking>> ListDayAsync(DateOnly day, CancellationToken cancellationToken) => right.ListDayAsync(day, cancellationToken);
 

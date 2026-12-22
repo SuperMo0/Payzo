@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace BankGateway.Database.Migrations;
 
 /// <inheritdoc />
-public partial class _20261222175216_AddPaymentOrders : Migration
+public partial class _20261222202411_AddPaymentOrders : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -20,6 +20,7 @@ public partial class _20261222175216_AddPaymentOrders : Migration
                 reference = table.Column<string>(type: "character varying(35)", maxLength: 35, nullable: false),
                 instruction = table.Column<string>(type: "text", nullable: false),
                 counts_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                open_calls = table.Column<int>(type: "integer", nullable: false, defaultValue: 0),
                 refusal = table.Column<string>(type: "text", nullable: true),
                 received_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },

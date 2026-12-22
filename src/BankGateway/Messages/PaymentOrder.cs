@@ -19,7 +19,7 @@ internal sealed record PaymentInstruction(
 /// An instruction that the gateway has seen. It is written down before anything happens with it, so the gateway never says
 /// that it doesn't know about money that is about to move. It stays for good.
 /// </summary>
-internal sealed class PaymentOrder
+internal sealed record PaymentOrder
 {
     public required string Partner { get; init; }
 
@@ -34,6 +34,12 @@ internal sealed class PaymentOrder
     /// nothing ever will be.
     /// </summary>
     public required DateTimeOffset CountsUntil { get; init; }
+
+    /// <summary>
+    /// How many calls to the core system haven't come back with an answer. The order may still be waiting there, so while it
+    /// is more than none, nothing but the time ends this payment.
+    /// </summary>
+    public int OpenCalls { get; init; }
 
     /// <summary>Why it was refused: a reason from ISO's list. Then it stays refused, however often it comes again.</summary>
     public string? Refusal { get; init; }

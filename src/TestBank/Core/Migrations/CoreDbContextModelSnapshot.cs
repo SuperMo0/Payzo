@@ -16,7 +16,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222175006_AddTransfersAndLimits";
+    public override string LastMigrationId => "20261222202416_AddTransfersAndLimits";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -161,6 +161,11 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("noted_at")
                     .HasDefaultValueSql("clock_timestamp()");
 
+                b.Property<string>("Partner")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("partner");
+
                 b.Property<string>("Reference")
                     .IsRequired()
                     .HasMaxLength(35)
@@ -189,15 +194,15 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Bank", "NotedAt")
                     .HasDatabaseName("ix_bookings_bank_noted_at");
 
-                b.HasIndex("Bank", "Reference")
-                    .IsUnique()
-                    .HasDatabaseName("ix_bookings_bank_reference");
-
-                b.HasIndex("ToBank", "Reference")
-                    .HasDatabaseName("ix_bookings_to_bank_reference");
-
                 b.HasIndex("ToBank", "ToAccount")
                     .HasDatabaseName("ix_bookings_to_bank_to_account");
+
+                b.HasIndex("Bank", "Partner", "Reference")
+                    .IsUnique()
+                    .HasDatabaseName("ix_bookings_bank_partner_reference");
+
+                b.HasIndex("ToBank", "Partner", "Reference")
+                    .HasDatabaseName("ix_bookings_to_bank_partner_reference");
 
                 b.ToTable("bookings", "core", t =>
                     {

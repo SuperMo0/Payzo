@@ -73,6 +73,7 @@ internal sealed class TestAccounts(CoreDbContext books, IOptions<TestBankSetting
                 ArrivalId = Guid.CreateVersion7(),
                 Bank = bank,
                 ToBank = bank,
+                Partner = "",
                 Reference = $"OPENING-{account.Number}",
                 FromAccount = TestMoney,
                 ToAccount = account.Number,

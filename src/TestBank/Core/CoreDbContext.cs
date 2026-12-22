@@ -49,9 +49,9 @@ internal class CoreDbContext : DbContext
         booking.Property(one => one.Reference).HasMaxLength(35);
         booking.Property(one => one.Amount).HasPrecision(18, 2);
         booking.Property(one => one.NotedAt).HasDefaultValueSql("clock_timestamp()");
-        booking.HasIndex(one => new { one.Bank, one.Reference }).IsUnique();
+        booking.HasIndex(one => new { one.Bank, one.Partner, one.Reference }).IsUnique();
         booking.HasIndex(one => new { one.Bank, one.BookedAt });
-        booking.HasIndex(one => new { one.ToBank, one.Reference });
+        booking.HasIndex(one => new { one.ToBank, one.Partner, one.Reference });
         booking.HasIndex(one => new { one.Bank, one.NotedAt });
         booking.HasOne<BankAccount>().WithMany().HasForeignKey(one => new { one.Bank, one.FromAccount }).OnDelete(DeleteBehavior.Restrict);
         booking.HasOne<BankAccount>().WithMany().HasForeignKey(one => new { one.ToBank, one.ToAccount }).OnDelete(DeleteBehavior.Restrict);
@@ -125,6 +125,10 @@ internal sealed class BookedLine
 
     public required string ToBank { get; init; }
 
+    /// <summary>Which of the gateway's partners ordered it. Empty for what the bank did by itself.</summary>
+    public required string Partner { get; init; }
+
+    /// <summary>What the partner calls it. Another one can use the same for something else.</summary>
     public required string Reference { get; init; }
 
     public required string FromAccount { get; init; }
