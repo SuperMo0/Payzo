@@ -35,7 +35,7 @@ https://:8443 {
 			trust_pool file {$PARTNER_CERTIFICATES}
 		}
 	}
-	@api path /.well-known/openid-configuration /.well-known/jwks /par /token /userinfo /revoke /phone-match /balance
+	@api path /.well-known/openid-configuration /.well-known/jwks /par /token /userinfo /revoke /phone-match /balance /payments /payment-status
 	handle @api {
 		request_body {
 			max_size 64KiB

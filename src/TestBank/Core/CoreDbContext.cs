@@ -25,6 +25,8 @@ internal class CoreDbContext : DbContext
 
     public DbSet<BookedLine> Bookings => Set<BookedLine>();
 
+    public DbSet<DailyLimit> DailyLimits => Set<DailyLimit>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -46,10 +48,18 @@ internal class CoreDbContext : DbContext
         booking.Property(one => one.Id).ValueGeneratedNever();
         booking.Property(one => one.Reference).HasMaxLength(35);
         booking.Property(one => one.Amount).HasPrecision(18, 2);
+        booking.Property(one => one.NotedAt).HasDefaultValueSql("clock_timestamp()");
         booking.HasIndex(one => new { one.Bank, one.Reference }).IsUnique();
         booking.HasIndex(one => new { one.Bank, one.BookedAt });
+        booking.HasIndex(one => new { one.ToBank, one.Reference });
+        booking.HasIndex(one => new { one.Bank, one.NotedAt });
         booking.HasOne<BankAccount>().WithMany().HasForeignKey(one => new { one.Bank, one.FromAccount }).OnDelete(DeleteBehavior.Restrict);
-        booking.HasOne<BankAccount>().WithMany().HasForeignKey(one => new { one.Bank, one.ToAccount }).OnDelete(DeleteBehavior.Restrict);
+        booking.HasOne<BankAccount>().WithMany().HasForeignKey(one => new { one.ToBank, one.ToAccount }).OnDelete(DeleteBehavior.Restrict);
+
+        var limit = modelBuilder.Entity<DailyLimit>().ToTable("daily_limits");
+        limit.HasKey(one => one.Bank);
+        limit.Property(one => one.ForAccount).HasPrecision(18, 2);
+        limit.Property(one => one.ForAll).HasPrecision(18, 2);
     }
 }
 
@@ -98,12 +108,22 @@ internal sealed class AccountLink
     public required DateTimeOffset MadeAt { get; init; }
 }
 
-/// <summary>Money that moved from one account to another. A balance is what all of them add up to.</summary>
+/// <summary>
+/// Money that moved from one account to another. A balance is what all of them add up to. The other account can be at another
+/// pretend bank: they share these books, so the money leaves the one and arrives at the other in the same moment.
+/// </summary>
 internal sealed class BookedLine
 {
+    /// <summary>It is also the bank's reference for the line in the payer's account.</summary>
     public required Guid Id { get; init; }
 
+    /// <summary>The reference for the line in the recipient's account. Two banks never have the same one.</summary>
+    public required Guid ArrivalId { get; init; }
+
+    /// <summary>The bank of the payer.</summary>
     public required string Bank { get; init; }
+
+    public required string ToBank { get; init; }
 
     public required string Reference { get; init; }
 
@@ -117,4 +137,24 @@ internal sealed class BookedLine
     public required bool IsFromGateway { get; init; }
 
     public required DateTimeOffset BookedAt { get; init; }
+
+    /// <summary>
+    /// When the database wrote it down, by its own clock. The daily limits count with it, because whoever has taken over the
+    /// gateway could say anything about <see cref="BookedAt"/>.
+    /// </summary>
+    public DateTimeOffset NotedAt { get; init; }
+}
+
+/// <summary>
+/// What a bank lets its gateway move in one day. The database itself keeps to it, and the gateway's user can't even read this.
+/// </summary>
+internal sealed class DailyLimit
+{
+    public required string Bank { get; init; }
+
+    /// <summary>From one account, in lira.</summary>
+    public required decimal ForAccount { get; init; }
+
+    /// <summary>From all accounts of the bank together.</summary>
+    public required decimal ForAll { get; init; }
 }

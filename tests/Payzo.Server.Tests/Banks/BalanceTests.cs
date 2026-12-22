@@ -256,26 +256,14 @@ public sealed class BalanceTests(PayzoServer server)
         var account = await server.AskAsync($"select number from core.accounts join core.people on id = person_id where phone_number = '{number}'", "test_bank_core");
         var link = await server.Bank.AtTheCounterAsync(counter => counter.LinkAsync("jasmine", account, TestContext.Current.CancellationToken));
         var booked = await server.Bank.AskCoreAsync(core => core.BookAsync(
-            new($"{Guid.NewGuid():N}", link, TestAccounts.TestMoney, amount, "SYP"), TestContext.Current.CancellationToken));
+            new($"{Guid.NewGuid():N}", link, "jasmine", TestAccounts.TestMoney, amount, "SYP", NotAfter: DateTimeOffset.UtcNow.AddMinutes(1)), TestContext.Current.CancellationToken));
         Assert.Equal(BookingOutcome.Booked, booked.Outcome);
     }
 
     /// <summary>A core system that is right except for its balances, which have a third decimal.</summary>
-    private sealed class BadAtRounding(ICoreSystem right) : ICoreSystem
+    private sealed class BadAtRounding(ICoreSystem right) : OtherCoreSystem(right)
     {
-        public async Task<Balance?> ReadBalanceAsync(string link, CancellationToken cancellationToken) =>
-            await right.ReadBalanceAsync(link, cancellationToken) is { } balance ? balance with { Amount = 1250.505m } : null;
-
-        public Task<Person?> FindPersonAsync(string link, CancellationToken cancellationToken) => right.FindPersonAsync(link, cancellationToken);
-
-        public Task<string?> FindNameAsync(string accountNumber, CancellationToken cancellationToken) => right.FindNameAsync(accountNumber, cancellationToken);
-
-        public Task<BookingAnswer> BookAsync(BookingOrder order, CancellationToken cancellationToken) => right.BookAsync(order, cancellationToken);
-
-        public Task<Booking?> FindBookingAsync(string reference, CancellationToken cancellationToken) => right.FindBookingAsync(reference, cancellationToken);
-
-        public Task<IReadOnlyList<Booking>> ListDayAsync(DateOnly day, CancellationToken cancellationToken) => right.ListDayAsync(day, cancellationToken);
-
-        public Task EndLinkAsync(string link, CancellationToken cancellationToken) => right.EndLinkAsync(link, cancellationToken);
+        public override async Task<Balance?> ReadBalanceAsync(string link, CancellationToken cancellationToken) =>
+            await base.ReadBalanceAsync(link, cancellationToken) is { } balance ? balance with { Amount = 1250.505m } : null;
     }
 }

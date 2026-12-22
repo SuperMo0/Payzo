@@ -207,7 +207,7 @@ public sealed class SignedQuestionTests(PayzoServer server)
     {
         var link = await server.Bank.AtTheCounterAsync(counter => counter.LinkAsync("jasmine", account, TestContext.Current.CancellationToken));
         var booked = await server.Bank.AskCoreAsync(core => core.BookAsync(
-            new($"{Guid.NewGuid():N}", link, TestBank.Core.TestAccounts.TestMoney, amount, "SYP"), TestContext.Current.CancellationToken));
+            new($"{Guid.NewGuid():N}", link, "jasmine", TestBank.Core.TestAccounts.TestMoney, amount, "SYP", NotAfter: DateTimeOffset.UtcNow.AddMinutes(1)), TestContext.Current.CancellationToken));
         Assert.Equal(BookingOutcome.Booked, booked.Outcome);
     }
 

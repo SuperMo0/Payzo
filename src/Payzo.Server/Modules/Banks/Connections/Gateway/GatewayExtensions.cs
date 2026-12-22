@@ -22,7 +22,8 @@ internal static class GatewayExtensions
         var services = builder.Services;
         services.AddOpenIddict().AddClient(client =>
         {
-            client.AllowAuthorizationCodeFlow().AllowRefreshTokenFlow();
+            // The last one is for asking how a payment stands, which no person has to allow.
+            client.AllowAuthorizationCodeFlow().AllowRefreshTokenFlow().AllowClientCredentialsFlow();
             client.SetStateTokenLifetime(LinkBelongsToThisPerson.LinkLasts);
             // The state is encrypted and signed by Data Protection, with the keys that all copies of the server share.
             // OpenIddict wants keys of its own all the same, and never uses them. LinkBelongsToThisPerson makes sure

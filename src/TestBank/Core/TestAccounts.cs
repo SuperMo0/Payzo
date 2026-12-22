@@ -70,7 +70,9 @@ internal sealed class TestAccounts(CoreDbContext books, IOptions<TestBankSetting
             books.Add(new BookedLine
             {
                 Id = Guid.CreateVersion7(),
+                ArrivalId = Guid.CreateVersion7(),
                 Bank = bank,
+                ToBank = bank,
                 Reference = $"OPENING-{account.Number}",
                 FromAccount = TestMoney,
                 ToAccount = account.Number,

@@ -13,6 +13,8 @@ public sealed class CoreSystemTests(PayzoServer server)
 {
     private static CancellationToken Cancelled => TestContext.Current.CancellationToken;
 
+    private const string BookBySql = "insert into core.bookings (id, arrival_id, bank, to_bank, reference, from_account, to_account, amount, is_from_gateway, booked_at)";
+
     [Fact]
     public async Task The_balance_of_an_account_is_read_only_through_its_link()
     {
@@ -74,8 +76,11 @@ public sealed class CoreSystemTests(PayzoServer server)
         [
             $"insert into core.links values (gen_random_uuid(), 'jasmine', '{other.Number}', now())",
             "update core.links set account_number = account_number",
-            $"insert into core.bookings values (gen_random_uuid(), 'jasmine', 'stolen', '{other.Number}', '{linked.Number}', 5, true, now())",
-            $"insert into core.bookings values (gen_random_uuid(), 'jasmine', 'hidden', '{linked.Number}', '{other.Number}', 5, false, now())",
+            $"{BookBySql} values (gen_random_uuid(), gen_random_uuid(), 'jasmine', 'jasmine', 'stolen', '{other.Number}', '{linked.Number}', 5, true, now())",
+            $"{BookBySql} values (gen_random_uuid(), gen_random_uuid(), 'jasmine', 'jasmine', 'hidden', '{linked.Number}', '{other.Number}', 5, false, now())",
+            "select * from core.daily_limits",
+            "update core.daily_limits set for_account = 1000000000",
+            "alter table core.bookings disable trigger keep_to_daily_limit",
             "update core.bookings set amount = 1",
             "update core.accounts set person_id = null",
             "update core.people set phone_number = ''",
@@ -111,7 +116,7 @@ public sealed class CoreSystemTests(PayzoServer server)
     {
         var (payer, payee) = (await OpenAsync(), await OpenAsync());
         var (from, to) = (await LinkAsync(payer), await LinkAsync(payee));
-        var order = new BookingOrder($"{Guid.NewGuid():N}", from, payee.Number, 1_250.50m, "SYP");
+        var order = new BookingOrder($"{Guid.NewGuid():N}", from, "jasmine", payee.Number, 1_250.50m, "SYP", NotAfter: DateTimeOffset.UtcNow.AddMinutes(5));
 
         var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => AskAsync(core => core.BookAsync(order, Cancelled))));
 
@@ -141,6 +146,90 @@ public sealed class CoreSystemTests(PayzoServer server)
     }
 
     [Fact]
+    public async Task Money_goes_from_one_bank_to_the_other_and_each_has_a_reference_of_its_own()
+    {
+        var (payer, payee) = (await OpenAsync(), await OpenAsync("cloud"));
+        var (from, to) = (await LinkAsync(payer), await LinkAsync(payee, "cloud"));
+        var order = new BookingOrder($"{Guid.NewGuid():N}", from, "cloud", payee.Number, 1_250.50m, "SYP", NotAfter: DateTimeOffset.UtcNow.AddMinutes(5));
+
+        var booked = await AskAsync(core => core.BookAsync(order, Cancelled));
+
+        Assert.Equal(BookingOutcome.Booked, booked.Outcome);
+        Assert.Equal((248_749.50m, 251_250.50m), (await BalanceAsync(from), await BalanceAsync(to, "cloud")));
+        var here = await AskAsync(core => core.FindBookingAsync(order.Reference, Cancelled));
+        var there = await AskAsync(core => core.FindBookingAsync(order.Reference, Cancelled), "cloud");
+        Assert.Equal((booked.Booking!.LineReference, null), (here!.LineReference, here.ArrivalReference));
+        Assert.NotNull(there!.ArrivalReference);
+        Assert.Null(there.LineReference);
+        Assert.NotEqual(here.LineReference, there.ArrivalReference);
+        Assert.Equal(BookingOutcome.UnknownAccount, (await AskAsync(core => core.BookAsync(order with { Reference = $"{Guid.NewGuid():N}", ToBank = "jasmine" }, Cancelled))).Outcome);
+        Assert.Equal(BookingOutcome.UnknownAccount, (await AskAsync(core => core.BookAsync(order with { Reference = $"{Guid.NewGuid():N}", ToBank = "another" }, Cancelled))).Outcome);
+        Assert.Equal(BookingOutcome.ReferenceTaken, (await AskAsync(core => core.BookAsync(order with { ToBank = "jasmine" }, Cancelled))).Outcome);
+    }
+
+    /// <summary>An order can wait at the bank, for example behind others from the same account. The partner has given up by then.</summary>
+    [Fact]
+    public async Task What_ran_out_while_it_waited_is_never_carried_out()
+    {
+        var (payer, payee) = (await OpenAsync(), await OpenAsync());
+        var from = await LinkAsync(payer);
+        await using var connection = new NpgsqlConnection(server.BankDatabase("test_bank_core", "test_bank_core"));
+        await connection.OpenAsync(Cancelled);
+        await using var transaction = await connection.BeginTransactionAsync(Cancelled);
+        await using var queue = new NpgsqlCommand($"select pg_advisory_xact_lock(hashtextextended('jasmine/{payer.Number}', 0))", connection);
+        await queue.ExecuteNonQueryAsync(Cancelled);
+
+        var order = new BookingOrder($"{Guid.NewGuid():N}", from, "jasmine", payee.Number, 100, "SYP", NotAfter: DateTimeOffset.UtcNow.AddSeconds(1));
+        var waiting = AskAsync(core => core.BookAsync(order, Cancelled));
+        await Task.Delay(TimeSpan.FromSeconds(1.5), Cancelled);
+        Assert.False(waiting.IsCompleted);
+        await transaction.CommitAsync(Cancelled);
+
+        Assert.Equal(BookingOutcome.TooLate, (await waiting).Outcome);
+        Assert.Null(await AskAsync(core => core.FindBookingAsync(order.Reference, Cancelled)));
+        Assert.Equal(250_000m, await BalanceAsync(from));
+        Assert.Equal(BookingOutcome.Booked, (await AskAsync(core => core.BookAsync(order with { NotAfter = DateTimeOffset.UtcNow.AddMinutes(5) }, Cancelled))).Outcome);
+    }
+
+    /// <summary>
+    /// The bank decides how much its gateway can move, and not the gateway: these are its user's own SQL, with a false time.
+    /// </summary>
+    [Fact]
+    public async Task The_bank_has_daily_limits_that_the_gateway_cannot_get_around()
+    {
+        // A bank of its own, with limits so low that the rest of the tests would meet them.
+        var bank = $"small-{Guid.NewGuid():N}";
+        await server.AskAsync(
+            $"insert into core.accounts (bank, number, opened_at) values ('{bank}', '{TestAccounts.TestMoney}', now()); insert into core.daily_limits values ('{bank}', 1000, 1500)", "test_bank_core");
+        var (one, other) = (await OpenAsync(bank), await OpenAsync(bank));
+        var (from, fromOther) = (await LinkAsync(one, bank), await LinkAsync(other, bank));
+
+        Assert.Equal(BookingOutcome.OverLimit, await PayAsync(from, 1_000.01m));
+        // Ten at the same moment, and there is room for five.
+        var many = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => PayAsync(from, 200)));
+        Assert.Equal((5, 5), (many.Count(outcome => outcome == BookingOutcome.Booked), many.Count(outcome => outcome == BookingOutcome.OverLimit)));
+        Assert.Equal(BookingOutcome.OverLimit, await PayAsync(from, 0.01m));
+        Assert.Equal(BookingOutcome.OverLimit, await PayAsync(fromOther, 500.01m)); // together it is too much
+        Assert.Equal(BookingOutcome.Booked, await PayAsync(fromOther, 500));
+
+        await using var connection = new NpgsqlConnection(server.BankDatabase("test_bank_gateway", "test_bank_core"));
+        await connection.OpenAsync(Cancelled);
+        foreach (var bookedAt in (string[])["now()", "'2020-01-01'", "'2030-01-01'"])
+        {
+            await using var steal = new NpgsqlCommand(
+                $"{BookBySql} values (gen_random_uuid(), gen_random_uuid(), '{bank}', '{bank}', 'stolen', '{one.Number}', '{other.Number}', 1, true, {bookedAt})", connection);
+            Assert.Equal("daily_limit", (await Assert.ThrowsAsync<PostgresException>(() => steal.ExecuteNonQueryAsync(Cancelled))).ConstraintName);
+        }
+
+        // The next day in Damascus.
+        await server.AskAsync($"update core.bookings set noted_at = date_trunc('day', now() at time zone 'Asia/Damascus') at time zone 'Asia/Damascus' - interval '1 second' where bank = '{bank}'", "test_bank_core");
+        Assert.Equal(BookingOutcome.Booked, await PayAsync(from, 1_000));
+
+        async Task<BookingOutcome> PayAsync(string link, decimal amount) => (await AskAsync(
+            core => core.BookAsync(new($"{Guid.NewGuid():N}", link, bank, link == from ? other.Number : one.Number, amount, "SYP", NotAfter: DateTimeOffset.UtcNow.AddMinutes(5)), Cancelled), bank)).Outcome;
+    }
+
+    [Fact]
     public async Task The_list_of_a_day_has_what_the_gateway_booked_on_it_in_Damascus()
     {
         var (payer, payee) = (await OpenAsync(), await OpenAsync());
@@ -148,7 +237,7 @@ public sealed class CoreSystemTests(PayzoServer server)
         string[] references = [.. Enumerable.Range(0, 3).Select(_ => $"{Guid.NewGuid():N}")];
         foreach (var reference in references)
         {
-            await AskAsync(core => core.BookAsync(new(reference, link, payee.Number, 1, "SYP"), Cancelled));
+            await AskAsync(core => core.BookAsync(new(reference, link, "jasmine", payee.Number, 1, "SYP", NotAfter: DateTimeOffset.UtcNow.AddMinutes(5)), Cancelled));
         }
 
         // One minute before midnight in Damascus, at midnight, and a day later.
@@ -162,12 +251,12 @@ public sealed class CoreSystemTests(PayzoServer server)
         Assert.DoesNotContain(day, line => line.Reference.StartsWith("OPENING", StringComparison.Ordinal));
     }
 
-    private async Task<TestAccount> OpenAsync() =>
-        (await server.Bank.AtTheCounterAsync(counter => counter.OpenAsync("jasmine", Browser.NewNumber(), Cancelled)))!;
+    private async Task<TestAccount> OpenAsync(string bank = "jasmine") =>
+        (await server.Bank.AtTheCounterAsync(counter => counter.OpenAsync(bank, Browser.NewNumber(), Cancelled)))!;
 
-    private Task<string> LinkAsync(TestAccount account) => server.Bank.AtTheCounterAsync(counter => counter.LinkAsync("jasmine", account.Number, Cancelled));
+    private Task<string> LinkAsync(TestAccount account, string bank = "jasmine") => server.Bank.AtTheCounterAsync(counter => counter.LinkAsync(bank, account.Number, Cancelled));
 
-    private Task<T> AskAsync<T>(Func<ICoreSystem, Task<T>> question) => server.Bank.AskCoreAsync(question);
+    private Task<T> AskAsync<T>(Func<ICoreSystem, Task<T>> question, string bank = "jasmine") => server.Bank.AskCoreAsync(question, bank);
 
-    private async Task<decimal> BalanceAsync(string link) => (await AskAsync(core => core.ReadBalanceAsync(link, Cancelled)))!.Amount;
+    private async Task<decimal> BalanceAsync(string link, string bank = "jasmine") => (await AskAsync(core => core.ReadBalanceAsync(link, Cancelled), bank))!.Amount;
 }

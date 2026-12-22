@@ -16,7 +16,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222111708_AddBooks";
+    public override string LastMigrationId => "20261222175006_AddTransfersAndLimits";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -133,6 +133,10 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric(18,2)")
                     .HasColumnName("amount");
 
+                b.Property<Guid>("ArrivalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("arrival_id");
+
                 b.Property<string>("Bank")
                     .IsRequired()
                     .HasColumnType("text")
@@ -151,6 +155,12 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_from_gateway");
 
+                b.Property<DateTimeOffset>("NotedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("noted_at")
+                    .HasDefaultValueSql("clock_timestamp()");
+
                 b.Property<string>("Reference")
                     .IsRequired()
                     .HasMaxLength(35)
@@ -162,6 +172,11 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("to_account");
 
+                b.Property<string>("ToBank")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("to_bank");
+
                 b.HasKey("Id")
                     .HasName("pk_bookings");
 
@@ -171,17 +186,45 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Bank", "FromAccount")
                     .HasDatabaseName("ix_bookings_bank_from_account");
 
+                b.HasIndex("Bank", "NotedAt")
+                    .HasDatabaseName("ix_bookings_bank_noted_at");
+
                 b.HasIndex("Bank", "Reference")
                     .IsUnique()
                     .HasDatabaseName("ix_bookings_bank_reference");
 
-                b.HasIndex("Bank", "ToAccount")
-                    .HasDatabaseName("ix_bookings_bank_to_account");
+                b.HasIndex("ToBank", "Reference")
+                    .HasDatabaseName("ix_bookings_to_bank_reference");
+
+                b.HasIndex("ToBank", "ToAccount")
+                    .HasDatabaseName("ix_bookings_to_bank_to_account");
 
                 b.ToTable("bookings", "core", t =>
                     {
                         t.HasCheckConstraint("ck_bookings_amount", "amount > 0");
                     });
+            });
+
+        modelBuilder.Entity("TestBank.Core.DailyLimit", b =>
+            {
+                b.Property<string>("Bank")
+                    .HasColumnType("text")
+                    .HasColumnName("bank");
+
+                b.Property<decimal>("ForAccount")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("for_account");
+
+                b.Property<decimal>("ForAll")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("for_all");
+
+                b.HasKey("Bank")
+                    .HasName("pk_daily_limits");
+
+                b.ToTable("daily_limits", "core");
             });
 
         modelBuilder.Entity("TestBank.Core.AccountLink", b =>
@@ -214,10 +257,10 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 b.HasOne("TestBank.Core.BankAccount", null)
                     .WithMany()
-                    .HasForeignKey("Bank", "ToAccount")
+                    .HasForeignKey("ToBank", "ToAccount")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
-                    .HasConstraintName("fk_bookings_accounts_bank_to_account");
+                    .HasConstraintName("fk_bookings_accounts_to_bank_to_account");
             });
 #pragma warning restore 612, 618
     }

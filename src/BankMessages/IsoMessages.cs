@@ -17,6 +17,15 @@ public static class IsoMessages
     /// <summary>The bank says what is in an account.</summary>
     public const string BalanceAnswer = "camt.052.001.08";
 
+    /// <summary>A customer's side tells the bank to pay.</summary>
+    public const string PaymentOrder = "pain.001.001.09";
+
+    /// <summary>The bank says how a payment stands.</summary>
+    public const string PaymentStatus = "pain.002.001.10";
+
+    /// <summary>The bank says what it booked for a payment. It is the same message as for a balance.</summary>
+    public const string PaymentLines = BalanceAnswer;
+
     /// <summary>In ISO's list of balances: what can be spent now (interim available).</summary>
     public const string AvailableNow = "ITAV";
 

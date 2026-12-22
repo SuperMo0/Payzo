@@ -16,7 +16,7 @@ partial class GatewayDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222122149_AddGivenAnswers";
+    public override string LastMigrationId => "20261222175216_AddPaymentOrders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -59,6 +59,40 @@ partial class GatewayDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_given_answers_forget_at");
 
                 b.ToTable("given_answers", "gateway");
+            });
+
+        modelBuilder.Entity("BankGateway.Messages.PaymentOrder", b =>
+            {
+                b.Property<string>("Partner")
+                    .HasColumnType("text")
+                    .HasColumnName("partner");
+
+                b.Property<string>("Reference")
+                    .HasMaxLength(35)
+                    .HasColumnType("character varying(35)")
+                    .HasColumnName("reference");
+
+                b.Property<DateTimeOffset>("CountsUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("counts_until");
+
+                b.Property<string>("Instruction")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("instruction");
+
+                b.Property<DateTimeOffset>("ReceivedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("received_at");
+
+                b.Property<string>("Refusal")
+                    .HasColumnType("text")
+                    .HasColumnName("refusal");
+
+                b.HasKey("Partner", "Reference")
+                    .HasName("pk_payment_orders");
+
+                b.ToTable("payment_orders", "gateway");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>

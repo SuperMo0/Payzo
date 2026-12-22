@@ -28,11 +28,12 @@ public interface ICoreSystem
 
     /// <summary>
     /// Moves money once. The same reference with the same content again moves nothing, and gets the first booking, also
-    /// after the link has ended. The bank's system stores the reference in the same step as the booking, and checks its own limits there.
+    /// after the link has ended. The bank's system stores the reference in the same step as the booking, and checks its own
+    /// limits and the order's <see cref="BookingOrder.NotAfter"/> there.
     /// </summary>
     Task<BookingAnswer> BookAsync(BookingOrder order, CancellationToken cancellationToken);
 
-    /// <summary>Finds what was booked with this reference.</summary>
+    /// <summary>Finds what was booked with this reference: money that left this bank, or that arrived here from another one.</summary>
     /// <returns>Null if nothing was.</returns>
     Task<Booking?> FindBookingAsync(string reference, CancellationToken cancellationToken);
 
@@ -55,11 +56,21 @@ public sealed record Balance(decimal Amount, string Currency);
 
 /// <param name="Reference">Says which payment this is, up to 35 characters.</param>
 /// <param name="FromLink">The link of the person who pays.</param>
-public sealed record BookingOrder(string Reference, string FromLink, string ToAccount, decimal Amount, string Currency);
+/// <param name="ToBank">The bank of the recipient, by its id in the settings. It can be this one.</param>
+/// <param name="NotAfter">
+/// The bank's system doesn't move the money any more after this. It has to look right before it books, and not when the order
+/// comes in: an order can wait in a queue, and the partner tells the person that nothing happened.
+/// </param>
+public sealed record BookingOrder(string Reference, string FromLink, string ToBank, string ToAccount, decimal Amount, string Currency, DateTimeOffset NotAfter);
 
-/// <param name="LineReference">The bank's own reference for this line in its books. It is the same in every answer and report.</param>
+/// <param name="LineReference">
+/// The bank's own reference for the line in the payer's account. It is the same in every answer and report. Null if that
+/// account is at another bank.
+/// </param>
+/// <param name="ArrivalReference">The same for the line in the recipient's account.</param>
 public sealed record Booking(
-    string Reference, string FromAccount, string ToAccount, decimal Amount, string Currency, string LineReference, DateTimeOffset BookedAt);
+    string Reference, string FromBank, string FromAccount, string ToBank, string ToAccount, decimal Amount, string Currency,
+    string? LineReference, string? ArrivalReference, DateTimeOffset BookedAt);
 
 /// <param name="Booking">What is booked under this reference, now or from before. Null if nothing is.</param>
 public sealed record BookingAnswer(BookingOutcome Outcome, Booking? Booking = null);
@@ -82,4 +93,7 @@ public enum BookingOutcome
 
     /// <summary>This reference was used before for something else.</summary>
     ReferenceTaken,
+
+    /// <summary>It came to its turn after <see cref="BookingOrder.NotAfter"/>.</summary>
+    TooLate,
 }
