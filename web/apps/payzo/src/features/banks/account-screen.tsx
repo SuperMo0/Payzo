@@ -131,7 +131,7 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
   // Where money can arrive once this account is gone. The person chooses, unless it arrives in another one anyway.
   const choices = others.some(({ receives }) => receives)
     ? []
-    : others
+    : others.filter(({ canReceive }) => canReceive)
 
   /**
    * After a refusal because the accounts aren't what this screen shows: another phone was faster, the first answer got lost, or

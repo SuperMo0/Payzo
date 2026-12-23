@@ -87,11 +87,11 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
                     break;
                 case SendOutcome.HeldBack:
                     return; // it has ended, by another copy
-                case var outcome and (SendOutcome.NoPermission or SendOutcome.NotFit) when row.SentAt is null || outcome == SendOutcome.NotFit:
+                case var outcome and (SendOutcome.NoPermission or SendOutcome.NotFit) when row.SentAt is null:
                     // Nothing has ever gone out, and nothing will. So nobody has to wait for a bank to know that no money left. If
                     // another copy is sending it at this very moment, the step is void, and this turn goes on.
-                    var why = outcome == SendOutcome.NoPermission ? PaymentReason.LinkEnded : PaymentReason.Other;
-                    if (await payments.StepAsync(payment, new(PaymentState.Refused, why, OnlyIfUnsent: outcome != SendOutcome.NotFit), time.GetUtcNow(), cancellationToken))
+                    var why = outcome == SendOutcome.NoPermission ? PaymentReason.LinkEnded : PaymentReason.NotSentByPayzo;
+                    if (await payments.StepAsync(payment, new(PaymentState.Refused, why, OnlyIfUnsent: true), time.GetUtcNow(), cancellationToken))
                     {
                         return;
                     }

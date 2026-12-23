@@ -38,5 +38,5 @@ internal sealed class PaymentRules
     public bool LinesCanBeRecognised { get; init; }
 
     /// <summary>Those that nobody has seen yet, by name. If there is any, no payment starts or ends at these banks.</summary>
-    public IReadOnlyList<string> Missing() => [.. from rule in All.SkipLast(1) where rule.GetValue(this) is not true select rule.Name];
+    public IReadOnlyList<string> Missing() => [.. from rule in All where rule.GetValue(this) is not true select rule.Name];
 }

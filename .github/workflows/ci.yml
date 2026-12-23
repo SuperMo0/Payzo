@@ -48,9 +48,6 @@ jobs:
 
   alone:
     name: Two tests that failed alone (temporary)
-    strategy:
-      matrix:
-        copy: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

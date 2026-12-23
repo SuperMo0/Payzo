@@ -70,7 +70,7 @@ internal sealed partial class BanksModule : IModule
         foreach (var (place, gateway) in settings.Gateways.Index())
         {
             var (setting, banks) = ($"{BanksSettings.Section}:{nameof(BanksSettings.Gateways)}:{place}", string.Join(", ", gateway.Banks.Select(bank => bank.Id)));
-            if (gateway.KeepsRules.Missing() is [_, _, _, ..] missing)
+            if (gateway.KeepsRules.Missing() is [_, ..] missing)
             {
                 NoPayments(logger, gateway.Id, setting, banks, string.Join(", ", missing));
             }
