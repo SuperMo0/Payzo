@@ -23,7 +23,7 @@ Payzo isn't a bank, so it uses the messages between a customer and a bank (`pain
 - **An HTTP status never says how a payment ended,** whatever it is. Something between us and the bank can send one, and the bank itself can fail after it has booked. So everything but the signed answer to our question is "we don't know".
 - **The bank's books** come as one report for each bank, with only the lines of Payzo's payments, never a customer's whole statement.
 - A message about a payment we don't know opens a case.
-- The bank sends the full name, because the payer sees it before approving. Payzo doesn't store it, except with a payment. A bank may send only a part of it, and then the app shows that.
+- The bank sends the full name, because the payer sees it before approving. Payzo stores it only with a payment. (The name of a customer comes with the link of their account, and stays with it: see below.) A bank may send only a part of it, and then the app shows that.
 - Messages are checked against ISO's schemas, with DTDs and external entities off. We use one version of each (`IsoMessages`). They become settings when a bank needs another one.
 - Only the connection turns ISO's decimal amounts into our hundredths and back.
 - **The new lira has the same code as the old one,** `SYP`, and is worth 100 of them. So the shared checks (#59) send a known amount and read it back, to find a bank that still counts in the old one.
@@ -61,11 +61,27 @@ Payzo is an OAuth client that keeps to the [FAPI 2.0 Security Profile](https://o
 
 **One account per person holds only within a bank.** Each bank has its own `sub`, so two banks can't tell us that two people are the same. Payzo can only make sure that a phone number has one account, and a person at one bank too. What somebody with two numbers gains is in the threat model (ABUSE-11).
 
-Three permissions are asked for separately: reading the account, sending payments, and collecting the shop fee. The bank's tokens and the account numbers are encrypted as in ADR 0002, and tied to their customer or shop. A linked account that somebody moves to another customer in the database is useless there.
+Three permissions are asked for separately: reading the account, sending payments, and collecting the shop fee. The bank's tokens, the account numbers and the names are encrypted as in ADR 0002, and tied to their customer or shop and to their account. A linked account that somebody moves to another customer in the database is useless there.
 
-**Removing an account** takes the permission back at the bank (RFC 7009) and deletes the token. The person doesn't wait for a bank that is silent: the account is gone for them at once, and in the same step the token moves to a table of its own, encrypted for its new place, without a word about whose it was. Payzo tries again after a minute, and then waits as long again as it has waited already, at most an hour. Once the bank has heard it, the token is deleted. If a bank stays silent for a year, the permission has ended by itself, and the token is deleted then. Which person of the bank the customer is, Payzo still remembers, so that nobody else can link their account in their place.
+**Each linked account has the name that its own bank has for the owner,** new each time it is linked. Others see the name of the account where their money goes, or from which it comes, and never one from another bank. Two banks can't tell us that two people are the same, so the accounts of a couple with one phone number can end up in one Payzo account. Then the name goes with the money: if it arrives in her account, payers read her name. The person sees each name in Me, and before they choose where money arrives. `customers.name`, the name from somebody's first bank, is there only for the version of the server before this one. An account that this version linked has no name of its own, and can't be used until its owner links it again.
 
-**Exactly one account receives money,** and the database holds that with keys, so that no mistake in our code can leave somebody with two or none (the migration `AddReceivingAccounts`). An administrator can still change which one, but only to another account of the same person.
+**A permission that Payzo doesn't use goes back to the bank** (RFC 7009), and nobody waits for a bank that is silent. There are three kinds, and all of them wait in `unused_permissions` until the bank has heard it:
+
+- **Of an account that was removed.** The account is gone for the person at once, and in the same step its token moves there.
+- **The one from before, when an account is linked again.** It moves there in the step that saves the new one.
+- **A new one.** It is there from the moment in which the bank gives it, and the step that links the account takes it out. So it goes back whatever happens in between: Payzo refuses the link, the bank says nothing more, or our server stops.
+
+A waiting token is encrypted for its new place, and the row has no word about whose it was. The server's log says to the millisecond who removed which account, so the row has a random id and only the day. The two together can still tell whose it was if only one person gave up a permission at that bank on that day. And for the first two hours or so, the time of the next try gives the moment away to a few minutes.
+
+Payzo tries again after one or two minutes, then waits a minute, two, four and so on, at most an hour. Once the bank has heard it, the token is deleted. If a bank stays silent for a year, the permission has ended by itself, and the token is deleted then.
+
+**Which person of the bank the customer is, Payzo still remembers after a removal** (`bank_customers`), for two reasons: nobody else can link their account in this person's place, and a phone code alone never gives them a new PIN (ADR 0003).
+
+**Exactly one account receives money,** and the database holds that with keys, so that no mistake in our code can leave somebody with two or none (the migration `AddReceivingAccounts`). An administrator can still change which one, but only to another account of the same person. The audit log says each time when the person themselves changed it (ADR 0006).
+
+**That one can be of no use any more,** for example because its bank has left the settings. Then nobody can pay this person, and the app says so on Home and in Me. They choose another account, or link one: money arrives in whatever they link while it arrives nowhere else. Payzo never chooses by itself among accounts that somebody has already, because the name that payers see goes with it.
+
+**An account at a bank that has left the settings isn't shown and can't be removed.** Payzo doesn't know the bank's name then, and has no way to tell it that the permission is over. So whoever takes a bank out of the settings for good first gives all its permissions back and deletes its accounts, while the bank can still be reached, and tells the people. The first ticket that takes a bank away builds that.
 
 **For asking how a payment stands, Payzo has a token of its own.** The person's token would be the wrong one: they can end the link while a payment is on its way, and then nobody could ask any more whether the money has left. So the gateway gives Payzo a token that stands for no person (OAuth's client credentials, RFC 6749, section 4.4). It is kept narrow:
 

@@ -112,7 +112,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | It is never in an address | 14.2.1 | every ticket | `personal-data.spec.ts`, `LinkTests.cs` |
 | Account numbers, and for staff also names, are masked until there is a reason | 14.2.6 | #34, #45 | |
 | Answers aren't stored, and nothing personal stays in the browser, or on the screen of a locked app | 14.3.1 to 14.3.3 | #28, #31, #32, #60 | `offline.spec.ts`, `session.spec.ts`, `lock.spec.ts`, `balance.spec.ts` |
-| A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #33, #44, #61 | `RemoveAccountTests.cs`, for the token of a bank account that was removed |
+| A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #33, #44, #61 | `UnusedPermissionTests.cs` and `RemoveAccountTests.cs`, for the tokens of bank accounts |
 
 ## Our code and its parts (V15)
 
