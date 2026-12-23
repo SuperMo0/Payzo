@@ -199,7 +199,7 @@ internal sealed partial class LinkedAccounts(
 
         // Payzo may still have to send its instruction, and for that it needs the permission. None begins after this question,
         // because whoever saves a payment takes the same turn (LinkedAccountsTurn.HoldLinkedAccountAsync).
-        if (receiveAt == account && await payments.IsAnyFromAsync(database.Database, account, cancellationToken))
+        if (await payments.IsAnyFromAsync(database.Database, account, cancellationToken))
         {
             return new(RemoveOutcome.PaymentUnderway);
         }

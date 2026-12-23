@@ -113,8 +113,7 @@ internal sealed class PaymentStore(
 
             // Always after the lock above, never before it (LinkedAccountsTurn). From here on the account stays until this is saved.
             // After that, the payment itself keeps it from being removed.
-            await database.Database.HoldLinkedAccountAsync(row.FromAccountId, cancellationToken);
-            if (from is null)
+            if (from is null || !await database.Database.HoldLinkedAccountAsync(row.FromAccountId, cancellationToken))
             {
                 return PaymentProblems.UnknownAccount;
             }
@@ -123,7 +122,7 @@ internal sealed class PaymentStore(
             PaymentAccount? there = null;
             await database.Database.AsCustomerAsync(
                 row.RecipientId, customer, async () => there = await accounts.FindReceivingAsync(database.Database, row.RecipientId, cancellationToken), cancellationToken);
-            return there is not null && there.Name == intent.RecipientName ? null : PaymentProblems.RecipientChanged;
+            return there is not null && (there.Bank, there.Number, there.Name) == (intent.To.Bank, intent.To.Number, intent.RecipientName) ? null : PaymentProblems.RecipientChanged;
         }
 
         OpenPayment Make()
@@ -141,7 +140,7 @@ internal sealed class PaymentStore(
                 FromAccount = Encrypt(intent.From.Number, "from_account"),
                 ToBank = row.ToBank,
                 ToAccount = Encrypt(intent.To.Number, "to_account"),
-                PayerName = Encrypt(intent.RecipientName, "payer_name"),
+                PayerName = Encrypt(from!.Name, "payer_name"),
                 Note = intent.Note is { } note ? Encrypt(note, "note") : null,
                 Amount = row.Amount,
                 Currency = row.Currency,
@@ -151,7 +150,7 @@ internal sealed class PaymentStore(
                 State = PaymentState.Sending,
                 NextAt = now,
             };
-            return seals.Seal(approval, intent, made, intent.RecipientName);
+            return seals.Seal(approval, intent, made, from.Name);
 
             EncryptedText Encrypt(string text, string column) => seals.Encrypt(text, "payments", column, id, customer.Id);
         }
@@ -170,7 +169,7 @@ internal sealed class PaymentStore(
         var (row, from, now) = (payment.Row, payment.Row.State, Seals.Moment(time.GetUtcNow()));
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var changed = await database.Payments
-            .Where(one => one.Id == row.Id && (one.State == from || one.Amount > 0) && (!onlyIfUnsent || one.SentAt == null) && (!onlyIfUnheard || one.HeardAt == null))
+            .Where(one => one.Id == row.Id && one.State == from && (!onlyIfUnsent || one.SentAt == null) && (!onlyIfUnheard || one.HeardAt == null))
             .ExecuteUpdateAsync(
                 one => one.SetProperty(it => it.State, to).SetProperty(it => it.NextAt, nextAt).SetProperty(it => it.LeftAt, it => it.LeftAt ?? (to == PaymentState.Settled ? now : null)),
                 cancellationToken);
