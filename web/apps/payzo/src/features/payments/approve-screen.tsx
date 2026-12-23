@@ -300,7 +300,7 @@ function Approve({
     // Only a refusal that has a name says that nothing was sent. After an error of ours, whatever it is called, an answer that
     // got lost, or one that makes no sense, the payment can be there. So the page says that nobody knows, and asks.
     const isOurs = error instanceof ServerError && error.status >= 500
-    if (refusal === "request-running") {
+    if (!refusal || refusal === "request-running" || isOurs) {
       recordError(error)
       return undefined
     }

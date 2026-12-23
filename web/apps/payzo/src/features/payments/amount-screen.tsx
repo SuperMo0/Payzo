@@ -112,7 +112,7 @@ export function PayAgainScreen({ payment: id }: { payment: string }) {
 /** The account that pays: the one they chose, the one that they paid from before, or the one where money arrives. */
 function chosenOf(accounts: LinkedAccountResponse[], { from, before }: Draft) {
   const chosen = accounts.find(({ id }) => id === from)
-  if (chosen && !from) return chosen
+  if (chosen) return chosen
   const wasBefore = ({ bank, ending }: LinkedAccountResponse) =>
     bank === before?.account.bank && ending === before.account.ending
   const wanted = before
