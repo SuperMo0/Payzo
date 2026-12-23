@@ -689,23 +689,24 @@ test("of several accounts somebody chooses the one that pays, and only its bank 
 
   // It is gone meanwhile, for example because somebody has removed it on another phone, and the app hears of it.
   const gone = "لم يعد الحساب الذي كان هنا مرتبطاً. راجع الحساب الجديد، ثم تابع."
-  const without = async (place: number) => {
-    await page.unroute(ACCOUNTS)
-    await page.route(ACCOUNTS, async (route) => {
-      const answer = await route.fetch()
-      const all = (await answer.json()) as object[]
-      await route.fulfill({ json: all.filter((_, i) => i !== place) })
-    })
-    await page.evaluate(() =>
+  let missing: number | undefined
+  await page.route(ACCOUNTS, async (route) => {
+    const answer = await route.fetch()
+    const all = (await answer.json()) as object[]
+    await route.fulfill({ json: all.filter((_, i) => i !== missing) })
+  })
+  const hearOfAccounts = () =>
+    page.evaluate(() =>
       document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
     )
-  }
-  await without(0)
+  missing = 0
+  await hearOfAccounts()
   await expect(alert(page)).toHaveText(gone)
   await expect(page.getByRole("main")).toContainText(
     `${CLOUD}ينتهي بـ ${ending[1]!}`,
   )
-  await without(-1)
+  missing = undefined
+  await hearOfAccounts()
   await expect(alert(page)).toBeHidden()
 
   await from.tap()
@@ -729,7 +730,7 @@ test("of several accounts somebody chooses the one that pays, and only its bank 
   await page.locator("header").getByRole("link").tap()
 
   // The one that they chose goes away too.
-  await without(1)
+  missing = 1
   await page.getByRole("link", { name: "أضف ملاحظة" }).tap()
   await button(page, "حفظ").tap()
   await expect(alert(page)).toHaveText(gone)
