@@ -32,6 +32,8 @@ It has a second advantage. The ball really is in its new place from the start, a
 
 **What comes when.** The words come first, because they are what people came for. Then the logo, then the money. If a picture never comes, nobody misses it: the flat logo stands in its place, and nothing jumps. And whoever has an account never downloads the first screen at all.
 
+**A sum that would be wrong.** With three accounts, you may miss a line that says how much you have in all. We leave it out on purpose. Each number comes from another bank, at another moment, and some banks show none. Added up, they would look exact and not be.
+
 **A number that counts must not lie.** The balance on Home counts up when it comes. But what is really in the page is the right number, from the first moment, only invisible. What you see counting is a second one that lies on top. So a screen reader never says a wrong amount.
 
 **"Now" is only true for a minute.** Below the balance it says "at your bank, now". After a minute the word "now" goes away, because you may have bought something since. Without internet the number goes away too.
@@ -44,13 +46,13 @@ A cheap phone has a slow processor, so we made ours six times slower and measure
 
 | Moment | Half of all pictures came within | The longest gap |
 | --- | --- | --- |
-| The first screen opens | 16.7 ms | 33 to 50 ms |
-| Start | 16.7 ms | 250 to 417 ms, before anything moves |
-| Back to the first screen | 16.7 ms | 117 to 183 ms, before anything moves |
-| The last digit of the PIN, until Home stands | 16.7 ms | 150 to 200 ms, when Home takes the place of the PIN |
-| Home, while the balance counts up | 16.7 ms | 133 to 200 ms, when Home comes |
+| The first screen opens | 16.7 ms | 33 to 100 ms |
+| Start | 16.7 ms | 200 to 283 ms, before anything moves |
+| Back to the first screen | 16.7 ms | 167 to 183 ms, before anything moves |
+| The last digit of the PIN, until Home stands | 16.7 ms | 117 to 250 ms, when Home takes the place of the PIN |
+| Home, while the balance counts up | 16.7 ms | 117 to 150 ms, when Home comes |
 
-So there is one gap at each tap, and it comes before the movement: the phone builds the next screen in that time. From the tap on Start to the first new picture it takes 0.03 seconds on a fast processor and about 0.2 on the slow one. After that, one or two pictures are late, and the rest arrive in time, because the movement itself doesn't need our code any more.
+So there is one gap at each tap, and it comes before the movement: the phone builds the next screen in that time. From the tap on Start to the first new picture it takes 0.03 seconds on a fast processor and about 0.2 on the slow one. After that, a few pictures are late at most, and the rest arrive in time, because the movement itself doesn't need our code any more.
 
 The measurement ran on a computer without a graphics chip, while other work was going on. A real phone has one, but nobody has measured this on a real cheap phone yet.
 
