@@ -45,6 +45,7 @@ public sealed class PayzoServer : IAsyncLifetime
         ("Keys:Hashing", Hashing),
         ("Keys:BankConnection", BankConnection),
         ("Keys:BankMessages:0", BankMessages),
+        ("Keys:BankArchive", BankArchive.Certificate),
         ("SignIn:CodeSender", "Telegram"),
         ("SignIn:PublicAddress", "https://payzo.example"),
         ("Passkeys:Domain", "payzo.example"),
@@ -66,6 +67,12 @@ public sealed class PayzoServer : IAsyncLifetime
 
     /// <summary>The key that signs messages to banks, with its certificate.</summary>
     public static string BankMessages { get; } = KeysTests.NewEllipticCertificate();
+
+    /// <summary>
+    /// Locks the messages of banks that the server keeps. The server gets only the certificate. The tests have the private key too,
+    /// as whoever keeps it offline has.
+    /// </summary>
+    internal static (string Certificate, string PrivateKey) BankArchive { get; } = KeysTests.NewArchive();
 
     private static readonly string Hashing = KeysTests.NewHashingKey();
 
