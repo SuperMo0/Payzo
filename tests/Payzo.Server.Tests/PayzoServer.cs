@@ -28,6 +28,8 @@ public sealed class PayzoServer : IAsyncLifetime
     // The same images as compose.yaml.
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18")
         .WithResourceMapping(FilePath.Of("postgres/init.sql"), DirectoryPath.Of("/docker-entrypoint-initdb.d/"))
+        // By itself it takes 100. Many tests have a database of their own, and each copy of the server keeps some open for it.
+        .WithCommand("-c", "max_connections=500")
         .Build();
 
     // By itself it has 16 databases, and RedisOfItsOwn needs more.

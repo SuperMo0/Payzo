@@ -344,8 +344,13 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
 
         foreach (var (endpoint, body) in tried)
         {
-            var address = endpoint.Split(" /api/v1") is ["POST", var right] ? right : throw new NotSupportedException(endpoint);
-            Assert.Equal((endpoint, "wrong-pin"), (endpoint, (await payer.Browser.PostWithKeyAsync(address, body)).Problem));
+            var refused = endpoint.Split(" /api/v1") switch
+            {
+                ["POST", var address] => await payer.Browser.PostWithKeyAsync(address, body),
+                ["PUT", var address] => await payer.Browser.SendAsync(HttpMethod.Put, address, JsonElement.Parse(body)),
+                _ => throw new NotSupportedException(endpoint),
+            };
+            Assert.Equal((endpoint, "wrong-pin"), (endpoint, refused.Problem));
         }
 
         static bool TakesProof(Type? request) =>
