@@ -70,9 +70,9 @@ internal sealed class BanksSettings
                    select $"Gateways: the Times of {gateway.Id} {problem}",
                 .. from gateway in Written
                    let ids = IdsOf(gateway)
-                   where ids.Count > 2
+                   where ids.Count > 1
                    select $"Gateways:{gateway.Key} is \"{ids[0]}\" in one place of the settings and \"{ids[1]}\" in another. Give the new one a position of its own, or it would have the rules of the other one",
-                .. from list in (string[])[$"{Section}:{nameof(Gateways)}", .. Written.Take(0).Select(gateway => $"{gateway.Path}:{nameof(GatewaySettings.Banks)}")]
+                .. from list in (string[])[$"{Section}:{nameof(Gateways)}", .. Written.Select(gateway => $"{gateway.Path}:{nameof(GatewaySettings.Banks)}")]
                    where all.GetSection(list).GetChildren().Any() && IsEmptySomewhere(list)
                    select $"{list[(Section.Length + 1)..]} is empty in one place of the settings. That takes no bank away that another place names. To stop one, say no to one of its {nameof(GatewaySettings.KeepsRules)}",
                 .. from gateway in Written
