@@ -34,6 +34,9 @@ internal sealed class Intent
     /// <summary>The name that the payer saw.</summary>
     public required EncryptedText RecipientName { get; init; }
 
+    /// <summary>Whether a bank has said that this is the name. If not, less can be sent (<see cref="Limits.SendingLimits"/>).</summary>
+    public required bool NameIsChecked { get; init; }
+
     public required EncryptedText? Note { get; init; }
 
     /// <summary>In hundredths of a lira.</summary>
@@ -65,6 +68,7 @@ internal sealed class Intent
             builder.Property(intent => intent.ToAccount).HasConversion(EncryptedText.Column);
             builder.Property(intent => intent.RecipientName).HasConversion(EncryptedText.Column);
             builder.Property(intent => intent.Note).HasConversion(EncryptedText.Column);
+            builder.Property(intent => intent.NameIsChecked).HasDefaultValue(true);
             builder.HasIndex(intent => intent.CustomerId);
         }
     }

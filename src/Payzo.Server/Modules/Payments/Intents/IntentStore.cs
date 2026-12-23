@@ -3,6 +3,8 @@ using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Payments.Activity;
+using Payzo.Server.Modules.Payments.Carrying;
+using Payzo.Server.Modules.Payments.Limits;
 using Payzo.Server.Modules.Payments.Recipients;
 using Payzo.Server.Modules.Payments.Repeats;
 
@@ -15,17 +17,18 @@ internal sealed record WantedPayment(PaymentAccount From, Recipient To, long Amo
 /// <summary>An intent of the current customer, and what has become of it.</summary>
 /// <param name="PaymentId">The payment, once it is approved.</param>
 /// <param name="Same">Another payment of the same amount to the same person, if it matters.</param>
-internal sealed record IntentState(OpenIntent Intent, Guid? PaymentId, SamePayment? Same);
+/// <param name="Limit">How much they can send now.</param>
+internal sealed record IntentState(OpenIntent Intent, Guid? PaymentId, SamePayment? Same, SendingLimit Limit);
 
 /// <summary>Keeps what was prepared and shown.</summary>
 internal sealed partial class IntentStore(
-    PaymentsDbContext database, CurrentCustomer customer, Seals seals, IPaymentAccounts accounts, Records records, IOptions<PaymentsSettings> settings, TimeProvider time,
-    ILogger<IntentStore> logger)
+    PaymentsDbContext database, CurrentCustomer customer, Seals seals, IPaymentAccounts accounts, Records records, SendingLimits limits, IOptions<PaymentsSettings> settings,
+    TimeProvider time, PaymentLog log, ILogger<IntentStore> logger)
 {
     /// <summary>Between people nothing is taken. A shop pays its fee itself, at the end of the month.</summary>
     private const long FeeBetweenPeople = 0;
 
-    private const string Currency = "SYP";
+    public const string Currency = "SYP";
 
     /// <summary>One that nobody approved is kept for a day, so that the app can still say what became of it.</summary>
     private static readonly TimeSpan KeptUnused = TimeSpan.FromDays(1);
@@ -50,6 +53,7 @@ internal sealed partial class IntentStore(
             ToBank = wanted.To.Account.Bank,
             ToAccount = Encrypt(wanted.To.Account.Number, "to_account"),
             RecipientName = Encrypt(wanted.To.Name, "recipient_name"),
+            NameIsChecked = wanted.To.Account.NameIsChecked,
             Note = wanted.Note is { } note ? Encrypt(note, "note") : null,
             Amount = wanted.Amount,
             Currency = Currency,
@@ -60,15 +64,22 @@ internal sealed partial class IntentStore(
         var open = seals.Seal(intent, wanted.From.Number, wanted.To.Account.Number, wanted.To.Name, wanted.Note);
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        if (await database.Underway.CountAsync(cancellationToken) >= settings.Value.MostUnderway)
+        if (await database.UnderwayOf(customer.Id).CountAsync(cancellationToken) >= settings.Value.MostUnderway)
         {
             return PaymentProblems.TooManyUnderway; // so that nobody types a PIN in vain. Approving looks again
+        }
+
+        var limit = await limits.FindAsync(now, intent.NameIsChecked, cancellationToken);
+        if (intent.Amount > limit.Left)
+        {
+            log.OverLimit(limit.Kind, at: "intent");
+            return PaymentProblems.OverLimit(limit); // for the same reason
         }
 
         await database.Intents.Where(old => old.ExpiresAt < now - KeptUnused && !database.Payments.Any(payment => payment.IntentId == old.Id)).ExecuteDeleteAsync(cancellationToken);
         database.Add(intent);
         await database.SaveChangesAsync(cancellationToken);
-        var state = new IntentState(open, PaymentId: null, await FindSameAsync(intent, cancellationToken));
+        var state = new IntentState(open, PaymentId: null, await FindSameAsync(intent, cancellationToken), limit);
         if (await turn.KeepAsync(StatusCodes.Status201Created, ToResponse(state), cancellationToken) is not { } answer)
         {
             await transaction.RollbackAsync(CancellationToken.None);
@@ -99,7 +110,8 @@ internal sealed partial class IntentStore(
         }
 
         var payment = await database.Payments.Where(payment => payment.IntentId == id).Select(payment => (Guid?)payment.Id).SingleOrDefaultAsync(cancellationToken);
-        return new(open, payment, payment is null ? await FindSameAsync(intent, cancellationToken) : null);
+        return new(
+            open, payment, payment is null ? await FindSameAsync(intent, cancellationToken) : null, await limits.FindAsync(time.GetUtcNow(), intent.NameIsChecked, cancellationToken));
     }
 
     public IntentResponse ToResponse(IntentState state)
@@ -107,7 +119,7 @@ internal sealed partial class IntentStore(
         var (intent, row) = (state.Intent, state.Intent.Row);
         return new(
             row.Id, row.Amount, row.Currency, row.Fee, intent.RecipientName, new(accounts.NameOf(row.FromBank), EndingOf(intent.From.Number)), intent.Note, row.ExpiresAt,
-            state.PaymentId, state.Same);
+            state.PaymentId, state.Same, state.Limit);
     }
 
     /// <summary>The last four digits of an account's number. People know their account by them.</summary>
@@ -124,7 +136,7 @@ internal sealed partial class IntentStore(
     {
         var aMomentAgo = time.GetUtcNow() - settings.Value.AskAgainFor;
         var found = await (
-            from payment in database.Payments
+            from payment in database.PaymentsOf(customer.Id)
             join record in database.Records on payment.Id equals record.PaymentId
             where payment.RecipientId == intent.RecipientId && payment.Amount == intent.Amount
                 && (payment.State == PaymentState.Sending || payment.State == PaymentState.Checking || payment.State == PaymentState.Settled

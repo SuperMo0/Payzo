@@ -33,6 +33,7 @@ import type {
   GetLatestPaymentsParams,
   GetPaymentsParams,
   PayRequest,
+  PaymentProblem,
   ProblemDetails
 } from './model';
 
@@ -109,7 +110,7 @@ export const pay = async (payRequest: PayRequest, options?: Parameters<typeof re
 
 export const getPayMutationKey = () => ['pay'] as const;
 
-export const getPayMutationOptions = <TError = ErrorType<ProblemDetails>,
+export const getPayMutationOptions = <TError = ErrorType<ProblemDetails | PaymentProblem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pay>>, TError,PayMutationVariables, TContext>, request?: SecondParameter<typeof request>}
 ): UseMutationOptions<Awaited<ReturnType<typeof pay>>, TError,PayMutationVariables, TContext> => {
 
@@ -138,11 +139,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type PayMutationResult = NonNullable<Awaited<ReturnType<typeof pay>>>
     export type PayMutationBody = PayRequest
-    export type PayMutationError = ErrorType<ProblemDetails>
+    export type PayMutationError = ErrorType<ProblemDetails | PaymentProblem>
     export type PayMutationVariables = {data: PayRequest}
 
     /** @summary Approves a prepared payment with the PIN, and sends it. Approving it again gives the same payment. */
-export const usePay = <TError = ErrorType<ProblemDetails>,
+export const usePay = <TError = ErrorType<ProblemDetails | PaymentProblem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pay>>, TError,PayMutationVariables, TContext>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof pay>>,

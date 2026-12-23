@@ -182,13 +182,35 @@ function accountAt({ number }: Person) {
   return account
 }
 
-/** Gives somebody more test money at their bank, in lira. */
-export function giveMoney(person: Person, lira: number) {
+/** Moves money between somebody's account and the bank's own one for test money, in lira. */
+function book(
+  person: Person,
+  { from, to }: { from?: "bank"; to?: "bank" },
+  lira: number,
+  isFromGateway: boolean,
+) {
   const [bank, account] = accountAt(person).split("/")
+  const nameOf = (side?: "bank") => (side ? "TEST-MONEY" : account)
   atTheBank(
     `insert into core.bookings (id, arrival_id, bank, to_bank, partner, reference, from_account, to_account, amount, is_from_gateway, booked_at)
-      values (gen_random_uuid(), gen_random_uuid(), '${bank}', '${bank}', '', 'TEST-${randomUUID().slice(0, 13)}', 'TEST-MONEY', '${account}', ${lira}, false, now())`,
+      values (gen_random_uuid(), gen_random_uuid(), '${bank}', '${bank}', 'another-app', 'TEST-${randomUUID().slice(0, 13)}', '${nameOf(from)}', '${nameOf(to)}', ${lira}, ${isFromGateway}, now())`,
   )
+}
+
+export const giveMoney = (person: Person, lira: number) => {
+  book(person, { from: "bank" }, lira, false)
+}
+
+/**
+ * As if they had spent it.
+ * @param byAnotherApp Over the same connection as Payzo's. That counts for what the bank lets it move in a day.
+ */
+export const takeMoney = (
+  person: Person,
+  lira: number,
+  { byAnotherApp = false } = {},
+) => {
+  book(person, { to: "bank" }, lira, byAnotherApp)
 }
 
 /**

@@ -1,8 +1,10 @@
+using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Modules.Payments.Contracts;
 using Payzo.Server.Modules.Payments.Intents;
+using Payzo.Server.Modules.Payments.Limits;
 using Payzo.Server.Modules.Payments.Paying;
 using Payzo.Server.Modules.Payments.Recipients;
 using Payzo.Server.Modules.Payments.Repeats;
@@ -20,6 +22,7 @@ internal sealed class PaymentsModule : IModule
         builder.Services.AddSingleton<Seals>();
         builder.Services.AddScoped<Turns>();
         builder.Services.AddScoped<RecipientSearch>();
+        builder.Services.AddScoped<SendingLimits>();
         builder.Services.AddScoped<IntentStore>();
         builder.Services.AddScoped<PaymentStore>();
         builder.Services.AddScoped<Records>();
@@ -34,8 +37,10 @@ internal sealed class PaymentsModule : IModule
 
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
+        api.ServiceProvider.GetRequiredService<PaymentLog>().LimitsAre(api.ServiceProvider.GetRequiredService<IOptions<PaymentsSettings>>().Value);
         api.MapFindRecipient();
         api.MapPeoplePaid();
+        api.MapGetSendingLimit();
         api.MapMakeIntent();
         api.MapGetIntent();
         api.MapPay();

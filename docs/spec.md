@@ -247,7 +247,7 @@ Refunds and paid requests use intents too. There are no offline payments. The st
 
 ## Limits and fees
 
-- A customer can send 50,000 lira a day and 300,000 a month, counted in Damascus time. Staff can raise this for one person after a review. The bank's own limits also apply.
+- A customer can send 50,000 lira a day and 300,000 a month, counted in Damascus time. Of a day's 50,000, at most 5,000 can go to accounts whose name can't be checked. Staff can raise the limits for one person after a review. The bank's own limits also apply.
 - Sending is free. Shops pay 0.5% of completed payments, collected once a month from the shop's linked account with the owner's permission, with an itemised statement. A refund, or money that a bank sends back, cancels the matching part.
 - **The law limits fees** ([Decision 828](https://cb.gov.sy/legislation/2213) of 29 November 2026):
   - For paying a shop, all commissions together are at most 1% of the bill, and everybody who takes part shares them: the banks, a network and Payzo. So our 0.5% has to fit inside. The decision doesn't say who pays them. With us it is the shop.
@@ -373,4 +373,4 @@ These depend on others. We aren't lawyers, and we read Decision 1124 and Law 12 
 
 ## Numbers that are settings
 
-These were filled in while writing and can change: 5,000 lira a day for 24 hours after a recovery or new phone, 15 minutes until an unanswered payment is a case (each bank connection has its own times), 10 minutes for a shop's code with an amount, 7 days for a request. Limits and the fee are settings too.
+These were filled in while writing and can change: 5,000 lira a day for 24 hours after a recovery or new phone, 5,000 lira a day to accounts whose name can't be checked, 15 minutes until an unanswered payment is a case (each bank connection has its own times), 10 minutes for a shop's code with an amount, 7 days for a request. Limits and the fee are settings too.

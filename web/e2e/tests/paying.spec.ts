@@ -15,14 +15,15 @@ import {
   button,
   choosePerson,
   CLOUD,
-  endsWith,
   giveMoney,
+  endsWith,
   JASMINE,
   payQuietly,
   pinIsWanted,
   paymentsOf,
   prepare,
   silenceBank,
+  takeMoney,
   tapKeys,
   test,
   title,
@@ -45,10 +46,12 @@ test("a bank that refuses says why, and the way on leads to another account with
   page,
   other,
 }) => {
-  await withBank(page, [JASMINE, CLOUD])
+  const me = await withBank(page, [JASMINE, CLOUD])
+  takeMoney(me, 240_000)
+  await page.reload()
   await choosePerson(page, other)
 
-  await tapKeys(page, "250000.5")
+  await tapKeys(page, "10000.5")
   // Only a hint: the bank decides, and not the app.
   await expect(alert(page)).toHaveText(`أكثر من رصيدك في ${JASMINE}`)
   await page.getByRole("link", { name: "أضف ملاحظة" }).tap()
@@ -64,11 +67,11 @@ test("a bank that refuses says why, and the way on leads to another account with
     `رصيدك في ${JASMINE} لا يكفي.`,
   )
   await expect(button(page, "مشاركة الإيصال")).toBeHidden()
-  expect(await balanceOf(page)).toBe(25_000_000)
+  expect(await balanceOf(page)).toBe(1_000_000)
 
   await page.getByRole("link", { name: "من حساب آخر" }).tap()
   await expect(title(page)).toContainText(other.name)
-  await expect(amounts(page)).toContainText("250,000.50")
+  await expect(amounts(page)).toContainText("10,000.50")
   await expect(page.getByRole("link", { name: "إيجار" })).toBeVisible()
   await expect(
     page.getByRole("button", { name: "غيّر الحساب الذي ترسل منه" }),
@@ -80,7 +83,7 @@ test("a bank that refuses says why, and the way on leads to another account with
   await tapPin(page)
 
   await endsWith(page, "وصلت!")
-  expect(await balanceOf(page)).toBe(25_000_000) // that of the first account, still
+  expect(await balanceOf(page)).toBe(1_000_000) // that of the first account, still
 })
 
 test("more than the bank moves in a day is the bank's limit, and says so", async ({
@@ -88,10 +91,12 @@ test("more than the bank moves in a day is the bank's limit, and says so", async
   other,
 }) => {
   const me = await withBank(page)
-  giveMoney(me, 100_000)
+  // The bank lets 250,000 go in a day, and another app has taken most of that already.
+  giveMoney(me, 10_000)
+  takeMoney(me, 220_000, { byAnotherApp: true })
   await page.reload()
-  await expect(page.getByText("350,000 ل.س")).toBeVisible()
-  await upToPin(page, other, "300000")
+  await expect(page.getByText("40,000 ل.س")).toBeVisible()
+  await upToPin(page, other, "35000")
   await tapPin(page)
 
   await endsWith(page, "لم تُرسل")
@@ -100,8 +105,34 @@ test("more than the bank moves in a day is the bank's limit, and says so", async
   )
   await page.getByRole("link", { name: "غيّر المبلغ" }).tap()
   await expect(title(page)).toContainText(other.name)
-  await expect(amounts(page)).toContainText("300,000")
-  expect(await balanceOf(page)).toBe(35_000_000)
+  await expect(amounts(page)).toContainText("35,000")
+  expect(await balanceOf(page)).toBe(4_000_000)
+})
+
+test("more than Payzo lets anybody send in a day is no error of ours, and nothing is prepared", async ({
+  page,
+  other,
+}) => {
+  const says = "هذا أكثر مما تستطيع إرساله الآن. غيّر المبلغ."
+  await withBank(page)
+  await choosePerson(page, other)
+  await tapKeys(page, "50001")
+  await button(page, "متابعة").tap()
+
+  await expect(alert(page)).toHaveText(says)
+  await expect(amounts(page)).toContainText("50,001")
+  for (let i = 0; i < 4; i++) await button(page, "حذف آخر رقم").tap()
+  await expect(alert(page)).toBeHidden()
+  await button(page, "متابعة").tap()
+  await pinIsWanted(page)
+
+  // The limit can also be used up in between, on another phone.
+  await page.route(PAY, (route) => refuse(route, 409, "over-limit"))
+  await tapPin(page)
+  await expect(alert(page)).toHaveText(says)
+  await page.locator("header").getByRole("link").tap()
+  await expect(amounts(page)).toContainText("5")
+  expect(await paymentsOf(page)).toEqual([])
 })
 
 test("while the bank says nothing, nobody reads that the money left or arrived, or can pay it twice", async ({

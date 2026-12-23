@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Payzo.Server.Database;
 using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Modules.Payments.Paying;
 using Payzo.Server.Security;
@@ -23,10 +24,10 @@ internal static class PeoplePaid
     private const int Most = 20;
 
     public static void MapPeoplePaid(this IEndpointRouteBuilder api) =>
-        api.MapGet("/recipients", async (PaymentsDbContext database, Records records, CancellationToken cancellationToken) =>
+        api.MapGet("/recipients", async (PaymentsDbContext database, CurrentCustomer customer, Records records, CancellationToken cancellationToken) =>
             {
                 await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-                var last = database.Payments
+                var last = database.PaymentsOf(customer.Id)
                     .Where(payment => payment.State == PaymentState.Completed || payment.State == PaymentState.Settled) // the money really went to them
                     .GroupBy(payment => payment.RecipientId).Select(payments => payments.OrderByDescending(payment => payment.Id).First().Id);
                 var found = await database.Records.AsNoTracking()

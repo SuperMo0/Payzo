@@ -14,8 +14,15 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
 
     public DbSet<Payment> Payments => Set<Payment>();
 
-    /// <summary>Those that nobody knows the end of, and whose money may not even have left. A settled one isn't one of them.</summary>
-    public IQueryable<Payment> Underway => Payments.Where(payment => payment.State == PaymentState.Sending || payment.State == PaymentState.Checking);
+    /// <summary>
+    /// The payments of one payer. The table shows nobody else's anyway, so this is only for speed, wherever a query doesn't look for
+    /// one certain payment. A second policy shows all unfinished ones to <see cref="Carrying.CarryPayments"/>, and because of it
+    /// PostgreSQL would read those of everybody, only to leave them out again. With the payer's name in the query it reads theirs.
+    /// </summary>
+    public IQueryable<Payment> PaymentsOf(Guid payer) => Payments.Where(payment => payment.CustomerId == payer);
+
+    /// <summary>Those of a payer that nobody knows the end of, and whose money may not even have left. A settled one isn't one of them.</summary>
+    public IQueryable<Payment> UnderwayOf(Guid payer) => PaymentsOf(payer).Where(payment => payment.State == PaymentState.Sending || payment.State == PaymentState.Checking);
 
     public DbSet<PaymentStep> Steps => Set<PaymentStep>();
 

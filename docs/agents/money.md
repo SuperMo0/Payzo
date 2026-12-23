@@ -31,7 +31,7 @@ Payzo moves money between bank accounts and never holds any. The spec is `docs/s
 
 ## Control
 
-- Limits are checked inside the transaction that saves the payment, so payments approved at the same moment can't pass them together.
+- Limits are checked inside the transaction that saves the payment, so payments approved at the same moment can't pass them together. A payment counts on the day on which it was approved, by the days of Damascus, unless it was refused or came back (ADR 0005).
 - Limits and fees are settings. Changing them needs a second member of staff, and nobody approves their own request.
 - Every payment decision and staff action goes into the audit log, where each record is chained to the one before.
 - Every night each bank's report on our payments is compared with the ledger, and each difference becomes a staff case.
