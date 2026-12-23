@@ -31,7 +31,7 @@ internal sealed record SendingLimit(long Left, string Currency, SendingLimitKind
 /// </summary>
 internal sealed class SendingLimits(PaymentsDbContext database, IOptions<PaymentsSettings> settings)
 {
-    private const string Damascus = "Etc/GMT-3";
+    private const string Damascus = "Asia/Damascus";
 
     /// <summary>
     /// What the current customer can send, in the current transaction. Whoever saves a payment asks after taking the lock for
@@ -48,12 +48,12 @@ internal sealed class SendingLimits(PaymentsDbContext database, IOptions<Payment
             $"""
             select
               coalesce(sum(amount) filter (where approved_at >= day), 0)::bigint as today,
-              coalesce(sum(amount) filter (where approved_at >= day), 0)::bigint as today_to_unchecked_names,
+              coalesce(sum(amount) filter (where approved_at >= day and not name_is_checked), 0)::bigint as today_to_unchecked_names,
               coalesce(sum(amount), 0)::bigint as this_month,
               date_add(day, '1 day', {Damascus}) as day_ends,
               date_add(month, '1 month', {Damascus}) as month_ends
             from (select date_trunc('day', {now}, {Damascus}) as day, date_trunc('month', {now}, {Damascus}) as month) began
-            left join payments.payments on approved_at >= month and state not in ('refused', 'returned', 'stopped') and from_account_id = (select from_account_id from payments.payments order by approved_at desc limit 1)
+            left join payments.payments on approved_at >= month and state not in ('refused', 'returned')
             group by day, month
             """).SingleAsync(cancellationToken);
 
@@ -62,7 +62,7 @@ internal sealed class SendingLimits(PaymentsDbContext database, IOptions<Payment
         var thisMonth = new PeriodLimit(most.MostSentAMonth, Rest(most.MostSentAMonth, sent.ThisMonth), sent.MonthEnds);
 
         // If two leave the same, the first one here counts. When nothing is left for the month, nobody should wait for tomorrow.
-        List<(long Left, SendingLimitKind Kind)> limits = [(today.Left, SendingLimitKind.Day), (thisMonth.Left, SendingLimitKind.Month)];
+        List<(long Left, SendingLimitKind Kind)> limits = [(thisMonth.Left, SendingLimitKind.Month), (today.Left, SendingLimitKind.Day)];
         if (!nameIsChecked)
         {
             limits.Add((Rest(most.MostSentADayToUncheckedNames, sent.TodayToUncheckedNames), SendingLimitKind.UncheckedName));
