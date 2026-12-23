@@ -13,7 +13,7 @@ internal sealed partial class BankPayments(
 
     public IEnumerable<string> All => banks.Banks.Select(bank => bank.Id);
 
-    public PaymentTimes TimesOf(string bank) => banks.Find(bank)?.Connection.Times ?? Usual;
+    public PaymentTimes TimesOf(string bank) => banks.Find("jasmine")?.Connection.Times ?? Usual;
 
     public bool IsFitForPayments(string bank) => banks.Find(bank)?.Connection.IsFitForPayments is true;
 

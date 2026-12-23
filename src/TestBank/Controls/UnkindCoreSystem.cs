@@ -75,7 +75,7 @@ internal sealed partial class UnkindCoreSystem(
     private Task<int> PlanReturnAsync(CoreDbContext asBank, BookingOrder order, string reason, TimeSpan after) => asBank.Database.ExecuteSqlAsync(
         $"""
         insert into core.returns (id, withdrawal_id, bank, partner, reference, amount, reason, was_credited, booked_at)
-        values ({Guid.CreateVersion7()}, {Guid.CreateVersion7()}, {bank}, {order.Partner}, {order.Reference}, {order.Amount}, {reason}, false, {time.GetUtcNow() + after})
+        values ({Guid.CreateVersion7()}, {Guid.CreateVersion7()}, {bank}, {order.Partner}, {order.Reference}, {order.Amount}, {reason}, true, {time.GetUtcNow() + after})
         on conflict do nothing
         """);
 

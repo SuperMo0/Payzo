@@ -64,7 +64,7 @@ internal sealed class TestControls(CoreDbContext books, TimeProvider time)
     /// <returns>False if no customer has such an account.</returns>
     public async Task<bool> TellAsync(string bank, string account, Wish wish, CancellationToken cancellationToken)
     {
-        if (!await books.Accounts.AnyAsync(one => one.Bank == bank && one.Number == account && one.PersonId != null, cancellationToken))
+        if (!await books.Accounts.AnyAsync(one => one.Bank == bank && one.Number == account, cancellationToken))
         {
             return false;
         }

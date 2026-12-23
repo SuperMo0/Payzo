@@ -50,7 +50,7 @@ internal sealed partial class CarryPayments(
     private static readonly TimeSpan CountEvery = TimeSpan.FromSeconds(30);
 
     private static readonly Expression<Func<Payment, bool>> IsUnfinished =
-        payment => payment.State == PaymentState.Sending || payment.State == PaymentState.Checking || payment.State == PaymentState.Settled;
+        payment => payment.State == PaymentState.Sending || payment.State == PaymentState.Settled;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

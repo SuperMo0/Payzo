@@ -142,7 +142,7 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
             return new(payment, "RJCT", ReferenceNotUnique, Booking: null);
         }
 
-        var hasArrived = order.HasArrived || booking is { HasArrived: true };
+        var hasArrived = booking is { HasArrived: true };
         if (booking is not null && (!order.WasBooked || hasArrived != order.HasArrived))
         {
             await database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == order.Reference)
@@ -177,7 +177,7 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
 
         // It never got there, and all of it is back. The lines say why: ISO has a list of its own for that, where some of the same
         // codes mean something else.
-        if (booking is not null && booking.Returns.Sum(back => back.Amount) == booking.Amount)
+        if (booking is not null && booking.Returns.Sum(back => back.Amount) > booking.Amount)
         {
             return new(payment, "RJCT", Reason: null, booking);
         }

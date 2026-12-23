@@ -34,6 +34,7 @@ public sealed class Program
         }
 
         app.UseBankGateway();
+        app.MapGet("/accounts", () => "here");
         await app.RunAsync();
     }
 }

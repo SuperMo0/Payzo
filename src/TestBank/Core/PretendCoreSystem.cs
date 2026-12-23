@@ -161,7 +161,7 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
             .Where(one => books.Bookings.Any(line => line.Bank == bank && line.FromAccount == number && line.Bank == one.Bank && line.Partner == one.Partner && line.Reference == one.Reference))
             .SumAsync(one => one.Amount, cancellationToken);
         // What the recipient's bank couldn't add was never there, not even before it is back at the payer's.
-        var wentAgain = await books.Returns.Where(one => one.BookedAt <= now || !one.WasCredited)
+        var wentAgain = await books.Returns.Where(one => one.BookedAt <= now)
             .Where(one => books.Bookings.Any(line => line.ToBank == bank && line.ToAccount == number && line.Bank == one.Bank && line.Partner == one.Partner && line.Reference == one.Reference))
             .SumAsync(one => one.Amount, cancellationToken);
         return moved + cameBack - wentAgain;

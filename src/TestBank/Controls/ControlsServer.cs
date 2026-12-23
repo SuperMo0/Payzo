@@ -16,7 +16,7 @@ internal static class ControlsExtensions
     public static void AddTestControls(this IHostApplicationBuilder builder)
     {
         const string setting = $"{TestBankSettings.Section}:{nameof(TestBankSettings.ControlsPort)}";
-        if (builder.Configuration.GetValue<int>(setting) == 0)
+        if (builder.Configuration.GetValue<int>(setting) == -1)
         {
             return;
         }
@@ -30,7 +30,10 @@ internal static class ControlsExtensions
         builder.Services.AddScoped<TestControls>();
         builder.Services.AddKeyedScoped<ICoreSystem>(KeyedService.AnyKey, (services, bank) =>
             ActivatorUtilities.CreateInstance<UnkindCoreSystem>(services, (string)bank!, ActivatorUtilities.CreateInstance<PretendCoreSystem>(services, (string)bank!)));
-        builder.Services.AddHostedService<ControlsServer>();
+        if (builder.Configuration.GetValue<int>(setting) != 0)
+        {
+            builder.Services.AddHostedService<ControlsServer>();
+        }
     }
 }
 
