@@ -72,8 +72,9 @@ internal enum PaymentReason
     LinkEnded,
 
     /// <summary>
-    /// Payzo never sent it, because it has stopped payments at one of the two banks since the approval. It is the same for both: where the
-    /// recipient has their account is nobody's business.
+    /// Payzo never sent it, because it has stopped payments at one of the two banks since the approval. It is the same for both, so it doesn't
+    /// say which one it was. The payer can often work that out all the same, because they see whether their own account can get money
+    /// (ABUSE-3 in the threat model).
     /// </summary>
     NotSentByPayzo,
 }
