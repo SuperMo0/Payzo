@@ -67,7 +67,9 @@
 		reverse_proxy {$TELEMETRY_SERVER}
 	}
 
-	respond /robots.txt "planted 4111111111111111" 200
+	handle /robots.txt {
+		respond "planted 4111111111111111" 200
+	}
 
 	root * /srv
 
