@@ -10,6 +10,7 @@ import {
   start,
   tapPin,
 } from "../customer.ts"
+import { button, somebodyElse, tapKeys, upToPin, withBank } from "../paying.ts"
 
 // The journeys that matter most. They also run in the engine of Safari, which every iPhone uses.
 
@@ -135,7 +136,7 @@ test("a person links accounts at two banks, sees their name and balance, chooses
       .locator("[data-slot=card]")
       .filter({ has: page.getByRole("heading", { name }) })
       .getByRole("listitem")
-  await expect(list("آخر الحركات")).toHaveText([/^لا توجد حركات بعد/])
+  await expect(page.getByText("لا توجد حركات بعد")).toBeVisible()
 
   await linkOnScreen(page, "بنك الغيمة التجريبي")
   await expect(list("حساباتك الأخرى")).toHaveText([/^بنك الغيمة/])
@@ -185,4 +186,60 @@ test("a person links accounts at two banks, sees their name and balance, chooses
   await expect(balance).toHaveText("250,000 ل.س")
   await expect(list("حساباتك الأخرى")).toHaveCount(0)
   await expect(page.getByText(receives)).toBeHidden() // there is only one
+})
+
+test("a person sends lira to a phone number, and both see that it has arrived", async ({
+  page,
+  browser,
+}) => {
+  test.slow() // two people, and a bank for each
+  const other = await somebodyElse(browser)
+  const { name } = await withBank(page)
+
+  await upToPin(page, other, "1250.5")
+  await expect(title(page)).toHaveText(`إلى${other.name}`)
+  await expect(page.getByText("بلا رسوم")).toBeVisible()
+  await tapPin(page)
+
+  await expect(title(page)).toHaveText("وصلت!")
+  await expect(page.getByRole("navigation")).toBeHidden()
+  await expect(page.getByRole("main")).toContainText(other.name)
+  await button(page, "مشاركة الإيصال").tap()
+  await expect(page.getByRole("dialog").getByRole("img")).toHaveAccessibleName(
+    new RegExp(`وصلت.*1,250\\.50.*إلى: ${other.name}\\. من: ${name}`),
+  )
+  await button(page, "إغلاق").tap()
+  await page.getByRole("link", { name: "تم", exact: true }).tap()
+
+  const amounts = page.locator("[data-slot=amount]")
+  await expect(amounts).toHaveText(["248,749.50 ل.س", /1,250\.50/])
+  await page.getByRole("link", { name: other.name }).tap()
+  await expect(title(page)).toHaveText("وصلت")
+  await expect(page.getByText(`المال عند ${other.name}.`)).toBeVisible()
+
+  // The next time, their name is enough.
+  await page.goto("/pay")
+  await page.getByRole("link", { name: other.name }).tap()
+  await tapKeys(page, "750")
+  await page.getByRole("link", { name: "أضف ملاحظة" }).tap()
+  await page.getByRole("textbox").fill("والباقي")
+  await button(page, "حفظ").tap()
+  await button(page, "متابعة").tap()
+  await expect(page.getByText("والباقي")).toBeVisible()
+  await tapPin(page)
+  await expect(title(page)).toHaveText("وصلت!")
+
+  await other.page.goto("/")
+  await expect(other.page.locator("[data-slot=amount]")).toHaveText([
+    "252,000.50 ل.س",
+    /\+.*750/,
+    /\+.*1,250\.50/,
+  ])
+  await other.page.getByRole("link", { name: "الحركات" }).tap()
+  const today = other.page.getByRole("region", { name: "اليوم" })
+  await expect(today.getByRole("listitem")).toHaveCount(2)
+  await today.getByRole("link").first().tap()
+  await expect(title(other.page)).toHaveText("وصلتك")
+  await expect(other.page.getByRole("main")).toContainText("والباقي")
+  await expect(button(other.page, "مشاركة الإيصال")).toBeHidden()
 })

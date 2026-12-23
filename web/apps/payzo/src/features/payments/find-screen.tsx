@@ -66,8 +66,9 @@ export function FindScreen() {
   const refusal = answer?.error ? refusalOf(answer.error) : undefined
 
   const type = (text: string) => {
-    setSaid(undefined)
-    setPhone(typedPhone(text))
+    const number = typedPhone(text)
+    setSaid(number === undefined ? t("pay.find.invalidText") : undefined)
+    setPhone(number ?? "")
   }
   const paste = async () => {
     try {
@@ -93,7 +94,8 @@ export function FindScreen() {
         autoFocus
         label={t("pay.find.label")}
         onKey={(key) => {
-          type(key === "delete" ? phone.slice(0, -1) : phone + key)
+          if (key === "delete") type(phone.slice(0, -1))
+          else if (missing > 0) type(phone + key)
         }}
         extraKey={{
           icon: ClipboardPaste,
@@ -211,8 +213,10 @@ function PhoneInput({
         aria-label={t("pay.find.label")}
         className="absolute inset-0 w-full opacity-0"
         value={inDigits(phone, look)}
-        onChange={(event) => {
-          onType(event.currentTarget.value)
+        onChange={({ currentTarget: { value } }) => {
+          // One more digit than a number has does nothing, as with the keys. Anything longer was pasted.
+          if (missingDigits(phone) > 0 || value.length !== phone.length + 1)
+            onType(value)
         }}
         // The keys below would take each digit a second time.
         onKeyDown={(event) => {

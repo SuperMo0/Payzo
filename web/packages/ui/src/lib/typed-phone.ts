@@ -6,12 +6,18 @@ import type { Preferences } from "./preferences.ts"
 /** How many digits a mobile number in Syria has, with the 0 at its start. */
 const LENGTH = 10
 
-/** What somebody typed or pasted, with or without the 0 or +963, as people write it in Syria: "0944123". */
+/**
+ * What somebody typed or pasted, with or without the 0 or +963, as people write it in Syria: "0944123". Undefined if it can't be
+ * a number from here, such as one of another country. Nothing is ever cut off: what is left could be somebody else's number.
+ */
 export function typedPhone(text: string) {
-  const digits = toWesternDigits(text)
-    .replace(/\D/g, "")
-    .replace(/^(00963|963(?=\d{9}))0?/, "0")
-  return (/^[1-9]/.test(digits) ? `0${digits}` : digits).slice(0, LENGTH)
+  const western = toWesternDigits(text)
+  const digits = western.replace(/\D/g, "")
+  if (western.includes("+") && !"963".startsWith(digits.slice(0, 3)))
+    return undefined
+  const local = digits.replace(/^(00963|963(?=\d{9}))0?/, "0")
+  const phone = /^[1-9]/.test(local) ? `0${local}` : local
+  return phone.length > LENGTH ? undefined : phone
 }
 
 export const missingDigits = (phone: string) => LENGTH - phone.length

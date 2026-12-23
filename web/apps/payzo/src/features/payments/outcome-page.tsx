@@ -401,7 +401,7 @@ function CopyNumber({ number }: { number: string }) {
     <>
       <p
         role="status"
-        className="col-span-full px-2 text-center text-sm empty:hidden"
+        className="-mb-2 w-full px-2 text-center text-sm not-empty:mb-0"
       >
         {said}
       </p>

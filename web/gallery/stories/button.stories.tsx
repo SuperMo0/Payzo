@@ -17,6 +17,7 @@ export const Buttons = () => {
       destructive: "أوقف الحساب مؤقتاً",
       busy: "جارٍ الإرسال…",
       disabled: "غير متاح الآن",
+      notYet: "متابعة",
       small: "تعديل",
       back: "رجوع",
     },
@@ -28,6 +29,7 @@ export const Buttons = () => {
       destructive: "Freeze account",
       busy: "Sending…",
       disabled: "Not available now",
+      notYet: "Continue",
       small: "Edit",
       back: "Back",
     },
@@ -55,6 +57,10 @@ export const Buttons = () => {
       </Button>
       <Button wide disabled>
         {words.disabled}
+      </Button>
+      {/* Something is missing. It can be pressed all the same, and then it says what. */}
+      <Button wide notYet>
+        {words.notYet}
       </Button>
       <div className="mt-4 flex items-center gap-3">
         <Button variant="secondary">{words.small}</Button>

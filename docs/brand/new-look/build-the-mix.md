@@ -524,3 +524,20 @@ A screen says only what the server knows. Until the ticket named here is done, b
 | `returned`, for the one who gets it | لم تصلك<br>It didn't reach you | عاد المال إلى رامي الخطيب.<br>The money went back to Rami Al-Khatib. | **لم يُضف شيء إلى حسابك.** اسأل رامي الخطيب إن أردت أن يرسلها من جديد.<br>**Nothing was added to your account.** Ask Rami Al-Khatib if you want it sent again. |
 
 In the lists: `Ellipsis` with "نسأل البنك" / "Asking the bank", and `Undo2` with "لم تصلك" / "It didn't reach you", both with a quiet amount and no sign.
+
+### 12.13 What is different in the app (#34)
+
+Where this list and the drawing say something else, the app is right.
+
+- **To whom:** one row for the phone number, and not three cards. The other two ways come with #38. A number that is too long, such as one from another country, is refused as a whole and never cut to ten digits.
+- **The amount:** more than the balance is only said, in `danger`, and "متابعة" stays on. The balance is what the bank said a moment ago, and the bank decides.
+- **Amounts in lists** have the sign "ل.س" too, as everywhere else in the app.
+- **The payment number** is as long as the server's: 32 letters and digits, in groups of four. So it isn't on the orange page, but on the payment's own page and on the receipt.
+- **Notes in lists** stand on the line below the amount, over the whole width. Where fewer than about twelve letters fit, the note is left out.
+- **Refused, not enough money:** the second button is "من حساب آخر" / "From another account", because nobody knows which of several it should be. The account is chosen on the amount.
+- **The receipt of a settled payment** says "خرجت من بنك المرسل" / "It left the sender's bank", because somebody else reads it. The payer's own page keeps "خرجت من بنكك".
+- **Two more pages,** made like those of 12.3. If the approval got no answer although there is a connection: "لم يصلنا جواب بعد" / "No answer yet", with "لا نعرف إن أُرسلت الدفعة." and "لا تدفع مرة أخرى." If the server still says `sending` after 15 seconds, or somebody opens such a payment from a list: "نرسلها الآن" / "Sending it now", with "لم يجب بنكك بعد." and "لا تدفع مرة أخرى."
+- **If the server never got the approval,** the PIN comes again and says so: "لم تصلنا موافقتك بعد. اكتب رقمك السري مرة أخرى. لن تُدفع مرتين." / "Your approval hasn't reached us yet. Type your PIN again. You won't pay twice."
+- **`checking`:** the glow of the two rings comes and goes twice, and not for ever. What begins by itself has to end within five seconds (WCAG 2.2.2).
+- **`stopped`** has a page with words and without a picture, in case the server ever says it before #48.
+- **The words of the seat's page and of 12.3** have their sizes from the panel's width (`cqi`), so that they fit at 320 px and with text at 200%. There the two names stand one below the other.

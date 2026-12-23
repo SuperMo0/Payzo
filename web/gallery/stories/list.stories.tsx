@@ -82,6 +82,58 @@ export const Payments = () => {
   )
 }
 
+/** What isn't finished stands out. A note goes on below the amount, and ends where there is no room any more. */
+export const Unfinished = () => {
+  const words = useWords({
+    ar: {
+      sara: "سارة حداد",
+      khaled: "خالد مردم بك",
+      checking: "نسأل البنك",
+      today: "اليوم 10:31",
+      note: "إيجار المحل لشهر كانون الأول، مع ما بقي من الشهر الذي قبله",
+    },
+    en: {
+      sara: "Sara Haddad",
+      khaled: "Khaled Mardam Bey",
+      checking: "Asking the bank",
+      today: "Today 10:31",
+      note: "Shop rent for December, with what was left from the month before",
+    },
+  })
+  return (
+    <div className="p-3">
+      <Card className="p-2">
+        <List>
+          <ListRow
+            standsOut
+            wideDetail
+            render={<button type="button" />}
+            start={<Tile icon={ArrowUpRight} />}
+            title={words.sara}
+            detail={<b className="font-bold text-ink">{words.checking}</b>}
+            end={<Amount amount={125_000} />}
+          />
+          <ListRow
+            wideDetail
+            render={<button type="button" />}
+            start={<Tile icon={ArrowUpRight} />}
+            title={words.khaled}
+            detail={
+              <span className="flex flex-wrap gap-x-2">
+                <span>{words.today}</span>
+                <span className="min-w-0 flex-1 basis-[9em] truncate">
+                  {words.note}
+                </span>
+              </span>
+            }
+            end={<Amount amount={450_000_00} flow="out" />}
+          />
+        </List>
+      </Card>
+    </div>
+  )
+}
+
 /** People have no picture and no letter: their full name is what somebody looks for. */
 export const PeopleAndSettings = () => {
   const words = useWords({

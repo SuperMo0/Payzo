@@ -49,6 +49,43 @@ function Example({ start = "" }: { start?: string }) {
   )
 }
 
+/** Whom it is for stands above, and where it comes from below, on the same panel. */
+export const ToSomebody = () => {
+  const [typed, setTyped] = useState("")
+  const words = useWords({
+    ar: {
+      label: "المبلغ",
+      to: "إلى سارة حداد",
+      note: "أضف ملاحظة",
+      from: "من حسابك في بنك الياسمين",
+    },
+    en: {
+      label: "Amount",
+      to: "To Sara Haddad",
+      note: "Add a note",
+      from: "From your account at Jasmine Bank",
+    },
+  })
+  return (
+    <div className="flex min-h-dvh flex-col p-3">
+      <AmountEntry
+        autoFocus
+        label={words.label}
+        typed={typed}
+        onTypedChange={setTyped}
+        above={<h1 className="text-2xl">{words.to}</h1>}
+      >
+        <button type="button" className="mt-auto min-h-11 px-4 text-muted">
+          {words.note}
+        </button>
+        <p className="mt-2 self-stretch rounded-field stands-out px-3 py-4 text-start text-sm">
+          {words.from}
+        </p>
+      </AmountEntry>
+    </div>
+  )
+}
+
 export const Empty = () => <Example />
 export const Filled = () => <Example start={typedFrom(125_050)} />
 export const TooMuch = () => <Example start="250000000" />

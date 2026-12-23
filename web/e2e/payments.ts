@@ -1,0 +1,94 @@
+import type { Page } from "@playwright/test"
+import type { PaymentDetails } from "../apps/payzo/src/shared/api/generated/model"
+
+// Payments in the place of the server's answers, for tests about how they look.
+
+type Change = Partial<PaymentDetails>
+
+const MINUTE = 60_000
+/** Such as `ago(20)`, for twenty minutes ago. */
+export const ago = (minutes: number) =>
+  new Date(Date.now() - minutes * MINUTE).toISOString()
+
+/** The id of the payment at this place in the list. */
+export const idOf = (place: number) =>
+  `01938f00-0000-7000-8000-${String(place + 1).padStart(12, "0")}`
+
+/** As many letters as people have in their names at most, more or less. */
+export const LONG_NAME = "عبد الرحمن محمد نور الدين الحسيني الهاشمي"
+
+export const payment = (place: number, change: Change = {}): PaymentDetails => {
+  const id = idOf(place)
+  return {
+    id,
+    number: id.replaceAll("-", "").toUpperCase(),
+    direction: "out",
+    state: "completed",
+    reason: null,
+    person: "لمى حداد",
+    amount: 150_000,
+    currency: "SYP",
+    fee: 0,
+    note: null,
+    account: { bank: "بنك الياسمين التجريبي", ending: "4417" },
+    at: ago(20),
+    changedAt: ago(20),
+    leftAt: null,
+    backAt: null,
+    amountBack: null,
+    usuallyBy: null,
+    isOverdue: false,
+    isReported: false,
+    payer: "رامي الخطيب",
+    ...change,
+  }
+}
+
+const refused = (reason: PaymentDetails["reason"]): Change => ({
+  state: "refused",
+  reason,
+})
+
+/** Every way in which a payment can stand, for the person who sees it. */
+export const STATES: Record<string, Change> = {
+  sending: { state: "sending" },
+  checking: { state: "checking" },
+  "checking for long": { state: "checking", isReported: true },
+  "not enough money": refused("notEnoughMoney"),
+  "over the bank's limit": refused("overBankLimit"),
+  "an ended permission": refused("linkEnded"),
+  "an account that takes no payments": refused("accountNotUsable"),
+  "a bank that wasn't reached": refused("bankNotReached"),
+  "refused without a reason": refused("other"),
+  returned: { state: "returned", leftAt: ago(18), backAt: ago(15) },
+  settled: { state: "settled", leftAt: ago(18), usuallyBy: ago(-60) },
+  "settled for too long": {
+    state: "settled",
+    at: ago(1501),
+    leftAt: ago(1500),
+    isOverdue: true,
+    amount: 123_456_789,
+  },
+  completed: { note: "هدية ماما", amount: 1_234_567_890 },
+  stopped: { state: "stopped" },
+  received: { direction: "in", note: "شكراً", amount: 123_456_789 },
+  "on its way here": { direction: "in", state: "settled" },
+  "maybe on its way here": { direction: "in", state: "checking" },
+  "didn't come": { direction: "in", state: "returned", backAt: ago(1) },
+}
+
+/** From now on the server has these payments, the newest first, on each page and in each list. */
+export async function withPayments(page: Page, ...changes: Change[]) {
+  const payments = changes.map((change, place) => payment(place, change))
+  await page.route(/\/api\/v1\/payments(\/|\?|$)/, async (route) => {
+    const request = route.request()
+    if (request.method() !== "GET") return route.fallback()
+    const last = new URL(request.url()).pathname.split("/").at(-1)!
+    if (last === "payments")
+      return route.fulfill({ json: { payments, older: null } })
+    if (last === "latest")
+      return route.fulfill({ json: { payments: payments.slice(0, 5) } })
+    const found = payments.find(({ id }) => id === last)
+    return found ? route.fulfill({ json: found }) : route.fallback()
+  })
+}

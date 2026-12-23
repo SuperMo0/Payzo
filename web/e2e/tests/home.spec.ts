@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 import { expectFits, expectOneSignal } from "../accessibility.ts"
 import { refuse, test } from "../customer.ts"
+import { withPayments } from "../payments.ts"
 
 const BALANCE = "**/api/v1/linked-accounts/*/balance"
 const JASMINE = "بنك الياسمين"
@@ -72,7 +73,9 @@ test("Home greets by name, shows what is in the bank, and leads to sending and r
   await expect(amounts(page)).toHaveText(["48,250 ل.س"])
   await expect(page.getByText("رصيدك في بنك الياسمين، الآن")).toBeVisible()
   await expect(page.getByText("ينتهي بـ")).toBeHidden() // there is only one
-  await expect(panel(page, "آخر الحركات")).toContainText("لا توجد حركات بعد")
+  await expect(panel(page, "لا توجد حركات بعد")).toContainText(
+    "كل ما ترسله وما يصلك سيظهر هنا.",
+  )
   await expect(panel(page, "حساباتك الأخرى")).toBeHidden()
   await expectOneSignal(page)
 
@@ -289,13 +292,15 @@ test("a row is as high while its bank is asked as with the answer", async ({
       [
         link(page, "إرسال"),
         page.getByText("ينتهي بـ 0731"),
-        page.getByRole("heading", { name: "آخر الحركات" }),
+        page.getByRole("heading", { name: "لا توجد حركات بعد" }),
       ].map(async (it) => {
         const { y, height } = (await it.boundingBox())!
         return [y, height]
       }),
     )
-  await expect(page.getByRole("heading", { name: "آخر الحركات" })).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: "لا توجد حركات بعد" }),
+  ).toBeVisible()
   const before = await places()
 
   answer()
@@ -330,18 +335,14 @@ test("on the smallest phone, the first two payments and the messages are clear o
 }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await withAccounts(page, [JASMINE, 4_825_000])
+  await withPayments(page, {}, {}, {})
   await page.goto("/")
-  await expect(amounts(page)).toBeVisible()
+  const rows = panel(page, "آخر الحركات").getByRole("listitem")
+  await expect(rows).toHaveCount(3)
   const ball = (await scan(page).boundingBox())!
 
-  // There are no payments yet. Their rows begin where the one stands that says so, and each is this high.
-  const row = panel(page, "آخر الحركات").getByRole("listitem").locator("> div")
-  const { y } = (await row.boundingBox())!
-  const height = await row.evaluate((it) =>
-    parseFloat(getComputedStyle(it).minHeight),
-  )
-  expect(height).toBeGreaterThan(50)
-  expect(y + 2 * height).toBeLessThan(ball.y)
+  const { y, height } = (await rows.nth(1).boundingBox())!
+  expect(y + height).toBeLessThan(ball.y)
 
   await page.context().setOffline(true)
   const message = page.getByText("أنت غير متصل بالإنترنت").locator("..")

@@ -145,6 +145,7 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
           onNotArrived={() => {
             setApproving(undefined)
             setNotArrived(true)
+            setHadPage(false) // it begins again from the pad
           }}
         />
       ) : null}

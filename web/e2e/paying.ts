@@ -1,0 +1,174 @@
+import { execFileSync, spawn } from "node:child_process"
+import { randomUUID } from "node:crypto"
+import { type Browser, expect, type Page } from "@playwright/test"
+import { linkOnScreen, newNumber, PIN, signUp } from "./customer.ts"
+import { root } from "./stack.ts"
+
+export const JASMINE = "بنك الياسمين التجريبي"
+export const CLOUD = "بنك الغيمة التجريبي"
+
+/** Somebody with an account at a test bank, on a phone of their own. */
+export type Person = { page: Page; number: string; name: string }
+
+type Account = { id: string; bank: string; name: string; ending: string }
+
+type Payment = {
+  id: string
+  state: string
+  amount: number
+  person: string
+  note: string | null
+}
+
+async function read<T>(page: Page, path: string) {
+  const answer = await page.request.get(`/api/v1${path}`)
+  await expect(answer, path).toBeOK()
+  return (await answer.json()) as T
+}
+
+export const accountsOf = (page: Page) =>
+  read<Account[]>(page, "/linked-accounts")
+
+export const paymentsOf = async (page: Page) =>
+  (await read<{ payments: Payment[] }>(page, "/payments")).payments
+
+/** What is in somebody's first account, in hundredths of a lira. The bank says it. */
+export async function balanceOf(page: Page) {
+  const [first] = await accountsOf(page)
+  const path = `/linked-accounts/${first!.id}/balance`
+  return (await read<{ amount: number }>(page, path)).amount
+}
+
+/** Signs up, links an account at each of these banks, and stays on Home. */
+export async function withBank(
+  page: Page,
+  banks = [JASMINE],
+  address = "/",
+): Promise<Person> {
+  const number = await signUp(page, newNumber())
+  await page.goto(address)
+  for (const bank of banks) await linkOnScreen(page, bank)
+  return { page, number, name: (await accountsOf(page))[0]!.name }
+}
+
+/** The same on another phone. */
+export const somebodyElse = async (browser: Browser, banks = [JASMINE]) =>
+  withBank(await browser.newPage(), banks)
+
+/** Prepares a payment without the screens, and returns its id. */
+export async function prepare(
+  page: Page,
+  phone: string,
+  amount: number,
+  note: string | null = null,
+) {
+  const [from] = await accountsOf(page)
+  const answer = await page.request.post("/api/v1/payment-intents", {
+    headers: { "Idempotency-Key": `"${randomUUID()}"` },
+    data: { fromAccountId: from!.id, phone, samePersonAs: null, amount, note },
+  })
+  await expect(answer).toBeOK()
+  return ((await answer.json()) as { id: string }).id
+}
+
+/** Pays without the screens, and waits until it has arrived. */
+export async function payQuietly(
+  page: Page,
+  phone: string,
+  amount: number,
+  note: string | null = null,
+) {
+  const intentId = await prepare(page, phone, amount, note)
+  const answer = await page.request.post("/api/v1/payments", {
+    headers: { "Idempotency-Key": `"${intentId}"` },
+    data: { intentId, pin: PIN },
+  })
+  await expect(answer).toBeOK()
+  const { id } = (await answer.json()) as Payment
+  await expect
+    .poll(async () => (await read<Payment>(page, `/payments/${id}`)).state)
+    .toBe("completed")
+  return id
+}
+
+export const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true })
+
+export const title = (page: Page) => page.getByRole("heading", { level: 1 })
+
+/** Types on the keys of the screen: a phone number, or an amount such as "1250.5". */
+export async function tapKeys(page: Page, keys: string) {
+  for (const key of keys)
+    await button(page, key === "." ? "فاصلة عشرية" : key).tap()
+}
+
+/** From Home to the amount for this person, on the way that people take. */
+export async function choosePerson(page: Page, { number, name }: Person) {
+  await page.getByRole("link", { name: "إرسال", exact: true }).tap()
+  await page.getByRole("link", { name: "رقم الهاتف" }).tap()
+  await expect(button(page, "لصق")).toBeVisible()
+  await tapKeys(page, `0${number}`)
+  await expect(page.getByRole("status").getByText(name)).toBeVisible()
+  await button(page, "متابعة").tap()
+  await expect(button(page, "فاصلة عشرية")).toBeVisible()
+}
+
+/** From Home to the PIN that approves it. */
+export async function upToPin(page: Page, to: Person, amount: string) {
+  await choosePerson(page, to)
+  await tapKeys(page, amount)
+  await button(page, "متابعة").tap()
+  await expect(page.getByText("اكتب رقمك السري")).toBeVisible()
+}
+
+/** Asks the database of the test bank, which Payzo itself never can. */
+const atTheBank = (sql: string) =>
+  execFileSync("docker", [...PSQL, "-c", sql], {
+    cwd: root,
+    encoding: "utf8",
+  }).trim()
+
+const PSQL =
+  "compose exec -T postgres psql -U postgres -At test_bank_core".split(" ")
+
+/** The first account that somebody opened, as the bank names it. */
+function accountAt({ number }: Person) {
+  const account = atTheBank(
+    `select account.bank || '/' || account.number from core.accounts account
+      join core.people person on person.id = person_id
+      where phone_number = '+963${number}' order by opened_at limit 1`,
+  )
+  expect(account).toMatch(/^\w+\/\d+$/)
+  return account
+}
+
+/** Gives somebody more test money at their bank, in lira. */
+export function giveMoney(person: Person, lira: number) {
+  const [bank, account] = accountAt(person).split("/")
+  atTheBank(
+    `insert into core.bookings (id, arrival_id, bank, to_bank, partner, reference, from_account, to_account, amount, is_from_gateway, booked_at)
+      values (gen_random_uuid(), gen_random_uuid(), '${bank}', '${bank}', '', 'TEST-${randomUUID().slice(0, 13)}', 'TEST-MONEY', '${account}', ${lira}, false, now())`,
+  )
+}
+
+/**
+ * From now on, the bank says nothing about payments from this person's account, because somebody holds the lock that they all
+ * wait for. Nobody else notices. Returns what lets it answer again.
+ */
+export async function silenceBank(person: Person) {
+  const account = accountAt(person)
+  const psql = spawn("docker", PSQL, {
+    cwd: root,
+    stdio: ["pipe", "pipe", "inherit"],
+  })
+  const isHeld = new Promise<void>((done) => {
+    psql.stdout.once("data", () => {
+      done()
+    })
+  })
+  psql.stdin.write(
+    `select 'held' from pg_advisory_lock(hashtextextended('${account}', 0));\n`,
+  )
+  await isHeld
+  return () => psql.stdin.end() // the lock goes with the connection
+}

@@ -1,6 +1,6 @@
 # 12. Send lira to a phone number
 
-Ticket [#34](https://github.com/SuperMo0/Payzo/issues/34). This page is about the server's half. The screens come next.
+Ticket [#34](https://github.com/SuperMo0/Payzo/issues/34). First comes the server's half, and then the screens.
 
 ## What it does
 
@@ -16,6 +16,7 @@ That sounds easy, and most of the time it takes a second. This page is about the
 | `src/Payzo.Server/Modules/Ledger` | The books: what happened to the money of every payment. |
 | `src/Payzo.Server/Modules/Admin` | The audit log: who did what. |
 | `src/BankGateway/Messages` | The bank's side: taking an order, carrying it out once, and saying how it stands. |
+| `web/apps/payzo/src/features/payments` | The screens: to whom, how much, the PIN, and what became of it. |
 | `docs/adr/0005-payments-and-ledger.md` | Every step of a payment, as tables. The code follows them. |
 
 ## The way of a payment
@@ -74,12 +75,31 @@ prepared ──PIN──▶ sending ──▶ completed        the money is ther
 
 **Five wrong PINs, and who can use them against you.** After five wrong PINs, nobody can pay until there is a new PIN. Good, but think like a thief: "I have the stolen phone. I can't guess the PIN, but I can lock the owner out again and again." So each phone can do that once. After that, it only locks itself. A clever thief types four, waits until you mistype once on your other phone, and has locked you out without ever typing five. So the phone with the most wrong ones pays for it, not the one with the last. And a patient thief, who stops after four each time and lets your right PIN bring the tries back? Twenty wrong ones in two weeks also use up a phone. The last thief has your phone *and* your SIM card. After five on the phone they went on typing where people sign in, and each wrong one made all your phones wait, twice as long each time: in a test, almost 16 hours. Now each place waits for its own mistakes only. We asked before we changed it: can they guess more often that way? A small program tried every order of typing. It is 25 guesses on the first day, and it was 26.
 
+## What the screens have to do
+
+The screens are what people believe. A server can be as careful as it likes: if the phone says "sent!" too early, somebody has read a lie about their money.
+
+**Say no more than you know.** Between your last digit and the answer, there are about two seconds in which nobody knows anything. In them the tunnel begins, the battery dies, or our server falls over. The easy way is to show "something went wrong, try again", and that is the sentence that makes people pay twice. So the app divides all answers into two kinds. The server says *no*, and names the reason: then nothing was sent, and you may try again. Everything else, whatever it is, means "we don't know". Then the page says exactly that, and "don't pay again", and goes on asking until there is an answer. "وصلت!" on an orange page comes only when the bank has said that the money is there. Money that has left and that nobody has confirmed yet says "خرجت من بنكك", which is true, and less.
+
+**A key that nobody has to keep.** To try again safely, the app needs the same `Idempotency-Key` as before, also after you closed the app in the middle. Where do you keep it? Not in the browser's storage: somebody else may use this phone next. The solution was there already. The prepared payment has an id, that id stands in the address of the page, and one prepared payment can become one payment at most. So the id *is* the key. A reload, a second window and a phone that was locked in between all find the same one, and nothing has to be stored.
+
+**What you type is written on glass.** The number, the name, the amount and the note live only in the memory of the open page. They are in no address, because addresses end up in histories and logs, and in no storage. When the phone locks, the screens go away and everything on them too. That costs you ten seconds of typing if you are slow. It costs a thief everything.
+
+**A number that is too long.** Our first version kept the first ten digits of whatever you pasted. That sounds harmless. But a number from Lebanon, `+961 70 123 456`, cut to ten digits, is a perfectly good number in Syria, `0961 701 234`, and belongs to a stranger. You would have seen their name, and maybe not looked. Now a number that doesn't fit is refused as a whole. The rule: **when something doesn't fit, say so. Never make it fit.** We found this while writing a boring little test.
+
+**The app doesn't do sums.** It knows your balance and what you typed, so it could forbid "too much". It only says so, and lets you go on. Maybe your salary arrived a second ago. The bank knows, and the app only thinks it knows.
+
+**Movement is a guest.** Six balls jump together, become the money and land in their seat. It is lovely the first time. But the page with the answer is there from the first moment, with all its words and buttons, and the balls only fly above it. One tap and they are gone. If you have asked your phone for less movement, they never come. Nothing ever waits for a movement, and no movement decides anything.
+
+**Every file has a price.** Whoever opens Payzo for the first time downloads at most 170 kB, and paying must not cost them anything, because they can't pay yet. So these screens come when somebody taps "إرسال". The surprising part was how much *little* things cost: words that only customers read, twenty icons in twenty files, a pattern of 300 letters that checks whether a time looks like a time. We took all of that out, and the limit stayed where it was.
+
 ## How we know it works
 
 - **Everything that can go wrong, in every order.** A test makes up courses: the order is lost, the answer is lost, the bank waits ten minutes and then pays, two orders wait at once. After each step it compares what Payzo says with the bank's real books. "Sent" has to be true, and "not sent" has to stay true.
 - **Twenty-one kinds of unkind banks.** They confirm before they book, send money back in two parts, book a hundred times too much, or say "done" when nothing was done. 4,000 made-up courses check that what Payzo says is true each time, and that no ending ever has to be taken back.
 - **At the same moment.** Two copies of the server, two steps, five taps, ten returns. The tests hold one of them still until the other one is there too, so they don't depend on luck.
 - **As a cheat.** One test changes each part of a payment in the database, one after the other. Another plants a whole one with its books and its notes. Nothing is sent.
+- **A bank that says nothing to one person.** The browser tests use the real server and the real test bank. For some of them, the bank is told to sleep for one customer, while everybody else goes on paying. Others cut the line at the worst moment: the request arrived, and the answer didn't. Then they count the money at the bank.
 - **Mistakes on purpose.** We put mistakes into our own code and looked whether a test notices. A few weren't noticed, and those tests are better now. A test that has never failed has never proven anything.
 
 ## Try it yourself
@@ -89,5 +109,7 @@ prepared ──PIN──▶ sending ──▶ completed        the money is ther
 - Stop the bank with `docker compose stop test-bank`, pay somebody, and wait ten seconds. What does Payzo say, and what doesn't it say? Start the bank again within five minutes.
 - Do the same, and start it again after twenty minutes. Why is the answer another one now?
 - Approve a payment and stop Payzo in the same second: `docker compose kill payzo`. Start it again and look into Activity.
+- Pay somebody, and turn off the phone's connection right after the last digit. Read every word on the page. Is there one that isn't true? Turn it on again.
+- Type your PIN and reload the page at once, as fast as you can. What does it say?
 - Pay the same amount to the same person twice. When does Payzo only ask, and when does it refuse?
 - Change a payment before it is sent, with the bank stopped: `update payments.payments set amount = amount * 10 where state = 'sending'`. Start the bank, and look into Payzo's log.

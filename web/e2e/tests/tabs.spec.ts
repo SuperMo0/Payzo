@@ -5,7 +5,7 @@ const TABS = [
   {
     tab: "الدفع",
     path: "/pay",
-    title: "الدفع",
+    title: "لمن ترسل؟",
     says: "اربط حسابك أولاً",
   },
   {
