@@ -8,6 +8,7 @@ using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Banks.Keys;
 using Payzo.Server.Modules.Banks.Linking;
 using Payzo.Server.Modules.Banks.Paying;
+using Quartz;
 
 namespace Payzo.Server.Modules.Banks;
 
@@ -29,6 +30,16 @@ internal sealed class BanksModule : IModule
         builder.Services.AddScoped<LinkedAccounts>();
         builder.Services.AddScoped<IPaymentAccounts, PaymentAccounts>();
         builder.Services.AddScoped<IBankPayments, BankPayments>();
+        builder.Services.AddScoped<UnusedPermissions>();
+        builder.Services.AddQuartz(quartz =>
+        {
+            quartz.ScheduleJob<GiveBackLater>(
+                trigger => trigger.StartNow().WithSimpleSchedule(schedule => schedule.WithInterval(GiveBackLater.Every).RepeatForever()),
+                job => job.WithIdentity(nameof(GiveBackLater))); // its name in the log
+            // A server that stops asks its jobs to stop too, and waits until each has finished what it is just doing.
+            quartz.ConfigureScheduler(scheduler => scheduler.ShutdownJobInterruption = ShutdownJobInterruption.WhenWaitingForJobs);
+        });
+        builder.Services.AddQuartzHostedService(service => service.WaitForJobsToComplete = true);
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)
@@ -37,6 +48,8 @@ internal sealed class BanksModule : IModule
         api.MapGetLinkedAccounts();
         api.MapStartLink();
         api.MapFinishLink();
+        api.MapChangeReceivingAccount();
+        api.MapRemoveAccount();
         api.MapGetBalance();
         api.MapGetBankKeys();
     }

@@ -11,6 +11,6 @@ internal sealed class PhoneBook(Phones phones, CustomerDirectory customers) : IP
         return number is not null;
     }
 
-    public async Task<PersonInPhoneBook?> FindAsync(PhoneBookEntry number, CancellationToken cancellationToken) =>
-        await customers.FindAsync(new PhoneNumber(number.Number), cancellationToken) is { Name: { } name } person ? new(person.Id, name) : null;
+    public Task<Guid?> FindAsync(PhoneBookEntry number, CancellationToken cancellationToken) =>
+        customers.FindIdAsync(new PhoneNumber(number.Number), cancellationToken);
 }

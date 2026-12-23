@@ -34,10 +34,11 @@ export function WelcomeScreen(props: WelcomeProps) {
 function WelcomeContent({ accounts, children }: WelcomeProps) {
   const welcome = useGetWelcome()
   const error = useLastError(welcome)
-  // Both come at once, and are shown at once, so nothing moves under a finger.
-  const { isPending } = useGetLinkedAccounts()
+  // Both come at once, and are shown at once, so nothing moves under a finger. An error is an answer too, and it stays
+  // there while somebody tries again.
+  const { isFetched } = useGetLinkedAccounts()
 
-  if (welcome.data && !isPending) {
+  if (welcome.data && isFetched) {
     return (
       <>
         <Welcome message={welcome.data.message}>{accounts}</Welcome>

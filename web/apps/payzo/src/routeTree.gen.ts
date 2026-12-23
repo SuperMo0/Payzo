@@ -27,6 +27,7 @@ import { Route as SignInPinRouteImport } from './routes/sign-in/pin'
 import { Route as SignInTooYoungRouteImport } from './routes/sign-in/too-young'
 import { Route as SignedInMeFaceIdRouteImport } from './routes/_signed-in/me_.face-id'
 import { Route as SignedInMePinRouteImport } from './routes/_signed-in/me_.pin'
+import { Route as SignedInMeAccountIdRouteImport } from './routes/_signed-in/me_.account.$id'
 
 const SignedInRouteRoute = SignedInRouteRouteImport.update({
   id: '/_signed-in',
@@ -117,6 +118,11 @@ const SignedInMePinRoute = SignedInMePinRouteImport.update({
   path: '/me/pin',
   getParentRoute: () => SignedInRouteRoute,
 } as any)
+const SignedInMeAccountIdRoute = SignedInMeAccountIdRouteImport.update({
+  id: '/me_/account/$id',
+  path: '/me/account/$id',
+  getParentRoute: () => SignedInRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof SignedInIndexRoute
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/sign-in/': typeof SignInIndexRoute
   '/me/face-id': typeof SignedInMeFaceIdRoute
   '/me/pin': typeof SignedInMePinRoute
+  '/me/account/$id': typeof SignedInMeAccountIdRoute
 }
 export interface FileRoutesByTo {
   '/$': typeof SignedInSplatRoute
@@ -154,6 +161,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInIndexRoute
   '/me/face-id': typeof SignedInMeFaceIdRoute
   '/me/pin': typeof SignedInMePinRoute
+  '/me/account/$id': typeof SignedInMeAccountIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -175,6 +183,7 @@ export interface FileRoutesById {
   '/sign-in/': typeof SignInIndexRoute
   '/_signed-in/me_/face-id': typeof SignedInMeFaceIdRoute
   '/_signed-in/me_/pin': typeof SignedInMePinRoute
+  '/_signed-in/me_/account/$id': typeof SignedInMeAccountIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -196,6 +205,7 @@ export interface FileRouteTypes {
     | '/sign-in/'
     | '/me/face-id'
     | '/me/pin'
+    | '/me/account/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/$'
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/me/face-id'
     | '/me/pin'
+    | '/me/account/$id'
   id:
     | '__root__'
     | '/_signed-in'
@@ -234,6 +245,7 @@ export interface FileRouteTypes {
     | '/sign-in/'
     | '/_signed-in/me_/face-id'
     | '/_signed-in/me_/pin'
+    | '/_signed-in/me_/account/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -370,6 +382,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInMePinRouteImport
       parentRoute: typeof SignedInRouteRoute
     }
+    '/_signed-in/me_/account/$id': {
+      id: '/_signed-in/me_/account/$id'
+      path: '/me/account/$id'
+      fullPath: '/me/account/$id'
+      preLoaderRoute: typeof SignedInMeAccountIdRouteImport
+      parentRoute: typeof SignedInRouteRoute
+    }
   }
 }
 
@@ -383,6 +402,7 @@ interface SignedInRouteRouteChildren {
   SignedInIndexRoute: typeof SignedInIndexRoute
   SignedInMeFaceIdRoute: typeof SignedInMeFaceIdRoute
   SignedInMePinRoute: typeof SignedInMePinRoute
+  SignedInMeAccountIdRoute: typeof SignedInMeAccountIdRoute
 }
 
 const SignedInRouteRouteChildren: SignedInRouteRouteChildren = {
@@ -395,6 +415,7 @@ const SignedInRouteRouteChildren: SignedInRouteRouteChildren = {
   SignedInIndexRoute: SignedInIndexRoute,
   SignedInMeFaceIdRoute: SignedInMeFaceIdRoute,
   SignedInMePinRoute: SignedInMePinRoute,
+  SignedInMeAccountIdRoute: SignedInMeAccountIdRoute,
 }
 
 const SignedInRouteRouteWithChildren = SignedInRouteRoute._addFileChildren(

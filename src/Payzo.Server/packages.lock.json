@@ -187,6 +187,15 @@
         "resolved": "7.2.4",
         "contentHash": "bw00Ck5sh6ekduDE3mnCo1ohzuad946uslCDEENu3091+6UKnBuKLo4e+yaNcCzXxOZCXWY2gV4a35+K1d4LDA=="
       },
+      "Quartz.Extensions.Hosting": {
+        "type": "Direct",
+        "requested": "[4.10.0, )",
+        "resolved": "4.10.0",
+        "contentHash": "e7+Y3lQgMbtS2J2gwIzIplPMb9bmUc8T6QXYH1QhhFSocY5Lv/zR7uXIGaHm9F2QimIZRQhiF0xB0BhJJCywpQ==",
+        "dependencies": {
+          "Quartz": "4.10.0"
+        }
+      },
       "Sodium.Core": {
         "type": "Direct",
         "requested": "[1.4.1, )",
@@ -503,6 +512,11 @@
         "dependencies": {
           "Polly.Core": "8.7.0"
         }
+      },
+      "Quartz": {
+        "type": "Transitive",
+        "resolved": "4.10.0",
+        "contentHash": "mKpAkGzaC4s5GpzWb4l4byCcM6EL5HATPtiywtkOqXe/s2dpXzeDsXUIcp/ooufIefPeCvHS2q1fpxVNK4n/9w=="
       },
       "RESPite": {
         "type": "Transitive",

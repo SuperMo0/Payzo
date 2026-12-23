@@ -20,6 +20,14 @@ internal abstract record AuditDetails([property: JsonIgnore] AuditWord What)
         /// <param name="Account">Of the ledger, such as <c>bank/jasmine/pending</c>. Never somebody's account at a bank.</param>
         internal sealed record Line(AuditWord Account, long Amount);
     }
+
+    /// <summary>Money for a customer arrives in this account from now on, because they chose or linked it.</summary>
+    /// <param name="Account">The id of their linked account.</param>
+    public sealed record ReceivingAccountChanged(Guid Account, AuditWord Bank) : AuditDetails(new AuditWord("receiving-account-changed"));
+
+    /// <summary>A customer took a linked account away, so Payzo can't pay from it any more.</summary>
+    /// <param name="Account">The id that it had.</param>
+    public sealed record AccountRemoved(Guid Account, AuditWord Bank) : AuditDetails(new AuditWord("account-removed"));
 }
 
 /// <summary>

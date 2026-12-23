@@ -9,6 +9,7 @@ using Npgsql;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Tests;
 using Payzo.Server.Tests.Banks;
+using Quartz;
 using StackExchange.Redis;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
@@ -385,7 +386,16 @@ public sealed class PayzoServer : IAsyncLifetime
 
             if (_clock is not null)
             {
-                builder.ConfigureTestServices(services => services.AddSingleton(_clock));
+                builder.ConfigureTestServices(services =>
+                {
+                    services.AddSingleton(_clock);
+                    if (!_settings.Any(setting => setting.Name == "ConnectionStrings:Payzo"))
+                    {
+                        // Most copies share one database. One with its clock ahead would do the work at fixed times for all of
+                        // them, too early by theirs: it would give a permission back that a bank gave just now.
+                        services.Remove(services.Single(service => service.ImplementationType == typeof(QuartzHostedService)));
+                    }
+                });
             }
 
             if (_services is not null)

@@ -9,12 +9,18 @@ internal sealed class BanksDbContext(DbContextOptions<BanksDbContext> options) :
 
     public DbSet<LinkedAccount> LinkedAccounts => Set<LinkedAccount>();
 
+    public DbSet<ReceivingAccount> ReceivingAccounts => Set<ReceivingAccount>();
+
+    public DbSet<UnusedPermission> UnusedPermissions => Set<UnusedPermission>();
+
     public DbSet<BankCustomer> BankCustomers => Set<BankCustomer>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
         modelBuilder.ApplyConfiguration(new LinkedAccount.Configuration());
+        modelBuilder.ApplyConfiguration(new ReceivingAccount.Configuration());
+        modelBuilder.ApplyConfiguration(new UnusedPermission.Configuration());
         modelBuilder.ApplyConfiguration(new BankCustomer.Configuration());
     }
 }

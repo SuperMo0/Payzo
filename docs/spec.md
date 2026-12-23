@@ -191,7 +191,7 @@ People read "lira" and "your bank balance", never words that suggest Payzo holds
 - Browsers can show the amount in a window of their own (Secure Payment Confirmation), but [Safari can't](https://caniuse.com/wf-secure-payment-confirmation). So our own screen shows it.
 - The PIN always works instead, and the app never requires Face ID.
 
-**What needs a fresh approval,** with Face ID, a fingerprint or the PIN: every payment and refund, changing the PIN, and adding or removing a passkey, phone or bank account. Lifting a freeze needs more (see "Staff and control").
+**What needs a fresh approval,** with Face ID, a fingerprint or the PIN: every payment and refund, changing the PIN, adding or removing a passkey, phone or bank account, and choosing the account where money arrives. Lifting a freeze needs more (see "Staff and control").
 
 **Wrong PINs.** Five wrong tries lock payments until the PIN is reset. Signing in pauses too (ADR 0003).
 
@@ -199,7 +199,7 @@ People read "lira" and "your bank balance", never words that suggest Payzo holds
 
 ## Getting back in
 
-- **Forgot PIN:** a phone code, and approving again at the bank. Somebody who never linked a bank needs only the code, because no money can be reached.
+- **Forgot PIN:** a phone code, and approving again at the bank. Only somebody who has **never** linked a bank needs nothing but the code. Whoever has removed all their accounts still needs a bank that knew them before: otherwise the SIM card would be enough to see their name and their payments. With several banks, it is the one of the account that receives money.
 - **Not every bank can give this approval on a page.** Where it can't, the person visits the branch (ADR 0008). The same counts for a lost number and for lifting a freeze.
 - **New phone, same number:** a phone code and the PIN.
 - **Lost number:** the person changes it at the bank, then signs up with the new number and links the same bank. Payzo recognises the person and moves their account to the new number.
@@ -216,7 +216,7 @@ People read "lira" and "your bank balance", never words that suggest Payzo holds
 ## Banks
 
 - The bank connection is the most important interface in the system: small, and hiding everything specific to a bank. It can start and finish linking, read a balance, find the name for an account number, send a payment, report its status, ask for a recall, collect an agreed fee, and fetch the bank's report on Payzo's payments. Not every bank can do all of it. Each connection says what it can do, the app offers only that, and says what is missing. ADR 0004 says what a connection speaks, and ADR 0008 how a bank gets one.
-- Linking always happens on the bank's own page. The bank returns a reference to the account, the holder's name, whether the phone number matches, and a stable reference for the person. Payzo keeps a keyed hash of that last one, so that a person at one bank has only one account. Two banks can't tell us that two people are the same, so somebody with two numbers and two banks can have two (ABUSE-11 in the threat model). We don't collect national numbers to prevent it.
+- Linking always happens on the bank's own page. The bank returns a reference to the account, the holder's name, whether the phone number matches, and a stable reference for the person. Payzo keeps a keyed hash of that last one, so that a person at one bank has only one account. Two banks can't tell us that two people are the same, so somebody with two numbers and two banks can have two (ABUSE-11 in the threat model). We don't collect national numbers to prevent it. The holder's name stays with its account: others see the name of the account where they send money, or from which they get it.
 - With every bank that is used for payments, an instruction is safe to repeat: sending it twice moves money once. A bank where that isn't sure isn't used for payments. Payzo sends an instruction only in the first minutes after the approval, and after that only asks what became of it.
 - Real banks can connect through our gateway, through an interface of their own, or through a network. No public technical documents were found for any of the networks, so nothing in the design may depend on one.
 
@@ -238,7 +238,7 @@ Refunds and paid requests use intents too. There are no offline payments. The st
 
 - **Before signing up,** the app says in plain words what Payzo stores, that the test's servers are in Belgium, and who else sees something: Telegram gets the number and the code, and the email service the address and what we write. Whoever pays a person sees their full name. The person agrees with a tap of its own. Payzo keeps when they agreed and to which text. Closing the account takes it back.
 - **What Law 12 of 2024 on personal data says,** for whoever builds something with it ([text](https://www.bunud.ai/sy/laws/personal-data-protection-law)): data about money is sensitive data (article 1). Handling personal data needs a licence or permit from the data protection authority, and sensitive data also the person's written and express consent (articles 5, 6 and 13). Taking data out of the country needs a licence too, with exceptions if the person clearly agrees, for example for a contract in their interest (article 15). Whoever handles it from outside Syria names a representative there (articles 5 and 6).
-- Only customers with a linked bank can look up a recipient. They see the full name, as the bank has it, or "not on Payzo yet" with an invite. Each person can look up at most 20 new people a day (a setting), so that nobody collects the names behind phone numbers.
+- Only customers with a linked bank can look up a recipient. They see the full name, as the bank of the recipient's receiving account has it, or "not on Payzo yet" with an invite. Each person can look up at most 20 new people a day (a setting), so that nobody collects the names behind phone numbers.
 - Names, phone numbers, bank account numbers, emails, notes and the banks' messages are encrypted in the database. A keyed hash finds a phone number without storing it in plain text (ADR 0002).
 - Each side of a payment has its own record, visible only to that person, and the database itself enforces this (ADR 0001). Neither side sees the other's bank details.
 - An account can be closed when no payment is sending or checking. What happens then depends on whether the money is real, and the app says which of the two counts before the person confirms:
