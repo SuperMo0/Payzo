@@ -47,7 +47,7 @@ internal sealed class SendingLimits(PaymentsDbContext database, IOptions<Payment
         var sent = await database.Database.SqlQuery<Sent>(
             $"""
             select
-              coalesce(sum(amount) filter (where approved_at > day), 0)::bigint as today,
+              coalesce(sum(amount) filter (where approved_at >= day), 0)::bigint as today,
               coalesce(sum(amount) filter (where approved_at >= day and not name_is_checked), 0)::bigint as today_to_unchecked_names,
               coalesce(sum(amount), 0)::bigint as this_month,
               date_add(day, '1 day', {Damascus}) as day_ends,
