@@ -242,7 +242,7 @@ Refunds and paid requests use intents too. There are no offline payments. The st
 - Names, phone numbers, bank account numbers, emails, notes and the banks' messages are encrypted in the database. A keyed hash finds a phone number without storing it in plain text (ADR 0002).
 - Each side of a payment has its own record, visible only to that person, and the database itself enforces this (ADR 0001). Neither side sees the other's bank details.
 - An account can be closed when no payment is sending or checking. What happens then depends on whether the money is real, and the app says which of the two counts before the person confirms:
-  - **During the test,** personal data is deleted, and payment records are kept without a name. Two things stay for a while: backups forget the account after 30 days (ADR 0007), and the banks' signed messages, which are proof and have names in them, stay encrypted for a fixed time (ADR 0004, #61).
+  - **During the test,** personal data is deleted, and payment records are kept without a name. Two things stay for a while: backups forget the account after 30 days (ADR 0007), and the banks' signed messages, which are proof and have names in them, stay encrypted for a fixed time (ADR 0010, #61).
   - **With real money,** the data of customers and their payments has to be kept for at least five years after they leave ([Decision 1124](https://cb.gov.sy/legislation/2188), article 27c). So it is locked, not deleted. Only the customer, the central bank or a court may see it (article 27b). It is deleted when the time is over, unless another law asks for longer.
 
 ## Limits and fees

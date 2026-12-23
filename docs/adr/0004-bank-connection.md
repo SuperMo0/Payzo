@@ -120,7 +120,7 @@ Every message, in both directions, travels inside a signed JWT (RFC 7519, signed
 
 **A bank can only speak about its own accounts.** The payer's bank says what left and what came back, and the recipient's bank says what arrived. Payzo compares the connection, the bank, both references, the amount and the currency with the payment. If one of them differs, nothing changes and a case opens.
 
-Payzo keeps every message as it came, encrypted, with the public key that checked it, as proof of who said what. `docs/spec.md` says how long ("Names and privacy").
+Payzo keeps every message about a payment as it came, encrypted, with the public key that checked it, as proof of who said what. ADR 0010 says how, who can open one, and for how long.
 
 ## Keys
 

@@ -20,6 +20,7 @@ An encrypted number can't be searched for, because Data Protection never gives t
 | `Keys:Hashing` | 32 random bytes in base64, the secret behind all keyed hashes |
 | `Keys:BankConnection` | A certificate with its private RSA key, in PEM, signed by itself. It shows banks that it is Payzo that connects (ADR 0004) |
 | `Keys:BankMessages:0`, `:1` … | Certificates with their private elliptic keys (P-256), in PEM. The first one signs Payzo's messages to banks. The public halves of all are at `/api/v1/bank-keys` |
+| `Keys:BankArchive` | A certificate **without** its private RSA key, in PEM. It locks the messages between Payzo and banks that are kept, and no server can open them again (ADR 0010) |
 
 The server doesn't start when one is missing or broken, or public because it is for a developer's own computer. It also stops when it can use none of the keys in the database, because then every account is unreadable. To make the secrets:
 
@@ -32,6 +33,13 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 730 -
 
 Banks get the certificate that the third line makes, without its private key. A bank's gateway takes two at a time, so the next one is there before the old one ends.
 
+The one for `BankArchive` is made on a computer without internet, and only the certificate leaves it. `openssl` wants a new passphrase, and asks for it again in the second line:
+
+```sh
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -aes-256-cbc -out archive-key.pem
+openssl req -x509 -key archive-key.pem -days 3650 -subj "/CN=payzo bank archive" -out archive.pem
+```
+
 ## Consequences
 
 - **Losing `DataProtection` or `Hashing` loses the accounts.** Keep a backup of both, and not beside the backup of the database.
@@ -39,7 +47,7 @@ Banks get the certificate that the third line makes, without its private key. A 
 - **Without a release** the keys stay the same, and everything goes on.
 - **A new certificate for `DataProtection`** goes into the last place first, on every copy of the server, and then into the first. The old ones stay for good, because older keys need them. That is also why the server doesn't mind when one has expired: no browser ever sees it.
 - **A new key for `BankMessages`** stands in the second place for a day, so that banks have read it, and then moves to the first. The old one stays behind it for a week. A stolen one goes at once.
-- **A new `Hashing` secret** means making every customer's hash again from their number, and every seal, in one go.
+- **A new `Hashing` secret** means making every customer's hash again from their number, and every seal, in one go. The fingerprints of kept messages can't be made again (ADR 0010).
 - **A thief still sees** how many customers there are, when each signed up, and how long a name is.
 - **Whoever can write to the database**, such as its administrator, can't sign in as somebody else by changing only that, because sessions, PINs, numbers, passkeys and keys are tied to secrets that aren't in it. Nor can they open a locked phone, because the time of its last use is tied in the same way. They can still bring back what was there before, such as the session of a phone that signed out, until its 30 or 90 days end, a passkey that its owner turned off, or the PIN from before the last change. So after somebody has seen a PIN, changing it doesn't help against them if they also run the database. And they can read and change everything that isn't encrypted.
 - **Whoever can write to Redis too** gets further. Whether somebody has proven a number stands there in plain text. So they can open an account for a number that isn't theirs, and get as far as the PIN of anybody who has one. The count of wrong PINs is a plain column in the database, and so is the lock on payments. If they set them back again and again, they can try all PINs: about 14 hours on average, at 9 a second. Each wrong one leaves a line in the log that names the customer, and #56 raises an alarm when there are many.

@@ -1,6 +1,6 @@
 # 15. Every way a payment can end
 
-Ticket [#36](https://github.com/SuperMo0/Payzo/issues/36). This page is about its first half: a bank that behaves badly. The second half, where banks send messages by themselves, comes next.
+Ticket [#36](https://github.com/SuperMo0/Payzo/issues/36). This page is about its first part: a bank that behaves badly. [Page 17](17-kept-messages.md) is about the second, how Payzo keeps what banks say. The third, where banks send messages by themselves, comes next.
 
 ## What it does
 
