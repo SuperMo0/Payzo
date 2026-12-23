@@ -53,6 +53,7 @@ export * from './passkeyRequest.zod';
 export * from './payBody.zod';
 export * from './payHeaders.zod';
 export * from './payRequest.zod';
+export * from './paymentDetails.zod';
 export * from './paymentDirection.zod';
 export * from './paymentLock.zod';
 export * from './paymentReason.zod';

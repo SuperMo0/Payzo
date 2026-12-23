@@ -54,6 +54,9 @@ internal sealed partial class PaymentLog
     [LoggerMessage(LogLevel.Error, "What somebody sees of payment {PaymentId} has no good seal, so nobody sees it. Somebody made or changed record {RecordId} in the database.", EventName = "RecordNotShown")]
     public partial void RecordNotShown(Guid paymentId, Guid recordId);
 
+    [LoggerMessage(LogLevel.Error, "Payment {PaymentId} has no good seal, so its payer gets no receipt. Somebody made or changed it in the database.", EventName = "PayerNotShown")]
+    public partial void PayerNotShown(Guid paymentId);
+
     [LoggerMessage(LogLevel.Error, "Payment {PaymentId} needs people to look at it: {Reason}.", EventName = "PaymentNeedsPeople")]
     private partial void NeedsPeople(Guid paymentId, ReportReason reason);
 }

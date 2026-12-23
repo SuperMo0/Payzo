@@ -25,6 +25,7 @@ import type {
 
 import {
   LatestPaymentsResponse,
+  PaymentDetails,
   PaymentResponse,
   PaymentsResponse
 } from './model';
@@ -380,15 +381,15 @@ export const getGetPaymentUrl = (id: string,) => {
 /**
  * @summary How one payment stands now. The app asks this again while it is on its way.
  */
-export const getPayment = async (id: string, options?: Parameters<typeof request>[1]): Promise<PaymentResponse> => {
+export const getPayment = async (id: string, options?: Parameters<typeof request>[1]): Promise<PaymentDetails> => {
 
-  return request<PaymentResponse>(getGetPaymentUrl(id),
+  return request<PaymentDetails>(getGetPaymentUrl(id),
   {
     ...options,
     method: 'GET'
 
     ,
-    schema: PaymentResponse
+    schema: PaymentDetails
   }
 );}
 

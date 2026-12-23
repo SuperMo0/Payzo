@@ -22,13 +22,30 @@ namespace Payzo.Server.Modules.Payments.Activity;
 /// <param name="UsuallyBy">Only while it is settled: when the money is usually in the other account. Null if nobody knows.</param>
 /// <param name="IsOverdue">Only while it is settled: whether it takes longer than usual. Then nobody knows whether it arrived.</param>
 /// <param name="IsReported">Whether it takes so long, or is so strange, that people have to look at it. Only the payer reads that.</param>
-internal sealed record PaymentResponse(
+internal record PaymentResponse(
     Guid Id, string Number, PaymentDirection Direction, PaymentState State, PaymentReason? Reason, string Person, long Amount, string Currency, long? Fee, string? Note,
     IntentAccount Account, DateTimeOffset At, DateTimeOffset ChangedAt, DateTimeOffset? LeftAt, DateTimeOffset? BackAt, long? AmountBack, DateTimeOffset? UsuallyBy,
     bool IsOverdue, bool IsReported)
 {
     /// <summary>Never a name or a note, so they can't end up in a log by accident.</summary>
-    public override string ToString() => $"{Id} {State}";
+    public sealed override string ToString() => $"{Id} {State}";
+}
+
+/// <summary>A payment on its own page, with what its receipt needs too.</summary>
+/// <param name="Payer">
+/// The full name of whoever paid, as the recipient sees it: that of the account that the money came from, also after the account was
+/// removed. Null if somebody has changed the payment in the database. Then there is no receipt.
+/// </param>
+internal sealed record PaymentDetails(
+    Guid Id, string Number, PaymentDirection Direction, PaymentState State, PaymentReason? Reason, string Person, long Amount, string Currency, long? Fee, string? Note,
+    IntentAccount Account, DateTimeOffset At, DateTimeOffset ChangedAt, DateTimeOffset? LeftAt, DateTimeOffset? BackAt, long? AmountBack, DateTimeOffset? UsuallyBy,
+    bool IsOverdue, bool IsReported, string? Payer)
+    : PaymentResponse(
+        Id, Number, Direction, State, Reason, Person, Amount, Currency, Fee, Note, Account, At, ChangedAt, LeftAt, BackAt, AmountBack, UsuallyBy, IsOverdue, IsReported)
+{
+    public static PaymentDetails Of(PaymentResponse seen, string? payer) => new(
+        seen.Id, seen.Number, seen.Direction, seen.State, seen.Reason, seen.Person, seen.Amount, seen.Currency, seen.Fee, seen.Note, seen.Account, seen.At, seen.ChangedAt,
+        seen.LeftAt, seen.BackAt, seen.AmountBack, seen.UsuallyBy, seen.IsOverdue, seen.IsReported, payer);
 }
 
 internal enum PaymentDirection
@@ -63,6 +80,30 @@ internal sealed class Records(PaymentsDbContext database, Seals seals, IPaymentA
         await database.Records.AsNoTracking().SingleOrDefaultAsync(record => record.PaymentId == payment, cancellationToken) is { } record
             ? (await ToResponsesAsync([record], cancellationToken)).SingleOrDefault()
             : null;
+
+    /// <summary>The same, with the name of the payer.</summary>
+    public async Task<PaymentDetails?> FindDetailsAsync(Guid payment, CancellationToken cancellationToken)
+    {
+        if (await FindAsync(payment, cancellationToken) is not { } seen)
+        {
+            return null;
+        }
+
+        return PaymentDetails.Of(seen, seen.Direction == PaymentDirection.In ? seen.Person : await FindPayerAsync());
+
+        // Only the payer can read this row.
+        async Task<string?> FindPayerAsync()
+        {
+            var row = await database.Payments.AsNoTracking().SingleAsync(one => one.Id == payment, cancellationToken);
+            if (seals.TryOpen(row, out var open))
+            {
+                return open.PayerName;
+            }
+
+            log.PayerNotShown(payment);
+            return null;
+        }
+    }
 
     /// <summary>Leaves out those without a good seal, and tells the operator.</summary>
     public IEnumerable<OpenRecord> Open(IEnumerable<PaymentRecord> records)

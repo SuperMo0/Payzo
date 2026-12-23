@@ -257,6 +257,43 @@ public sealed class PayTests(PayzoServer server)
     }
 
     /// <summary>
+    /// A receipt says who paid. That is the name of the account that the money came from, and not that of the one in which this person
+    /// gets money today. It stays when the account is gone.
+    /// </summary>
+    [Fact]
+    public async Task A_payment_says_who_paid_to_both_sides_also_after_the_account_was_removed()
+    {
+        var (couple, friend) = (await server.NewPersonAsync("jasmine"), await server.NewPersonAsync("cloud"));
+        var (his, hers) = (couple.Name, "سلمى البيت الثاني"); // two people with one phone number
+        var accounts = await couple.Browser.LinkAsSomebodyElseAsync(server, couple.Phone, hers);
+        var fromHim = await couple.PayAsync(friend, 100);
+        var fromHer = await (couple with { Account = Guid.Parse(accounts[1].Id) }).PayAsync(friend, 200);
+        var fromFriend = await friend.PayAsync(couple, 300);
+        foreach (var payment in (Guid[])[fromHim, fromHer, fromFriend])
+        {
+            await couple.UntilAsync(payment, "completed");
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, (await couple.Browser.RemoveAsync(accounts[1].Id)).Status);
+
+        foreach (var (payment, payer) in ((Guid, string)[])[(fromHim, his), (fromHer, hers), (fromFriend, friend.Name)])
+        {
+            foreach (var reader in (Person[])[couple, friend])
+            {
+                Assert.Equal((payment, payer), (payment, TextIn(await reader.Browser.GetAsync($"/payments/{payment}"), "payer")));
+            }
+        }
+
+        // Lists don't have it, and nobody else gets an answer.
+        var list = await couple.Browser.GetAsync("/payments");
+        Assert.All(list.Body.GetProperty("payments").EnumerateArray(), one => Assert.False(one.TryGetProperty("payer", out _)));
+        var stranger = await server.NewPersonAsync();
+        var refused = await stranger.Browser.GetAsync($"/payments/{fromHer}");
+        Assert.Equal((HttpStatusCode.NotFound, "unknown-payment"), (refused.Status, refused.Problem));
+        Assert.DoesNotContain(hers, refused.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Between looking and approving, the recipient lets money arrive somewhere else, or their bank corrects the name, or they have no
     /// account any more. What the payer saw isn't true now, so they look once more.
     /// </summary>

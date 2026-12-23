@@ -2246,7 +2246,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaymentResponse"
+                  "$ref": "#/components/schemas/PaymentDetails"
                 }
               }
             }
@@ -3318,6 +3318,130 @@
           }
         },
         "additionalProperties": false
+      },
+      "PaymentDetails": {
+        "required": [
+          "payer",
+          "id",
+          "number",
+          "direction",
+          "state",
+          "reason",
+          "person",
+          "amount",
+          "currency",
+          "fee",
+          "note",
+          "account",
+          "at",
+          "changedAt",
+          "leftAt",
+          "backAt",
+          "amountBack",
+          "usuallyBy",
+          "isOverdue",
+          "isReported"
+        ],
+        "type": "object",
+        "properties": {
+          "payer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/PaymentDirection"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PaymentState"
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PaymentReason"
+              }
+            ]
+          },
+          "person": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fee": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "account": {
+            "$ref": "#/components/schemas/IntentAccount"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "leftAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "backAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "amountBack": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "usuallyBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "isOverdue": {
+            "type": "boolean"
+          },
+          "isReported": {
+            "type": "boolean"
+          }
+        }
       },
       "PaymentDirection": {
         "enum": [
