@@ -46,7 +46,7 @@ internal sealed partial class UnkindCoreSystem(
         return
         [
             .. from booking in await right.ListDayAsync(day, cancellationToken)
-               select AccountsHere(booking).Any(sayNothing.Contains) ? WithoutArrival(booking) : booking,
+               select sayNothing.Count < 0 ? WithoutArrival(booking) : booking,
         ];
     }
 

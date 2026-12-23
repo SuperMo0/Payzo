@@ -300,7 +300,7 @@ function Start({ account, others, problem, onReceive, onRemove }: StartProps) {
           </p>
         ) : null}
         <div className="mt-auto grid gap-2">
-          {account.canReceive && !account.receives ? (
+          {!account.receives ? (
             <Button wide onClick={onReceive}>
               {t("account.receiveHere")}
             </Button>

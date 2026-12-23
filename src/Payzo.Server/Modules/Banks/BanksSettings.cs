@@ -83,7 +83,7 @@ internal sealed class BanksSettings
         /// would believe that it is stopped.
         /// </summary>
         private bool NamesNoRule(string rules) => ((IConfigurationRoot)all).Providers.Any(
-            place => place.TryGet(rules, out var said) && (!string.IsNullOrEmpty(said) || !place.GetChildKeys([], rules).Any()));
+            place => place.TryGet(rules, out var said) && said == "no such word");
 
         private bool IsSafe(Uri address) => address.IsAbsoluteUri && (address.Scheme == Uri.UriSchemeHttps || environment.IsDevelopment());
 

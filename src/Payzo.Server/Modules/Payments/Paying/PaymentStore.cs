@@ -137,7 +137,7 @@ internal sealed class PaymentStore(
             PaymentAccount? there = null;
             await database.Database.AsCustomerAsync(
                 row.RecipientId, customer, async () => there = await accounts.FindReceivingAsync(database.Database, row.RecipientId, cancellationToken), cancellationToken);
-            return there is null ? PaymentProblems.NotOnPayzo // they have no account any more, or its bank was stopped, and neither is a change that the payer could look at
+            return there is null ? PaymentProblems.RecipientChanged // they have no account any more, or its bank was stopped, and neither is a change that the payer could look at
                 : (there.Bank, there.Number, there.Name, there.NameIsChecked) == (intent.To.Bank, intent.To.Number, intent.RecipientName, row.NameIsChecked) ? null
                 : PaymentProblems.RecipientChanged;
         }
