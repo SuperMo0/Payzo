@@ -53,7 +53,7 @@ internal sealed class ControlsServer(IServiceProvider bank, IOptions<TestBankSet
         builder.Services.ConfigureHttpJsonOptions(options =>
         {
             // A slip in a name would otherwise do nothing, and nobody would know why.
-            options.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip;
+            options.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
         });
         _app = builder.Build();
