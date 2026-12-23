@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -253,26 +254,38 @@ public sealed class PayTests(PayzoServer server)
     }
 
     /// <summary>
-    /// A payment was saved, and before it could be sent, its bank was taken off the list. This is the last look before money moves, so nothing
-    /// goes out, and the payer reads at once that nothing left their account.
+    /// The bank was taken off the list while one payment was only prepared, one was saved, and one had already gone out. Nothing new goes out,
+    /// and the payer reads at once that nothing left their account. What became of the third one, only the bank can say, so Payzo asks it.
     /// </summary>
     [Fact]
-    public async Task Nothing_is_sent_to_a_bank_that_is_not_fit_for_payments_any_more()
+    public async Task A_bank_that_is_not_fit_for_payments_any_more_is_sent_nothing_and_still_asked()
     {
-        var database = await server.NewDatabaseAsync("payzo_not_fit");
-        Person payer, recipient;
-        Guid payment;
-        await using (var before = server.Start(settings: database)) // it never gets to sending
+        const string name = "payzo_not_fit";
+        var database = await server.NewDatabaseAsync(name);
+        await using var first = server.Start(settings: database); // it never gets to sending
+        var (payer, recipient) = (await server.NewPersonAsync(copy: first.Http), await server.NewPersonAsync(copy: first.Http));
+        using var unused = ECDsa.Create();
+        var messenger = new Messenger { BankKey = unused, Orders = Messenger.AnswerLost, Questions = Messenger.Lost };
+        var sent = await payer.PayAsync(recipient, 100);
+        await using (server.StartCarrying(database, services: services => Stage.Listen(services, messenger)))
         {
-            (payer, recipient) = (await server.NewPersonAsync(copy: before.Http), await server.NewPersonAsync(copy: before.Http));
-            payment = await payer.PayAsync(recipient, 75_000);
+            for (var i = 0; messenger.AllQuestions is []; i++) // so the order has been there before
+            {
+                Assert.True(i < 400, "Nobody has sent it.");
+                await Task.Delay(50, Cancelled);
+            }
         }
 
-        await using var after = server.StartCarrying(database, settings: ("Banks:Gateways:0:KeepsRules:6", "RepeatMovesNoMoney"));
-        await (payer with { Browser = payer.Browser.Copy(after.Http) }).UntilAsync(payment, "refused");
+        var (saved, prepared) = (await payer.PayAsync(recipient, 200), await payer.IntentAsync(recipient, 300));
 
-        Assert.Equal("", await server.AskAsync($"select sent_at from payments.payments where id = '{payment}'", "payzo_not_fit"));
-        Assert.Equal(25_000_000, await server.MoneyAsync(payer));
+        await using var after = server.StartCarrying(database, settings: ("Banks:Gateways:0:KeepsRules:6", "RepeatMovesNoMoney"));
+        var again = payer with { Browser = payer.Browser.Copy(after.Http) };
+        Assert.Equal((HttpStatusCode.Conflict, "recipient-changed"), await again.ApproveAsync(prepared) is var answer ? (answer.Status, answer.Problem) : default);
+        var refused = await again.UntilAsync(saved, "refused");
+        Assert.Equal("other", refused.Body.GetProperty("reason").GetString()); // the person did nothing, and can do nothing about it
+        Assert.Equal("", await server.AskAsync($"select sent_at from payments.payments where id = '{saved}'", name));
+        await again.UntilAsync(sent, "completed");
+        Assert.Equal(25_000_000 - 100, await server.MoneyAsync(payer));
     }
 
     [Fact]

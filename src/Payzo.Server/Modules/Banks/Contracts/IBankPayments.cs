@@ -49,11 +49,11 @@ internal enum SendOutcome
     /// </summary>
     Forbidden,
 
-    /// <summary>
-    /// It didn't go out: the person has removed the account, their bank gives no permission for it any more, or Payzo doesn't use that
-    /// bank for payments any more.
-    /// </summary>
+    /// <summary>It didn't go out: the person has removed the account, or their bank gives no permission for it any more.</summary>
     NoPermission,
+
+    /// <summary>It didn't go out: Payzo doesn't use this bank for payments any more (<see cref="IBankPayments.IsFitForPayments"/>).</summary>
+    NotFit,
 
     /// <summary>The bank's signed answer was about something else than this payment, and somebody has to look at that.</summary>
     DoesNotFit,

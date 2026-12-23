@@ -25,7 +25,7 @@ internal sealed partial class BankPayments(
         if (!IsFitForPayments(payment.From.Bank))
         {
             NotSent(payment.Id, payment.From.Bank, "Its connection hasn't shown all rules for payments.");
-            return SendOutcome.NoPermission;
+            return SendOutcome.NotFit;
         }
 
         var from = (await accounts.AllAsync(cancellationToken)).SingleOrDefault(one => one.Id == account);
