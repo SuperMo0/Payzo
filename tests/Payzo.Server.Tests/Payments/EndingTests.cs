@@ -142,6 +142,28 @@ public sealed class EndingTests(PayzoServer server)
         }
     }
 
+    [Fact]
+    public async Task Slow_bank_alone()
+    {
+        await using var stage = Stage.Build(server, controls: true, settings: Impatient);
+        var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
+        await stage.TellBankAsync(payer, new(WaitsSeconds: 200));
+        var payment = await payer.PayAsync(recipient, 75_000);
+        var seen = 0;
+        foreach (var after in (int[])[0, 10, 189, 1, 5, 5, 60])
+        {
+            stage.Clock.Note($"turn begins, +{after} s");
+            var state = await stage.TurnAsync(payment, after * Second);
+            stage.Clock.Note($"turn ends: {state}, orders {stage.Messenger.AllOrders.Length}, questions {stage.Messenger.AllQuestions.Length}, sent_at '{await stage.ReadAsync(payment, "sent_at")}', heard_at '{await stage.ReadAsync(payment, "heard_at")}', money there {await stage.MoneyAsync(recipient) - AllMoney}");
+            foreach (var line in stage.Log.All.Skip(seen).Where(line => line.Contains($"{payment}", StringComparison.Ordinal) || line.Contains("OpenIddict", StringComparison.Ordinal)))
+            {
+                stage.Clock.Note($"    log: {line}");
+            }
+
+            seen = stage.Log.All.Count;
+        }
+    }
+
     /// <summary>
     /// The order waits in the bank, long after everybody has given up on the call. If its turn comes in time, the money moves, and otherwise
     /// it never does. Until then nobody may say either.

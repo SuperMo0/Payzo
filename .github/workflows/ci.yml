@@ -45,6 +45,14 @@ jobs:
         run: dotnet format --no-restore --verify-no-changes
       - name: Test on a real PostgreSQL and Redis
         run: dotnet test --no-build
+      - name: The cause of a test that fails alone (taken out again with the next push)
+        if: always()
+        run: |
+          for i in 1 2 3; do
+            rm -f /tmp/slow-bank.txt
+            dotnet test --no-build -- --filter-method '*Slow_bank_alone*' | tail -5 || true
+            echo "== alone, run $i"; cat /tmp/slow-bank.txt
+          done
 
   web:
     name: Web app

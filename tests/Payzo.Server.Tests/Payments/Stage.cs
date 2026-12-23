@@ -299,11 +299,25 @@ internal sealed class Stage : IAsyncDisposable
 internal sealed class StageClock(DateTimeOffset begins) : FakeTimeProvider(begins)
 {
     private readonly ConcurrentQueue<TimeSpan> _waits = new();
+    private readonly global::System.Diagnostics.Stopwatch _watch = global::System.Diagnostics.Stopwatch.StartNew();
+
+    public void Note(string what)
+    {
+        lock (_waits)
+        {
+            File.AppendAllText("/tmp/slow-bank.txt", $"{_watch.ElapsedMilliseconds,7} ms: {what}\n");
+        }
+    }
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         var timer = base.CreateTimer(callback, state, dueTime, period);
         _waits.Enqueue(dueTime);
+        if (dueTime.TotalSeconds is 200 or 320)
+        {
+            Note($"the bank begins to wait for {dueTime.TotalSeconds} s, and the clock says +{(GetUtcNow() - Start).TotalSeconds} s");
+        }
+
         return timer;
     }
 
