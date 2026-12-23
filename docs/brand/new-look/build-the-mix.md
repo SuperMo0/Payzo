@@ -465,7 +465,7 @@ A balance from before is never shown as if it were from now. The words in place 
 - **Tapping a row** opens the page of 12.2.
 - **The receipt** is a sheet with a preview: the name Payzo, "أموال تجريبية", what happened, the amount, to whom with `huda@payzo`, from whom, when, and the payment number. Then "مشاركة", in orange. It has a white ground in both themes, because it leaves the app.
 - **Not on it:** the note, and any bank or account number (#42). Below the preview it says so: "لا تظهر فيه ملاحظتك ولا أي حساب في بنك."
-- A settled payment's receipt says "خرجت من بنكك", never "وصلت". Refused, returned, checking and stopped ones have none.
+- A settled payment's receipt says "خرجت من بنكك", never "وصلت", and right below it that nobody has confirmed that it arrived: "لم يؤكد أحد وصولها بعد." / "Nobody has confirmed yet that it arrived." Whoever gets the picture hasn't seen the page beside it. Refused, returned, checking and stopped ones have none.
 
 ### 12.10 Movement
 
@@ -529,9 +529,13 @@ In the lists: `Ellipsis` with "نسأل البنك" / "Asking the bank", and `Un
 
 Where this list and the drawing say something else, the app is right.
 
-- **To whom:** one row for the phone number, and not three cards. The other two ways come with #38. A number that is too long, such as one from another country, is refused as a whole and never cut to ten digits.
-- **The amount:** more than the balance is only said, in `danger`, and "متابعة" stays on. The balance is what the bank said a moment ago, and the bank decides.
+- **To whom:** one row for the phone number, and not three cards. The other two ways come with #38. Every digit stays as it was typed or pasted, also the country's code: "0944 123 456" or "+963 944 123 456". All of them together decide whether it is a number. Digits that begin with 963 are always the country's code. With one digit too many, the name goes away at once, and the page says "فيه رقم زائد." / "There's one digit too many." What is no phone number at all, such as two in one text, is refused as a whole. Nothing is ever cut: the rest could be a stranger's number.
+- **The amount:** more than the balance is only said, in `danger`, and "متابعة" stays on. The balance is what the bank said a moment ago, and the bank decides. If the account that stood there goes away meanwhile, another one takes its place, and the page says so: "لم يعد الحساب الذي كان هنا مرتبطاً. راجع الحساب الجديد، ثم تابع." / "The account that was here isn't linked any more. Check the new one, then continue."
 - **Over Payzo's own limit** (12.7), until the app's part of #37: one sentence in place of all of it, "هذا أكثر مما تستطيع إرساله الآن. غيّر المبلغ." / "That's more than you can send now. Change the amount."
+- **The account that pays** stands on the page of the PIN and on the orange page with the last digits of its number: "من حسابك في بنك الياسمين، ينتهي بـ 4417" / "From your account at Yasmin Bank, ending in 4417". Somebody can have two at one bank.
+- **The same amount again, paid since:** if the same was paid after this payment had been prepared, for example in another window, the PIN isn't enough. The amount comes back with "دفعت هذا المبلغ لهذا الشخص قبل قليل. تابع، وسنسألك إن كنت تريد الدفع مرة أخرى." / "You paid this person the same amount a moment ago. Continue, and we'll ask if you want to pay again." Then comes the question of 12.6.
+- **Payments are locked** (12.7): "لم يُرسل شيء بهذه المحاولات." / "Nothing was sent with them." It doesn't say "your money is in your account": an earlier payment can be on its way, or its answer got lost.
+- **If the page of an approval breaks,** it says what the page without a connection says: "لا نعرف إن أُرسلت الدفعة" / "We don't know if the payment was sent", with the way to Activity, and never "try again".
 - **Amounts in lists** have the sign "ل.س" too, as everywhere else in the app.
 - **The payment number** is as long as the server's: 32 letters and digits, in groups of four. So it isn't on the orange page, but on the payment's own page and on the receipt.
 - **Notes in lists** stand on the line below the amount, over the whole width. Where fewer than about twelve letters fit, the note is left out.
