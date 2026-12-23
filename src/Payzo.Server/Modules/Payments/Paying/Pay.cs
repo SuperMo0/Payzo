@@ -22,7 +22,7 @@ internal static class Pay
                 PayRequest request, [FromHeader(Name = Turns.Header)] string? idempotencyKey, HttpContext context, Turns turns, IntentStore intents, IApprovals approvals,
                 ICustomerProfile profile, PaymentStore payments, PaymentSignal signal, TimeProvider time, CancellationToken cancellationToken) =>
             {
-                if (request.Pin is null && request.Passkey is null)
+                if (request.Pin is null)
                 {
                     return PaymentProblems.PinNeeded;
                 }

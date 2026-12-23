@@ -24,7 +24,7 @@ internal static class PeoplePaid
 
     /// <summary>The current customer's payments that really went to somebody.</summary>
     public static IQueryable<Payment> Of(PaymentsDbContext database) =>
-        database.Payments.Where(payment => payment.State != PaymentState.Sending);
+        database.Payments.Where(payment => payment.State == PaymentState.Completed || payment.State == PaymentState.Settled);
 
     public static void MapPeoplePaid(this IEndpointRouteBuilder api) =>
         api.MapGet("/recipients", async (PaymentsDbContext database, Records records, CancellationToken cancellationToken) =>
