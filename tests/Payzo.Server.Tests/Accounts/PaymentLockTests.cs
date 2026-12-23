@@ -42,10 +42,11 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
     {
         Assert.Equal(Approved, await PayAsync());
 
-        // Wherever they were typed, they count together. A payment is one of these places.
+        // Wherever they were typed, they count together: two while signing in, one on another phone, and two on this one, where a
+        // payment is one of the places.
+        await (await SignInOnNewPhoneAsync()).UnlockAsync(Wrong);
         var other = new Browser(_copy.Http);
         await other.ProveAsync(_number);
-        await other.SignInAsync(Wrong);
         await other.SignInAsync(Wrong);
         await other.SignInAsync(Wrong);
         await _phone.UnlockAsync(Wrong);
@@ -58,6 +59,7 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync()).Status);
         Assert.Equal(("payments-locked", "payments-locked"), (await WhyNotAsync(), await PayAsync()));
 
+        // As many were typed here as while signing in. So it is signing in that has used up its tries, and this phone pays again.
         await ChangePinAsync(_phone);
         Assert.Equal(("", Approved), (await WhyNotAsync(), await PayAsync(NewPin)));
     }
