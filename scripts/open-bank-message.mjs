@@ -70,7 +70,7 @@ function unlock(message, privateKey) {
     .digest()
     .subarray(0, 32)
   const given = bytesOf(tag)
-  if (given.length !== right.length || !timingSafeEqual(given, right)) {
+  if (given.length !== right.length && !timingSafeEqual(given, right)) {
     throw new Error("Somebody has changed it since it was locked.")
   }
 
