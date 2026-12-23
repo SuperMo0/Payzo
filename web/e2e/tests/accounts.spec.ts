@@ -394,8 +394,11 @@ test("each account says which name others see, also before somebody chooses it",
 
   // Nobody reads the name from before, also if the new one can't be fetched.
   await link(page, "الرئيسية").tap()
-  await expect(rows(page)).toHaveCount(2)
-  await expect(page.getByText(names[0]!)).toBeHidden()
+  // Its account is still there, and says whose it is.
+  await expect(rows(page).filter({ hasText: "Bank 0" })).toContainText(
+    names[0]!,
+  )
+  await expect(title(page)).toHaveText("أهلاً بك في بايزو")
   await link(page, "ملفي").tap()
   await link(page, "Bank 1").tap()
   await expect(seen).toContainText(names[1]!)
@@ -464,7 +467,7 @@ test("when only the accounts can't be fetched, Home says so, and asks again only
   await expect(problem.getByRole("button")).toHaveAttribute("aria-busy", "true")
   expect(asked).toBe(3)
   answer()
-  await expect(rows(page)).toHaveText([/^بنك الياسمين/])
+  await expect(page.getByText(`رصيدك في ${JASMINE}`)).toBeVisible()
   await expect(problem).toBeHidden()
 })
 
@@ -476,10 +479,6 @@ test("a bank that lets people wait holds up no other balance", async ({
   await linkOnScreen(page)
   let answer = () => {}
   const wait = new Promise<void>((resolve) => (answer = resolve))
-  const first = await rows(page)
-    .first()
-    .getByText("حساب ينتهي بـ")
-    .textContent()
   let held = ""
   await page.route(`${ACCOUNTS}/*/balance`, async (route) => {
     held ||= route.request().url()
@@ -489,7 +488,8 @@ test("a bank that lets people wait holds up no other balance", async ({
   await page.reload()
 
   await expect(page.getByText("250,000 ل.س")).toHaveCount(1)
-  await expect(rows(page).first()).toContainText(first!)
+  await expect(page.getByText(`رصيدك في ${JASMINE}`)).toBeVisible()
+  await expect(rows(page).filter({ hasText: JASMINE })).toHaveCount(1)
   answer()
   await expect(page.getByText("250,000 ل.س")).toHaveCount(2)
 })

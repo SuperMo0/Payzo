@@ -159,7 +159,7 @@ test("a bank that shows no balances is said so, and isn't asked", async ({
 
   await linkOnScreen(page, "بنك الغيمة التجريبي")
 
-  await expect(page.getByText("بنكك لا يعرض لنا رصيدك.")).toBeVisible()
+  await expect(page.getByText("بنكك لا يعرض لنا رصيدك")).toBeVisible()
   await expect(button(page, "أخفِ الرصيد")).toBeHidden() // there is nothing to hide
   expect(asked.filter((url) => url.endsWith("/balance"))).toEqual([])
 })

@@ -8,6 +8,7 @@ import {
 import {
   atTheBank,
   goToBank,
+  chooseToLink,
   linkOnScreen,
   lockOnServer,
   signUp,
@@ -168,7 +169,7 @@ test("a second tap at the bank does nothing more", async ({ page }) => {
   await page.getByRole("button", { name: "أوافق" }).dblclick({ delay: 5 })
   await expect(page.getByText("تم ربط حسابك.")).toBeVisible()
 
-  await page.getByRole("link", { name: "اربط حساباً آخر" }).tap()
+  await chooseToLink(page)
   await goToBank(page)
   await page.waitForURL(atTheBank)
   await expect(
@@ -270,9 +271,7 @@ test("when the answer can't reach Payzo, the person can try again", async ({
   await page.getByRole("button", { name: "حاول مرة أخرى" }).tap()
 
   await expect(page).toHaveURL("/")
-  await expect(page.getByRole("main").getByRole("listitem")).toHaveText([
-    /^بنك الياسمين/,
-  ])
+  await expect(page.getByText("رصيدك في بنك الياسمين التجريبي")).toBeVisible()
   await expect(page.getByText(UNSURE)).toBeVisible()
 })
 

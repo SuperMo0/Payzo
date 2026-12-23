@@ -47,7 +47,7 @@ export function ListRow({
     props: mergeProps<"div">(
       {
         className: cn(
-          "flex min-h-17 w-full flex-wrap items-center gap-x-3 rounded-button px-3 py-2 text-start",
+          "flex min-h-17 w-full flex-wrap items-center gap-x-3 rounded-button px-3 py-2 text-start low:min-h-14.5 low:py-1",
           onItsOwn && "min-h-19 rounded-panel panel px-4",
           render && "transition-colors active:bg-control",
         ),

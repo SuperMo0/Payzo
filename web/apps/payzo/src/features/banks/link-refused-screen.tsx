@@ -12,7 +12,7 @@ import "./words"
 
 /** Where to go next. */
 const NEXT: Record<Refusal, LinkProps["to"]> = {
-  elsewhere: "/",
+  elsewhere: "/sign-in",
   "link-cancelled": "/link",
   "link-over": "/link",
   "link-refused": "/link",

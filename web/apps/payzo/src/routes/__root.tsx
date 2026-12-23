@@ -7,10 +7,12 @@ import {
   useMatch,
 } from "@tanstack/react-router"
 import { ArrowRightLeft, House, List, ScanLine, User } from "lucide-react"
+import { useLayoutEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { useLock } from "@/shared/api/session"
 import { OfflineNotice } from "@/shared/connection/offline-notice"
 import { LockNotice } from "@/shared/lock-notice"
+import { goOnFromBefore } from "@/shared/movement"
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   { component: Root },
@@ -32,22 +34,37 @@ function Root() {
     select: ({ status }) => status === "success",
   })
   const locked = useLock(({ locked }) => locked)
+  const hasTabs = signedIn === true && !locked
+  // On the steps of the sign-in, the first screen has shrunk to a bar that has no places yet.
+  const signingIn = useMatch({
+    from: "/_visitor/sign-in",
+    shouldThrow: false,
+    select: () => true,
+  })
+  const hasBar = hasTabs || signingIn === true
+  const bar = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (hasTabs) goOnFromBefore(bar.current!)
+  }, [hasTabs])
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="relative isolate flex min-h-dvh flex-col overflow-clip">
       <main
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-md grow flex-col p-3 outline-none"
+        className={`mx-auto flex w-full max-w-md grow flex-col p-3 outline-none ${hasBar ? "pb-[calc(--spacing(9))]" : ""}`}
       >
         <Outlet />
       </main>
-      <div className="sticky bottom-0">
-        {/* Always in the page, because screen readers only say what appears inside of it. */}
-        <div role="status">
+      <div className="sticky bottom-0 z-20">
+        {/* Always in the page, because screen readers only say what appears inside of it. Scan looks out of the bar. */}
+        <div
+          role="status"
+          className={hasBar ? "not-empty:pb-[calc(--spacing(7))]" : ""}
+        >
           <OfflineNotice />
           <LockNotice />
         </div>
-        {signedIn && !locked ? (
-          <TabBar label={t("tabs.label")}>
+        {hasTabs ? (
+          <TabBar ref={bar} label={t("tabs.label")}>
             {TABS.map(({ to, name, ...tab }) => (
               <Tab
                 key={to}
@@ -58,6 +75,8 @@ function Root() {
               </Tab>
             ))}
           </TabBar>
+        ) : signingIn ? (
+          <div className="h-bar [@media(max-height:480px)]:h-0" />
         ) : (
           <div className="h-[env(safe-area-inset-bottom)]" />
         )}
