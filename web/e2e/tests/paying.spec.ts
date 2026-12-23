@@ -5,6 +5,7 @@ import {
   newNumber,
   PIN,
   refuse,
+  signIn,
   tapPin,
   waitUntilLocked,
 } from "../customer.ts"
@@ -193,8 +194,13 @@ test("each wrong PIN says how many tries are left, and after the last one a new 
 
   await page.getByRole("link", { name: "اختر رقماً سرياً جديداً" }).tap()
   await tapPin(page, PIN)
-  await expect(alert(page)).toContainText("15 دقيقة") // for everybody who guesses
-  endPinPause(me.number)
+  await expect(alert(page)).toContainText("سجّل خروجك") // five are all that this phone has
+  endPinPause(me.number) // it lasts 15 minutes, everywhere
+  await page.context().clearCookies()
+  await signIn(page, me.number)
+  await page.goto("/pay")
+  await expect(title(page)).toHaveText("أوقفنا الدفع") // still
+  await page.getByRole("link", { name: "اختر رقماً سرياً جديداً" }).tap()
   await tapPin(page, PIN)
   await expect(title(page)).toHaveText("اختر رقماً سرياً جديداً")
   await tapPin(page, "730264")

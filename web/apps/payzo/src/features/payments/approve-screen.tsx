@@ -47,6 +47,8 @@ const WrongPin = z.object({ triesLeft: z.int() })
 
 /** How often to ask what became of an approval that nobody has answered. */
 const ASK_AGAIN_MS = 2_000
+/** And before anybody has approved it here. */
+const LOOK_AGAIN_MS = 10_000
 
 /** After this, the words say that it takes longer, and after that, a page does. The server says "checking" in between. */
 const LONG_MS = 10_000
@@ -76,7 +78,10 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
   const intent = useGetPaymentIntent(id, {
     query: {
       staleTime: Infinity, // it never changes, but for whether it was approved
-      refetchInterval: isUnanswered && ASK_AGAIN_MS,
+      // An approval can still arrive after the server has said that it has none, and another window can be faster than this one.
+      refetchInterval: ({ state }) =>
+        !state.data?.paymentId &&
+        (isUnanswered || notArrived ? ASK_AGAIN_MS : LOOK_AGAIN_MS),
     },
   })
   const { data, error } = intent
