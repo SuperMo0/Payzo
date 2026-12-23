@@ -1,7 +1,9 @@
+using Payzo.Server.Modules.Accounts.Contracts;
+
 namespace Payzo.Server.Modules.Accounts.Sessions;
 
 /// <summary>The phone this request came from, and whether it is locked. <see cref="SessionStore"/> finds out.</summary>
-internal sealed class CurrentSession
+internal sealed class CurrentSession : ICurrentPhone
 {
     private Session? _session;
 

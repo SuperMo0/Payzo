@@ -1,18 +1,22 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Banks.Contracts;
+using Payzo.Server.Modules.Payments.Paying;
 using Payzo.Server.Operations;
 
 namespace Payzo.Server.Modules.Payments.Recipients;
 
 /// <summary>Somebody who can be paid.</summary>
 /// <param name="CustomerId">Only for the server.</param>
-/// <param name="Name">The full name, from the account where the money goes. The payer sees it before they approve.</param>
-/// <param name="Account">Where the money goes. The payer never sees more of it than the name.</param>
-internal sealed record Recipient(Guid CustomerId, string Name, PaymentAccount Account)
+/// <param name="Account">Where the money goes. The payer sees nothing of it but its name.</param>
+internal sealed record Recipient(Guid CustomerId, PaymentAccount Account)
 {
+    /// <summary>The full name, as the bank of that account has it. The payer sees it before they approve.</summary>
+    public string Name => Account.Name;
+
     /// <summary>Never the name, so it can't end up in a log by accident.</summary>
     public override string ToString() => $"{CustomerId}";
 }
@@ -32,7 +36,8 @@ internal readonly record struct SearchResult(Recipient? Recipient, IResult? Refu
 /// counts together, and nobody collects the names behind phone numbers.
 /// </summary>
 internal sealed class RecipientSearch(
-    IPhoneBook phones, IPaymentAccounts accounts, ICustomerProfile profile, CurrentCustomer customer, RateLimits limits, IOptions<PaymentsSettings> settings)
+    IPhoneBook phones, IPaymentAccounts accounts, ICustomerProfile profile, CurrentCustomer customer, RateLimits limits, IOptions<PaymentsSettings> settings,
+    PaymentsDbContext database, Seals seals, PaymentStore payments)
 {
     /// <summary>What the headers with the rest of the limit call it.</summary>
     private const string LimitName = "new-people";
@@ -65,8 +70,37 @@ internal sealed class RecipientSearch(
 
         return await phones.FindAsync(number, cancellationToken) is { } person
             && await accounts.FindReceivingAsync(person, cancellationToken) is { } account
-                ? new(new(person, account.Name, account), Refusal: null)
+                ? new(new(person, account), Refusal: null)
                 : Refuse(PaymentProblems.NotOnPayzo);
+    }
+
+    /// <summary>
+    /// The person who an earlier payment of the current customer was for, whatever became of it. So somebody can also try again
+    /// what was refused. It counts towards no limit: whoever has prepared a payment to somebody knows their name already.
+    /// </summary>
+    public async Task<SearchResult> FindAgainAsync(Guid payment, CancellationToken cancellationToken)
+    {
+        Payment? earlier;
+        await using (await database.Database.BeginTransactionAsync(cancellationToken))
+        {
+            earlier = await database.Payments.AsNoTracking().SingleOrDefaultAsync(one => one.Id == payment, cancellationToken);
+        }
+
+        if (earlier is null)
+        {
+            return Refuse(PaymentProblems.UnknownPayment);
+        }
+
+        // Otherwise somebody who can write to the database could put themselves into an old payment, and get the next one.
+        if (!seals.TryOpen(earlier, out _))
+        {
+            await payments.ReportAsync(earlier, ReportReason.BadSeal, cancellationToken);
+            return Refuse(PaymentProblems.UnknownPayment);
+        }
+
+        var id = earlier.RecipientId;
+        // They can get money in another account now, and with another name.
+        return await accounts.FindReceivingAsync(id, cancellationToken) is { } account ? new(new(id, account), Refusal: null) : Refuse(PaymentProblems.NotOnPayzo);
     }
 
     private static SearchResult Refuse(IResult refusal) => new(Recipient: null, refusal);

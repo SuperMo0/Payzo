@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
+using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Security;
 
 namespace Payzo.Server.Modules.Accounts.Sessions;
@@ -52,6 +53,7 @@ internal static class SessionExtensions
         services.AddSingleton<SessionStore>();
         services.AddSingleton<SessionLock>();
         services.AddScoped<CurrentSession>();
+        services.AddScoped<ICurrentPhone>(provider => provider.GetRequiredService<CurrentSession>());
         services.AddScoped<IAuthorizationHandler, IsUnlockedHandler>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, LockedAnswer>();
         services.AddAuthorizationBuilder().SetDefaultPolicy(

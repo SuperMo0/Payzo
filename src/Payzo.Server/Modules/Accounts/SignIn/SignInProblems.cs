@@ -24,7 +24,8 @@ internal static class SignInProblems
 
     public static ProblemHttpResult ObviousPin => Problem("obvious-pin", "This PIN is too easy to guess.");
 
-    public static ProblemHttpResult WrongPin => Problem("wrong-pin", "The PIN is wrong.");
+    /// <param name="triesLeft">In the answer it is <c>triesLeft</c>: how many more there are before the PIN has to wait.</param>
+    public static ProblemHttpResult WrongPin(int triesLeft) => Problem("wrong-pin", "The PIN is wrong.", more: ("triesLeft", triesLeft));
 
     /// <summary>Why no code was sent. None of these says whether the number has an account.</summary>
     public static ProblemHttpResult Of(NoCode refused, HttpContext context) => refused.Reason switch

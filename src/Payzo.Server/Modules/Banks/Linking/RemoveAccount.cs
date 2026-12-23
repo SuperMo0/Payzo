@@ -51,6 +51,8 @@ internal static class RemoveAccount
                         return LinkProblems.UnknownAccount;
                     case RemoveOutcome.ChooseReceivingAccount:
                         return LinkProblems.ChooseReceivingAccount;
+                    case RemoveOutcome.PaymentUnderway:
+                        return LinkProblems.PaymentUnderway;
                     default:
                         await permissions.GiveBackAsync(result.Unused!);
                         return Results.NoContent();

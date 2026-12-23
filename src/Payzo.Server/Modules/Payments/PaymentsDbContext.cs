@@ -1,0 +1,48 @@
+using Microsoft.EntityFrameworkCore;
+using Payzo.Server.Modules.Payments.Activity;
+using Payzo.Server.Modules.Payments.Intents;
+using Payzo.Server.Modules.Payments.Paying;
+using Payzo.Server.Modules.Payments.Repeats;
+
+namespace Payzo.Server.Modules.Payments;
+
+internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> options) : DbContext(options)
+{
+    public const string Schema = "payments";
+
+    public DbSet<Intent> Intents => Set<Intent>();
+
+    public DbSet<Payment> Payments => Set<Payment>();
+
+    /// <summary>
+    /// The payments of one payer. The table shows nobody else's anyway, so this is only for speed, wherever a query doesn't look for
+    /// one certain payment. A second policy shows all unfinished ones to <see cref="Carrying.CarryPayments"/>, and because of it
+    /// PostgreSQL would read those of everybody, only to leave them out again. With the payer's name in the query it reads theirs.
+    /// </summary>
+    public IQueryable<Payment> PaymentsOf(Guid payer) => Payments.Where(payment => payment.CustomerId == payer);
+
+    /// <summary>Those of a payer that nobody knows the end of, and whose money may not even have left. A settled one isn't one of them.</summary>
+    public IQueryable<Payment> UnderwayOf(Guid payer) => PaymentsOf(payer).Where(payment => payment.State == PaymentState.Sending || payment.State == PaymentState.Checking);
+
+    public DbSet<PaymentStep> Steps => Set<PaymentStep>();
+
+    public DbSet<PaymentRecord> Records => Set<PaymentRecord>();
+
+    public DbSet<PaymentEvent> Events => Set<PaymentEvent>();
+
+    public DbSet<PaymentReport> Reports => Set<PaymentReport>();
+
+    public DbSet<FirstResult> FirstResults => Set<FirstResult>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.ApplyConfiguration(new Intent.Configuration());
+        modelBuilder.ApplyConfiguration(new Payment.Configuration());
+        modelBuilder.ApplyConfiguration(new PaymentStep.Configuration());
+        modelBuilder.ApplyConfiguration(new PaymentRecord.Configuration());
+        modelBuilder.ApplyConfiguration(new PaymentEvent.Configuration());
+        modelBuilder.ApplyConfiguration(new PaymentReport.Configuration());
+        modelBuilder.ApplyConfiguration(new FirstResult.Configuration());
+    }
+}

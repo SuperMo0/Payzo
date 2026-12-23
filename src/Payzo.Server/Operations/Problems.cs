@@ -20,8 +20,9 @@ internal static class Problems
     public static ProblemHttpResult FromAnotherSite =>
         Problem("from-another-site", "This request came from another site.", StatusCodes.Status403Forbidden);
 
-    public static ProblemHttpResult Problem(string type, string title, int status = StatusCodes.Status400BadRequest) =>
-        TypedResults.Problem(type: Types + type, title: title, statusCode: status);
+    /// <param name="more">Something that the app has to know too (RFC 9457, section 3.2).</param>
+    public static ProblemHttpResult Problem(string type, string title, int status = StatusCodes.Status400BadRequest, params (string Name, object Value)[] more) =>
+        TypedResults.Problem(type: Types + type, title: title, statusCode: status, extensions: more.Select(one => KeyValuePair.Create(one.Name, (object?)one.Value)));
 
     /// <summary>Too many tries. The <c>Retry-After</c> header says in how many seconds the next one counts.</summary>
     public static ProblemHttpResult TooMany(

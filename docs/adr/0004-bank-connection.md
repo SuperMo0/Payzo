@@ -107,7 +107,7 @@ The recipient's bank answers in the same way what arrived. Our gateway knows a p
 ## The approval goes to the bank as proof
 
 - **Face ID or fingerprint:** the challenge that the phone signs is at least 16 random bytes, as [Web Authentication](https://www.w3.org/TR/webauthn-3/#sctn-cryptographic-challenges) asks for, followed by a hash of what the person saw: account, recipient, amount and fee. So the signature shows later that this person approved exactly this. Payzo sends it beside the `pain.001`, in the same JWT, with everything needed to check it.
-- **PIN:** there is no such proof. The message only says that Payzo checked the PIN, and when.
+- **PIN:** there is no such proof. The message only says that Payzo checked the PIN, and when. Payzo saves with each payment what it was approved with, and tells the bank nothing else. Until #35, only the PIN approves a payment.
 - **A bank can check it before it pays,** if it kept the passkey's public key when the person linked the account. A key that comes with the payment proves nothing against a Payzo that was taken over (BANK-9).
 
 ## Signatures

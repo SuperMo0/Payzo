@@ -19,14 +19,15 @@ internal sealed record RateLimit(string Counter, bool IsAllowed, long Most, long
 {
     /// <summary>
     /// Tells somebody who is signed in how much is left, in the headers of the draft standard for that
-    /// (docs/agents/standards.md). Never use it before a phone number is proven.
+    /// (docs/agents/standards.md). A request that counts for several limits has a line for each. Never use it before a phone
+    /// number is proven.
     /// </summary>
     /// <param name="context">The request that was counted.</param>
     /// <param name="name">What the limit is about, such as <c>bank-links</c>.</param>
     public void TellSignedInPerson(HttpContext context, string name)
     {
-        context.Response.Headers["RateLimit-Policy"] = $"\"{name}\";q={Most};w={(int)Window.TotalSeconds}";
-        context.Response.Headers["RateLimit"] = $"\"{name}\";r={Left};t={(int)Math.Ceiling(EndsIn.TotalSeconds)}";
+        context.Response.Headers.Append("RateLimit-Policy", $"\"{name}\";q={Most};w={(int)Window.TotalSeconds}");
+        context.Response.Headers.Append("RateLimit", $"\"{name}\";r={Left};t={(int)Math.Ceiling(EndsIn.TotalSeconds)}");
     }
 }
 

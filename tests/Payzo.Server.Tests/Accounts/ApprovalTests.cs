@@ -6,14 +6,14 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using Mono.Cecil;
-using Mono.Cecil.Cil;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts;
 using Payzo.Server.Modules.Accounts.Approvals;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Accounts.Passkeys;
 using Payzo.Server.Modules.Accounts.Sessions;
+
+using Payzo.Server.Tests.Payments;
 
 namespace Payzo.Server.Tests.Accounts;
 
@@ -317,25 +317,7 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
     /// one up.
     /// </summary>
     [Fact]
-    public void Only_what_has_checked_a_proof_makes_an_approval()
-    {
-        using var assembly = AssemblyDefinition.ReadAssembly(typeof(Program).Assembly.Location);
-
-        string[] makers =
-        [
-            .. (from type in assembly.MainModule.GetTypes()
-                from method in type.Methods
-                where method.HasBody
-                from instruction in method.Body.Instructions
-                where instruction.OpCode == OpCodes.Newobj && ((MethodReference)instruction.Operand).DeclaringType.FullName == typeof(Approval).FullName
-                select Outermost(type).Name).Distinct().Order(StringComparer.Ordinal),
-        ];
-
-        Assert.Equal([nameof(ApprovalsInAdvance), nameof(Proofs)], makers);
-
-        // The compiler puts an async method into a type of its own, inside of the one that has it.
-        static TypeDefinition Outermost(TypeDefinition type) => type.DeclaringType is { } outer ? Outermost(outer) : type;
-    }
+    public void Only_what_has_checked_a_proof_makes_an_approval() => Assert.Equal([nameof(ApprovalsInAdvance), nameof(Proofs)], ServerCode.MakersOf<Approval>());
 
     /// <summary>
     /// An endpoint that asks for a proof and then doesn't look at it would let everybody in. A new one needs a line here,
@@ -344,10 +326,13 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
     [Fact]
     public async Task Every_endpoint_that_takes_a_proof_refuses_a_wrong_PIN()
     {
+        var payer = await server.NewPersonAsync(copy: _copy.Http);
+        var intent = await payer.IntentAsync(await server.NewPersonAsync(), 100);
         (string Endpoint, string Body)[] tried =
         [
             ("POST /api/v1/account-removals", """{ "account": "01938f00-0000-7000-8000-000000000001", "pin": "999111" }"""),
             ("POST /api/v1/approvals", """{ "for": "changePin", "pin": "999111" }"""),
+            ("POST /api/v1/payments", $$"""{ "intentId": "{{intent}}", "pin": "999111" }"""),
             ("POST /api/v1/session/unlock", """{ "pin": "999111" }"""),
             ("PUT /api/v1/receiving-account", """{ "account": "01938f00-0000-7000-8000-000000000001", "pin": "999111" }"""),
         ];
@@ -359,9 +344,13 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
 
         foreach (var (endpoint, body) in tried)
         {
-            using var content = new StringContent(body, new System.Net.Http.Headers.MediaTypeHeaderValue("application/json"));
-            var (method, address) = endpoint.Split(" /api/v1") is [var left, var right] ? (new HttpMethod(left), right) : default;
-            Assert.Equal((endpoint, "wrong-pin"), (endpoint, (await _phone.SendAsync(method, address, content)).Problem));
+            var refused = endpoint.Split(" /api/v1") switch
+            {
+                ["POST", var address] => await payer.Browser.PostWithKeyAsync(address, body),
+                ["PUT", var address] => await payer.Browser.SendAsync(HttpMethod.Put, address, JsonElement.Parse(body)),
+                _ => throw new NotSupportedException(endpoint),
+            };
+            Assert.Equal((endpoint, "wrong-pin"), (endpoint, refused.Problem));
         }
 
         static bool TakesProof(Type? request) =>

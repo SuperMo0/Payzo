@@ -49,9 +49,11 @@ public sealed class SignedMessages(TimeProvider time)
         }
     }
 
-    public string Sign(Envelope envelope, string text, SecurityKey key)
+    /// <param name="notAfter">When the message must not count any more, if that is earlier than usual.</param>
+    public string Sign(Envelope envelope, string text, SecurityKey key, DateTimeOffset? notAfter = null)
     {
         var now = time.GetUtcNow().UtcDateTime;
+        var usual = now + CountsFor;
         var claims = new Dictionary<string, object> { [JwtRegisteredClaimNames.Jti] = envelope.Id, [TextClaim] = text };
         if (envelope.AnswerTo is { } question)
         {
@@ -64,7 +66,7 @@ public sealed class SignedMessages(TimeProvider time)
             Issuer = envelope.Sender,
             Audience = envelope.Receiver,
             IssuedAt = now,
-            Expires = now + CountsFor,
+            Expires = notAfter?.UtcDateTime is { } early && early < usual ? early : usual,
             Claims = claims,
             SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.EcdsaSha256),
         });

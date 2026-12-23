@@ -1,0 +1,113 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Payzo.Server.Modules.Accounts.Contracts;
+using Payzo.Server.Modules.Payments.Intents;
+using Payzo.Server.Security;
+
+namespace Payzo.Server.Modules.Payments.Paying;
+
+/// <summary>
+/// An approved intent, and how it stands. This is what the server works with, and it knows both banks. What each of the two
+/// people sees is in their own <see cref="Activity.PaymentRecord"/>.
+/// </summary>
+internal sealed class Payment
+{
+    /// <summary>Made by us. The bank knows the payment by it (<c>EndToEndId</c>).</summary>
+    public required Guid Id { get; init; }
+
+    /// <summary>The payer.</summary>
+    public required Guid CustomerId { get; init; }
+
+    public required Guid RecipientId { get; init; }
+
+    /// <summary>Each intent becomes one payment at most, and the table's index makes sure of it.</summary>
+    public required Guid IntentId { get; init; }
+
+    /// <summary>Goes along from bank to bank. ISO wants a UUID of version 4.</summary>
+    public required Guid Uetr { get; init; }
+
+    public required Guid FromAccountId { get; init; }
+
+    public required string FromBank { get; init; }
+
+    public required EncryptedText FromAccount { get; init; }
+
+    public required string ToBank { get; init; }
+
+    public required EncryptedText ToAccount { get; init; }
+
+    /// <summary>Whether a bank has said whose account that is. What goes to others has a limit of its own (<see cref="Limits.SendingLimits"/>).</summary>
+    public required bool NameIsChecked { get; init; }
+
+    /// <summary>For the recipient's record, which is made when the money has left.</summary>
+    public required EncryptedText PayerName { get; init; }
+
+    public required EncryptedText? Note { get; init; }
+
+    public required long Amount { get; init; }
+
+    public required string Currency { get; init; }
+
+    public required long Fee { get; init; }
+
+    /// <summary>What the payer approved it with. The bank hears it.</summary>
+    public required ApprovedWith ApprovedWith { get; init; }
+
+    public required DateTimeOffset ApprovedAt { get; init; }
+
+    /// <summary>Says that the server itself saved this, after an approval (<see cref="Seals"/>). Without it nothing is sent.</summary>
+    public string Seal { get; set; } = "";
+
+    public required PaymentState State { get; init; }
+
+    /// <summary>When the first instruction went out. From then on, the bank may have moved the money.</summary>
+    public DateTimeOffset? SentAt { get; init; }
+
+    /// <summary>
+    /// When the payer's bank first showed that it has the instruction. From then on, "I don't know it" from this bank means
+    /// nothing any more.
+    /// </summary>
+    public DateTimeOffset? HeardAt { get; init; }
+
+    /// <summary>
+    /// When Payzo first heard that it may not use the account any more. It explains a refusal, and is never the reason for one:
+    /// nobody has signed it.
+    /// </summary>
+    public DateTimeOffset? ForbiddenAt { get; init; }
+
+    /// <summary>When the money left, if the payment was settled before it ended. Then it can't be refused any more.</summary>
+    public DateTimeOffset? LeftAt { get; init; }
+
+    /// <summary>When somebody has to take care of it next. While a copy of the server does, this is a little ahead.</summary>
+    public required DateTimeOffset NextAt { get; init; }
+
+    internal sealed class Configuration : IEntityTypeConfiguration<Payment>
+    {
+        public void Configure(EntityTypeBuilder<Payment> builder)
+        {
+            builder.ToTable("payments", table =>
+            {
+                table.HasCheckConstraint("ck_payments_amount", "amount > 0 and fee >= 0");
+                table.HasCheckConstraint("ck_payments_currency", "currency = 'SYP'");
+                table.HasCheckConstraint("ck_payments_state", PaymentStates.OneOfThem);
+            });
+            builder.Property(payment => payment.Id).ValueGeneratedNever();
+            builder.Property(payment => payment.FromAccount).HasConversion(EncryptedText.Column);
+            builder.Property(payment => payment.ToAccount).HasConversion(EncryptedText.Column);
+            builder.Property(payment => payment.PayerName).HasConversion(EncryptedText.Column);
+            builder.Property(payment => payment.Note).HasConversion(EncryptedText.Column);
+            builder.Property(payment => payment.NameIsChecked).HasDefaultValue(true);
+            builder.Property(payment => payment.ApprovedWith).HasConversion<string>();
+            builder.Property(payment => payment.State).HasConversion(state => state.ToText(), text => PaymentStates.Read(text));
+            builder.HasOne<Intent>().WithMany().HasForeignKey(payment => payment.IntentId).OnDelete(DeleteBehavior.Restrict);
+            builder.HasIndex(payment => payment.IntentId).IsUnique();
+            builder.HasIndex(payment => payment.Uetr).IsUnique();
+            builder.HasIndex(payment => new { payment.CustomerId, payment.RecipientId });
+            builder.HasIndex(payment => new { payment.CustomerId, payment.ApprovedAt }); // for the limits of a day and a month
+            builder.HasIndex(payment => payment.NextAt).HasFilter(Unfinished);
+        }
+    }
+
+    /// <summary>Those that somebody still has to take care of.</summary>
+    public const string Unfinished = "state in ('sending', 'checking', 'settled')";
+}

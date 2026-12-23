@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Payzo.Server.Tests.Banks;
+using Payzo.Server.Tests.Payments;
 using StackExchange.Redis;
 
 namespace Payzo.Server.Tests.Accounts;
@@ -49,6 +50,8 @@ public sealed class AccessTests(PayzoServer server)
         { "POST", "/bank-links/answer", """{ "connection": "test-banks", "code": "a", "state": "b", "iss": "c" }""" },
         { "POST", "/me/passkey", """{ "passkey": {} }""" },
         { "POST", "/me/passkey/options", null },
+        { "POST", "/payment-intents", """{ "fromAccountId": "019b0000-0000-7000-8000-000000000001", "phone": "0944123456", "amount": 100 }""" },
+        { "POST", "/payments", """{ "intentId": "019b0000-0000-7000-8000-000000000001", "pin": "481516" }""" },
         { "POST", "/receiving-account/options", """{ "account": "01938f00-0000-7000-8000-000000000001" }""" },
         { "POST", "/recipients/search", """{ "phone": "0944123456" }""" },
         { "POST", "/session/activity", null },
@@ -186,7 +189,12 @@ public sealed class AccessTests(PayzoServer server)
         var browser = new Browser(copy.Http);
         var id = await server.IdOfAsync(await browser.SignUpWithNewNumberAsync());
         Assert.Equal(HttpStatusCode.NoContent, (await browser.LinkAsync(server.Bank)).Status);
-        var account = (await browser.GetAsync("/linked-accounts")).Body[0].GetProperty("id").GetString();
+        var account = (await browser.GetAsync("/linked-accounts")).Body[0].GetProperty("id").GetGuid();
+        var payer = new Person(browser, Phone: "", Name: "", account, AccountNumber: "");
+        var recipient = await server.NewPersonAsync();
+        var intent = await payer.IntentAsync(recipient, 100);
+        var payment = (await payer.ApproveAsync(intent)).Body.GetProperty("id").GetGuid();
+        await payer.UntilAsync(payment, "completed"); // from here on, nobody takes care of it any more
         await browser.AskForCodeAsync(Browser.NewNumber());
         var before = await EverythingAboutAsync(id, copy);
         Assert.Contains(before, line => line.Contains("last_used_at", StringComparison.Ordinal));
@@ -194,7 +202,10 @@ public sealed class AccessTests(PayzoServer server)
 
         foreach (var address in EndpointsOf(server.Services).Select(NameOf).Where(endpoint => endpoint.StartsWith("GET ", StringComparison.Ordinal)))
         {
-            var opened = address["GET /api/v1".Length..].Replace("/linked-accounts/{id:guid}", $"/linked-accounts/{account}", StringComparison.Ordinal);
+            var opened = address["GET /api/v1".Length..]
+                .Replace("/linked-accounts/{id:guid}", $"/linked-accounts/{account}", StringComparison.Ordinal)
+                .Replace("/payment-intents/{id:guid}", $"/payment-intents/{intent}", StringComparison.Ordinal)
+                .Replace("/payments/{id:guid}", $"/payments/{payment}", StringComparison.Ordinal);
             Assert.DoesNotContain("{", opened, StringComparison.Ordinal); // it needs a value here
             Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(opened)).Status);
         }

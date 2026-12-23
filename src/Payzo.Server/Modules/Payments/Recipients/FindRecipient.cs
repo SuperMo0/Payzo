@@ -3,10 +3,18 @@ using System.ComponentModel.DataAnnotations;
 namespace Payzo.Server.Modules.Payments.Recipients;
 
 /// <param name="Phone">As people type it. It comes in the body, because an address stays in logs.</param>
-internal sealed record FindRecipientRequest([property: Required, MaxLength(50)] string Phone);
+internal sealed record FindRecipientRequest([property: Required, MaxLength(50)] string Phone)
+{
+    /// <summary>Never the number, so it can't end up in a log by accident.</summary>
+    public override string ToString() => "****";
+}
 
 /// <param name="Name">The full name, as the person's bank has it.</param>
-internal sealed record RecipientResponse(string Name);
+internal sealed record RecipientResponse(string Name)
+{
+    /// <summary>Never the name, so it can't end up in a log by accident.</summary>
+    public override string ToString() => "****";
+}
 
 internal static class FindRecipient
 {

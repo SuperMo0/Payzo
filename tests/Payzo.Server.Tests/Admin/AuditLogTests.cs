@@ -25,7 +25,7 @@ public sealed class AuditLogTests
         // Nobody can add a kind anywhere else.
         Assert.DoesNotContain(typeof(AuditDetails).Assembly.GetTypes(), type => type.IsSubclassOf(typeof(AuditDetails)) && type.DeclaringType != typeof(AuditDetails));
 
-        static bool IsHarmless(Type type) => type.IsEnum || type == typeof(Guid) || type == typeof(long) || type == typeof(bool) || type == typeof(AuditWord);
+        static bool IsHarmless(Type type) => type.IsEnum || type == typeof(Guid) || type == typeof(long) || type == typeof(bool) || type == typeof(AuditWord) || type == typeof(AuditCode) || type == typeof(AuditHash);
     }
 
     [Theory]
@@ -60,6 +60,17 @@ public sealed class AuditLogTests
 
         Assert.DoesNotContain(word.Trim() is { Length: > 0 } text ? text : "nothing", error.Message, StringComparison.Ordinal); // it ends in a log
     }
+
+    /// <summary>A bank can write anything where a code belongs. What isn't one is left out, and stops nobody's payment.</summary>
+    [Theory]
+    [InlineData("ACCC", "ACCC")]
+    [InlineData("RJCT AM04", "RJCT AM04")]
+    [InlineData("RJCT MS03 ?", "RJCT MS03 ?")]
+    [InlineData("سلمى", "?")]
+    [InlineData("RJCT 1000 0000 0001", "RJCT ? ? ?")]
+    [InlineData("rjct Salma", "? ?")]
+    [InlineData("", "?")]
+    public void Of_what_a_bank_wrote_only_the_codes_get_in(string written, string kept) => Assert.Equal(kept, new AuditCode(written).ToString());
 
     private static IEnumerable<(string Name, Type Type)> PartsOf(Type kind) =>
         from property in kind.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)

@@ -30,10 +30,13 @@ updates:
       prefix: chore
       include: scope
     groups:
+      # Playwright gets a pull request of its own, because its browsers have to follow (see browsers below).
       app-packages:
         update-types: [minor, patch]
+        exclude-patterns: ["@playwright/test"]
       app-packages-major:
         update-types: [major]
+        exclude-patterns: ["@playwright/test"]
     ignore:
       # Follows the Node version we run, which is changed by hand (see docker below).
       - dependency-name: "@types/node"
@@ -72,6 +75,19 @@ updates:
     groups:
       images-we-run:
         patterns: ["*"]
+
+  # The browsers for the tests on GitHub. They need the same version as @playwright/test, which comes in another
+  # pull request, and scripts/playwright-version.test.mjs refuses one without the other. So copy the new line with
+  # "image:" into the pull request for @playwright/test, and close the one for the browsers.
+  - package-ecosystem: docker-compose
+    directory: /.github/browsers
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
 
   - package-ecosystem: github-actions
     directory: /

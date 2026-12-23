@@ -25,6 +25,10 @@ const EXPLAINED = [
   "wrong-passkey",
   "challenge-over",
   "approval-needed",
+  "too-many-intents",
+  "too-many-underway",
+  "payment-underway",
+  "recipient-changed",
 ] as const
 
 /** Finds the words for an error, and for what to do next. Everything unexpected is also recorded. */

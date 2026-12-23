@@ -1,3 +1,6 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Payzo.Server.Database;
+
 namespace Payzo.Server.Modules.Banks.Contracts;
 
 /// <summary>The linked accounts, as far as other modules need them.</summary>
@@ -16,6 +19,17 @@ internal interface IPaymentAccounts
     /// </summary>
     /// <returns>Null if money arrives in no account that Payzo can use, for example because they have linked none.</returns>
     Task<PaymentAccount?> FindReceivingAsync(Guid customer, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The same, for whoever saves something about this customer and needs to know where they get money at that moment. It asks
+    /// over that transaction, which has to be for this customer meanwhile (<see cref="ForAnotherCustomer.AsCustomerAsync"/>). A
+    /// request that holds one connection and waits for a second can stop the whole server.
+    /// </summary>
+    Task<PaymentAccount?> FindReceivingAsync(DatabaseFacade transaction, Guid customer, CancellationToken cancellationToken);
+
+    /// <summary>What people call a bank, in the language that the app asks for.</summary>
+    /// <param name="bank">Its id. Payments remember it longer than Payzo may reach the bank, and then it is all there is.</param>
+    string NameOf(string bank);
 }
 
 /// <param name="Id">Of the linked account.</param>
@@ -28,6 +42,12 @@ internal interface IPaymentAccounts
 /// </param>
 internal sealed record PaymentAccount(Guid Id, string Bank, string Number, string Name)
 {
+    /// <summary>
+    /// False for an account whose bank can't say whose it is (ADR 0008), so that nobody has checked the name. Less can be sent to
+    /// such accounts. Whoever finds an account has to say it: there is no default that somebody could forget to change.
+    /// </summary>
+    public required bool NameIsChecked { get; init; }
+
     /// <summary>Never the number or the name, so they can't end up in a log by accident.</summary>
     public override string ToString() => $"{Id} at {Bank}";
 }
