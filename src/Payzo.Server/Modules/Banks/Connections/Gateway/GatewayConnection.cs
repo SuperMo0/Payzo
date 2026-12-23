@@ -401,7 +401,7 @@ internal sealed partial class GatewayConnection(
             var report = error is AnswerDoesNotFitException ? MessageReport.DoesNotFit : MessageReport.Unreadable;
             try
             {
-                await kept.KeepAsync(message with { Report = report == MessageReport.DoesNotFit ? null : MessageReport.DoesNotFit }, cancellationToken);
+                await kept.KeepAsync(message with { Report = report }, cancellationToken);
             }
             catch (Exception problem)
             {
