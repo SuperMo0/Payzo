@@ -7,6 +7,7 @@ import {
 } from "react"
 import { cn } from "./lib/cn.ts"
 import { useLook } from "./lib/look.ts"
+import { wantsLessMotion } from "./lib/motion.ts"
 import { Flat } from "./logo.tsx"
 import ballDark from "./logo/ball-dark.avif?no-inline"
 import ballDarkOld from "./logo/ball-dark.webp?no-inline"
@@ -105,11 +106,7 @@ function useHops(ball: RefObject<HTMLElement | null>, wanted: boolean) {
   useEffect(() => {
     if (!wanted) return
     const hop = () => {
-      if (
-        document.hidden ||
-        matchMedia("(prefers-reduced-motion: reduce)").matches
-      )
-        return
+      if (document.hidden || wantsLessMotion()) return
       ball.current?.animate(
         [
           { transform: "none", easing: UP },

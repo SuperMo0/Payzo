@@ -9,6 +9,7 @@ import {
   inDigits,
 } from "./lib/format.ts"
 import { type Preferences, useLook } from "./lib/look.ts"
+import { wantsLessMotion } from "./lib/motion.ts"
 
 type AmountProps = {
   /** A whole number of hundredths of a lira, as the API sends it. */
@@ -103,8 +104,7 @@ const COUNTS_FOR_MS = 720
  * meanwhile: it keeps the room, and whoever listens or copies gets nothing else.
  */
 function countUp(real: HTMLElement, amount: number, look: Preferences) {
-  if (amount <= 0 || matchMedia("(prefers-reduced-motion: reduce)").matches)
-    return undefined
+  if (amount <= 0 || wantsLessMotion()) return undefined
   const counter = real.cloneNode() as HTMLElement
   counter.ariaHidden = "true"
   counter.classList.add("absolute", "start-0", "top-0")

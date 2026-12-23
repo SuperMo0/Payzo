@@ -111,7 +111,7 @@ It's the one shape of the brand, and it's used **only where something lands**: S
 - For a ball with the diameter `b`: the hole has the radius 0.6b, its centre is 0.06b below the panel's edge, and its two shoulders have the radius 0.22b. The ball's top is 0.44b above the edge.
 - Shape: `web/packages/ui/src/seat.svg`, which the class `seat` uses as a mask. The sketch cuts a hole out of the whole panel instead, with `mask-composite: exclude`.
 - **A trap:** where the panel's edge falls between two pixels, a hole that is cut out leaves a thin line across it. The sketch hides that by cutting off the first pixel. The app draws only what is left of the panel, so there is nothing that could stay. `home.spec.ts` looks at it with four pixel ratios, also 2.625, where the line was strongest.
-- Sizes of `b`: bar 60, sent and money arrives `min(112px, 29cqw, 14cqh)`, first screen `min(73cqw, (100cqh − 352px) / 1.16)`.
+- Sizes of `b`: bar 60, sent and money arrives `min(112px, 29cqw, 14cqh)`, first screen `min(73cqw, 76cqh)` of the room that the words leave (`stage.css`).
 - In forced colours (high contrast on Windows), the panel needs a border.
 
 ## 6. Screens
@@ -126,18 +126,18 @@ A light blue ball sits in a giant seat, and the logo stands on it as a 3D object
 
 Around the ball are five small things: a note and four coins, together **18.6 kB** as AVIF.
 
-Places as parts of the ball's size `B`, from its middle (x to the right, y down), and the width:
+Places as parts of the ball's size `B`, from its middle (x to the right, y down), and the width. They are in `stage.css`:
 
 | Picture | x, y, width |
 | --- | --- |
-| `note`, turned −4° | −.45, −.44, .46 |
+| `note`, turned −4° | −.443, −.44, .46 |
 | `coin-orange` | .47, .33, .35 |
-| `coin-sky`, turned 6° | .54, −.40, .27 |
+| `coin-sky`, turned 6° | .53, −.40, .27 |
 | `coin-light`, −8°, blurred 1.2 px, behind the ball | .14, −.77, .16 |
-| `coin-night`, turned 8° | −.60, −.02, .17 |
+| `coin-night`, turned 8° | −.585, −.02, .17 |
 
 - They are decoration: `alt=""`, `pointer-events: none`, never behind words, never under a button.
-- The far one is hidden when the screen is lower than 760 px (830 px in English, because the title has two lines). Below 640 px, the others move 10% closer to the middle.
+- The far one is hidden when the screen is lower than 760 px (830 px in English, because the title has two lines). The others keep their places on every phone, because they are parts of the ball, and the ball gets smaller with the room.
 - In the app they float for three seconds and then rest. People must be able to stop what moves by itself for longer than five seconds (WCAG 2.2.2).
 - They load **after** the text. If they are late or fail, the screen is complete without them.
 

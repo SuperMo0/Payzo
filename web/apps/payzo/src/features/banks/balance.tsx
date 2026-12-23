@@ -22,10 +22,11 @@ import "./account-words"
 const COUNTS_FOR = 60_000
 
 /** Asks the bank each time somebody looks, and remembers nothing afterwards. */
-function useBalance(id: string) {
+function useBalance(id: string, isWanted = true) {
   const isOffline = useOffline()
   const balance = useGetBalance(id, {
     query: {
+      enabled: isWanted,
       staleTime: COUNTS_FOR,
       refetchOnWindowFocus: "always",
       gcTime: 0,
@@ -47,7 +48,8 @@ function useBalance(id: string) {
     ask: () => void balance.refetch(),
   }
 }
-type Problem = NonNullable<ReturnType<typeof useBalance>["problem"]>
+type Balance = ReturnType<typeof useBalance>
+type Problem = NonNullable<Balance["problem"]>
 
 type LargeProps = {
   account: LinkedAccountResponse
@@ -57,32 +59,50 @@ type LargeProps = {
 
 /** What is in the main account, as far as the bank says it and the person wants to see it. */
 export function LargeBalance({ account, others }: LargeProps) {
-  const { t } = useTranslation()
   const isHidden = useLook((look) => look.balance === "hidden")
-  if (!account.showsBalance)
-    return (
-      <Center>
-        <p className="text-xl font-bold">{t("balance.notShown.title")}</p>
-        <p className="mb-4 text-muted">
-          {t("balance.notShown.text", { bank: account.bank })}
-        </p>
-        <WhichAccount account={account} others={others} withHideButton />
-      </Center>
-    )
-  if (isHidden)
-    return (
-      <Center>
+  const { id, bank, showsBalance } = account
+  const balance = useBalance(id, showsBalance && !isHidden)
+  return (
+    <div className="flex flex-col items-center px-2 text-center">
+      {!showsBalance ? (
+        <NotShown bank={bank} />
+      ) : isHidden ? (
         <HiddenBalance className="flex h-20 items-center text-2xl lowest:h-16" />
-        <Label bank={account.bank} />
-        <WhichAccount account={account} others={others} />
-      </Center>
-    )
-  return <LargeLiveBalance account={account} others={others} />
+      ) : balance.problem ? (
+        <NoBalance {...balance} problem={balance.problem} large />
+      ) : (
+        <LargeNumber amount={balance.amount} />
+      )}
+      <BelowTheNumber
+        account={account}
+        others={others}
+        hasNumber={showsBalance && (isHidden || !balance.problem)}
+        isNow={!isHidden && balance.isNow}
+      />
+    </div>
+  )
 }
 
-const Center = ({ children }: { children: ReactNode }) => (
-  <div className="flex flex-col items-center px-2 text-center">{children}</div>
-)
+function NotShown({ bank }: { bank: string }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <p className="text-xl font-bold">{t("balance.notShown.title")}</p>
+      <p className="mb-4 text-muted">{t("balance.notShown.text", { bank })}</p>
+    </>
+  )
+}
+
+const LargeNumber = ({ amount }: Pick<Balance, "amount">) =>
+  amount === undefined ? (
+    <Loading className="flex h-20 items-center lowest:h-16">
+      <Skeleton className="h-15 w-60" />
+    </Loading>
+  ) : (
+    <p className="flex h-20 w-full items-center lowest:h-16">
+      <Amount amount={amount} large counts />
+    </p>
+  )
 
 function HiddenBalance({ className }: { className?: string }) {
   const { t } = useTranslation()
@@ -97,8 +117,11 @@ function HiddenBalance({ className }: { className?: string }) {
 function HideButton() {
   const { t } = useTranslation()
   const isHidden = useLook((look) => look.balance === "hidden")
+  const eye = useRef<HTMLButtonElement>(null)
+  useFocusOnContentAfter(eye) // there is nothing to hide when the bank turns out to be silent
   return (
     <IconButton
+      ref={eye}
       icon={isHidden ? EyeOff : Eye}
       label={t(isHidden ? "balance.show" : "balance.hide")}
       className="-my-1 bg-transparent"
@@ -109,74 +132,79 @@ function HideButton() {
   )
 }
 
-/** Whose money it is and where it lies, because Payzo never holds any. */
-function Label({ bank, isNow = false }: { bank: string; isNow?: boolean }) {
+const WHICH =
+  "-mt-2 mb-4 flex min-h-6 flex-wrap items-center justify-center gap-x-2 text-sm text-muted lowest:-mt-1"
+
+type BelowProps = LargeProps & {
+  /** There is a number above, or the dots that hide it. Otherwise there is the reason why not. */
+  hasNumber: boolean
+  isNow: boolean
+}
+
+/**
+ * Whose money it is and where it lies, because Payzo never holds any. With several accounts, also which one this is.
+ * The eye has the same place in here with a number and without one. So whoever presses it with a keyboard stays on it.
+ */
+function BelowTheNumber({ account, others, hasNumber, isNow }: BelowProps) {
   const { t } = useTranslation()
+  const { bank, showsBalance } = account
+  const hasOthers = others.length > 0
+  if (!hasNumber && !hasOthers) return null
   return (
-    <div className="mb-2 flex min-h-11 items-center gap-1 text-sm text-muted lowest:-my-1 lowest:leading-tight">
-      <p>{t(isNow ? "balance.now" : "balance.at", { bank })}</p>
-      <HideButton />
-    </div>
+    <>
+      <div
+        className={
+          hasNumber
+            ? "mb-2 flex min-h-11 items-center gap-1 text-sm text-muted lowest:mb-0 lowest:min-h-9 lowest:leading-tight"
+            : WHICH
+        }
+      >
+        {hasNumber ? (
+          <p className="lowest:py-2">
+            {t(isNow ? "balance.now" : "balance.at", { bank })}
+          </p>
+        ) : (
+          <WhichAccount
+            account={account}
+            others={others}
+            withBank={showsBalance}
+          />
+        )}
+        {hasNumber || others.some((other) => other.showsBalance) ? (
+          <HideButton />
+        ) : null}
+      </div>
+      {hasNumber && hasOthers ? (
+        <div className={WHICH}>
+          <WhichAccount account={account} others={others} />
+        </div>
+      ) : null}
+    </>
   )
 }
 
 type WhichAccountProps = LargeProps & {
   /** Nothing above names the bank. That counts more now than where money arrives. */
   withBank?: boolean
-  /** There is no `Label` above, whose button would hide the other balances. */
-  withHideButton?: boolean
 }
 
-/** With several accounts: which one the large one is, and that money arrives there. */
+/** Which one of several accounts the large one is, and that money arrives there. */
 function WhichAccount({
-  account: { bank, ending, receives },
+  account: { bank, ending, name, receives },
   others,
   withBank = false,
-  withHideButton = false,
 }: WhichAccountProps) {
   const { t } = useTranslation()
   const look = useLook()
-  if (others.length === 0) return null
+  // The greeting has the name of the account in which money arrives. If there is none, it has no name.
+  const isNamed = !receives && others.some((other) => other.name !== name)
   return (
-    <div className="-mt-2 mb-4 flex min-h-6 flex-wrap items-center justify-center gap-x-2 text-sm text-muted">
+    <>
       {withBank ? <bdi>{bank}</bdi> : null}
       <p>{t("home.accounts.short", { digits: inDigits(ending, look) })}</p>
+      {isNamed ? <bdi>{name}</bdi> : null}
       {receives && !withBank ? <Badge>{t("accounts.receives")}</Badge> : null}
-      {withHideButton && others.some(({ showsBalance }) => showsBalance) ? (
-        <HideButton />
-      ) : null}
-    </div>
-  )
-}
-
-function LargeLiveBalance({ account, others }: LargeProps) {
-  const { amount, isNow, problem, isAsking, ask } = useBalance(account.id)
-  if (problem)
-    return (
-      <Center>
-        <NoBalance problem={problem} isAsking={isAsking} ask={ask} large />
-        <WhichAccount
-          account={account}
-          others={others}
-          withBank
-          withHideButton
-        />
-      </Center>
-    )
-  return (
-    <Center>
-      {amount === undefined ? (
-        <Loading className="flex h-20 items-center lowest:h-16">
-          <Skeleton className="h-15 w-60" />
-        </Loading>
-      ) : (
-        <p className="flex h-20 w-full items-center lowest:h-16">
-          <Amount amount={amount} large counts />
-        </p>
-      )}
-      <Label bank={account.bank} isNow={isNow} />
-      <WhichAccount account={account} others={others} />
-    </Center>
+    </>
   )
 }
 

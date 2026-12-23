@@ -51,9 +51,10 @@ router.subscribe("onRendered", ({ fromLocation, pathChanged }) => {
   const moving = untilSettled()
   const start = moving ? main : (field ?? main)
   start?.focus({ preventScroll: true })
-  // The phone's keyboard would come up over a large movement.
-  void moving?.then(() => {
-    if (document.activeElement === main) field?.focus({ preventScroll: true })
+  // The phone's keyboard would come up over a large movement, and it is in the way of whoever wants something else.
+  void moving?.then((tapped) => {
+    if (document.activeElement === main && !tapped?.closest("a, button"))
+      field?.focus({ preventScroll: true })
   })
 })
 

@@ -198,16 +198,21 @@ export async function expectFits(page: Page) {
 
 const sticksOut = (page: Page, textSize: string) =>
   page.evaluate((size) => {
-    /** The bar and what lies above it. People scroll, and it covers nothing any more. */
-    const isBar = (element: Element) =>
-      element.closest("nav, [data-stage], .sticky") !== null
+    /** Words that nobody sees, and the bar with what lies above it: people scroll, and that covers nothing any more. */
+    const isLeftOut = (element: Element) =>
+      element.closest("nav, [data-stage], .sticky, .sr-only") !== null
+    /** A dialog lies over the whole page on purpose. So only what is in the same one can cover something. */
+    const layerOf = (element: Element | null): Element | null =>
+      !element || getComputedStyle(element).position === "fixed"
+        ? element
+        : layerOf(element.parentElement)
     /** The lines of words that have such a box on them. */
     const covered = (boxes: Element[]) => {
       const lines: string[] = []
       const walker = document.createTreeWalker(document.body, 4) // text only
       for (let text = walker.nextNode(); text; text = walker.nextNode()) {
         const element = text.parentElement!
-        if (isBar(element) || !element.checkVisibility()) continue
+        if (isLeftOut(element) || !element.checkVisibility()) continue
         const range = document.createRange()
         range.selectNodeContents(text)
         for (const line of range.getClientRects()) {
@@ -228,6 +233,7 @@ const sticksOut = (page: Page, textSize: string) =>
               from < bottom &&
               to > top &&
               !it.contains(element) &&
+              layerOf(it) === layerOf(element) &&
               // Later in the page, so it lies above.
               (element.compareDocumentPosition(it) & 4) !== 0
             )
@@ -259,7 +265,7 @@ const sticksOut = (page: Page, textSize: string) =>
     )
     const boxes = Array.from(document.body.querySelectorAll("*")).filter(
       (element) =>
-        !isBar(element) &&
+        !isLeftOut(element) &&
         getComputedStyle(element).backgroundColor !== "rgba(0, 0, 0, 0)" &&
         element.checkVisibility(),
     )

@@ -1,4 +1,5 @@
-import { passOn, settleAfter } from "@/shared/movement"
+import { wantsLessMotion } from "@payzo/ui/lib/motion"
+import { move, passOn, settleAfter } from "@/shared/movement"
 
 /*
  * How the first screen moves, as chosen in docs/brand/new-look/build-the-mix.md, section 7. The browser's own Web
@@ -23,18 +24,6 @@ const UP = "cubic-bezier(.2, .6, .4, 1)"
 const DOWN = "cubic-bezier(.6, 0, .8, .4)"
 const FALL = "cubic-bezier(.5, 0, .9, .6)"
 const IN_AND_OUT = "cubic-bezier(.65, 0, .15, 1)"
-
-const wantsNone = () => matchMedia("(prefers-reduced-motion: reduce)").matches
-
-/** Before it begins, a thing is where its movement starts. */
-function move(
-  element: Element | null | undefined,
-  keyframes: Keyframe[],
-  options: KeyframeAnimationOptions,
-) {
-  if (!element || wantsNone()) return undefined
-  return element.animate(keyframes, { fill: "backwards", ...options })
-}
 
 /** Something that is only there to disappear, also when something else interrupts it. */
 function fadeAway(element: Element, duration: number) {
@@ -156,7 +145,8 @@ export function fall(thing: Element, place: number, since: number) {
 export function lookAt(stage: HTMLElement) {
   const ball = part(stage, "ball")!.getBoundingClientRect()
   const words = wordsOf(stage)
-  const picture = words && !wantsNone() ? wordsAsPicture(words) : undefined
+  const picture =
+    words && !wantsLessMotion() ? wordsAsPicture(words) : undefined
   // Whatever still moves goes on from here.
   for (const animation of stage.getAnimations({ subtree: true }))
     animation.cancel()
@@ -175,9 +165,13 @@ function wordsAsPicture(words: Element) {
   return copy
 }
 
-/** From the old size and place of the ball to the new one, with everything that hangs on it. */
+/**
+ * From the old size and place of the ball to the new one, with everything that hangs on it. In a low window there is no
+ * bar, and so nothing to shrink into or to grow out of.
+ */
 function resize(stage: HTMLElement, { ball }: Before, delay = 0) {
   const now = part(stage, "ball")!.getBoundingClientRect()
+  if (ball.width === 0 || now.width === 0) return undefined
   const x = ball.x + ball.width / 2 - (now.x + now.width / 2)
   const y = ball.y + ball.height / 2 - (now.y + now.height / 2)
   const options = { duration: 640, delay, easing: IN_AND_OUT }
@@ -195,6 +189,8 @@ const IN_THE_BALL =
 
 /** Somebody starts: the things fly into the ball, and the first screen shrinks until it is the bar. */
 export function shrink(stage: HTMLElement, before: Before) {
+  const resized = resize(stage, before, 170)
+  if (!resized) return
   for (const [i, thing] of stage.querySelectorAll("[data-thing]").entries())
     move(
       thing,
@@ -208,13 +204,13 @@ export function shrink(stage: HTMLElement, before: Before) {
     stage.append(before.words)
     fadeAway(before.words, 150)
   }
-  const { resizing } = resize(stage, before, 170)
-  if (resizing) settleAfter(resizing)
+  if (resized.resizing) settleAfter(resized.resizing)
 }
 
 /** Somebody goes back: the bar grows until it is the first screen, and the things come out of the ball. */
 export function grow(stage: HTMLElement, before: Before) {
-  const { below, options } = resize(stage, before)
+  const resized = resize(stage, before)
+  if (!resized) return
   for (const [i, thing] of stage.querySelectorAll("[data-thing]").entries())
     move(
       thing,
@@ -225,7 +221,7 @@ export function grow(stage: HTMLElement, before: Before) {
       ],
       { ...LIVELY, delay: 260 + i * 40 },
     )
-  wordsCome(stage, below, options, 240)
+  wordsCome(stage, resized.below, resized.options, 240)
 }
 
 /**
@@ -257,7 +253,7 @@ export function becomeBar(stage: HTMLElement) {
         { duration: 360, delay: 120 + i * 14, easing: OUT },
       )
     const logo = document.querySelector("main [data-slot=logo-object]")
-    if (!logo) return
+    if (!logo || from.width === 0) return // no bar in a low window, as in `resize`
     const to = logo.getBoundingClientRect()
     const x = from.x + from.width / 2 - (to.x + to.width / 2)
     const y = from.y + from.height / 2 - (to.y + to.height / 2)
