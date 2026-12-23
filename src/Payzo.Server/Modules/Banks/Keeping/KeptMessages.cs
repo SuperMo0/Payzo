@@ -60,7 +60,7 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
             """,
             cancellationToken) == 1
             || await database.KeptMessages.AnyAsync(
-                one => one.Sender == envelope.Sender && one.Number == envelope.Id, cancellationToken);
+                one => one.Sender == envelope.Sender && one.Number == envelope.Id && one.Fingerprint == fingerprint, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         if (!isKept)
         {
