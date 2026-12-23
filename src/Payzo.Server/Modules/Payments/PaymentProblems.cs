@@ -1,8 +1,19 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Payzo.Server.Modules.Payments.Limits;
 using Payzo.Server.Operations;
 
 namespace Payzo.Server.Modules.Payments;
+
+/// <summary>
+/// What a refusal of an intent or of a payment looks like, for the description of the API. The app's client is made from that, and
+/// drops what isn't named there. It is one shape for all of them, so that nothing has to guess which one it has.
+/// </summary>
+internal sealed class PaymentProblem : ProblemDetails
+{
+    /// <summary>What is still possible. Only <see cref="PaymentProblems.OverLimit"/> says it.</summary>
+    public SendingLimit? SendingLimit { get; init; }
+}
 
 /// <summary>Why somebody can't pay, or can't pay this person. The app says for each what to do next.</summary>
 internal static class PaymentProblems

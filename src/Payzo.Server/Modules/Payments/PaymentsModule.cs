@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Modules.Payments.Carrying;
@@ -36,6 +37,7 @@ internal sealed class PaymentsModule : IModule
 
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
+        api.ServiceProvider.GetRequiredService<PaymentLog>().LimitsAre(api.ServiceProvider.GetRequiredService<IOptions<PaymentsSettings>>().Value);
         api.MapFindRecipient();
         api.MapPeoplePaid();
         api.MapGetSendingLimit();

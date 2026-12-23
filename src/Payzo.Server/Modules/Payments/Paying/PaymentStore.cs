@@ -103,12 +103,12 @@ internal sealed class PaymentStore(
 
             // The app doesn't let anybody come this far (IntentResponse.SamePayment). But the first one can have been approved after
             // this one was prepared, for example in another window.
-            if (await database.Underway.AnyAsync(one => one.RecipientId == row.RecipientId && one.Amount == row.Amount, cancellationToken))
+            if (await database.UnderwayOf(customer.Id).AnyAsync(one => one.RecipientId == row.RecipientId && one.Amount == row.Amount, cancellationToken))
             {
                 return PaymentProblems.SamePaymentUnderway;
             }
 
-            if (await database.Underway.CountAsync(cancellationToken) >= settings.Value.MostUnderway)
+            if (await database.UnderwayOf(customer.Id).CountAsync(cancellationToken) >= settings.Value.MostUnderway)
             {
                 return PaymentProblems.TooManyUnderway;
             }
@@ -116,6 +116,7 @@ internal sealed class PaymentStore(
             var limit = await limits.FindAsync(now, row.NameIsChecked, cancellationToken);
             if (row.Amount > limit.Left)
             {
+                log.OverLimit(limit.Kind, at: "payment");
                 return PaymentProblems.OverLimit(limit);
             }
 
@@ -130,7 +131,8 @@ internal sealed class PaymentStore(
             PaymentAccount? there = null;
             await database.Database.AsCustomerAsync(
                 row.RecipientId, customer, async () => there = await accounts.FindReceivingAsync(database.Database, row.RecipientId, cancellationToken), cancellationToken);
-            return there is not null && (there.Bank, there.Number, there.Name) == (intent.To.Bank, intent.To.Number, intent.RecipientName) ? null : PaymentProblems.RecipientChanged;
+            return there is not null && (there.Bank, there.Number, there.Name, there.NameIsChecked) == (intent.To.Bank, intent.To.Number, intent.RecipientName, row.NameIsChecked)
+                ? null : PaymentProblems.RecipientChanged;
         }
 
         OpenPayment Make()
@@ -275,7 +277,7 @@ internal sealed class PaymentStore(
     {
         var now = Seals.Moment(time.GetUtcNow());
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var underway = database.Underway.Where(one => one.Id == id);
+        var underway = database.UnderwayOf(customer.Id).Where(one => one.Id == id);
         var isFirst = await underway.Where(one => one.SentAt == null).ExecuteUpdateAsync(one => one.SetProperty(it => it.SentAt, now), cancellationToken) == 1;
         if (!isFirst && !await underway.AnyAsync(cancellationToken))
         {

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Payments.Activity;
+using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Modules.Payments.Limits;
 using Payzo.Server.Modules.Payments.Recipients;
 using Payzo.Server.Modules.Payments.Repeats;
@@ -22,7 +23,7 @@ internal sealed record IntentState(OpenIntent Intent, Guid? PaymentId, SamePayme
 /// <summary>Keeps what was prepared and shown.</summary>
 internal sealed partial class IntentStore(
     PaymentsDbContext database, CurrentCustomer customer, Seals seals, IPaymentAccounts accounts, Records records, SendingLimits limits, IOptions<PaymentsSettings> settings,
-    TimeProvider time, ILogger<IntentStore> logger)
+    TimeProvider time, PaymentLog log, ILogger<IntentStore> logger)
 {
     /// <summary>Between people nothing is taken. A shop pays its fee itself, at the end of the month.</summary>
     private const long FeeBetweenPeople = 0;
@@ -63,7 +64,7 @@ internal sealed partial class IntentStore(
         var open = seals.Seal(intent, wanted.From.Number, wanted.To.Account.Number, wanted.To.Name, wanted.Note);
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        if (await database.Underway.CountAsync(cancellationToken) >= settings.Value.MostUnderway)
+        if (await database.UnderwayOf(customer.Id).CountAsync(cancellationToken) >= settings.Value.MostUnderway)
         {
             return PaymentProblems.TooManyUnderway; // so that nobody types a PIN in vain. Approving looks again
         }
@@ -71,6 +72,7 @@ internal sealed partial class IntentStore(
         var limit = await limits.FindAsync(now, intent.NameIsChecked, cancellationToken);
         if (intent.Amount > limit.Left)
         {
+            log.OverLimit(limit.Kind, at: "intent");
             return PaymentProblems.OverLimit(limit); // for the same reason
         }
 
@@ -134,7 +136,7 @@ internal sealed partial class IntentStore(
     {
         var aMomentAgo = time.GetUtcNow() - settings.Value.AskAgainFor;
         var found = await (
-            from payment in database.Payments
+            from payment in database.PaymentsOf(customer.Id)
             join record in database.Records on payment.Id equals record.PaymentId
             where payment.RecipientId == intent.RecipientId && payment.Amount == intent.Amount
                 && (payment.State == PaymentState.Sending || payment.State == PaymentState.Checking || payment.State == PaymentState.Settled

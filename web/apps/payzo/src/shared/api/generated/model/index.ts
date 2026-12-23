@@ -55,6 +55,7 @@ export * from './payHeaders.zod';
 export * from './payRequest.zod';
 export * from './paymentDirection.zod';
 export * from './paymentLock.zod';
+export * from './paymentProblem.zod';
 export * from './paymentReason.zod';
 export * from './paymentResponse.zod';
 export * from './paymentState.zod';

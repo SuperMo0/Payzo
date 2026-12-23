@@ -127,7 +127,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
 | Personal data is masked, and can't get into the audit log | 16.2.5 | #25, #34, #56 | `ConsoleTests.cs`, `PersonalDataTests.cs`, `AuditLogTests.cs`, `personal-data.spec.ts` |
-| Signing in, refusals, approvals and staff actions are recorded | 16.3.1 to 16.3.3 | #29, #31, #34, #45 | `SignInLogTests.cs`, for signing in, unlocking and approving; `PayTests.cs`, for what the audit log keeps of a payment |
+| Signing in, refusals, approvals and staff actions are recorded | 16.3.1 to 16.3.3 | #29, #31, #34, #45 | `SignInLogTests.cs`, for signing in, unlocking and approving; `PayTests.cs`, for what the audit log keeps of a payment; `PaymentLogTests.cs`, for how many went over a limit |
 | Nobody can change the audit log unnoticed (ADR 0006) | 16.4.2, 16.4.3 | #45 | |
 | Errors tell strangers nothing about the inside | 16.5.1, 16.5.4 | #25 | `ErrorTests.cs` |
 | When a bank, Telegram, Redis or Kafka fails, nothing is guessed or let through | 16.5.2, 16.5.3 | #30, #32, #36, #39 | `TelegramTests.cs`, for Telegram; `BalanceTests.cs` and `balance.spec.ts`, for a bank that is silent |

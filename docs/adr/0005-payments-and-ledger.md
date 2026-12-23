@@ -87,6 +87,8 @@ Money gets stuck: blocked at the other bank, settled but missing, returned only 
 - **An account whose name nobody can check** (ADR 0008) gets less: of a day's 50,000 lira, at most 5,000 go to all such accounts together (`Payments:MostSentADayToUncheckedNames`). If it held for each payment alone, ten of them would get around it. Whether the name was checked is under the seals of the intent and the payment.
 - **The bank's own limit is another one.** Payzo doesn't know it. The bank refuses the payment (`OverBankLimit`), and the person reads that it was their bank.
 - **PostgreSQL says when a day begins in Damascus.** .NET could too, but the image in which Payzo runs has no time zones. It would work on a developer's computer and in the server's tests, and fail in that image.
+- **The settings can't be anything.** The server doesn't start if a day's limit is above that of a month, if the one for unchecked names is above that of a day, or above a million lira a day and five million a month. When it starts, the log says all three in lira.
+- **What was refused is counted,** by the limit and by whether it was an intent or its approval (`payzo.payments.over_limit`), without anything about the person.
 
 ## The ledger's accounts
 

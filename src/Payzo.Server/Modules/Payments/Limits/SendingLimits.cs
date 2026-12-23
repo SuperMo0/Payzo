@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Payzo.Server.Database;
 using Payzo.Server.Modules.Payments.Intents;
 
 namespace Payzo.Server.Modules.Payments.Limits;
@@ -21,15 +22,17 @@ internal sealed record PeriodLimit(long Most, long Left, DateTimeOffset RenewsAt
 
 /// <summary>How much somebody can send now.</summary>
 /// <param name="Left">In hundredths of a lira. It is the smallest of what the limits leave, and a larger payment is refused.</param>
-/// <param name="Kind">The limit that leaves the least.</param>
-internal sealed record SendingLimit(long Left, string Currency, SendingLimitKind Kind, PeriodLimit Today, PeriodLimit ThisMonth);
+/// <param name="Most">How much the limit that leaves the least allows in all.</param>
+/// <param name="Kind">Which one that is.</param>
+/// <param name="RenewsAt">When all of that one is there again.</param>
+internal sealed record SendingLimit(long Left, long Most, string Currency, SendingLimitKind Kind, DateTimeOffset RenewsAt, PeriodLimit Today, PeriodLimit ThisMonth);
 
 /// <summary>
 /// How much one person can send in a day and in a month, from all their accounts together
 /// (docs/adr/0005-payments-and-ledger.md). A payment counts on the day on which it was approved, whatever became of it, except
 /// if it was refused or all of it came back.
 /// </summary>
-internal sealed class SendingLimits(PaymentsDbContext database, IOptions<PaymentsSettings> settings)
+internal sealed class SendingLimits(PaymentsDbContext database, CurrentCustomer customer, IOptions<PaymentsSettings> settings)
 {
     private const string Damascus = "Asia/Damascus";
 
@@ -44,6 +47,7 @@ internal sealed class SendingLimits(PaymentsDbContext database, IOptions<Payment
         // PostgreSQL knows when a day begins in Damascus, also if Syria changes its clocks again. The image that Payzo runs in has
         // no time zones, so .NET would find them on a developer's computer and not there.
         // What counts is said the other way round, so that a new state counts until somebody decides that it doesn't.
+        // The payer is named only for speed (PaymentsDbContext.PaymentsOf): everybody's next approval waits for this one to end.
         var sent = await database.Database.SqlQuery<Sent>(
             $"""
             select
@@ -53,27 +57,27 @@ internal sealed class SendingLimits(PaymentsDbContext database, IOptions<Payment
               date_add(day, '1 day', {Damascus}) as day_ends,
               date_add(month, '1 month', {Damascus}) as month_ends
             from (select date_trunc('day', {now}, {Damascus}) as day, date_trunc('month', {now}, {Damascus}) as month) began
-            left join payments.payments on approved_at >= month and state not in ('refused', 'returned')
+            left join payments.payments on customer_id = {customer.Id} and approved_at >= month and state not in ('refused', 'returned')
             group by day, month
             """).SingleAsync(cancellationToken);
 
         var most = settings.Value;
-        var today = new PeriodLimit(most.MostSentADay, Rest(most.MostSentADay, sent.Today), sent.DayEnds);
-        var thisMonth = new PeriodLimit(most.MostSentAMonth, Rest(most.MostSentAMonth, sent.ThisMonth), sent.MonthEnds);
+        var today = Of(most.MostSentADay, sent.Today, sent.DayEnds);
+        var thisMonth = Of(most.MostSentAMonth, sent.ThisMonth, sent.MonthEnds);
 
         // If two leave the same, the first one here counts. When nothing is left for the month, nobody should wait for tomorrow.
-        List<(long Left, SendingLimitKind Kind)> limits = [(thisMonth.Left, SendingLimitKind.Month), (today.Left, SendingLimitKind.Day)];
+        List<(PeriodLimit Limit, SendingLimitKind Kind)> limits = [(thisMonth, SendingLimitKind.Month), (today, SendingLimitKind.Day)];
         if (!nameIsChecked)
         {
-            limits.Add((Rest(most.MostSentADayToUncheckedNames, sent.TodayToUncheckedNames), SendingLimitKind.UncheckedName));
+            limits.Add((Of(most.MostSentADayToUncheckedNames, sent.TodayToUncheckedNames, sent.DayEnds), SendingLimitKind.UncheckedName));
         }
 
-        var least = limits.MinBy(limit => limit.Left);
-        return new(least.Left, IntentStore.Currency, least.Kind, today, thisMonth);
+        var (least, kind) = limits.MinBy(one => one.Limit.Left);
+        return new(least.Left, least.Most, IntentStore.Currency, kind, least.RenewsAt, today, thisMonth);
     }
 
     /// <summary>Never less than nothing, also if the limit was higher when the person sent this.</summary>
-    private static long Rest(long most, long sent) => Math.Max(0, most - sent);
+    private static PeriodLimit Of(long most, long sent, DateTimeOffset ends) => new(most, Math.Max(0, most - sent), ends);
 
     private sealed record Sent(long Today, long TodayToUncheckedNames, long ThisMonth, DateTimeOffset DayEnds, DateTimeOffset MonthEnds);
 }

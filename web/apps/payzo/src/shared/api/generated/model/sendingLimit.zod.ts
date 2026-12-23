@@ -8,8 +8,10 @@ import * as zod from 'zod/mini';
 
 export const SendingLimit = /*#__PURE__*/ zod.object({
   "left": /*#__PURE__*/ zod.int(),
+  "most": /*#__PURE__*/ zod.int(),
   "currency": /*#__PURE__*/ zod.string(),
   "kind": /*#__PURE__*/ zod.enum(['day', 'month', 'uncheckedName']),
+  "renewsAt": /*#__PURE__*/ zod.iso.datetime({"offset":true}),
   "today": /*#__PURE__*/ zod.object({
   "most": /*#__PURE__*/ zod.int(),
   "left": /*#__PURE__*/ zod.int(),

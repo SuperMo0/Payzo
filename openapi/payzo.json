@@ -1890,7 +1890,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/PaymentProblem"
                 }
               }
             }
@@ -2082,7 +2082,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/PaymentProblem"
                 }
               }
             }
@@ -3387,6 +3387,52 @@
           null
         ]
       },
+      "PaymentProblem": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sendingLimit": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SendingLimit"
+              }
+            ]
+          }
+        }
+      },
       "PaymentReason": {
         "enum": [
           "other",
@@ -3757,8 +3803,10 @@
       "SendingLimit": {
         "required": [
           "left",
+          "most",
           "currency",
           "kind",
+          "renewsAt",
           "today",
           "thisMonth"
         ],
@@ -3768,11 +3816,19 @@
             "type": "integer",
             "format": "int64"
           },
+          "most": {
+            "type": "integer",
+            "format": "int64"
+          },
           "currency": {
             "type": "string"
           },
           "kind": {
             "$ref": "#/components/schemas/SendingLimitKind"
+          },
+          "renewsAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "today": {
             "$ref": "#/components/schemas/PeriodLimit"
