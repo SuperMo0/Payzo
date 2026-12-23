@@ -43,7 +43,7 @@ Before you change any of this, Payzo asks you to show once more that it is you.
 
 **Phones that share.** Your iPhone and your iPad can share one passkey. Many passkeys count how often they were used, and a number that goes backwards would mean that somebody copied it. Shared ones can't keep count together, so they always say zero. We accept zero, as long as it was never anything else.
 
-**What we decided not to do.** After you unlock, you are on the same screen again, but what you had half typed is gone. We could have kept it hidden in the page. But hidden isn't gone, and a lock that leaves your things lying around isn't a good one.
+**What we decided not to do.** After you unlock, you are on the same screen again, or on the one that you were just opening, but what you had half typed is gone. We could have kept it hidden in the page. But hidden isn't gone, and a lock that leaves your things lying around isn't a good one.
 
 ## How we know it works
 

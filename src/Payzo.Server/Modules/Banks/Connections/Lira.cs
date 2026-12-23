@@ -24,4 +24,7 @@ internal static class Lira
             ? (long)hundredths
             : throw new BadMessageException("The amount is no whole number of hundredths, or out of all bounds.");
     }
+
+    /// <summary>The other way round, for what Payzo writes to a bank.</summary>
+    public static decimal FromHundredths(long hundredths) => hundredths / 100m; // exact, for the same reason
 }

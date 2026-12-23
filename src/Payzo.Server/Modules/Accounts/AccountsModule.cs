@@ -42,6 +42,7 @@ internal sealed class AccountsModule : IModule
         builder.Services.AddSingleton<PinTurns>();
         builder.Services.AddScoped<CustomerDirectory>();
         builder.Services.AddScoped<ICustomerProfile, CustomerProfile>();
+        builder.Services.AddScoped<IPhoneBook, PhoneBook>();
         builder.Services.AddScoped<SignInState>();
         builder.Services.AddScoped<OneTimeNotes>();
         builder.Services.AddScoped<ApprovalsInAdvance>();

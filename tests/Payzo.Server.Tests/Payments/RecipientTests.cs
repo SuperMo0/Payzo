@@ -1,0 +1,147 @@
+using System.Net;
+using Microsoft.Extensions.Time.Testing;
+using Payzo.Server.Modules.Payments.Recipients;
+using Payzo.Server.Tests.Accounts;
+using Payzo.Server.Tests.Banks;
+
+namespace Payzo.Server.Tests.Payments;
+
+/// <summary>Finding out whose phone number it is, and how often somebody can.</summary>
+public sealed class RecipientTests(PayzoServer server)
+{
+    private const string Policy = "\"new-people\";q=20;w=86400";
+
+    [Fact]
+    public async Task Whoever_wants_to_pay_sees_the_full_name_that_the_bank_has()
+    {
+        var (payer, _) = await NewCustomerAsync();
+        var (recipient, number) = await NewCustomerAsync();
+        var name = (await recipient.GetAsync("/me")).Body.GetProperty("name").GetString();
+        Assert.Contains(' ', name!); // it is a full one
+
+        foreach (var typed in (string[])[number, "0" + number[4..], $"00963 {number[4..7]} {number[7..]}"])
+        {
+            var found = await FindAsync(payer, typed);
+
+            Assert.Equal((HttpStatusCode.OK, name), (found.Status, found.Body.GetProperty("name").GetString()));
+            // The name, and nothing about an account, a bank or who this is in our tables.
+            Assert.Equal("name", string.Join(' ', found.Body.EnumerateObject().Select(field => field.Name)));
+        }
+    }
+
+    [Fact]
+    public async Task Somebody_without_a_bank_is_not_on_Payzo_yet_like_somebody_who_never_signed_up()
+    {
+        var (payer, _) = await NewCustomerAsync();
+        var signedUp = await new Browser(server.Http).SignUpWithNewNumberAsync();
+
+        var (withoutBank, nobody) = (await FindAsync(payer, signedUp), await FindAsync(payer, Browser.NewNumber()));
+
+        Assert.Equal((HttpStatusCode.NotFound, "not-on-payzo"), (withoutBank.Status, withoutBank.Problem));
+        Assert.Equal(WithoutTrace(nobody), WithoutTrace(withoutBank)); // not even the headers say that they are here
+
+        static string WithoutTrace(Answer answer) => $"{answer.Status} {answer.Body.GetProperty("type")} {answer.Body.GetProperty("title")} {string.Join(',', answer.Headers.Select(header => header.Key))}";
+    }
+
+    /// <summary>A mistake in a log line must not write down who somebody is, or where they get money.</summary>
+    [Fact]
+    public void A_recipient_in_a_log_line_has_no_name_and_no_account()
+    {
+        var recipient = new Recipient(Guid.CreateVersion7(), "سلمى الأحمد", new(Guid.CreateVersion7(), "jasmine", "100000000001"));
+
+        foreach (var text in (string[])[$"{recipient}", $"{new SearchResult(recipient, Refusal: null)}"])
+        {
+            Assert.DoesNotContain("سلمى", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("100000000001", text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Without_a_linked_bank_nobody_is_looked_up()
+    {
+        var (_, number) = await NewCustomerAsync();
+        var curious = new Browser(server.Http);
+        await curious.SignUpWithNewNumberAsync();
+
+        foreach (var typed in (string[])[number, Browser.NewNumber()])
+        {
+            var refused = await FindAsync(curious, typed);
+            Assert.Equal((HttpStatusCode.Conflict, "no-linked-account"), (refused.Status, refused.Problem));
+        }
+    }
+
+    [Fact]
+    public async Task A_day_has_twenty_new_people_and_those_without_an_account_count_too()
+    {
+        // This clock stands still, so all of this is on one day.
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var copy = server.Start(clock);
+        await using var otherCopy = server.Start(clock);
+        var (payer, own) = await NewCustomerAsync();
+        var (_, known) = await NewCustomerAsync();
+        var (here, there) = (payer.Copy(copy.Http), payer.Copy(otherCopy.Http));
+
+        // What isn't a search for a new person costs nothing.
+        Assert.Equal("own-number", (await FindAsync(here, own)).Problem);
+        Assert.Equal("invalid-phone", (await FindAsync(here, "0111234567")).Problem);
+        var first = await FindAsync(here, known);
+        Assert.Equal((Policy, "\"new-people\";r=19"), (HeaderOf(first, "RateLimit-Policy"), HeaderOf(first, "RateLimit")!.Split(";t=")[0]));
+        Assert.Equal("\"new-people\";r=19", HeaderOf(await FindAsync(there, known), "RateLimit")!.Split(";t=")[0]); // the same person again
+
+        // Many at the same moment, on both copies of the server, each about somebody else. Nobody has an account there.
+        var answers = await Task.WhenAll(Enumerable.Range(0, 60).Select(i => FindAsync((i % 2 == 0 ? here : there).Copy(i % 2 == 0 ? copy.Http : otherCopy.Http), Browser.NewNumber())));
+        Assert.Equal(19, answers.Count(answer => answer.Problem == "not-on-payzo"));
+        Assert.All(answers.Where(answer => answer.Problem != "not-on-payzo"), answer =>
+        {
+            Assert.Equal((HttpStatusCode.TooManyRequests, "too-many-people"), (answer.Status, answer.Problem));
+            Assert.Equal("\"new-people\";r=0", HeaderOf(answer, "RateLimit")!.Split(";t=")[0]);
+            Assert.InRange(int.Parse(answer.RetryAfter!, System.Globalization.CultureInfo.InvariantCulture), 1, 86_400);
+        });
+
+        // Nobody new, not even with an account. Whoever was looked up today is still there.
+        var (_, another) = await NewCustomerAsync();
+        Assert.Equal("too-many-people", (await FindAsync(here, another)).Problem);
+        Assert.Equal(HttpStatusCode.OK, (await FindAsync(here, known)).Status);
+
+        // Everybody has their own twenty.
+        var (somebody, _) = await NewCustomerAsync();
+        Assert.Equal(HttpStatusCode.OK, (await FindAsync(somebody.Copy(copy.Http), another)).Status);
+    }
+
+    [Fact]
+    public async Task The_limit_is_a_setting()
+    {
+        await using var copy = server.Start(settings: ("Payments:MostNewPeopleADay", "1"));
+        var (payer, _) = await NewCustomerAsync();
+        payer = payer.Copy(copy.Http);
+
+        Assert.Equal("not-on-payzo", (await FindAsync(payer, Browser.NewNumber())).Problem);
+        Assert.Equal("too-many-people", (await FindAsync(payer, Browser.NewNumber())).Problem);
+    }
+
+    /// <summary>Numbers are personal data, and Redis keeps them in plain text if nobody takes care.</summary>
+    [Fact]
+    public async Task What_counts_the_people_holds_no_phone_number()
+    {
+        var (payer, _) = await NewCustomerAsync();
+        var number = Browser.NewNumber();
+        await FindAsync(payer, number);
+
+        var kept = await server.ReadAllOfRedisAsync();
+        Assert.Contains(kept, line => line.Contains("new-people:", StringComparison.Ordinal));
+        Assert.DoesNotContain(kept, line => line.Contains(number[4..], StringComparison.Ordinal));
+    }
+
+    private static Task<Answer> FindAsync(Browser payer, string typed) => payer.PostAsync("/recipients/search", new { phone = typed });
+
+    private static string? HeaderOf(Answer answer, string name) => answer.Headers.TryGetValues(name, out var values) ? values.Single() : null;
+
+    /// <summary>Somebody with a bank account.</summary>
+    private async Task<(Browser Browser, string Number)> NewCustomerAsync()
+    {
+        var browser = new Browser(server.Http);
+        var number = await browser.SignUpWithNewNumberAsync();
+        Assert.Equal(HttpStatusCode.NoContent, (await browser.LinkAsync(server.Bank)).Status);
+        return (browser, number);
+    }
+}

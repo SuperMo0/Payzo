@@ -24,6 +24,9 @@ internal sealed partial class SignInLog(ILogger<SignInLog> logger)
     [LoggerMessage(LogLevel.Warning, "Customer {CustomerId} typed a wrong PIN.")]
     public partial void WrongPin(Guid customerId);
 
+    [LoggerMessage(LogLevel.Warning, "Customer {CustomerId} can't pay until they choose a new PIN: the fifth wrong one was typed.")]
+    public partial void PaymentsLocked(Guid customerId);
+
     [LoggerMessage(LogLevel.Warning, "Customer {CustomerId} typed too many wrong PINs and has to wait.")]
     public partial void TooManyPins(Guid customerId);
 

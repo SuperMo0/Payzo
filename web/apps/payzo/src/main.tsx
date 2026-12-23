@@ -22,6 +22,7 @@ import { contentComes, untilSettled } from "./shared/movement"
 import { NotFoundScreen } from "./shared/not-found-screen"
 import { startServiceWorker } from "./shared/releases/releases"
 import { ScreenProblem } from "./shared/screen-problem"
+import { keepTaps } from "./shared/taps"
 import { recordError, startTelemetry } from "./shared/telemetry/record-error"
 
 const router = createRouter({
@@ -62,6 +63,8 @@ onSessionChange(() => {
   void router.invalidate()
 })
 void checkSession()
+// Before `watchUse`, because a touch that comes too late puts the lock screen up at once.
+keepTaps((href) => void router.navigate({ href }))
 watchUse()
 
 // Whoever isn't signed in sees the first screen next. Its code comes while the server is asked for the rest.

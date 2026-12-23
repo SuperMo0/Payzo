@@ -39,7 +39,7 @@ internal static class ChangePin
                 }
 
                 if (await approvals.TakeAsync(approvalSecret, ApprovalInAdvance.ChangePin, session.Id) is not { } approval
-                    || !await customers.ChangePinAsync(approval, customer.Id, request.Pin, cancellationToken))
+                    || !await customers.ChangePinAsync(approval, customer.Id, request.Pin, session.Id, cancellationToken))
                 {
                     return AccountProblems.ApprovalNeeded;
                 }

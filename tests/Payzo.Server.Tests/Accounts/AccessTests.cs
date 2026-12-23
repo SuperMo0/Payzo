@@ -47,6 +47,7 @@ public sealed class AccessTests(PayzoServer server)
         { "POST", "/bank-links/answer", """{ "connection": "test-banks", "code": "a", "state": "b", "iss": "c" }""" },
         { "POST", "/me/passkey", """{ "passkey": {} }""" },
         { "POST", "/me/passkey/options", null },
+        { "POST", "/recipients/search", """{ "phone": "0944123456" }""" },
         { "POST", "/session/activity", null },
         { "POST", "/session/unlock", """{ "pin": "481516" }""" },
         { "POST", "/session/unlock/options", null },

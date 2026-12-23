@@ -1,8 +1,11 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using BankMessages;
 using Microsoft.Extensions.Options;
+using Payzo.Server.Modules.Admin.Contracts;
 using Payzo.Server.Modules.Banks.Connections;
+using Payzo.Server.Modules.Banks.Contracts;
 
 namespace Payzo.Server.Modules.Banks;
 
@@ -62,12 +65,32 @@ internal sealed class BanksSettings
                    select $"Gateways: the Certificate of {gateway.Id} {WhatIsWrong(gateway.Certificate)}",
                 .. options.Gateways.CountBy(gateway => gateway.Id).Where(id => id.Value > 1 || id.Key.Length == 0).Select(id => $"Gateways: the Id \"{id.Key}\" is missing or used twice"),
                 .. banks.CountBy(bank => bank.Id).Where(id => id.Value > 1 || id.Key.Length == 0).Select(id => $"Gateways: the bank \"{id.Key}\" is missing or there twice"),
+                .. from gateway in options.Gateways
+                   from problem in WhatIsWrong(gateway.Times)
+                   select $"Gateways: the Times of {gateway.Id} {problem}",
+                .. banks.Where(bank => !AuditWord.IsOurs(bank.Id) || bank.Id.Contains('/', StringComparison.Ordinal)).Select(bank => $"Gateways: the bank \"{bank.Id}\" needs an Id of small letters, hyphens and at most four digits, because it stands in the ledger and in the audit log for good"),
                 .. options.Gateways.Select(gateway => gateway.IsTest).Distinct().Skip(1).Select(_ => "Gateways: test money and real money can't be in the same Payzo"),
             ];
             return wrong is [] ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(wrong.Select(one => $"{Section}:{one}."));
         }
 
         private bool IsSafe(Uri address) => address.IsAbsoluteUri && (address.Scheme == Uri.UriSchemeHttps || environment.IsDevelopment());
+
+        private static IEnumerable<string> WhatIsWrong(PaymentTimes times)
+        {
+            var problems = new List<ValidationResult>();
+            System.ComponentModel.DataAnnotations.Validator.TryValidateObject(times, new ValidationContext(times), problems, validateAllProperties: true);
+            foreach (var problem in problems)
+            {
+                yield return $"are wrong: {problem.ErrorMessage}";
+            }
+
+            // An instruction that was sent at the last moment counts for as long as any message does, and clocks differ.
+            if (times.UnknownCountsAfter < times.SendFor + SignedMessages.CountsFor + (2 * SignedMessages.ClocksDiffer))
+            {
+                yield return $"are wrong: {nameof(PaymentTimes.UnknownCountsAfter)} has to be later than the end of the last instruction";
+            }
+        }
 
         private string? WhatIsWrong(string pem)
         {
@@ -108,6 +131,9 @@ internal sealed class GatewaySettings
 
     /// <summary>One bank, or all those of a network.</summary>
     public BankAtGateway[] Banks { get; init; } = [];
+
+    /// <summary>How patient Payzo is with these banks when it pays.</summary>
+    public PaymentTimes Times { get; init; } = new();
 }
 
 /// <param name="Id">The same as in the gateway's own settings.</param>

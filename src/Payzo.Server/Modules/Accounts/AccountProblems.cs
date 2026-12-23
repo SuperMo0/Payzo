@@ -13,6 +13,17 @@ internal static class AccountProblems
     public static ProblemHttpResult ApprovalNeeded =>
         Problem("approval-needed", "The person has to approve this first.", StatusCodes.Status403Forbidden);
 
+    /// <summary>After five wrong PINs, wherever they were typed. A new PIN opens payments again.</summary>
+    public static ProblemHttpResult PaymentsLocked =>
+        Problem("payments-locked", "Too many wrong PINs were typed. The person has to choose a new one before they can pay.", StatusCodes.Status403Forbidden);
+
+    /// <summary>
+    /// Five wrong PINs were typed on this phone. The PIN still unlocks the app, but it approves something here only after
+    /// signing in again with a code.
+    /// </summary>
+    public static ProblemHttpResult SignInAgain =>
+        Problem("sign-in-again", "Too many wrong PINs were typed on this phone. It has to sign in again before the PIN can approve anything.", StatusCodes.Status403Forbidden);
+
     public static ProblemHttpResult NoPasskey =>
         Problem("no-passkey", "Face ID is turned off for this phone.", StatusCodes.Status409Conflict);
 

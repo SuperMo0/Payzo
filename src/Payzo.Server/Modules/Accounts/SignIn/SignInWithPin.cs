@@ -23,7 +23,7 @@ internal static class SignInWithPin
                 }
 
                 currentCustomer.Set(id);
-                if (await proofs.CheckPinAsync(id, attempt.Phone, request.Pin, context, cancellationToken) is { } refusal)
+                if (await proofs.CheckPinAsync(id, attempt.Phone, request.Pin, session: null, context, cancellationToken) is { } refusal)
                 {
                     return refusal;
                 }

@@ -35,9 +35,10 @@ public sealed class GatewayTests(PayzoServer server)
         Assert.True(said.GetProperty("authorization_response_iss_parameter_supported").GetBoolean());
         Assert.True(said.GetProperty("tls_client_certificate_bound_access_tokens").GetBoolean());
         Assert.Equal(["code"], AllOf("response_types_supported"));
+        Assert.Equal(["authorization_code", "client_credentials", "refresh_token"], AllOf("grant_types_supported").Order(StringComparer.Ordinal));
         Assert.Equal(["S256"], AllOf("code_challenge_methods_supported"));
         Assert.Equal(["self_signed_tls_client_auth"], AllOf("token_endpoint_auth_methods_supported"));
-        Assert.Equal(["account", "fees", "offline_access", "openid", "payments"], AllOf("scopes_supported").Order(StringComparer.Ordinal));
+        Assert.Equal(["account", "fees", "offline_access", "openid", "payment-status", "payments"], AllOf("scopes_supported").Order(StringComparer.Ordinal));
 
         IEnumerable<string?> AllOf(string name) => said.GetProperty(name).EnumerateArray().Select(value => value.GetString());
     }
@@ -76,6 +77,7 @@ public sealed class GatewayTests(PayzoServer server)
     [InlineData("bank", "a-bank-that-is-not-here")]
     [InlineData("bank", null)]
     [InlineData("scope", "openid account everything")]
+    [InlineData("scope", "openid offline_access account payments payment-status")] // no person can give this one
     public async Task What_a_partner_may_not_ask_for_is_refused_at_once(string name, string? value)
     {
         using var client = server.Bank.NewClient(Ours);
