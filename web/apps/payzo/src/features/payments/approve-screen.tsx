@@ -68,6 +68,8 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
   const [sent, setSent] = useState<string>()
   /** No answer came, and then the server said that it has no payment. */
   const [notArrived, setNotArrived] = useState(false)
+  /** It can't be approved any more, and after a reload nobody knows what had been typed for it. */
+  const [isOver, setOver] = useState(false)
 
   /** Somebody has approved it, and no answer came. The payment is there, or not. Only the server knows. */
   const isUnanswered = approving === id && !isAsking && !sent
@@ -99,6 +101,7 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
   if (page && page !== "completed" && !hadPage) setHadPage(true)
 
   const screen = () => {
+    if (isOver) return <Gone />
     if (!data) {
       if (refusalOf(error) === "unknown-intent") return <Gone />
       return error ? (
@@ -131,6 +134,9 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
           if (isAsking) setApproving(id)
         }}
         onSent={setSent}
+        onOver={() => {
+          setOver(true)
+        }}
         askAgain={async () => (await intent.refetch()).data}
       />
     )
@@ -246,6 +252,7 @@ type ApproveProps = {
   isLong: boolean
   onAsking: (isAsking: boolean) => void
   onSent: (payment: string) => void
+  onOver: () => void
   /** Asks the server how the intent stands. */
   askAgain: () => Promise<IntentResponse | undefined>
 }
@@ -257,6 +264,7 @@ function Approve({
   isLong,
   onAsking,
   onSent,
+  onOver,
   askAgain,
 }: ApproveProps) {
   const { t } = useTranslation()
@@ -273,6 +281,10 @@ function Approve({
   const mustAsk = !!intent.samePayment && again !== intent.id && !isApproving
 
   const goBack = async (backBecause?: BackBecause) => {
+    if (backBecause && !draft) {
+      onOver()
+      return
+    }
     if (draft) setDraft({ ...draft, backBecause })
     await navigate({ ...back, replace: true })
   }
@@ -420,7 +432,7 @@ export function Summary({
   )
 }
 
-/** Prepared more than a day ago, or by somebody else. */
+/** Prepared too long ago, or by somebody else. */
 function Gone() {
   const { t } = useTranslation()
   return (

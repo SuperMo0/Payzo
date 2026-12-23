@@ -18,6 +18,7 @@ import {
   JASMINE,
   payQuietly,
   paymentsOf,
+  prepare,
   silenceBank,
   tapKeys,
   test,
@@ -278,6 +279,21 @@ for (const [why, problem, says] of [
     await tapPin(page)
     await expect(title(page)).toHaveText("وصلت!")
   })
+
+test("after a reload there is nothing to go back to, and the page says that this payment is over", async ({
+  page,
+  other,
+}) => {
+  await withBank(page)
+  await page.goto(`/pay/approve/${await prepare(page, other.number, 100_000)}`)
+  await page.route(PAY, (route) => refuse(route, 409, "intent-over"))
+  await tapPin(page)
+
+  await expect(title(page)).toHaveText("لم تعد هذه الدفعة هنا")
+  expect(await paymentsOf(page)).toEqual([])
+  await page.getByRole("link", { name: "لمن ترسل؟" }).tap()
+  await expect(page).toHaveURL("/pay")
+})
 
 test("whatever a number leads to, the page says it, and what to do next", async ({
   page,

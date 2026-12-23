@@ -91,7 +91,7 @@ The screens are what people believe. A server can be as careful as it likes: if 
 
 **Movement is a guest.** Six balls jump together, become the money and land in their seat. It is lovely the first time. But the page with the answer is there from the first moment, with all its words and buttons, and the balls only fly above it. One tap and they are gone. If you have asked your phone for less movement, they never come. Nothing ever waits for a movement, and no movement decides anything.
 
-**Every file has a price.** Whoever opens Payzo for the first time downloads at most 170 kB, and paying must not cost them anything, because they can't pay yet. So these screens come when somebody taps "إرسال". The surprising part was how much *little* things cost: words that only customers read, twenty icons in twenty files, a pattern of 300 letters that checks whether a time looks like a time. We took all of that out, and the limit stayed where it was.
+**Every file has a price.** Whoever opens Payzo for the first time downloads at most 170 kB, and paying must not cost them anything, because they can't pay yet. So these screens come when somebody taps "إرسال". The surprising part was how much *little* things cost: words that only customers read, a dozen icons in a dozen files, a pattern of 300 letters that checks whether a time looks like a time. We took all of that out, and the limit stayed where it was.
 
 ## How we know it works
 
