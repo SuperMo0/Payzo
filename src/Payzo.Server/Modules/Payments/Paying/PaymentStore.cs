@@ -114,7 +114,7 @@ internal sealed class PaymentStore(
             }
 
             var limit = await limits.FindAsync(now, row.NameIsChecked, cancellationToken);
-            if (row.Amount > limit.Left)
+            if (row.Amount > limit.Left && !row.NameIsChecked)
             {
                 return PaymentProblems.OverLimit(limit);
             }
