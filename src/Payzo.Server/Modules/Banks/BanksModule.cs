@@ -14,7 +14,7 @@ using Quartz;
 namespace Payzo.Server.Modules.Banks;
 
 /// <summary>Linking bank accounts, live balances, bank connections and incoming bank messages.</summary>
-internal sealed class BanksModule : IModule
+internal sealed partial class BanksModule : IModule
 {
     public void AddServices(IHostApplicationBuilder builder)
     {
@@ -46,6 +46,7 @@ internal sealed class BanksModule : IModule
 
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
+        MessagesAreKept(api.ServiceProvider.GetRequiredService<ILogger<BanksModule>>(), api.ServiceProvider.GetRequiredService<IBankingKeys>().Archive.KeyId);
         api.MapGetBanks();
         api.MapGetLinkedAccounts();
         api.MapStartLink();
@@ -61,6 +62,12 @@ internal sealed class BanksModule : IModule
     /// a slip in one time would quietly take a bank away, or leave the usual time in place. The server doesn't start instead.
     /// </summary>
     private static void OrSayWhatIsWrong(BinderOptions reading) => reading.ErrorOnUnknownConfiguration = true;
+
+    /// <summary>
+    /// Said when the server starts. With another certificate than its owner thinks, nobody would notice that every message from then on is lost.
+    /// </summary>
+    [LoggerMessage(LogLevel.Information, "Messages between Payzo and banks about payments are kept for the private key with the fingerprint {ArchiveKey}.", EventName = "BankArchiveKey")]
+    private static partial void MessagesAreKept(ILogger logger, string archiveKey);
 
     /// <summary>The settings can't mix test money and real money. Without any bank there is no real money either.</summary>
     private sealed class Money(IOptions<BanksSettings> settings) : IMoney

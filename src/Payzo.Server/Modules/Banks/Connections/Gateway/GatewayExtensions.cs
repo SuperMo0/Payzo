@@ -87,8 +87,11 @@ internal static class GatewayExtensions
         }
     }
 
-    /// <summary>In bytes. A bank that answers with more is broken, or wants us to run out of memory.</summary>
-    private const int LargestAnswer = 256 * 1024;
+    /// <summary>
+    /// In bytes. The usual answer about a payment has 7,000, and one with ten lines of money that came back has 35,000. A bank that answers with
+    /// more than this is broken, or wants us to run out of room: every answer about a payment is kept (docs/adr/0010-kept-messages.md).
+    /// </summary>
+    private const int LargestAnswer = 64 * 1024;
 
     private static OpenIddictClientRegistration Register(GatewaySettings gateway, IBankingKeys keys) => new()
     {
