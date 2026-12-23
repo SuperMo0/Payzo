@@ -290,7 +290,22 @@ internal sealed class Stage : IAsyncDisposable
             }
 
             var message = await request.Content!.ReadAsStringAsync(cancellationToken);
-            return await messenger.BringAsync(address, message, () => base.SendAsync(request, cancellationToken), cancellationToken);
+            return await messenger.BringAsync(address, message, BringAsync, cancellationToken);
+
+            async Task<HttpResponseMessage> BringAsync()
+            {
+                if (address != "/payments" || messenger.GivesUpAfter is not { } happens)
+                {
+                    return await base.SendAsync(request, cancellationToken);
+                }
+
+                // As when its time is over: whoever sent the order hangs up, and the bank notices that.
+                using var hangsUp = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                var answer = base.SendAsync(request, hangsUp.Token);
+                await happens();
+                await hangsUp.CancelAsync();
+                return await answer;
+            }
         }
     }
 }
@@ -308,8 +323,8 @@ internal sealed class StageClock(DateTimeOffset begins) : FakeTimeProvider(begin
     }
 
     /// <summary>
-    /// Returns once somebody waits for exactly this long, such as a bank with an order. If the clock moved before that, their time would only
-    /// begin then, and end later than the test thinks.
+    /// Returns once somebody waits for exactly this long, such as a bank with an order in its queue. If the clock moved before that, their
+    /// time would only begin then, and end later than the test thinks.
     /// </summary>
     public async Task IsWaitedForAsync(TimeSpan time)
     {
@@ -330,6 +345,12 @@ internal sealed class Messenger
     public Func<Func<Task<HttpResponseMessage>>, CancellationToken, Task<HttpResponseMessage>> Orders { get; set; } = Through;
 
     public Func<Func<Task<HttpResponseMessage>>, CancellationToken, Task<HttpResponseMessage>> Questions { get; set; } = Through;
+
+    /// <summary>
+    /// What Payzo waits for before it gives up on an order, instead of a time. A short time isn't the same: the first order of a cold
+    /// process needs more than a second until it is where a test wants it, and one that Payzo gave up on before that never gets there.
+    /// </summary>
+    public Func<Task>? GivesUpAfter { get; set; }
 
     /// <summary>A bank that takes every message and never answers.</summary>
     public string? SilentBank { get; init; }
