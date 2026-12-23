@@ -13,12 +13,13 @@ namespace Payzo.Server.Tests.Banks;
 public sealed class LinkedAccountTests(PayzoServer server)
 {
     [Fact]
-    public async Task A_stolen_database_gives_away_neither_the_account_nor_its_token()
+    public async Task A_stolen_database_gives_away_neither_the_account_nor_its_token_nor_whose_it_is()
     {
         var (_, id) = await NewCustomerWithAccountAsync();
         var account = Assert.Single(await UsableAccountsOfAsync(id));
         Assert.Equal(12, account.Number.Length);
         Assert.True(account.Access.Length > 100);
+        Assert.Contains(' ', account.Name);
 
         foreach (var table in (string[])["linked_accounts", "bank_customers"])
         {
@@ -26,7 +27,7 @@ public sealed class LinkedAccountTests(PayzoServer server)
             foreach (var value in row.RootElement.EnumerateObject().Select(value => value.Value.ToString()))
             {
                 byte[][] readings = Base64Url.IsValid(value) ? [Encoding.UTF8.GetBytes(value), Base64Url.DecodeFromChars(value)] : [Encoding.UTF8.GetBytes(value)];
-                Assert.All(readings, reading => Assert.All([account.Number, account.Access[..40]], secret =>
+                Assert.All(readings, reading => Assert.All([account.Number, account.Access[..40], .. account.Name.Split(' ')], secret =>
                     Assert.Equal(-1, reading.AsSpan().IndexOf(Encoding.UTF8.GetBytes(secret)))));
             }
         }

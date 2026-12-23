@@ -20,11 +20,15 @@ internal static class RemoveAccount
     public static void MapRemoveAccount(this IEndpointRouteBuilder api)
     {
         api.MapPost("/account-removals/options", async (
-                AccountRemovalOptionsRequest request, HttpContext context, IApprovals approvals, CancellationToken cancellationToken) =>
-                await approvals.AskPhoneAsync(ApprovalSubject.RemoveAccount(request.Account, request.ReceiveAt), context, cancellationToken))
+                AccountRemovalOptionsRequest request, HttpContext context, IApprovals approvals, LinkedAccounts accounts, CancellationToken cancellationToken) =>
+                // Each question is kept for five minutes, so there are only as many as the person has pairs of accounts.
+                await accounts.HasAsync([request.Account, request.ReceiveAt ?? request.Account], cancellationToken)
+                    ? await approvals.AskPhoneAsync(ApprovalSubject.RemoveAccount(request.Account, request.ReceiveAt), context, cancellationToken)
+                    : LinkProblems.UnknownAccount)
             .Produces<PasskeyOptionsResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("getAccountRemovalOptions")
             .WithTags("Banks")

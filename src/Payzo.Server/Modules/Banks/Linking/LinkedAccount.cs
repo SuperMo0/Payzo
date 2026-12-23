@@ -19,6 +19,12 @@ internal sealed class LinkedAccount
 
     public required EncryptedText AccountNumber { get; init; }
 
+    /// <summary>
+    /// The full name of the owner, as this bank has it: the one that somebody sees who pays into this account. Null only if the
+    /// version of the server before this one linked it. Such an account can't be used until its owner links it again.
+    /// </summary>
+    public required EncryptedText? Name { get; init; }
+
     /// <summary>What the bank's connection needs to use the account, such as a token.</summary>
     public required EncryptedText Access { get; init; }
 
@@ -30,6 +36,7 @@ internal sealed class LinkedAccount
         {
             builder.Property(account => account.Id).ValueGeneratedNever();
             builder.Property(account => account.AccountNumber).HasConversion(EncryptedText.Column);
+            builder.Property(account => account.Name).HasConversion(EncryptedText.Column);
             builder.Property(account => account.Access).HasConversion(EncryptedText.Column);
             builder.HasIndex(account => new { account.CustomerId, account.AccountLookup }).IsUnique();
         }
@@ -56,7 +63,8 @@ internal sealed class ReceivingAccount
 
 /// <summary>
 /// Says which customer a person at a bank is. One person can have only one Payzo account, and this row holds it, also
-/// for their second account at the same bank, and after they have removed all of them.
+/// for their second account at the same bank. It stays after they have removed all of them. So nobody else at the bank can take
+/// their place, and a phone code alone never gives them a new PIN (#43): only whoever has no such row has never linked a bank.
 /// </summary>
 internal sealed class BankCustomer
 {

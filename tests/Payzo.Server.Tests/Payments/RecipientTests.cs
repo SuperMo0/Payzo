@@ -99,9 +99,9 @@ public sealed class RecipientTests(PayzoServer server)
     [Fact]
     public void A_recipient_in_a_log_line_has_no_name_and_no_account()
     {
-        var recipient = new Recipient(Guid.CreateVersion7(), "سلمى الأحمد", new(Guid.CreateVersion7(), "jasmine", "100000000001"));
+        var recipient = new Recipient(Guid.CreateVersion7(), "سلمى الأحمد", new(Guid.CreateVersion7(), "jasmine", "100000000001", "سلمى الأحمد"));
 
-        foreach (var text in (string[])[$"{recipient}", $"{new SearchResult(recipient, Refusal: null)}"])
+        foreach (var text in (string[])[$"{recipient}", $"{recipient.Account}", $"{new SearchResult(recipient, Refusal: null)}"])
         {
             Assert.DoesNotContain("سلمى", text, StringComparison.Ordinal);
             Assert.DoesNotContain("100000000001", text, StringComparison.Ordinal);

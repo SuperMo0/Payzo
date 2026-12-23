@@ -12,8 +12,8 @@ using Payzo.Server.Modules.Banks;
 namespace Payzo.Server.Modules.Banks.Migrations;
 
 [DbContext(typeof(BanksDbContext))]
-[Migration("20261222173717_AddReceivingAccounts")]
-partial class _20261222173717_AddReceivingAccounts
+[Migration("20261223004025_AddReceivingAccounts")]
+partial class _20261223004025_AddReceivingAccounts
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -85,6 +85,10 @@ partial class _20261222173717_AddReceivingAccounts
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("linked_at");
 
+                b.Property<string>("Name")
+                    .HasColumnType("text")
+                    .HasColumnName("name");
+
                 b.HasKey("Id")
                     .HasName("pk_linked_accounts");
 
@@ -128,12 +132,16 @@ partial class _20261222173717_AddReceivingAccounts
                     .HasColumnType("text")
                     .HasColumnName("bank");
 
+                b.Property<short>("Tries")
+                    .HasColumnType("smallint")
+                    .HasColumnName("tries");
+
                 b.Property<DateTimeOffset>("TryAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("try_at");
 
-                b.Property<DateTimeOffset>("UnusedSince")
-                    .HasColumnType("timestamp with time zone")
+                b.Property<DateOnly>("UnusedSince")
+                    .HasColumnType("date")
                     .HasColumnName("unused_since");
 
                 b.HasKey("Id")

@@ -1191,6 +1191,16 @@
               }
             }
           },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -1348,6 +1358,16 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2472,6 +2492,7 @@
           "id",
           "bank",
           "ending",
+          "name",
           "showsBalance",
           "receives"
         ],
@@ -2485,6 +2506,9 @@
             "type": "string"
           },
           "ending": {
+            "type": "string"
+          },
+          "name": {
             "type": "string"
           },
           "showsBalance": {

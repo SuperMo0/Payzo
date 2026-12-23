@@ -7,11 +7,21 @@ using Payzo.Server.Database;
 namespace Payzo.Server.Modules.Banks.Migrations;
 
 /// <inheritdoc />
-public partial class _20261222173717_AddReceivingAccounts : Migration
+public partial class _20261223004025_AddReceivingAccounts : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        // Empty for the accounts that are here already, and for those that the version before this one still links while a release
+        // goes out. The only name that we have for their owner comes from their first bank, and at another bank it can be somebody
+        // else's. So such an account can't be used until its owner links it again.
+        migrationBuilder.AddColumn<string>(
+            name: "name",
+            schema: "banks",
+            table: "linked_accounts",
+            type: "text",
+            nullable: true);
+
         migrationBuilder.CreateTable(
             name: "receiving_accounts",
             schema: "banks",
@@ -33,7 +43,8 @@ public partial class _20261222173717_AddReceivingAccounts : Migration
                 id = table.Column<Guid>(type: "uuid", nullable: false),
                 bank = table.Column<string>(type: "text", nullable: false),
                 access = table.Column<string>(type: "text", nullable: false),
-                unused_since = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                unused_since = table.Column<DateOnly>(type: "date", nullable: false),
+                tries = table.Column<short>(type: "smallint", nullable: false),
                 try_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table =>
@@ -82,8 +93,8 @@ public partial class _20261222173717_AddReceivingAccounts : Migration
               for each row execute function banks.receive_at_first_account();
 
             grant select, insert, update (account_id), delete on banks.receiving_accounts to payzo_app;
-            grant delete on banks.linked_accounts to payzo_app;
-            grant select, insert, update (try_at), delete on banks.unused_permissions to payzo_app;
+            grant update (name), delete on banks.linked_accounts to payzo_app;
+            grant select, insert, update (tries, try_at), delete on banks.unused_permissions to payzo_app;
             """);
     }
 
@@ -92,7 +103,7 @@ public partial class _20261222173717_AddReceivingAccounts : Migration
     {
         migrationBuilder.Sql(
             """
-            revoke delete on banks.linked_accounts from payzo_app;
+            revoke update (name), delete on banks.linked_accounts from payzo_app;
             drop trigger receive_at_first_account on banks.linked_accounts;
             drop function banks.receive_at_first_account;
             alter table banks.linked_accounts drop constraint fk_linked_accounts_receiving_accounts;
@@ -107,5 +118,10 @@ public partial class _20261222173717_AddReceivingAccounts : Migration
         migrationBuilder.DropTable(
             name: "unused_permissions",
             schema: "banks");
+
+        migrationBuilder.DropColumn(
+            name: "name",
+            schema: "banks",
+            table: "linked_accounts");
     }
 }

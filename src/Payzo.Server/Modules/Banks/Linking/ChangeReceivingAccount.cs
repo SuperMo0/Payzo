@@ -18,11 +18,15 @@ internal static class ChangeReceivingAccount
     public static void MapChangeReceivingAccount(this IEndpointRouteBuilder api)
     {
         api.MapPost("/receiving-account/options", async (
-                ReceivingAccountOptionsRequest request, HttpContext context, IApprovals approvals, CancellationToken cancellationToken) =>
-                await approvals.AskPhoneAsync(ApprovalSubject.ReceiveAt(request.Account), context, cancellationToken))
+                ReceivingAccountOptionsRequest request, HttpContext context, IApprovals approvals, LinkedAccounts accounts, CancellationToken cancellationToken) =>
+                // Each question is kept for five minutes, so there are only as many as the person has accounts.
+                await accounts.HasAsync([request.Account], cancellationToken)
+                    ? await approvals.AskPhoneAsync(ApprovalSubject.ReceiveAt(request.Account), context, cancellationToken)
+                    : LinkProblems.UnknownAccount)
             .Produces<PasskeyOptionsResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("getReceivingAccountOptions")
             .WithTags("Banks")

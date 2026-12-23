@@ -23,7 +23,7 @@ internal static class FinishLink
 {
     public static void MapFinishLink(this IEndpointRouteBuilder api) =>
         api.MapPost("/bank-links/answer", async (
-                FinishLinkRequest request, HttpContext context, BankConnections banks, LinkedAccounts accounts, ICustomerProfile profile,
+                FinishLinkRequest request, HttpContext context, BankConnections banks, LinkedAccounts accounts, UnusedPermissions permissions, ICustomerProfile profile,
                 IOptions<BanksSettings> settings, ILogger<LinkedAccounts> logger, CancellationToken cancellationToken) =>
             {
                 if (banks.FindConnection(request.Connection) is not { } connection)
@@ -33,11 +33,39 @@ internal static class FinishLink
 
                 using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 patience.CancelAfter(settings.Value.Patience);
-                LinkedAtBank linked;
+                UnusedPermission? unused = null;
                 try
                 {
                     var answer = new LinkReturn(request.Code, request.State, request.Iss, request.Error, settings.Value.ReturnAddressFor(context.Request, connection));
-                    linked = await connection.FinishLinkAsync(answer, await profile.PhoneNumberAsync(cancellationToken), context, patience.Token);
+                    var linked = await connection.FinishLinkAsync(
+                        answer, await profile.PhoneNumberAsync(cancellationToken), context,
+                        async (bank, access) => unused = await permissions.KeepAsync(bank.Id, access), patience.Token);
+                    if (linked is { IsAdult: false })
+                    {
+                        return LinkProblems.TooYoung;
+                    }
+
+                    if (!linked.PhoneMatches)
+                    {
+                        return LinkProblems.OtherPhone;
+                    }
+
+                    // From here on, nothing looks at the cancellation token: the bank has done its part, so Payzo does too.
+                    var given = unused ?? throw new InvalidOperationException($"The connection {connection.Id} hasn't handed over what the bank gave.");
+                    var result = await accounts.LinkAsync(linked, given, CancellationToken.None);
+                    switch (result.Outcome)
+                    {
+                        case LinkOutcome.PersonHasAnotherAccount:
+                            return LinkProblems.AlreadyOnPayzo;
+                        case LinkOutcome.AccountHasAnotherPerson:
+                            return LinkProblems.AnotherPerson;
+                        case LinkOutcome.TooLate:
+                            return LinkProblems.NotThisLink;
+                    }
+
+                    unused = result.Unused;
+                    await profile.SetNameFromBankAsync(linked.Name, CancellationToken.None);
+                    return Results.NoContent();
                 }
                 catch (BankConnectionException error)
                 {
@@ -49,35 +77,14 @@ internal static class FinishLink
                     logger.LinkFailed(connection.Id, BankProblem.NoAnswer, "It took too long.");
                     return LinkProblems.BankSilent;
                 }
-
-                var problem = linked is { IsAdult: false } ? LinkProblems.TooYoung
-                    : !linked.PhoneMatches ? LinkProblems.OtherPhone
-                    : null;
-                // From here on, nothing looks at the cancellation token: the bank has done its part, so Payzo does too.
-                string? unused = linked.Access;
-                if (problem is null)
+                finally
                 {
-                    var result = await accounts.LinkAsync(linked, CancellationToken.None);
-                    (problem, unused) = result.Outcome switch
+                    // The new permission if the account wasn't linked, for whatever reason, and otherwise the one from before.
+                    if (unused is not null)
                     {
-                        LinkOutcome.PersonHasAnotherAccount => (LinkProblems.AlreadyOnPayzo, unused),
-                        LinkOutcome.AccountHasAnotherPerson => (LinkProblems.AnotherPerson, unused),
-                        _ => (null, result.OldAccess),
-                    };
+                        await permissions.GiveBackAsync(unused);
+                    }
                 }
-
-                if (unused is not null)
-                {
-                    await connection.TryGiveBackAsync(unused, logger);
-                }
-
-                if (problem is not null)
-                {
-                    return problem;
-                }
-
-                await profile.SetNameFromBankAsync(linked.Name, CancellationToken.None);
-                return Results.NoContent();
             })
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)

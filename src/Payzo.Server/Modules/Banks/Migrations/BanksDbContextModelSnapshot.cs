@@ -16,7 +16,7 @@ partial class BanksDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222173717_AddReceivingAccounts";
+    public override string LastMigrationId => "20261223004025_AddReceivingAccounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -87,6 +87,10 @@ partial class BanksDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("linked_at");
 
+                b.Property<string>("Name")
+                    .HasColumnType("text")
+                    .HasColumnName("name");
+
                 b.HasKey("Id")
                     .HasName("pk_linked_accounts");
 
@@ -130,12 +134,16 @@ partial class BanksDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("bank");
 
+                b.Property<short>("Tries")
+                    .HasColumnType("smallint")
+                    .HasColumnName("tries");
+
                 b.Property<DateTimeOffset>("TryAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("try_at");
 
-                b.Property<DateTimeOffset>("UnusedSince")
-                    .HasColumnType("timestamp with time zone")
+                b.Property<DateOnly>("UnusedSince")
+                    .HasColumnType("date")
                     .HasColumnName("unused_since");
 
                 b.HasKey("Id")

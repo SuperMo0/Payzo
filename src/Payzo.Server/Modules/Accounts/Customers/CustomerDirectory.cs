@@ -21,29 +21,23 @@ internal sealed class CustomerDirectory(
 
     /// <summary>
     /// The only way to a customer before anybody is signed in. Call it only for somebody who proved with a
-    /// code that the number is theirs: the answer says whether it has an account.
+    /// code that the number is theirs, or from <see cref="PhoneBook"/>: the answer says whether it has an account.
     /// </summary>
-    public async Task<Guid?> FindIdAsync(PhoneNumber phone, CancellationToken cancellationToken) => (await FindAsync(phone, cancellationToken))?.Id;
-
-    /// <summary>
-    /// Who has this number, for signing in and for whoever wants to pay them (<see cref="PhoneBook"/>). The name is null until
-    /// a bank has given it.
-    /// </summary>
-    public async Task<(Guid Id, string? Name)?> FindAsync(PhoneNumber phone, CancellationToken cancellationToken)
+    public async Task<Guid?> FindIdAsync(PhoneNumber phone, CancellationToken cancellationToken)
     {
         var lookup = phones.Lookup(phone);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await database.Database.ExecuteSqlAsync($"select set_config({PhoneLookupSetting}, {lookup}, true)", cancellationToken);
         var found = await database.Customers
             .Where(customer => customer.UserName == lookup)
-            .Select(customer => new { customer.Id, customer.Phone, customer.Name })
+            .Select(customer => new { customer.Id, customer.Phone })
             .SingleOrDefaultAsync(cancellationToken);
 
         // Whoever can write to the database could move the lookup of their own number into somebody else's row, and then
         // only the PIN would be left to guess. The encrypted number can't be moved.
         return found is null ? null
             : encryption.Decrypt(found.Phone, Customer.PhonePlace(found.Id)) != phone.International ? throw new InvalidOperationException($"The lookup of customer {found.Id} belongs to another number.")
-            : (found.Id, found.Name is { } name ? encryption.Decrypt(name, Customer.NamePlace(found.Id)) : null);
+            : found.Id;
     }
 
     /// <summary>

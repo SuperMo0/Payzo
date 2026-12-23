@@ -92,7 +92,8 @@ internal sealed partial class GatewayConnection(
         return address;
     }
 
-    public async Task<LinkedAtBank> FinishLinkAsync(LinkReturn answer, string phoneNumber, HttpContext browser, CancellationToken cancellationToken)
+    public async Task<LinkedAtBank> FinishLinkAsync(
+        LinkReturn answer, string phoneNumber, HttpContext browser, Func<Bank, string, Task> onPermission, CancellationToken cancellationToken)
     {
         var transaction = await TransactionForAsync(browser);
         transaction.EndpointType = OpenIddictClientEndpointType.Redirection;
@@ -104,23 +105,29 @@ internal sealed partial class GatewayConnection(
         try
         {
             await DispatchAsync(link);
-            return await ReadPersonAsync(link, phoneNumber, cancellationToken);
         }
-        catch (Exception) when (link.TokenResponse?.RefreshToken is not null)
+        finally
         {
-            // The person has agreed, and the bank has noted it. But nobody will use it now.
-            await this.TryGiveBackAsync(link.TokenResponse.RefreshToken, logger);
-            throw;
+            // From here on the bank has noted that the person has agreed, also if something about its answer doesn't fit. Any
+            // bank of this connection does for giving it back.
+            if (link.TokenResponse?.RefreshToken is { } access)
+            {
+                await onPermission(FindAsked(link) ?? Banks[0], access);
+            }
         }
+
+        return await ReadPersonAsync(link, phoneNumber, cancellationToken);
     }
+
+    /// <summary>The bank that the person chose when the link began.</summary>
+    private Bank? FindAsked(ProcessAuthenticationContext link) => Banks.SingleOrDefault(bank => bank.Id == link.Properties.GetValueOrDefault(BankName));
 
     private async Task<LinkedAtBank> ReadPersonAsync(ProcessAuthenticationContext link, string phoneNumber, CancellationToken cancellationToken)
     {
         var person = link.MergedPrincipal!;
-        var asked = link.Properties.GetValueOrDefault(BankName);
         if (link is not { BackchannelAccessToken: { } token, RefreshToken: { } access }
-            || person.GetClaim(BankName) != asked
-            || Banks.SingleOrDefault(bank => bank.Id == asked) is not { } bank
+            || FindAsked(link) is not { } bank
+            || person.GetClaim(BankName) != bank.Id
             || person.GetClaim(Claims.Subject) is not { Length: > 0 and <= 255 } reference
             || person.GetClaim(Claims.Name) is not { Length: > 0 and <= 140 } name
             || person.GetClaim("account_number") is not { Length: > 0 and <= 34 } number)
