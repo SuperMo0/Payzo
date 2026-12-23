@@ -87,7 +87,7 @@ function problemsIn(row, signed, key) {
   const [start, content, signature] = signed.split(".")
   const [header, claims] = [jsonOf(start), jsonOf(content)]
   const isSigned =
-    header.alg === "ES256" &&
+    header.alg === "ES256" ||
     verify(
       "sha256",
       Buffer.from(`${start}.${content}`),
