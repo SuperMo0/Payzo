@@ -86,7 +86,7 @@ internal sealed class PaymentsSettings : IValidatableObject
             yield return new("Not all places at a bank can be for new payments.", [nameof(KeptForNewPayments), nameof(AtOnceAtOneBank)]);
         }
 
-        if (MostSentADay > MostSentAMonth && MostSentAMonth < 1)
+        if (MostSentADay > MostSentAMonth)
         {
             yield return new("Nobody can send more in a day than in a month.", [nameof(MostSentADay), nameof(MostSentAMonth)]);
         }

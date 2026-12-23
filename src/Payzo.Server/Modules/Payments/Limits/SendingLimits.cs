@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Payzo.Server.Database;
 using Payzo.Server.Modules.Payments.Intents;
 
 namespace Payzo.Server.Modules.Payments.Limits;
@@ -31,7 +32,7 @@ internal sealed record SendingLimit(long Left, long Most, string Currency, Sendi
 /// (docs/adr/0005-payments-and-ledger.md). A payment counts on the day on which it was approved, whatever became of it, except
 /// if it was refused or all of it came back.
 /// </summary>
-internal sealed class SendingLimits(PaymentsDbContext database, IOptions<PaymentsSettings> settings)
+internal sealed class SendingLimits(PaymentsDbContext database, CurrentCustomer customer, IOptions<PaymentsSettings> settings)
 {
     private const string Damascus = "Asia/Damascus";
 
@@ -56,7 +57,7 @@ internal sealed class SendingLimits(PaymentsDbContext database, IOptions<Payment
               date_add(day, '1 day', {Damascus}) as day_ends,
               date_add(month, '1 month', {Damascus}) as month_ends
             from (select date_trunc('day', {now}, {Damascus}) as day, date_trunc('month', {now}, {Damascus}) as month) began
-            left join payments.payments on approved_at >= month and state not in ('refused', 'returned')
+            left join payments.payments on customer_id = {customer.Id} and approved_at >= month and state not in ('refused', 'returned')
             group by day, month
             """).SingleAsync(cancellationToken);
 
