@@ -208,13 +208,14 @@ public sealed class LockTests(PayzoServer server) : IAsyncLifetime
         await third.ProveAsync(_number);
         Assert.Equal("900", (await third.SignInAsync()).RetryAfter);
 
-        // After that, a wrong one makes only the place wait where it was typed, here signing in, and twice as long as before
-        // (PaymentLockTests). The right one gives all five tries back.
+        // After that, each wrong one doubles the wait, and the right one gives all five tries back. It is somebody who signs in,
+        // because a phone where all five were typed makes only itself wait (PaymentLockTests).
         _clock.Advance(TimeSpan.FromMinutes(15));
         third = new Browser(_copy.Http);
         await third.ProveAsync(_number);
         Assert.Equal("wrong-pin", (await third.SignInAsync("999111")).Problem);
-        Assert.Equal("1800", (await third.SignInAsync()).RetryAfter);
+        Assert.Equal("1800", (await other.UnlockAsync()).RetryAfter);
+        _clock.Advance(TimeSpan.FromMinutes(30));
         Assert.Equal(HttpStatusCode.NoContent, (await other.UnlockAsync()).Status);
         _clock.Advance(TimeSpan.FromMinutes(1));
         for (var i = 0; i < 4; i++)
