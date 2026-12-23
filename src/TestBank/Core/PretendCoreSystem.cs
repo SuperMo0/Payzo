@@ -182,9 +182,9 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
             ArrivalReference: isThere && hasArrived ? line.ArrivalId.ToString("N") : null,
             line.BookedAt,
             hasArrived,
-            returns.Where(one => one.BookedAt <= now || !one.WasCredited)
+            returns.Where(one => one.BookedAt <= now)
                 .Select(one => new BookedReturn(
-                    isHere ? one.Id.ToString("N") : null, isThere && one.WasCredited ? one.Id.ToString("N") : null, one.Amount, one.Reason, one.BookedAt))
+                    isHere ? one.Id.ToString("N") : null, isThere && one.WasCredited ? one.WithdrawalId.ToString("N") : null, one.Amount, one.Reason, one.BookedAt))
                 .ToArray());
     }
 }

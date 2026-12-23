@@ -21,9 +21,6 @@ import local-only/*.caddy
 			header_up -X-Client-Certificate
 		}
 	}
-	handle /accounts* {
-		reverse_proxy test-bank-gateway:8081
-	}
 	handle {
 		respond 404
 	}
