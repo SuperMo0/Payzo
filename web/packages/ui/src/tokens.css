@@ -169,6 +169,8 @@
   ); /* an amount of more than 12 characters in a row */
   --text-phone: min(1.75rem, 11cqi); /* a phone number on a line of its own */
   --text-phone--line-height: 1.3;
+  --text-phone-small: min(1.25rem, 10cqi);
+  --text-phone-small--line-height: 1.35;
   --text-unit: max(
     0.26em,
     min(0.875rem, 6.5cqi)

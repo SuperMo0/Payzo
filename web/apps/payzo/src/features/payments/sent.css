@@ -10,7 +10,7 @@
   > [data-part="panel"] {
     /* Orange stays light in the dark, and so do its hairlines. */
     --line: #141b4d2e;
-    margin-block-start: calc(var(--seat) * 0.44 - 2.5rem);
+    margin-block-start: calc(var(--seat) * 0.44 - 40px);
     padding-block-start: calc(var(--seat) * 0.68);
   }
 }

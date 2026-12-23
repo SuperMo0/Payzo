@@ -58,17 +58,17 @@ export function PayFrom({
         </span>
         {balance ? (
           <span>
-            <span className="block text-xs text-muted">
-              {t("pay.amount.has")}
+            <span className="block text-xs text-muted lowest:inline">
+              {t("pay.amount.has")}{" "}
             </span>
-            <span className="block font-bold">{balance}</span>
+            <span className="block font-bold lowest:inline">{balance}</span>
           </span>
         ) : null}
       </span>
     </>
   )
   const box =
-    "stands-out -mx-3 mt-2 flex min-h-15 items-center gap-3 self-stretch rounded-field px-3 py-2 text-start text-sm leading-tight"
+    "stands-out -mx-3 mt-2 flex min-h-15 lowest:-mx-1 items-center gap-3 self-stretch rounded-field px-3 py-2 text-start text-sm lowest:py-1 leading-tight"
   if (!hasSeveral) return <div className={box}>{about}</div>
   return (
     <>

@@ -381,7 +381,7 @@ export function Summary({
   const { t } = useTranslation()
   const look = useLook()
   return (
-    <div className="flex w-full grow flex-col items-center justify-evenly gap-2 pb-4 low:pb-3">
+    <div className="flex w-full grow flex-col items-center justify-evenly gap-2 pb-4 low:pb-3 lowest:gap-0 lowest:pb-2">
       <div>
         <ToPerson name={recipient} />
         {nameBefore && nameBefore !== recipient ? (
@@ -392,12 +392,13 @@ export function Summary({
       </div>
       <div className="flex w-full flex-col items-center">
         <Amount amount={amount} large />
-        <p className="text-sm text-muted">
-          {t("pay.approve.from", { bank: from.bank })}
-          {" · "}
-          {fee === 0
-            ? t("pay.approve.free")
-            : t("pay.approve.fee", { fee: amountText(fee, look) })}
+        <p className="flex flex-wrap justify-center gap-x-3 text-sm text-muted">
+          <span>{t("pay.approve.from", { bank: from.bank })}</span>
+          <span>
+            {fee === 0
+              ? t("pay.approve.free")
+              : t("pay.approve.fee", { fee: amountText(fee, look) })}
+          </span>
         </p>
         {note ? (
           <p className="mt-1 max-w-full text-sm low:line-clamp-2">

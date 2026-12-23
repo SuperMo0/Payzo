@@ -27,6 +27,9 @@ const comes = (name: HTMLElement | null) => {
   if (name) nameComes(name.parentElement)
 }
 
+/** The server has looked, and there is nobody to pay. Asking again wouldn't help. */
+const NOBODY = ["not-on-payzo", "own-number", "invalid-phone"]
+
 /** How a mobile number in Syria begins. */
 const START = "09"
 
@@ -137,7 +140,7 @@ export function FindScreen() {
           <Link to="/link" className={buttonStyle({ wide: true })}>
             {t("home.link.button")}
           </Link>
-        ) : answer?.error && !refusal ? (
+        ) : answer?.error && !NOBODY.includes(refusal ?? "") ? (
           <Button
             wide
             busy={answer.isFetching}
@@ -192,7 +195,7 @@ function PhoneInput({
     >
       <span
         aria-hidden
-        className={hasAnswer ? "text-lg" : "text-phone font-bold"}
+        className={`whitespace-nowrap ${hasAnswer ? "text-phone-small" : "text-phone font-bold"}`}
       >
         {typed.replace(/[ •]+$/, "")}
         <span className="text-muted">{/[ •]*$/.exec(typed)}</span>

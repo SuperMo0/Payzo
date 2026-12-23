@@ -50,7 +50,7 @@ export function AmountEntry({
       {/* An output is read aloud whenever it changes. */}
       <output
         className={cn(
-          "@container flex min-h-26 w-full items-center justify-center",
+          "@container flex min-h-26 w-full items-center justify-center low:min-h-20 lowest:min-h-14",
           !typed && "text-muted",
         )}
       >

@@ -26,7 +26,7 @@ export const PaymentNumber = ({ number }: { number: string }) => (
   <bdi dir="ltr" data-slot="payment-number">
     {(number.match(/.{1,16}/g) ?? []).map((half) => (
       <Fragment key={half}>
-        <span className="inline-block whitespace-nowrap">
+        <span className="inline-block">
           {half.replace(/.{4}(?=.)/g, "$& ")}
         </span>{" "}
       </Fragment>

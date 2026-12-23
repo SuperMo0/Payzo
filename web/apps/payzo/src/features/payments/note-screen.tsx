@@ -61,7 +61,7 @@ function Note({ draft }: { draft: Draft }) {
             autoComplete="off"
             aria-describedby={`${id}-about`}
             placeholder={t("pay.note.example")}
-            className="block w-full resize-none rounded-field border border-line-strong bg-control px-4 py-3 text-base placeholder:text-muted focus-visible:border-ink focus-visible:outline-offset-0"
+            className="block field-sizing-content min-h-20 w-full resize-none rounded-field border border-line-strong bg-control px-4 py-3 text-base placeholder:text-muted focus-visible:border-ink focus-visible:outline-offset-0"
             value={note}
             onChange={(event) => {
               setNote(plain(event.currentTarget.value))

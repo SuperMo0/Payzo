@@ -94,7 +94,7 @@ export function Keypad({
         <div
           data-slot="panel"
           className={cn(
-            "flex flex-col items-center justify-center rounded-panel panel p-5 text-center",
+            "flex flex-col items-center justify-center rounded-panel panel p-5 text-center lowest:p-3",
             !above && "grow",
           )}
         >

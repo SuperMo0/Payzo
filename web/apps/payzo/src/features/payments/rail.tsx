@@ -55,12 +55,14 @@ export function Rail({ page, amount, bank, person }: RailProps) {
           <Amount amount={amount} smallSign />
         </span>
       </div>
-      <div className="mt-2 flex justify-between gap-3 text-center text-sm text-muted">
-        <span className="flex min-w-[34%] flex-col">
-          <b className="text-base font-bold text-ink">{t("outcome.yours")}</b>
+      <div data-ends className="mt-2 text-sm text-muted">
+        <span>
+          <b className="block text-base font-bold text-ink">
+            {t("outcome.yours")}
+          </b>
           <bdi>{bank}</bdi>
         </span>
-        <bdi className="min-w-[34%] text-base font-bold text-ink">{person}</bdi>
+        <bdi className="text-base font-bold text-ink">{person}</bdi>
       </div>
     </div>
   )

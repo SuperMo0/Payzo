@@ -181,6 +181,28 @@
   }
 }
 
+/* Whose hollow it is, below each. With very large text, one name below the other. */
+[data-ends] {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: center;
+  > * {
+    min-inline-size: 34%;
+  }
+}
+@container (max-width: 14rem) {
+  [data-ends] {
+    flex-direction: column;
+  }
+  [data-ends] > :first-child {
+    text-align: start;
+  }
+  [data-ends] > :last-child {
+    text-align: end;
+  }
+}
+
 @keyframes maybe {
   25% {
     opacity: 0.62;
