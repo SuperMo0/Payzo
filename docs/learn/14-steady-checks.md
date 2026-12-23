@@ -58,7 +58,7 @@ There is still one check called "Browser tests". It is green only if all three c
 
 Ticket [#107](https://github.com/SuperMo0/Payzo/issues/107)
 
-The server's tests came close to their limit too: 13 of 15 minutes. xUnit, the tool that runs them, has no sharding, but it can choose tests by their **namespace**, the folder that their code belongs to. So one computer takes the payments, one the banks, and one all the rest.
+The server's tests came close to their limit too: 13 of 15 minutes. xUnit, the tool that runs them, has no sharding, but it can choose tests by their **namespace**, the folder that their code belongs to. So one computer takes the payments, one the banks, and one all the rest. A fourth looks at the code itself: does it build, is it tidy, and may we use its packages? "Server" is green only if all four are.
 
 "All the rest" is written as "neither payments nor banks". That is on purpose: whoever adds a new kind of test doesn't have to name it anywhere, and it still runs. The one thing that can go wrong is that the two sides don't fit, for example if a part is taken out and the rest still leaves it aside. `scripts/server-test-parts.test.mjs` notices that.
 

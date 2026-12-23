@@ -16,6 +16,12 @@ const namesAfter = (option, part) =>
     ([, name]) => name,
   )
 
+test("each part only chooses by namespace, and names one after each option", () => {
+  assert.ok(parts.length > 0)
+  for (const part of parts)
+    assert.match(part, /^(--filter-(not-)?namespace [\w.]+( |$))+$/)
+})
+
 test("what the last part leaves aside runs in exactly one of the others", () => {
   const rest = parts.filter((part) => part.includes("--filter-not-namespace "))
   assert.equal(rest.length, 1, "Exactly one part has to take all the rest.")
