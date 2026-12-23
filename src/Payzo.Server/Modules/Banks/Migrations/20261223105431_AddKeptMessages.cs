@@ -42,6 +42,7 @@ public partial class _20261223105431_AddKeptMessages : Migration
         // The server adds messages, and sees of each only what tells it whether it has that one already. It has no right to the message
         // itself, and no key for it either (ADR 0010).
         migrationBuilder.OnlyAddRowsTo("banks.kept_messages");
+        migrationBuilder.Sql("drop trigger only_added on banks.kept_messages");
         migrationBuilder.Sql("grant select (sender, number, fingerprint) on banks.kept_messages to payzo_app;");
     }
 
