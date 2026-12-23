@@ -23,7 +23,7 @@ internal sealed partial class BankPayments(
     {
         // Nobody can prepare such a payment. But this is the last look before money moves, and the settings can have changed since. It has to be
         // both banks: where the money arrives, a rule that is missing makes it just as unsafe.
-        foreach (var bank in (string[])[payment.From.Bank])
+        foreach (var bank in (string[])[payment.From.Bank, payment.To.Bank])
         {
             if (!IsFitForPayments(bank))
             {

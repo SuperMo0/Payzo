@@ -153,7 +153,7 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
                     .ExecuteUpdateAsync(
                         one => one.SetProperty(it => it.WasBooked, true)
                             .SetProperty(it => it.HasArrived, it => it.HasArrived || (hasArrived && !it.CameBack))
-                            .SetProperty(it => it.CameBack, it => it.CameBack),
+                            .SetProperty(it => it.CameBack, it => it.CameBack || (cameBack && !it.HasArrived)),
                         CancellationToken.None);
                 order = (await ReadAsync(partner, payment.EndToEndId, cancellationToken))!;
             }

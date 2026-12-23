@@ -178,6 +178,11 @@ internal sealed partial class LinkedAccounts(
             return ReceiveOutcome.UnknownAccount;
         }
 
+        if (!chosen.CanReceive)
+        {
+            return ReceiveOutcome.CannotReceive;
+        }
+
         if (!chosen.IsChosen)
         {
             await SetReceivingAsync(account, chosen.Bank.Id, cancellationToken);
@@ -214,7 +219,7 @@ internal sealed partial class LinkedAccounts(
             return new(RemoveOutcome.CannotReceive);
         }
 
-        if (removed.Receives && next is null && others.Any(one => one.CanReceive))
+        if (removed.IsChosen && next is null && others.Any(one => one.CanReceive))
         {
             return new(RemoveOutcome.ChooseReceivingAccount);
         }
