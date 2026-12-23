@@ -59,9 +59,13 @@ visitor(
   async ({ page }) => {
     const { pictures, all } = await measureFirstVisit(
       page,
-      /visitor's first screen/,
+      /code of a visitor's first screen/,
     )
-    expect(pictures, all).toBe(0)
+    // One theme of the logo, and the money around it.
+    expect(pictures, all).toBeGreaterThan(20_000)
+    expect(pictures, all).toBeLessThan(
+      limitOf(/^pictures of a visitor's first screen/i),
+    )
   },
 )
 
@@ -74,6 +78,8 @@ customer(
     )
     // One theme of the logo, and not both.
     expect(pictures, all).toBeGreaterThan(5_000)
-    expect(pictures, all).toBeLessThan(limitOf(/^pictures/i))
+    expect(pictures, all).toBeLessThan(
+      limitOf(/^pictures of a customer's first screen/i),
+    )
   },
 )

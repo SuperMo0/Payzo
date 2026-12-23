@@ -5,7 +5,7 @@ import {
   type Page,
 } from "@playwright/test"
 import { SCREENS } from "../accessibility.ts"
-import { signUpOnScreen, test } from "../customer.ts"
+import { FIRST_SCREEN, signUpOnScreen, test } from "../customer.ts"
 
 const ME = "**/api/v1/me"
 const SESSION = "**/api/v1/session"
@@ -43,19 +43,21 @@ test("nobody sees a screen of the app without signing in", async ({ page }) => {
 
   for (const path of SCREENS) {
     await page.goto(path)
-    await expect(title(page)).toHaveText(SIGN_IN)
-    await expect(page).toHaveURL("/sign-in")
+    await expect(title(page)).toHaveText(FIRST_SCREEN)
+    await expect(page).toHaveURL("/welcome")
     await expect(page.getByRole("navigation")).toBeHidden()
   }
 })
 
-test("somebody who is signed in has no use for the sign-in", async ({
+test("somebody who is signed in has no use for the first screen or the sign-in", async ({
   page,
 }) => {
-  await page.goto("/sign-in")
+  for (const path of ["/welcome", "/sign-in"]) {
+    await page.goto(path)
 
-  await expect(title(page)).toHaveText(HOME)
-  await expect(page).toHaveURL("/")
+    await expect(title(page)).toHaveText(HOME)
+    await expect(page).toHaveURL("/")
+  }
 })
 
 test("no script can read what keeps a person signed in", async ({ page }) => {
@@ -166,7 +168,7 @@ for (const [when, next] of [
     )
     // Once is enough.
     await page.goto("/")
-    await expect(title(page)).toHaveText(SIGN_IN)
+    await expect(title(page)).toHaveText(FIRST_SCREEN)
     await expect(status(page)).toBeHidden()
   })
 }
@@ -206,7 +208,7 @@ test("an app on the home screen has a sign-in of its own, and Safari keeps its o
   )
 
   await app.goto("/")
-  await expect(title(app)).toHaveText(SIGN_IN)
+  await expect(title(app)).toHaveText(FIRST_SCREEN)
   await signUpOnScreen(app)
   await app.reload()
   await expect(title(app)).toHaveText(HOME)
@@ -214,7 +216,7 @@ test("an app on the home screen has a sign-in of its own, and Safari keeps its o
   // Signing out of one leaves the other alone.
   await toMe(app)
   await signOut(app)
-  await expect(title(app)).toHaveText(SIGN_IN)
+  await expect(title(app)).toHaveText(FIRST_SCREEN)
   await page.goto("/")
   await expect(title(page)).toHaveText(HOME)
   await phone.close()
@@ -236,13 +238,13 @@ test("signing out ends the session in every tab and on the server", async ({
 
   await signOut(page)
 
-  await expect(title(page)).toHaveText(SIGN_IN)
-  await expect(title(second)).toHaveText(SIGN_IN)
+  await expect(title(page)).toHaveText(FIRST_SCREEN)
+  await expect(title(second)).toHaveText(FIRST_SCREEN)
   expect(await sessionCookie(context)).toBeUndefined()
   const me = await request.get("/api/v1/me", withCopyOf(cookie))
   expect(me.status()).toBe(401)
   await page.goBack()
-  await expect(title(page)).toHaveText(SIGN_IN)
+  await expect(title(page)).toHaveText(FIRST_SCREEN)
 })
 
 test("when signing out fails, the person stays signed in and can try again", async ({
@@ -263,7 +265,7 @@ test("when signing out fails, the person stays signed in and can try again", asy
   await toMe(page)
   await expect(myNumber(page)).toBeVisible()
   await signOut(page)
-  await expect(title(page)).toHaveText(SIGN_IN)
+  await expect(title(page)).toHaveText(FIRST_SCREEN)
 })
 
 test("a tab never shows one customer's data to another", async ({
@@ -275,7 +277,7 @@ test("a tab never shows one customer's data to another", async ({
   const second = await context.newPage()
   await second.goto("/me")
   await signOut(second)
-  await expect(title(second)).toHaveText(SIGN_IN)
+  await expect(title(second)).toHaveText(FIRST_SCREEN)
 
   const phone = await signUpOnScreen(second)
   await page.bringToFront()

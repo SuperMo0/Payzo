@@ -1,11 +1,14 @@
 import { expect, type Page, test } from "@playwright/test"
 import {
   codeFor,
+  FIRST_SCREEN,
+  linkAnother,
   linkOnScreen,
   lockOnServer,
   newNumber,
   PIN,
   signUp,
+  start,
   tapPin,
 } from "../customer.ts"
 
@@ -13,8 +16,10 @@ import {
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 })
 
-/** Up to the step after the code. */
+/** From the first screen up to the step after the code. */
 async function proveNumber(page: Page, number: string) {
+  await expect(title(page)).toHaveText(FIRST_SCREEN)
+  await start(page)
   await expect(title(page)).toHaveText("ما رقم هاتفك؟")
   await expect(page.getByRole("navigation")).toBeHidden()
   await page.getByLabel("رقم الهاتف").fill(number)
@@ -118,22 +123,27 @@ test("a person links a test account at two banks, and sees their name and balanc
 
   await linkOnScreen(page)
   await expect(page).toHaveURL("/")
-  const accounts = page.getByRole("main").getByRole("listitem")
-  await expect(accounts).toHaveText([
-    /^بنك الياسمين التجريبي.*ينتهي بـ \d{4}250,000 ل\.س$/,
-  ])
-  const name = await page
-    .getByRole("heading", { level: 2 })
-    .first()
-    .textContent()
-  expect(name).toMatch(/^\S+ (الغيمة|القمر|النجمة|الوردة|النهر|الجبل) \S+$/)
+  await expect(title(page)).toHaveText(
+    /^أهلاً \S+ (الغيمة|القمر|النجمة|الوردة|النهر|الجبل) \S+$/,
+  )
+  const balance = page.locator("[data-slot=amount]")
+  await expect(balance).toHaveText("250,000 ل.س")
+  await expect(
+    page.getByText("رصيدك في بنك الياسمين التجريبي، الآن"),
+  ).toBeVisible()
+  const list = (name: string) =>
+    page
+      .locator("[data-slot=card]")
+      .filter({ has: page.getByRole("heading", { name }) })
+      .getByRole("listitem")
+  await expect(list("آخر الحركات")).toHaveText([/^لا توجد حركات بعد/])
 
-  await linkOnScreen(page, "بنك الغيمة التجريبي")
-  await expect(accounts).toHaveText([/^بنك الياسمين/, /^بنك الغيمة/])
+  await linkAnother(page, "بنك الغيمة التجريبي")
+  await expect(list("حساباتك الأخرى")).toHaveText([/^بنك الغيمة/])
   await page.reload()
-  await expect(accounts).toHaveText([
-    /250,000 ل\.س$/,
-    /بنكك لا يعرض لنا رصيدك\.$/,
+  await expect(balance).toHaveText("250,000 ل.س")
+  await expect(list("حساباتك الأخرى")).toHaveText([
+    /^بنك الغيمة التجريبي.*ينتهي بـ \d{4}بنكك لا يعرض لنا رصيدك$/,
   ])
   await expect(page.getByText("تم ربط حسابك.")).toBeHidden()
 })

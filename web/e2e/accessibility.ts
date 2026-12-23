@@ -18,6 +18,7 @@ export const SCREENS = [
   "/",
   "/pay",
   "/scan",
+  "/receive",
   "/activity",
   "/me",
   "/me/face-id",
@@ -127,8 +128,9 @@ function focused() {
     }
     throw new Error("Nothing has a colour here")
   }
-  // A choice can't be seen itself. The words around it have its ring.
-  const ringed = element.closest("label") ?? element
+  // A choice can't be seen itself: the words around it have its ring. That of Scan goes around its ball.
+  const ringed =
+    element.closest("label") ?? element.querySelector("[data-ring]") ?? element
   const { outlineStyle, outlineColor, outlineOffset } = getComputedStyle(ringed)
   const gap = parseFloat(outlineOffset)
   const inside = groundOf(ringed)

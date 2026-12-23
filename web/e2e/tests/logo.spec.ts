@@ -1,25 +1,17 @@
 import { expect, test as visitor } from "@playwright/test"
 import { test } from "../customer.ts"
 
-test("Home shows the logo in the language of the app", async ({ page }) => {
-  await page.goto("/")
-  await expect(page.getByRole("img", { name: "بايزو" })).toBeVisible()
+visitor(
+  "the first screen shows the name in the language of the app",
+  async ({ page }) => {
+    await page.goto("/")
+    await expect(page.getByRole("img", { name: "بايزو" })).toBeVisible()
 
-  await page.getByRole("link", { name: "ملفي" }).tap()
-  await page.getByLabel("English").check()
-  await page.getByRole("link", { name: "Home" }).tap()
+    await page.getByRole("button", { name: "English" }).tap()
 
-  await expect(page.getByRole("img", { name: "Payzo" })).toBeVisible()
-})
-
-visitor("the sign-in shows it too", async ({ page }) => {
-  await page.goto("/")
-  await expect(page.getByRole("img", { name: "بايزو" })).toBeVisible()
-
-  await page.getByRole("button", { name: "English" }).tap()
-
-  await expect(page.getByRole("img", { name: "Payzo" })).toBeVisible()
-})
+    await expect(page.getByRole("img", { name: "Payzo" })).toBeVisible()
+  },
+)
 
 test("the logo in 3D comes after the words, and moves nothing when it does", async ({
   page,

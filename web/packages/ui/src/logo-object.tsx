@@ -43,7 +43,7 @@ type LogoObjectProps = {
 /**
  * The logo in 3D, the only object of the look. Give it a height. It comes after everything else on the
  * screen, and until then, or if it doesn't come at all, the flat one stands in its place. It has no name for
- * a screen reader, because it always stands on a screen that says "Payzo" somewhere else.
+ * a screen reader, because the page's title says "Payzo" already.
  */
 export function LogoObject({
   className,
