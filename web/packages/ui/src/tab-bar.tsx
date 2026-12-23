@@ -57,7 +57,7 @@ export function Tab({
               // of the bar, and no colour can be seen on both sides of that.
               <span
                 data-ring
-                className="seated flex items-center justify-center ball text-on-brand outline-offset-2 outline-paper transition-[scale] group-focus-visible:outline-2 group-active:scale-96"
+                className="seated flex items-center justify-center ball text-on-brand outline-offset-2 outline-ink transition-[scale] group-focus-visible:outline-2 group-active:scale-96"
               >
                 <Icon aria-hidden className="size-7" />
               </span>

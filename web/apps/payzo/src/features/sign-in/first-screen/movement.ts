@@ -24,7 +24,7 @@ const DOWN = "cubic-bezier(.6, 0, .8, .4)"
 const FALL = "cubic-bezier(.5, 0, .9, .6)"
 const IN_AND_OUT = "cubic-bezier(.65, 0, .15, 1)"
 
-const wantsNone = () => matchMedia("(prefers-reduced-motion: nothing)").matches
+const wantsNone = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
 /** Before it begins, a thing is where its movement starts. */
 function move(
@@ -40,7 +40,7 @@ function move(
 function fadeAway(element: Element, duration: number) {
   const fading = move(element, [{ opacity: 1 }, { opacity: 0 }], { duration })
   const remove = () => {
-    element.getAnimations()
+    element.remove()
   }
   if (fading) fading.finished.then(remove, remove)
   else remove()
@@ -82,7 +82,7 @@ export function open(stage: HTMLElement) {
   const comesUp = { duration: 620, easing: SOFT }
   move(
     part(stage, "ground"),
-    [{ marginTop: `${below}px` }, { marginTop: "0px" }],
+    [{ transform: `translateY(${below}px)` }, { transform: "none" }],
     comesUp,
   )
   move(

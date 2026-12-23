@@ -36,7 +36,7 @@ export function settleAfter(animation: Animation) {
   const end = () => {
     animation.finish()
   }
-  window.addEventListener("pointerup", end, { capture: true, once: true })
+  window.addEventListener("pointerdown", end, { capture: true, once: true })
   const over = animation.finished
     .catch(() => undefined) // something else has taken its place
     .finally(() => {

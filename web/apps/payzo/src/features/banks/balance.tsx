@@ -36,12 +36,12 @@ function useBalance(id: string) {
   const error = useLastError({ error: balance.error, data })
   return {
     amount:
-      data && !(balance.isStale && balance.isFetching)
+      data && !isOffline && !(balance.isStale && balance.isFetching)
         ? data.amount
         : undefined,
     /** It is from this minute. */
-    isNow: true,
-    problem: error ? { error, isOffline } : undefined,
+    isNow: !balance.isStale,
+    problem: error || isOffline ? { error, isOffline } : undefined,
     isAsking: balance.isFetching,
     ask: () => void balance.refetch(),
   }
@@ -153,7 +153,7 @@ export function AccountRow(props: AccountRowProps) {
         }
       />
     )
-
+  if (isHidden) return <Row {...props} end={<HiddenBalance />} />
   return <LiveAccountRow {...props} />
 }
 

@@ -56,7 +56,10 @@ function Root() {
       </main>
       <div className="sticky bottom-0 z-20">
         {/* Always in the page, because screen readers only say what appears inside of it. Scan looks out of the bar. */}
-        <div role="status" className={hasBar ? "" : ""}>
+        <div
+          role="status"
+          className={hasBar ? "not-empty:pb-[calc(--spacing(7))]" : ""}
+        >
           <OfflineNotice />
           <LockNotice />
         </div>

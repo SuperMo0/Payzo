@@ -47,8 +47,7 @@
     url("./seat.svg") 50% 0 / calc(var(--seat) * 40) var(--seat) no-repeat,
     var(--whole) 0 0 / var(--beside),
     var(--whole) 100% 0 / var(--beside),
-    var(--whole) 0 100% / 100% calc(100% - var(--seat) * 0.72),
-    linear-gradient(#0002 0 0) 0 0 / 100% 1px no-repeat;
+    var(--whole) 0 100% / 100% calc(100% - var(--seat) * 0.72);
   /* High contrast takes our colours away. The border of the panel is what is left, all around it. */
   @media (forced-colors: active) {
     mask: none;
