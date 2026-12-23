@@ -58,7 +58,7 @@ A partner orders a payment with the token of the person who pays. For asking aft
 
 The gateway writes down each order before it calls `BookAsync`. After that the books decide: what `FindBookingAsync` finds has left, if it is exactly the payment that was ordered. The partner hears `ACCC` if you know that the money is in the other account, and `ACSC` if you know only that it left. Often another bank tells you nothing more, and that is fine.
 
-**When money comes back,** put it beside the payment, with a reference of its own for the line, the amount and the reason from ISO's list of return reasons. The partner gets that line with its own references on it, so it knows which payment came back. If all of it is back and it had never arrived, the gateway says `RJCT`.
+**When money comes back,** put it beside the payment, with a reference of its own for the line, the amount and the reason from ISO's list of return reasons. The partner gets that line with its own references on it, so it knows which payment came back. If all of it is back and it had never arrived, the gateway says `RJCT`. It remembers that, as it remembers `ACCC`: whichever of the two came first stays, also when your system has forgotten the payment.
 
 **If nothing is in the books** a minute after the last message about the payment ran out, the gateway says "refused", for good. So your system must not book an order after its time. If it does, the gateway shows the line beside the refusal and writes an error into its log. What was in your books once stays paid for the gateway, also when your system has forgotten it after 90 days, and it never sends you that order again.
 
