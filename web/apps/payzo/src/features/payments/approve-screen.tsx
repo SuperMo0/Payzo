@@ -59,7 +59,7 @@ const ASK_AGAIN_MS = 2_000
 /** And before anybody has approved it here, or while our server is down. */
 const LOOK_AGAIN_MS = 10_000
 /** After so many errors, the server is down. */
-const IS_DOWN = 500
+const IS_DOWN = 5
 
 /** After this, the words say that it takes longer, and after that, a page does. The server says "checking" in between. */
 const LONG_MS = 10_000
