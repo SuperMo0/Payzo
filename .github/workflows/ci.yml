@@ -142,7 +142,9 @@ jobs:
       - name: Test in a phone-sized browser, against the whole system
         run: >-
           docker compose --file ../.github/browsers/compose.yaml run --rm
-          --user "$(id -u):$(stat --format %g /var/run/docker.sock)" browsers pnpm test:browser ${{ matrix.tests }}
+          --user "$(id -u):$(stat --format %g /var/run/docker.sock)" browsers pnpm test:browser $TESTS
+        env:
+          TESTS: ${{ matrix.tests }} # without quotes above, because these are several words
       - name: Keep the report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
