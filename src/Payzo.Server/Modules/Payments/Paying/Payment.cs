@@ -36,6 +36,9 @@ internal sealed class Payment
 
     public required EncryptedText ToAccount { get; init; }
 
+    /// <summary>Whether a bank has said whose account that is. What goes to others has a limit of its own (<see cref="Limits.SendingLimits"/>).</summary>
+    public required bool NameIsChecked { get; init; }
+
     /// <summary>For the recipient's record, which is made when the money has left.</summary>
     public required EncryptedText PayerName { get; init; }
 
@@ -93,12 +96,14 @@ internal sealed class Payment
             builder.Property(payment => payment.ToAccount).HasConversion(EncryptedText.Column);
             builder.Property(payment => payment.PayerName).HasConversion(EncryptedText.Column);
             builder.Property(payment => payment.Note).HasConversion(EncryptedText.Column);
+            builder.Property(payment => payment.NameIsChecked).HasDefaultValue(true);
             builder.Property(payment => payment.ApprovedWith).HasConversion<string>();
             builder.Property(payment => payment.State).HasConversion(state => state.ToText(), text => PaymentStates.Read(text));
             builder.HasOne<Intent>().WithMany().HasForeignKey(payment => payment.IntentId).OnDelete(DeleteBehavior.Restrict);
             builder.HasIndex(payment => payment.IntentId).IsUnique();
             builder.HasIndex(payment => payment.Uetr).IsUnique();
             builder.HasIndex(payment => new { payment.CustomerId, payment.RecipientId });
+            builder.HasIndex(payment => new { payment.CustomerId, payment.ApprovedAt }); // for the limits of a day and a month
             builder.HasIndex(payment => payment.NextAt).HasFilter(Unfinished);
         }
     }

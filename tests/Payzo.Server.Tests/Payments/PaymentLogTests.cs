@@ -38,6 +38,28 @@ public sealed class PaymentLogTests(PayzoServer server)
     }
 
     /// <summary>
+    /// Many refusals because of a limit can mean that somebody empties an account as fast as they can, or that a limit is too low. So
+    /// they are counted, before the approval and at it, and nothing says who it was.
+    /// </summary>
+    [Fact]
+    public async Task What_is_refused_because_of_a_limit_is_counted_by_limit()
+    {
+        await using var stage = Stage.Build(server);
+        using var measured = new Measured(stage.Services);
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var (first, second) = (await payer.IntentAsync(recipient, 3_000_000), await payer.IntentAsync(recipient, 2_500_000));
+        Assert.DoesNotContain(measured.All, one => one.Name == "payzo.payments.over_limit");
+
+        Assert.Equal("over-limit", (await payer.PrepareAsync(recipient.Phone, 5_000_001)).Problem);
+        Assert.Equal(System.Net.HttpStatusCode.Created, (await payer.ApproveAsync(first)).Status);
+        Assert.Equal("over-limit", (await payer.ApproveAsync(second)).Problem);
+
+        Assert.Equal(
+            [("payzo.payments.over_limit", 1, "at=intent limit=day"), ("payzo.payments.over_limit", 1, "at=payment limit=day")],
+            measured.All.Where(one => one.Name == "payzo.payments.over_limit"));
+    }
+
+    /// <summary>
     /// A log line can be missed. So two numbers stay up as long as the payment has no ending: how many there are, and how old the
     /// oldest one is. They come from the database, so they are right after a restart too.
     /// </summary>

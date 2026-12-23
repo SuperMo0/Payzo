@@ -1,7 +1,19 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Payzo.Server.Modules.Payments.Limits;
 using Payzo.Server.Operations;
 
 namespace Payzo.Server.Modules.Payments;
+
+/// <summary>
+/// What a refusal of an intent or of a payment looks like, for the description of the API. The app's client is made from that, and
+/// drops what isn't named there. It is one shape for all of them, so that nothing has to guess which one it has.
+/// </summary>
+internal sealed class PaymentProblem : ProblemDetails
+{
+    /// <summary>What is still possible. Only <see cref="PaymentProblems.OverLimit"/> says it.</summary>
+    public SendingLimit? SendingLimit { get; init; }
+}
 
 /// <summary>Why somebody can't pay, or can't pay this person. The app says for each what to do next.</summary>
 internal static class PaymentProblems
@@ -36,6 +48,14 @@ internal static class PaymentProblems
     /// <summary>It isn't about money, only about how many the banks still have to answer for.</summary>
     public static ProblemHttpResult TooManyUnderway => Problems.Problem(
         "too-many-underway", "Too many payments of this person are still on their way. They can pay again when one of them has arrived or was refused.", StatusCodes.Status409Conflict);
+
+    /// <summary>
+    /// Payzo's own limit. That of the bank comes later, as the reason of a payment that the bank refused
+    /// (<see cref="PaymentReason.OverBankLimit"/>).
+    /// </summary>
+    /// <param name="limit">In the answer it is <c>sendingLimit</c>, so that the app can say what is still possible.</param>
+    public static ProblemHttpResult OverLimit(SendingLimit limit) => Problems.Problem(
+        "over-limit", "This is more than the person can send now.", StatusCodes.Status409Conflict, ("sendingLimit", limit));
 
     public static ProblemHttpResult TooManyIntents(HttpContext context, TimeSpan wait) =>
         Problems.TooMany(context, "too-many-intents", "The person prepared too many payments in this hour.", wait);

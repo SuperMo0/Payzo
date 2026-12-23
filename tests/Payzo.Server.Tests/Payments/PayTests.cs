@@ -1,7 +1,12 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Payzo.Server.Database;
+using Payzo.Server.Modules.Payments;
+using Payzo.Server.Modules.Payments.Contracts;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Banks;
 
@@ -422,7 +427,7 @@ public sealed class PayTests(PayzoServer server)
     [Fact]
     public async Task Somebody_who_was_paid_before_can_be_paid_again_without_their_number()
     {
-        await using var copy = server.Start(settings: ("Payments:MostNewPeopleADay", "2"));
+        await using var copy = server.Start(settings: [("Payments:MostNewPeopleADay", "2"), ("Payments:MostSentADay", "30000000")]); // the bank should refuse, not Payzo
         var (payer, first, second) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(), await server.NewPersonAsync());
         Assert.Empty((await payer.Browser.GetAsync("/recipients")).Body.GetProperty("people").EnumerateArray());
         await payer.UntilAsync(await payer.PayAsync(first, 100), "completed");
@@ -612,6 +617,46 @@ public sealed class PayTests(PayzoServer server)
             await reader.ReadAsync(Cancelled);
             Assert.Equal((person.Name, seen), (person.Name, reader.GetString(0)));
         }
+    }
+
+    /// <summary>
+    /// The database has a door for whoever takes care of unfinished payments, and it shows those of everybody. Here it is always open.
+    /// Still nobody waits for the payments of somebody else, sends less because of them, or gets to know them. That the server
+    /// names the payer each time also makes it fast: PostgreSQL then reads only their payments, and not all that are unfinished.
+    /// </summary>
+    [Fact]
+    public async Task Everybody_has_only_their_own_payments_also_when_the_door_to_the_unfinished_ones_is_open()
+    {
+        var (setting, quiet) = server.QuietDatabase;
+        var open = new NpgsqlConnectionStringBuilder(quiet) { Options = "-c payzo.looks_for_unfinished=yes" }.ConnectionString;
+        await using var copy = server.Start(settings: [(setting, open), ("Payments:MostUnderway", "2")]); // it doesn't send, so they stay
+        var (payer, other, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        var theirs = await other.PayAsync(recipient, 50_000);
+        await other.PayAsync(recipient, 60_000);
+        await using var scope = copy.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(await IdOfAsync(payer));
+        var database = scope.ServiceProvider.GetRequiredService<PaymentsDbContext>().Database;
+        await using (await database.BeginTransactionAsync(Cancelled))
+        {
+            Assert.True(await scope.ServiceProvider.GetRequiredService<PaymentsDbContext>().Payments.AnyAsync(payment => payment.Id == theirs, Cancelled)); // it really is open
+            Assert.False(await scope.ServiceProvider.GetRequiredService<IPaymentsUnderway>().IsAnyFromAsync(database, other.Account, Cancelled));
+        }
+
+        // The other one has two on their way, which is the most there can be, and one of them is the same payment.
+        Assert.Equal(5_000_000, NumberIn(await payer.Browser.GetAsync("/sending-limit"), "left"));
+        var mine = await payer.PayAsync(recipient, 50_000);
+        Assert.Equal(4_950_000, NumberIn(await payer.Browser.GetAsync("/sending-limit"), "left"));
+
+        // Later, the other one pays the same person again. The payer finds them by their own payment.
+        await server.AskAsync(
+            $"update payments.payments set state = 'completed' where id = '{mine}'; update payments.payments set state = 'settled' where customer_id = '{await IdOfAsync(other)}'",
+            PayzoServer.Quiet);
+        var later = await other.PayAsync(recipient, 70_000);
+        await server.AskAsync($"update payments.payments set state = 'settled' where id = '{later}'", PayzoServer.Quiet);
+        var people = (await payer.Browser.GetAsync("/recipients")).Body.GetProperty("people").EnumerateArray().Select(one => one.GetProperty("lastPayment").GetGuid());
+        Assert.Equal([mine], people);
+
+        async Task<Guid> IdOfAsync(Person person) =>
+            Guid.Parse(await server.AskAsync($"select customer_id from banks.linked_accounts where id = '{person.Account}'", PayzoServer.Quiet));
     }
 
     /// <summary>What a thief of the database would read: amounts and times between people without a name.</summary>
