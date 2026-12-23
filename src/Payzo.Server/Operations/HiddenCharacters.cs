@@ -22,7 +22,7 @@ internal static class HiddenCharacters
         return string.Join(' ', seen.Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
 
-    private static bool TurnsText(char letter) => letter is >= '\u202A' and <= '\u202E';
+    private static bool TurnsText(char letter) => letter is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069';
 
     private static bool BreaksLine(char letter) =>
         char.IsControl(letter) || char.GetUnicodeCategory(letter) is UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
