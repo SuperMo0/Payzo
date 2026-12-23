@@ -48,6 +48,7 @@ internal sealed class PaymentStore(
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         // Approvals of one person at the same moment wait here for each other, so none of them pays the same twice, is one too many, or
         // goes over a limit together with the others.
+        var limit = await limits.FindAsync(now, row.NameIsChecked, cancellationToken);
         await database.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"payment/{customer.Id}"}, 0))", cancellationToken);
         PaymentResponse record;
         Payment? payment = null;
@@ -113,7 +114,6 @@ internal sealed class PaymentStore(
                 return PaymentProblems.TooManyUnderway;
             }
 
-            var limit = await limits.FindAsync(now, row.NameIsChecked, cancellationToken);
             if (row.Amount > limit.Left)
             {
                 return PaymentProblems.OverLimit(limit);

@@ -80,8 +80,8 @@ internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<Ope
     /// always was. So only one whose name nobody has checked needs version 2, and those come with a later release (#38).
     /// </summary>
     public static SealVersions Now { get; } = new(
-        new("intent-seal", Writes: 1, [Intent1, Intent2], Needs: open => open.Row.NameIsChecked ? 1 : 2),
-        new("payment-seal", Writes: 1, [Payment1, Payment2], Needs: open => open.Row.NameIsChecked ? 1 : 2),
+        new("intent-seal", Writes: 1, [Intent1, Intent2]),
+        new("payment-seal", Writes: 1, [Payment1, Payment2]),
         new("record-seal", Writes: 1, [Record1]));
 
     private static object?[] Intent1(OpenIntent open)
