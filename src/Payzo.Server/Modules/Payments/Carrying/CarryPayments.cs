@@ -129,7 +129,7 @@ internal sealed partial class CarryPayments(
                 payment.FromBank,
                 payment.NextAt,
                 WasSent = payment.SentAt != null,
-                IsNew = payment.HeardAt == null && payment.SentAt == null && all.Contains(payment.FromBank) && payment.ApprovedAt > sendsSince[Array.IndexOf(all, payment.FromBank)],
+                IsNew = payment.HeardAt == null && all.Contains(payment.FromBank) && payment.ApprovedAt > sendsSince[Array.IndexOf(all, payment.FromBank)],
             })
             .Where(payment => payment.IsNew || !onlyForNew.Contains(payment.FromBank))
             // Of the new ones, those that never went out come first: a bank that is only slow may have the others already.
