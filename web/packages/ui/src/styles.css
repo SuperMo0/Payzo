@@ -79,9 +79,9 @@
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
-    /* The tabs, and sometimes a message above them, lie over the end of a long screen. A button that
+    /* The tabs with Scan, and sometimes a message above them, lie over the end of a long screen. A button that
        gets the keyboard focus scrolls to above them. */
-    scroll-padding-bottom: calc(--spacing(40) + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(--spacing(52) + env(safe-area-inset-bottom));
   }
   body {
     @apply bg-paper font-sans font-medium wrap-break-word text-ink antialiased;

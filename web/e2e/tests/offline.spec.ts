@@ -109,7 +109,9 @@ test("whoever was signed out meanwhile learns it when the internet is back", asy
   await expect(notice(page)).toBeVisible()
 
   await context.setOffline(false)
-  await expect(firstScreen(page)).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: "ما رقم هاتفك؟" }),
+  ).toBeVisible()
   await expect(
     page.getByText("لحماية حسابك، عليك تسجيل الدخول من جديد."),
   ).toBeVisible()
@@ -138,7 +140,7 @@ test("without internet, nobody is called signed out while the app can't know", a
   await expect(welcome(page)).toBeVisible()
 })
 
-test("without internet, the sign-in says that it needs some, and then opens by itself", async ({
+test("without internet, the first screen says that it needs some, and then opens by itself", async ({
   page,
   context,
   server,
@@ -148,7 +150,7 @@ test("without internet, the sign-in says that it needs some, and then opens by i
   await expect(firstScreen(page)).toBeVisible()
   await context.setOffline(true)
 
-  for (const path of ["/", "/welcome", "/sign-in"]) {
+  for (const path of ["/", "/sign-in", "/welcome"]) {
     await page.goto(server.url + path)
     await expect(unreachable(page)).toBeVisible()
     await expect(notice(page)).toBeVisible()

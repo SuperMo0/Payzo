@@ -64,7 +64,7 @@ export function LargeBalance({ account }: { account: LinkedAccountResponse }) {
   if (isHidden)
     return (
       <Center>
-        <HiddenBalance className="flex min-h-19 items-center text-2xl lowest:min-h-16" />
+        <HiddenBalance className="flex h-20 items-center text-2xl lowest:h-16" />
         <Label bank={account.bank} isHidden />
       </Center>
     )
@@ -121,11 +121,11 @@ function LargeLiveBalance({ account }: { account: LinkedAccountResponse }) {
   return (
     <Center>
       {amount === undefined ? (
-        <Loading className="flex h-19 items-center lowest:h-16">
+        <Loading className="flex h-20 items-center lowest:h-16">
           <Skeleton className="h-15 w-60" />
         </Loading>
       ) : (
-        <p className="flex min-h-19 w-full items-center lowest:min-h-16">
+        <p className="flex h-20 w-full items-center lowest:h-16">
           <Amount amount={amount} large counts />
         </p>
       )}

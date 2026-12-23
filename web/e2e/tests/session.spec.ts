@@ -279,15 +279,16 @@ test("a tab never shows one customer's data to another", async ({
   await signOut(second)
   await expect(title(second)).toHaveText(FIRST_SCREEN)
 
-  const phone = await signUpOnScreen(second)
-  await page.bringToFront()
-  await expect(title(page)).toHaveText(HOME)
+  // This tab gets its answer about the new one late.
   let answer = () => {}
   const wait = new Promise<void>((resolve) => (answer = resolve))
   await page.route(ME, async (route) => {
     await wait
     await route.continue()
   })
+  const phone = await signUpOnScreen(second)
+  await page.bringToFront()
+  await expect(page.getByRole("navigation")).toBeVisible()
   await toMe(page)
 
   // Until the answer is there, nothing is shown, and not what was known before.
@@ -302,9 +303,9 @@ test("a tab never shows one customer's data to another", async ({
 test("when the number can't be fetched, the rest of Me still works", async ({
   page,
 }) => {
+  await page.route(ME, (route) => route.abort())
   await page.goto("/")
   await expect(title(page)).toHaveText(HOME)
-  await page.route(ME, (route) => route.abort())
   await toMe(page)
   await expect(
     page.getByRole("heading", { name: "تعذّر الاتصال ببايزو الآن" }),

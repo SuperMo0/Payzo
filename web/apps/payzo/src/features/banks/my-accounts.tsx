@@ -109,13 +109,9 @@ function Others({ accounts }: { accounts: LinkedAccountResponse[] }) {
           <AccountRow
             key={account.id}
             account={account}
-            detail={
-              <span className="whitespace-nowrap">
-                {t("home.accounts.ending", {
-                  digits: inDigits(account.ending, look),
-                })}
-              </span>
-            }
+            detail={t("home.accounts.ending", {
+              digits: inDigits(account.ending, look),
+            })}
           />
         ))}
       </List>

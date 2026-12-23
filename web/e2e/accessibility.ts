@@ -100,7 +100,9 @@ export async function expectFocusInSight(page: Page) {
   await page.getByRole("main").focus()
   // Of a group of choices, the keyboard stops only at the one that is chosen.
   const places = await page
-    .locator("a, button, input:not([type=radio]), input:checked")
+    .locator(
+      "a:not([tabindex='-1']), button, input:not([type=radio]), input:checked",
+    )
     .count()
   expect(places).toBeGreaterThan(0)
   const unseen: string[] = []

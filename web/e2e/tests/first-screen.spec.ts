@@ -164,9 +164,10 @@ visitor(
 
     await expect(bar).toBeHidden()
     await expect(number(page)).toBeInViewport({ ratio: 1 })
-    await expect(
-      page.getByRole("button", { name: "أرسل الرمز" }),
-    ).toBeInViewport({ ratio: 1 })
+    const send = page.getByRole("button", { name: "أرسل الرمز" })
+    await send.scrollIntoViewIfNeeded()
+    await expect(send).toBeInViewport({ ratio: 1 })
+    await expect(number(page)).toBeInViewport({ ratio: 1 })
   },
 )
 

@@ -160,6 +160,5 @@
 
 /* On a high phone, the words get a part of the room, and not only the sky above the ball. */
 [data-first-words] {
-  isolation: isolate;
   padding-block: clamp(0px, 12svb - 84px, 20px) clamp(16px, 20svb - 130px, 48px);
 }

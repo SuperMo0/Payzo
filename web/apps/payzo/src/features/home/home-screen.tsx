@@ -78,8 +78,8 @@ function Greeting({
 /** As large as the balance and what is below it. */
 const HomeLoading = () => (
   <Loading className="flex flex-col items-center">
-    <Skeleton className="mt-2 h-16 w-60" />
-    <Skeleton className="mt-3 mb-3 h-5 w-52" />
+    <Skeleton className="my-2 h-16 w-60" />
+    <Skeleton className="mt-3 mb-5 h-5 w-52" />
     <div className="grid w-full grid-cols-2 gap-2">
       <Skeleton className="h-15.5 rounded-button" />
       <Skeleton className="h-15.5 rounded-button" />

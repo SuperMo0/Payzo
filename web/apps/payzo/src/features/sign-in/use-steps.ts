@@ -37,6 +37,14 @@ export function useSteps() {
     finish: async (approval?: string) => {
       const offersFaceId = approval !== undefined && (await canUsePasskeys())
       if (offersFaceId) keepSignUpApproval(approval)
+      // The next screen is ready before this one goes, so the bar never leaves its place. If it doesn't arrive, it
+      // is asked for again.
+      await Promise.allSettled([
+        router.loadRouteChunk(router.routesById["/_signed-in"]),
+        router.loadRouteChunk(
+          router.routesByPath[offersFaceId ? "/me/face-id" : "/"],
+        ),
+      ])
       startSession()
       await (offersFaceId
         ? router.navigate({

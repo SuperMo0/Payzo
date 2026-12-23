@@ -2,7 +2,6 @@ import {
   type RefObject,
   useEffect,
   useEffectEvent,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react"
@@ -32,6 +31,9 @@ const BALL = {
   dark: [ballDark, ballDarkOld],
 } as const
 
+/** The pictures have been on a screen before, so the browser has them at hand. */
+let areKnown = false
+
 type LogoObjectProps = {
   className?: string
   /** Its dot goes to the other letter and back, a moment after the logo has come, and when somebody comes back. */
@@ -50,13 +52,15 @@ export function LogoObject({
   hops = false,
   onArrive,
 }: LogoObjectProps) {
-  const [arrived, setArrived] = useState(0)
+  const [arrived, setArrived] = useState(() => (areKnown ? 2 : 0))
   const isHere = arrived >= 2 // they come again when the theme changes
   const ball = useRef<HTMLDivElement>(null)
   useHops(ball, hops && isHere)
   const sayArrived = useEffectEvent(() => onArrive?.())
-  useLayoutEffect(() => {
-    if (isHere) sayArrived()
+  useEffect(() => {
+    if (!isHere) return
+    areKnown = true
+    sayArrived()
   }, [isHere])
   const count = () => {
     setArrived((pictures) => pictures + 1)
@@ -167,7 +171,7 @@ function Picture({
         width={size[0]}
         height={size[1]}
         fetchPriority="low"
-        decoding="async"
+        decoding={areKnown ? "sync" : "async"}
         onLoad={onLoad}
         className={className}
       />

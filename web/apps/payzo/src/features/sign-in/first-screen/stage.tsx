@@ -26,7 +26,7 @@ type StageState = {
 export class Stage extends Component<StageProps, StageState> {
   state = { hasLogo: false, wasOpen: false }
   stage = createRef<HTMLDivElement>()
-  openedAt = 0
+  openedAt = performance.now()
 
   /** The things wait inside the ball while somebody signs in. Whoever never saw the first screen doesn't get them. */
   static getDerivedStateFromProps(props: StageProps, state: StageState) {
@@ -34,9 +34,7 @@ export class Stage extends Component<StageProps, StageState> {
   }
 
   componentDidMount() {
-    if (!this.props.isOpen) return
-    this.openedAt = performance.now()
-    open(this.stage.current!)
+    if (this.props.isOpen) open(this.stage.current!)
   }
 
   getSnapshotBeforeUpdate({ isOpen }: StageProps) {

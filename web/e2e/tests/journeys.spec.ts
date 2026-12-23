@@ -2,7 +2,6 @@ import { expect, type Page, test } from "@playwright/test"
 import {
   codeFor,
   FIRST_SCREEN,
-  linkAnother,
   linkOnScreen,
   lockOnServer,
   newNumber,
@@ -138,7 +137,7 @@ test("a person links a test account at two banks, and sees their name and balanc
       .getByRole("listitem")
   await expect(list("آخر الحركات")).toHaveText([/^لا توجد حركات بعد/])
 
-  await linkAnother(page, "بنك الغيمة التجريبي")
+  await linkOnScreen(page, "بنك الغيمة التجريبي")
   await expect(list("حساباتك الأخرى")).toHaveText([/^بنك الغيمة/])
   await page.reload()
   await expect(balance).toHaveText("250,000 ل.س")

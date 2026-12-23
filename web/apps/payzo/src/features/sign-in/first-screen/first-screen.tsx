@@ -23,28 +23,30 @@ export function FirstScreen() {
         <span
           data-part="under"
           aria-hidden
-          className="absolute inset-0 -z-1 bg-structure"
+          className="absolute inset-0 bg-structure"
         />
-        <h1 className="text-hero">{t("first.title")}</h1>
-        <p className="mt-1 text-muted">{t("first.text")}</p>
-        <Link
-          to="/sign-in"
-          preload="render"
-          className={`${buttonStyle({ wide: true })} mt-4`}
-        >
-          {t("first.start")}
-        </Link>
-        <Link
-          to="/sign-in"
-          className={`${buttonStyle({ variant: "ghost" })} w-full`}
-        >
-          {t("first.hasAccount")}
-        </Link>
-        {isTest ? (
-          <p className="text-center text-sm text-muted">
-            {t("first.testMoney")}
-          </p>
-        ) : null}
+        <div className="relative">
+          <h1 className="text-hero">{t("first.title")}</h1>
+          <p className="mt-1 text-muted">{t("first.text")}</p>
+          <Link
+            to="/sign-in"
+            preload="render"
+            className={`${buttonStyle({ wide: true })} mt-4`}
+          >
+            {t("first.start")}
+          </Link>
+          <Link
+            to="/sign-in"
+            className={`${buttonStyle({ variant: "ghost" })} w-full`}
+          >
+            {t("first.hasAccount")}
+          </Link>
+          {isTest ? (
+            <p className="text-center text-sm text-muted">
+              {t("first.testMoney")}
+            </p>
+          ) : null}
+        </div>
       </div>
     </>
   )

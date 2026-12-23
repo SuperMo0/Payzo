@@ -192,19 +192,12 @@ export async function goToBank(page: Page, bank = "بنك الياسمين ال�
   await tapPin(page)
 }
 
-/** Links a test account the way a person does, from Home to the bank's pages and back. */
+/** Links a test account from Home, the way a person does for the first one, to the bank's pages and back. */
 export async function linkOnScreen(page: Page, bank = "بنك الياسمين التجريبي") {
-  await page.getByRole("link", { name: "اربط حسابي" }).tap()
-  await linkAt(page, bank)
-}
-
-/** Links one more. */
-export async function linkAnother(page: Page, bank: string) {
-  await page.goto("/link")
-  await linkAt(page, bank)
-}
-
-async function linkAt(page: Page, bank: string) {
+  await page.getByRole("heading", { level: 1 }).waitFor()
+  const first = page.getByRole("link", { name: "اربط حسابي" })
+  if (await first.isVisible()) await first.tap()
+  else await page.goto("/link")
   await goToBank(page, bank)
   await page.waitForURL(atTheBank)
   await page.getByRole("button", { name: /^افتح حساباً تجريبياً/ }).tap()

@@ -54,11 +54,11 @@ const wordsOf = (stage: HTMLElement) =>
 
 /** The words and buttons come one after the other, as soon as the ground below them is there. */
 function wordsCome(stage: HTMLElement, after: number) {
-  const [under, ...lines] = wordsOf(stage)?.children ?? []
+  const [under, words] = wordsOf(stage)?.children ?? []
   move(under, [{ opacity: 0 }, { opacity: 0 }], {
     duration: after + 340,
   })
-  for (const [i, line] of lines.entries())
+  for (const [i, line] of [...(words?.children ?? [])].entries())
     move(
       line,
       [{ opacity: 0, transform: "translateY(18px)" }, { transform: "none" }],

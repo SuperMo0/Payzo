@@ -40,7 +40,11 @@ export function Amount({
     )
   return (
     // The sign says which way this reads, also between words in the other language.
-    <span data-slot="amount" dir="auto" className="whitespace-nowrap">
+    <span
+      data-slot="amount"
+      dir="auto"
+      className={cn("whitespace-nowrap", number.length > 12 && "text-long")}
+    >
       <bdi dir="ltr">{number}</bdi> <Sign word={unit} />
     </span>
   )
