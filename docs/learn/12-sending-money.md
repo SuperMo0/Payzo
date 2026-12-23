@@ -44,6 +44,8 @@ prepared ──PIN──▶ sending ──▶ completed        the money is ther
 
 **When may we say "it never got there"?** The bank answers "I don't know this payment". Is that the end? Not if our letter is still on its way. So every order says until when it counts, and Payzo sends only for five minutes. After fifteen, no letter can still be underway, and then "I don't know it" means that no money moved. But if the bank has *ever* known it, those words mean only that it has forgotten.
 
+**Even if we fall asleep.** Imagine our server looks at the clock, sees "four minutes, still time", and then freezes for ten minutes, letter in hand. That happens, for example when its machine is moved. It wakes up and posts the letter. If the letter said "good for five minutes from now", the bank would pay, although another copy of the server has already told you that nothing was sent. So the letter says "good until 12:10", counted from your PIN and not from when it leaves. **A deadline belongs into the message, because whoever checks a clock can be late by the time they act.**
+
 **The bank can be slow too.** Our first gateway wrote down how long an order counts, and then waited for the bank's old computer, all in one go. When it lost patience, it threw both away, also the note. So it later said "refused, too late", while the order was still waiting in the old computer, and then the money left. A reviewer found it. Now the note is saved before the waiting begins. The rule behind it: **write down what you are about to do before you do it, and never hold something open while you wait for somebody else.**
 
 **Two books that keep each other honest.** For every step, Payzo writes an entry into the **ledger**. An entry never says just "500 left". It says where the 500 came from *and* where they went, and both together are always zero. That is **double-entry bookkeeping**, and merchants have used it for more than 500 years, because a mistake shows by itself: the sum isn't zero. For 500 lira from Jasmine Bank to Cloud Bank it looks like this:
@@ -68,7 +70,7 @@ prepared ──PIN──▶ sending ──▶ completed        the money is ther
 
 **One payment, two diaries.** You and Huda each have a record of your own. Yours says "to Huda, from my account ending in 4417". Hers says "from you, to my account ending in 9023". Neither says anything about the other one's bank. The database shows each of you only your own, even if our code forgets to ask for the right one.
 
-**Five wrong PINs, and who can use them against you.** After five wrong PINs, nobody can pay until there is a new PIN. Good, but think like a thief: "I have the stolen phone. I can't guess the PIN, but I can lock the owner out again and again." So each phone can do that once. After that, it only locks itself.
+**Five wrong PINs, and who can use them against you.** After five wrong PINs, nobody can pay until there is a new PIN. Good, but think like a thief: "I have the stolen phone. I can't guess the PIN, but I can lock the owner out again and again." So each phone can do that once. After that, it only locks itself. A clever thief types four, waits until you mistype once on your other phone, and has locked you out without ever typing five. So the phone with the most wrong ones pays for it, not the one with the last.
 
 ## How we know it works
 
