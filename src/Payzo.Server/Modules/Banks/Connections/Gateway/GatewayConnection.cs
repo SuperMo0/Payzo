@@ -197,11 +197,10 @@ internal sealed partial class GatewayConnection(
             PaymentSent(payment.Id, payment.From.Bank);
             // Not marked as safe to repeat, although it is: how often it is sent, and until when, decides whoever takes care
             // of the payment.
-            _ = await AskAboutPaymentAsync(
+            var (_, counts) = await AskAboutPaymentAsync(
                 payment.Id, order, payment.From.Bank, "payments", token, IsoMessages.PaymentStatus, answer => PaymentMessages.ReadStatus(answer, payment),
                 cancellationToken, isSafeToRepeat: false);
-            // The bank has it, and has said so. That ends nothing, so it makes no difference whether the answer itself counts.
-            return true;
+            return counts ? true : throw new BankConnectionException(BankProblem.Unclear, null);
         }
         catch (Exception error) when (AboutPayment(error, isOnItsWay) is { } problem)
         {
@@ -220,7 +219,7 @@ internal sealed partial class GatewayConnection(
             await KeepAsync(question, payment.Id, cancellationToken);
             PaymentAsked(payment.Id, account.Bank);
             var (said, counts) = await AskAboutPaymentAsync(payment.Id, question, account.Bank, "payment-status", token, PaymentAnswer.Kind, Read, cancellationToken);
-            return counts ? new(said) : new(Answer: null, HasItAllTheSame: said.IsKnown);
+            return counts || !said.IsKnown ? new(said) : new(Answer: null, HasItAllTheSame: said.IsKnown);
         }
         catch (Exception error) when (AboutPayment(error, isOnItsWay: true) is { } problem)
         {
@@ -399,7 +398,7 @@ internal sealed partial class GatewayConnection(
         {
             answer = await AskAsync(question, bank, address, token, answerKind, cancellationToken, isSafeToRepeat);
         }
-        catch (UncountedMessageException error) when (error.Why == WhyUncounted.WrongTime)
+        catch (UncountedMessageException error) when (error.Why == WhyUncounted.WrongTime || error.Opened.AnswerTo is null)
         {
             await KeepAnswerAsync(error.Opened, MessageReport.WrongTime);
             WrongTime(answerKind, payment, bank);
@@ -423,7 +422,7 @@ internal sealed partial class GatewayConnection(
             throw;
         }
 
-        return (said, Counts: await KeepAnswerAsync(answer, report: null));
+        return (said, Counts: await KeepAnswerAsync(answer, report: null) || isSafeToRepeat);
 
         // False if it couldn't be kept, for whatever reason, also because the server is being stopped. This never throws: what the bank said must
         // not get lost with the proof of it.
