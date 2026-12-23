@@ -46,7 +46,13 @@ export default defineConfig({
             // show without a connection.
             { name: "logo", test: /ui\/src\/logo/, priority: 1 },
             { name: "use-language", test: /shared\/use-language/, priority: 1 },
-            // What Home needs besides: its words and icons in two files instead of a dozen.
+            // What Home needs besides, in three files instead of twenty.
+            {
+              name: "home-parts",
+              includeDependenciesRecursively: false, // others share them, also a visitor
+              test: /shared\/(quiet-error|balance|api\/use-last-error)|payments\/(kind|list-movement|payment-row)\./,
+              priority: 1,
+            },
             {
               name: "customer-words",
               test: /\/(customer|account|payment)-words\./,

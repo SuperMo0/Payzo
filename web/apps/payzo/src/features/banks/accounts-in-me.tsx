@@ -1,4 +1,3 @@
-import { Button } from "@payzo/ui/button"
 import { Card } from "@payzo/ui/card"
 import { List, ListRow, Tile } from "@payzo/ui/list"
 import { Loading, Skeleton } from "@payzo/ui/loading"
@@ -8,6 +7,7 @@ import { useTranslation } from "react-i18next"
 import { useGetLinkedAccounts } from "@/shared/api/generated/linked-accounts"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { useLastError } from "@/shared/api/use-last-error"
+import { QuietError } from "@/shared/quiet-error"
 import "@/shared/i18n/customer-words"
 import { AccountDetail, ArrivesNowhere } from "./account-detail"
 import "./account-words"
@@ -25,20 +25,7 @@ export function AccountsInMe() {
       {accounts.data ? (
         <Accounts accounts={accounts.data} />
       ) : error ? (
-        // Said quietly: nobody tapped anything, and without a connection the screen has an alert already.
-        <div className="p-3">
-          <p role="status">{t("accounts.failed")}</p>
-          <Button
-            variant="secondary"
-            className="mt-3"
-            busy={accounts.isFetching}
-            onClick={() => void accounts.refetch()}
-          >
-            {t(accounts.isFetching ? "error.retrying" : "error.retry", {
-              ns: "ui",
-            })}
-          </Button>
-        </div>
+        <QuietError query={accounts}>{t("accounts.failed")}</QuietError>
       ) : (
         <Loading className="p-3">
           <Skeleton className="h-28" />

@@ -1,4 +1,3 @@
-import { Button } from "@payzo/ui/button"
 import { Card } from "@payzo/ui/card"
 import { useDates } from "@payzo/ui/lib/dates"
 import { List } from "@payzo/ui/list"
@@ -8,6 +7,7 @@ import { useLayoutEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { useGetLatestPayments } from "@/shared/api/generated/payments"
 import { useLastError } from "@/shared/api/use-last-error"
+import { QuietError } from "@/shared/quiet-error"
 import "@/shared/i18n/customer-words"
 import { isOpen } from "./kind"
 import { growsFromHere, land } from "./list-movement"
@@ -77,20 +77,7 @@ export function RecentPayments() {
           ))}
         </List>
       ) : error ? (
-        // Said quietly: nobody tapped anything, and without a connection the screen says so already.
-        <div className="p-3">
-          <p role="status">{t("payment.failed")}</p>
-          <Button
-            variant="secondary"
-            className="mt-3"
-            busy={latest.isFetching}
-            onClick={() => void latest.refetch()}
-          >
-            {t(latest.isFetching ? "error.retrying" : "error.retry", {
-              ns: "ui",
-            })}
-          </Button>
-        </div>
+        <QuietError query={latest}>{t("payment.failed")}</QuietError>
       ) : (
         <Loading>
           <Skeleton className="m-3 h-11" />

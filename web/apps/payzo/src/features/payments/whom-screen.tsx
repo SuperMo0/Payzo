@@ -1,4 +1,3 @@
-import { Button } from "@payzo/ui/button"
 import { Card } from "@payzo/ui/card"
 import { inDigits } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
@@ -9,6 +8,7 @@ import { Smartphone } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useGetPeoplePaid } from "@/shared/api/generated/recipients"
 import { useLastError } from "@/shared/api/use-last-error"
+import { QuietError } from "@/shared/quiet-error"
 import { Screen } from "@/shared/screen"
 import { growsFromHere } from "./list-movement"
 import "./pay-words"
@@ -62,19 +62,7 @@ function PeoplePaid() {
       ) : people ? (
         <p className="px-3 pt-1 pb-3">{t("pay.whom.nobody")}</p>
       ) : error ? (
-        <div className="p-3">
-          <p role="status">{t("pay.whom.failed")}</p>
-          <Button
-            variant="secondary"
-            className="mt-3"
-            busy={paid.isFetching}
-            onClick={() => void paid.refetch()}
-          >
-            {t(paid.isFetching ? "error.retrying" : "error.retry", {
-              ns: "ui",
-            })}
-          </Button>
-        </div>
+        <QuietError query={paid}>{t("pay.whom.failed")}</QuietError>
       ) : (
         <Loading>
           <Skeleton className="m-3 h-11" />
