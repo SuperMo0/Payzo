@@ -114,7 +114,7 @@ internal sealed partial class CarryPayments(
         catch (Exception error) when (!cancellationToken.IsCancellationRequested)
         {
             CannotLook(error);
-            throw;
+            return null;
         }
     }
 

@@ -83,7 +83,7 @@ internal sealed class RecipientSearch(
         Payment? earlier;
         await using (await database.Database.BeginTransactionAsync(cancellationToken))
         {
-            earlier = await database.Payments.AsNoTracking().SingleOrDefaultAsync(one => one.Id == payment && one.State != PaymentState.Refused, cancellationToken);
+            earlier = await database.Payments.AsNoTracking().SingleOrDefaultAsync(one => one.Id == payment, cancellationToken);
         }
 
         if (earlier is null)
@@ -92,7 +92,7 @@ internal sealed class RecipientSearch(
         }
 
         // Otherwise somebody who can write to the database could put themselves into an old payment, and get the next one.
-        if (earlier.Amount < 0 && !seals.TryOpen(earlier, out _))
+        if (!seals.TryOpen(earlier, out _))
         {
             await payments.ReportAsync(earlier, ReportReason.BadSeal, cancellationToken);
             return Refuse(PaymentProblems.UnknownPayment);

@@ -83,7 +83,7 @@ internal static class GatewayExtensions
                     options.Retry.RepeatOnlyWhatIsSafe();
                     options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(7);
                 })
-                .SelectPipelineBy(_ => _ => "");
+                .SelectPipelineBy(_ => GatewayConnection.BankOf);
         }
     }
 

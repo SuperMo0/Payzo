@@ -16,7 +16,7 @@ internal sealed class PaymentAccounts(LinkedAccounts accounts, BankConnections b
     public async Task<PaymentAccount?> FindReceivingAsync(Guid customer, CancellationToken cancellationToken)
     {
         await using var theirs = scopes.CreateScopeFor(customer);
-        return Of((await theirs.ServiceProvider.GetRequiredService<LinkedAccounts>().AllAsync(cancellationToken)).OrderBy(account => account.LinkedAt).FirstOrDefault());
+        return Of((await theirs.ServiceProvider.GetRequiredService<LinkedAccounts>().AllAsync(cancellationToken)).SingleOrDefault(account => account.Receives));
     }
 
     public async Task<PaymentAccount?> FindReceivingAsync(DatabaseFacade transaction, Guid customer, CancellationToken cancellationToken) =>

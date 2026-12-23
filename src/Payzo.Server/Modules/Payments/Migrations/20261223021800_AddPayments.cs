@@ -292,7 +292,7 @@ public partial class _20261223021800_AddPayments : Migration
 
             -- The door for whoever takes care of payments until they have an ending, for all customers (CarryPayments). It only
             -- shows them. What is done with one is done in a transaction for its payer.
-            create policy unfinished on payments.payments for all to payzo_app
+            create policy unfinished on payments.payments for select to payzo_app
               using (state in ('sending', 'checking', 'settled') and (select current_setting('payzo.looks_for_unfinished', true)) = 'yes');
             """);
     }

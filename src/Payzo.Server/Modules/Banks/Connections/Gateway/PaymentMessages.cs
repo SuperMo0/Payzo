@@ -131,7 +131,7 @@ internal static class PaymentMessages
         {
             return time is null ? null : XmlConvert.ToDateTimeOffset(time.Value);
         }
-        catch (Exception error) when (error is FormatException)
+        catch (Exception error) when (error is FormatException or ArgumentException or OverflowException)
         {
             return null;
         }

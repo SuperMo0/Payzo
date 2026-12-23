@@ -191,7 +191,7 @@ internal sealed class CustomerDirectory(
         {
             var goesOn = now - LatelySince < TwoWeeks;
             var after = this with { WrongPins = WrongPins + 1, Lately = goesOn ? Lately + 1 : 1, LatelySince = goesOn ? LatelySince : now };
-            return after.TriesLeft > 0 ? after : after with { PausedUntil = after.WrongPins >= FreeTries ? now + PauseAfter(after.WrongPins) : PausedUntil, UsedUpAt = UsedUpAt ?? now };
+            return after.TriesLeft > 0 ? after : after with { PausedUntil = now + PauseAfter(after.WrongPins), UsedUpAt = UsedUpAt ?? now };
         }
     }
 

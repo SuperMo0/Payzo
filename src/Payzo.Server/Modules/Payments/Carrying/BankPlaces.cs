@@ -24,7 +24,7 @@ internal sealed class BankPlaces(IOptions<PaymentsSettings> settings, PaymentSig
         lock (_lock)
         {
             var taken = _taken.GetValueOrDefault(bank);
-            if (taken >= (isNew ? MostForOthers : Most))
+            if (taken >= (isNew ? Most : MostForOthers))
             {
                 return null;
             }

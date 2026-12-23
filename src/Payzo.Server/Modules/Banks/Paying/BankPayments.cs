@@ -32,6 +32,7 @@ internal sealed partial class BankPayments(
             (false, _) => SendOutcome.HeldBack,
             (_, { Problem: BankProblem.LinkEnded }) => SendOutcome.NoPermission,
             (_, { SaysForbidden: true }) => SendOutcome.Forbidden,
+            (_, { Problem: BankProblem.DoesNotFit }) => SendOutcome.DoesNotFit,
             _ => SendOutcome.Unclear,
         };
     }
