@@ -47,7 +47,7 @@ internal sealed class SendingLimits(PaymentsDbContext database, CurrentCustomer 
         // PostgreSQL knows when a day begins in Damascus, also if Syria changes its clocks again. The image that Payzo runs in has
         // no time zones, so .NET would find them on a developer's computer and not there.
         // What counts is said the other way round, so that a new state counts until somebody decides that it doesn't.
-        // The payer is named only for speed (PaymentsDbContext.PaymentsOf): everybody's next approval waits for this one to end.
+        // The payer is named only for speed (PaymentsDbContext.PaymentsOf): this person's next approval waits until this one has ended.
         var sent = await database.Database.SqlQuery<Sent>(
             $"""
             select

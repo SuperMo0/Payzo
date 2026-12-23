@@ -53,5 +53,5 @@ Why does an app tell you what to do with your own money? Because it may not be y
 - Ask what is left: sign in, and open <http://localhost:8080/api/v1/sending-limit> in the same browser. Send something, and open it again. Why does it say 5000000, and not 50000?
 - Look for the list in the two boxes: `docker compose exec postgres ls /usr/share/zoneinfo/Asia/Damascus` finds it. The box of the server doesn't even have `ls`. Why is that good?
 - Ask PostgreSQL about the past: `docker compose exec postgres psql -U postgres -c "select timestamptz '2022-01-15 00:00 Asia/Damascus' at time zone 'utc', timestamptz '2027-01-15 00:00 Asia/Damascus' at time zone 'utc'"`. Why are the two hours different?
-- Change the limit: add `Payments__MostSentADay: "100000"` to the settings of the server in `compose.yaml`, and start it again. How many lira is that?
+- Change the limit: add `Payments__MostSentADay: "10000000"` to the settings of the server in `compose.yaml`, and start it again. How many lira is that? Look into the log, it says so: `docker compose logs server-1 | grep "lira a day"`. Then try one more zero. Why doesn't the server start any more, and why is that better than starting?
 - Think about it: at 23:59 somebody sends 50,000, and at 00:00 another 50,000. Is that a mistake? What would you have to give up to stop it?
