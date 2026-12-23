@@ -16,7 +16,7 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223021800_AddPayments";
+    public override string LastMigrationId => "20261223055220_AddSendingLimits";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -177,6 +177,12 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("made_at");
 
+                b.Property<bool>("NameIsChecked")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("name_is_checked");
+
                 b.Property<string>("Note")
                     .HasColumnType("text")
                     .HasColumnName("note");
@@ -281,6 +287,12 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("left_at");
 
+                b.Property<bool>("NameIsChecked")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("name_is_checked");
+
                 b.Property<DateTimeOffset>("NextAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("next_at");
@@ -340,6 +352,9 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Uetr")
                     .IsUnique()
                     .HasDatabaseName("ix_payments_uetr");
+
+                b.HasIndex("CustomerId", "ApprovedAt")
+                    .HasDatabaseName("ix_payments_customer_id_approved_at");
 
                 b.HasIndex("CustomerId", "RecipientId")
                     .HasDatabaseName("ix_payments_customer_id_recipient_id");

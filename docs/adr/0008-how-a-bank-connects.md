@@ -23,7 +23,7 @@ Each connection lists what it can do, and the app offers only that. Where every 
 | It can | If it can't, the person sees |
 |---|---|
 | Show the balance now | "Your bank doesn't show us your balance", and never an old number |
-| Find the name for an account number | "We can't check whose account this is. Read the number once more." The limit for such a payment is lower |
+| Find the name for an account number | "We can't check whose account this is. Read the number once more." The limit for such payments is lower (ADR 0005) |
 | Say that money arrived at one of its banks: at once, in the daily report, or never. For that, our references have to travel with the money | "It has left your bank. The other bank is adding it" (`settled` in ADR 0005). Shops can link only a bank that says it at once |
 | Move money at any hour | Before approving: when the money will move, or when to come back |
 | Ask another bank to send money back | Staff ask outside the app. The person reads that it takes longer |

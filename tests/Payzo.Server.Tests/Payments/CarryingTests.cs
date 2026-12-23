@@ -254,7 +254,8 @@ public sealed class CarryingTests(PayzoServer server)
     [Fact]
     public async Task A_bank_that_refuses_says_why_and_nothing_has_moved()
     {
-        await using var stage = Stage.Build(server);
+        // More than there is in the account, and Payzo's own limit isn't in the way.
+        await using var stage = Stage.Build(server, settings: ("Payments:MostSentADay", "30000000"));
         var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
         var payment = await payer.PayAsync(recipient, 25_000_001);
 
