@@ -206,7 +206,7 @@ internal sealed partial class GatewayConnection(
                 },
                 cancellationToken, isSafeToRepeat: false);
         }
-        catch (Exception error) when (bankHasIt && error is TimeZoneNotFoundException)
+        catch (Exception error) when (bankHasIt)
         {
             // The bank has said so, and only that couldn't be kept. It ends nothing, so nothing has to wait for it. Forgetting it would be
             // the dangerous way: a bank that loses its books could then say that it never had the payment (ADR 0005).
