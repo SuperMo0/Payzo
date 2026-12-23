@@ -46,7 +46,7 @@ The card number needed three tries. First the web server never gave it out, and 
 
 Ticket [#105](https://github.com/SuperMo0/Payzo/issues/105)
 
-Each new screen brings new browser tests. When they needed 16 minutes, with a limit of 20, we had three choices: allow more time, leave tests out, or use more computers. GitHub lends us as many as we ask for, and they work at the same time. Two of them take half of the tests each. That is called **sharding**.
+Each new screen brings new browser tests. When they needed 16 minutes, with a limit of 20, we had three choices: allow more time, leave tests out, or use more computers. GitHub lends us many at once. Two of them take half of the tests each. That is called **sharding**.
 
 **The trap.** One test stops our servers on purpose, to see what the app says then. So it waits for all others. Playwright never divides tests that somebody waits for. We tried it with a few made-up tests: told to do "half 1 of 2", it ran everything, and in "half 2 of 2" nothing. Everything was green, and no faster. So that one test has a third computer to itself, and nobody waits any more.
 
