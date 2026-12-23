@@ -81,7 +81,7 @@ export class Stage extends Component<StageProps, StageState> {
               }}
             />
           </div>
-          {hasLogo && wasOpen ? (
+          {hasLogo || wasOpen ? (
             <Things
               onArrive={(thing, place) => {
                 if (isOpen) fall(thing, place, this.since())

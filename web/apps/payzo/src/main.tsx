@@ -53,7 +53,7 @@ router.subscribe("onRendered", ({ fromLocation, pathChanged }) => {
   start?.focus({ preventScroll: true })
   // The phone's keyboard would come up over a large movement.
   void moving?.then(() => {
-    if (document.activeElement === main) field?.focus({ preventScroll: true })
+    if (document.activeElement === main) main?.focus()
   })
 })
 
@@ -70,7 +70,7 @@ watchUse()
 // Whoever isn't signed in sees the first screen next. Its code comes while the server is asked for the rest.
 void whoIsSignedIn()
   .then((who) => {
-    if (who !== "nobody") return
+    if (who === "ended") return
     return Promise.all(
       (["/_visitor", "/_visitor/welcome"] as const).map(async (id) =>
         router.loadRouteChunk(router.routesById[id]),
