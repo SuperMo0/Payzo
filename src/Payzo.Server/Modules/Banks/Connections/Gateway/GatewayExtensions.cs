@@ -1,5 +1,6 @@
 using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Client;
@@ -81,7 +82,8 @@ internal static class GatewayExtensions
                     options.Retry.Delay = TimeSpan.FromMilliseconds(200);
                     options.Retry.RepeatOnlyWhatIsSafe();
                     options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(7);
-                });
+                })
+                .SelectPipelineBy(_ => GatewayConnection.BankOf);
         }
     }
 

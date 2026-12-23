@@ -12,8 +12,8 @@ namespace Payzo.Server.Tests.Accounts;
 
 /// <summary>
 /// Five wrong PINs lock payments until there is a new one. And nobody can turn that against the owner for ever: neither with
-/// a stolen phone, nor with its SIM card, nor with a copy of its cookie. No endpoint pays yet, so these tests ask the part
-/// that will.
+/// a stolen phone, nor with its SIM card, nor with a copy of its cookie. The rules are in ADR 0003. These tests ask the part
+/// that checks the PIN of a payment, and <c>PayTests</c> asks the endpoint.
 /// </summary>
 public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
 {
@@ -42,13 +42,14 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
     {
         Assert.Equal(Approved, await PayAsync());
 
-        // Wherever they were typed, they count together. A payment is one of these places.
+        // Wherever they were typed, they count together: two while signing in, one on another phone, and two on this one, where a
+        // payment is one of the places.
+        await (await SignInOnNewPhoneAsync()).UnlockAsync(Wrong);
         var other = new Browser(_copy.Http);
         await other.ProveAsync(_number);
         await other.SignInAsync(Wrong);
         await other.SignInAsync(Wrong);
         await _phone.UnlockAsync(Wrong);
-        await _phone.ApproveAsync("changePin", Wrong);
         Assert.Equal("", await WhyNotAsync());
         Assert.Equal("wrong-pin", await PayAsync(Wrong));
 
@@ -58,6 +59,7 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync()).Status);
         Assert.Equal(("payments-locked", "payments-locked"), (await WhyNotAsync(), await PayAsync()));
 
+        // As many were typed here as while signing in. So it is signing in that has used up its tries, and this phone pays again.
         await ChangePinAsync(_phone);
         Assert.Equal(("", Approved), (await WhyNotAsync(), await PayAsync(NewPin)));
     }
@@ -219,28 +221,154 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
     }
 
     /// <summary>
-    /// Somebody who has the codes and a copy of the cookie types four on the phone, where the owner's right PIN gives them back,
-    /// and lets the fifth be one for signing in. That works once.
+    /// Somebody with a copy of the cookie types four on the phone, where the owner's right PIN gives them back. The fifth comes from
+    /// somewhere else. That works once with each, because the phone with the four has to pay for it.
     /// </summary>
-    [Fact]
-    public async Task Nobody_locks_payments_again_by_spreading_wrong_PINs()
+    /// <param name="hasSignedIn">Whether a thief has locked payments by signing in before, and the owner has got a new PIN since.</param>
+    [Theory]
+    [InlineData("the thief signs in", false)]
+    [InlineData("the owner mistypes once on another phone", false)]
+    [InlineData("the owner mistypes once on another phone", true)]
+    [InlineData("the thief has another phone", false)]
+    public async Task Nobody_locks_payments_again_by_spreading_wrong_PINs(string fifth, bool hasSignedIn)
     {
         var copied = _phone.Copy();
-        foreach (var expected in (string[])["payments-locked", "", ""])
+        var other = await SignInOnNewPhoneAsync();
+        var fresh = await SignInOnNewPhoneAsync(); // where the owner gets a new PIN
+        var pin = Browser.Pin;
+        if (hasSignedIn)
         {
-            await TypeWrongPinsAsync(copied, 4);
-            Assert.Equal("wrong-pin", (await (await ProveOnNewPhoneAsync()).SignInAsync(Wrong)).Problem);
-            Assert.Equal(expected, await WhyNotAsync());
-
-            _clock.Advance(TimeSpan.FromMinutes(15));
-            var pin = expected == "" ? NewPin : Browser.Pin;
-            Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync(pin)).Status);
-            if (expected != "")
+            var thief = await ProveOnNewPhoneAsync();
+            for (var i = 0; i < 5; i++)
             {
-                await ChangePinAsync(_phone);
+                Assert.Equal("wrong-pin", (await thief.SignInAsync(Wrong)).Problem);
             }
 
-            _clock.Advance(TimeSpan.FromHours(1));
+            _clock.Advance(TimeSpan.FromMinutes(15));
+            await fresh.UnlockAsync();
+            await ChangePinAsync(fresh, to: "581936");
+            pin = "581936";
+        }
+
+        for (var round = 1; round <= 4; round++)
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                await copied.UnlockAsync(Wrong); // later, most of these have to wait
+            }
+
+            Assert.Equal("wrong-pin", (fifth == "the thief signs in" ? await (await ProveOnNewPhoneAsync()).SignInAsync(Wrong) : await other.UnlockAsync(Wrong)).Problem);
+
+            Assert.Equal((round, round == 1 ? "payments-locked" : ""), (round, await WhyNotAsync(phone: 2)));
+            _clock.Advance(TimeSpan.FromHours(6)); // whatever has to wait has waited
+            Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync(pin)).Status);
+            await fresh.UnlockAsync(pin);
+            if (fifth == "the owner mistypes once on another phone")
+            {
+                Assert.Equal(HttpStatusCode.NoContent, (await other.UnlockAsync(pin)).Status);
+            }
+
+            if (round == 1)
+            {
+                await ChangePinAsync(fresh, from: pin);
+                pin = NewPin;
+            }
+
+            _clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        // The phone with the one typo has paid nothing, and the one whose cookie was copied has to sign in again.
+        Assert.Equal(Approved, await PayAsync(NewPin, phone: 1));
+        Assert.Equal(Approved, await PayAsync(NewPin, phone: 2));
+        Assert.Equal("sign-in-again", await PayAsync(NewPin));
+    }
+
+    /// <summary>
+    /// Whoever has a copy of the cookie never types five in a row, and waits each time until the owner's right PIN gives them
+    /// back. That ends with the twentieth in two weeks. Then a new count begins, because honest people mistype too.
+    /// </summary>
+    [Fact]
+    public async Task Twenty_wrong_PINs_in_two_weeks_use_up_a_phone()
+    {
+        var other = await SignInOnNewPhoneAsync();
+        for (var i = 0; i < 8; i++)
+        {
+            _clock.Advance(TimeSpan.FromDays(i == 0 ? 0 : 4)); // so the first four are over when the fifth four come
+            await TypeWrongPinsAsync(_phone.Copy(), 4);
+            _clock.Advance(TimeSpan.FromMinutes(1)); // ten PINs a minute
+            Assert.Equal((i, HttpStatusCode.NoContent), (i, (await _phone.UnlockAsync()).Status));
+            Assert.Equal((i, Approved), (i, await PayAsync()));
+            await other.UnlockAsync(); // a phone that nobody uses for a month is signed out
+        }
+
+        foreach (var left in (int[])[3, 2, 1, 0])
+        {
+            Assert.Equal("", await WhyNotAsync());
+            var wrong = await _phone.UnlockAsync(Wrong);
+            Assert.Equal(("wrong-pin", left), (wrong.Problem, wrong.Body.GetProperty("triesLeft").GetInt32()));
+        }
+
+        var right = await _phone.UnlockAsync();
+        Assert.Equal(("too-many-pins", "900"), (right.Problem, right.RetryAfter));
+        Assert.Equal("", await WhyNotAsync(phone: 1)); // only this phone
+
+        // They are over for good, also when the two weeks are.
+        foreach (var wait in (TimeSpan[])[TimeSpan.FromMinutes(15), TimeSpan.FromDays(14)])
+        {
+            _clock.Advance(wait);
+            Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync()).Status);
+            Assert.Equal("sign-in-again", await PayAsync());
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, (await other.UnlockAsync()).Status);
+        Assert.Equal(Approved, await PayAsync(phone: 1));
+    }
+
+    /// <summary>
+    /// Many guesses at the same moment have all been let in before the twentieth was counted. Whoever waits behind it gets no more
+    /// tries, not even with the right PIN.
+    /// </summary>
+    [Fact(Timeout = 60_000)]
+    public async Task Whoever_waits_behind_the_twentieth_wrong_PIN_gets_no_more_tries()
+    {
+        for (var i = 0; i < 4; i++)
+        {
+            await TypeWrongPinsAsync(_phone, 4);
+            Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync()).Status);
+            _clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        await TypeWrongPinsAsync(_phone, 3);
+
+        // As long as this is open, nobody is counted.
+        await using var connection = new NpgsqlConnection(server.OwnerOfEverything);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await using (var hold = new NpgsqlCommand($"select 1 from accounts.customers where id = '{_customer}' for update", connection))
+        {
+            await hold.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        var twentieth = _phone.Copy().UnlockAsync(Wrong);
+        await UntilWaitingAsync(1);
+        var payment = PayAsync();
+        await UntilWaitingAsync(2);
+        await transaction.RollbackAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(("wrong-pin", "too-many-pins"), ((await twentieth).Problem, await payment));
+
+        // They stand in a line: the first waits for this connection, and the next one for the first.
+        async Task UntilWaitingAsync(int count)
+        {
+            while (await server.AskAsync(
+                $"""
+                with recursive line(pid) as (
+                  select {connection.ProcessID} union select one.pid from pg_stat_activity one join line on line.pid = any(pg_blocking_pids(one.pid)))
+                select count(*) - 1 from line
+                """) != $"{count}")
+            {
+                await Task.Delay(20, TestContext.Current.CancellationToken);
+            }
         }
     }
 

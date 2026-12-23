@@ -1,11 +1,14 @@
+using Payzo.Server.Modules.Accounts.Contracts;
+
 namespace Payzo.Server.Modules.Banks.Contracts;
 
 /// <summary>What a bank is told about a payment. It never changes, however often it is sent.</summary>
 /// <param name="Id">The payment's id. The bank sees it as the <c>EndToEndId</c>, without hyphens.</param>
 /// <param name="Uetr">The second reference, which goes along from bank to bank. ISO wants a UUID of version 4.</param>
 /// <param name="Amount">In hundredths of a lira.</param>
-/// <param name="ApprovedAt">When the person approved it with their PIN, which Payzo checked.</param>
-internal sealed record PaymentOrder(Guid Id, Guid Uetr, AccountAtBank From, AccountAtBank To, long Amount, DateTimeOffset ApprovedAt);
+/// <param name="ApprovedWith">What the person approved it with. Payzo has checked it.</param>
+/// <param name="ApprovedAt">When that was.</param>
+internal sealed record PaymentOrder(Guid Id, Guid Uetr, AccountAtBank From, AccountAtBank To, long Amount, ApprovedWith ApprovedWith, DateTimeOffset ApprovedAt);
 
 /// <param name="Bank">The bank's id in the settings.</param>
 internal sealed record AccountAtBank(string Bank, string Number)
@@ -76,4 +79,5 @@ internal sealed record PaymentAtBank(bool IsKnown, BankSays Says, WhyRefused Why
 
 /// <param name="Reference">The bank's own reference for this line, the same in every answer.</param>
 /// <param name="Amount">In hundredths of a lira. Plus is into the account, minus is out of it.</param>
-internal readonly record struct LineAtBank(string Reference, long Amount);
+/// <param name="BookedAt">When the bank booked it. Null if it says only the day, or nothing.</param>
+internal readonly record struct LineAtBank(string Reference, long Amount, DateTimeOffset? BookedAt = null);

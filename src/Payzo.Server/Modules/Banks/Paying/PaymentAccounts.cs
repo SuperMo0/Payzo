@@ -1,10 +1,12 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Payzo.Server.Database;
+using Payzo.Server.Modules.Banks.Connections;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Banks.Linking;
 
 namespace Payzo.Server.Modules.Banks.Paying;
 
-internal sealed class PaymentAccounts(LinkedAccounts accounts, IServiceScopeFactory scopes) : IPaymentAccounts
+internal sealed class PaymentAccounts(LinkedAccounts accounts, BankConnections banks, IServiceScopeFactory scopes) : IPaymentAccounts
 {
     public async Task<bool> HasAnyAsync(CancellationToken cancellationToken) => await accounts.AllAsync(cancellationToken) is not [];
 
@@ -16,6 +18,11 @@ internal sealed class PaymentAccounts(LinkedAccounts accounts, IServiceScopeFact
         await using var theirs = scopes.CreateScopeFor(customer);
         return Of((await theirs.ServiceProvider.GetRequiredService<LinkedAccounts>().AllAsync(cancellationToken)).SingleOrDefault(account => account.Receives));
     }
+
+    public async Task<PaymentAccount?> FindReceivingAsync(DatabaseFacade transaction, Guid customer, CancellationToken cancellationToken) =>
+        Of(await accounts.FindReceivingAsync(transaction, customer, cancellationToken));
+
+    public string NameOf(string bank) => banks.Find(bank)?.Bank.Name ?? bank;
 
     private static PaymentAccount? Of(UsableAccount? account) => account is null ? null : new(account.Id, account.Bank.Id, account.Number, account.Name);
 }

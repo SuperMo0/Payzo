@@ -32,7 +32,7 @@ internal sealed class Customer : IdentityUser<Guid>
     public DateTimeOffset? SignInPinPausedUntil { get; init; }
 
     /// <summary>
-    /// When signing in had used up its five wrong PINs, if ever. From then on, wrong ones that are typed there pause only
+    /// When signing in had used up its tries, if ever (<see cref="CustomerDirectory.CheckPinAsync"/>). From then on, wrong ones that are typed there pause only
     /// signing in. So nobody who gets the codes of this number can lock the owner's payments again and again. It stays for
     /// good, also after a new PIN, and takes nothing away from the owner.
     /// </summary>

@@ -50,6 +50,19 @@ internal sealed class PaymentTimes
     [Range(typeof(TimeSpan), "00:01:00", "30.00:00:00")]
     public TimeSpan ReportAfter { get; init; } = TimeSpan.FromMinutes(15);
 
+    /// <summary>
+    /// How long it usually takes until money that has left this bank is in the other account, or until money from another bank
+    /// is in an account here. The app tells people. Null if nobody knows.
+    /// </summary>
+    [Range(typeof(TimeSpan), "00:01:00", "30.00:00:00")]
+    public TimeSpan? UsuallyArrivesWithin { get; init; }
+
+    /// <summary>
+    /// How long after the money has left it is still normal that nobody has confirmed its arrival. After that, the app says that
+    /// we don't know, and Payzo asks once a day.
+    /// </summary>
+    public TimeSpan NormalFor => UsuallyArrivesWithin ?? TimeSpan.FromDays(1);
+
     /// <param name="age">How long ago the payment was approved.</param>
     /// <returns>How long to wait before asking again.</returns>
     public TimeSpan WaitAt(TimeSpan age) => age < AtFirstFor ? AskAtFirstEvery : age < TimeSpan.FromDays(1) ? AskThenEvery : AskAfterADayEvery;

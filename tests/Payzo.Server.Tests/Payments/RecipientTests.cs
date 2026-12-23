@@ -99,7 +99,7 @@ public sealed class RecipientTests(PayzoServer server)
     [Fact]
     public void A_recipient_in_a_log_line_has_no_name_and_no_account()
     {
-        var recipient = new Recipient(Guid.CreateVersion7(), "سلمى الأحمد", new(Guid.CreateVersion7(), "jasmine", "100000000001", "سلمى الأحمد"));
+        var recipient = new Recipient(Guid.CreateVersion7(), new(Guid.CreateVersion7(), "jasmine", "100000000001", "سلمى الأحمد"));
 
         foreach (var text in (string[])[$"{recipient}", $"{recipient.Account}", $"{new SearchResult(recipient, Refusal: null)}"])
         {

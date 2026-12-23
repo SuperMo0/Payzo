@@ -21,6 +21,42 @@ internal static class PaymentProblems
     public static ProblemHttpResult NotOnPayzo =>
         Problems.Problem("not-on-payzo", "Nobody with this number can get money by Payzo yet.", StatusCodes.Status404NotFound);
 
+    /// <summary>The same for an account of somebody else, so nobody learns which there are.</summary>
+    public static ProblemHttpResult UnknownAccount =>
+        Problems.Problem("unknown-account", "The person has no such account.", StatusCodes.Status404NotFound);
+
+    /// <summary>The same for one of somebody else, and for one that somebody has changed in the database.</summary>
+    public static ProblemHttpResult UnknownIntent =>
+        Problems.Problem("unknown-intent", "The person has prepared no such payment.", StatusCodes.Status404NotFound);
+
+    /// <summary>The first one may still arrive, or not. If the person paid again now, they could pay twice.</summary>
+    public static ProblemHttpResult SamePaymentUnderway => Problems.Problem(
+        "same-payment-underway", "The person has already paid this amount to the same person, and the bank hasn't answered yet.", StatusCodes.Status409Conflict);
+
+    /// <summary>It isn't about money, only about how many the banks still have to answer for.</summary>
+    public static ProblemHttpResult TooManyUnderway => Problems.Problem(
+        "too-many-underway", "Too many payments of this person are still on their way. They can pay again when one of them has arrived or was refused.", StatusCodes.Status409Conflict);
+
+    public static ProblemHttpResult TooManyIntents(HttpContext context, TimeSpan wait) =>
+        Problems.TooMany(context, "too-many-intents", "The person prepared too many payments in this hour.", wait);
+
+    public static ProblemHttpResult IntentOver =>
+        Problems.Problem("intent-over", "This payment was prepared more than two minutes ago. Prepare it again.", StatusCodes.Status409Conflict);
+
+    /// <summary>What a phone signs has to say what the person saw, and the bank has to be able to check it (#35).</summary>
+    public static ProblemHttpResult PinNeeded =>
+        Problems.Problem("pin-needed", "A payment is approved with the PIN for now, and not with Face ID or a fingerprint.");
+
+    /// <summary>
+    /// The recipient gets money in another account since this was prepared, or its bank has another name for them. The person has to
+    /// see that name first.
+    /// </summary>
+    public static ProblemHttpResult RecipientChanged =>
+        Problems.Problem("recipient-changed", "The recipient's account has changed since this payment was prepared. Prepare it again.", StatusCodes.Status409Conflict);
+
+    public static ProblemHttpResult UnknownPayment =>
+        Problems.Problem("unknown-payment", "The person has no such payment.", StatusCodes.Status404NotFound);
+
     public static ProblemHttpResult TooManyPeople(HttpContext context, TimeSpan wait) =>
         Problems.TooMany(context, "too-many-people", "The person looked up too many people today.", wait);
 }

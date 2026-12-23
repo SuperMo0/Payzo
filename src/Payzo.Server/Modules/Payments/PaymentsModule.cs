@@ -1,4 +1,11 @@
+using Payzo.Server.Database;
+using Payzo.Server.Modules.Payments.Activity;
+using Payzo.Server.Modules.Payments.Carrying;
+using Payzo.Server.Modules.Payments.Contracts;
+using Payzo.Server.Modules.Payments.Intents;
+using Payzo.Server.Modules.Payments.Paying;
 using Payzo.Server.Modules.Payments.Recipients;
+using Payzo.Server.Modules.Payments.Repeats;
 
 namespace Payzo.Server.Modules.Payments;
 
@@ -7,9 +14,31 @@ internal sealed class PaymentsModule : IModule
 {
     public void AddServices(IHostApplicationBuilder builder)
     {
+        builder.AddModuleDatabase<PaymentsDbContext>(PaymentsDbContext.Schema);
         builder.Services.AddOptions<PaymentsSettings>().BindConfiguration(PaymentsSettings.Section).ValidateDataAnnotations().ValidateOnStart();
+        builder.Services.AddSingleton(SealVersions.Now);
+        builder.Services.AddSingleton<Seals>();
+        builder.Services.AddScoped<Turns>();
         builder.Services.AddScoped<RecipientSearch>();
+        builder.Services.AddScoped<IntentStore>();
+        builder.Services.AddScoped<PaymentStore>();
+        builder.Services.AddScoped<Records>();
+        builder.Services.AddScoped<IPaymentsUnderway, PaymentsUnderway>();
+
+        builder.Services.AddSingleton<PaymentSignal>();
+        builder.Services.AddSingleton<BankPlaces>();
+        builder.Services.AddSingleton<PaymentLog>();
+        builder.Services.AddScoped<PaymentCarrier>();
+        builder.Services.AddHostedService<CarryPayments>();
     }
 
-    public void MapEndpoints(IEndpointRouteBuilder api) => api.MapFindRecipient();
+    public void MapEndpoints(IEndpointRouteBuilder api)
+    {
+        api.MapFindRecipient();
+        api.MapPeoplePaid();
+        api.MapMakeIntent();
+        api.MapGetIntent();
+        api.MapPay();
+        api.MapGetPayments();
+    }
 }

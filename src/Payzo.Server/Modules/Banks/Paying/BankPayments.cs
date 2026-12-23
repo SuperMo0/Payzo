@@ -15,22 +15,26 @@ internal sealed partial class BankPayments(
 
     public bool CanSayWhatArrived(string bank) => banks.Find(bank)?.Bank.Abilities.Contains(BankAbility.InstantAnswer) is true;
 
-    public async Task<bool> SendAsync(PaymentOrder payment, Guid account, CancellationToken cancellationToken)
+    public async Task<SendOutcome> SendAsync(PaymentOrder payment, Guid account, Func<CancellationToken, Task<bool>> goesOut, CancellationToken cancellationToken)
     {
         var from = (await accounts.AllAsync(cancellationToken)).SingleOrDefault(one => one.Id == account);
         if (from is null || from.Bank.Id != payment.From.Bank || from.Number != payment.From.Number)
         {
             NotSent(payment.Id, payment.From.Bank, "The person has removed the account."); // so nobody has a permission for it
-            return false;
+            return SendOutcome.NoPermission;
         }
 
-        return await TryAsync(
-            payment, payment.From.Bank, async (connection, patience) =>
-            {
-                await connection.SendPaymentAsync(payment, from.Access, patience);
-                return true;
-            },
-            cancellationToken) is { Result: true };
+        var (isTaken, problem) = await TryAsync(
+            payment, payment.From.Bank, async (connection, patience) => (bool?)await connection.SendPaymentAsync(payment, from.Access, goesOut, patience), cancellationToken);
+        return (isTaken, problem) switch
+        {
+            (true, _) => SendOutcome.Taken,
+            (false, _) => SendOutcome.HeldBack,
+            (_, { Problem: BankProblem.LinkEnded }) => SendOutcome.NoPermission,
+            (_, { SaysForbidden: true }) => SendOutcome.Forbidden,
+            (_, { Problem: BankProblem.DoesNotFit }) => SendOutcome.DoesNotFit,
+            _ => SendOutcome.Unclear,
+        };
     }
 
     public async Task<BankReply> AskAsync(PaymentOrder payment, PaymentSide side, CancellationToken cancellationToken)
@@ -38,17 +42,16 @@ internal sealed partial class BankPayments(
         var (answer, problem) = await TryAsync(
             payment, side == PaymentSide.Payer ? payment.From.Bank : payment.To.Bank,
             (connection, patience) => connection.AskPaymentAsync(payment, side, patience), cancellationToken);
-        return new(answer, DoesNotFit: problem == BankProblem.DoesNotFit);
+        return new(answer, DoesNotFit: problem?.Problem == BankProblem.DoesNotFit);
     }
 
     /// <summary>Calls a bank within its time. Only the caller's own wish to stop gets through.</summary>
-    private async Task<(T? Result, BankProblem? Problem)> TryAsync<T>(
+    private async Task<(T? Result, BankConnectionException? Problem)> TryAsync<T>(
         PaymentOrder payment, string bank, Func<IBankConnection, CancellationToken, Task<T>> call, CancellationToken cancellationToken)
     {
         if (banks.Find(bank) is not { Connection: var connection })
         {
-            NoClearAnswer(payment.Id, bank, BankProblem.NoAnswer, "It isn't in the settings any more.");
-            return (default, BankProblem.NoAnswer);
+            return Unclear(new(BankProblem.NoAnswer, "It isn't in the settings any more."));
         }
 
         using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -59,19 +62,23 @@ internal sealed partial class BankPayments(
         }
         catch (BankConnectionException error)
         {
-            NoClearAnswer(payment.Id, bank, error.Problem, error.Message);
-            return (default, error.Problem);
+            return Unclear(error);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            NoClearAnswer(payment.Id, bank, BankProblem.NoAnswer, "It took too long.");
-            return (default, BankProblem.NoAnswer);
+            return Unclear(new(BankProblem.NoAnswer, "It took too long."));
+        }
+
+        (T?, BankConnectionException?) Unclear(BankConnectionException problem)
+        {
+            NoClearAnswer(payment.Id, bank, problem.Message);
+            return (default, problem);
         }
     }
 
     [LoggerMessage(LogLevel.Warning, "Payment {PaymentId} wasn't sent to {Bank}: {Detail}")]
     private partial void NotSent(Guid paymentId, string bank, string detail);
 
-    [LoggerMessage(LogLevel.Warning, "{Bank} gave no clear answer about payment {PaymentId}: {Problem}. {Detail}")]
-    private partial void NoClearAnswer(Guid paymentId, string bank, BankProblem problem, string detail);
+    [LoggerMessage(LogLevel.Warning, "{Bank} gave no clear answer about payment {PaymentId}. {Detail}")]
+    private partial void NoClearAnswer(Guid paymentId, string bank, string detail);
 }

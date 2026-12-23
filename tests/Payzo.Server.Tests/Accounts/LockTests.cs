@@ -190,8 +190,9 @@ public sealed class LockTests(PayzoServer server) : IAsyncLifetime
         await other.SignInAsync();
         _clock.Advance(FiveMinutes);
 
-        // Four at most are from the other phone, so that one never uses up its own five.
-        var guesses = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => (i % 5 == 0 ? other : _phone).Copy(i % 4 < 2 ? _copy.Http : _otherCopy.Http).UnlockAsync("999111")));
+        // Two at most are from the other phone. So most are always from the first one, and that is the one that pays for it
+        // (PaymentLockTests).
+        var guesses = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => (i % 10 == 0 ? other : _phone).Copy(i % 4 < 2 ? _copy.Http : _otherCopy.Http).UnlockAsync("999111")));
 
         Assert.Equal(5, guesses.Count(guess => guess.Problem == "wrong-pin"));
         Assert.Equal(15, guesses.Count(guess => guess.Problem == "too-many-pins"));
@@ -237,9 +238,16 @@ public sealed class LockTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal("wrong-pin", (await _phone.ApproveAsync("removePasskey", "999111")).Problem);
         Assert.Equal("wrong-pin", (await other.SignInAsync("999111")).Problem);
 
-        Assert.Equal("too-many-pins", (await _phone.ApproveAsync("changePin")).Problem);
         Assert.Equal("too-many-pins", (await _phone.UnlockAsync()).Problem);
+        // Most of them were typed on this phone. So waiting isn't enough to approve something here (PaymentLockTests).
+        Assert.Equal("sign-in-again", (await _phone.ApproveAsync("changePin")).Problem);
         Assert.Equal("too-many-pins", (await other.SignInAsync()).Problem);
+
+        // From now on only the three from this phone count here, so there is one more after the next one.
+        _clock.Advance(TimeSpan.FromMinutes(15));
+        var wrong = await _phone.UnlockAsync("999111");
+        Assert.Equal(("wrong-pin", 1), (wrong.Problem, wrong.Body.GetProperty("triesLeft").GetInt32()));
+        Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync()).Status);
     }
 
     /// <summary>
