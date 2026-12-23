@@ -49,14 +49,20 @@ internal sealed record OpenRecord(PaymentRecord Row, string Person, string? Note
 /// <param name="Purpose">So that no seal counts for another kind of row.</param>
 /// <param name="Writes">The version that everything new gets. The release before this one has to be able to read it.</param>
 /// <param name="Versions">The first is version 1. Never change or remove one: rows from before a release still have it.</param>
-internal sealed record SealRules<T>(string Purpose, int Writes, IReadOnlyList<Func<T, object?[]>> Versions)
+/// <param name="Needs">
+/// The oldest version that says everything about this row. One that has something new gets it at once, and an older seal on it is no
+/// good. So the release before the first such row has to be able to read that version. Null if the first one will do for all.
+/// </param>
+internal sealed record SealRules<T>(string Purpose, int Writes, IReadOnlyList<Func<T, object?[]>> Versions, Func<T, int>? Needs = null)
 {
     /// <returns>The version and the seal itself, such as <c>1.4F0A…</c>.</returns>
-    public string SealOf(T row, KeyedHash hash) => SealOf(row, Writes, hash);
+    public string SealOf(T row, KeyedHash hash) => SealOf(row, Math.Max(Writes, OldestFor(row)), hash);
 
     public bool IsGood(string seal, T row, KeyedHash hash) =>
-        int.TryParse(seal.Split('.')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var version) && version >= 1 && version <= Versions.Count
+        int.TryParse(seal.Split('.')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var version) && version >= OldestFor(row) && version <= Versions.Count
         && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(seal), Encoding.UTF8.GetBytes(SealOf(row, version, hash)));
+
+    private int OldestFor(T row) => Needs?.Invoke(row) ?? 1;
 
     /// <summary>As JSON, so that no two different lists give the same text.</summary>
     private string SealOf(T row, int version, KeyedHash hash) => string.Create(
@@ -69,7 +75,14 @@ internal sealed record SealRules<T>(string Purpose, int Writes, IReadOnlyList<Fu
 /// </summary>
 internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<OpenPayment> Payments, SealRules<OpenRecord> Records)
 {
-    public static SealVersions Now { get; } = new(new("intent-seal", Writes: 1, [Intent1]), new("payment-seal", Writes: 1, [Payment1]), new("record-seal", Writes: 1, [Record1]));
+    /// <summary>
+    /// Version 2 of an intent and a payment also says whether the recipient's name was checked. Before there was such a thing, it
+    /// always was. So only one whose name nobody has checked needs version 2, and those come with a later release (#38).
+    /// </summary>
+    public static SealVersions Now { get; } = new(
+        new("intent-seal", Writes: 1, [Intent1, Intent2], Needs: open => open.Row.NameIsChecked ? 1 : 2),
+        new("payment-seal", Writes: 1, [Payment1, Payment2], Needs: open => open.Row.NameIsChecked ? 1 : 2),
+        new("record-seal", Writes: 1, [Record1]));
 
     private static object?[] Intent1(OpenIntent open)
     {
@@ -81,6 +94,8 @@ internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<Ope
         ];
     }
 
+    private static object?[] Intent2(OpenIntent open) => [.. Intent1(open), open.Row.NameIsChecked];
+
     private static object?[] Payment1(OpenPayment open)
     {
         var row = open.Row;
@@ -90,6 +105,8 @@ internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<Ope
             row.Amount, row.Currency, row.Fee, $"{row.ApprovedWith}", row.ApprovedAt.UtcTicks,
         ];
     }
+
+    private static object?[] Payment2(OpenPayment open) => [.. Payment1(open), open.Row.NameIsChecked];
 
     private static object?[] Record1(OpenRecord open)
     {

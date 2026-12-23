@@ -9,6 +9,7 @@ using Payzo.Server.Modules.Ledger.Contracts;
 using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Modules.Payments.Intents;
+using Payzo.Server.Modules.Payments.Limits;
 using Payzo.Server.Modules.Payments.Repeats;
 using Payzo.Server.Security;
 
@@ -30,7 +31,7 @@ internal sealed record NextStep(
 /// </summary>
 internal sealed class PaymentStore(
     PaymentsDbContext database, CurrentCustomer customer, Seals seals, Records records, IPaymentAccounts accounts, ILedger ledger, IAuditLog audit,
-    PaymentLog log, IOptions<PaymentsSettings> settings, TimeProvider time)
+    PaymentLog log, SendingLimits limits, IOptions<PaymentsSettings> settings, TimeProvider time)
 {
     /// <summary>
     /// Turns an approved intent into a payment, once. Whoever approves the same intent again gets the payment that it has
@@ -45,7 +46,8 @@ internal sealed class PaymentStore(
         var (row, now) = (intent.Row, Seals.Moment(time.GetUtcNow()));
         approval.MustBeFor(ApprovalSubject.Payment(row.Id));
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        // Approvals of one person at the same moment wait here for each other, so none of them pays the same twice, or is one too many.
+        // Approvals of one person at the same moment wait here for each other, so none of them pays the same twice, is one too many, or
+        // goes over a limit together with the others.
         await database.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"payment/{customer.Id}"}, 0))", cancellationToken);
         PaymentResponse record;
         Payment? payment = null;
@@ -101,14 +103,21 @@ internal sealed class PaymentStore(
 
             // The app doesn't let anybody come this far (IntentResponse.SamePayment). But the first one can have been approved after
             // this one was prepared, for example in another window.
-            if (await database.Underway.AnyAsync(one => one.RecipientId == row.RecipientId && one.Amount == row.Amount, cancellationToken))
+            if (await database.UnderwayOf(customer.Id).AnyAsync(one => one.RecipientId == row.RecipientId && one.Amount == row.Amount, cancellationToken))
             {
                 return PaymentProblems.SamePaymentUnderway;
             }
 
-            if (await database.Underway.CountAsync(cancellationToken) >= settings.Value.MostUnderway)
+            if (await database.UnderwayOf(customer.Id).CountAsync(cancellationToken) >= settings.Value.MostUnderway)
             {
                 return PaymentProblems.TooManyUnderway;
+            }
+
+            var limit = await limits.FindAsync(now, row.NameIsChecked, cancellationToken);
+            if (row.Amount > limit.Left)
+            {
+                log.OverLimit(limit.Kind, at: "payment");
+                return PaymentProblems.OverLimit(limit);
             }
 
             // Always after the lock above, never before it (LinkedAccountsTurn). From here on the account stays until this is saved.
@@ -122,7 +131,8 @@ internal sealed class PaymentStore(
             PaymentAccount? there = null;
             await database.Database.AsCustomerAsync(
                 row.RecipientId, customer, async () => there = await accounts.FindReceivingAsync(database.Database, row.RecipientId, cancellationToken), cancellationToken);
-            return there is not null && (there.Bank, there.Number, there.Name) == (intent.To.Bank, intent.To.Number, intent.RecipientName) ? null : PaymentProblems.RecipientChanged;
+            return there is not null && (there.Bank, there.Number, there.Name, there.NameIsChecked) == (intent.To.Bank, intent.To.Number, intent.RecipientName, row.NameIsChecked)
+                ? null : PaymentProblems.RecipientChanged;
         }
 
         OpenPayment Make()
@@ -140,6 +150,7 @@ internal sealed class PaymentStore(
                 FromAccount = Encrypt(intent.From.Number, "from_account"),
                 ToBank = row.ToBank,
                 ToAccount = Encrypt(intent.To.Number, "to_account"),
+                NameIsChecked = row.NameIsChecked,
                 PayerName = Encrypt(from!.Name, "payer_name"),
                 Note = intent.Note is { } note ? Encrypt(note, "note") : null,
                 Amount = row.Amount,
@@ -266,7 +277,7 @@ internal sealed class PaymentStore(
     {
         var now = Seals.Moment(time.GetUtcNow());
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var underway = database.Underway.Where(one => one.Id == id);
+        var underway = database.UnderwayOf(customer.Id).Where(one => one.Id == id);
         var isFirst = await underway.Where(one => one.SentAt == null).ExecuteUpdateAsync(one => one.SetProperty(it => it.SentAt, now), cancellationToken) == 1;
         if (!isFirst && !await underway.AnyAsync(cancellationToken))
         {

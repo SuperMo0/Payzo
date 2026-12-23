@@ -20,6 +20,7 @@
     <Using Include="Xunit" />
     <None Include="../../deploy/postgres/init.sql" Link="postgres/init.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../scripts/open-bank-message.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../openapi/payzo.json" Link="openapi/payzo.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Banks/made-with-pyjwt/*.j*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

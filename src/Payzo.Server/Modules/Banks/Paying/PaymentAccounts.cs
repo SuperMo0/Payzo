@@ -26,5 +26,7 @@ internal sealed class PaymentAccounts(LinkedAccounts accounts, BankConnections b
 
     private PaymentAccount? OnlyIfFit(UsableAccount? account) => account is not null && banks.Find(account.Bank.Id)?.Connection.IsFitForPayments is true ? Of(account) : null;
 
-    private static PaymentAccount? Of(UsableAccount? account) => account is null ? null : new(account.Id, account.Bank.Id, account.Number, account.Name);
+    /// <summary>A linked account always has its name from its bank.</summary>
+    private static PaymentAccount? Of(UsableAccount? account) =>
+        account is null ? null : new(account.Id, account.Bank.Id, account.Number, account.Name) { NameIsChecked = true };
 }

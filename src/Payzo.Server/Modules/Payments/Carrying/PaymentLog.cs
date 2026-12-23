@@ -1,4 +1,6 @@
 using System.Diagnostics.Metrics;
+using System.Text.Json;
+using Payzo.Server.Modules.Payments.Limits;
 using Payzo.Server.Modules.Payments.Paying;
 
 namespace Payzo.Server.Modules.Payments.Carrying;
@@ -20,6 +22,7 @@ internal sealed partial class PaymentLog
     private readonly ILogger<PaymentLog> _logger;
     private readonly Counter<long> _steps;
     private readonly Counter<long> _reports;
+    private readonly Counter<long> _overLimit;
     private IReadOnlyList<UnfinishedPayments> _unfinished = [];
 
     public PaymentLog(ILogger<PaymentLog> logger, IMeterFactory meters, TimeProvider time)
@@ -28,6 +31,7 @@ internal sealed partial class PaymentLog
         var meter = meters.Create(Meter);
         _steps = meter.CreateCounter<long>("payzo.payments.steps", description: "Steps that payments took, by the state they came to, the payer's bank and the reason.");
         _reports = meter.CreateCounter<long>("payzo.payments.reported", description: "Payments that people have to look at, by reason and the payer's bank.");
+        _overLimit = meter.CreateCounter<long>("payzo.payments.over_limit", description: "Refusals because somebody would send too much, by the limit, and whether it was an intent or its approval.");
         meter.CreateObservableGauge(
             "payzo.payments.unfinished", () => _unfinished.Select(some => new Measurement<long>(some.Count, TagsOf(some))), description: "Payments without an ending now, by state and the payer's bank.");
         meter.CreateObservableGauge(
@@ -48,11 +52,23 @@ internal sealed partial class PaymentLog
         NeedsPeople(payment.Id, reason);
     }
 
+    /// <summary>Somebody would have sent more than they can.</summary>
+    /// <param name="at"><c>intent</c> if it was refused before anybody approved it, and <c>payment</c> if it was refused then.</param>
+    public void OverLimit(SendingLimitKind limit, string at) => _overLimit.Add(1, new("limit", JsonNamingPolicy.KebabCaseLower.ConvertName($"{limit}")), new("at", at));
+
+    /// <summary>Said once, when the server starts. The settings are in hundredths, so whoever has changed one sees here what it comes to.</summary>
+    public void LimitsAre(PaymentsSettings limits) => LimitsAre(limits.MostSentADay / 100m, limits.MostSentAMonth / 100m, limits.MostSentADayToUncheckedNames / 100m);
+
     /// <summary>What a look into the database has found. Every copy of the server counts all of them.</summary>
     public void Counted(IReadOnlyList<UnfinishedPayments> unfinished) => _unfinished = unfinished;
 
     [LoggerMessage(LogLevel.Error, "What somebody sees of payment {PaymentId} has no good seal, so nobody sees it. Somebody made or changed record {RecordId} in the database.", EventName = "RecordNotShown")]
     public partial void RecordNotShown(Guid paymentId, Guid recordId);
+
+    [LoggerMessage(
+        LogLevel.Information, "One person can send {ADay:N2} lira a day and {AMonth:N2} a month. Of a day's, {Unchecked:N2} can go to accounts whose name nobody can check.",
+        EventName = "SendingLimits")]
+    private partial void LimitsAre(decimal aDay, decimal aMonth, decimal @unchecked);
 
     [LoggerMessage(LogLevel.Error, "Payment {PaymentId} needs people to look at it: {Reason}.", EventName = "PaymentNeedsPeople")]
     private partial void NeedsPeople(Guid paymentId, ReportReason reason);

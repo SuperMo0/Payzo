@@ -8,6 +8,14 @@ internal sealed class PaymentsSettings : IValidatableObject
     public const string Section = "Payments";
 
     /// <summary>
+    /// No limit is higher than this, whatever the settings say: a million lira a day, and five million a month. It leaves room to raise
+    /// today's limits to more than ten times as much. Two zeros too many are more, and then the server doesn't start.
+    /// </summary>
+    private const long HighestADay = 100_000_000;
+
+    private const long HighestAMonth = 500_000_000;
+
+    /// <summary>
     /// How many phone numbers one customer can look up in a day, without counting one twice. It keeps people from collecting
     /// the names behind phone numbers, so numbers without an account count too. A day ends at three at night in Damascus.
     /// </summary>
@@ -15,8 +23,26 @@ internal sealed class PaymentsSettings : IValidatableObject
     public int MostNewPeopleADay { get; init; } = 20;
 
     /// <summary>
+    /// How much one customer can send in a day, from all their accounts together. Like every amount it is in hundredths of a lira,
+    /// so this is 50,000 lira. A day begins at midnight in Damascus.
+    /// </summary>
+    [Range(1, HighestADay)]
+    public long MostSentADay { get; init; } = 5_000_000;
+
+    /// <summary>The same for a month, which begins with its first day in Damascus: 300,000 lira.</summary>
+    [Range(1, HighestAMonth)]
+    public long MostSentAMonth { get; init; } = 30_000_000;
+
+    /// <summary>
+    /// How much of that can go in a day to accounts whose bank can't say whose they are: 5,000 lira. Whoever mistypes such a
+    /// number pays a stranger, and no name warns them.
+    /// </summary>
+    [Range(1, HighestADay)]
+    public long MostSentADayToUncheckedNames { get; init; } = 500_000;
+
+    /// <summary>
     /// How many payments can be prepared on one phone in an hour. Each is a row in the database, and nobody pays that often. How much
-    /// money it is, #37 limits.
+    /// money it is has a limit of its own (<see cref="MostSentADay"/>).
     /// </summary>
     [Range(1, 10_000)]
     public int MostIntentsAnHour { get; init; } = 60;
@@ -53,6 +79,21 @@ internal sealed class PaymentsSettings : IValidatableObject
     [Range(1, 999)]
     public int KeptForNewPayments { get; init; } = 4;
 
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
-        KeptForNewPayments >= AtOnceAtOneBank ? [new("Not all places at a bank can be for new payments.", [nameof(KeptForNewPayments), nameof(AtOnceAtOneBank)])] : [];
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (KeptForNewPayments >= AtOnceAtOneBank)
+        {
+            yield return new("Not all places at a bank can be for new payments.", [nameof(KeptForNewPayments), nameof(AtOnceAtOneBank)]);
+        }
+
+        if (MostSentADay > MostSentAMonth)
+        {
+            yield return new("Nobody can send more in a day than in a month.", [nameof(MostSentADay), nameof(MostSentAMonth)]);
+        }
+
+        if (MostSentADayToUncheckedNames > MostSentADay)
+        {
+            yield return new("Nobody can send more to unchecked names than to everybody.", [nameof(MostSentADayToUncheckedNames), nameof(MostSentADay)]);
+        }
+    }
 }
