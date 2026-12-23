@@ -103,9 +103,9 @@ public sealed class SignedMessages(TimeProvider time)
     {
         var (message, isCurrent) = await CheckAsync(jwt, kind, sender, receiver, keys);
         // The question comes first. Whoever hears "the wrong time" can rely on it that this is the answer to their own question.
-        return message.AnswerTo != questionId ? throw new UncountedMessageException(WhyUncounted.AnotherQuestion, message)
-            : isCurrent ? message
-            : throw new UncountedMessageException(WhyUncounted.WrongTime, message);
+        return !isCurrent ? throw new UncountedMessageException(WhyUncounted.WrongTime, message)
+            : message.AnswerTo == questionId ? message
+            : throw new UncountedMessageException(WhyUncounted.AnotherQuestion, message);
     }
 
     /// <summary>No other token passes for a message, and no message for one of another kind (RFC 8725, section 3.11).</summary>

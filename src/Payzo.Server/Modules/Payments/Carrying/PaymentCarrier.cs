@@ -205,7 +205,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         {
             // Before anything follows from it, and also if nothing does: an answer that couldn't be kept ends nothing, but the bank has the payment.
             // If Payzo forgot that, "I don't know it" could end a payment whose money has left. A server that is just being stopped writes it too.
-            await payments.NoteHeardAsync(row.Id, CancellationToken.None);
+            await payments.NoteHeardAsync(row.Id, cancellationToken);
         }
 
         if (reply.Answer is not { } answer)
