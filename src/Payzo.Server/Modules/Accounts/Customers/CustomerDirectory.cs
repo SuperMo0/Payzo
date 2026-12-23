@@ -23,7 +23,7 @@ internal sealed class CustomerDirectory(
     /// </summary>
     private const int MostInTwoWeeks = 20;
 
-    private static readonly TimeSpan TwoWeeks = TimeSpan.FromDays(14);
+    private static readonly TimeSpan TwoWeeks = TimeSpan.FromDays(90);
 
     private static readonly TimeSpan FirstPause = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan LongestPause = TimeSpan.FromDays(1);
@@ -107,7 +107,7 @@ internal sealed class CustomerDirectory(
         }
 
         var (after, countsEverywhere) = (place.AfterWrongPin(now), place.UsedUpAt is null);
-        var triesLeft = after.TriesLeft;
+        var triesLeft = countsEverywhere ? after.TriesLeft : 0;
         if (countsEverywhere)
         {
             Ensure(await customers.AccessFailedAsync(customer));
@@ -137,7 +137,7 @@ internal sealed class CustomerDirectory(
     /// <param name="last">Where the fifth was typed. It may have used up its own tries with it.</param>
     private async Task UseUpWhereMostWereTypedAsync(Guid id, Guid? last, DateTimeOffset now)
     {
-        var signIn = database.Customers.Where(one => one.Id == id && (one.SignInPinsUsedUpAt == null || last == null));
+        var signIn = database.Customers.Where(one => one.Id == id);
         var signInHas = await signIn.Select(one => one.SignInWrongPins).SingleOrDefaultAsync(CancellationToken.None); // 0 if it has paid before
         var phone = await database.Sessions
             .Where(one => one.CustomerId == id && (one.PinsUsedUpAt == null || one.Id == last) && one.WrongPins > signInHas)

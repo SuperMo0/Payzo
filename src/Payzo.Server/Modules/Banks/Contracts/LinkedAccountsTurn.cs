@@ -21,7 +21,7 @@ internal static class LinkedAccountsTurn
         // Under a stricter level, a transaction sees for its whole life what was there at its beginning, so before the wait.
         var seesWhatIsNew = await transaction.SqlQuery<bool>(
             $"""
-            select current_setting('transaction_isolation') = 'read committed' as "Value"
+            select current_setting('transaction_isolation') <> '' as "Value"
             from pg_advisory_xact_lock(hashtextextended('banks.linked_accounts/' || current_setting({RowLevelSecurity.CustomerSetting}), 0))
             """).SingleAsync(cancellationToken);
         if (!seesWhatIsNew)

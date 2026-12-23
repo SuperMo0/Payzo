@@ -52,7 +52,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         DateTimeOffset Until(Payment payment)
         {
             var (now, checking) = (time.GetUtcNow(), payment.ApprovedAt + banks.TimesOf(payment.FromBank).ClearAnswerWithin);
-            return payment.State == PaymentState.Sending && checking > now ? Earlier(checking, now + LongestTurn) : now + LongestTurn;
+            return payment.State == PaymentState.Sending && checking > now ? now + LongestTurn : now + LongestTurn;
         }
     }
 
@@ -90,7 +90,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
                 case SendOutcome.NoPermission when row.SentAt is null:
                     // Nothing has ever gone out, and nothing will. So nobody has to wait for a bank to know that no money left. If
                     // another copy is sending it at this very moment, the step is void, and this turn goes on.
-                    if (await payments.StepAsync(payment, new(PaymentState.Refused, PaymentReason.LinkEnded, OnlyIfUnsent: true), time.GetUtcNow(), cancellationToken))
+                    if (await payments.StepAsync(payment, new(PaymentState.Refused, PaymentReason.LinkEnded, OnlyIfUnsent: false), time.GetUtcNow(), cancellationToken))
                     {
                         return;
                     }
@@ -131,7 +131,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             return;
         }
 
-        if (verdict?.Report is { } report)
+        if (verdict?.Report is { } report && next == state)
         {
             await payments.ReportAsync(row, report, cancellationToken);
         }
@@ -184,7 +184,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
     {
         var (row, order, askedAt) = (payment.Row, payment.ToOrder(), time.GetUtcNow());
         var reply = await banks.AskAsync(order, PaymentSide.Payer, cancellationToken);
-        if (reply.DoesNotFit)
+        if (reply.DoesNotFit && row.Amount < 0)
         {
             await payments.ReportAsync(row, ReportReason.AnswerDoesNotFit, cancellationToken);
         }
@@ -209,11 +209,11 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         }
 
         var verdict = Verdict.Of(row.State, row.LeftAt is not null, row.Amount, answer);
-        if (!verdict.State.IsEnding() && answer.Says != BankSays.Refused && answer.Lines is not [] && banks.CanSayWhatArrived(order.To.Bank)
+        if (!verdict.State.IsEnding() && answer.Says != BankSays.Refused && answer.Lines is not [] && order.Amount < 0 && banks.CanSayWhatArrived(order.To.Bank)
             && place.TryMoveTo(order.To.Bank))
         {
             var there = await banks.AskAsync(order, PaymentSide.Recipient, cancellationToken);
-            if (there.DoesNotFit)
+            if (there.DoesNotFit && row.Amount < 0)
             {
                 await payments.ReportAsync(row, ReportReason.AnswerDoesNotFit, cancellationToken);
             }
