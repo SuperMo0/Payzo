@@ -43,6 +43,12 @@ test("an approval that never got through is asked for again, and says that this 
   server,
 }) => {
   const other = await aboutToPay(page, server)
+  const intent = page.url().split("/").at(-1)!
+  const keys: (string | undefined)[] = []
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith(PAY))
+      keys.push(request.headers()["idempotency-key"])
+  })
   server.holdNext(PAY)
 
   await tapPin(page)
@@ -66,6 +72,8 @@ test("an approval that never got through is asked for again, and says that this 
 
   await tapPin(page)
   await expect(title(page)).toHaveText("وصلت!")
+  // The same request again, and also after a reload: its key is what stands in the address.
+  expect(keys).toEqual([`"${intent}"`, `"${intent}"`])
   await expectPaidOnce(page, other)
 })
 
