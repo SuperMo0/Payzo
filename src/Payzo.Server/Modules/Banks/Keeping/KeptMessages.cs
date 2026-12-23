@@ -45,9 +45,7 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
         // otherwise try account numbers until the hash is right.
         var fingerprint = hash.Of("bank-message", $"{envelope.Kind}\n{envelope.AnswerTo}\n{message.Text}");
         var checkedWith = JsonSerializer.Serialize(MessageKeys.PublicHalfOf(message.CheckedWith));
-        _ = keys;
-        _ = Handler;
-        var locked = message.Signed;
+        var locked = Handler.EncryptToken(message.Signed, new EncryptingCredentials(keys.Archive, SecurityAlgorithms.RsaOAEP, SecurityAlgorithms.Aes256CbcHmacSha512));
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var isKept = await database.Database.ExecuteSqlAsync(
