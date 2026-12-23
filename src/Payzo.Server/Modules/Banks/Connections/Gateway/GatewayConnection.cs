@@ -163,7 +163,6 @@ internal sealed partial class GatewayConnection(
             // Neither the question nor the answer is kept: a balance is shown and forgotten.
             var question = Sign(IsoMessages.BalanceQuestion, id, BalanceMessages.Ask(id, account.Number, time.GetUtcNow()));
             var (answer, _) = await AskAsync(question, account.Bank, "balance", token, IsoMessages.BalanceAnswer, cancellationToken);
-            await KeepAsync(question, Guid.NewGuid(), cancellationToken);
             return BalanceMessages.Read(answer.Text, id, account.Number);
         }
         catch (BadMessageException error)
