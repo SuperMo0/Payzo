@@ -61,11 +61,12 @@ internal sealed class Stage : IAsyncDisposable
     /// before it.
     /// </param>
     /// <param name="versions">What is under the seals, for a Payzo of another release.</param>
+    /// <param name="at">When all of this happens, for a test about days and months. By itself it is now.</param>
     public static Stage Build(
         PayzoServer all, Func<ICoreSystem, ICoreSystem>? core = null, SlowCore? slow = null, BanksInBetween? banks = null, int? breaksAfter = null, SealVersions? versions = null,
-        params (string Name, string Value)[] settings)
+        DateTimeOffset? at = null, params (string Name, string Value)[] settings)
     {
-        var now = DateTimeOffset.UtcNow;
+        var now = (at ?? DateTimeOffset.UtcNow).ToUniversalTime();
         // On a whole second, so that a test can say exactly when something has to happen.
         var (clock, messenger, log) = (new FakeTimeProvider(now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond))), new Messenger { BankKey = BankKeyOf(all) }, new LogLines());
         var bank = all.Bank.Another(
