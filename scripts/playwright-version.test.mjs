@@ -19,5 +19,9 @@ test("the browsers on GitHub have the version of Playwright that the tests use",
     /^ {4}image: mcr\.microsoft\.com\/playwright:v([\d.]+)-resolute@sha256:[\da-f]{64}$/m,
   )
   assert.ok(tests)
-  assert.equal(browsers, tests)
+  assert.equal(
+    browsers,
+    tests,
+    `The image has ${browsers} and the tests have ${tests}. Raise both together, as .github/dependabot.yml says.`,
+  )
 })

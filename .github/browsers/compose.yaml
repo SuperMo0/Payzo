@@ -1,7 +1,7 @@
-# Playwright's own image: the browsers of the tests, and every system package they need. "Web app" and "Browser
-# tests" run their tests in here. Fetching those packages one by one took up to 17 minutes when Ubuntu's mirror was
-# slow. This file is only for GitHub: it takes everything but the browsers from the computer around it, so the
-# tests run with the same user, Node, pnpm and Docker as before.
+# Playwright's own image: the browsers of the tests, and every system package they need. On GitHub, "Web app" and
+# "Browser tests" run their tests in here, because fetching those packages one by one can take 17 minutes when
+# Ubuntu's mirror is slow. Everything else is lent by the computer around it, so the tests have the same user, Node,
+# pnpm and Docker as every other step.
 services:
   browsers:
     # The version has to be that of @playwright/test, which scripts/playwright-version.test.mjs checks.
