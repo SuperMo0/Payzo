@@ -26,7 +26,7 @@ internal sealed record UsableAccount(Guid Id, Bank Bank, string Number, string N
     /// Whether money for the customer arrives here now. If the one that is chosen can't get any, or can't be used any more, none of them does
     /// until the customer chooses or links another.
     /// </summary>
-    public bool Receives => IsChosen && CanReceive;
+    public bool Receives => IsChosen;
 
     /// <summary>Never what is in it, so that can't end up in a log by accident.</summary>
     public override string ToString() => $"{Id} at {Bank.Id}";

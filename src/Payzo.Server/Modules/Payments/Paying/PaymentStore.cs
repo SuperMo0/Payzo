@@ -102,7 +102,7 @@ internal sealed class PaymentStore(
             }
 
             // It was, when this was prepared. Somebody can have stopped it since.
-            if (!banks.IsFitForPayments(row.FromBank))
+            if (!banks.IsFitForPayments(row.FromBank) && now < row.ExpiresAt.AddDays(-1))
             {
                 return PaymentProblems.BankWithoutPayments;
             }

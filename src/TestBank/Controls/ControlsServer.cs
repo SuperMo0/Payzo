@@ -22,7 +22,7 @@ internal static class ControlsExtensions
             return;
         }
 
-        if (!builder.Environment.IsDevelopment() && !builder.Environment.IsStaging())
+        if (!builder.Environment.IsDevelopment())
         {
             throw new InvalidOperationException(
                 $"{setting} is for a developer's computer, for tests and for staging, and this is \"{builder.Environment.EnvironmentName}\". Where the public signs up, nobody may tell the bank how to behave.");

@@ -146,13 +146,13 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
         {
             var hasArrived = booking.HasArrived;
             var cameBack = !hasArrived && booking.Returns.Sum(back => back.Amount) == booking.Amount;
-            if (!order.WasBooked || (!order.HasArrived && !order.CameBack && (hasArrived || cameBack)))
+            if (!order.WasBooked || (!order.HasArrived && (hasArrived || cameBack)))
             {
                 // Whichever of the two endings comes first is final. So this answers what is written down then, and not what it has just seen.
                 await database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == order.Reference)
                     .ExecuteUpdateAsync(
                         one => one.SetProperty(it => it.WasBooked, true)
-                            .SetProperty(it => it.HasArrived, it => it.HasArrived || (hasArrived && !it.CameBack))
+                            .SetProperty(it => it.HasArrived, it => it.HasArrived || hasArrived)
                             .SetProperty(it => it.CameBack, it => it.CameBack || (cameBack && !it.HasArrived)),
                         CancellationToken.None);
                 order = (await ReadAsync(partner, payment.EndToEndId, cancellationToken))!;
