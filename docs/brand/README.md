@@ -16,7 +16,7 @@ How to use the logo and the colours. Every picture here is made from the drawing
 - **Which name?** بايزو in Arabic, Payzo in English. Beside each other only where both languages stand side by side.
 - **How small?** The mark: 16 pixels. The names: 20 pixels high.
 - **On orange** the logo is dark and in one colour. The app's icon is the exception, with a light dot: <img src="app-icon.svg" width="28" alt="The app icon: the dark mark with a light dot on orange">
-- **In 3D** it stands on Home, once, and nothing else is in 3D: `LogoObject` from `@payzo/ui/logo-object`. Here the ز is orange and the dot is cream. Its pictures were made with Blender, not from this drawing: see [`new-look/build/object`](new-look/build/object).
+- **In 3D** it stands on the first screen and on Home, once, and nothing else is in 3D: `LogoObject` from `@payzo/ui/logo-object`. Here the ز is orange and the dot is cream. Its pictures were made with Blender, not from this drawing: see [`new-look/build/object`](new-look/build/object).
 
 ## Don't
 

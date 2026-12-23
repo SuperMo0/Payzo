@@ -9,6 +9,13 @@
     "activity": "Activity",
     "me": "Me"
   },
+  "first": {
+    "title": "From your hand to theirs.",
+    "text": "From your bank account to theirs, in lira, in seconds.",
+    "start": "Start with your phone number",
+    "hasAccount": "I have an account",
+    "testMoney": "Test version, with test money"
+  },
   "signIn": {
     "about": "Payzo sends and receives lira from your own bank account. It’s for people of {{age}} or older.",
     "phone": {
@@ -109,20 +116,25 @@
     "passkeyInstead": "You can still use Face ID or your fingerprint."
   },
   "home": {
-    "whatItDoes": "Pay from your bank account and get paid straight into it, in lira.",
+    "hello": "Hello, {{name}}",
+    "send": "Send",
+    "receive": "Receive",
+    "recent": "Recent payments",
     "money": {
       "title": "Your money stays in your bank",
       "text": "Payzo never holds it. Every payment goes straight from your account to the other person’s."
     },
     "link": {
-      "title": "Link your bank account",
+      "title": "Link your bank first",
       "text": "You agree once on your bank’s own page. After that you pay and get paid straight from your account.",
       "button": "Link my bank"
     },
     "accounts": {
       "title": "Your bank accounts",
       "ending": "Account ending in {{digits}}",
-      "another": "Link another account"
+      "short": "Ending in {{digits}}",
+      "another": "Link another account",
+      "others": "Your other accounts"
     },
     "news": {
       "linked": "Your account is linked.",
@@ -174,14 +186,36 @@
     "back": "Back to Me"
   },
   "balance": {
+    "now": "Your balance at {{bank}}, now",
+    "at": "Your balance at {{bank}}",
     "hide": "Hide the balance",
     "show": "Show the balance",
     "hidden": "The balance is hidden",
-    "notShown": "Your bank doesn’t show us your balance.",
-    "silent": "The bank isn’t answering right now, so we don’t know your balance.",
-    "tooMany": "You asked for your balance too often. Try again in {{wait}}.",
-    "failed": "We couldn’t show your balance.",
-    "ended": "What you agreed to at the bank has ended. Link your account again to see your balance and pay from it.",
+    "unknown": "Not known",
+    "notShown": {
+      "title": "Your bank doesn’t show us your balance",
+      "text": "You’ll find it at {{bank}} itself."
+    },
+    "silent": {
+      "title": "Your bank isn’t answering",
+      "text": "So we can’t see your balance."
+    },
+    "tooMany": {
+      "title": "We can’t see your balance now",
+      "text": "You asked for your balance too often. Try again in {{wait}}."
+    },
+    "offline": {
+      "title": "We can’t see your balance now",
+      "text": "We’ll ask your bank when you’re back online."
+    },
+    "failed": {
+      "title": "We couldn’t show your balance",
+      "text": "Wait a moment, then try again."
+    },
+    "ended": {
+      "title": "Your permission at the bank has ended",
+      "text": "Link your account again to see your balance and pay from it."
+    },
     "linkAgain": "Link my account again"
   },
   "needsBank": {
@@ -255,6 +289,10 @@
     "name": "Scan a code",
     "title": "You can’t scan yet",
     "text": "This is where you’ll scan a person’s or a shop’s code with your camera to pay them."
+  },
+  "receive": {
+    "title": "You can’t get paid from here yet",
+    "text": "This is where you’ll show your code and your name, so that others can pay you."
   },
   "activity": {
     "title": "Nothing here yet",

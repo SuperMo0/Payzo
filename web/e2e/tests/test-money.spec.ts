@@ -19,7 +19,9 @@ test("every screen says that the money is only for trying things out", async ({
     localStorage.clear()
   })
   await throughSignIn(page, async (path) => {
-    await expect(says, path).toBeInViewport()
+    // The first screen says it in its own words.
+    const onFirst = page.getByText("نسخة تجريبية بأموال تجريبية")
+    await expect(path === "/welcome" ? onFirst : says, path).toBeInViewport()
   })
 })
 

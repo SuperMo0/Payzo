@@ -1,11 +1,13 @@
 import { expect, type Page, test } from "@playwright/test"
 import {
   codeFor,
+  FIRST_SCREEN,
   linkOnScreen,
   lockOnServer,
   newNumber,
   PIN,
   signUp,
+  start,
   tapPin,
 } from "../customer.ts"
 
@@ -13,8 +15,10 @@ import {
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 })
 
-/** Up to the step after the code. */
+/** From the first screen up to the step after the code. */
 async function proveNumber(page: Page, number: string) {
+  await expect(title(page)).toHaveText(FIRST_SCREEN)
+  await start(page)
   await expect(title(page)).toHaveText("ما رقم هاتفك؟")
   await expect(page.getByRole("navigation")).toBeHidden()
   await page.getByLabel("رقم الهاتف").fill(number)
@@ -118,28 +122,33 @@ test("a person links accounts at two banks, sees their name and balance, chooses
 
   await linkOnScreen(page)
   await expect(page).toHaveURL("/")
-  const accounts = page.getByRole("main").getByRole("listitem")
-  await expect(accounts).toHaveText([
-    /^بنك الياسمين التجريبي.*ينتهي بـ \d{4}250,000 ل\.س$/,
-  ])
-  const name = await page
-    .getByRole("heading", { level: 2 })
-    .first()
-    .textContent()
-  expect(name).toMatch(/^\S+ (الغيمة|القمر|النجمة|الوردة|النهر|الجبل) \S+$/)
+  await expect(title(page)).toHaveText(
+    /^أهلاً \S+ (الغيمة|القمر|النجمة|الوردة|النهر|الجبل) \S+$/,
+  )
+  const balance = page.locator("[data-slot=amount]")
+  await expect(balance).toHaveText("250,000 ل.س")
+  await expect(
+    page.getByText("رصيدك في بنك الياسمين التجريبي، الآن"),
+  ).toBeVisible()
+  const list = (name: string) =>
+    page
+      .locator("[data-slot=card]")
+      .filter({ has: page.getByRole("heading", { name }) })
+      .getByRole("listitem")
+  await expect(list("آخر الحركات")).toHaveText([/^لا توجد حركات بعد/])
 
   await linkOnScreen(page, "بنك الغيمة التجريبي")
-  await expect(accounts).toHaveText([/^بنك الياسمين/, /^بنك الغيمة/])
+  await expect(list("حساباتك الأخرى")).toHaveText([/^بنك الغيمة/])
   await page.reload()
-  await expect(accounts).toHaveText([
-    /250,000 ل\.س$/,
-    /بنكك لا يعرض لنا رصيدك\.$/,
+  await expect(balance).toHaveText("250,000 ل.س")
+  await expect(list("حساباتك الأخرى")).toHaveText([
+    /^بنك الغيمة التجريبي.*ينتهي بـ \d{4}بنكك لا يعرض لنا رصيدك$/,
   ])
   await expect(page.getByText("تم ربط حسابك.")).toBeHidden()
 
   // Money arrives in the first one, until they say something else in Me.
   const receives = "لاستلام المال"
-  await expect(accounts.first()).toContainText(receives)
+  await expect(page.getByText(receives)).toBeVisible()
   await page.getByRole("link", { name: "ملفي" }).tap()
   await page.getByRole("link", { name: "بنك الغيمة" }).tap()
   await page.getByRole("button", { name: "استلم المال هنا" }).tap()
@@ -150,6 +159,14 @@ test("a person links accounts at two banks, sees their name and balance, chooses
   await expect(page.getByRole("link", { name: "بنك الغيمة" })).toContainText(
     receives,
   )
+  await page.getByRole("link", { name: "الرئيسية" }).tap()
+  await expect(
+    page.getByText("تجد رصيدك لدى بنك الغيمة التجريبي مباشرةً."),
+  ).toBeVisible()
+  await expect(list("حساباتك الأخرى")).toHaveText([
+    /^بنك الياسمين.*250,000 ل\.س$/,
+  ])
+  await page.getByRole("link", { name: "ملفي" }).tap()
 
   // Whoever takes that account away again says first which other one takes its place.
   await page.getByRole("link", { name: "بنك الغيمة" }).tap()
@@ -162,6 +179,10 @@ test("a person links accounts at two banks, sees their name and balance, chooses
     page.getByText("يصل ما يُرسل إليك إلى بنك الياسمين"),
   ).toBeVisible()
   await page.getByRole("link", { name: "الرئيسية" }).tap()
-  await expect(accounts).toHaveText([/^بنك الياسمين.*250,000 ل\.س$/])
+  await expect(
+    page.getByText("رصيدك في بنك الياسمين التجريبي، الآن"),
+  ).toBeVisible()
+  await expect(balance).toHaveText("250,000 ل.س")
+  await expect(list("حساباتك الأخرى")).toHaveCount(0)
   await expect(page.getByText(receives)).toBeHidden() // there is only one
 })

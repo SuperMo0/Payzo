@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { SCREENS } from "../accessibility.ts"
-import { newNumber, tapPin } from "../customer.ts"
+import { start, newNumber, tapPin } from "../customer.ts"
 import {
   openAndKeep,
   RELEASES,
@@ -346,6 +346,7 @@ test("nobody gets the offer while they sign in, and the steps go on in the old r
   await page.clock.install()
   await page.context().clearCookies()
   await openAndKeep(page, server.url)
+  await start(page)
   // Its steps aren't kept on the phone, so they come along with the first one.
   await expect
     .poll(() => server.asked.some((path) => path.startsWith("/assets/code-")))
