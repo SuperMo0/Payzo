@@ -68,15 +68,22 @@ internal sealed class BanksSettings
                 .. from gateway in options.Gateways
                    from problem in WhatIsWrong(gateway.Times)
                    select $"Gateways: the Times of {gateway.Id} {problem}",
-                // .NET drops a single word or an empty list there without a word, and the rules from an earlier place would still count.
                 .. from gateway in all.GetSection($"{Section}:{nameof(Gateways)}").GetChildren()
-                   where gateway[nameof(GatewaySettings.KeepsRules)] is not null
+                   where NamesNoRule($"{gateway.Path}:{nameof(GatewaySettings.KeepsRules)}")
                    select $"Gateways:{gateway.Key}:{nameof(GatewaySettings.KeepsRules)} is no list and no single yes or no. Say true or false to each rule by its name, such as {nameof(GatewaySettings.KeepsRules)}:{nameof(PaymentRules.RemembersPayments)}",
                 .. banks.Where(bank => !AuditWord.IsOurs(bank.Id) || bank.Id.Contains('/', StringComparison.Ordinal)).Select(bank => $"Gateways: the bank \"{bank.Id}\" needs an Id of small letters, hyphens and at most four digits, because it stands in the ledger and in the audit log for good"),
                 .. options.Gateways.Select(gateway => gateway.IsTest).Distinct().Skip(1).Select(_ => "Gateways: test money and real money can't be in the same Payzo"),
             ];
             return wrong is [] ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(wrong.Select(one => $"{Section}:{one}."));
         }
+
+        /// <summary>
+        /// Whether one of the places that the settings come from says something there without naming a rule, such as an empty list in a later
+        /// file. .NET drops that without a word, and the rules from an earlier place still count. So whoever wanted to stop a bank that way
+        /// would believe that it is stopped.
+        /// </summary>
+        private bool NamesNoRule(string rules) => ((IConfigurationRoot)all).Providers.Any(
+            place => place.TryGet(rules, out var said) && (!string.IsNullOrEmpty(said) || !place.GetChildKeys([], rules).Any()));
 
         private bool IsSafe(Uri address) => address.IsAbsoluteUri && (address.Scheme == Uri.UriSchemeHttps || environment.IsDevelopment());
 

@@ -15,13 +15,18 @@ public sealed class PaymentRuleTests(PayzoServer server)
     [InlineData("KeepsRules:6", "LinesCanBeRecognised", "'6'")]
     [InlineData("KeepsRules", "RemembersPayments", "Gateways:0:KeepsRules is no list and no single yes or no")]
     [InlineData("KeepsRules", "false", "Gateways:0:KeepsRules is no list and no single yes or no")]
-    [InlineData("KeepsRules", "", "Gateways:0:KeepsRules is no list and no single yes or no")] // an empty list in a later file reads the same
     public async Task The_server_does_not_start_with_a_rule_that_nobody_knows(string setting, string value, string says)
     {
         var printed = await server.RefusesToStartAsync(($"Banks:Gateways:0:{setting}", value));
 
         Assert.Contains(says, printed, StringComparison.Ordinal);
     }
+
+    /// <summary>An empty list in a later file reads like this. The seven from the earlier place would still count.</summary>
+    [Fact]
+    public async Task The_server_does_not_start_when_a_later_place_takes_all_rules_away_at_once() =>
+        Assert.Contains(
+            "Gateways:0:KeepsRules is no list and no single yes or no", await server.RefusesToStartWithAsync("--Banks:Gateways:0:KeepsRules="), StringComparison.Ordinal);
 
     /// <summary>One line, from wherever it comes, and the others stay as they are. The log says whether it has worked.</summary>
     [Fact]

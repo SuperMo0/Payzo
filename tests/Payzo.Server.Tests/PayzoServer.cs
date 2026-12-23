@@ -170,9 +170,12 @@ public sealed class PayzoServer : IAsyncLifetime
     public Task<string> RefusesToStartAsync(params (string Name, string Value)[] settings) =>
         GivesUpAsync([.. Settings, .. settings]);
 
-    private async Task<string> GivesUpAsync((string Name, string Value)[] settings)
+    /// <summary>The same with an argument, which is the last place that settings come from. So it stands for any later file.</summary>
+    public Task<string> RefusesToStartWithAsync(string argument) => GivesUpAsync(Settings, argument);
+
+    private async Task<string> GivesUpAsync((string Name, string Value)[] settings, params string[] arguments)
     {
-        using var program = Run([], AppDatabase, [("ASPNETCORE_URLS", "http://127.0.0.1:0"), .. settings]);
+        using var program = Run(arguments, AppDatabase, [("ASPNETCORE_URLS", "http://127.0.0.1:0"), .. settings]);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         limit.CancelAfter(TimeSpan.FromSeconds(30));
         try
