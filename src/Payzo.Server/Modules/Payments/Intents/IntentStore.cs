@@ -69,7 +69,7 @@ internal sealed partial class IntentStore(
         }
 
         var limit = await limits.FindAsync(now, intent.NameIsChecked, cancellationToken);
-        if (intent.Amount > limit.Left && !intent.NameIsChecked)
+        if (intent.Amount > limit.Left)
         {
             return PaymentProblems.OverLimit(limit); // for the same reason
         }

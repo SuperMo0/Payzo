@@ -47,13 +47,13 @@ internal sealed class SendingLimits(PaymentsDbContext database, IOptions<Payment
         var sent = await database.Database.SqlQuery<Sent>(
             $"""
             select
-              coalesce(sum(amount) filter (where approved_at > day), 0)::bigint as today,
+              coalesce(sum(amount) filter (where approved_at >= day), 0)::bigint as today,
               coalesce(sum(amount) filter (where approved_at >= day and not name_is_checked), 0)::bigint as today_to_unchecked_names,
               coalesce(sum(amount), 0)::bigint as this_month,
               date_add(day, '1 day', {Damascus}) as day_ends,
-              month + interval '1 month' as month_ends
+              date_add(month, '1 month', {Damascus}) as month_ends
             from (select date_trunc('day', {now}, {Damascus}) as day, date_trunc('month', {now}, {Damascus}) as month) began
-            left join payments.payments on approved_at >= month and state not in ('returned')
+            left join payments.payments on approved_at >= month and state not in ('refused', 'returned')
             group by day, month
             """).SingleAsync(cancellationToken);
 
