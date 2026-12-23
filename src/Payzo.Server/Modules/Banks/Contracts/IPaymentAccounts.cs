@@ -17,7 +17,10 @@ internal interface IPaymentAccounts
     /// Where this customer gets money. Whoever pays them learns its name and nothing else: neither side of a payment sees the
     /// other's bank.
     /// </summary>
-    /// <returns>Null if money arrives in no account that Payzo can use, for example because they have linked none.</returns>
+    /// <returns>
+    /// Null if money arrives in no account that Payzo can use, for example because they have linked none, or because that bank isn't fit for
+    /// payments (<see cref="IBankPayments.IsFitForPayments"/>).
+    /// </returns>
     Task<PaymentAccount?> FindReceivingAsync(Guid customer, CancellationToken cancellationToken);
 
     /// <summary>

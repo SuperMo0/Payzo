@@ -57,7 +57,7 @@ public sealed class LinkTests(PayzoServer server)
     [Fact]
     public async Task Another_bank_with_a_connection_of_its_own_works_beside_them()
     {
-        await using var palm = Bank.Another(settings: [("Gateway:Banks:2:Id", "palm"), ("Gateway:Banks:2:Name:Ar", "بنك النخلة التجريبي"), ("Gateway:Partners:0:ReturnAddresses:1", $"{TestBankServer.ReturnTo}/palm")]);
+        await using var palm = Bank.Another(settings: [("Gateway:Banks:2:Id", "palm"), ("Gateway:Banks:2:Name:Ar", "بنك النخلة التجريبي")]);
         await palm.PrepareAsync();
         await using var copy = server.Start(settings:
         [

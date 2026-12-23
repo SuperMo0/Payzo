@@ -51,7 +51,7 @@ internal enum BankSays
     Unknown,
 }
 
-/// <summary>Why a bank refused, as far as the person can do something about it.</summary>
+/// <summary>Why a bank refused, or why money came back, as far as the person can do something about it.</summary>
 internal enum WhyRefused
 {
     Other,
@@ -80,4 +80,5 @@ internal sealed record PaymentAtBank(bool IsKnown, BankSays Says, WhyRefused Why
 /// <param name="Reference">The bank's own reference for this line, the same in every answer.</param>
 /// <param name="Amount">In hundredths of a lira. Plus is into the account, minus is out of it.</param>
 /// <param name="BookedAt">When the bank booked it. Null if it says only the day, or nothing.</param>
-internal readonly record struct LineAtBank(string Reference, long Amount, DateTimeOffset? BookedAt = null);
+/// <param name="WhyBack">Why the money came back, if this is such a line and the bank says it.</param>
+internal readonly record struct LineAtBank(string Reference, long Amount, DateTimeOffset? BookedAt = null, WhyRefused WhyBack = WhyRefused.Other);

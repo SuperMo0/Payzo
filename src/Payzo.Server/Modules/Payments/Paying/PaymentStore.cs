@@ -30,7 +30,7 @@ internal sealed record NextStep(
 /// what both people see are saved together or not at all. No bank is called in here.
 /// </summary>
 internal sealed class PaymentStore(
-    PaymentsDbContext database, CurrentCustomer customer, Seals seals, Records records, IPaymentAccounts accounts, ILedger ledger, IAuditLog audit,
+    PaymentsDbContext database, CurrentCustomer customer, Seals seals, Records records, IPaymentAccounts accounts, IBankPayments banks, ILedger ledger, IAuditLog audit,
     PaymentLog log, SendingLimits limits, IOptions<PaymentsSettings> settings, TimeProvider time)
 {
     /// <summary>
@@ -102,6 +102,12 @@ internal sealed class PaymentStore(
                 return PaymentProblems.IntentOver;
             }
 
+            // It was, when this was prepared. Somebody can have stopped it since.
+            if (!banks.IsFitForPayments(row.FromBank))
+            {
+                return PaymentProblems.BankWithoutPayments;
+            }
+
             // What was paid before this intent was made, the person has read (IntentResponse.SamePayment). But another one can have been
             // approved after that: in a second window, or because its approval got lost on the way and arrived late. Nobody has asked them
             // about that one. It is one question to the database, because a bank can answer at any moment, and between two questions the
@@ -140,8 +146,9 @@ internal sealed class PaymentStore(
             PaymentAccount? there = null;
             await database.Database.AsCustomerAsync(
                 row.RecipientId, customer, async () => there = await accounts.FindReceivingAsync(database.Database, row.RecipientId, cancellationToken), cancellationToken);
-            return there is not null && (there.Bank, there.Number, there.Name, there.NameIsChecked) == (intent.To.Bank, intent.To.Number, intent.RecipientName, row.NameIsChecked)
-                ? null : PaymentProblems.RecipientChanged;
+            return there is null ? PaymentProblems.NotOnPayzo // they have no account any more, or its bank was stopped, and neither is a change that the payer could look at
+                : (there.Bank, there.Number, there.Name, there.NameIsChecked) == (intent.To.Bank, intent.To.Number, intent.RecipientName, row.NameIsChecked) ? null
+                : PaymentProblems.RecipientChanged;
         }
 
         OpenPayment Make()

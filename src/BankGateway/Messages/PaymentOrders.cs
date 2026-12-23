@@ -10,7 +10,7 @@ namespace BankGateway.Messages;
 
 /// <summary>What a bank says about a payment. Both parts are from the same moment.</summary>
 /// <param name="Status">From ISO's list of what became of a payment. Null if this is only the recipient's bank: it can't know.</param>
-/// <param name="Reason">Only for a refusal.</param>
+/// <param name="Reason">Only for a refusal. Why money came back is with the line.</param>
 internal sealed record PaymentStanding(PaymentInstruction Payment, string? Status, string? Reason, Booking? Booking);
 
 /// <summary>
@@ -142,10 +142,21 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
             return new(payment, "RJCT", ReferenceNotUnique, Booking: null);
         }
 
-        if (booking is not null && !order.WasBooked)
+        if (booking is not null)
         {
-            await database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == order.Reference)
-                .ExecuteUpdateAsync(one => one.SetProperty(it => it.WasBooked, true), CancellationToken.None);
+            var hasArrived = booking.HasArrived;
+            var cameBack = !hasArrived && booking.Returns.Sum(back => back.Amount) == booking.Amount;
+            if (!order.WasBooked || (!order.HasArrived && !order.CameBack && (hasArrived || cameBack)))
+            {
+                // Whichever of the two endings comes first is final. So this answers what is written down then, and not what it has just seen.
+                await database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == order.Reference)
+                    .ExecuteUpdateAsync(
+                        one => one.SetProperty(it => it.WasBooked, true)
+                            .SetProperty(it => it.HasArrived, it => it.HasArrived || (hasArrived && !it.CameBack))
+                            .SetProperty(it => it.CameBack, it => it.CameBack || (cameBack && !it.HasArrived)),
+                        CancellationToken.None);
+                order = (await ReadAsync(partner, payment.EndToEndId, cancellationToken))!;
+            }
         }
 
         if (order.Refusal is null && booking is null && isOver)
@@ -168,9 +179,20 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
             return new(payment, "RJCT", reason, booking);
         }
 
-        // The pretend banks book both sides at once, so what has left has also arrived. Once it was there, that stays so, also when
-        // the core system has forgotten the line.
-        return new(payment, booking is not null || order.WasBooked ? "ACCC" : "PDNG", Reason: null, booking);
+        // Once it was there, that stays so, also when it has come back since, or when the core system has forgotten the line.
+        if (order.HasArrived)
+        {
+            return new(payment, "ACCC", Reason: null, booking);
+        }
+
+        // It never got there, and all of it is back, which stays so just as well. The lines say why: ISO has a list of its own for that,
+        // where some of the same codes mean something else.
+        if (order.CameBack)
+        {
+            return new(payment, "RJCT", Reason: null, booking);
+        }
+
+        return new(payment, booking is not null || order.WasBooked ? "ACSC" : "PDNG", Reason: null, booking);
     }
 
     /// <summary>

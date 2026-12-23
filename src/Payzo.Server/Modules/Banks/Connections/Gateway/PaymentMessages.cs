@@ -108,7 +108,9 @@ internal static class PaymentMessages
                 // One that is only announced can still go away again.
                 if (number == account.Number && Find(entry, Lines, "Sts", "Cd")?.Value == "BOOK")
                 {
-                    found.Add(new(reference.Value, entry.Element(Lines + "CdtDbtInd")!.Value == "DBIT" ? -amount : amount, TimeIn(Find(entry, Lines, "BookgDt", "DtTm"))));
+                    found.Add(new(
+                        reference.Value, entry.Element(Lines + "CdtDbtInd")!.Value == "DBIT" ? -amount : amount, TimeIn(Find(entry, Lines, "BookgDt", "DtTm")),
+                        PaymentCodes.WhyBack(Find(transfer, Lines, "RtrInf", "Rsn", "Cd")?.Value)));
                 }
             }
         }

@@ -42,7 +42,20 @@ The same 241 tests in the app and 83 in the gallery ran before and after, name b
 
 The card number needed three tries. First the web server never gave it out, and then it gave it out as plain text, which this rule of ZAP doesn't read. Both times ZAP stayed green. It would have been easy to believe that the rule was off everywhere, or that all was well. **A check that stays green proves something only if you know that it saw the mistake.**
 
+## Later: three computers instead of one
+
+Ticket [#105](https://github.com/SuperMo0/Payzo/issues/105)
+
+Each new screen brings new browser tests. When they needed 16 minutes, with a limit of 20, we had three choices: allow more time, leave tests out, or use more computers. GitHub lends us many at once. Two of them take half of the tests each. That is called **sharding**.
+
+**The trap.** One test stops our servers on purpose, to see what the app says then. So it waits for all others. Playwright never divides tests that somebody waits for. We tried it with a few made-up tests: told to do "half 1 of 2", it ran everything, and in "half 2 of 2" nothing. Everything was green, and no faster. So that one test has a third computer to itself, and nobody waits any more.
+
+**What could go wrong now.** If somebody adds a new group of tests and forgets to give it to a computer, it never runs. And a test that never runs never turns red. So `scripts/browser-test-parts.test.mjs` compares the two lists.
+
+There is still one check called "Browser tests". It is green only if all three computers are.
+
 ## Try it yourself
 
 - Open `deploy/zap/rules.tsv`, delete the reason above the last line, and run `node scripts/security-exceptions.mjs`. What does it say? Then put the reason back, and end the address with `.*` instead of `$`.
 - Open a run of "Browser tests" on GitHub. How long does "Get the browsers" take?
+- Take the line `tests: --project outage --no-deps` out of `.github/workflows/ci.yml` and run `node --test scripts/browser-test-parts.test.mjs`. Then put it back.

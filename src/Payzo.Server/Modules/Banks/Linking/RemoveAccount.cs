@@ -4,11 +4,11 @@ using Payzo.Server.Modules.Accounts.Contracts;
 namespace Payzo.Server.Modules.Banks.Linking;
 
 /// <param name="Account">The id of one of the person's linked accounts.</param>
-/// <param name="ReceiveAt">Where money arrives instead, if it arrives in that account now and the person has others.</param>
+/// <param name="ReceiveAt">Where money arrives instead, if it should arrive in that account now and the person has others that can get it.</param>
 internal sealed record AccountRemovalOptionsRequest([property: JsonRequired] Guid Account, Guid? ReceiveAt = null);
 
 /// <param name="Account">The id of one of the person's linked accounts.</param>
-/// <param name="ReceiveAt">Where money arrives instead, if it arrives in that account now and the person has others.</param>
+/// <param name="ReceiveAt">Where money arrives instead, if it should arrive in that account now and the person has others that can get it.</param>
 internal sealed record AccountRemovalRequest([property: JsonRequired] Guid Account, Guid? ReceiveAt = null) : Proof;
 
 /// <summary>
@@ -21,10 +21,14 @@ internal static class RemoveAccount
     {
         api.MapPost("/account-removals/options", async (
                 AccountRemovalOptionsRequest request, HttpContext context, IApprovals approvals, LinkedAccounts accounts, CancellationToken cancellationToken) =>
+            {
                 // Each question is kept for five minutes, so there are only as many as the person has pairs of accounts.
-                await accounts.HasAsync([request.Account, request.ReceiveAt ?? request.Account], cancellationToken)
-                    ? await approvals.AskPhoneAsync(ApprovalSubject.RemoveAccount(request.Account, request.ReceiveAt), context, cancellationToken)
-                    : LinkProblems.UnknownAccount)
+                var all = await accounts.AllAsync(cancellationToken);
+                var next = all.SingleOrDefault(one => one.Id == request.ReceiveAt);
+                return all.All(one => one.Id != request.Account) || (request.ReceiveAt is not null && next is null) ? LinkProblems.UnknownAccount
+                    : next is { CanReceive: false } ? LinkProblems.CannotReceive
+                    : await approvals.AskPhoneAsync(ApprovalSubject.RemoveAccount(request.Account, request.ReceiveAt), context, cancellationToken);
+            })
             .Produces<PasskeyOptionsResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -49,6 +53,8 @@ internal static class RemoveAccount
                 {
                     case RemoveOutcome.UnknownAccount:
                         return LinkProblems.UnknownAccount;
+                    case RemoveOutcome.CannotReceive:
+                        return LinkProblems.CannotReceive;
                     case RemoveOutcome.ChooseReceivingAccount:
                         return LinkProblems.ChooseReceivingAccount;
                     case RemoveOutcome.PaymentUnderway:

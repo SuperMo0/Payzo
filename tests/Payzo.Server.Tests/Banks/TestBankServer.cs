@@ -25,6 +25,9 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
     /// <summary>Where the app's page is to which people come back. Nobody opens it here.</summary>
     public const string ReturnTo = "https://payzo.example/bank-link";
 
+    /// <summary>For a Payzo that reaches one of the banks here through a connection of its own. People come back to another page then.</summary>
+    public const string AnotherConnection = "another-connection";
+
     private readonly Func<string, string, string> _database;
     private readonly Uri _keysOfPayzo;
     private readonly TimeProvider? _clock;
@@ -88,9 +91,12 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
     }
 
     /// <summary>Tries to start it outside a developer's computer, with these settings and no others. Answers what it says.</summary>
-    internal string RefusesToStartInProduction(params (string Name, string Value)[] settings)
+    internal string RefusesToStartInProduction(params (string Name, string Value)[] settings) => RefusesToStartIn("Production", settings);
+
+    /// <param name="environment">What somebody has written into <c>ASPNETCORE_ENVIRONMENT</c>.</param>
+    internal string RefusesToStartIn(string environment, params (string Name, string Value)[] settings)
     {
-        using var copy = new TestBankServer(_database, _keysOfPayzo, clock: null, settings, "Production");
+        using var copy = new TestBankServer(_database, _keysOfPayzo, clock: null, settings, environment);
         return Assert.ThrowsAny<Exception>(copy.StartServer).ToString();
     }
 
@@ -148,6 +154,10 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
             ("Gateway:PublicAddress", Address.AbsoluteUri),
             ("Gateway:ServerAddress", Address.AbsoluteUri),
             ("Gateway:Partners:0:ReturnAddresses:0", $"{ReturnTo}/test-banks"),
+            // For all tests together. Some copies save the partner anew in the database that all share, and one with a shorter list would take
+            // an address away from a test that runs beside it.
+            ("Gateway:Partners:0:ReturnAddresses:1", $"{ReturnTo}/palm"),
+            ("Gateway:Partners:0:ReturnAddresses:2", $"{ReturnTo}/{AnotherConnection}"),
             ("Gateway:Partners:0:KeysAddress", _keysOfPayzo.AbsoluteUri),
             ("Gateway:Partners:0:Certificates:0", X509Certificate2.CreateFromPem(PayzoServer.BankConnection).ExportCertificatePem()),
             ("TestBank:CoreDatabase", _database("test_bank_core", "test_bank_core")),

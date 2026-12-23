@@ -110,6 +110,13 @@ type Step =
   | { name: "choose" }
   | { name: "remove"; receiveAt?: Account }
 
+/** Refusals that mean: the accounts aren't as this screen shows them. */
+const OUT_OF_DATE = new Set<string | undefined>([
+  "unknown-account",
+  "choose-receiving-account",
+  "account-cannot-receive",
+])
+
 type StepsProps = {
   account: Account
   others: Account[]
@@ -122,18 +129,21 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
   const { t } = useTranslation()
   const wordsOf = useWordsOf()
   const [step, setStep] = useState<Step>({ name: "start" })
+  // Where money can arrive once the chosen account is gone. Removing any other one leaves that choice as it is.
+  const choices = account.isChosen
+    ? others.filter(({ canReceive }) => canReceive)
+    : []
 
   /**
-   * After a refusal because the accounts aren't what this screen shows: another phone was faster, or the first answer got
-   * lost. If the account itself is gone, `onGone` hears what there is now. Without it, this screen says that it is gone.
+   * After a refusal because the accounts aren't what this screen shows: another phone was faster, the first answer got lost, or
+   * Payzo has stopped sending money to a bank. If the account itself is gone, `onGone` hears what there is now. Without it, this
+   * screen says that it is gone.
    */
   const lookAgain = async (
     error: unknown,
     onGone?: (now: Account[]) => void,
   ): Promise<undefined> => {
-    const refusal = refusalOf(error)
-    if (refusal !== "unknown-account" && refusal !== "choose-receiving-account")
-      throw error
+    if (!OUT_OF_DATE.has(refusalOf(error))) throw error
     const now = await askAgain()
     if (now.some(({ id }) => id === account.id))
       setStep({ name: "start", problem: t("account.changed") })
@@ -165,7 +175,7 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
     case "choose":
       return (
         <ChooseReceiving
-          accounts={others}
+          accounts={choices}
           insteadOf={account}
           onChoose={(receiveAt) => {
             setStep({ name: "remove", receiveAt })
@@ -221,8 +231,9 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
             setStep({ name: "receive" })
           }}
           onRemove={() => {
-            const mustChoose = account.receives && others.length > 0
-            setStep(mustChoose ? { name: "choose" } : { name: "remove" })
+            setStep(
+              choices.length > 0 ? { name: "choose" } : { name: "remove" },
+            )
           }}
         />
       )
@@ -261,6 +272,7 @@ function Start({ account, others, problem, onReceive, onRemove }: StartProps) {
     >
       <div ref={screen} className="flex grow flex-col gap-3">
         <Card className="flex flex-col gap-4">
+          {account.canReceive ? null : <p>{t("account.cannotReceive")}</p>}
           <p>
             {account.receives
               ? t("account.receivesHere")
@@ -272,9 +284,9 @@ function Start({ account, others, problem, onReceive, onRemove }: StartProps) {
             {t(
               account.receives
                 ? "account.name.seen"
-                : account.name === receiving?.name
-                  ? "account.name.here"
-                  : "account.name.then",
+                : account.canReceive && account.name !== receiving?.name
+                  ? "account.name.then"
+                  : "account.name.here",
             )}{" "}
             <bdi className="font-bold">{account.name}</bdi>
           </p>
@@ -289,11 +301,11 @@ function Start({ account, others, problem, onReceive, onRemove }: StartProps) {
           </p>
         ) : null}
         <div className="mt-auto grid gap-2">
-          {account.receives ? null : (
+          {account.canReceive && !account.receives ? (
             <Button wide onClick={onReceive}>
               {t("account.receiveHere")}
             </Button>
-          )}
+          ) : null}
           <Button
             wide
             variant="secondary"
@@ -308,7 +320,7 @@ function Start({ account, others, problem, onReceive, onRemove }: StartProps) {
   )
 }
 
-/** Money arrives in the account that goes, so another one has to take its place. */
+/** Money arrives in the account that goes, or it should, so another one has to take its place. */
 function ChooseReceiving({
   accounts,
   insteadOf,
@@ -327,7 +339,7 @@ function ChooseReceiving({
       title={t("account.choose.title")}
       text={
         <>
-          {t("account.choose.text")}
+          {t(insteadOf.receives ? "account.choose.text" : "accounts.nowhere")}
           {accounts.some(({ name }) => name !== insteadOf.name)
             ? ` ${t("account.choose.name")}`
             : null}

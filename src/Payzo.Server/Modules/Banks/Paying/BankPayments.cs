@@ -15,10 +15,23 @@ internal sealed partial class BankPayments(
 
     public PaymentTimes TimesOf(string bank) => banks.Find(bank)?.Connection.Times ?? Usual;
 
+    public bool IsFitForPayments(string bank) => banks.Find(bank)?.Connection.IsFitForPayments is true;
+
     public bool CanSayWhatArrived(string bank) => banks.Find(bank)?.Bank.Abilities.Contains(BankAbility.InstantAnswer) is true;
 
     public async Task<SendOutcome> SendAsync(PaymentOrder payment, Guid account, Func<CancellationToken, Task<bool>> goesOut, CancellationToken cancellationToken)
     {
+        // Nobody can prepare such a payment. But this is the last look before money moves, and the settings can have changed since. It has to be
+        // both banks: where the money arrives, a rule that is missing makes it just as unsafe.
+        foreach (var bank in (string[])[payment.From.Bank, payment.To.Bank])
+        {
+            if (!IsFitForPayments(bank))
+            {
+                NotSent(payment.Id, payment.From.Bank, $"The connection of {bank} hasn't shown all rules for payments.");
+                return SendOutcome.NotFit;
+            }
+        }
+
         var from = (await accounts.AllAsync(cancellationToken)).SingleOrDefault(one => one.Id == account);
         if (from is null || from.Bank.Id != payment.From.Bank || from.Number != payment.From.Number)
         {
