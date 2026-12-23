@@ -102,7 +102,7 @@ export function PinPad({
       ref={pad}
       autoFocus={autoFocus}
       label={label}
-      describedBy={summary ? summaryId : undefined}
+      describedBy={undefined}
       hint={summary ? (complete ? waiting : (hint ?? label)) : hint}
       error={error}
       busy={complete}

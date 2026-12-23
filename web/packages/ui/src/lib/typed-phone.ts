@@ -17,7 +17,7 @@ export function typedPhone(text: string) {
     return undefined
   const local = digits.replace(/^(00963|963(?=\d{9}))0?/, "0")
   const phone = /^[1-9]/.test(local) ? `0${local}` : local
-  return phone.length > LENGTH ? undefined : phone
+  return phone.slice(0, LENGTH)
 }
 
 export const missingDigits = (phone: string) => LENGTH - phone.length

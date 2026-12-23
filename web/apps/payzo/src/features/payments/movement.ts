@@ -67,7 +67,6 @@ const pinOnScreen = () => document.querySelector("[data-part=pin]")
 
 /** The PIN was wrong: its six balls jump out and fall. */
 export function fallOut() {
-  if (wantsLessMotion()) return
   const balls = layer(placesOf(pinOnScreen()))
   const falls = [...balls.children].map((ball, i) => {
     const aside = i - 2.5

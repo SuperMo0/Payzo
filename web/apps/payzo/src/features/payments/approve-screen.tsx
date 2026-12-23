@@ -81,7 +81,8 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
       // An approval can still arrive after the server has said that it has none, and another window can be faster than this one.
       refetchInterval: ({ state }) =>
         !state.data?.paymentId &&
-        (isUnanswered || notArrived ? ASK_AGAIN_MS : LOOK_AGAIN_MS),
+        isUnanswered &&
+        (notArrived ? LOOK_AGAIN_MS : ASK_AGAIN_MS),
     },
   })
   const { data, error } = intent
@@ -286,7 +287,7 @@ function Approve({
   const mustAsk = !!intent.samePayment && again !== intent.id && !isApproving
 
   const goBack = async (backBecause?: BackBecause) => {
-    if (backBecause && !draft) {
+    if (backBecause === "changed" && !draft) {
       onOver()
       return
     }
@@ -367,7 +368,7 @@ function Approve({
             // a reload, and nothing about the payment has to be kept on the phone for that.
             const payment = await pay(
               { intentId: intent.id, pin },
-              withKey(intent.id),
+              withKey(crypto.randomUUID()),
             )
             onSent(payment.id)
             setDraft(undefined)
