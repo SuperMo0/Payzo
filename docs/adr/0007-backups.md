@@ -60,7 +60,7 @@ Kafka runs as a single server until real money. It can lose an event it already 
 
 ## The drill
 
-Before the launch, and then every three months: restore the newest copy from the vault into an empty project, start the server on it, open one encrypted value and one kept message of a bank **with the offline keys**, run `audit-check` and the ledger check, and write down how long it took. Then delete the project. A drill that misses a goal is a bug.
+Before the launch, and then every three months: restore the newest copy from the vault into an empty project, start the server on it, open one encrypted value and the newest kept message of a bank **with the offline keys** (an old one would open also if the server has had the wrong key since), run `audit-check` and the ledger check, and write down how long it took. Then delete the project. A drill that misses a goal is a bug.
 
 ## Considered
 

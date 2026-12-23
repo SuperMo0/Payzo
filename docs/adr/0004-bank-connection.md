@@ -25,6 +25,7 @@ Payzo isn't a bank, so it uses the messages between a customer and a bank (`pain
 - A message about a payment we don't know opens a case.
 - The bank sends the full name, because the payer sees it before approving. Payzo stores it only with a payment. (The name of a customer comes with the link of their account, and stays with it: see below.) A bank may send only a part of it, and then the app shows that.
 - Messages are checked against ISO's schemas, with DTDs and external entities off. We use one version of each (`IsoMessages`). They become settings when a bank needs another one.
+- **An answer about a payment has no balance in it.** ISO allows one there (`Bal` in `camt.052`). But Payzo keeps these answers as proof (ADR 0010), and never stores a balance. So no connection may send one, and #59 looks for it before a bank is used.
 - Only the connection turns ISO's decimal amounts into our hundredths and back.
 - **The new lira has the same code as the old one,** `SYP`, and is worth 100 of them. So the shared checks (#59) send a known amount and read it back, to find a bank that still counts in the old one.
 

@@ -33,12 +33,14 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 730 -
 
 Banks get the certificate that the third line makes, without its private key. A bank's gateway takes two at a time, so the next one is there before the old one ends.
 
-The one for `BankArchive` is made on a computer without internet, and only the certificate leaves it. `openssl` wants a new passphrase, and asks for it again in the second line:
+The one for `BankArchive` is made on a computer without internet, and only the certificate leaves it. `openssl` wants a new passphrase, and asks for it again in the second line. It has to be long and random, for example seven words chosen with dice, and stands on paper, apart from the file. `scrypt` makes each guess expensive; without that word, openssl's own way lets a thief of the file try very many in a second.
 
 ```sh
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -aes-256-cbc -out archive-key.pem
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 | openssl pkcs8 -topk8 -scrypt -out archive-key.pem
 openssl req -x509 -key archive-key.pem -days 3650 -subj "/CN=payzo bank archive" -out archive.pem
 ```
+
+`node scripts/open-bank-message.mjs archive.pem` says the fingerprint of that key. The server names the one it uses when it starts, and they have to be the same (ADR 0010).
 
 ## Consequences
 
