@@ -61,5 +61,5 @@ internal sealed record Opened(int ExitCode, string Printed, string Errors)
     }
 
     /// <summary>Whatever a bank wrote stands behind such a mark, so none of it passes for a line of the script.</summary>
-    private static string WithoutMark(string line) => line.StartsWith("| ", StringComparison.Ordinal) ? line[2..] : line;
+    private static string WithoutMark(string line) => line.StartsWith("| ", StringComparison.Ordinal) ? line[2..] : throw new FormatException($"This has no mark: {line}");
 }
