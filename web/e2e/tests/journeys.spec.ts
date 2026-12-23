@@ -12,6 +12,7 @@ import {
 } from "../customer.ts"
 import {
   button,
+  endsWith,
   pinIsWanted,
   somebodyElse,
   tapKeys,
