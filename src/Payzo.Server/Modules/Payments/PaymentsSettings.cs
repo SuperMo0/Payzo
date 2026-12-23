@@ -15,11 +15,18 @@ internal sealed class PaymentsSettings : IValidatableObject
     public int MostNewPeopleADay { get; init; } = 20;
 
     /// <summary>
-    /// How many payments one customer can prepare in an hour. Each is a row in the database, and nobody pays that often. How much
+    /// How many payments can be prepared on one phone in an hour. Each is a row in the database, and nobody pays that often. How much
     /// money it is, #37 limits.
     /// </summary>
     [Range(1, 10_000)]
     public int MostIntentsAnHour { get; init; } = 60;
+
+    /// <summary>
+    /// How many one customer can prepare in an hour, on all their phones together. It is much higher, so that somebody with a copy
+    /// of one phone's cookie can't keep the owner from paying on another one.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int MostIntentsAnHourOnAllPhones { get; init; } = 300;
 
     /// <summary>
     /// How many payments of one customer can be on their way at the same moment. While a bank is silent, each of them keeps a place
@@ -40,8 +47,8 @@ internal sealed class PaymentsSettings : IValidatableObject
     public int AtOnceAtOneBank { get; init; } = 16;
 
     /// <summary>
-    /// How many of these places are only for payments that were never sent. After a while without an answer it is too late to
-    /// send one, and asking about others can always wait.
+    /// How many of these places are only for payments that can still be sent and that their bank has never answered about. After a
+    /// while it is too late to send one, and asking about others can always wait.
     /// </summary>
     [Range(1, 999)]
     public int KeptForNewPayments { get; init; } = 4;

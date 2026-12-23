@@ -127,7 +127,7 @@ public sealed class SealTests(PayzoServer server)
         await before.AskAsync($"update payments.payments set seal = '2' || substr(seal, 2) where id = '{forged}'");
 
         var rules = SealVersions.Now.Payments;
-        await using var after = Stage.Build(server, versions: SealVersions.Now with { Payments = rules with { Versions = [.. rules.Versions, open => [.. rules.Versions[^1](open), "something new"]] } });
+        await using var after = Stage.Build(server, versions: SealVersions.Now with { Payments = rules with { Writes = 2, Versions = [.. rules.Versions, open => [.. rules.Versions[^1](open), "something new"]] } });
         var added = await (payer with { Browser = payer.Browser.Copy(after.Http) }).PayAsync(recipient, 300);
 
         Assert.Equal(("1", "2"), (await VersionAsync(old), await VersionAsync(added)));
@@ -135,6 +135,35 @@ public sealed class SealTests(PayzoServer server)
         Assert.Equal("BadSeal", await after.ReportsAsync(forged));
 
         Task<string> VersionAsync(Guid payment) => after.AskAsync($"select split_part(seal, '.', 1) from payments.payments where id = '{payment}'");
+    }
+
+    /// <summary>
+    /// A release goes out copy by copy, so for a while the one before it runs beside it. Whatever one of them seals, the other one has
+    /// to be able to read, or it calls the payment a forgery. So a new version comes with two releases: the first only reads it,
+    /// and the second writes it.
+    /// </summary>
+    [Fact]
+    public async Task While_a_release_goes_out_the_old_copies_and_the_new_ones_read_each_others_seals()
+    {
+        var rules = SealVersions.Now.Payments;
+        var reads = rules with { Versions = [.. rules.Versions, open => [.. rules.Versions[^1](open), "something new"]] };
+        SealVersions[] releases = [SealVersions.Now, SealVersions.Now with { Payments = reads }, SealVersions.Now with { Payments = reads with { Writes = reads.Versions.Count } }];
+        foreach (var (before, after) in releases.Zip(releases.Skip(1)))
+        {
+            await using var old = Stage.Build(server, versions: before);
+            var (payer, recipient) = (await old.NewPersonAsync(), await old.NewPersonAsync());
+            await using var added = Stage.Build(server, versions: after);
+            old.Clock.SetUtcNow(added.Clock.GetUtcNow());
+            var (byOld, byNew) = (await payer.PayAsync(recipient, 100), await (payer with { Browser = payer.Browser.Copy(added.Http) }).PayAsync(recipient, 200));
+
+            Assert.Equal(("completed", "completed"), (await added.TurnAsync(byOld), await old.TurnAsync(byNew)));
+        }
+
+        // Whatever a server writes it can read itself.
+        var now = SealVersions.Now;
+        Assert.All(
+            ((int Writes, int Reads)[])[(now.Intents.Writes, now.Intents.Versions.Count), (now.Payments.Writes, now.Payments.Versions.Count), (now.Records.Writes, now.Records.Versions.Count)],
+            version => Assert.InRange(version.Writes, 1, version.Reads));
     }
 
     /// <summary>

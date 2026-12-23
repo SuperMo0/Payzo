@@ -511,6 +511,44 @@ public sealed class PayTests(PayzoServer server)
     }
 
     /// <summary>
+    /// Somebody has a copy of one phone's cookie, and prepares payments on and on. That needs no PIN. The owner can still pay on
+    /// another phone. All phones together have a limit too, so that nobody fills the database with many of them.
+    /// </summary>
+    [Fact]
+    public async Task Whoever_uses_up_what_can_be_prepared_on_one_phone_leaves_the_others_theirs()
+    {
+        // This clock stands still, so all of this is in one hour.
+        await using var copy = server.Start(
+            new FakeTimeProvider(DateTimeOffset.UtcNow), ("Payments:MostIntentsAnHour", "2"), ("Payments:MostIntentsAnHourOnAllPhones", "5"));
+        var (payer, other) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        var thief = payer with { Browser = payer.Browser.Copy() };
+        Assert.Equal([null, null, "too-many-intents", "too-many-intents", "too-many-intents"], await PrepareAsync(thief, 5));
+        Assert.Equal(["too-many-intents"], await PrepareAsync(payer, 1)); // it is the same phone
+
+        Assert.Equal([null, null, "too-many-intents"], await PrepareAsync(await OnNewPhoneAsync(), 3));
+        Assert.Equal([null, "too-many-intents"], await PrepareAsync(await OnNewPhoneAsync(), 2)); // the fifth of this person
+
+        async Task<string?[]> PrepareAsync(Person person, int count)
+        {
+            var problems = new List<string?>();
+            for (var i = 0; i < count; i++)
+            {
+                problems.Add((await person.PrepareAsync(other.Phone, 100)).Problem);
+            }
+
+            return [.. problems];
+        }
+
+        async Task<Person> OnNewPhoneAsync()
+        {
+            var phone = new Browser(copy.Http);
+            await phone.ProveAsync(payer.Phone);
+            Assert.Equal(HttpStatusCode.NoContent, (await phone.SignInAsync()).Status);
+            return payer with { Browser = phone };
+        }
+    }
+
+    /// <summary>
     /// While a bank is silent, each payment there keeps others waiting. So one person can have only a few on their way, also when
     /// they approve all of them at the same moment. Money that has left isn't on its way in this sense, because that can stay so.
     /// </summary>

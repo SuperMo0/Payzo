@@ -19,7 +19,7 @@ internal sealed class CustomerDirectory(
 
     /// <summary>
     /// How many wrong ones a phone can have in two weeks, with right ones in between. At ten PINs a day, only somebody who gets
-    /// every seventh wrong comes that far. And somebody with a copy of the cookie has about 125 guesses until the session ends.
+    /// every seventh wrong comes that far. And somebody with a copy of the cookie has 133 guesses until the session ends.
     /// </summary>
     private const int MostInTwoWeeks = 20;
 
@@ -66,11 +66,13 @@ internal sealed class CustomerDirectory(
     /// owner wait. These are the rules for wrong ones, and docs/adr/0003-signing-in.md says why. A place is a phone that is
     /// signed in, or signing in itself.
     /// <list type="number">
-    /// <item>The fifth in a row, wherever they were typed, pauses the PIN everywhere and locks payments until there is a new one.
-    /// Each further one makes the pause twice as long, up to a day. Identity's own pause is always the same.</item>
-    /// <item>Each time that happens, one place has used up its tries: the one where most were typed.</item>
+    /// <item>The fifth in a row, wherever they were typed, locks payments until there is a new PIN, and pauses the PIN everywhere for
+    /// 15 minutes.</item>
+    /// <item>One place has used up its tries with that: the one where most were typed.</item>
     /// <item>A place has also used them up after five in a row there, or a phone after twenty in two weeks.</item>
-    /// <item>What is typed there from then on pauses only that place.</item>
+    /// <item>After that, a wrong one pauses only the place where it was typed, twice as long each time, up to a day, and locks
+    /// nothing. This holds everywhere while payments are locked, and for good in a place that has used up its tries, also after
+    /// the right PIN or a new one. Identity's own pause is always the same.</item>
     /// <item>The right PIN gives all tries back, but not to a phone that has used them up. That one has to sign in again before
     /// its PIN approves anything (<see cref="Approvals.Proofs"/>).</item>
     /// </list>
@@ -106,27 +108,32 @@ internal sealed class CustomerDirectory(
             return new(IsRight: true, Wait: null);
         }
 
-        var (after, countsEverywhere) = (place.AfterWrongPin(now), place.UsedUpAt is null);
+        var (after, locksPayments) = (place.AfterWrongPin(now), false);
         var triesLeft = after.TriesLeft;
-        if (countsEverywhere)
+        if (place.UsedUpAt is null)
         {
             Ensure(await customers.AccessFailedAsync(customer));
             triesLeft = Math.Min(triesLeft, FreeTries - customer.AccessFailedCount);
-            if (customer.AccessFailedCount >= FreeTries)
+            locksPayments = customer.AccessFailedCount >= FreeTries && customer.PaymentsLockedAt is null;
+            if (locksPayments)
             {
-                customer.PaymentsLockedAt ??= now;
-                Ensure(await customers.SetLockoutEndDateAsync(customer, now + PauseAfter(customer.AccessFailedCount)));
+                customer.PaymentsLockedAt = now;
+                Ensure(await customers.SetLockoutEndDateAsync(customer, now + FirstPause));
+            }
+            else if (customer.AccessFailedCount >= FreeTries)
+            {
+                after = after.PausedAlone(customer.AccessFailedCount, now);
             }
         }
 
         await SaveAsync(id, session, after); // after Identity, which always writes the customer's whole row
-        if (countsEverywhere && customer.AccessFailedCount == FreeTries)
+        if (locksPayments)
         {
             await UseUpWhereMostWereTypedAsync(id, session, now);
         }
 
         await transaction.CommitAsync(CancellationToken.None);
-        return new(IsRight: false, Wait: null, HasLockedPayments: customer.PaymentsLockedAt == now) { TriesLeft = Math.Max(0, triesLeft) };
+        return new(IsRight: false, Wait: null, locksPayments) { TriesLeft = Math.Max(0, triesLeft) };
     }
 
     /// <summary>
@@ -192,6 +199,18 @@ internal sealed class CustomerDirectory(
             var goesOn = now - LatelySince < TwoWeeks;
             var after = this with { WrongPins = WrongPins + 1, Lately = goesOn ? Lately + 1 : 1, LatelySince = goesOn ? LatelySince : now };
             return after.TriesLeft > 0 ? after : after with { PausedUntil = now + PauseAfter(after.WrongPins), UsedUpAt = UsedUpAt ?? now };
+        }
+
+        /// <summary>
+        /// While payments are locked, each wrong one makes only the place wait where it was typed. How long depends on what was typed
+        /// there: whatever a thief types elsewhere, the owner's first typo costs half an hour.
+        /// </summary>
+        /// <param name="inARow">How many wrong ones there were in a row, wherever they were typed.</param>
+        public PinPlace PausedAlone(int inARow, DateTimeOffset now)
+        {
+            var count = Math.Min(inARow, FreeTries + WrongPins);
+            // Once it has used up its tries, only its own count goes on. That has to begin where this one ends, or the wait would get shorter.
+            return this with { PausedUntil = now + PauseAfter(count), WrongPins = UsedUpAt is null ? WrongPins : count };
         }
     }
 

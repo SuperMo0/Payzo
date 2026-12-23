@@ -51,10 +51,10 @@ Wrong PINs count together, whether they were typed for signing in, unlocking or 
 
 By itself, this would be a weapon: whoever holds a phone of the owner, its SIM card or a copy of its cookie can type five wrong PINs, and again after each new PIN. So wrong PINs are also counted for the **place** where they were typed. A place is a phone that is signed in, or signing in itself. These are all the rules:
 
-1. **The fifth in a row, wherever they were typed,** pauses the PIN everywhere and locks payments. Each further one makes the pause twice as long, from 15 minutes up to a day.
-2. **Each time that happens, one place has used up its tries:** the one where most were typed. If two have the same, it is signing in.
+1. **The fifth in a row, wherever they were typed,** locks payments, and pauses the PIN everywhere for 15 minutes.
+2. **One place has used up its tries with that:** the one where most were typed. If two have the same, it is signing in.
 3. **A place has also used them up** after five in a row there, or a phone after twenty in two weeks.
-4. **What is typed there from then on pauses only that place,** as long as in rule 1. It locks nothing.
+4. **After that, a wrong one pauses only the place where it was typed,** twice as long each time, up to a day, and locks nothing. This holds everywhere while payments are locked, and for good in a place that has used up its tries, also after the right PIN or a new one.
 5. **The right PIN gives all tries back, but not to a phone that has used them up.** There it only unlocks, and approves nothing else until the phone has signed in again with a code.
 
 So a stolen phone, its SIM card and a copy of a cookie can each lock the payments once. With a copied cookie, the owner signs out, which makes the copy worthless, and in again.
@@ -62,14 +62,30 @@ So a stolen phone, its SIM card and a copy of a cookie can each lock the payment
 **Why each of them is there:**
 
 - **Rule 2:** the five can be spread, four from a copied cookie and the fifth from another phone, or from the owner, who has mistyped once. Whoever typed the most pays, so a single typo costs the owner nothing. Signing in goes first because it takes nothing from the owner: they can still sign in, and their phones go on.
-- **Rule 3:** a thief who stops after four each time, and lets the owner's right PIN bring them back, would never come to five. With this rule they have 19 guesses in two weeks, or about 125 in the 90 days that a session lasts at most, of almost a million PINs. A lower number would hit honest people: at ten PINs a day, somebody who gets every seventh wrong comes to twenty.
+- **Rule 3:** a thief who stops after four each time, and lets the owner's right PIN bring them back, would never come to five. With this rule they have 19 guesses in two weeks. Where one count ends and the next begins it can be 38 within a day, and in the 90 days that a session lasts at most it is 133. There are almost a million PINs, but that flatters it: people don't choose them at random, and a thief tries the common ones first. A lower number would hit honest people: at ten PINs a day, somebody who gets every seventh wrong comes to twenty.
+- **Rule 4:** a thief with the phone types five there. If they could then go on where people sign in, and make every phone wait with each wrong one, the owner's other phone would be paused for most of a day. The wait goes by what was typed in that place, so a typo of the owner costs half an hour, however much a thief has typed elsewhere.
 - **Rule 5:** with a copied cookie, the wrong ones are the thief's and the right ones the owner's. And everything but unlocking leads to money: a new passkey pays, and so does a new PIN. A new kind of approval is refused there by itself, unless its code says otherwise. Face ID still approves, except for payments, which need #35. Whoever signs in has just shown that they hold the number, so there the right PIN always gives the tries back.
+
+**How many guesses that leaves.** Somebody holds a phone, the SIM card and a copy of another phone's cookie, all at once, and the right PIN is never typed meanwhile. We tried every order in which they could type:
+
+| Within | Guesses now | Before rule 4 held for every place |
+|---|---|---|
+| The first day | 25 | 26 |
+| Two days | 28 | 29 |
+| Three days | 31 | 36 |
+
+One of the three alone has 11 on the first day. After that it is about one a day in each place, because each has to wait a day by then. If the owner types the right PIN on the phone with the copied cookie, that gives tries back there, up to the twenty of rule 3. Then that place has 30 on the first day, now as before. For all three together we only estimate it: about 50. So a pause of its own for each place doesn't make guessing easier than it was.
+
+**What can still hit the wrong place.** Each of these needs mistakes of the owner too. So we accept them, instead of adding a rule:
+
+- **Old typos count for rule 2.** They stay with a phone until the right PIN is typed there. If the owner mistyped four times on one phone and went on with another one, and a thief then types three in one place and two in another, the owner's phone has the most. It has to sign in again for a lock that it had no part in, and the thief can lock payments once more with the places that didn't pay.
+- **A phone that is used up without a lock pays for nothing after that.** If a thief's fourth in a row is also the twentieth in two weeks, the owner's next typo on another phone is the fifth in a row. It locks payments, and the owner's phone pays. That happens once: from then on, what the thief types there counts nowhere else.
 
 **What stays for the owner of a stolen phone or SIM card:**
 
 - After each of these times they need a new PIN. Until #43 brings another way, only somebody who knows the old one or has Face ID can choose it.
 - While somebody else gets the codes, they can keep signing in paused, up to a day each time. A phone that is signed in still works, and a new PIN ends the wait. Without such a phone, the owner has to get the number back from the phone company first.
-- **Whoever gets the codes can also go on guessing,** about once a day, without locking payments. A right guess opens a session that can pay. In a year that is about 370 tries out of almost a million PINs. The owner notices it, because signing in is paused, and #43 tells them about each new phone.
+- **Whoever gets the codes can also go on guessing,** about once a day, without locking payments. A right guess opens a session that can pay. In a year that is about 370 tries, and more of them hit than "out of almost a million PINs" sounds like (see rule 3). The owner notices it, because signing in is paused, and #43 tells them about each new phone.
 
 ## Why not OAuth
 
@@ -97,7 +113,7 @@ They can't open a locked phone, can't use an approval that the owner gives, and 
 ## Choices
 
 - **A PIN has six digits,** and NIST wants at least eight characters even beside a second proof (SP 800-63B-4). We accept that, because people type it on a phone many times a day. What makes up for it: it counts only after the code that proves the phone, five wrong ones bring a pause, easy ones are refused, and the slow hash is also encrypted with a key outside the database, which NIST calls "keyed hashing or encryption".
-- **Five wrong PINs pause signing in** for 15 minutes, then twice as long each time, up to a day. Unlocking and approving pause with it, and payments stay locked until there is a new PIN (see above).
+- **Five wrong PINs pause the PIN everywhere** for 15 minutes, and payments stay locked until there is a new one. Each further one pauses only the place where it was typed, twice as long each time, up to a day (see above).
 - **30 and 90 days** are longer than NIST advises. Few people would type a code every day, and the lock and the approval of each payment protect what matters.
 - **Unlocking keeps the session's key,** although ASVS 7.2.4 wants a new one whenever somebody proves who they are. If the answer with the new key got lost on a weak connection, the phone would be signed out, and its owner would need a code to get back in.
 - **Signing in again keeps the old session**, although ASVS 7.2.4 wants it ended. An app on an iPhone's home screen starts with a copy of Safari's cookies and signs in for itself. To the server that looks like signing in again, and ending the old session would sign Safari out.

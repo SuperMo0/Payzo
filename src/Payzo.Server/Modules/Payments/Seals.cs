@@ -40,16 +40,19 @@ internal sealed record OpenRecord(PaymentRecord Row, string Person, string? Note
     public override string ToString() => $"{Row.Id}";
 }
 
-/// <summary>What a seal is over, in each version that there ever was.</summary>
+/// <summary>
+/// What a seal is over, in each version that this server can read, and the one that it writes. A new version takes two releases.
+/// While a release goes out, the copies from before it still run. To them, a payment with a version that they don't know is a
+/// forgery, and they put it off for a day. So the first release only adds the version to <paramref name="Versions"/>. Once no
+/// copy from before that one runs any more, the next release raises <paramref name="Writes"/>.
+/// </summary>
 /// <param name="Purpose">So that no seal counts for another kind of row.</param>
-/// <param name="Versions">
-/// The first is version 1. Never change one: rows from before a release still have it. Add the next one, and everything new gets
-/// that.
-/// </param>
-internal sealed record SealRules<T>(string Purpose, IReadOnlyList<Func<T, object?[]>> Versions)
+/// <param name="Writes">The version that everything new gets. The release before this one has to be able to read it.</param>
+/// <param name="Versions">The first is version 1. Never change or remove one: rows from before a release still have it.</param>
+internal sealed record SealRules<T>(string Purpose, int Writes, IReadOnlyList<Func<T, object?[]>> Versions)
 {
     /// <returns>The version and the seal itself, such as <c>1.4F0A…</c>.</returns>
-    public string SealOf(T row, KeyedHash hash) => SealOf(row, Versions.Count, hash);
+    public string SealOf(T row, KeyedHash hash) => SealOf(row, Writes, hash);
 
     public bool IsGood(string seal, T row, KeyedHash hash) =>
         int.TryParse(seal.Split('.')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var version) && version >= 1 && version <= Versions.Count
@@ -66,7 +69,7 @@ internal sealed record SealRules<T>(string Purpose, IReadOnlyList<Func<T, object
 /// </summary>
 internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<OpenPayment> Payments, SealRules<OpenRecord> Records)
 {
-    public static SealVersions Now { get; } = new(new("intent-seal", [Intent1]), new("payment-seal", [Payment1]), new("record-seal", [Record1]));
+    public static SealVersions Now { get; } = new(new("intent-seal", Writes: 1, [Intent1]), new("payment-seal", Writes: 1, [Payment1]), new("record-seal", Writes: 1, [Record1]));
 
     private static object?[] Intent1(OpenIntent open)
     {

@@ -14,10 +14,14 @@ internal sealed class BankPlaces(IOptions<PaymentsSettings> settings, PaymentSig
 
     private int Most => settings.Value.AtOnceAtOneBank;
 
-    /// <summary>The last places are for payments that were never sent, because only those can come too late.</summary>
+    /// <summary>
+    /// The last places are for new payments: those that can still be sent, and whose bank has never shown that it has them. Only
+    /// they can come too late. One that is too old to be sent isn't new any more, also if it never went out. In an outage, all of
+    /// those would otherwise keep these places for good.
+    /// </summary>
     private int MostForOthers => Most - settings.Value.KeptForNewPayments;
 
-    /// <param name="isNew">Whether the payment was never sent.</param>
+    /// <param name="isNew">Whether it is such a payment.</param>
     /// <returns>Null if there is none left.</returns>
     public Place? TryTake(string bank, bool isNew)
     {
@@ -34,7 +38,7 @@ internal sealed class BankPlaces(IOptions<PaymentsSettings> settings, PaymentSig
         }
     }
 
-    /// <summary>The banks where nobody finds a place now, and those where only a payment that was never sent does.</summary>
+    /// <summary>The banks where nobody finds a place now, and those where only a new payment does.</summary>
     public (string[] Full, string[] OnlyForNew) Look()
     {
         lock (_lock)

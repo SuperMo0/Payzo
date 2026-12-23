@@ -338,6 +338,8 @@ internal sealed class BanksInBetween
 
     private sealed class Both(BanksInBetween test, IBankPayments right) : IBankPayments
     {
+        public IEnumerable<string> All => right.All;
+
         public PaymentTimes TimesOf(string bank) => right.TimesOf(bank);
 
         public bool CanSayWhatArrived(string bank) => right.CanSayWhatArrived(bank);

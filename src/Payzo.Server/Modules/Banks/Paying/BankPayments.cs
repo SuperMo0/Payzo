@@ -11,6 +11,8 @@ internal sealed partial class BankPayments(
     /// <summary>For a bank that isn't in the settings any more. Its payments are still ours.</summary>
     private static readonly PaymentTimes Usual = new();
 
+    public IEnumerable<string> All => banks.Banks.Select(bank => bank.Id);
+
     public PaymentTimes TimesOf(string bank) => banks.Find(bank)?.Connection.Times ?? Usual;
 
     public bool CanSayWhatArrived(string bank) => banks.Find(bank)?.Bank.Abilities.Contains(BankAbility.InstantAnswer) is true;

@@ -67,7 +67,8 @@ internal static class MakeIntent
     public static void MapMakeIntent(this IEndpointRouteBuilder api) =>
         api.MapPost("/payment-intents", async (
                 MakeIntentRequest request, [FromHeader(Name = Turns.Header)] string? idempotencyKey, HttpContext context, Turns turns, IApprovals approvals,
-                IPaymentAccounts accounts, RecipientSearch search, IntentStore intents, CurrentCustomer customer, RateLimits limits, IOptions<PaymentsSettings> settings,
+                IPaymentAccounts accounts, RecipientSearch search, IntentStore intents, CurrentCustomer customer, ICurrentPhone phone, RateLimits limits,
+                IOptions<PaymentsSettings> settings,
                 CancellationToken cancellationToken) =>
             {
                 await using var turn = await turns.TakeAsync(idempotencyKey, "make-intent", request, cancellationToken);
@@ -76,11 +77,16 @@ internal static class MakeIntent
                     return repeated;
                 }
 
-                var limit = await limits.TakeAsync($"payment-intents:{customer.Id}", settings.Value.MostIntentsAnHour, TimeSpan.FromHours(1));
-                limit.TellSignedInPerson(context, "payment-intents");
-                if (!limit.IsAllowed)
+                // The phone's own limit first: what is too many there must not count for the person's other phones.
+                foreach (var (name, whose, most) in ((string, Guid, int)[])
+                    [("payment-intents", phone.Id, settings.Value.MostIntentsAnHour), ("payment-intents-on-all-phones", customer.Id, settings.Value.MostIntentsAnHourOnAllPhones)])
                 {
-                    return PaymentProblems.TooManyIntents(context, limit.EndsIn);
+                    var limit = await limits.TakeAsync($"{name}:{whose}", most, TimeSpan.FromHours(1));
+                    limit.TellSignedInPerson(context, name);
+                    if (!limit.IsAllowed)
+                    {
+                        return PaymentProblems.TooManyIntents(context, limit.EndsIn);
+                    }
                 }
 
                 if (await approvals.WhyNoPaymentAsync(cancellationToken) is { } locked)

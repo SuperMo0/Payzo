@@ -1,9 +1,12 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Security.Cryptography;
 using BankGateway.CoreSystem;
 using BankMessages;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Payzo.Server.Modules.Banks.Contracts;
+using Payzo.Server.Modules.Banks.Paying;
 using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Banks;
@@ -810,6 +813,115 @@ public sealed class CarryingTests(PayzoServer server)
     }
 
     /// <summary>
+    /// The usual outage: nobody gets as far as a token from the gateway, so nothing ever goes out. After five minutes it is too late
+    /// for the payments from before. They must not take the places of one that can still be sent.
+    /// </summary>
+    [Fact]
+    public async Task In_a_long_outage_a_payment_that_can_still_be_sent_finds_a_place()
+    {
+        const string name = "payzo_outage";
+        var (tried, asked, silence) = (new ConcurrentQueue<Guid>(), new ConcurrentQueue<Guid>(), new TaskCompletionSource<BankReply>());
+        var banks = new BanksInBetween
+        {
+            Sends = order =>
+            {
+                tried.Enqueue(order.Id);
+                return Task.FromResult(SendOutcome.Unclear);
+            },
+            Asks = (_, _) => Task.FromResult(new BankReply(Answer: null)),
+        };
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var copy = server.StartCarrying(await server.NewDatabaseAsync(name), clock, services => PutBetween(services, banks));
+        var recipient = await server.NewPersonAsync(copy: copy.Http);
+        Person[] payers = [await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http)];
+        var late = await server.NewPersonAsync(copy: copy.Http);
+        clock.Advance(Minute); // ten PINs a minute
+        foreach (var payer in payers)
+        {
+            for (var amount = 1; amount <= 10; amount++)
+            {
+                await payer.PayAsync(recipient, amount);
+            }
+        }
+
+        await UntilAsync(() => tried.Distinct().Count() == 20);
+        Assert.Equal("20", await server.AskAsync("select count(*) from payments.payments where sent_at is null and heard_at is null", name));
+
+        // From now on whoever asks waits for as long as they have patience.
+        banks.Asks = (order, _) =>
+        {
+            asked.Enqueue(order.Id);
+            return silence.Task;
+        };
+        clock.Advance(6 * Minute);
+        await UntilAsync(() => asked.Count >= 12);
+
+        await late.Browser.UnlockAsync();
+        var payment = await late.PayAsync(recipient, 50_000);
+
+        await UntilAsync(() => tried.Contains(payment));
+        Assert.Equal(12, asked.Except([payment]).Count()); // the last four places are still for others like it
+        silence.SetResult(new(Answer: null));
+    }
+
+    /// <summary>
+    /// A bank that is only slow: its payments went out, and nobody has heard of them yet. The instruction may have got lost, so
+    /// these can come too late as well, and the last places are for them too. But one that never went out goes first, because the
+    /// bank may have the others already.
+    /// </summary>
+    [Fact]
+    public async Task At_a_slow_bank_what_never_went_out_is_first_and_what_may_have_got_lost_is_next()
+    {
+        const string name = "payzo_slow";
+        var (tried, asked, silence) = (new ConcurrentQueue<Guid>(), new ConcurrentQueue<Guid>(), new TaskCompletionSource<SendOutcome>());
+        var banks = new BanksInBetween
+        {
+            Sends = order =>
+            {
+                tried.Enqueue(order.Id);
+                return silence.Task;
+            },
+            Asks = (order, _) =>
+            {
+                asked.Enqueue(order.Id);
+                return Task.FromResult(new BankReply(Answer: null));
+            },
+        };
+        await using var copy = server.StartCarrying(await server.NewDatabaseAsync(name), new FakeTimeProvider(DateTimeOffset.UtcNow), services => PutBetween(services, banks));
+        var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        var places = copy.Services.GetRequiredService<BankPlaces>();
+        var others = new Stack<BankPlaces.Place>();
+        while (places.TryTake("jasmine", isNew: true) is { } place)
+        {
+            others.Push(place);
+        }
+
+        // Each has waited longer than the one after it.
+        var (known, lost, unsent) = (await payer.PayAsync(recipient, 1), await payer.PayAsync(recipient, 2), await payer.PayAsync(recipient, 3));
+        await server.AskAsync($"update payments.payments set sent_at = approved_at, heard_at = approved_at, next_at = approved_at - interval '2 minutes' where id = '{known}'", name);
+        await server.AskAsync($"update payments.payments set sent_at = approved_at, next_at = approved_at - interval '1 minute' where id = '{lost}'", name);
+
+        others.Pop().Dispose();
+        await UntilAsync(() => !tried.IsEmpty);
+        Assert.Equal([unsent], tried);
+        others.Pop().Dispose();
+        await UntilAsync(() => tried.Count > 1);
+        Assert.Equal([unsent, lost], tried);
+
+        // The bank has shown that it has the third one, so that one can wait.
+        others.Pop().Dispose();
+        await Task.Delay(2 * Second, TestContext.Current.CancellationToken);
+        Assert.Empty(asked);
+        while (others.TryPop(out var place))
+        {
+            place.Dispose();
+        }
+
+        await UntilAsync(() => asked.Contains(known));
+        silence.SetResult(SendOutcome.Unclear);
+    }
+
+    /// <summary>
     /// Several banks share one connection. After too many failures, the circuit breaker sends nothing more to a bank for a while. It
     /// has to be only that one.
     /// </summary>
@@ -840,13 +952,26 @@ public sealed class CarryingTests(PayzoServer server)
         Assert.Contains("UnknownCountsAfter", printed, StringComparison.Ordinal);
     }
 
-    /// <summary>The first line in a bank's answer.</summary>
+    private static void PutBetween(IServiceCollection services, BanksInBetween banks) =>
+        services.AddScoped<IBankPayments>(provider => banks.Around(ActivatorUtilities.CreateInstance<BankPayments>(provider)));
+
+    /// <summary>Waits for something that the server does by itself.</summary>
+    private static async Task UntilAsync(Func<bool> isSo, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(isSo))] string what = "")
+    {
+        for (var i = 0; !isSo(); i++)
+        {
+            Assert.True(i < 400, $"This didn't happen: {what}");
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+    }
+
     /// <summary>What the payer's bank would say if it heard nothing from the other one.</summary>
     private static string OnlyLeft(string said) => said.Replace("<TxSts>ACCC<", "<TxSts>ACSC<", StringComparison.Ordinal);
 
     /// <summary>The same, and the recipient's bank doesn't have it yet.</summary>
     private static string LeftAndNothingElse(string said) => WithoutLine(OnlyLeft(said), "CRDT");
 
+    /// <summary>The first line in a bank's answer.</summary>
     private static string? LineIn(string said) => said.Contains("<Ntry>", StringComparison.Ordinal) ? $"<Ntry>{Between(said, "<Ntry>")}</Ntry>" : null;
 
     /// <param name="direction">Such as CRDT, for what came in.</param>

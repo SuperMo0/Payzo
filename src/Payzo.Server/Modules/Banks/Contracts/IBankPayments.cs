@@ -6,6 +6,9 @@ namespace Payzo.Server.Modules.Banks.Contracts;
 /// </summary>
 internal interface IBankPayments
 {
+    /// <summary>The banks that Payzo reaches now. There can be payments from others, which aren't in the settings any more.</summary>
+    IEnumerable<string> All { get; }
+
     /// <summary>How patient Payzo is with a bank. Each connection has its own times (docs/adr/0008-how-a-bank-connects.md).</summary>
     PaymentTimes TimesOf(string bank);
 
