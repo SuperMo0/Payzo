@@ -41,8 +41,8 @@ export default defineConfig({
             },
             // Our own code that every first screen needs, in one file instead of a dozen tiny ones. It is smaller together.
             { name: "every-screen", tags: ["$initial"], priority: 2 },
-            // The first screen with its picture and movements. A customer never fetches it, and the phone doesn't
-            // keep it. So the two parts of it that customers need too come in files of their own.
+            // The first screen with its picture and movements, and what the routes draw around it. A customer never fetches it, and
+            // the phone doesn't keep it. But what these routes show without a connection isn't in here. So the two parts of it that customers need too come in files of their own.
             { name: "logo", test: /ui\/src\/logo/, priority: 1 },
             { name: "use-language", test: /shared\/use-language/, priority: 1 },
             // What Home needs besides: its words and icons in two files instead of a dozen.
@@ -58,7 +58,7 @@ export default defineConfig({
             },
             {
               name: "first-screen",
-              test: /features\/sign-in\/(first-screen|brand-row|visitor-layout)|_visitor\/(sign-in\/)?route\.tsx\?/,
+              test: /features\/sign-in\/(first-screen|brand-row|visitor-layout)|_visitor\/(sign-in\/)?route\.tsx\?tsr-split=component/,
             },
           ],
         },

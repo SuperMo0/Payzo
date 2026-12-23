@@ -515,9 +515,12 @@ for (const look of LOOKS)
     })
     await test.step("money arrives in none of them", async () => {
       receiving = -1
-      for (const path of ["/", "/me"]) {
+      for (const [path, last] of [
+        ["/", 1],
+        ["/me", 2],
+      ] as const) {
         await page.goto(path)
-        await rows(page).nth(2).waitFor()
+        await rows(page).nth(last).waitFor()
         await expect(page.locator("[data-slot=badge]")).toHaveCount(0)
         await check()
       }
