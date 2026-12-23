@@ -113,11 +113,13 @@ public sealed class RepeatTests(PayzoServer server)
     /// Redis only says "it is still running". Here it forgets that while the first request is at work, so a second one gets
     /// just as far. PostgreSQL keeps the key, and so only one of them counts.
     /// </summary>
-    [Fact(Timeout = 60_000)]
-    public async Task It_counts_once_also_when_Redis_has_lost_everything()
+    [Theory(Timeout = 60_000)]
+    [InlineData("prepare")]
+    [InlineData("pay")]
+    public async Task It_counts_once_also_when_Redis_has_lost_everything(string what)
     {
         var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
-        var (intent, key) = (await payer.IntentAsync(recipient, 50_000), Guid.NewGuid());
+        var (intent, key) = (what == "pay" ? await payer.IntentAsync(recipient, 50_000) : Guid.Empty, Guid.NewGuid());
 
         // As long as this is open, nobody can save the first result.
         await using var connection = new NpgsqlConnection(server.OwnerOfEverything);
@@ -128,19 +130,24 @@ public sealed class RepeatTests(PayzoServer server)
             await hold.ExecuteNonQueryAsync(Cancelled);
         }
 
-        var first = payer.ApproveAsync(intent, key: key);
+        var first = AskAsync(payer);
         await ForgetTurnAsync();
-        var second = (payer with { Browser = payer.Browser.Copy() }).ApproveAsync(intent, key: key);
+        var second = AskAsync(payer with { Browser = payer.Browser.Copy() });
         await ForgetTurnAsync(); // so this one has its turn too
         await transaction.RollbackAsync(Cancelled);
 
         var (one, other) = (await first, await second);
         Assert.Equal((HttpStatusCode.Created, HttpStatusCode.Created), (one.Status, other.Status));
         Assert.Equal(one.Text, other.Text);
-        var payment = one.Body.GetProperty("id").GetGuid();
-        await payer.UntilAsync(payment, "completed");
-        Assert.Equal(24_950_000, await server.MoneyAsync(payer));
         Assert.Equal("1", await server.AskAsync($"select count(*) from payments.first_results where key = '{key}'"));
+        Assert.Equal("1", await server.AskAsync($"select count(*) from payments.intents where customer_id = '{await server.IdOfAsync(payer.Phone)}'"));
+        if (what == "pay")
+        {
+            await payer.UntilAsync(one.Body.GetProperty("id").GetGuid(), "completed");
+            Assert.Equal(24_950_000, await server.MoneyAsync(payer));
+        }
+
+        Task<Answer> AskAsync(Person person) => what == "pay" ? person.ApproveAsync(intent, key: key) : person.PrepareAsync(recipient.Phone, 50_000, key: key);
 
         async Task ForgetTurnAsync()
         {

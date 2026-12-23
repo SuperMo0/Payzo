@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
+using System.Xml.Linq;
 using BankGateway.CoreSystem;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Configuration;
@@ -208,7 +209,7 @@ internal sealed class Messenger
 
     public Func<Func<Task<HttpResponseMessage>>, CancellationToken, Task<HttpResponseMessage>> Questions { get; set; } = Through;
 
-    /// <summary>A bank that takes every message and never answers.</summary>
+    /// <summary>A bank that takes every message about a payment of its customers and never answers.</summary>
     public string? SilentBank { get; init; }
 
     /// <summary>
@@ -241,9 +242,10 @@ internal sealed class Messenger
 
     public async Task<HttpResponseMessage> BringAsync(string address, string jwt, Func<Task<HttpResponseMessage>> bring, CancellationToken cancellationToken)
     {
-        var payload = JsonElement.Parse(Base64Url.DecodeFromChars(jwt.Split('.')[1]));
-        _brought.Enqueue((address, payload.GetProperty("message").GetString()!));
-        if (SilentBank is not null && payload.GetProperty("aud").GetString() == SilentBank)
+        var text = JsonElement.Parse(Base64Url.DecodeFromChars(jwt.Split('.')[1])).GetProperty("message").GetString()!;
+        _brought.Enqueue((address, text));
+        // Several banks are behind one gateway, so the envelope doesn't say which one it is. The order does.
+        if (SilentBank is not null && AllOrders.Select(XElement.Parse).Any(order => TextIn(order, "DbtrAgt") == SilentBank && text.Contains(TextIn(order, "PmtInfId"), StringComparison.Ordinal)))
         {
             await Task.Delay(Timeout.Infinite, cancellationToken);
         }
@@ -257,17 +259,19 @@ internal sealed class Messenger
         if (Changes is not null && answer.IsSuccessStatusCode)
         {
             var parts = (await answer.Content.ReadAsStringAsync(cancellationToken)).Split('.');
-            var answered = JsonSerializer.Deserialize<Dictionary<string, object>>(Base64Url.DecodeFromChars(parts[1]))!;
-            var said = JsonSerializer.Deserialize<Dictionary<string, object?>>($"{answered["message"]}")!;
+            var payload = JsonSerializer.Deserialize<Dictionary<string, object>>(Base64Url.DecodeFromChars(parts[1]))!;
+            var said = JsonSerializer.Deserialize<Dictionary<string, object?>>($"{payload["message"]}")!;
             foreach (var part in said.Where(one => $"{one.Value}".StartsWith('<')).ToList())
             {
                 said[part.Key] = Changes($"{part.Value}");
             }
 
-            answered["message"] = JsonSerializer.Serialize(said);
-            answer.Content = new StringContent(Jws.Sign(JsonElement.Parse(Base64Url.DecodeFromChars(parts[0])), answered, BankKey), new MediaTypeHeaderValue("application/jwt"));
+            payload["message"] = JsonSerializer.Serialize(said);
+            answer.Content = new StringContent(Jws.Sign(JsonElement.Parse(Base64Url.DecodeFromChars(parts[0])), payload, BankKey), new MediaTypeHeaderValue("application/jwt"));
         }
 
         return answer;
+
+        static string TextIn(XElement order, string name) => order.Descendants().Single(one => one.Name.LocalName == name).Value;
     }
 }

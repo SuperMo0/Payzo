@@ -202,6 +202,7 @@ public sealed class CarryingTests(PayzoServer server)
 
         Assert.Equal("checking", seen[^1].State);
         Assert.Equal("NoAnswer", await stage.ReportsAsync(payment));
+        Assert.Single(stage.Messenger.AllOrders); // once the bank has shown that it has it, Payzo only asks
     }
 
     /// <summary>
