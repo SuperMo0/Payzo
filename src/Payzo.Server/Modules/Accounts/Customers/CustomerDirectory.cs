@@ -19,7 +19,7 @@ internal sealed class CustomerDirectory(
 
     /// <summary>
     /// How many wrong ones a phone can have in two weeks, with right ones in between. At ten PINs a day, only somebody who gets
-    /// every seventh wrong comes that far. And somebody with a copy of the cookie has about 125 guesses until the session ends.
+    /// every seventh wrong comes that far. And somebody with a copy of the cookie has 133 guesses until the session ends.
     /// </summary>
     private const int MostInTwoWeeks = 20;
 
@@ -70,7 +70,7 @@ internal sealed class CustomerDirectory(
     /// Each further one makes the pause twice as long, up to a day. Identity's own pause is always the same.</item>
     /// <item>Each time that happens, one place has used up its tries: the one where most were typed.</item>
     /// <item>A place has also used them up after five in a row there, or a phone after twenty in two weeks.</item>
-    /// <item>What is typed there from then on pauses only that place.</item>
+    /// <item>What is typed there from then on pauses only that place, also after the right PIN or a new one.</item>
     /// <item>The right PIN gives all tries back, but not to a phone that has used them up. That one has to sign in again before
     /// its PIN approves anything (<see cref="Approvals.Proofs"/>).</item>
     /// </list>
