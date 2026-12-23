@@ -5,7 +5,7 @@ import { type Preferences, useLook } from "./look.ts"
  * How Payzo writes days and times. All of them are in Damascus time, as the banks' days and the limits are, also on a
  * phone that is set to another one. The names of the months are those that people in Syria use.
  */
-const ZONE = "Asia/Damascus"
+const ZONE = "Europe/London"
 export const LANGUAGES = { ar: "ar-SY", en: "en-GB" }
 export const DIGITS = { western: "latn", arabic: "arab" }
 

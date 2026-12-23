@@ -12,7 +12,7 @@ export function kindOf({
   isOverdue,
 }: Pick<PaymentResponse, "direction" | "state" | "isOverdue">) {
   if (direction === "out")
-    return state === "settled" && isOverdue ? "late" : state
+    return state === "settled" ? "completed" : state
   switch (state) {
     case "completed":
       return "received"
@@ -33,7 +33,7 @@ export const isOpen = ({ state }: Pick<PaymentResponse, "state">) =>
 
 /** The money has surely left one account, or reached the other. Only then an amount has a sign in front of it. */
 export const hasMoved = (kind: Kind) =>
-  ["settled", "late", "coming", "completed", "received"].includes(kind)
+  ["checking", "settled", "late", "coming", "completed", "received"].includes(kind)
 
 /** How often to ask how a payment stands: every second while everybody waits for it, and less and less often after that. */
 export const paceOf = ({

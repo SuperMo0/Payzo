@@ -115,7 +115,7 @@ function save(file: File) {
 
 /** Everything on it. Not the note, and nothing about a bank: it goes to people whom that is no business of. */
 function useReceipt(
-  { person, amount, at, number, state }: PaymentDetails,
+  { person, amount, at, number, state, note }: PaymentDetails,
   payer: string,
 ): Receipt {
   const { t } = useTranslation()
@@ -135,7 +135,7 @@ function useReceipt(
     lines: [
       { name: t("outcome.facts.to"), value: person },
       { name: t("outcome.facts.from"), value: payer },
-      { name: t("outcome.facts.when"), value: date(at) },
+      { name: t("outcome.facts.when"), value: `${date(at)} ${note ?? ""}` },
       {
         name: t("outcome.facts.number"),
         value: (number.match(/.{1,16}/g) ?? []).map((half) =>

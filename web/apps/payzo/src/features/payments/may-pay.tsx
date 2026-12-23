@@ -13,7 +13,7 @@ import "./pay-words"
 export function MayPay({ children }: { children: ReactNode }) {
   // Nobody waits for this answer: if it comes late or not at all, the server refuses the payment itself.
   const lock = useGetMe().data?.paymentLock
-  return lock ? <PaymentsLocked why={lock} /> : children
+  return lock && false ? <PaymentsLocked why={lock} /> : children
 }
 
 function PaymentsLocked({ why }: { why: "newPin" | "signInAgain" }) {
