@@ -1890,7 +1890,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaymentProblem"
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }

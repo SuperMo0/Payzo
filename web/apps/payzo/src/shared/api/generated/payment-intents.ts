@@ -28,7 +28,6 @@ import {
 } from './model';
 import type {
   MakeIntentRequest,
-  PaymentProblem,
   ProblemDetails
 } from './model';
 
@@ -105,7 +104,7 @@ export const makePaymentIntent = async (makeIntentRequest: MakeIntentRequest, op
 
 export const getMakePaymentIntentMutationKey = () => ['makePaymentIntent'] as const;
 
-export const getMakePaymentIntentMutationOptions = <TError = ErrorType<ProblemDetails | PaymentProblem>,
+export const getMakePaymentIntentMutationOptions = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makePaymentIntent>>, TError,MakePaymentIntentMutationVariables, TContext>, request?: SecondParameter<typeof request>}
 ): UseMutationOptions<Awaited<ReturnType<typeof makePaymentIntent>>, TError,MakePaymentIntentMutationVariables, TContext> => {
 
@@ -134,11 +133,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type MakePaymentIntentMutationResult = NonNullable<Awaited<ReturnType<typeof makePaymentIntent>>>
     export type MakePaymentIntentMutationBody = MakeIntentRequest
-    export type MakePaymentIntentMutationError = ErrorType<ProblemDetails | PaymentProblem>
+    export type MakePaymentIntentMutationError = ErrorType<ProblemDetails>
     export type MakePaymentIntentMutationVariables = {data: MakeIntentRequest}
 
     /** @summary Prepares a payment, and says whom it would go to. Nothing moves before the person approves it, within two minutes. */
-export const useMakePaymentIntent = <TError = ErrorType<ProblemDetails | PaymentProblem>,
+export const useMakePaymentIntent = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makePaymentIntent>>, TError,MakePaymentIntentMutationVariables, TContext>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof makePaymentIntent>>,
