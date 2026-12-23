@@ -9,6 +9,7 @@ using Payzo.Server.Modules.Ledger.Contracts;
 using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Modules.Payments.Intents;
+using Payzo.Server.Modules.Payments.Limits;
 using Payzo.Server.Modules.Payments.Repeats;
 using Payzo.Server.Security;
 
@@ -30,7 +31,7 @@ internal sealed record NextStep(
 /// </summary>
 internal sealed class PaymentStore(
     PaymentsDbContext database, CurrentCustomer customer, Seals seals, Records records, IPaymentAccounts accounts, ILedger ledger, IAuditLog audit,
-    PaymentLog log, IOptions<PaymentsSettings> settings, TimeProvider time)
+    PaymentLog log, SendingLimits limits, IOptions<PaymentsSettings> settings, TimeProvider time)
 {
     /// <summary>
     /// Turns an approved intent into a payment, once. Whoever approves the same intent again gets the payment that it has
@@ -45,7 +46,8 @@ internal sealed class PaymentStore(
         var (row, now) = (intent.Row, Seals.Moment(time.GetUtcNow()));
         approval.MustBeFor(ApprovalSubject.Payment(row.Id));
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        // Approvals of one person at the same moment wait here for each other, so none of them pays the same twice, or is one too many.
+        // Approvals of one person at the same moment wait here for each other, so none of them pays the same twice, is one too many, or
+        // goes over a limit together with the others.
         await database.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"payment/{customer.Id}"}, 0))", cancellationToken);
         PaymentResponse record;
         Payment? payment = null;
@@ -111,6 +113,12 @@ internal sealed class PaymentStore(
                 return PaymentProblems.TooManyUnderway;
             }
 
+            var limit = await limits.FindAsync(now, row.NameIsChecked, cancellationToken);
+            if (row.Amount > limit.Left)
+            {
+                return PaymentProblems.OverLimit(limit);
+            }
+
             // Always after the lock above, never before it (LinkedAccountsTurn). From here on the account stays until this is saved.
             // After that, the payment itself keeps it from being removed.
             if (from is null || !await database.Database.HoldLinkedAccountAsync(row.FromAccountId, cancellationToken))
@@ -140,6 +148,7 @@ internal sealed class PaymentStore(
                 FromAccount = Encrypt(intent.From.Number, "from_account"),
                 ToBank = row.ToBank,
                 ToAccount = Encrypt(intent.To.Number, "to_account"),
+                NameIsChecked = row.NameIsChecked,
                 PayerName = Encrypt(from!.Name, "payer_name"),
                 Note = intent.Note is { } note ? Encrypt(note, "note") : null,
                 Amount = row.Amount,

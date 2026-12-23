@@ -61,39 +61,40 @@ internal sealed class Stage : IAsyncDisposable
     /// before it.
     /// </param>
     /// <param name="versions">What is under the seals, for a Payzo of another release.</param>
-    /// <param name="at">When all of this happens, for a test about days and months. By itself it is now.</param>
+    /// <param name="services">Changes something else in Payzo.</param>
     public static Stage Build(
         PayzoServer all, Func<ICoreSystem, ICoreSystem>? core = null, SlowCore? slow = null, BanksInBetween? banks = null, int? breaksAfter = null, SealVersions? versions = null,
-        DateTimeOffset? at = null, params (string Name, string Value)[] settings)
+        Action<IServiceCollection>? services = null, params (string Name, string Value)[] settings)
     {
-        var now = (at ?? DateTimeOffset.UtcNow).ToUniversalTime();
+        var now = DateTimeOffset.UtcNow;
         // On a whole second, so that a test can say exactly when something has to happen.
         var (clock, messenger, log) = (new FakeTimeProvider(now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond))), new Messenger { BankKey = BankKeyOf(all) }, new LogLines());
         var bank = all.Bank.Another(
             clock,
-            slow is not null ? slow.Replace : core is null ? null : services =>
+            slow is not null ? slow.Replace : core is null ? null : ofBank =>
             {
                 foreach (var name in (string[])["jasmine", "cloud"])
                 {
-                    services.AddKeyedScoped<ICoreSystem>(name, (provider, _) => core(ActivatorUtilities.CreateInstance<PretendCoreSystem>(provider, name)));
+                    ofBank.AddKeyedScoped<ICoreSystem>(name, (provider, _) => core(ActivatorUtilities.CreateInstance<PretendCoreSystem>(provider, name)));
                 }
             },
             all.Bank.ItsName);
         var payzo = all.StartWith(
-            services =>
+            ofPayzo =>
             {
-                Listen(services, messenger, breaksAfter);
+                Listen(ofPayzo, messenger, breaksAfter);
                 if (banks is not null)
                 {
-                    services.AddScoped<IBankPayments>(provider => banks.Around(ActivatorUtilities.CreateInstance<BankPayments>(provider)));
+                    ofPayzo.AddScoped<IBankPayments>(provider => banks.Around(ActivatorUtilities.CreateInstance<BankPayments>(provider)));
                 }
 
                 if (versions is not null)
                 {
-                    services.AddSingleton(versions);
+                    ofPayzo.AddSingleton(versions);
                 }
 
-                services.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(log);
+                ofPayzo.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(log);
+                services?.Invoke(ofPayzo);
             },
             clock,
             [("Banks:Gateways:0:ServerAddress", bank.Address.AbsoluteUri), all.QuietDatabase, .. settings]);

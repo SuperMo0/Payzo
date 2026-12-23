@@ -1757,6 +1757,57 @@
         }
       }
     },
+    "/api/v1/sending-limit": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "How much the person can still send today and this month, from all their accounts together.",
+        "operationId": "getSendingLimit",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendingLimit"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/payment-intents": {
       "post": {
         "tags": [
@@ -3100,7 +3151,8 @@
           "note",
           "expiresAt",
           "paymentId",
-          "samePayment"
+          "samePayment",
+          "sendingLimit"
         ],
         "type": "object",
         "properties": {
@@ -3151,6 +3203,9 @@
                 "$ref": "#/components/schemas/SamePayment"
               }
             ]
+          },
+          "sendingLimit": {
+            "$ref": "#/components/schemas/SendingLimit"
           }
         }
       },
@@ -3537,6 +3592,28 @@
           }
         }
       },
+      "PeriodLimit": {
+        "required": [
+          "most",
+          "left",
+          "renewsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "most": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "left": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "renewsAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "PersonPaid": {
         "required": [
           "name",
@@ -3676,6 +3753,41 @@
             "type": "boolean"
           }
         }
+      },
+      "SendingLimit": {
+        "required": [
+          "left",
+          "currency",
+          "kind",
+          "today",
+          "thisMonth"
+        ],
+        "type": "object",
+        "properties": {
+          "left": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SendingLimitKind"
+          },
+          "today": {
+            "$ref": "#/components/schemas/PeriodLimit"
+          },
+          "thisMonth": {
+            "$ref": "#/components/schemas/PeriodLimit"
+          }
+        }
+      },
+      "SendingLimitKind": {
+        "enum": [
+          "day",
+          "month",
+          "uncheckedName"
+        ]
       },
       "SessionResponse": {
         "required": [

@@ -422,7 +422,7 @@ public sealed class PayTests(PayzoServer server)
     [Fact]
     public async Task Somebody_who_was_paid_before_can_be_paid_again_without_their_number()
     {
-        await using var copy = server.Start(settings: ("Payments:MostNewPeopleADay", "2"));
+        await using var copy = server.Start(settings: [("Payments:MostNewPeopleADay", "2"), ("Payments:MostSentADay", "30000000")]); // the bank should refuse, not Payzo
         var (payer, first, second) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(), await server.NewPersonAsync());
         Assert.Empty((await payer.Browser.GetAsync("/recipients")).Body.GetProperty("people").EnumerateArray());
         await payer.UntilAsync(await payer.PayAsync(first, 100), "completed");

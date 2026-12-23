@@ -42,6 +42,12 @@ internal interface IPaymentAccounts
 /// </param>
 internal sealed record PaymentAccount(Guid Id, string Bank, string Number, string Name)
 {
+    /// <summary>
+    /// False for an account whose bank can't say whose it is (ADR 0008), so that nobody has checked the name. Less can be sent to
+    /// such accounts. A linked one always has its name from the bank.
+    /// </summary>
+    public bool NameIsChecked { get; init; } = true;
+
     /// <summary>Never the number or the name, so they can't end up in a log by accident.</summary>
     public override string ToString() => $"{Id} at {Bank}";
 }

@@ -1,11 +1,19 @@
+using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using BankGateway.CoreSystem;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Approvals;
 using Payzo.Server.Modules.Accounts.Contracts;
+using Payzo.Server.Modules.Banks.Contracts;
+using Payzo.Server.Modules.Banks.Paying;
+using Payzo.Server.Modules.Payments;
+using Payzo.Server.Modules.Payments.Limits;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Banks;
 
@@ -25,7 +33,7 @@ public sealed class SendingLimitTests(PayzoServer server)
     [Fact]
     public async Task Somebody_sees_what_they_can_still_send_before_they_pay()
     {
-        await using var stage = Stage.Build(server, at: NextMonth.AddDays(14));
+        await using var stage = Stage.Build(server);
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
         var before = await payer.Browser.GetAsync("/sending-limit");
         Assert.Equal((HttpStatusCode.OK, "SYP"), (before.Status, before.Body.GetProperty("currency").GetString()));
@@ -49,7 +57,7 @@ public sealed class SendingLimitTests(PayzoServer server)
     [Fact]
     public async Task A_payment_over_the_limit_is_refused_before_anybody_approves_it_and_what_is_left_can_be_sent()
     {
-        await using var stage = Stage.Build(server, at: NextMonth.AddDays(14));
+        await using var stage = Stage.Build(server);
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
         var tooMuch = await payer.PrepareAsync(recipient.Phone, (50_000 * Lira) + 1);
         Assert.Equal((HttpStatusCode.Conflict, "over-limit"), (tooMuch.Status, tooMuch.Problem));
@@ -83,9 +91,9 @@ public sealed class SendingLimitTests(PayzoServer server)
     [Fact]
     public async Task Days_and_months_begin_at_midnight_in_Damascus()
     {
-        await using var stage = Stage.Build(
-            server, at: NextMonth.AddMinutes(-2), settings: [("Payments:MostSentADay", "1000"), ("Payments:MostSentAMonth", "1500")]);
+        await using var stage = Stage.Build(server, settings: [("Payments:MostSentADay", "1000"), ("Payments:MostSentAMonth", "1500")]);
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        await GoToAsync(stage, NextMonth - (2 * Minute), payer);
         await PaidAsync(1_000);
         var before = (await payer.Browser.GetAsync("/sending-limit")).Body;
         Assert.Equal((0, "day", 0, 500), LimitIn(before));
@@ -100,26 +108,58 @@ public sealed class SendingLimitTests(PayzoServer server)
         // Midnight in UTC, and the last moment of this day in Damascus.
         foreach (var sameDay in (DateTimeOffset[])[NextMonth.AddHours(3), NextMonth.AddDays(1).AddMilliseconds(-1)])
         {
-            await GoToAsync(sameDay);
+            await GoToAsync(stage, sameDay, payer);
             Assert.Equal((0, "day", 0, 500), await LimitAsync(payer));
         }
 
         // From the second day on, less is left for the month than for the day.
-        await GoToAsync(NextMonth.AddDays(1));
+        await GoToAsync(stage, NextMonth.AddDays(1), payer);
         Assert.Equal((500, "month", 1_000, 500), await LimitAsync(payer));
         Assert.Equal((500, "month", 1_000, 500), LimitIn((await payer.PrepareAsync(recipient.Phone, 501)).Body.GetProperty("sendingLimit")));
         await PaidAsync(500);
         var nothing = (await payer.Browser.GetAsync("/sending-limit")).Body;
         Assert.Equal((0, "month", 500, 0), LimitIn(nothing));
-        Assert.Equal((NextMonth.AddDays(2), NextMonth.AddMonths(1)), (RenewsAt(nothing, "today"), RenewsAt(nothing, "thisMonth")));
+        Assert.Equal((NextMonth.AddDays(2), BeginningOfMonth(after: 1)), (RenewsAt(nothing, "today"), RenewsAt(nothing, "thisMonth")));
 
         async Task PaidAsync(long amount) => Assert.Equal("completed", await stage.TurnAsync(await payer.PayAsync(recipient, amount)));
+    }
 
-        async Task GoToAsync(DateTimeOffset then)
-        {
-            stage.Clock.SetUtcNow(then);
-            await payer.Browser.UnlockAsync();
-        }
+    /// <summary>
+    /// Nobody writes down here how far Damascus is ahead of UTC, because Syria has changed that before: in 2022 it was two hours in
+    /// winter and three in summer, and three all year since then.
+    /// </summary>
+    [Theory]
+    [InlineData("2027-02-28T20:59:59Z", "2027-02-28T21:00:00Z", "2027-02-28T21:00:00Z")]
+    [InlineData("2027-02-28T21:00:00Z", "2027-03-01T21:00:00Z", "2027-03-31T21:00:00Z")]
+    [InlineData("2027-12-31T21:00:00Z", "2028-01-01T21:00:00Z", "2028-01-31T21:00:00Z")] // a new year
+    [InlineData("2028-02-28T21:00:00Z", "2028-02-29T21:00:00Z", "2028-02-29T21:00:00Z")] // the 29th of February
+    [InlineData("2022-01-14T21:30:00Z", "2022-01-14T22:00:00Z", "2022-01-31T22:00:00Z")] // still the 14th, by half an hour
+    [InlineData("2022-03-10T12:00:00Z", "2022-03-10T22:00:00Z", "2022-03-31T21:00:00Z")] // summer time begins in this month
+    public async Task Days_and_months_end_when_they_do_in_Damascus(string now, string dayEnds, string monthEnds)
+    {
+        await using var scope = server.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(Guid.NewGuid());
+        await using var transaction = await scope.ServiceProvider.GetRequiredService<PaymentsDbContext>().Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+
+        var limit = await scope.ServiceProvider.GetRequiredService<SendingLimits>().FindAsync(TimeOf(now), nameIsChecked: true, TestContext.Current.CancellationToken);
+
+        Assert.Equal((TimeOf(dayEnds), TimeOf(monthEnds)), (limit.Today.RenewsAt, limit.ThisMonth.RenewsAt));
+
+        static DateTimeOffset TimeOf(string text) => DateTimeOffset.Parse(text, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Tomorrow doesn't help somebody who has used up the month too. So the month is what the app has to talk about.</summary>
+    [Fact]
+    public async Task If_day_and_month_leave_the_same_the_month_counts_and_a_lower_limit_leaves_nothing()
+    {
+        await using var stage = Stage.Build(server, settings: [("Payments:MostSentADay", "1000"), ("Payments:MostSentAMonth", "1000")]);
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        Assert.Equal((1_000, "month", 1_000, 1_000), await LimitAsync(payer));
+        await payer.PayAsync(recipient, 900);
+        Assert.Equal((100, "month", 100, 100), await LimitAsync(payer));
+
+        // Then the settings change, and the person has already sent more than they could now.
+        await using var changed = server.Start(stage.Clock, server.QuietDatabase, ("Payments:MostSentADay", "800"), ("Payments:MostSentAMonth", "2000"));
+        Assert.Equal((0, "day", 0, 1_100), await LimitAsync(payer with { Browser = payer.Browser.Copy(changed.Http) }));
     }
 
     /// <summary>
@@ -132,8 +172,9 @@ public sealed class SendingLimitTests(PayzoServer server)
     public async Task A_payment_counts_when_it_was_approved_and_no_more_once_it_is_refused(int day, long leftInTheNewDaysMonth)
     {
         var midnight = NextMonth.AddDays(day);
-        await using var stage = Stage.Build(server, at: midnight - (2 * Minute));
+        await using var stage = Stage.Build(server);
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        await GoToAsync(stage, midnight - (2 * Minute), payer);
         var payment = await payer.PayAsync(recipient, 30_000 * Lira);
         stage.Messenger.Orders = Messenger.Lost;
         await stage.TurnAsync(payment);
@@ -155,7 +196,7 @@ public sealed class SendingLimitTests(PayzoServer server)
     [Fact]
     public async Task Only_what_was_refused_or_came_back_does_not_count()
     {
-        await using var stage = Stage.Build(server, at: NextMonth.AddDays(14));
+        await using var stage = Stage.Build(server);
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
         var payment = await payer.PayAsync(recipient, 12_000 * Lira);
 
@@ -175,7 +216,7 @@ public sealed class SendingLimitTests(PayzoServer server)
     [Fact]
     public async Task All_accounts_of_a_person_count_together()
     {
-        await using var stage = Stage.Build(server, at: NextMonth.AddDays(14));
+        await using var stage = Stage.Build(server);
         var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync());
         Assert.Equal(HttpStatusCode.NoContent, (await payer.Browser.LinkAsync(stage.Bank, "cloud")).Status);
         var second = payer with { Account = (await payer.Browser.GetAsync("/linked-accounts")).Body[1].GetProperty("id").GetGuid() };
@@ -197,7 +238,7 @@ public sealed class SendingLimitTests(PayzoServer server)
     [InlineData("month", "30000000", "5000000")]
     public async Task Fifty_payments_approved_at_the_same_moment_on_two_servers_never_go_over_the_limit(string limit, string mostADay, string mostAMonth)
     {
-        var clock = new FakeTimeProvider(NextMonth.AddDays(14));
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         (string, string)[] settings =
             [server.QuietDatabase, ("Payments:MostSentADay", mostADay), ("Payments:MostSentAMonth", mostAMonth), ("Payments:MostUnderway", "100")];
         await using var one = server.StartWith(Trust, clock, settings);
@@ -221,13 +262,81 @@ public sealed class SendingLimitTests(PayzoServer server)
     }
 
     /// <summary>
+    /// With #38 people can pay a bank account by its number, and not every bank says whose it is. Of the 50,000 lira of a day, at
+    /// most 5,000 can go to such accounts, to all of them together. The rest is there for everybody else.
+    /// </summary>
+    [Fact]
+    public async Task Less_can_be_sent_to_accounts_whose_name_nobody_can_check()
+    {
+        var nameless = new ConcurrentBag<string>();
+        await using var stage = Stage.Build(server, services: services => services.AddScoped<IPaymentAccounts>(
+            provider => new SilentAboutNames(ActivatorUtilities.CreateInstance<PaymentAccounts>(provider), nameless)));
+        var (payer, known, first, second) = (await stage.NewPersonAsync(), await stage.NewPersonAsync(), await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        nameless.Add(first.AccountNumber);
+        nameless.Add(second.AccountNumber);
+
+        var refused = await payer.PrepareAsync(first.Phone, (5_000 * Lira) + 1);
+        Assert.Equal((HttpStatusCode.Conflict, "over-limit"), (refused.Status, refused.Problem));
+        Assert.Equal((5_000 * Lira, "uncheckedName", 50_000 * Lira, 300_000 * Lira), LimitIn(refused.Body.GetProperty("sendingLimit")));
+
+        // Each of these two fits, and both together don't, although they go to different people.
+        var (one, other) = (await payer.IntentAsync(first, 3_000 * Lira), await payer.IntentAsync(second, 2_500 * Lira));
+        var paid = await payer.ApproveAsync(one);
+        Assert.Equal(HttpStatusCode.Created, paid.Status);
+        var tooMuch = await payer.ApproveAsync(other);
+        Assert.Equal((HttpStatusCode.Conflict, "over-limit"), (tooMuch.Status, tooMuch.Problem));
+        Assert.Equal((2_000 * Lira, "uncheckedName", 47_000 * Lira, 297_000 * Lira), LimitIn(tooMuch.Body.GetProperty("sendingLimit")));
+
+        // Everybody else can still get the rest of the day, and that doesn't count here.
+        Assert.Equal((47_000 * Lira, "day", 47_000 * Lira, 297_000 * Lira), await LimitAsync(payer));
+        await payer.PayAsync(known, 46_000 * Lira);
+        Assert.Equal((1_000 * Lira, "day", 1_000 * Lira, 251_000 * Lira), LimitIn((await payer.PrepareAsync(first.Phone, 100)).Body.GetProperty("sendingLimit")));
+
+        // The money of a refused one is there again, and the next day everything is.
+        Assert.Equal("completed", await stage.TurnAsync(paid.Body.GetProperty("id").GetGuid()));
+        await stage.AskAsync($"update payments.payments set state = 'refused' where customer_id = '{await stage.IdOfAsync(payer)}' and amount = 4600000");
+        Assert.Equal(2_000 * Lira, LimitIn((await payer.PrepareAsync(first.Phone, 100)).Body.GetProperty("sendingLimit")).Left);
+        await GoToAsync(stage, stage.Clock.GetUtcNow().AddDays(1), payer);
+        await payer.PayAsync(second, 5_000 * Lira);
+    }
+
+    /// <summary>
+    /// Somebody who can write to the database says that a name was checked, although nobody could. That is under the seal, so the
+    /// intent can't be approved, and the payment isn't sent.
+    /// </summary>
+    [Fact]
+    public async Task Nobody_gets_around_the_lower_limit_by_changing_the_database()
+    {
+        var nameless = new ConcurrentBag<string>();
+        await using var stage = Stage.Build(server, services: services => services.AddScoped<IPaymentAccounts>(
+            provider => new SilentAboutNames(ActivatorUtilities.CreateInstance<PaymentAccounts>(provider), nameless)));
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        nameless.Add(recipient.AccountNumber);
+        var (intent, payment) = (await payer.IntentAsync(recipient, 100), await payer.PayAsync(recipient, 200));
+
+        await stage.AskAsync($"update payments.intents set name_is_checked = true where id = '{intent}'; update payments.payments set name_is_checked = true where id = '{payment}'");
+
+        Assert.Equal("unknown-intent", (await payer.ApproveAsync(intent)).Problem);
+        Assert.Equal("sending", await stage.TurnAsync(payment));
+        Assert.Empty(stage.Messenger.AllOrders);
+        Assert.Equal("BadSeal", await stage.ReportsAsync(payment));
+    }
+
+    [Theory]
+    [InlineData("MostSentADay")]
+    [InlineData("MostSentAMonth")]
+    [InlineData("MostSentADayToUncheckedNames")]
+    public async Task The_server_does_not_start_with_a_limit_that_makes_no_sense(string setting) =>
+        Assert.Contains(setting, await server.RefusesToStartAsync(($"Payments:{setting}", "0")), StringComparison.Ordinal);
+
+    /// <summary>
     /// The bank has limits of its own. It says so only once it has the payment, so the person reads that their bank refused it, and
     /// it isn't Payzo's limit that they meet.
     /// </summary>
     [Fact]
     public async Task A_refusal_because_of_the_banks_own_limit_comes_from_the_bank()
     {
-        await using var stage = Stage.Build(server, core: right => new Strict(right), at: NextMonth.AddDays(14));
+        await using var stage = Stage.Build(server, core: right => new Strict(right));
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
 
         var payment = await payer.PayAsync(recipient, 12_000 * Lira); // Payzo has nothing against it
@@ -237,9 +346,29 @@ public sealed class SendingLimitTests(PayzoServer server)
         Assert.Equal((50_000 * Lira, "day", 50_000 * Lira, 300_000 * Lira), await LimitAsync(payer));
     }
 
-    /// <summary>The next time that a month begins in Damascus. That has been three hours ahead of UTC all year since 2022.</summary>
-    private static DateTimeOffset NextMonth { get; } =
-        new DateTimeOffset(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, TimeSpan.FromHours(3)).AddMonths(1);
+    /// <summary>The next time that a month begins in Damascus, at least some hours from now.</summary>
+    private static DateTimeOffset NextMonth { get; } = BeginningOfMonth(after: 0);
+
+    /// <summary>Damascus has been three hours ahead of UTC all year since 2022.</summary>
+    private static DateTimeOffset BeginningOfMonth(int after)
+    {
+        var tomorrow = DateTime.UtcNow.AddDays(1);
+        return new DateTimeOffset(tomorrow.Year, tomorrow.Month, 1, 0, 0, 0, TimeSpan.FromHours(3)).AddMonths(1 + after).ToUniversalTime();
+    }
+
+    /// <summary>
+    /// Lets time pass, and unlocks the phone afterwards. Somebody uses it on the way, because a session ends after 30 days without.
+    /// Only the clock of the stage can move: the page where people link an account has the real one.
+    /// </summary>
+    private static async Task GoToAsync(Stage stage, DateTimeOffset then, Person person)
+    {
+        while (stage.Clock.GetUtcNow() < then)
+        {
+            var next = stage.Clock.GetUtcNow().AddDays(20);
+            stage.Clock.SetUtcNow(next < then ? next : then);
+            Assert.Equal(HttpStatusCode.NoContent, (await person.Browser.UnlockAsync()).Status);
+        }
+    }
 
     private static async Task<(long Left, string? Kind, long Today, long ThisMonth)> LimitAsync(Person person) =>
         LimitIn((await person.Browser.GetAsync("/sending-limit")).Body);
@@ -262,6 +391,24 @@ public sealed class SendingLimitTests(PayzoServer server)
             subject.IsPayment ? Task.FromResult(new ApprovalCheck(new Approval(subject, "", ApprovedWith.Pin))) : right.CheckAsync(proof, subject, context, cancellationToken);
 
         public Task<IResult?> WhyNoPaymentAsync(CancellationToken cancellationToken) => right.WhyNoPaymentAsync(cancellationToken);
+    }
+
+    /// <summary>Doesn't say whose account it is, for some of them. That is what a bank without this ability does (ADR 0008).</summary>
+    private sealed class SilentAboutNames(IPaymentAccounts right, IEnumerable<string> numbers) : IPaymentAccounts
+    {
+        public Task<bool> HasAnyAsync(CancellationToken cancellationToken) => right.HasAnyAsync(cancellationToken);
+
+        public Task<PaymentAccount?> FindOwnAsync(Guid id, CancellationToken cancellationToken) => right.FindOwnAsync(id, cancellationToken);
+
+        public async Task<PaymentAccount?> FindReceivingAsync(Guid customer, CancellationToken cancellationToken) =>
+            Of(await right.FindReceivingAsync(customer, cancellationToken));
+
+        public async Task<PaymentAccount?> FindReceivingAsync(DatabaseFacade transaction, Guid customer, CancellationToken cancellationToken) =>
+            Of(await right.FindReceivingAsync(transaction, customer, cancellationToken));
+
+        public string NameOf(string bank) => right.NameOf(bank);
+
+        private PaymentAccount? Of(PaymentAccount? account) => account is null ? null : account with { NameIsChecked = !numbers.Contains(account.Number) };
     }
 
     /// <summary>A bank whose customer has sent as much today as it allows.</summary>

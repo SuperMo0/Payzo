@@ -6,6 +6,7 @@ using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Payments.Activity;
+using Payzo.Server.Modules.Payments.Limits;
 using Payzo.Server.Modules.Payments.Recipients;
 using Payzo.Server.Modules.Payments.Repeats;
 using Payzo.Server.Operations;
@@ -26,7 +27,7 @@ internal sealed record MakeIntentRequest(
     [property: Range(1, MakeIntentRequest.MostEver)] long Amount,
     [property: MaxLength(80), PlainText] string? Note) : IValidatableObject
 {
-    /// <summary>The largest whole number that every program reads right (RFC 8259, section 6). The limits come with #37.</summary>
+    /// <summary>The largest whole number that every program reads right (RFC 8259, section 6). How much somebody can really send, <see cref="SendingLimits"/> says.</summary>
     public const long MostEver = 9_007_199_254_740_991;
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
@@ -43,9 +44,10 @@ internal sealed record MakeIntentRequest(
 /// <param name="ExpiresAt">After this it can't be approved any more.</param>
 /// <param name="PaymentId">The payment, once this is approved.</param>
 /// <param name="SamePayment">Another payment of the same amount to the same person, if the app has to say something about it.</param>
+/// <param name="SendingLimit">How much the person can send to this recipient now. This payment counts from when it is approved.</param>
 internal sealed record IntentResponse(
     Guid Id, long Amount, string Currency, long Fee, string Recipient, IntentAccount From, string? Note, DateTimeOffset ExpiresAt, Guid? PaymentId,
-    SamePayment? SamePayment)
+    SamePayment? SamePayment, SendingLimit SendingLimit)
 {
     /// <summary>Never the name or the note, so they can't end up in a log by accident.</summary>
     public override string ToString() => $"{Id}";

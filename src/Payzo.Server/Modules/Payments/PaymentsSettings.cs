@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Payzo.Server.Modules.Payments.Intents;
 
 namespace Payzo.Server.Modules.Payments;
 
@@ -15,8 +16,26 @@ internal sealed class PaymentsSettings : IValidatableObject
     public int MostNewPeopleADay { get; init; } = 20;
 
     /// <summary>
+    /// How much one customer can send in a day, from all their accounts together. Like every amount it is in hundredths of a lira,
+    /// so this is 50,000 lira. A day begins at midnight in Damascus.
+    /// </summary>
+    [Range(1, MakeIntentRequest.MostEver)]
+    public long MostSentADay { get; init; } = 5_000_000;
+
+    /// <summary>The same for a month, which begins with its first day in Damascus: 300,000 lira.</summary>
+    [Range(1, MakeIntentRequest.MostEver)]
+    public long MostSentAMonth { get; init; } = 30_000_000;
+
+    /// <summary>
+    /// How much of that can go in a day to accounts whose bank can't say whose they are: 5,000 lira. Whoever mistypes such a
+    /// number pays a stranger, and no name warns them.
+    /// </summary>
+    [Range(1, MakeIntentRequest.MostEver)]
+    public long MostSentADayToUncheckedNames { get; init; } = 500_000;
+
+    /// <summary>
     /// How many payments can be prepared on one phone in an hour. Each is a row in the database, and nobody pays that often. How much
-    /// money it is, #37 limits.
+    /// money it is has a limit of its own (<see cref="MostSentADay"/>).
     /// </summary>
     [Range(1, 10_000)]
     public int MostIntentsAnHour { get; init; } = 60;

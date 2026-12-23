@@ -32,6 +32,7 @@ public sealed class SealTests(PayzoServer server)
     [InlineData("seal = '0' || substr(seal, 2)")]
     [InlineData("seal = '9' || substr(seal, 2)")] // there is no such version
     [InlineData("note = null")]
+    [InlineData("name_is_checked = false")]
     public async Task A_payment_that_somebody_changed_in_the_database_is_not_sent(string change)
     {
         await using var stage = Stage.Build(server);
@@ -221,6 +222,7 @@ public sealed class SealTests(PayzoServer server)
     [InlineData("to_bank = 'cloud'")]
     [InlineData("expires_at = expires_at + interval '1 day'")]
     [InlineData("note = null")]
+    [InlineData("name_is_checked = false")]
     [InlineData("seal = (select seal from payments.intents where id = '{other}')")]
     public async Task An_intent_that_somebody_changed_in_the_database_cannot_be_approved(string change)
     {
