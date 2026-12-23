@@ -43,7 +43,7 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
         var envelope = message.Envelope;
         // Not of the signed message: whoever sends one again signs it anew. And with a key, because somebody who knows the payment could
         // otherwise try account numbers until the hash is right.
-        var fingerprint = hash.Of("bank-message", $"{envelope.Kind}\n{envelope.AnswerTo}\n{message.Text}");
+        var fingerprint = hash.Of("bank-message", $"{envelope.Kind}\n{message.Text}");
         var checkedWith = JsonSerializer.Serialize(MessageKeys.PublicHalfOf(message.CheckedWith));
         var locked = Handler.EncryptToken(message.Signed, new EncryptingCredentials(keys.Archive, SecurityAlgorithms.RsaOAEP, SecurityAlgorithms.Aes256CbcHmacSha512));
 
