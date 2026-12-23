@@ -574,6 +574,14 @@ test.describe("while a part of the app doesn't come", () => {
   })
 })
 
+/** Lets time go by in the app, second by second. The answers have to arrive before it goes on. */
+async function letPass(page: Page, seconds: number) {
+  for (let second = 0; second < seconds; second++) {
+    await page.clock.runFor(1_000)
+    await page.evaluate(() => new Promise(requestAnimationFrame))
+  }
+}
+
 test("while our server is down, the app asks how a payment stands less and less often", async ({
   page,
 }) => {
@@ -588,16 +596,39 @@ test("while our server is down, the app asks how a payment stands less and less 
     return refuse(route, 500, "x")
   })
 
-  for (let second = 0; second < 100; second++) {
-    await page.clock.runFor(1_000)
-    // The answer has to arrive before the time goes on.
-    await page.evaluate(() => new Promise(requestAnimationFrame))
-  }
+  await letPass(page, 100)
 
   // Every second for 20 seconds, and every five after that: 36. With a second try each time it would be nearly twice as many.
   expect(asked).toBeGreaterThan(25)
   expect(asked).toBeLessThan(45)
   await expect(title(page)).toHaveText("ما زلنا نسأل البنك") // what was known stays
+})
+
+test("while our server is down, it isn't asked every moment what became of an approval either", async ({
+  page,
+}) => {
+  await signUp(page)
+  await page.clock.install()
+  let asked = 0
+  let isDown = false
+  await page.route("**/api/v1/payment-intents/*", (route) => {
+    if (!isDown) return route.fulfill({ json: intentOf() })
+    asked++
+    return refuse(route, 500, "x")
+  })
+  await page.route("**/api/v1/payments", (route) => refuse(route, 500, "x"))
+  await page.goto(`/pay/approve/${idOf(0)}`)
+  await pinIsWanted(page)
+  isDown = true
+  await tapPin(page)
+  await expect(title(page)).toHaveText("لم يصلنا جواب بعد")
+
+  await letPass(page, 60)
+
+  // Five times within ten seconds, and every ten seconds after that.
+  expect(asked).toBeGreaterThan(6)
+  expect(asked).toBeLessThan(15)
+  await expect(title(page)).toHaveText("لم يصلنا جواب بعد")
 })
 
 test("without a name for the payer there is no receipt", async ({ page }) => {
