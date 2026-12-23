@@ -10,6 +10,8 @@
 export function contentComes(main: HTMLElement) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return
   const after = settled ? 240 : 0 // the screen before is still there
+  /** Where the bar still has to arrive. */
+  const last = settled ? 760 : after
   const parts = [...main.children].filter(
     (part) =>
       !part.matches(`[data-moves-itself]${settled ? ", header" : ""}`) &&
@@ -20,7 +22,7 @@ export function contentComes(main: HTMLElement) {
       [{ opacity: 0, transform: "translateY(14px)" }, { transform: "none" }],
       {
         duration: 480,
-        delay: after + i * 40,
+        delay: (part.matches("[data-comes-last]") ? last : after) + i * 40,
         easing: "cubic-bezier(.16, 1, .3, 1)",
         fill: "backwards",
       },

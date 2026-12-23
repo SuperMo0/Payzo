@@ -71,5 +71,6 @@ export function Tab({
       props,
     ),
   })
-  return <li>{link}</li>
+  // The ground of a place stays below the edge of the bar. On some screens the two would end a pixel apart.
+  return <li className={main ? undefined : "pt-1"}>{link}</li>
 }

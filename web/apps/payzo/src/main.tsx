@@ -12,8 +12,8 @@ import { routeTree } from "./routeTree.gen"
 import { queryClient } from "./shared/api/query-client"
 import {
   checkSession,
-  isSignedInHere,
   onSessionChange,
+  whoIsSignedIn,
 } from "./shared/api/session"
 import { checkConnection } from "./shared/connection/connection"
 import { startWords } from "./shared/i18n"
@@ -64,11 +64,14 @@ onSessionChange(() => {
 void checkSession()
 watchUse()
 
-// Whoever isn't signed in sees the first screen next, so its code comes while the server is asked.
-if (!isSignedInHere())
-  for (const id of ["/_visitor", "/_visitor/welcome"] as const)
-    // If it doesn't arrive, the screen asks for it again.
-    router.loadRouteChunk(router.routesById[id])?.catch(() => undefined)
+// Whoever isn't signed in sees the first screen next. Its code comes while the server is asked for the rest.
+void whoIsSignedIn()
+  .then(async (who) => {
+    if (who !== "nobody") return
+    await router.loadRouteChunk(router.routesById["/_visitor"])
+    await router.loadRouteChunk(router.routesById["/_visitor/welcome"])
+  })
+  .catch(() => undefined) // the screen asks again, and shows the error
 
 // The server words some of its answers, so ask for them again in a new language.
 useLook.subscribe((look, before) => {

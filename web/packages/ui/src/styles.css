@@ -7,6 +7,10 @@
 @source ".";
 @source not "./lib/cn-tables.ts";
 
+/* A low phone, such as a cheap one of 360 by 640, and the lowest there are, such as the first iPhone SE. */
+@custom-variant low (@media (max-height: 720px));
+@custom-variant lowest (@media (max-height: 600px));
+
 /*
  * The ground of cards, sheets and dialogs. What people can tap on it stands out from it. The clear
  * border here, and on other components, shows when the phone is set to high contrast, which takes
@@ -29,33 +33,21 @@
  * The ground of a panel in whose upper edge a ball sits, in a round place with soft shoulders. It is the one
  * shape of the brand, and only for something that lands: Scan in the bar, and the logo on the first screen. The
  * element has nothing in it and lies behind the rest, because it would cut that too. `--seat` is the size of the
- * ball. build-the-mix.md in docs/brand/new-look has the shape, in parts of it.
+ * ball. build-the-mix.md in docs/brand/new-look has the shape.
  *
- * The five pictures of the mask are what is left of the panel: all of it below the shoulders without the round
- * place, the strip beside each shoulder, and the shoulders. So nothing at all is drawn across the place. A shape
- * that is cut out of a whole panel leaves a thin line there, where the edge falls between two pixels.
+ * The mask is what is left of the panel: its upper part, which seat.svg draws for screens of up to 2,400 px, what
+ * is beside that, and all that is below. So nothing at all is drawn across the place. A shape that is cut out of a
+ * whole panel leaves a thin line there, where the edge falls between two pixels.
  */
 @utility seat {
-  --shoulders: calc(var(--seat) * 0.1771);
-  --strip: linear-gradient(#000 0 0) no-repeat;
-  --beside: calc(50% - var(--seat) * 0.8042 + 1px) var(--shoulders);
-  --shoulder: calc(var(--seat) * 0.22) var(--shoulders) no-repeat;
-  --round:
-    #000 calc(var(--seat) * 0.22 - 0.5px),
-    transparent calc(var(--seat) * 0.22 + 0.5px);
+  --upper: calc(var(--seat) * 0.72);
+  --beside: calc(50% - var(--seat) * 19.9) calc(var(--upper) + 1px);
+  --whole: linear-gradient(#000 0 0) no-repeat;
   mask:
-    radial-gradient(
-        circle at 50% calc(1px - var(--seat) * 0.1171),
-        transparent calc(var(--seat) * 0.6 - 0.5px),
-        #000 calc(var(--seat) * 0.6 + 0.5px)
-      )
-      0 100% / 100% calc(100% - var(--shoulders) + 1px) no-repeat,
-    var(--strip) 0 0 / var(--beside),
-    var(--strip) 100% 0 / var(--beside),
-    radial-gradient(circle at 0 calc(var(--seat) * 0.22), var(--round))
-      calc(50% - var(--seat) * 0.6942) 0 / var(--shoulder),
-    radial-gradient(circle at 100% calc(var(--seat) * 0.22), var(--round))
-      calc(50% + var(--seat) * 0.6942) 0 / var(--shoulder);
+    url("./seat.svg") 50% 0 / calc(var(--seat) * 40) var(--upper) no-repeat,
+    var(--whole) 0 0 / var(--beside),
+    var(--whole) 100% 0 / var(--beside),
+    var(--whole) 0 100% / 100% calc(100% - var(--upper) + 1px);
   /* High contrast takes our colours away. The border of the panel is what is left, all around it. */
   @media (forced-colors: active) {
     mask: none;

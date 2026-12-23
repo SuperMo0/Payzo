@@ -1,15 +1,20 @@
 [
   {
-    "name": "Page, styles and code of a visitor's first screen",
+    "name": "Page, styles and code of a visitor's first screen, and of the next one",
     "path": [
       "dist/index.html",
-      "dist/assets/index-*.css",
+      "dist/assets/{index,first-screen}-*.css",
       "dist/assets/{first-paint,index,packages,rolldown-runtime,logo,format,error-words,useMutation}-*.js",
-      "dist/assets/{sign-in,route,steps,use-steps,received-code,useTransitionStatus,useLocation,use-language}-*.js",
-      "dist/assets/{code,age,too-young,new-pin,choose-pin,pin,pin-pad,card,approvalResponse.zod,can-use-passkeys}-*.js",
+      "dist/assets/{first-screen,welcome,route,steps,use-language}-*.js",
+      "dist/assets/{sign-in,use-steps,received-code,useTransitionStatus,useLocation,can-use-passkeys}-*.js",
       "dist/assets/approval-????????.js"
     ],
     "limit": "170 kB"
+  },
+  {
+    "name": "Code of the other steps of the sign-in, after Start",
+    "path": "dist/assets/{code,age,too-young,new-pin,choose-pin,pin,pin-pad,approvalResponse.zod}-*.js",
+    "limit": "8 kB"
   },
   {
     "name": "Page, styles and code of a customer's first screen",
@@ -17,7 +22,7 @@
       "dist/index.html",
       "dist/assets/index-*.css",
       "dist/assets/{first-paint,index,packages,rolldown-runtime,logo,format,error-words,useMutation}-*.js",
-      "dist/assets/{_signed-in,route,update-offer,account-words,landmark,me,news,use-last-error,card,list}-*.js",
+      "dist/assets/{_signed-in,route,update-offer,account-words,landmark,arrow-down-left,news,use-last-error,list}-*.js",
       "dist/assets/{lock-screen,proof-pad,pin-pad,scan-face}-*.js"
     ],
     "limit": "170 kB"
@@ -33,13 +38,21 @@
     "limit": "15 kB"
   },
   {
+    "name": "Pictures of a visitor's first screen, in the theme that needs more",
+    "path": [
+      "dist/assets/{letters,ball}-light-*.avif",
+      "dist/assets/{note,coin-orange,coin-sky,coin-light,coin-night}-*.avif"
+    ],
+    "limit": "33 kB"
+  },
+  {
     "name": "Everything the phone keeps",
     "path": [
       "dist/index.html",
       "dist/assets/*.{css,js,woff2}",
       "dist/assets/{letters,ball}-{light,dark}-*.avif",
       "!dist/assets/{install-guide,telemetry}-*",
-      "!dist/assets/{sign-in,steps,use-steps,received-code,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id,approval,approvalResponse.zod}-*",
+      "!dist/assets/{first-screen,welcome,sign-in,steps,use-steps,received-code,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id,approval,approvalResponse.zod}-*",
       "!dist/assets/pin-????????.js",
       "!dist/assets/{link,bank-link}[-.]*",
       "!dist/assets/{banks,bank-links,finish-link,words}-*"

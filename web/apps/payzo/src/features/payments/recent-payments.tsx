@@ -7,8 +7,10 @@ import { useTranslation } from "react-i18next"
 export function RecentPayments() {
   const { t } = useTranslation()
   return (
-    <Card className="mt-4 px-2 pt-4 pb-2">
-      <h2 className="px-3 text-base text-muted">{t("home.recent")}</h2>
+    <Card className="mt-4 px-2 pt-4 pb-2 lowest:mt-3 lowest:pt-3">
+      <h2 className="px-3 text-base text-muted lowest:text-sm">
+        {t("home.recent")}
+      </h2>
       <List>
         <ListRow
           start={<Tile icon={ListIcon} />}

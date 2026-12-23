@@ -76,7 +76,7 @@ function Root() {
             ))}
           </TabBar>
         ) : signingIn ? (
-          <div className="h-bar" />
+          <div className="h-bar [@media(max-height:480px)]:h-0" />
         ) : (
           <div className="h-[env(safe-area-inset-bottom)]" />
         )}

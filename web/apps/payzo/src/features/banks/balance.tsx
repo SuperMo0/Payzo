@@ -64,7 +64,7 @@ export function LargeBalance({ account }: { account: LinkedAccountResponse }) {
   if (isHidden)
     return (
       <Center>
-        <HiddenBalance className="flex min-h-19 items-center text-2xl" />
+        <HiddenBalance className="flex min-h-19 items-center text-2xl lowest:min-h-16" />
         <Label bank={account.bank} isHidden />
       </Center>
     )
@@ -96,7 +96,7 @@ function Label({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="mb-2 flex min-h-11 items-center gap-1 text-sm text-muted">
+    <div className="mb-2 flex min-h-11 items-center gap-1 text-sm text-muted lowest:-my-1 lowest:leading-tight">
       <p>{t(isNow ? "balance.now" : "balance.at", { bank })}</p>
       <IconButton
         icon={isHidden ? EyeOff : Eye}
@@ -121,12 +121,12 @@ function LargeLiveBalance({ account }: { account: LinkedAccountResponse }) {
   return (
     <Center>
       {amount === undefined ? (
-        <Loading className="flex h-19 items-center">
+        <Loading className="flex h-19 items-center lowest:h-16">
           <Skeleton className="h-15 w-60" />
         </Loading>
       ) : (
-        <p className="flex min-h-19 w-full items-center">
-          <Amount amount={amount} large />
+        <p className="flex min-h-19 w-full items-center lowest:min-h-16">
+          <Amount amount={amount} large counts />
         </p>
       )}
       <Label bank={account.bank} isNow={isNow} />
@@ -165,7 +165,18 @@ const Row = ({
 )
 
 function LiveAccountRow(props: AccountRowProps) {
+  const { t } = useTranslation()
   const { amount, problem, isAsking, ask } = useBalance(props.account.id)
+  // The large one has said why already, and so has the line above the bar.
+  if (problem?.isOffline)
+    return (
+      <Row
+        {...props}
+        end={
+          <span className="font-medium text-muted">{t("balance.unknown")}</span>
+        }
+      />
+    )
   if (problem)
     return (
       <Row

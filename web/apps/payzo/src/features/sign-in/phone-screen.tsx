@@ -140,7 +140,10 @@ export function PhoneScreen() {
         </Button>
       </Form>
       {showReceivedCode ? <ReceivedCode onSend={ask} /> : null}
-      <div className="mt-auto flex flex-col items-center gap-3 px-5 pt-8 pb-2 text-center text-sm text-muted">
+      <div
+        data-comes-last
+        className="mt-auto flex flex-col items-center gap-3 px-5 pt-8 pb-2 text-center text-sm text-muted"
+      >
         <p>{t("signIn.about", { age: inDigits(ADULT, look) })}</p>
         <TestMoneyNote />
       </div>

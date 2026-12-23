@@ -7,14 +7,18 @@ import { useTranslation } from "react-i18next"
 export function SendAndReceive() {
   const { t } = useTranslation()
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <Link to="/pay" className={buttonStyle({ wide: true })}>
+    // With large text, one below the other.
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5em),1fr))] gap-2">
+      <Link
+        to="/pay"
+        className={`${buttonStyle({ wide: true })} lowest:min-h-13`}
+      >
         <ArrowUpRight aria-hidden />
         {t("home.send")}
       </Link>
       <Link
         to="/receive"
-        className={buttonStyle({ variant: "secondary", wide: true })}
+        className={`${buttonStyle({ variant: "secondary", wide: true })} lowest:min-h-13`}
       >
         <ArrowDownLeft aria-hidden />
         {t("home.receive")}

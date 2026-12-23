@@ -24,8 +24,11 @@ type MyAccountsProps = {
 
 /** On Home, for somebody with a bank: what they have, and everything that needs one. Otherwise the way to link it. */
 export function MyAccounts({ actions, children }: MyAccountsProps) {
-  // Home has just asked, and shows nothing before the answer.
-  const accounts = useGetLinkedAccounts({ query: { refetchOnMount: false } })
+  // Home has just asked, and shows this only after the answer. So this never asks by itself, not even after an error:
+  // whoever looks at it taps the button, or comes back to Home.
+  const accounts = useGetLinkedAccounts({
+    query: { refetchOnMount: false, retryOnMount: false },
+  })
   const error = useLastError(accounts)
   if (error)
     return (
@@ -97,16 +100,22 @@ function Others({ accounts }: { accounts: LinkedAccountResponse[] }) {
   const { t } = useTranslation()
   const look = useLook()
   return (
-    <Card className="mt-4 px-2 pt-4 pb-2">
-      <h2 className="px-3 text-base text-muted">{t("home.accounts.others")}</h2>
+    <Card className="mt-4 px-2 pt-4 pb-2 lowest:mt-3 lowest:pt-3">
+      <h2 className="px-3 text-base text-muted lowest:text-sm">
+        {t("home.accounts.others")}
+      </h2>
       <List>
         {accounts.map((account) => (
           <AccountRow
             key={account.id}
             account={account}
-            detail={t("home.accounts.ending", {
-              digits: inDigits(account.ending, look),
-            })}
+            detail={
+              <span className="whitespace-nowrap">
+                {t("home.accounts.ending", {
+                  digits: inDigits(account.ending, look),
+                })}
+              </span>
+            }
           />
         ))}
       </List>

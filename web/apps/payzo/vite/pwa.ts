@@ -59,18 +59,18 @@ export const pwa = () =>
     injectManifest: {
       rollupFormat: "iife",
       // Everything a screen can need. What is of no use without a connection stays out: the guide to
-      // add the app, telemetry, the sign-in, linking a bank, and changing the PIN or Face ID. The lock screen stays in,
+      // add the app, telemetry, the first screen and the sign-in, linking a bank, and changing the PIN or Face ID. The lock screen stays in,
       // because it is the first screen after five minutes. `pnpm size` has a limit for the whole, with
       // the same names in `.size-limit.json`.
-      // Of the pictures only the logo in 3D, which stands on Home, and not its WebP copy for old phones,
-      // which is twice as large.
+      // Of the pictures only the logo in 3D, which stands on Home. Not its WebP copy for old phones, which is
+      // twice as large, and not the money around the logo on the first screen.
       globPatterns: [
         "**/*.{html,js,css,woff2}",
         "assets/{letters,ball}-{light,dark}-*.avif",
       ],
       globIgnores: [
         "**/{install-guide,telemetry}-*",
-        "**/{sign-in,steps,use-steps,received-code,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id,approval,approvalResponse.zod}-*",
+        "**/{first-screen,welcome,sign-in,steps,use-steps,received-code,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id,approval,approvalResponse.zod}-*",
         "**/pin-????????.js", // the step of the sign-in, and not the `pin-pad` of the lock screen
         "**/{link,bank-link}[-.]*",
         "**/{banks,bank-links,finish-link,words}-*",

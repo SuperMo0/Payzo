@@ -44,7 +44,7 @@ export function HomeScreen({ children }: { children: ReactNode }) {
           <TestMoneyNote className="mt-1 px-2 py-px" />
         </div>
       </TopRow>
-      <LogoObject className="h-logo" hops />
+      <LogoObject className="h-logo lowest:-mt-2 lowest:h-20" hops />
       {isReady ? (
         children
       ) : error ? (

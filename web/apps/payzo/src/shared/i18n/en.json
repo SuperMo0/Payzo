@@ -141,9 +141,10 @@
     "hide": "Hide the balance",
     "show": "Show the balance",
     "hidden": "The balance is hidden",
+    "unknown": "Not known",
     "notShown": {
       "title": "Your bank doesn’t show us your balance",
-      "text": "You’ll find it in the app of {{bank}}."
+      "text": "You’ll find it at {{bank}} itself."
     },
     "silent": {
       "title": "Your bank isn’t answering",

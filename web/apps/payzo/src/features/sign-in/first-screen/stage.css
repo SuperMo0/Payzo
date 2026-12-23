@@ -54,6 +54,10 @@
     [data-thing] {
       visibility: hidden;
     }
+    /* Somebody types, and the phone's keyboard has made the page this low. The room is for the field and the button. */
+    @media (max-height: 480px) {
+      display: none;
+    }
   }
 }
 
