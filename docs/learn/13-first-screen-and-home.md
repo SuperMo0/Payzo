@@ -40,9 +40,19 @@ It has a second advantage. The ball really is in its new place from the start, a
 
 ## How smooth is it?
 
-A cheap phone has a slow processor, so we made ours six times slower and measured the time between two pictures. Sixty pictures a second means 16.7 milliseconds for each.
+A cheap phone has a slow processor, so we made ours six times slower and measured the time between two pictures, three times each. Sixty pictures a second means 16.7 milliseconds for each.
 
-NUMBERS
+| Moment | Half of all pictures came within | The longest gap |
+| --- | --- | --- |
+| The first screen opens | 16.7 ms | 33 to 50 ms |
+| Start | 16.7 ms | 250 to 417 ms, before anything moves |
+| Back to the first screen | 16.7 ms | 117 to 183 ms, before anything moves |
+| The last digit of the PIN, until Home stands | 16.7 ms | 150 to 200 ms, when Home takes the place of the PIN |
+| Home, while the balance counts up | 16.7 ms | 133 to 200 ms, when Home comes |
+
+So there is one gap at each tap, and it comes before the movement: the phone builds the next screen in that time. From the tap on Start to the first new picture it takes 0.03 seconds on a fast processor and about 0.2 on the slow one. After that, one or two pictures are late, and the rest arrive in time, because the movement itself doesn't need our code any more.
+
+The measurement ran on a computer without a graphics chip, while other work was going on. A real phone has one, but nobody has measured this on a real cheap phone yet.
 
 ## How we know it works
 

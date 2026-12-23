@@ -15,7 +15,10 @@
     margin-inline: -12px;
 
     [data-part="place"] {
-      --seat: min(73cqw, 76cqh); /* the note above it still fits below the first row */
+      --seat: min(
+        73cqw,
+        76cqh
+      ); /* the note above it still fits below the first row */
       inset-block-start: calc(100% - var(--seat) * 0.68);
 
       /* The seat is wider than the screen. While it is still small, on the way back from the sign-in, the ground goes
