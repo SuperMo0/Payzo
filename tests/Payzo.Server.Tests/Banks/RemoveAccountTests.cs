@@ -59,7 +59,7 @@ public sealed class RemoveAccountTests(PayzoServer server)
         Assert.Equal("3", await server.LinksAtTheBankAsync(number));
 
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.RemoveAsync(accounts[0].Id, receiveAt: accounts[2].Id)).Status);
-        Assert.Equal([accounts[1], accounts[2] with { Receives = true }], await _browser.ShownAccountsAsync());
+        Assert.Equal([accounts[1], accounts[2] with { Receives = true, IsChosen = true }], await _browser.ShownAccountsAsync());
 
         // The other one receives nothing, so there is nothing to ask. Nor is there for the last one.
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.RemoveAsync(accounts[1].Id)).Status);

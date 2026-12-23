@@ -84,11 +84,11 @@ test("nobody gets in through the door for servers without a certificate", () => 
   expect(answer).toMatch(/certificate required|error/i)
 })
 
-test("nobody outside the bank reaches the controls that make it difficult", () => {
+test("no door of the bank leads to the controls that make it difficult", () => {
   // Inside the bank they answer. So below it is the way that is missing, and not the controls.
   expect(accountsAtBank("+963944000000")).toEqual([])
 
-  const controls = ["accounts?phone=%2B963944000000", "accounts/jasmine/1"]
+  const controls = ["accounts/search", "accounts/jasmine/1"]
   for (const path of controls) {
     // Through the door for people, at the bank's own port, and at that of the controls.
     expect(ask(`http://test-bank:8090/${path}`), path).toContain("404")
@@ -104,7 +104,8 @@ test("nobody outside the bank reaches the controls that make it difficult", () =
     expect(inside, path).toContain("404 Not Found")
   }
 
-  // The computer that runs the stack doesn't have them either: only what is named here is published.
+  // Other computers don't reach them: only what is named here is published. On Linux, a program on the computer that runs the stack still
+  // does, by the container's own address (TEST-1 in the threat model).
   const { services } = JSON.parse(compose("config", "--format", "json")) as {
     services: Record<string, { ports?: { target: number }[] }>
   }

@@ -16,7 +16,7 @@ partial class GatewayDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223055356_AddArrivals";
+    public override string LastMigrationId => "20261223111245_AddMoneyBack";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -71,6 +71,12 @@ partial class GatewayDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(35)
                     .HasColumnType("character varying(35)")
                     .HasColumnName("reference");
+
+                b.Property<bool>("CameBack")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("came_back");
 
                 b.Property<DateTimeOffset>("CountsUntil")
                     .HasColumnType("timestamp with time zone")

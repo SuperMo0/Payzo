@@ -29,7 +29,7 @@ const PIN_ASKED = "اكتب رقمك السري"
 const HOME = "أهلاً بك في بايزو"
 
 async function askForCode(page: Page, phone: string) {
-  await page.goto("/")
+  await page.goto("/sign-in")
   await number(page).fill(phone)
   await send(page).tap()
   await expect(title(page)).toHaveText(CODE)
@@ -82,7 +82,7 @@ test("nobody can tell from the screen whether a number has an account", async ({
 test("a number that can't have an account is explained, and corrected", async ({
   page,
 }) => {
-  await page.goto("/")
+  await page.goto("/sign-in")
   await send(page).tap()
   await expect(page.getByText("اكتب رقم هاتفك.")).toBeVisible()
   await expect(number(page)).toBeFocused()
@@ -126,7 +126,7 @@ test("whoever can't see the screen hears what each field is for", async ({
 
 test("whoever taps twice gets one code", async ({ page, request }) => {
   const phone = newNumber()
-  await page.goto("/")
+  await page.goto("/sign-in")
   await number(page).fill(phone)
   // Slow enough for the second tap to come before the answer.
   await page.route("**/api/v1/sign-in/code", async (route) => {
@@ -248,7 +248,7 @@ test("whoever holds the phone gets a code, however many strangers asked for", as
 }) => {
   const phone = newNumber()
   await useUpCodes(page, phone)
-  await page.goto("/")
+  await page.goto("/sign-in")
   await number(page).fill(phone)
   await send(page).tap()
   await expect(page.getByRole("alert")).toHaveText(
@@ -291,7 +291,7 @@ test("also on the screen for the code, a received code brings a new one", async 
 test("another number has nothing to do with the limit of the first", async ({
   page,
 }) => {
-  await page.goto("/")
+  await page.goto("/sign-in")
   await page.route(
     "**/api/v1/sign-in/code",
     (route) => refuse(route, 429, "too-many-wrong-codes", 1800),
@@ -314,7 +314,7 @@ test("another number has nothing to do with the limit of the first", async ({
 test("somebody without Telegram is told that codes only come that way for now", async ({
   page,
 }) => {
-  await page.goto("/")
+  await page.goto("/sign-in")
   await expect(page.getByRole("main")).toContainText(
     "سنرسل إليه رمزاً في تيليغرام",
   )
@@ -351,7 +351,7 @@ for (const [problem, wait, words] of [
   }) => {
     test.slow() // a new code can be asked for after half a minute
     const phone = newNumber()
-    await page.goto("/")
+    await page.goto("/sign-in")
     await page.route(
       "**/api/v1/sign-in/{code,new-code}",
       (route) => refuse(route, 503, problem, wait),
@@ -438,7 +438,7 @@ test("the phone solves its sum while somebody types, and nobody notices", async 
     if (request.url().endsWith("/bot-check")) solved.push("asked")
     if (request.url().endsWith("/sign-in/code")) solved.push("sent")
   })
-  await page.goto("/")
+  await page.goto("/sign-in")
   await expect(title(page)).toHaveText(NUMBER)
   expect(solved).toEqual([]) // nobody typed yet, so the phone does nothing
 
@@ -466,7 +466,7 @@ test("a phone without background workers solves it too", async ({ page }) => {
 test("a sum that failed while somebody typed is solved again when they send", async ({
   page,
 }) => {
-  await page.goto("/")
+  await page.goto("/sign-in")
   await expect(title(page)).toHaveText(NUMBER)
   await page.context().setOffline(true)
   const failed = page.waitForEvent("requestfailed", (request) =>
@@ -484,7 +484,7 @@ test("a sum that failed while somebody typed is solved again when they send", as
 test("when our own server fails, the app doesn't blame the phone", async ({
   page,
 }) => {
-  await page.goto("/")
+  await page.goto("/sign-in")
   await page.route("**/api/v1/sign-in/bot-check", (route) =>
     route.fulfill({ status: 500, json: { status: 500 } }),
   )
@@ -503,7 +503,7 @@ test("a phone that can't solve the sum hears what to do", async ({ page }) => {
     if (!sessionStorage.getItem("newer browser"))
       Object.defineProperty(crypto, "subtle", { value: undefined })
   })
-  await page.goto("/")
+  await page.goto("/sign-in")
   await number(page).fill(newNumber())
   await send(page).tap()
 
@@ -625,7 +625,7 @@ test("without a connection, every step says so and can be tried again", async ({
 }) => {
   const phone = newNumber()
   const offline = "تعذّر الاتصال ببايزو الآن"
-  await page.goto("/")
+  await page.goto("/sign-in")
 
   await number(page).fill(phone)
   await page.context().setOffline(true)
@@ -710,18 +710,18 @@ test("a second tab follows the first", async ({ page, context }) => {
   await expect(title(second)).toHaveText(HOME)
 })
 
-test("the first screen says what Payzo is and who it is for", async ({
+test("the first step says what Payzo is and who it is for", async ({
   page,
 }) => {
-  await page.goto("/")
+  await page.goto("/sign-in")
 
   await expect(page.getByRole("main")).toContainText(
     /بايزو تطبيق لإرسال المال واستلامه بالليرة من حسابك في البنك، لمن بلغوا \D?18\D? سنة\./,
   )
 })
 
-test("on the first screen, the language can be changed", async ({ page }) => {
-  await page.goto("/")
+test("on the first step, the language can be changed", async ({ page }) => {
+  await page.goto("/sign-in")
   await page.getByRole("button", { name: "English" }).tap()
   await expect(title(page)).toHaveText("What’s your phone number?")
 

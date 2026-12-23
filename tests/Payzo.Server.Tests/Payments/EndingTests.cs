@@ -151,10 +151,13 @@ public sealed class EndingTests(PayzoServer server)
     [InlineData(320, "refused")] // an order counts for five minutes
     public async Task A_slow_bank_is_waited_for(int seconds, string ending)
     {
-        await using var stage = Stage.Build(server, controls: true, settings: Impatient);
+        await using var stage = Stage.Build(server, controls: true);
         var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
+        await stage.PayOnceAsync();
         await stage.TellBankAsync(payer, new(WaitsSeconds: seconds));
         var payment = await payer.PayAsync(recipient, 75_000);
+        var before = stage.Messenger.AllOrders.Length;
+        stage.Messenger.GivesUpAfter = () => stage.Clock.IsWaitedForAsync(seconds * Second); // the order is in the bank's queue
 
         Assert.Equal("sending", await stage.TurnAsync(payment));
         Assert.Equal("checking", await stage.TurnAsync(payment, 10 * Second));
@@ -170,22 +173,29 @@ public sealed class EndingTests(PayzoServer server)
         Assert.Equal(ending, await stage.TurnAsync(payment, Minute));
         var moved = ending == "completed" ? 75_000 : 0;
         Assert.Equal((AllMoney - moved, AllMoney + moved), (await stage.MoneyAsync(payer), await stage.MoneyAsync(recipient)));
-        Assert.Single(stage.Messenger.AllOrders); // the bank had shown that it has it
+        Assert.Equal(before + 1, stage.Messenger.AllOrders.Length); // the bank had shown that it has it
     }
 
     /// <summary>The bank has paid, and says nothing at all. Nobody guesses, for as long as that takes, and people are told.</summary>
     [Fact]
     public async Task A_silent_bank_leaves_the_payment_open_until_it_speaks_again()
     {
-        await using var stage = Stage.Build(server, controls: true, settings: Impatient);
+        await using var stage = Stage.Build(server, controls: true);
         var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
+        await stage.PayOnceAsync();
         await stage.TellBankAsync(payer, new(IsSilent: true));
         var payment = await payer.PayAsync(recipient, 75_000);
-
+        stage.Messenger.GivesUpAfter = () => UntilAsync(async () => await stage.MoneyAsync(recipient) > AllMoney);
+        stage.Messenger.Questions = Messenger.Lost;
         Assert.Equal("sending", await stage.TurnAsync(payment));
-        foreach (var later in (TimeSpan[])[10 * Second, 16 * Minute, TimeSpan.FromDays(2)])
+
+        stage.Messenger.Questions = Messenger.Through;
+        await using (var impatient = stage.StartAgain(settings: Impatient))
         {
-            Assert.Equal("checking", await stage.TurnAsync(payment, later));
+            foreach (var later in (TimeSpan[])[10 * Second, 16 * Minute, TimeSpan.FromDays(2)])
+            {
+                Assert.Equal("checking", await impatient.TurnAsync(payment, later));
+            }
         }
 
         Assert.Equal("NoAnswer", await stage.ReportsAsync(payment));

@@ -15,12 +15,19 @@ namespace Payzo.Server.Modules.Banks.Linking;
 
 /// <summary>An account of the current customer that can be used.</summary>
 /// <param name="Name">The full name of its owner, as this bank has it. Others see the name of the account that they pay.</param>
-/// <param name="Receives">
-/// Whether money for the customer arrives here. Of all their accounts, exactly one does. If that is one that can't be used any
-/// more, none of these does, until the customer links or chooses another.
+/// <param name="IsChosen">Whether this is the one of all their accounts where money for the customer should arrive. At most one is.</param>
+/// <param name="CanReceive">
+/// Whether money can arrive here at all. It can't at a bank whose connection isn't fit for payments
+/// (<see cref="IBankConnection.IsFitForPayments"/>).
 /// </param>
-internal sealed record UsableAccount(Guid Id, Bank Bank, string Number, string Name, string Access, DateTimeOffset LinkedAt, bool Receives)
+internal sealed record UsableAccount(Guid Id, Bank Bank, string Number, string Name, string Access, DateTimeOffset LinkedAt, bool IsChosen, bool CanReceive)
 {
+    /// <summary>
+    /// Whether money for the customer arrives here now. If the one that is chosen can't get any, or can't be used any more, none of them does
+    /// until the customer chooses or links another.
+    /// </summary>
+    public bool Receives => IsChosen && CanReceive;
+
     /// <summary>Never what is in it, so that can't end up in a log by accident.</summary>
     public override string ToString() => $"{Id} at {Bank.Id}";
 }
@@ -42,6 +49,17 @@ internal enum LinkOutcome
 /// <param name="Unused">The permission that the account was used with until now, if it was linked before. It goes back to the bank.</param>
 internal sealed record LinkResult(LinkOutcome Outcome, UnusedPermission? Unused = null);
 
+internal enum ReceiveOutcome
+{
+    Receives,
+
+    /// <summary>The customer has no such account.</summary>
+    UnknownAccount,
+
+    /// <summary>Payzo sends no money to this bank.</summary>
+    CannotReceive,
+}
+
 internal enum RemoveOutcome
 {
     Removed,
@@ -49,7 +67,10 @@ internal enum RemoveOutcome
     /// <summary>The customer has no such account, or not the one where money should arrive instead.</summary>
     UnknownAccount,
 
-    /// <summary>Money arrives in this account, and the customer has others. They have to say which one takes its place.</summary>
+    /// <summary>The one where money should arrive instead can't get any.</summary>
+    CannotReceive,
+
+    /// <summary>Money should arrive in this account, and the customer has others that can get it. They have to say which one takes its place.</summary>
     ChooseReceivingAccount,
 
     /// <summary>A payment from this account is still on its way.</summary>
@@ -70,7 +91,7 @@ internal sealed partial class LinkedAccounts(
 {
     /// <summary>
     /// Links an account to the current customer, or renews the link if it is there already. If money arrives in none of the
-    /// accounts that they can use, it arrives in this one from then on.
+    /// accounts that they can use, it arrives in this one from then on. If this one can't get any, what they chose before stays.
     /// </summary>
     /// <param name="given">The permission that came with it, from where <see cref="UnusedPermissions.KeepAsync"/> has kept it. If the account isn't linked, it is still there.</param>
     public async Task<LinkResult> LinkAsync(LinkedAtBank linked, UnusedPermission given, CancellationToken cancellationToken)
@@ -114,7 +135,8 @@ internal sealed partial class LinkedAccounts(
             on conflict (customer_id, account_lookup) do update set name = excluded.name, access = excluded.access, linked_at = excluded.linked_at
             """,
             cancellationToken);
-        if (!receivesSomewhere)
+        // The very first account is chosen by the database, also if it can't get money yet. That goes on record like any other choice.
+        if (!receivesSomewhere && (CanReceive(linked.Bank.Id) || (before is null && await HasThePlaceAsync(id, cancellationToken))))
         {
             await SetReceivingAsync(id, linked.Bank.Id, cancellationToken);
         }
@@ -133,44 +155,41 @@ internal sealed partial class LinkedAccounts(
     }
 
     /// <summary>The account where a customer gets money, read over the transaction of another module, which is for that customer now.</summary>
-    /// <returns>Null if money arrives in none that can be used.</returns>
+    /// <returns>Null if money arrives in none of them now.</returns>
     public async Task<UsableAccount?> FindReceivingAsync(DatabaseFacade transaction, Guid owner, CancellationToken cancellationToken)
     {
         _ = transaction.CurrentTransaction ?? throw new InvalidOperationException("Start a transaction first.");
         var row = await transaction.SqlQuery<ReceivingRow>(
             $"""
             select account.id, account.bank, account.account_lookup, account.account_number, account.name, account.access, account.linked_at
-            from banks.linked_accounts account join banks.receiving_accounts receiving on receiving.account_id = account.id
+            from banks.linked_accounts account join banks.receiving_accounts receiving on receiving.account_id = account.id and receiving.is_chosen
             """).SingleOrDefaultAsync(cancellationToken);
-        return row is not null && TryOpen(row.ToAccount(owner), receives: true, out var usable) ? usable : null;
-    }
-
-    /// <summary>Whether the current customer has all of these accounts.</summary>
-    public async Task<bool> HasAsync(IEnumerable<Guid> accounts, CancellationToken cancellationToken)
-    {
-        var all = (await AllAsync(cancellationToken)).Select(one => one.Id).ToList();
-        return accounts.All(all.Contains);
+        return row is not null && TryOpen(row.ToAccount(owner), isChosen: true, out var usable) && usable.Receives ? usable : null;
     }
 
     /// <summary>Lets money arrive in this account from now on, and in no other.</summary>
-    /// <returns>False if the customer has no such account.</returns>
-    public async Task<bool> ReceiveAtAsync(Approval approval, Guid account, CancellationToken cancellationToken)
+    public async Task<ReceiveOutcome> ReceiveAtAsync(Approval approval, Guid account, CancellationToken cancellationToken)
     {
         approval.MustBeFor(ApprovalSubject.ReceiveAt(account));
 
         await using var transaction = await BeginChangeAsync(cancellationToken);
         if ((await ReadAsync(cancellationToken)).SingleOrDefault(one => one.Id == account) is not { } chosen)
         {
-            return false;
+            return ReceiveOutcome.UnknownAccount;
         }
 
-        if (!chosen.Receives)
+        if (!chosen.CanReceive)
+        {
+            return ReceiveOutcome.CannotReceive;
+        }
+
+        if (!chosen.IsChosen)
         {
             await SetReceivingAsync(account, chosen.Bank.Id, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 
-        return true;
+        return ReceiveOutcome.Receives;
     }
 
     /// <summary>
@@ -178,7 +197,10 @@ internal sealed partial class LinkedAccounts(
     /// afterwards, with <see cref="UnusedPermissions.GiveBackAsync"/>. A payment of the past has its own copy of what its
     /// history shows, and needs nothing from here.
     /// </summary>
-    /// <param name="receiveAt">Where money arrives from then on. Only whoever removes the account where it arrives now has to say it.</param>
+    /// <param name="receiveAt">
+    /// Where money arrives from then on. Only whoever removes the account where it should arrive now has to say it, and only if another one can
+    /// get it: Payzo never chooses one of them by itself.
+    /// </param>
     public async Task<RemoveResult> RemoveAsync(Approval approval, Guid account, Guid? receiveAt, CancellationToken cancellationToken)
     {
         approval.MustBeFor(ApprovalSubject.RemoveAccount(account, receiveAt));
@@ -192,7 +214,12 @@ internal sealed partial class LinkedAccounts(
             return new(RemoveOutcome.UnknownAccount);
         }
 
-        if (removed.Receives && next is null && others.Count > 0)
+        if (next is { CanReceive: false })
+        {
+            return new(RemoveOutcome.CannotReceive);
+        }
+
+        if (removed.IsChosen && next is null && others.Any(one => one.CanReceive))
         {
             return new(RemoveOutcome.ChooseReceivingAccount);
         }
@@ -208,7 +235,7 @@ internal sealed partial class LinkedAccounts(
         {
             await SetReceivingAsync(next.Id, next.Bank.Id, cancellationToken);
         }
-        else if (removed.Receives)
+        else if (await HasThePlaceAsync(account, cancellationToken))
         {
             await LeaveReceivingAsync(account, cancellationToken);
         }
@@ -239,44 +266,50 @@ internal sealed partial class LinkedAccounts(
             from account in database.LinkedAccounts
             join receiving in database.ReceivingAccounts on account.CustomerId equals receiving.CustomerId
             orderby account.Id
-            select new { Account = account, Receives = receiving.AccountId == account.Id }).AsNoTracking().ToListAsync(cancellationToken);
-        return [.. accounts.Select(one => TryOpen(one.Account, one.Receives, out var usable) ? usable : null).OfType<UsableAccount>()];
+            select new { Account = account, IsChosen = receiving.AccountId == account.Id && receiving.IsChosen }).AsNoTracking().ToListAsync(cancellationToken);
+        return [.. accounts.Select(one => TryOpen(one.Account, one.IsChosen, out var usable) ? usable : null).OfType<UsableAccount>()];
     }
+
+    private bool CanReceive(string bank) => banks.Find(bank)?.Connection.IsFitForPayments is true;
+
+    /// <summary>Whether this is the account in the customer's row, chosen or not. It can't be deleted before another one is there.</summary>
+    private Task<bool> HasThePlaceAsync(Guid account, CancellationToken cancellationToken) =>
+        database.ReceivingAccounts.AnyAsync(mine => mine.CustomerId == customer.Id && mine.AccountId == account, cancellationToken);
 
     /// <summary>Whoever has an account has a row for this already: the database adds it with the first one.</summary>
     private async Task SetReceivingAsync(Guid account, string bank, CancellationToken cancellationToken)
     {
-        await PointAtAsync(account, cancellationToken);
+        await PointAtAsync(account, isChosen: true, cancellationToken);
         await AuditAsync(new AuditDetails.ReceivingAccountChanged(account, new(bank)), cancellationToken);
         ReceivesAt(customer.Id, account);
     }
 
-    private Task<int> PointAtAsync(Guid account, CancellationToken cancellationToken) =>
+    private Task<int> PointAtAsync(Guid account, bool isChosen, CancellationToken cancellationToken) =>
         database.ReceivingAccounts.Where(mine => mine.CustomerId == customer.Id)
-            .ExecuteUpdateAsync(mine => mine.SetProperty(one => one.AccountId, account), cancellationToken);
+            .ExecuteUpdateAsync(mine => mine.SetProperty(one => one.AccountId, account).SetProperty(one => one.IsChosen, isChosen), cancellationToken);
 
     /// <summary>Who changed where a customer's money goes, or from where it can come, stays on record (docs/adr/0006-audit-log.md).</summary>
     private Task AuditAsync(AuditDetails what, CancellationToken cancellationToken) =>
         audit.AddAsync(database.Database, new(AuditActor.Customer(customer.Id), PaymentId: null, LedgerEntryId: null, what), cancellationToken);
 
     /// <summary>
-    /// For the last account that the person sees. There can still be one that Payzo can't use any more, such as one at a bank
-    /// that it doesn't reach now. The database wants one of them to have this place, so it is that one. No money arrives there,
-    /// and the next account that the person links takes its place.
+    /// For the last account that can get money. There can still be one that can't, such as one at a bank that Payzo doesn't reach now, or
+    /// that was stopped. The database wants one of them to have this place, so the oldest gets it, with the note that nobody has chosen it. So
+    /// no money arrives there, also not when its bank is back, until the person chooses it or links one that can get money.
     /// </summary>
     private async Task LeaveReceivingAsync(Guid account, CancellationToken cancellationToken)
     {
-        var hidden = await database.LinkedAccounts.Where(one => one.Id != account).Select(one => (Guid?)one.Id).FirstOrDefaultAsync(cancellationToken);
-        if (hidden is not null)
+        var other = await database.LinkedAccounts.Where(one => one.Id != account).OrderBy(one => one.Id).Select(one => (Guid?)one.Id).FirstOrDefaultAsync(cancellationToken);
+        if (other is not null)
         {
-            await PointAtAsync(hidden.Value, cancellationToken);
+            await PointAtAsync(other.Value, isChosen: false, cancellationToken);
             return;
         }
 
         await database.ReceivingAccounts.Where(mine => mine.CustomerId == customer.Id).ExecuteDeleteAsync(cancellationToken);
     }
 
-    private bool TryOpen(LinkedAccount account, bool receives, [NotNullWhen(true)] out UsableAccount? usable)
+    private bool TryOpen(LinkedAccount account, bool isChosen, [NotNullWhen(true)] out UsableAccount? usable)
     {
         usable = null;
         if (banks.Find(account.Bank) is not { Bank: var bank })
@@ -298,7 +331,8 @@ internal sealed partial class LinkedAccounts(
                 encryption.Decrypt(name, Place(account.CustomerId, "name", account.Bank, account.AccountLookup)),
                 encryption.Decrypt(account.Access, Place(account.CustomerId, "access", account.Bank, account.AccountLookup)),
                 account.LinkedAt,
-                receives);
+                isChosen,
+                CanReceive(account.Bank));
             return true;
         }
         catch (CryptographicException)

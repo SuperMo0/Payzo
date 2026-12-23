@@ -16,7 +16,7 @@ partial class BanksDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223124508_AddKeptMessages";
+    public override string LastMigrationId => "20261223140326_AddKeptMessages";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -166,6 +166,12 @@ partial class BanksDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("AccountId")
                     .HasColumnType("uuid")
                     .HasColumnName("account_id");
+
+                b.Property<bool>("IsChosen")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("is_chosen");
 
                 b.HasKey("CustomerId")
                     .HasName("pk_receiving_accounts");

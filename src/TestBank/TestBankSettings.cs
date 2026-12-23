@@ -43,4 +43,10 @@ internal sealed class TestBankSettings
     /// </summary>
     [Range(0, 65_535)]
     public int ControlsPort { get; init; }
+
+    /// <summary>
+    /// Whether other computers reach the controls too. They need no password, so by themselves they are only for programs on the bank's own
+    /// computer. compose.yaml says yes, because there each container is a computer of its own.
+    /// </summary>
+    public bool ControlsForOtherComputers { get; init; }
 }

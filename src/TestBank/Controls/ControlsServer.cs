@@ -11,7 +11,8 @@ internal static class ControlsExtensions
 {
     /// <summary>
     /// Adds the controls, but only if the settings give them a port. Without one, there is no code in the way of a payment that would look at
-    /// them, and no address that would take one. Where the public signs up, the bank doesn't even start with them.
+    /// them, and no address that would take one. Where the public may sign up, the bank doesn't even start with them. That is everywhere but in
+    /// the two environments named here, also where somebody has written "Prod".
     /// </summary>
     public static void AddTestControls(this IHostApplicationBuilder builder)
     {
@@ -21,10 +22,10 @@ internal static class ControlsExtensions
             return;
         }
 
-        if (builder.Environment.IsProduction())
+        if (!builder.Environment.IsDevelopment() && !builder.Environment.IsStaging())
         {
             throw new InvalidOperationException(
-                $"{setting} is for a developer's computer, for tests and for staging. In production, nobody may tell the bank how to behave.");
+                $"{setting} is for a developer's computer, for tests and for staging, and this is \"{builder.Environment.EnvironmentName}\". Where the public signs up, nobody may tell the bank how to behave.");
         }
 
         builder.Services.AddScoped<TestControls>();
@@ -47,7 +48,17 @@ internal sealed class ControlsServer(IServiceProvider bank, IOptions<TestBankSet
     {
         // An empty one, because the usual one would also listen where the settings tell the bank to.
         var builder = WebApplication.CreateEmptyBuilder(new());
-        builder.WebHost.UseKestrelCore().ConfigureKestrel(options => options.ListenAnyIP(settings.Value.ControlsPort));
+        builder.WebHost.UseKestrelCore().ConfigureKestrel(options =>
+        {
+            if (settings.Value.ControlsForOtherComputers)
+            {
+                options.ListenAnyIP(settings.Value.ControlsPort);
+            }
+            else
+            {
+                options.ListenLocalhost(settings.Value.ControlsPort);
+            }
+        });
         builder.Services.AddRoutingCore();
         builder.Services.AddSingleton(loggers);
         builder.Services.ConfigureHttpJsonOptions(options =>
@@ -67,8 +78,8 @@ internal sealed class ControlsServer(IServiceProvider bank, IOptions<TestBankSet
 
     private void Map(IEndpointRouteBuilder app)
     {
-        app.MapGet("/accounts", (string phone, CancellationToken cancellationToken) =>
-            WithAsync(async controls => Results.Ok(await controls.FindAsync(phone, cancellationToken))));
+        app.MapPost("/accounts/search", (WhoseAccounts person, CancellationToken cancellationToken) =>
+            WhatIsWrong(person) is { } problem ? Task.FromResult(problem) : WithAsync(async controls => Results.Ok(await controls.FindAsync(person.Phone, cancellationToken))));
 
         app.MapPost("/accounts/{bankId}/{number}", (string bankId, string number, Wish wish, CancellationToken cancellationToken) =>
             (WhatIsWrong(wish) ?? WhatIsWrong(wish.GivesBack)) is { } problem

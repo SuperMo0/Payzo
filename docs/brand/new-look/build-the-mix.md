@@ -109,9 +109,9 @@ Readex Pro has no digits of equal width, so a counting number changes its width.
 It's the one shape of the brand, and it's used **only where something lands**: Scan in the bar, the first screen, sent, and money arrives.
 
 - For a ball with the diameter `b`: the hole has the radius 0.6b, its centre is 0.06b below the panel's edge, and its two shoulders have the radius 0.22b. The ball's top is 0.44b above the edge.
-- Shape: `build/seat-hole.svg`. In the sketch it's a mask: size `1.64b × 0.72b`, placed at `50% −0.06b`, cut out with `mask-composite: exclude` (`-webkit-mask-composite: xor`).
-- **A trap:** where the panel's edge falls between two pixels, a thin line stays across the hole. Cut the first pixel off with `clip-path: inset(1px 0 0 round <the panel's corners>)`. The sketch does this. Look at it with a pixel ratio of 2.625, where the line was strongest.
-- Sizes of `b`: bar 60, sent and money arrives `min(112px, 29cqw, 14cqh)`, first screen `min(73cqw, (100cqh − 352px) / 1.16)`.
+- Shape: `web/packages/ui/src/seat.svg`, which the class `seat` uses as a mask. The sketch cuts a hole out of the whole panel instead, with `mask-composite: exclude`.
+- **A trap:** where the panel's edge falls between two pixels, a hole that is cut out leaves a thin line across it. The sketch hides that by cutting off the first pixel. The app draws only what is left of the panel, so there is nothing that could stay. `home.spec.ts` looks at it with four pixel ratios, also 2.625, where the line was strongest.
+- Sizes of `b`: bar 60, sent and money arrives `min(112px, 29cqw, 14cqh)`, first screen `min(73cqw, 76cqh)` of the room that the words leave (`stage.css`).
 - In forced colours (high contrast on Windows), the panel needs a border.
 
 ## 6. Screens
@@ -122,22 +122,23 @@ The bar has five places: Home, Pay, Scan, Activity, Me. "أموال تجريبي
 
 A light blue ball sits in a giant seat, and the logo stands on it as a 3D object. The lower half is night blue: "من يدك إلى يدهم.", one sentence that ends with **"في ثوانٍ" ("in seconds"), which has to stay**, the orange button, "لديّ حساب", and the note about test money.
 
-**The first screen is the bar, five times as large.** When somebody presses Start, it shrinks until it is the bar, and the ball becomes Scan (section 7).
+**The first screen is the bar, five times as large.** When somebody presses Start, it shrinks until it is the bar, and the ball becomes Scan (section 7). In the app, the sign-in lies between the two. So the bar stays there during the steps, empty, with the logo on its small ball. When the person is in, the ball turns orange and becomes Scan, the other places appear, and the logo goes up to Home.
 
 Around the ball are five small things: a note and four coins, together **18.6 kB** as AVIF.
 
-Places as parts of the ball's size `B`, from its middle (x to the right, y down), and the width:
+Places as parts of the ball's size `B`, from its middle (x to the right, y down), and the width. They are in `stage.css`:
 
 | Picture | x, y, width |
 | --- | --- |
-| `note`, turned −4° | −.45, −.44, .46 |
+| `note`, turned −4° | −.443, −.44, .46 |
 | `coin-orange` | .47, .33, .35 |
-| `coin-sky`, turned 6° | .54, −.40, .27 |
+| `coin-sky`, turned 6° | .53, −.40, .27 |
 | `coin-light`, −8°, blurred 1.2 px, behind the ball | .14, −.77, .16 |
-| `coin-night`, turned 8° | −.60, −.02, .17 |
+| `coin-night`, turned 8° | −.585, −.02, .17 |
 
 - They are decoration: `alt=""`, `pointer-events: none`, never behind words, never under a button.
-- The far one is hidden when the screen is lower than 760 px (830 px in English, because the title has two lines). Below 640 px, the others move 10% closer to the middle.
+- The far one is hidden when the screen is lower than 760 px (830 px in English, because the title has two lines). The others keep their places on every phone, because they are parts of the ball, and the ball gets smaller with the room.
+- In the app they float for three seconds and then rest. People must be able to stop what moves by itself for longer than five seconds (WCAG 2.2.2).
 - They load **after** the text. If they are late or fail, the screen is complete without them.
 
 ### Home
@@ -228,7 +229,7 @@ Only `transform`, `opacity` and `clip-path` move. With a six times slower proces
 | Back to Home | The large amount becomes the small one in the list, the row lights up, and the balance counts | 560; balance 700 after 480; light 1500 |
 | Small message | Comes down, the arrow drops into its tile | Soft; out 240 |
 | Pull to refresh | The dot of the logo flies up and bounces back | 760 |
-| Every 6 s on Home | The dot hops to the other letter and back, only while it can be seen | 1900 |
+| On Home, and when somebody comes back to the app | The dot hops to the other letter and back, once. In the sketch it does so every 6 s (see "First screen" for why) | 1900, after 3600 |
 
 - **The real answer decides, not the movement.** The balls jump for as long as the bank takes. "وصلت!" comes only after the server says that the money has arrived.
 - **Nobody has to wait for a movement.** Everything can be tapped while it plays, and the next tap ends it.
@@ -245,8 +246,7 @@ Only `transform`, `opacity` and `clip-path` move. With a six times slower proces
 | The flat logo, now in `docs/brand` | Mark and name in both scripts, on light, on dark, in one colour, and the app icon. `pnpm brand` makes them from the drawing |
 | `letters-{light,dark}`, `ball-{light,dark}`, now in `web/packages/ui/src/logo` | The 3D logo, 640 × 576, and its dot, 170 × 170, as AVIF and WebP. The dot is a picture of its own, because it moves. It lies at 54.3% from the left and 13.78% from the top, and is 21.1% wide |
 | `object/letters.py`, `finish.py`, `letters.json` | How they were made (give `finish.py` that folder for the result): Blender 5.3.1 as a Python module (`pip install bpy`), no window needed |
-| `things/*` | The things on the first screen, and `scatter.py`, `sprites.py`, `outlines.py`, `note.py`, which make them. All are our own drawings. The note and the coins are invented and carry only "ل.س" |
-| `seat-hole.svg` | The shape of the seat |
+| The things on the first screen, now in `web/apps/payzo/src/features/sign-in/first-screen/things` | `scatter.py`, `sprites.py`, `outlines.py` and `note.py` in `things` make them. All are our own drawings. The note and the coins are invented and carry only "ل.س" |
 
 After changing the drawing, run `pnpm brand` in `web/`. The app icon stays orange, so that people find it among others.
 

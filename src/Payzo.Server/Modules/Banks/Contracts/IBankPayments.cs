@@ -53,7 +53,10 @@ internal enum SendOutcome
     /// <summary>It didn't go out: the person has removed the account, or their bank gives no permission for it any more.</summary>
     NoPermission,
 
-    /// <summary>It didn't go out: Payzo doesn't use this bank for payments any more (<see cref="IBankPayments.IsFitForPayments"/>).</summary>
+    /// <summary>
+    /// It didn't go out: Payzo doesn't use one of the two banks for payments any more (<see cref="IBankPayments.IsFitForPayments"/>). That
+    /// says nothing about an instruction that went out before.
+    /// </summary>
     NotFit,
 
     /// <summary>The bank's signed answer was about something else than this payment, and somebody has to look at that.</summary>

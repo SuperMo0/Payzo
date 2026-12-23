@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { TooYoungScreen } from "@/features/sign-in/too-young-screen"
+import { AgeScreen } from "@/features/sign-in/age-screen"
 
-export const Route = createFileRoute("/sign-in/too-young")({
+export const Route = createFileRoute("/_visitor/sign-in/age")({
   beforeLoad: async (match) => {
     const { requireStep } = await import("@/features/sign-in/steps")
     await requireStep("choosePin", match)
   },
-  component: TooYoungScreen,
+  component: AgeScreen,
 })

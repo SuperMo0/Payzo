@@ -12,8 +12,8 @@ using Payzo.Server.Modules.Banks;
 namespace Payzo.Server.Modules.Banks.Migrations;
 
 [DbContext(typeof(BanksDbContext))]
-[Migration("20261223124508_AddKeptMessages")]
-partial class _20261223124508_AddKeptMessages
+[Migration("20261223140326_AddKeptMessages")]
+partial class _20261223140326_AddKeptMessages
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -164,6 +164,12 @@ partial class _20261223124508_AddKeptMessages
                 b.Property<Guid>("AccountId")
                     .HasColumnType("uuid")
                     .HasColumnName("account_id");
+
+                b.Property<bool>("IsChosen")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("is_chosen");
 
                 b.HasKey("CustomerId")
                     .HasName("pk_receiving_accounts");

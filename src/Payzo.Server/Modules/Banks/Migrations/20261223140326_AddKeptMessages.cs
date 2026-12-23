@@ -7,7 +7,7 @@ using Payzo.Server.Database;
 namespace Payzo.Server.Modules.Banks.Migrations;
 
 /// <inheritdoc />
-public partial class _20261223124508_AddKeptMessages : Migration
+public partial class _20261223140326_AddKeptMessages : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

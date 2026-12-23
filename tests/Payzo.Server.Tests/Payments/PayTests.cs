@@ -225,8 +225,7 @@ public sealed class PayTests(PayzoServer server)
     [Fact]
     public async Task Nobody_pays_from_or_to_a_bank_that_has_not_shown_all_seven_rules()
     {
-        // The seventh is missing, because the first stands in its place once more.
-        await using var stage = Stage.Build(server, apart: true, settings: ("Banks:Gateways:1:KeepsRules:6", "RepeatMovesNoMoney"));
+        await using var stage = Stage.Build(server, apart: true, settings: ("Banks:Gateways:1:KeepsRules:LinesCanBeRecognised", "false"));
         var (safe, other, unsafePerson) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
 
         var from = await unsafePerson.PrepareAsync(safe.Phone, 75_000);
@@ -243,10 +242,10 @@ public sealed class PayTests(PayzoServer server)
     public async Task Each_of_the_seven_rules_is_needed()
     {
         Assert.True(await IsFitAsync());
-        for (var missing = 0; missing < 7; missing++)
+        foreach (var rule in (string[])[
+            "RepeatMovesNoMoney", "KnowsBeforeItStarts", "StartsNothingThatRanOut", "RemembersPayments", "AnswersFromOneMoment", "FinalStatusStays", "LinesCanBeRecognised"])
         {
-            var instead = server.Bank.Settings.Single(setting => setting.Name == $"Banks:Gateways:0:KeepsRules:{(missing + 1) % 7}").Value;
-            Assert.Equal((missing, false), (missing, await IsFitAsync(($"Banks:Gateways:0:KeepsRules:{missing}", instead))));
+            Assert.Equal((rule, false), (rule, await IsFitAsync(($"Banks:Gateways:0:KeepsRules:{rule}", "false"))));
         }
 
         async Task<bool> IsFitAsync(params (string, string)[] settings)
@@ -282,11 +281,11 @@ public sealed class PayTests(PayzoServer server)
 
         var (saved, prepared) = (await payer.PayAsync(recipient, 200), await payer.IntentAsync(recipient, 300));
 
-        await using var after = server.StartCarrying(database, settings: ("Banks:Gateways:0:KeepsRules:6", "RepeatMovesNoMoney"));
+        await using var after = server.StartCarrying(database, settings: ("Banks:Gateways:0:KeepsRules:LinesCanBeRecognised", "false"));
         var again = payer with { Browser = payer.Browser.Copy(after.Http) };
-        Assert.Equal((HttpStatusCode.Conflict, "recipient-changed"), await again.ApproveAsync(prepared) is var answer ? (answer.Status, answer.Problem) : default);
+        Assert.Equal((HttpStatusCode.Conflict, "bank-without-payments"), await again.ApproveAsync(prepared) is var answer ? (answer.Status, answer.Problem) : default);
         var refused = await again.UntilAsync(saved, "refused");
-        Assert.Equal("other", refused.Body.GetProperty("reason").GetString()); // the person did nothing, and can do nothing about it
+        Assert.Equal("notSentByPayzo", refused.Body.GetProperty("reason").GetString()); // nobody asked a bank
         Assert.Equal("", await server.AskAsync($"select sent_at from payments.payments where id = '{saved}'", name));
         await again.UntilAsync(sent, "completed");
         Assert.Equal(25_000_000 - 100, await server.MoneyAsync(payer));
@@ -338,13 +337,15 @@ public sealed class PayTests(PayzoServer server)
     }
 
     /// <summary>
-    /// Between looking and approving, the recipient lets money arrive somewhere else, or their bank corrects the name, or they have no
-    /// account any more. What the payer saw isn't true now, so they look once more.
+    /// Between looking and approving, the recipient lets money arrive somewhere else, or their bank corrects the name. What the payer saw
+    /// isn't true now, so they look once more. If the recipient has no account any more, there is nothing to look at, and the payer reads the
+    /// same as whoever looks for them.
     /// </summary>
     [Theory]
     [InlineData("another account")]
     [InlineData("another name")]
     [InlineData("no account")]
+    [InlineData("nobody has chosen it")] // it only has the place, after they removed the one that they had chosen (ADR 0004)
     public async Task Nobody_pays_an_account_or_a_name_that_they_have_not_seen(string change)
     {
         var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync("jasmine"));
@@ -360,6 +361,9 @@ public sealed class PayTests(PayzoServer server)
                 await server.RenameAtTheBankAsync(recipient.Phone, "سلمى الاسم الجديد", "jasmine");
                 Assert.Equal(HttpStatusCode.NoContent, (await recipient.Browser.LinkAsync(server.Bank, "jasmine", Linking.UseAccount)).Status);
                 break;
+            case "nobody has chosen it":
+                await server.AskAsync($"update banks.receiving_accounts set is_chosen = false where account_id = '{accounts[0].Id}'");
+                break;
             default:
                 Assert.Equal(HttpStatusCode.NoContent, (await recipient.Browser.RemoveAsync(accounts[1].Id)).Status);
                 Assert.Equal(HttpStatusCode.NoContent, (await recipient.Browser.RemoveAsync(accounts[0].Id)).Status);
@@ -367,11 +371,12 @@ public sealed class PayTests(PayzoServer server)
         }
 
         var refused = await payer.ApproveAsync(intent);
-        Assert.Equal((HttpStatusCode.Conflict, "recipient-changed"), (refused.Status, refused.Problem));
+        var arrivesNowhere = change is "no account" or "nobody has chosen it";
+        Assert.Equal(arrivesNowhere ? (HttpStatusCode.NotFound, "not-on-payzo") : (HttpStatusCode.Conflict, "recipient-changed"), (refused.Status, refused.Problem));
         Assert.Equal("0", await server.AskAsync($"select count(*) from payments.payments where intent_id = '{intent}'"));
 
         var next = await payer.PrepareAsync(recipient.Phone, 50_000);
-        Assert.Equal(change == "no account" ? "not-on-payzo" : null, next.Problem);
+        Assert.Equal(arrivesNowhere ? "not-on-payzo" : null, next.Problem);
         if (next.Problem is null)
         {
             Assert.Equal(HttpStatusCode.Created, (await payer.ApproveAsync(next.Body.GetProperty("id").GetGuid())).Status);

@@ -130,7 +130,7 @@ public sealed class SeveralAccountsTests(PayzoServer server)
         var accounts = await _browser.LinkAtAsync(server.Bank, "jasmine", "cloud");
         await server.AskAsync($"update banks.receiving_accounts set account_id = '{accounts[1].Id}' where account_id = '{accounts[0].Id}'");
         await server.AskAsync($"update banks.linked_accounts set bank = 'gone' where id = '{accounts[1].Id}'");
-        Assert.Equal(accounts[0] with { Receives = false }, Assert.Single(await _browser.ShownAccountsAsync()));
+        Assert.Equal(accounts[0] with { Receives = false, IsChosen = false }, Assert.Single(await _browser.ShownAccountsAsync()));
 
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(server.Bank, bank, account)).Status);
 

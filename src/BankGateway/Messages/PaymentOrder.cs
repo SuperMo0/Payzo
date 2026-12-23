@@ -53,6 +53,12 @@ internal sealed record PaymentOrder
     /// </summary>
     public bool HasArrived { get; init; }
 
+    /// <summary>
+    /// Whether all of the money came back, and the bank had never said that it arrived. That was called refused, which is just as final. A
+    /// payment never has both.
+    /// </summary>
+    public bool CameBack { get; init; }
+
     /// <summary>Why it was refused: a reason from ISO's list. Then it stays refused, however often it comes again.</summary>
     public string? Refusal { get; init; }
 

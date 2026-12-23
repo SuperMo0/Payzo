@@ -39,12 +39,19 @@ internal sealed class Stage : IAsyncDisposable
     private readonly PayzoServer _all;
     private readonly TestBankServer _bank;
     private readonly PayzoServer.RunningServer _payzo;
+    private readonly StartPayzo _start;
+    private readonly bool _isAgain;
     private readonly string _database;
 
-    private Stage(PayzoServer all, FakeTimeProvider clock, TestBankServer bank, PayzoServer.RunningServer payzo, Messenger messenger, string database) =>
-        (_all, Clock, _bank, _payzo, Messenger, _database) = (all, clock, bank, payzo, messenger, database);
+    private Stage(PayzoServer all, StageClock clock, TestBankServer bank, Messenger messenger, StartPayzo start, BanksInBetween? banks, (string, string)[] settings, bool isAgain, string database)
+    {
+        (_all, Clock, _bank, Messenger, _start, _isAgain, _database) = (all, clock, bank, messenger, start, isAgain, database);
+        _payzo = start(banks, settings);
+    }
 
-    public FakeTimeProvider Clock { get; }
+    private delegate PayzoServer.RunningServer StartPayzo(BanksInBetween? banks, (string Name, string Value)[] settings);
+
+    public StageClock Clock { get; }
 
     public Messenger Messenger { get; }
 
@@ -77,7 +84,7 @@ internal sealed class Stage : IAsyncDisposable
     {
         var now = DateTimeOffset.UtcNow;
         // On a whole second, so that a test can say exactly when something has to happen.
-        var (clock, messenger, log) = (new FakeTimeProvider(now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond))), new Messenger { BankKey = BankKeyOf(all) }, new LogLines());
+        var (clock, messenger, log) = (new StageClock(now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond))), new Messenger { BankKey = BankKeyOf(all) }, new LogLines());
         var bank = all.Bank.Another(
             clock,
             slow is not null ? slow.Replace : core is null ? null : ofBank =>
@@ -98,13 +105,16 @@ internal sealed class Stage : IAsyncDisposable
             ("Banks:Gateways:1:Banks:0:Id", "cloud"),
             ("Banks:Gateways:1:ServerAddress", bank.Address.AbsoluteUri),
         ];
-        var payzo = all.StartWith(
+        var name = new NpgsqlConnectionStringBuilder((database ?? all.QuietDatabase).Value).Database!;
+        return new(all, clock, bank, messenger, Start, banks, settings, isAgain: false, name) { Log = log };
+
+        PayzoServer.RunningServer Start(BanksInBetween? between, (string, string)[] own) => all.StartWith(
             ofPayzo =>
             {
                 Listen(ofPayzo, messenger, breaksAfter);
-                if (banks is not null)
+                if (between is not null)
                 {
-                    ofPayzo.AddScoped<IBankPayments>(provider => banks.Around(ActivatorUtilities.CreateInstance<BankPayments>(provider)));
+                    ofPayzo.AddScoped<IBankPayments>(provider => between.Around(ActivatorUtilities.CreateInstance<BankPayments>(provider)));
                 }
 
                 if (versions is not null)
@@ -116,9 +126,20 @@ internal sealed class Stage : IAsyncDisposable
                 services?.Invoke(ofPayzo);
             },
             clock,
-            [("Banks:Gateways:0:ServerAddress", bank.Address.AbsoluteUri), database ?? all.QuietDatabase, .. second, .. settings]);
-        return new(all, clock, bank, payzo, messenger, new NpgsqlConnectionStringBuilder((database ?? all.QuietDatabase).Value).Database!) { Log = log };
+            [("Banks:Gateways:0:ServerAddress", bank.Address.AbsoluteUri), database ?? all.QuietDatabase, .. second, .. own]);
     }
+
+    /// <summary>
+    /// One more copy of this Payzo, with the same bank, clock and messenger, and with settings that somebody has changed. This one still
+    /// runs with the old ones, as while a release goes out.
+    /// </summary>
+    /// <param name="banks">As in <see cref="Build"/>, only for the new copy.</param>
+    /// <param name="settings">All that it has besides the usual ones.</param>
+    public Stage StartAgain(BanksInBetween? banks = null, params (string Name, string Value)[] settings) =>
+        new(_all, Clock, _bank, Messenger, _start, banks, settings, isAgain: true, _database) { Log = Log };
+
+    /// <summary>The same person with the same phone, whose requests go to this copy.</summary>
+    public Person Here(Person person) => person with { Browser = person.Browser.Copy(Http) };
 
     /// <summary>
     /// Puts the test between a Payzo and its bank. It stands before everything else that Payzo's client does. Otherwise that
@@ -149,6 +170,17 @@ internal sealed class Stage : IAsyncDisposable
     }
 
     public Task<Person> NewPersonAsync(string bank = "jasmine") => _all.NewPersonAsync(bank, Http);
+
+    /// <summary>
+    /// Lets two other people pay each other first, until that has worked. The very first order of a process is slow, and the bank can even
+    /// turn it away, because it waits only two seconds for Payzo's keys. Payzo then sends it again, as it should. But a test for which one
+    /// order has to be somewhere can't begin with that one.
+    /// </summary>
+    public async Task PayOnceAsync()
+    {
+        var (payer, recipient) = (await NewPersonAsync(), await NewPersonAsync());
+        Assert.Equal("completed", (await WaitAsync(await payer.PayAsync(recipient, 100), TimeSpan.FromMinutes(4)))[^1].State);
+    }
 
     /// <summary>Tells the test bank how to behave with the payments of this person's account from now on. What isn't named is as usual.</summary>
     public async Task TellBankAsync(Person person, Wish wish)
@@ -257,7 +289,10 @@ internal sealed class Stage : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _payzo.DisposeAsync();
-        await _bank.DisposeAsync();
+        if (!_isAgain)
+        {
+            await _bank.DisposeAsync();
+        }
     }
 
     private sealed class Handler(Messenger messenger) : DelegatingHandler
@@ -271,7 +306,56 @@ internal sealed class Stage : IAsyncDisposable
             }
 
             var message = await request.Content!.ReadAsStringAsync(cancellationToken);
-            return await messenger.BringAsync(address, message, () => base.SendAsync(request, cancellationToken), cancellationToken);
+            return await messenger.BringAsync(address, message, BringAsync, cancellationToken);
+
+            async Task<HttpResponseMessage> BringAsync()
+            {
+                if (address != "/payments" || messenger.GivesUpAfter is not { } happens)
+                {
+                    return await base.SendAsync(request, cancellationToken);
+                }
+
+                // As when its time is over: whoever sent the order hangs up, and the bank notices that.
+                using var hangsUp = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                var answer = base.SendAsync(request, hangsUp.Token);
+                var happened = happens();
+                if (await Task.WhenAny(answer, happened) == answer)
+                {
+                    // The order isn't where the test wants it. Payzo would take this for silence, and nobody would know why.
+                    using var early = await answer;
+                    Assert.Fail($"The bank answered {(int)early.StatusCode} too early: {await early.Content.ReadAsStringAsync(cancellationToken)}");
+                }
+
+                await happened;
+                await hangsUp.CancelAsync();
+                return await answer;
+            }
+        }
+    }
+}
+
+/// <summary>A clock that only the test moves, and that knows who waits for it.</summary>
+internal sealed class StageClock(DateTimeOffset begins) : FakeTimeProvider(begins)
+{
+    private readonly ConcurrentQueue<TimeSpan> _waits = new();
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var timer = base.CreateTimer(callback, state, dueTime, period);
+        _waits.Enqueue(dueTime);
+        return timer;
+    }
+
+    /// <summary>
+    /// Returns once somebody waits for exactly this long, such as a bank with an order in its queue. If the clock moved before that, their
+    /// time would only begin then, and end later than the test thinks.
+    /// </summary>
+    public async Task IsWaitedForAsync(TimeSpan time)
+    {
+        for (var i = 0; !_waits.Contains(time); i++)
+        {
+            Assert.True(i < 400, $"Nobody waits for {time}.");
+            await Task.Delay(50, TestContext.Current.CancellationToken);
         }
     }
 }
@@ -286,6 +370,12 @@ internal sealed class Messenger
     public Func<Func<Task<HttpResponseMessage>>, CancellationToken, Task<HttpResponseMessage>> Orders { get; set; } = Through;
 
     public Func<Func<Task<HttpResponseMessage>>, CancellationToken, Task<HttpResponseMessage>> Questions { get; set; } = Through;
+
+    /// <summary>
+    /// What Payzo waits for before it gives up on an order, instead of a time. A short time isn't the same: the first order of a cold
+    /// process needs more than a second until it is where a test wants it, and one that Payzo gave up on before that never gets there.
+    /// </summary>
+    public Func<Task>? GivesUpAfter { get; set; }
 
     /// <summary>A bank that takes every message and never answers.</summary>
     public string? SilentBank { get; init; }
@@ -405,6 +495,9 @@ internal sealed class Messenger
 /// </summary>
 internal sealed class BanksInBetween
 {
+    /// <summary>What happens, once, right before Payzo looks whether it can send an instruction. After that, everything goes on as usual.</summary>
+    public Func<Task>? BeforeSending { get; set; }
+
     public Func<PaymentOrder, Task<SendOutcome>>? Sends { get; set; }
 
     public Func<PaymentOrder, PaymentSide, Task<BankReply>>? Asks { get; set; }
@@ -421,8 +514,16 @@ internal sealed class BanksInBetween
 
         public bool CanSayWhatArrived(string bank) => right.CanSayWhatArrived(bank);
 
-        public Task<SendOutcome> SendAsync(PaymentOrder payment, Guid account, Func<CancellationToken, Task<bool>> goesOut, CancellationToken cancellationToken) =>
-            test.Sends?.Invoke(payment) ?? right.SendAsync(payment, account, goesOut, cancellationToken);
+        public async Task<SendOutcome> SendAsync(PaymentOrder payment, Guid account, Func<CancellationToken, Task<bool>> goesOut, CancellationToken cancellationToken)
+        {
+            if (test.BeforeSending is { } happens)
+            {
+                test.BeforeSending = null;
+                await happens();
+            }
+
+            return await (test.Sends?.Invoke(payment) ?? right.SendAsync(payment, account, goesOut, cancellationToken));
+        }
 
         public Task<BankReply> AskAsync(PaymentOrder payment, PaymentSide side, CancellationToken cancellationToken) =>
             test.Asks?.Invoke(payment, side) ?? right.AskAsync(payment, side, cancellationToken);

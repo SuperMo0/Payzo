@@ -91,9 +91,12 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
     }
 
     /// <summary>Tries to start it outside a developer's computer, with these settings and no others. Answers what it says.</summary>
-    internal string RefusesToStartInProduction(params (string Name, string Value)[] settings)
+    internal string RefusesToStartInProduction(params (string Name, string Value)[] settings) => RefusesToStartIn("Production", settings);
+
+    /// <param name="environment">What somebody has written into <c>ASPNETCORE_ENVIRONMENT</c>.</param>
+    internal string RefusesToStartIn(string environment, params (string Name, string Value)[] settings)
     {
-        using var copy = new TestBankServer(_database, _keysOfPayzo, clock: null, settings, "Production");
+        using var copy = new TestBankServer(_database, _keysOfPayzo, clock: null, settings, environment);
         return Assert.ThrowsAny<Exception>(copy.StartServer).ToString();
     }
 

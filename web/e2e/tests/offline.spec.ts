@@ -1,5 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test"
 import { SCREENS } from "../accessibility.ts"
+import { FIRST_SCREEN } from "../customer.ts"
 import { openAndKeep, test } from "../release-server.ts"
 
 const OFFLINE =
@@ -9,8 +10,8 @@ const welcome = (page: Page) =>
   page.getByRole("heading", { name: "أهلاً بك في بايزو" })
 const unreachable = (page: Page) =>
   page.getByRole("heading", { name: "تعذّر الاتصال ببايزو الآن" })
-const signIn = (page: Page) =>
-  page.getByRole("heading", { name: "ما رقم هاتفك؟" })
+const firstScreen = (page: Page) =>
+  page.getByRole("heading", { name: FIRST_SCREEN })
 
 /** The app looks for the connection from time to time. Here that time passes at once. */
 const expectBackOnline = (page: Page) =>
@@ -108,7 +109,9 @@ test("whoever was signed out meanwhile learns it when the internet is back", asy
   await expect(notice(page)).toBeVisible()
 
   await context.setOffline(false)
-  await expect(signIn(page)).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: "ما رقم هاتفك؟" }),
+  ).toBeVisible()
   await expect(
     page.getByText("لحماية حسابك، عليك تسجيل الدخول من جديد."),
   ).toBeVisible()
@@ -130,24 +133,24 @@ test("without internet, nobody is called signed out while the app can't know", a
   await page.goto(server.url)
   await expect(unreachable(page)).toBeVisible()
   await expect(notice(page)).toBeVisible()
-  await expect(signIn(page)).toBeHidden()
+  await expect(firstScreen(page)).toBeHidden()
 
   // The line promises that the screen carries on by itself.
   await context.setOffline(false)
   await expect(welcome(page)).toBeVisible()
 })
 
-test("without internet, the sign-in says that it needs some, and then opens by itself", async ({
+test("without internet, the first screen says that it needs some, and then opens by itself", async ({
   page,
   context,
   server,
 }) => {
   await context.clearCookies()
   await openAndKeep(page, server.url)
-  await expect(signIn(page)).toBeVisible()
+  await expect(firstScreen(page)).toBeVisible()
   await context.setOffline(true)
 
-  for (const path of ["/", "/sign-in"]) {
+  for (const path of ["/", "/sign-in", "/welcome"]) {
     await page.goto(server.url + path)
     await expect(unreachable(page)).toBeVisible()
     await expect(notice(page)).toBeVisible()
@@ -155,7 +158,7 @@ test("without internet, the sign-in says that it needs some, and then opens by i
   }
 
   await context.setOffline(false)
-  await expect(signIn(page)).toBeVisible()
+  await expect(firstScreen(page)).toBeVisible()
   await expect(notice(page)).toBeHidden()
 })
 

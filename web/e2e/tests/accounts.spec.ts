@@ -17,6 +17,7 @@ const ACCOUNTS = "**/api/v1/linked-accounts"
 const REMOVALS = "**/api/v1/account-removals"
 const RECEIVING = "**/api/v1/receiving-account"
 const NOWHERE = "لا يستطيع أحد إرسال المال إليك الآن"
+const CANNOT = "لا يستطيع بايزو إرسال المال إلى هذا البنك الآن"
 const FACE = "استخدم بصمة الوجه أو الإصبع"
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 })
@@ -31,6 +32,8 @@ type Account = {
   ending: string
   name: string
   receives: boolean
+  canReceive: boolean
+  isChosen: boolean
 }
 
 /** What the server says, the oldest first. */
@@ -50,6 +53,8 @@ const showAccounts = (page: Page, accounts: () => Partial<Account>[]) =>
         name: "Salma",
         showsBalance: false,
         receives: false,
+        canReceive: true,
+        isChosen: account.receives ?? false,
         ...account,
       })),
     }),
@@ -269,6 +274,100 @@ test("whoever can't be paid reads why, and chooses where money arrives", async (
   await expect(page.getByText(NOWHERE)).toBeHidden()
 })
 
+test("an account that can't receive money says so, and nobody can choose it", async ({
+  page,
+}) => {
+  // Payzo has stopped payments at this bank, or never began them.
+  await showAccounts(page, () => [{ canReceive: false }])
+  await page.goto("/")
+  await expect(page.getByText(NOWHERE)).toBeVisible()
+  await expect(page.getByText("أو اربط حساباً في بنك آخر")).toBeVisible()
+
+  await openAccount(page, "Bank 0")
+  await expect(page.getByText(CANNOT)).toBeVisible()
+  await expect(button(page, "إزالة الحساب")).toBeVisible()
+  await expect(button(page, "استلم المال هنا")).toBeHidden()
+  // With no other account to choose, it goes like any last one.
+  await button(page, "إزالة الحساب").tap()
+  await expect(title(page)).toHaveText(PIN_WANTED)
+})
+
+test("whoever removes an account that can't receive money chooses where it arrives", async ({
+  page,
+}) => {
+  await showAccounts(page, () => [
+    { isChosen: true, canReceive: false },
+    {},
+    { canReceive: false },
+  ])
+  let sent: unknown
+  await page.route(REMOVALS, (route) => {
+    sent = route.request().postDataJSON()
+    return route.fulfill({ status: 204 })
+  })
+  await openAccount(page, "Bank 0")
+  await button(page, "إزالة الحساب").tap()
+
+  await expect(title(page)).toHaveText("أين تستلم المال بعد ذلك؟")
+  await expect(page.getByText(NOWHERE)).toBeVisible()
+  await expect(rows(page)).toHaveText([/^Bank 1/])
+  await button(page, "Bank 1").tap()
+  await tapPin(page)
+
+  await expect(title(page)).toHaveText("أُزيل الحساب")
+  expect(sent).toMatchObject({
+    account: "01938f00-0000-7000-8000-000000000000",
+    receiveAt: "01938f00-0000-7000-8000-000000000001",
+  })
+})
+
+test("whoever removes an account that they didn't choose isn't asked where money arrives", async ({
+  page,
+}) => {
+  // It arrives nowhere now, because the bank of the chosen one was stopped. When that is back, it arrives there again.
+  await showAccounts(page, () => [
+    { isChosen: true, canReceive: false },
+    {},
+    {},
+  ])
+  let sent: unknown
+  await page.route(REMOVALS, (route) => {
+    sent = route.request().postDataJSON()
+    return route.fulfill({ status: 204 })
+  })
+  await openAccount(page, "Bank 1")
+  await button(page, "إزالة الحساب").tap()
+
+  await expect(title(page)).toHaveText(PIN_WANTED)
+  await tapPin(page)
+  await expect(title(page)).toHaveText("أُزيل الحساب")
+  expect(sent).not.toHaveProperty("receiveAt")
+})
+
+test("when a bank is stopped while somebody chooses its account, they read what is true now", async ({
+  page,
+}) => {
+  let canReceive = true
+  await showAccounts(page, () => [{ receives: true }, { canReceive }])
+  await page.route(RECEIVING, (route) => {
+    canReceive = false
+    return refuse(route, 409, "account-cannot-receive")
+  })
+  await openAccount(page, "Bank 1")
+  await button(page, "استلم المال هنا").tap()
+  await tapPin(page)
+
+  await expect(page.getByRole("alert")).toHaveText(
+    "تغيّرت حساباتك في هذه الأثناء. ابدأ من جديد.",
+  )
+  await expect(page.getByText(CANNOT)).toBeVisible()
+  // Where it does arrive is still true.
+  await expect(
+    page.getByText("يصل ما يُرسل إليك إلى Bank 0، حساب ينتهي بـ "),
+  ).toBeVisible()
+  await expect(button(page, "استلم المال هنا")).toBeHidden()
+})
+
 test("each account says which name others see, also before somebody chooses it", async ({
   page,
 }) => {
@@ -320,8 +419,11 @@ test("each account says which name others see, also before somebody chooses it",
 
   // Nobody reads the name from before, also if the new one can't be fetched.
   await link(page, "الرئيسية").tap()
-  await expect(rows(page)).toHaveCount(2)
-  await expect(page.getByText(names[0]!)).toBeHidden()
+  // Its account is still there, and says whose it is.
+  await expect(rows(page).filter({ hasText: "Bank 0" })).toContainText(
+    names[0]!,
+  )
+  await expect(title(page)).toHaveText("أهلاً بك في بايزو")
   await link(page, "ملفي").tap()
   await link(page, "Bank 1").tap()
   await expect(seen).toContainText(names[1]!)
@@ -390,7 +492,7 @@ test("when only the accounts can't be fetched, Home says so, and asks again only
   await expect(problem.getByRole("button")).toHaveAttribute("aria-busy", "true")
   expect(asked).toBe(3)
   answer()
-  await expect(rows(page)).toHaveText([/^بنك الياسمين/])
+  await expect(page.getByText(`رصيدك في ${JASMINE}`)).toBeVisible()
   await expect(problem).toBeHidden()
 })
 
@@ -402,10 +504,6 @@ test("a bank that lets people wait holds up no other balance", async ({
   await linkOnScreen(page)
   let answer = () => {}
   const wait = new Promise<void>((resolve) => (answer = resolve))
-  const first = await rows(page)
-    .first()
-    .getByText("حساب ينتهي بـ")
-    .textContent()
   let held = ""
   await page.route(`${ACCOUNTS}/*/balance`, async (route) => {
     held ||= route.request().url()
@@ -415,7 +513,8 @@ test("a bank that lets people wait holds up no other balance", async ({
   await page.reload()
 
   await expect(page.getByText("250,000 ل.س")).toHaveCount(1)
-  await expect(rows(page).first()).toContainText(first!)
+  await expect(page.getByText(`رصيدك في ${JASMINE}`)).toBeVisible()
+  await expect(rows(page).filter({ hasText: JASMINE })).toHaveCount(1)
   answer()
   await expect(page.getByText("250,000 ل.س")).toHaveCount(2)
 })
@@ -433,12 +532,15 @@ for (const look of LOOKS)
     }, JSON.stringify(look))
     const idOf = (i: number) => `01938f00-0000-7000-8000-00000000000${i}`
     let receiving = 1
+    let canReceive = true
     await showAccounts(page, () =>
       [0, 1, 2].map((i) => ({
         bank: i === 1 ? "بنك له اسم طويل جداً لا يتسع له السطر" : "Bank",
         ending: "0739",
         name: i === 1 ? "Salma" : "سلمى عبد الرحمن بنت محمد البيت الأول",
         receives: i === receiving,
+        canReceive: canReceive || i === 2,
+        isChosen: i === (canReceive ? receiving : 0),
       })),
     )
     const check = async () => {
@@ -520,6 +622,15 @@ for (const look of LOOKS)
       }
       await page.goto(`/me/account/${idOf(0)}`)
       await actions.first().waitFor()
+      await check()
+    })
+    await test.step("an account that can't receive money", async () => {
+      canReceive = false
+      await page.goto(`/me/account/${idOf(0)}`)
+      await expect(actions).toHaveCount(1)
+      await check()
+      await actions.tap()
+      await expect(rows(page)).toHaveCount(1)
       await check()
     })
     await test.step("no list of accounts", async () => {

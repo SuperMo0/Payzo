@@ -13,6 +13,13 @@ import { deriveKey } from "altcha-lib/algorithms/pbkdf2"
 import type { Challenge } from "altcha-lib/types"
 import { compose, root } from "./stack.ts"
 
+/** What the first screen says, to everybody who isn't signed in. */
+export const FIRST_SCREEN = "من يدك إلى يدهم."
+
+/** Goes from the first screen to the first step of the sign-in. */
+export const start = (page: Page) =>
+  page.getByRole("link", { name: "ابدأ برقم هاتفك" }).tap()
+
 /** The PIN of every customer here. */
 export const PIN = "481516"
 
@@ -160,6 +167,7 @@ export async function signUpOnScreen(
   { until = "أهلاً بك في بايزو" } = {},
 ) {
   await page.goto(address)
+  await start(page)
   await page.getByLabel("رقم الهاتف").fill(number)
   await page.getByRole("button", { name: "أرسل الرمز" }).tap()
   const code = page.getByLabel("الرمز")
@@ -184,9 +192,18 @@ export async function goToBank(page: Page, bank = "بنك الياسمين ال�
   await tapPin(page)
 }
 
+/** The way from Home to the list of banks. The first account begins there, and every other one in Me. */
+export async function chooseToLink(page: Page) {
+  await page.getByRole("heading", { level: 1 }).waitFor()
+  const first = page.getByRole("link", { name: "اربط حسابي" })
+  if (await first.isVisible()) return first.tap()
+  await page.getByRole("link", { name: "ملفي" }).tap()
+  await page.getByRole("link", { name: "اربط حساباً آخر" }).tap()
+}
+
 /** Links a test account the way a person does, from Home to the bank's pages and back. */
 export async function linkOnScreen(page: Page, bank = "بنك الياسمين التجريبي") {
-  await page.getByRole("link", { name: /^اربط حساب/ }).tap()
+  await chooseToLink(page)
   await goToBank(page, bank)
   await page.waitForURL(atTheBank)
   await page.getByRole("button", { name: /^افتح حساباً تجريبياً/ }).tap()
@@ -209,6 +226,7 @@ export async function throughSignIn(
     await opened(path)
   }
 
+  await open("/welcome")
   await open("/sign-in")
   const number = newNumber()
   await askForCode(page, number)

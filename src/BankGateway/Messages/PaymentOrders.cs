@@ -142,11 +142,21 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
             return new(payment, "RJCT", ReferenceNotUnique, Booking: null);
         }
 
-        var hasArrived = order.HasArrived || booking is { HasArrived: true };
-        if (booking is not null && (!order.WasBooked || hasArrived != order.HasArrived))
+        if (booking is not null)
         {
-            await database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == order.Reference)
-                .ExecuteUpdateAsync(one => one.SetProperty(it => it.WasBooked, true).SetProperty(it => it.HasArrived, it => it.HasArrived || hasArrived), CancellationToken.None);
+            var hasArrived = booking.HasArrived;
+            var cameBack = !hasArrived && booking.Returns.Sum(back => back.Amount) == booking.Amount;
+            if (!order.WasBooked || (!order.HasArrived && !order.CameBack && (hasArrived || cameBack)))
+            {
+                // Whichever of the two endings comes first is final. So this answers what is written down then, and not what it has just seen.
+                await database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == order.Reference)
+                    .ExecuteUpdateAsync(
+                        one => one.SetProperty(it => it.WasBooked, true)
+                            .SetProperty(it => it.HasArrived, it => it.HasArrived || (hasArrived && !it.CameBack))
+                            .SetProperty(it => it.CameBack, it => it.CameBack || (cameBack && !it.HasArrived)),
+                        CancellationToken.None);
+                order = (await ReadAsync(partner, payment.EndToEndId, cancellationToken))!;
+            }
         }
 
         if (order.Refusal is null && booking is null && isOver)
@@ -170,14 +180,14 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
         }
 
         // Once it was there, that stays so, also when it has come back since, or when the core system has forgotten the line.
-        if (hasArrived)
+        if (order.HasArrived)
         {
             return new(payment, "ACCC", Reason: null, booking);
         }
 
-        // It never got there, and all of it is back. The lines say why: ISO has a list of its own for that, where some of the same
-        // codes mean something else.
-        if (booking is not null && booking.Returns.Sum(back => back.Amount) == booking.Amount)
+        // It never got there, and all of it is back, which stays so just as well. The lines say why: ISO has a list of its own for that,
+        // where some of the same codes mean something else.
+        if (order.CameBack)
         {
             return new(payment, "RJCT", Reason: null, booking);
         }

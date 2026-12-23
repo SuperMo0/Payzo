@@ -46,6 +46,7 @@ internal sealed partial class BanksModule : IModule
 
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
+        SayWhoCanPay(api.ServiceProvider.GetRequiredService<IOptions<BanksSettings>>().Value, api.ServiceProvider.GetRequiredService<ILogger<BanksModule>>());
         MessagesAreKept(api.ServiceProvider.GetRequiredService<ILogger<BanksModule>>(), api.ServiceProvider.GetRequiredService<IBankingKeys>().Archive.KeyId);
         api.MapGetBanks();
         api.MapGetLinkedAccounts();
@@ -62,6 +63,32 @@ internal sealed partial class BanksModule : IModule
     /// a slip in one time would quietly take a bank away, or leave the usual time in place. The server doesn't start instead.
     /// </summary>
     private static void OrSayWhatIsWrong(BinderOptions reading) => reading.ErrorOnUnknownConfiguration = true;
+
+    /// <summary>
+    /// Said once for each connection, when the server starts. Whoever has just stopped a bank sees here whether it has worked, and which place
+    /// in the settings it is.
+    /// </summary>
+    private static void SayWhoCanPay(BanksSettings settings, ILogger logger)
+    {
+        foreach (var (place, gateway) in settings.Gateways.Index())
+        {
+            var (setting, banks) = ($"{BanksSettings.Section}:{nameof(BanksSettings.Gateways)}:{place}", string.Join(", ", gateway.Banks.Select(bank => bank.Id)));
+            if (gateway.KeepsRules.Missing() is [_, ..] missing)
+            {
+                NoPayments(logger, gateway.Id, setting, banks, string.Join(", ", missing));
+            }
+            else
+            {
+                Payments(logger, gateway.Id, setting, banks);
+            }
+        }
+    }
+
+    [LoggerMessage(LogLevel.Information, "Payments can start and end at the banks behind {Connection} ({Setting}): {Banks}.", EventName = "BanksWithPayments")]
+    private static partial void Payments(ILogger logger, string connection, string setting, string banks);
+
+    [LoggerMessage(LogLevel.Warning, "No payment starts or ends at the banks behind {Connection} ({Setting}): {Banks}. It hasn't shown {MissingRules}.", EventName = "BanksWithoutPayments")]
+    private static partial void NoPayments(ILogger logger, string connection, string setting, string banks, string missingRules);
 
     /// <summary>
     /// Said when the server starts. With another certificate than its owner thinks, nobody would notice that every message from then on is lost.
