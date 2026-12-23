@@ -116,6 +116,94 @@ visitor(
   },
 )
 
+visitor(
+  "a finger hits Start at any moment, also while the first screen is still coming",
+  async ({ page }) => {
+    visitor.slow()
+    await page.goto("/")
+    await settled(page)
+    const { x, y, width, height } = (await startLink(page).boundingBox())!
+    const touch = () => page.touchscreen.tap(x + width / 2, y + height / 2)
+
+    for (const moment of [0, 150, 300, 500]) {
+      await visitor.step(`${moment} ms after the app opens`, async () => {
+        await page.goto("/")
+        await startLink(page).waitFor({ state: "attached" })
+        await page.waitForTimeout(moment)
+        await touch()
+        await expect(title(page)).toHaveText(FIRST_STEP)
+      })
+      await visitor.step(`${moment} ms after going back`, async () => {
+        await settled(page)
+        await page.goBack()
+        await startLink(page).waitFor({ state: "attached" })
+        await page.waitForTimeout(moment)
+        await touch()
+        await expect(title(page)).toHaveText(FIRST_STEP)
+      })
+    }
+  },
+)
+
+visitor("what is typed right after Start isn't lost", async ({ page }) => {
+  await page.goto("/")
+  await settled(page)
+  await start(page)
+  await expect(title(page)).toHaveText(FIRST_STEP)
+
+  // The screen is still moving.
+  await page.keyboard.type("0944")
+
+  await expect(number(page)).toHaveValue("0944")
+})
+
+visitor(
+  "whoever taps something else right after Start doesn't get the phone's keyboard",
+  async ({ page }) => {
+    await page.goto("/")
+    await settled(page)
+    await page.evaluate(() => {
+      Object.assign(window, { focused: [] })
+      document.addEventListener("focusin", ({ target }) => {
+        const { focused } = window as unknown as { focused: string[] }
+        focused.push((target as Element).tagName)
+      })
+    })
+    await start(page)
+    await page.getByRole("button", { name: "English" }).tap()
+    await expect(title(page)).toHaveText("What’s your phone number?")
+    await settled(page)
+
+    const focused = await page.evaluate(
+      () => (window as unknown as { focused: string[] }).focused,
+    )
+    expect(focused).toContain("MAIN")
+    expect(focused).not.toContain("INPUT")
+  },
+)
+
+visitor(
+  "where there is no room for the bar, the first screen goes and comes without a movement",
+  async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 400 })
+    const movements = () =>
+      page
+        .locator("[data-part=place]")
+        .evaluate((place) => place.getAnimations().length)
+    await page.goto("/")
+    await settled(page)
+
+    await startLink(page).tap()
+    await expect(title(page)).toHaveText(FIRST_STEP)
+    expect(await movements()).toBe(0)
+    await expect(number(page)).toBeFocused()
+
+    await page.goBack()
+    await expect(title(page)).toHaveText(FIRST_SCREEN)
+    expect(await movements()).toBe(0)
+  },
+)
+
 visitor("a tap ends the movement of Start", async ({ page }) => {
   await page.goto("/")
   await settled(page)

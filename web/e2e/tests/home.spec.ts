@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test"
-import { expectOneSignal } from "../accessibility.ts"
+import { expectFits, expectOneSignal } from "../accessibility.ts"
 import { refuse, test } from "../customer.ts"
 
 const BALANCE = "**/api/v1/linked-accounts/*/balance"
@@ -180,6 +180,70 @@ test("when money arrives nowhere, Home says so first, and still shows what is th
   await link(page, "اختر الحساب").tap()
   await expect(page).toHaveURL("/me")
 })
+
+test("whoever hides the balances with the keyboard stays on the eye", async ({
+  page,
+}) => {
+  const banks: [string, number][] = [
+    [JASMINE, 4_825_000],
+    [ORANGE, 1_240_050],
+  ]
+  const pressTwice = async (shown: number) => {
+    await expect(amounts(page)).toHaveCount(shown)
+    await button(page, "أخفِ الرصيد").focus()
+    await page.keyboard.press("Enter")
+    await expect(amounts(page)).toHaveCount(0)
+    await expect(button(page, "أظهر الرصيد")).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(amounts(page)).toHaveCount(shown)
+    await expect(button(page, "أخفِ الرصيد")).toBeFocused()
+  }
+  await withAccounts(page, ...banks)
+  await page.goto("/")
+  await pressTwice(2)
+
+  // Also where there is no number above it, because the bank of the large one is silent.
+  await page.route(BALANCE, (route) =>
+    route.request().url().includes("00000000000/")
+      ? refuse(route, 424, "bank-silent")
+      : route.fallback(),
+  )
+  await page.goto("/")
+  await pressTwice(1)
+})
+
+test("when money arrives nowhere, the large account says whose it is if the names differ", async ({
+  page,
+}) => {
+  await answerWith(page, undefined, [
+    [JASMINE, 4_825_000, "سلمى الخطيب"],
+    [ORANGE, 1_240_050],
+  ])
+  await page.goto("/")
+
+  await expect(page.getByText("ينتهي بـ 0730")).toBeVisible()
+  await expect(page.getByText("سلمى الخطيب")).toBeVisible()
+  await expect(panel(page, "حساباتك الأخرى").getByText(NAME)).toBeVisible()
+})
+
+for (const [width, height] of [
+  [320, 568],
+  [360, 600],
+] as const)
+  test(`no word on Home is covered on a phone of ${width} by ${height}, also with large text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await withAccounts(
+      page,
+      ["بنك له اسم طويل جداً لا يتسع له السطر", 4_825_000],
+      [ORANGE, 1_240_050],
+    )
+    await page.goto("/")
+    await expect(amounts(page)).toHaveCount(2)
+    await expectFits(page)
+  })
 
 test("a row is as high while its bank is asked as with the answer", async ({
   page,

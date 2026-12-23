@@ -179,8 +179,8 @@ const wordsLeftOut = (page: Page, checked: string[]) =>
   }, checked)
 
 /**
- * Checks that nothing sticks out of the page, or out of the card, button or other box around it. Also
- * on a very narrow phone (WCAG 1.4.10), and with text twice as large (WCAG 1.4.4).
+ * Checks that nothing sticks out of the page, or out of the card, button or other box around it, and that no box
+ * lies on the words before it. Also on a very narrow phone (WCAG 1.4.10), and with text twice as large (WCAG 1.4.4).
  */
 export async function expectFits(page: Page) {
   const { width, height } = page.viewportSize()!
@@ -198,6 +198,45 @@ export async function expectFits(page: Page) {
 
 const sticksOut = (page: Page, textSize: string) =>
   page.evaluate((size) => {
+    /** The bar and what lies above it. People scroll, and it covers nothing any more. */
+    const isBar = (element: Element) =>
+      element.closest("nav, [data-stage], .sticky") !== null
+    /** The lines of words that have such a box on them. */
+    const covered = (boxes: Element[]) => {
+      const lines: string[] = []
+      const walker = document.createTreeWalker(document.body, 4) // text only
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        const element = text.parentElement!
+        if (isBar(element) || !element.checkVisibility()) continue
+        const range = document.createRange()
+        range.selectNodeContents(text)
+        for (const line of range.getClientRects()) {
+          // A line is higher than its letters.
+          const top = line.top + line.height * 0.25
+          const bottom = line.bottom - line.height * 0.25
+          const box = boxes.find((it) => {
+            const {
+              left,
+              right,
+              top: from,
+              bottom: to,
+            } = it.getBoundingClientRect()
+            return (
+              line.width > 1 &&
+              left < line.right - 1 &&
+              right > line.left + 1 &&
+              from < bottom &&
+              to > top &&
+              !it.contains(element) &&
+              // Later in the page, so it lies above.
+              (element.compareDocumentPosition(it) & 4) !== 0
+            )
+          })
+          if (box) lines.push(`"${text.textContent}" is under ${box.outerHTML}`)
+        }
+      }
+      return lines
+    }
     const { style, clientWidth } = document.documentElement
     style.fontSize = size
     const found = Array.from(document.body.querySelectorAll("*")).filter(
@@ -218,6 +257,13 @@ const sticksOut = (page: Page, textSize: string) =>
         )
       },
     )
+    const boxes = Array.from(document.body.querySelectorAll("*")).filter(
+      (element) =>
+        !isBar(element) &&
+        getComputedStyle(element).backgroundColor !== "rgba(0, 0, 0, 0)" &&
+        element.checkVisibility(),
+    )
+    const problems = [...found.map((it) => it.outerHTML), ...covered(boxes)]
     style.fontSize = ""
-    return found.map((element) => element.outerHTML.slice(0, 200))
+    return problems.map((problem) => problem.slice(0, 200))
   }, textSize)
