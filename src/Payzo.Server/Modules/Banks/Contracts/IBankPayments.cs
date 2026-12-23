@@ -43,6 +43,9 @@ internal enum SendOutcome
     /// <summary>It didn't go out: the person has removed the account, or their bank gives no permission for it any more.</summary>
     NoPermission,
 
+    /// <summary>The bank's signed answer was about something else than this payment, and somebody has to look at that.</summary>
+    DoesNotFit,
+
     /// <summary>It didn't go out, because the caller said so.</summary>
     HeldBack,
 }

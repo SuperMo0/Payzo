@@ -42,7 +42,7 @@ internal static class GetBalance
                 try
                 {
                     var connection = banks.Find(account.Bank.Id)!.Value.Connection;
-                    return Results.Ok(new BalanceResponse(await connection.ReadBalanceAsync(account.Access, account.Number, patience.Token), Lira.Currency));
+                    return Results.Ok(new BalanceResponse(await connection.ReadBalanceAsync(account.Access, new(account.Bank.Id, account.Number), patience.Token), Lira.Currency));
                 }
                 catch (BankConnectionException error)
                 {

@@ -21,7 +21,7 @@ internal readonly record struct Verdict(PaymentState State, PaymentReason? Reaso
     public static Verdict Of(PaymentState now, bool hasLeft, long amount, PaymentAtBank payer, IReadOnlyList<LineAtBank>? arrived = null)
     {
         LineAtBank[] left = [.. payer.Lines.Where(line => line.Amount < 0)];
-        var back = payer.Lines.Where(line => line.Amount > 0).Sum(line => line.Amount);
+        var back = payer.Lines.Where(line => line.Amount > 0).Sum(line => (decimal)line.Amount); // no number of lines is too much for that
         var leftOnce = left is [var only] && only.Amount == -amount;
         // The other bank can have sent it back again by now. That doesn't change that it arrived.
         LineAtBank[]? came = arrived is null ? null : [.. arrived.Where(line => line.Amount > 0)];

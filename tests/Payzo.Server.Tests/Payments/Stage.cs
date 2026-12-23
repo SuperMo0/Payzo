@@ -6,14 +6,18 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Xml.Linq;
 using BankGateway.CoreSystem;
+using BankMessages;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Time.Testing;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Modules.Banks.Connections.Gateway;
+using Payzo.Server.Modules.Banks.Contracts;
+using Payzo.Server.Modules.Banks.Paying;
 using Payzo.Server.Modules.Payments;
 using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Modules.Payments.Contracts;
@@ -51,11 +55,18 @@ internal sealed class Stage : IAsyncDisposable
 
     /// <param name="core">Takes the place of the bank's own system.</param>
     /// <param name="slow">The same, for one that works only when the test says so.</param>
-    public static Stage Build(PayzoServer all, Func<ICoreSystem, ICoreSystem>? core = null, SlowCore? slow = null, params (string Name, string Value)[] settings)
+    /// <param name="banks">Stands between Payzo's carrier and the banks.</param>
+    /// <param name="breaksAfter">
+    /// The messenger stands behind the circuit breaker, and that stops everything after so many failures. Otherwise it stands
+    /// before it.
+    /// </param>
+    public static Stage Build(
+        PayzoServer all, Func<ICoreSystem, ICoreSystem>? core = null, SlowCore? slow = null, BanksInBetween? banks = null, int? breaksAfter = null,
+        params (string Name, string Value)[] settings)
     {
         var now = DateTimeOffset.UtcNow;
         // On a whole second, so that a test can say exactly when something has to happen.
-        var (clock, messenger, log) = (new FakeTimeProvider(now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond))), new Messenger { BankKey = BankKey(all) }, new LogLines());
+        var (clock, messenger, log) = (new FakeTimeProvider(now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond))), new Messenger { BankKey = BankKeyOf(all) }, new LogLines());
         var bank = all.Bank.Another(
             clock,
             slow is not null ? slow.Replace : core is null ? null : services =>
@@ -69,7 +80,12 @@ internal sealed class Stage : IAsyncDisposable
         var payzo = all.StartWith(
             services =>
             {
-                Listen(services, messenger);
+                Listen(services, messenger, breaksAfter);
+                if (banks is not null)
+                {
+                    services.AddScoped<IBankPayments>(provider => banks.Around(ActivatorUtilities.CreateInstance<BankPayments>(provider)));
+                }
+
                 services.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(log);
             },
             clock,
@@ -81,10 +97,21 @@ internal sealed class Stage : IAsyncDisposable
     /// Puts the test between a Payzo and its bank. It stands before everything else that Payzo's client does. Otherwise that
     /// would ask again by itself after a lost question, and really wait before it does.
     /// </summary>
-    public static void Listen(IServiceCollection services, Messenger messenger) => services.PostConfigure<HttpClientFactoryOptions>(
-        GatewayConnection.HttpClientFor("test-banks"), client => client.HttpMessageHandlerBuilderActions.Add(builder => builder.AdditionalHandlers.Insert(0, new Handler(messenger))));
+    /// <param name="breaksAfter">As in <see cref="Build"/>.</param>
+    public static void Listen(IServiceCollection services, Messenger messenger, int? breaksAfter = null)
+    {
+        var client = GatewayConnection.HttpClientFor("test-banks");
+        services.PostConfigure<HttpClientFactoryOptions>(client, options => options.HttpMessageHandlerBuilderActions.Add(
+            builder => builder.AdditionalHandlers.Insert(breaksAfter is null ? 0 : builder.AdditionalHandlers.Count, new Handler(messenger))));
+        if (breaksAfter is { } failures)
+        {
+            services.PostConfigure<HttpStandardResilienceOptions>(
+                $"{client}-standard", options => (options.CircuitBreaker.MinimumThroughput, options.CircuitBreaker.BreakDuration) = (failures, TimeSpan.FromMinutes(10)));
+        }
+    }
 
-    private static ECDsa BankKey(PayzoServer all)
+    /// <summary>The key with which the test bank signs, with its private half.</summary>
+    public static ECDsa BankKeyOf(PayzoServer all)
     {
         var key = all.Bank.Services.GetRequiredService<IConfiguration>()["Gateway:Keys:Signing:0"]!;
         return X509Certificate2.CreateFromPem(key, key).GetECDsaPrivateKey()!;
@@ -123,7 +150,8 @@ internal sealed class Stage : IAsyncDisposable
     {
         var payer = Guid.Parse(await ReadAsync(payment, "customer_id"));
         await using var scope = _payzo.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(payer);
-        await scope.ServiceProvider.GetRequiredService<PaymentCarrier>().CarryAsync(payment, TestContext.Current.CancellationToken);
+        using var place = _payzo.Services.GetRequiredService<BankPlaces>().TryTake(await ReadAsync(payment, "from_bank"), isNew: true)!;
+        await scope.ServiceProvider.GetRequiredService<PaymentCarrier>().CarryAsync(payment, place, TestContext.Current.CancellationToken);
     }
 
     /// <summary>What somebody hears who wants to remove their account. "" if nothing is in the way.</summary>
@@ -209,14 +237,20 @@ internal sealed class Messenger
 
     public Func<Func<Task<HttpResponseMessage>>, CancellationToken, Task<HttpResponseMessage>> Questions { get; set; } = Through;
 
-    /// <summary>A bank that takes every message about a payment of its customers and never answers.</summary>
+    /// <summary>A bank that takes every message and never answers.</summary>
     public string? SilentBank { get; init; }
+
+    /// <summary>A bank that no message reaches.</summary>
+    public string? UnreachableBank { get; set; }
 
     /// <summary>
     /// What the bank says about a payment instead of what is right: this gets the text of its answer, and gives another one. It is
     /// signed again with the bank's own key, so to Payzo it is the bank's word.
     /// </summary>
     public Func<string, string>? Changes { get; set; }
+
+    /// <summary>The same for the bank's answer to an order.</summary>
+    public Func<string, string>? OrderChanges { get; set; }
 
     /// <summary>The bank's key for its signatures, with its private half.</summary>
     public required ECDsa BankKey { get; init; }
@@ -244,34 +278,72 @@ internal sealed class Messenger
     {
         var text = JsonElement.Parse(Base64Url.DecodeFromChars(jwt.Split('.')[1])).GetProperty("message").GetString()!;
         _brought.Enqueue((address, text));
-        // Several banks are behind one gateway, so the envelope doesn't say which one it is. The order does.
-        if (SilentBank is not null && AllOrders.Select(XElement.Parse).Any(order => TextIn(order, "DbtrAgt") == SilentBank && text.Contains(TextIn(order, "PmtInfId"), StringComparison.Ordinal)))
+        // Several banks are behind one gateway, so the envelope doesn't say which one it is.
+        var bank = address == "/payments" ? XElement.Parse(text).Descendants().Single(one => one.Name.LocalName == "DbtrAgt").Value : PaymentQuestion.Read(text).Bank;
+        if (bank == SilentBank)
         {
             await Task.Delay(Timeout.Infinite, cancellationToken);
         }
 
-        if (address == "/payments")
+        if (bank == UnreachableBank)
         {
-            return await Orders(bring, cancellationToken);
+            return await Lost(bring, cancellationToken);
         }
 
-        var answer = await Questions(bring, cancellationToken);
-        if (Changes is not null && answer.IsSuccessStatusCode)
-        {
-            var parts = (await answer.Content.ReadAsStringAsync(cancellationToken)).Split('.');
-            var payload = JsonSerializer.Deserialize<Dictionary<string, object>>(Base64Url.DecodeFromChars(parts[1]))!;
-            var said = JsonSerializer.Deserialize<Dictionary<string, object?>>($"{payload["message"]}")!;
-            foreach (var part in said.Where(one => $"{one.Value}".StartsWith('<')).ToList())
-            {
-                said[part.Key] = Changes($"{part.Value}");
-            }
+        return address == "/payments"
+            ? await ChangeAsync(await Orders(bring, cancellationToken), OrderChanges, cancellationToken)
+            : await ChangeAsync(await Questions(bring, cancellationToken), Changes, cancellationToken);
+    }
 
-            payload["message"] = JsonSerializer.Serialize(said);
-            answer.Content = new StringContent(Jws.Sign(JsonElement.Parse(Base64Url.DecodeFromChars(parts[0])), payload, BankKey), new MediaTypeHeaderValue("application/jwt"));
+    private async Task<HttpResponseMessage> ChangeAsync(HttpResponseMessage answer, Func<string, string>? change, CancellationToken cancellationToken)
+    {
+        if (change is null || !answer.IsSuccessStatusCode)
+        {
+            return answer;
         }
 
+        var parts = (await answer.Content.ReadAsStringAsync(cancellationToken)).Split('.');
+        var payload = JsonSerializer.Deserialize<Dictionary<string, object>>(Base64Url.DecodeFromChars(parts[1]))!;
+        payload["message"] = $"{payload["message"]}" is ['<', ..] iso ? change(iso) : ChangeIn($"{payload["message"]}");
+        answer.Content = new StringContent(Jws.Sign(JsonElement.Parse(Base64Url.DecodeFromChars(parts[0])), payload, BankKey), new MediaTypeHeaderValue("application/jwt"));
         return answer;
 
-        static string TextIn(XElement order, string name) => order.Descendants().Single(one => one.Name.LocalName == name).Value;
+        // The answer to a question has two messages of ISO in it.
+        string ChangeIn(string both)
+        {
+            var said = JsonSerializer.Deserialize<Dictionary<string, object?>>(both)!;
+            foreach (var part in said.Where(one => $"{one.Value}".StartsWith('<')).ToList())
+            {
+                said[part.Key] = change($"{part.Value}");
+            }
+
+            return JsonSerializer.Serialize(said);
+        }
+    }
+}
+
+/// <summary>
+/// Stands between Payzo's carrier and the banks, for what a messenger can't do: something that happens at exactly this moment, or
+/// goes wrong inside of Payzo.
+/// </summary>
+internal sealed class BanksInBetween
+{
+    public Func<PaymentOrder, Task<SendOutcome>>? Sends { get; set; }
+
+    public Func<PaymentOrder, PaymentSide, Task<BankReply>>? Asks { get; set; }
+
+    public IBankPayments Around(IBankPayments right) => new Both(this, right);
+
+    private sealed class Both(BanksInBetween test, IBankPayments right) : IBankPayments
+    {
+        public PaymentTimes TimesOf(string bank) => right.TimesOf(bank);
+
+        public bool CanSayWhatArrived(string bank) => right.CanSayWhatArrived(bank);
+
+        public Task<SendOutcome> SendAsync(PaymentOrder payment, Guid account, Func<CancellationToken, Task<bool>> goesOut, CancellationToken cancellationToken) =>
+            test.Sends?.Invoke(payment) ?? right.SendAsync(payment, account, goesOut, cancellationToken);
+
+        public Task<BankReply> AskAsync(PaymentOrder payment, PaymentSide side, CancellationToken cancellationToken) =>
+            test.Asks?.Invoke(payment, side) ?? right.AskAsync(payment, side, cancellationToken);
     }
 }

@@ -99,6 +99,12 @@ internal enum ReportReason
     /// <summary>The time of its bank is over, and there is still no clear answer.</summary>
     NoAnswer,
 
+    /// <summary>
+    /// The money has left, and isn't in the other account by the usual time. The recipient's bank could say that it is there, and
+    /// doesn't.
+    /// </summary>
+    NotArrived,
+
     /// <summary>The money is stuck at the bank.</summary>
     Blocked,
 

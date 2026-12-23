@@ -57,6 +57,15 @@ internal sealed partial class GatewayConnection(
     /// </summary>
     public static string HttpClientFor(string gateway) => $"bank-gateway:{gateway}";
 
+    /// <summary>
+    /// Says which bank of the gateway a request is for. Each has a circuit breaker of its own, so one that doesn't answer doesn't
+    /// stop the requests to all others.
+    /// </summary>
+    private static readonly HttpRequestOptionsKey<string> ForBank = new("payzo.bank");
+
+    /// <returns>The bank that a request is for. Empty for the gateway itself, such as its keys.</returns>
+    public static string BankOf(HttpRequestMessage request) => request.Options.TryGetValue(ForBank, out var bank) ? bank : "";
+
     public async Task<Uri> StartLinkAsync(LinkStart link, HttpContext browser, CancellationToken cancellationToken)
     {
         var transaction = await TransactionForAsync(browser);
@@ -129,19 +138,19 @@ internal sealed partial class GatewayConnection(
         }
 
         bool? isAdult = bool.TryParse(person.GetClaim("age_over_18"), out var adult) ? adult : null;
-        return new(bank, reference, name, isAdult, await PhoneMatchesAsync(token, phoneNumber, cancellationToken), number, access);
+        return new(bank, reference, name, isAdult, await PhoneMatchesAsync(bank.Id, token, phoneNumber, cancellationToken), number, access);
     }
 
-    public async Task<long> ReadBalanceAsync(string access, string accountNumber, CancellationToken cancellationToken)
+    public async Task<long> ReadBalanceAsync(string access, AccountAtBank account, CancellationToken cancellationToken)
     {
         var token = await TokenForAsync(access, cancellationToken);
         var id = Guid.NewGuid().ToString("N"); // ISO has room for 35 characters
         try
         {
             var answer = await AskAsync(
-                "balance", token, id, IsoMessages.BalanceQuestion, BalanceMessages.Ask(id, accountNumber, time.GetUtcNow()), IsoMessages.BalanceAnswer,
+                account.Bank, "balance", token, id, IsoMessages.BalanceQuestion, BalanceMessages.Ask(id, account.Number, time.GetUtcNow()), IsoMessages.BalanceAnswer,
                 cancellationToken);
-            return BalanceMessages.Read(answer, id, accountNumber);
+            return BalanceMessages.Read(answer, id, account.Number);
         }
         catch (BadMessageException error)
         {
@@ -173,7 +182,7 @@ internal sealed partial class GatewayConnection(
             // Not marked as safe to repeat, although it is: how often it is sent, and until when, decides whoever takes care
             // of the payment.
             var answer = await AskAsync(
-                "payments", token, id, IsoMessages.PaymentOrder, PaymentMessages.WriteOrder(id, payment, time.GetUtcNow()), IsoMessages.PaymentStatus,
+                payment.From.Bank, "payments", token, id, IsoMessages.PaymentOrder, PaymentMessages.WriteOrder(id, payment, time.GetUtcNow()), IsoMessages.PaymentStatus,
                 cancellationToken, isSafeToRepeat: false, lastMoment);
             _ = PaymentMessages.ReadStatus(answer, payment);
             return true;
@@ -193,7 +202,7 @@ internal sealed partial class GatewayConnection(
             PaymentAsked(payment.Id, account.Bank);
             var question = new PaymentQuestion(account.Bank, PaymentMessages.ReferenceOf(payment), payment.Uetr);
             var answer = PaymentAnswer.Read(await AskAsync(
-                "payment-status", token, Guid.NewGuid().ToString("N"), PaymentQuestion.Kind, question.Write(), PaymentAnswer.Kind, cancellationToken));
+                account.Bank, "payment-status", token, Guid.NewGuid().ToString("N"), PaymentQuestion.Kind, question.Write(), PaymentAnswer.Kind, cancellationToken));
             if (!answer.IsKnown)
             {
                 return PaymentAtBank.NotKnown;
@@ -249,11 +258,12 @@ internal sealed partial class GatewayConnection(
         }
     }
 
-    private async Task<bool> PhoneMatchesAsync(string token, string phoneNumber, CancellationToken cancellationToken)
+    private async Task<bool> PhoneMatchesAsync(string bank, string token, string phoneNumber, CancellationToken cancellationToken)
     {
         using var question = new HttpRequestMessage(HttpMethod.Post, new Uri(gateway.ServerAddress!, "phone-match"));
         question.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         question.Content = JsonContent.Create(new PhoneQuestion(phoneNumber));
+        question.Options.Set(ForBank, bank);
         try
         {
             using var response = await http.CreateClient(HttpClientFor(gateway.Id)).SendAsync(question.MarkAsSafeToRepeat(), cancellationToken);
@@ -314,18 +324,20 @@ internal sealed partial class GatewayConnection(
     }
 
     /// <summary>Sends a signed message, and opens the signed answer to it.</summary>
+    /// <param name="bank">Which bank of the gateway it is for.</param>
     /// <param name="isSafeToRepeat">True for a question: it changes nothing, so it can be sent again by itself.</param>
     /// <param name="notAfter">When it must not count any more, if that is earlier than usual.</param>
     /// <returns>The message in the answer.</returns>
     private async Task<string> AskAsync(
-        string address, string token, string id, string questionKind, string question, string answerKind, CancellationToken cancellationToken,
+        string bank, string address, string token, string id, string questionKind, string question, string answerKind, CancellationToken cancellationToken,
         bool isSafeToRepeat = true, DateTimeOffset? notAfter = null)
     {
-        var bank = gateway.Issuer!.AbsoluteUri;
+        var issuer = gateway.Issuer!.AbsoluteUri;
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(gateway.ServerAddress!, address));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Content = new StringContent(
-            messages.Sign(new(questionKind, id, Sender: gateway.ClientId, Receiver: bank), question, keys.Messages, notAfter), mediaType: new("application/jwt"));
+            messages.Sign(new(questionKind, id, Sender: gateway.ClientId, Receiver: issuer), question, keys.Messages, notAfter), mediaType: new("application/jwt"));
+        request.Options.Set(ForBank, bank);
         try
         {
             var bankClient = http.CreateClient(HttpClientFor(gateway.Id));
@@ -347,7 +359,7 @@ internal sealed partial class GatewayConnection(
 
             var signed = await response.Content.ReadAsStringAsync(cancellationToken);
             var theirKeys = await bankKeys.OfAsync(new Uri(gateway.ServerAddress!, ".well-known/jwks"), SignedMessages.KeyIdOf(signed), bankClient, cancellationToken);
-            return (await messages.OpenAnswerAsync(signed, id, answerKind, sender: bank, receiver: gateway.ClientId, theirKeys)).Text;
+            return (await messages.OpenAnswerAsync(signed, id, answerKind, sender: issuer, receiver: gateway.ClientId, theirKeys)).Text;
         }
         catch (Exception error) when (error is HttpRequestException or ExecutionRejectedException or UnreadableKeysException)
         {

@@ -1,6 +1,10 @@
 using System.Net;
 using System.Security.Cryptography;
 using BankGateway.CoreSystem;
+using BankMessages;
+using Microsoft.Extensions.DependencyInjection;
+using Payzo.Server.Modules.Banks.Contracts;
+using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Banks;
 
@@ -400,8 +404,11 @@ public sealed class CarryingTests(PayzoServer server)
     /// The two banks have nothing to do with each other here. The payer's bank can only know that the money has left, whatever
     /// it says. So the payment is settled, until the other bank says that it has the money.
     /// </summary>
-    [Fact]
-    public async Task Money_that_has_left_is_not_called_sent_before_the_other_bank_has_it()
+    /// <param name="canSay">Whether the recipient's bank could say that the money is there.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Money_that_has_left_is_not_called_sent_before_the_other_bank_has_it(bool canSay)
     {
         await using var stage = Stage.Build(server, settings:
         [
@@ -411,6 +418,7 @@ public sealed class CarryingTests(PayzoServer server)
             ("Banks:Gateways:0:Banks:1:Id", "elsewhere"),
             ("Banks:Gateways:1:Id", "another-connection"),
             ("Banks:Gateways:1:Banks:0:Id", "cloud"),
+            ("Banks:Gateways:1:Banks:0:Abilities:2", canSay ? "InstantAnswer" : "FindName"),
             ("Banks:Gateways:1:ServerAddress", "https://127.0.0.1:1/"), // it doesn't answer
             ("Banks:Gateways:0:Times:UsuallyArrivesWithin", "02:00:00"),
             ("Banks:Gateways:1:Times:UsuallyArrivesWithin", "03:00:00"),
@@ -435,12 +443,17 @@ public sealed class CarryingTests(PayzoServer server)
             Assert.False(read.GetProperty("isOverdue").GetBoolean());
         }
 
-        // It may stay so for good, and that is no reason to tell people. Nor is it written down each time.
-        var seen = await stage.WaitAsync(payment, TimeSpan.FromHours(2.5));
+        // Until the usual time there is no reason to tell people. Nor is it written down each time.
+        var seen = await stage.WaitAsync(payment, TimeSpan.FromHours(1.9));
         Assert.All(seen, turn => Assert.Equal("settled", turn.State));
         Assert.Equal(("sending settled", ""), (await stage.StepsAsync(payment), await stage.ReportsAsync(payment)));
 
-        // After the usual time nobody knows whether it arrived, and Payzo asks only once a day.
+        // After it, they have to look, if the other bank could say that the money is there. It may stay so for good.
+        seen = await stage.WaitAsync(payment, TimeSpan.FromHours(2.5));
+        Assert.All(seen, turn => Assert.Equal("settled", turn.State));
+        Assert.Equal(canSay ? "NotArrived" : "", await stage.ReportsAsync(payment));
+
+        // Then nobody knows whether it arrived, and Payzo asks only once a day.
         await payer.Browser.UnlockAsync();
         Assert.True((await payer.Browser.GetAsync($"/payments/{payment}")).Body.GetProperty("isOverdue").GetBoolean());
         var asked = stage.Messenger.AllQuestions.Length;
@@ -459,13 +472,13 @@ public sealed class CarryingTests(PayzoServer server)
         await using var stage = Stage.Build(server);
         var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
         var payment = await payer.PayAsync(recipient, 75_000);
-        stage.Messenger.Changes = OnlyLeft;
+        stage.Messenger.Changes = LeftAndNothingElse;
         Assert.Equal("settled", await stage.TurnAsync(payment));
 
         var cameBack = stage.Clock.GetUtcNow() + 20 * Minute;
         stage.Messenger.Changes = said =>
         {
-            said = OnlyLeft(said);
+            said = LeftAndNothingElse(said);
             var line = LineIn(said);
             return line is null ? said : said.Replace(line, line + line
                 .Replace("<CdtDbtInd>DBIT<", "<CdtDbtInd>CRDT<", StringComparison.Ordinal)
@@ -491,12 +504,11 @@ public sealed class CarryingTests(PayzoServer server)
             ],
             await stage.LedgerAsync(payment));
         Assert.Equal("", await stage.ReportsAsync(payment));
-
-        static string OnlyLeft(string said) => WithoutLine(said, "CRDT").Replace("<TxSts>ACCC<", "<TxSts>ACSC<", StringComparison.Ordinal);
     }
 
     /// <summary>A bank whose clock is wrong doesn't get to tell people that their money left last year.</summary>
     [Theory]
+    [InlineData("0001-01-01T00:00:00+03:00")] // ISO allows it, and .NET has no room for it
     [InlineData("2020-01-01T00:00:00Z")]
     [InlineData("2099-01-01T00:00:00Z")]
     public async Task A_time_that_cannot_be_is_not_shown(string booked)
@@ -525,6 +537,180 @@ public sealed class CarryingTests(PayzoServer server)
 
         stage.Messenger.Changes = null;
         Assert.Equal("completed", await stage.TurnAsync(payment, 2 * Second)); // an answer that fits still counts
+    }
+
+    /// <summary>
+    /// Something goes wrong inside of Payzo, each time that it asks about this payment. The turn ends in the middle, and people
+    /// have to hear of the payment all the same.
+    /// </summary>
+    [Fact]
+    public async Task Whatever_goes_wrong_while_asking_people_hear_of_a_payment_that_takes_too_long()
+    {
+        var banks = new BanksInBetween { Asks = (_, _) => throw new InvalidOperationException("This is broken.") };
+        await using var stage = Stage.Build(server, banks: banks);
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var payment = await payer.PayAsync(recipient, 50_000);
+
+        foreach (var (minutes, reports) in ((int, string)[])[(0, ""), (14, ""), (1, "NoAnswer"), (60, "NoAnswer")])
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => stage.TurnAsync(payment, minutes * Minute));
+            Assert.Equal((minutes, reports), (minutes, await stage.ReportsAsync(payment)));
+        }
+
+        banks.Asks = null;
+        Assert.Equal("completed", await stage.TurnAsync(payment, Minute)); // it was asked about again and again
+    }
+
+    /// <summary>
+    /// Each answer is signed, and about something else than what it answers. Nobody believes it, and people have to look at it.
+    /// What the others say still counts.
+    /// </summary>
+    [Theory]
+    [InlineData("the order", "completed")]
+    [InlineData("the question to the payer's bank", "sending")]
+    [InlineData("the question to the recipient's bank", "settled")]
+    public async Task An_answer_about_something_else_is_reported(string answerTo, string state)
+    {
+        await using var stage = Stage.Build(server);
+        var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
+        var payment = await payer.PayAsync(recipient, 50_000);
+        if (answerTo == "the order")
+        {
+            stage.Messenger.OrderChanges = AboutAnother;
+        }
+        else
+        {
+            // The recipient's bank has no status to give, and the line that came in.
+            var fromPayer = answerTo == "the question to the payer's bank";
+            stage.Messenger.Changes = said =>
+                said.Contains("<TxSts>", StringComparison.Ordinal) ? OnlyLeft(fromPayer ? AboutAnother(said) : said)
+                : !fromPayer && said.Contains("<CdtDbtInd>CRDT<", StringComparison.Ordinal) ? AboutAnother(said)
+                : said;
+        }
+
+        Assert.Equal(state, await stage.TurnAsync(payment));
+        Assert.Equal("AnswerDoesNotFit", await stage.ReportsAsync(payment));
+
+        static string AboutAnother(string said) =>
+            said.Replace("EndToEndId>", "EndToEndId>1", StringComparison.Ordinal).Replace("</EndToEndId>1", "</EndToEndId>", StringComparison.Ordinal)
+                .Replace("</OrgnlEndToEndId>1", "</OrgnlEndToEndId>", StringComparison.Ordinal);
+    }
+
+    /// <summary>The money arrived, and a part of it is back already when Payzo first hears of that. The payment has its ending, and #36 books the rest.</summary>
+    [Fact]
+    public async Task What_people_have_to_look_at_is_reported_also_when_the_payment_ends()
+    {
+        await using var stage = Stage.Build(server);
+        var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
+        var payment = await payer.PayAsync(recipient, 75_000);
+        stage.Messenger.Changes = said => LineIn(said) is { } line && line.Contains("<CdtDbtInd>DBIT<", StringComparison.Ordinal)
+            ? said.Replace(line, line + line
+                .Replace("<CdtDbtInd>DBIT<", "<CdtDbtInd>CRDT<", StringComparison.Ordinal)
+                .Replace(">750.00<", ">300.00<", StringComparison.Ordinal)
+                .Replace(Between(line, "<AcctSvcrRef>"), "back-1", StringComparison.Ordinal), StringComparison.Ordinal)
+            : said;
+
+        Assert.Equal("completed", await stage.TurnAsync(payment));
+        Assert.Equal("CameBackAfterTheEnd", await stage.ReportsAsync(payment));
+    }
+
+    /// <summary>
+    /// The payer's bank only knows that the money has left. So Payzo asks the recipient's bank too, and together they say that it
+    /// arrived.
+    /// </summary>
+    [Fact]
+    public async Task The_recipients_bank_is_asked_whether_the_money_is_there()
+    {
+        await using var stage = Stage.Build(server);
+        var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
+        var payment = await payer.PayAsync(recipient, 75_000);
+        stage.Messenger.Changes = OnlyLeft;
+
+        Assert.Equal("completed", await stage.TurnAsync(payment));
+        Assert.Equal(["jasmine", "cloud"], stage.Messenger.AllQuestions.Select(question => PaymentQuestion.Read(question).Bank));
+        Assert.Equal("sending completed", await stage.StepsAsync(payment));
+    }
+
+    /// <summary>
+    /// The bank gives no permission any more, and this copy believes that nothing has gone out. While it was finding that out,
+    /// another copy has sent the payment. So it isn't refused.
+    /// </summary>
+    [Fact]
+    public async Task While_another_copy_is_sending_nobody_says_that_nothing_was_sent()
+    {
+        var banks = new BanksInBetween();
+        await using var stage = Stage.Build(server, banks: banks);
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var payment = await payer.PayAsync(recipient, 50_000);
+        banks.Sends = async order =>
+        {
+            Assert.True(await stage.MayGoOutAsync(order.Id));
+            return SendOutcome.NoPermission;
+        };
+
+        Assert.Equal("sending", await stage.TurnAsync(payment));
+        Assert.Equal(["sending: bank/jasmine/pending -50000, bank/jasmine/pending +50000"], await stage.LedgerAsync(payment));
+    }
+
+    /// <summary>
+    /// Two copies ask about the same settled payment. While the first one waits, the other one hears that the money arrived. Then the
+    /// first one gets an older answer. An ending stays an ending.
+    /// </summary>
+    [Fact]
+    public async Task An_answer_from_before_the_end_changes_nothing()
+    {
+        await using var stage = Stage.Build(server);
+        var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
+        var payment = await payer.PayAsync(recipient, 75_000);
+        stage.Messenger.Changes = LeftAndNothingElse;
+        Assert.Equal("settled", await stage.TurnAsync(payment));
+
+        stage.Messenger.Changes = null;
+        stage.Messenger.Questions = async (bring, _) =>
+        {
+            stage.Messenger.Questions = Messenger.Through;
+            await stage.AskAsync($"update payments.payments set next_at = approved_at where id = '{payment}'");
+            await stage.CarryAsync(payment);
+            Assert.Equal("completed", await stage.StateAsync(payment));
+
+            stage.Messenger.Changes = said => said.Replace("<TxSts>ACCC<", "<TxSts>RJCT<", StringComparison.Ordinal); // so it is being checked again
+            return await bring();
+        };
+
+        Assert.Equal("completed", await stage.TurnAsync(payment, 2 * Second));
+        Assert.Equal("sending settled completed", await stage.StepsAsync(payment));
+        Assert.Equal("completed", await payer.StateAsync(payment));
+    }
+
+    /// <summary>
+    /// The first turn is still waiting for the bank when the ten seconds are over. Another one starts at that moment, only to say
+    /// that we are checking. What the first one hears after that still counts, from the next turn on.
+    /// </summary>
+    [Fact(Timeout = 60_000)]
+    public async Task After_ten_seconds_the_person_reads_that_we_are_checking_also_while_a_turn_is_waiting()
+    {
+        await using var stage = Stage.Build(server);
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var payment = await payer.PayAsync(recipient, 50_000);
+        var (isWaiting, goOn) = (new TaskCompletionSource(), new TaskCompletionSource());
+        stage.Messenger.Questions = async (bring, _) =>
+        {
+            stage.Messenger.Questions = Messenger.Lost;
+            isWaiting.SetResult();
+            await goOn.Task;
+            return await bring();
+        };
+
+        var first = stage.CarryAsync(payment);
+        await isWaiting.Task.WaitAsync(TestContext.Current.CancellationToken);
+        Assert.Equal("sending", await stage.TurnAsync(payment, 9 * Second));
+        Assert.Equal("checking", await stage.TurnAsync(payment, Second));
+
+        goOn.SetResult();
+        await first;
+        stage.Messenger.Questions = Messenger.Through;
+        Assert.Equal("completed", (await stage.WaitAsync(payment, 5 * Minute))[^1].State);
+        Assert.Equal("sending checking completed", await stage.StepsAsync(payment));
     }
 
     /// <summary>A copy that is stopped for a new release gives back what it was doing, so that nobody waits for it.</summary>
@@ -569,7 +755,7 @@ public sealed class CarryingTests(PayzoServer server)
         var messenger = new Messenger { BankKey = unused, SilentBank = "jasmine" };
         await using var copy = server.StartCarrying(
             database, services: services => Stage.Listen(services, messenger),
-            settings: [("Banks:Patience", "00:00:10"), ("Payments:AtOnce", "3"), ("Payments:AtOnceForOneBank", "2")]);
+            settings: [("Banks:Patience", "00:00:10"), ("Payments:AtOnceAtOneBank", "2"), ("Payments:KeptForNewPayments", "1")]);
         var (silent, payer, recipient) =
             (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync("cloud", copy.Http), await server.NewPersonAsync("cloud", copy.Http));
         for (var amount = 1; amount <= 8; amount++)
@@ -580,6 +766,86 @@ public sealed class CarryingTests(PayzoServer server)
         await payer.UntilAsync(await payer.PayAsync(recipient, 50_000), "completed"); // the others would have needed 40 seconds first
 
         Assert.Equal(3, messenger.AllOrders.Length); // two from the silent bank, and this one
+    }
+
+    /// <summary>
+    /// The payer's bank answers at once, and can only say that the money has left. The recipient's bank never answers. Whoever
+    /// waits for that one must not stand in the way of others who pay from the first one.
+    /// </summary>
+    [Fact]
+    public async Task A_silent_bank_of_recipients_does_not_hold_up_the_payers_bank()
+    {
+        var database = await server.NewDatabaseAsync("payzo_silent_there");
+        using var key = Stage.BankKeyOf(server);
+        var messenger = new Messenger { BankKey = key, SilentBank = "cloud", Changes = said => said.Contains(">cloud<", StringComparison.Ordinal) ? OnlyLeft(said) : said };
+        await using var copy = server.StartCarrying(
+            database, services: services => Stage.Listen(services, messenger),
+            settings: [("Banks:Patience", "00:00:10"), ("Payments:AtOnceAtOneBank", "2"), ("Payments:KeptForNewPayments", "1")]);
+        var (payer, there, other) =
+            (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync("cloud", copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        for (var amount = 1; amount <= 8; amount++)
+        {
+            await payer.PayAsync(there, amount);
+        }
+
+        await other.UntilAsync(await other.PayAsync(payer, 50_000), "completed"); // the others would have needed 40 seconds first
+
+        Assert.Contains(messenger.AllQuestions, question => PaymentQuestion.Read(question).Bank == "cloud");
+    }
+
+    /// <summary>
+    /// Many payments wait for a bank that is slow. Those that were sent can wait longer, because the bank has them. A new one can
+    /// come too late.
+    /// </summary>
+    [Fact]
+    public async Task A_payment_that_was_never_sent_finds_a_place_when_those_that_were_have_to_wait()
+    {
+        const string name = "payzo_places";
+        var database = await server.NewDatabaseAsync(name);
+        await using var copy = server.StartCarrying(database);
+        var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        var places = copy.Services.GetRequiredService<BankPlaces>();
+        var others = new List<BankPlaces.Place>();
+        while (places.TryTake("jasmine", isNew: false) is { } place)
+        {
+            others.Add(place);
+        }
+
+        // It was sent before, and now it is time to ask about it.
+        var old = await payer.PayAsync(recipient, 100);
+        await payer.UntilAsync(old, "completed");
+        await server.AskAsync($"update payments.payments set state = 'checking', next_at = approved_at where id = '{old}'", name);
+
+        await payer.UntilAsync(await payer.PayAsync(recipient, 200), "completed");
+        Assert.Equal("True", await server.AskAsync($"select next_at = approved_at from payments.payments where id = '{old}'", name)); // nobody has taken it
+
+        others.ForEach(place => place.Dispose());
+        for (var i = 0; i < 200 && await server.AskAsync($"select next_at = approved_at from payments.payments where id = '{old}'", name) == "True"; i++)
+        {
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal("False", await server.AskAsync($"select next_at = approved_at from payments.payments where id = '{old}'", name));
+    }
+
+    /// <summary>
+    /// Several banks share one connection. After too many failures, the circuit breaker sends nothing more to a bank for a while. It
+    /// has to be only that one.
+    /// </summary>
+    [Fact]
+    public async Task When_nothing_is_sent_to_a_broken_bank_the_others_behind_the_same_gateway_go_on()
+    {
+        await using var stage = Stage.Build(server, breaksAfter: 2);
+        var (payer, other, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"), await stage.NewPersonAsync("cloud"));
+        stage.Messenger.UnreachableBank = "jasmine";
+        var stuck = await payer.PayAsync(recipient, 100);
+        await stage.TurnAsync(stuck);
+        await stage.TurnAsync(stuck, 2 * Second);
+        var tried = stage.Messenger.AllQuestions.Length + stage.Messenger.AllOrders.Length;
+        await stage.TurnAsync(stuck, 2 * Second);
+        Assert.Equal(tried, stage.Messenger.AllQuestions.Length + stage.Messenger.AllOrders.Length); // the breaker is open
+
+        Assert.Equal("completed", await stage.TurnAsync(await other.PayAsync(recipient, 50_000)));
     }
 
     [Theory]
@@ -594,6 +860,12 @@ public sealed class CarryingTests(PayzoServer server)
     }
 
     /// <summary>The first line in a bank's answer.</summary>
+    /// <summary>What the payer's bank would say if it heard nothing from the other one.</summary>
+    private static string OnlyLeft(string said) => said.Replace("<TxSts>ACCC<", "<TxSts>ACSC<", StringComparison.Ordinal);
+
+    /// <summary>The same, and the recipient's bank doesn't have it yet.</summary>
+    private static string LeftAndNothingElse(string said) => WithoutLine(OnlyLeft(said), "CRDT");
+
     private static string? LineIn(string said) => said.Contains("<Ntry>", StringComparison.Ordinal) ? $"<Ntry>{Between(said, "<Ntry>")}</Ntry>" : null;
 
     /// <param name="direction">Such as CRDT, for what came in.</param>

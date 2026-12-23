@@ -265,19 +265,21 @@ internal sealed class PaymentStore(
         await transaction.CommitAsync(cancellationToken);
     }
 
-    /// <summary>Notes something that people have to look at.</summary>
-    /// <returns>False if it was noted before.</returns>
-    public async Task<bool> ReportAsync(Guid id, ReportReason reason, CancellationToken cancellationToken)
+    /// <summary>Notes something about a payment of the current customer that people have to look at, and tells the operator, once.</summary>
+    public async Task ReportAsync(Payment payment, ReportReason reason, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var isNew = await database.Database.ExecuteSqlAsync(
             $"""
-            insert into payments.reports (payment_id, reason, customer_id, at) values ({id}, {reason.ToString()}, {customer.Id}, {time.GetUtcNow()})
+            insert into payments.reports (payment_id, reason, customer_id, at) values ({payment.Id}, {reason.ToString()}, {customer.Id}, {time.GetUtcNow()})
             on conflict do nothing
             """,
             cancellationToken) == 1;
         await transaction.CommitAsync(cancellationToken);
-        return isNew;
+        if (isNew)
+        {
+            log.Reported(payment, reason);
+        }
     }
 
     private static LedgerPayment ToLedger(Payment payment) => new(payment.Id, payment.FromBank, payment.ToBank, payment.Amount);

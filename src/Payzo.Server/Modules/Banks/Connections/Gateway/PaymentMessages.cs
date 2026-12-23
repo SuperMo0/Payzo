@@ -108,8 +108,7 @@ internal static class PaymentMessages
                 // One that is only announced can still go away again.
                 if (number == account.Number && Find(entry, Lines, "Sts", "Cd")?.Value == "BOOK")
                 {
-                    DateTimeOffset? bookedAt = Find(entry, Lines, "BookgDt", "DtTm") is { } at ? XmlConvert.ToDateTimeOffset(at.Value) : null;
-                    found.Add(new(reference.Value, entry.Element(Lines + "CdtDbtInd")!.Value == "DBIT" ? -amount : amount, bookedAt));
+                    found.Add(new(reference.Value, entry.Element(Lines + "CdtDbtInd")!.Value == "DBIT" ? -amount : amount, TimeIn(Find(entry, Lines, "BookgDt", "DtTm"))));
                 }
             }
         }
@@ -122,6 +121,19 @@ internal static class PaymentMessages
         if (said != expected)
         {
             throw new AnswerDoesNotFitException(what);
+        }
+    }
+
+    /// <summary>ISO allows times that .NET has no room for, such as one in the year 1 in Damascus. It is as if the bank had said none.</summary>
+    private static DateTimeOffset? TimeIn(XElement? time)
+    {
+        try
+        {
+            return time is null ? null : XmlConvert.ToDateTimeOffset(time.Value);
+        }
+        catch (Exception error) when (error is FormatException or ArgumentException or OverflowException)
+        {
+            return null;
         }
     }
 

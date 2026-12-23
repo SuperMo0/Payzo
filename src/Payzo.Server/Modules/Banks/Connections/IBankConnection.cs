@@ -39,10 +39,10 @@ internal interface IBankConnection
     /// Nobody may store, cache or log the answer.
     /// </summary>
     /// <param name="access">What <see cref="FinishLinkAsync"/> gave for this account.</param>
-    /// <param name="accountNumber">The answer counts only if it is about this one.</param>
+    /// <param name="account">The answer counts only if it is about this one.</param>
     /// <returns>Hundredths of a lira. Below zero if the account is overdrawn.</returns>
     /// <exception cref="BankConnectionException">The bank didn't answer, the link has ended, or the answer makes no sense.</exception>
-    Task<long> ReadBalanceAsync(string access, string accountNumber, CancellationToken cancellationToken);
+    Task<long> ReadBalanceAsync(string access, AccountAtBank account, CancellationToken cancellationToken);
 
     /// <summary>
     /// Tells the payer's bank to pay. Sending the same payment again moves no more money, because the bank knows its

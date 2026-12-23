@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Payzo.Server.Modules.Payments;
 
 /// <summary>What holds for payments at every bank. Each bank's own times are with its connection. Checked at start-up.</summary>
-internal sealed class PaymentsSettings
+internal sealed class PaymentsSettings : IValidatableObject
 {
     public const string Section = "Payments";
 
@@ -21,14 +21,17 @@ internal sealed class PaymentsSettings
     [Range(typeof(TimeSpan), "00:00:00", "1.00:00:00")]
     public TimeSpan AskAgainFor { get; init; } = TimeSpan.FromMinutes(10);
 
-    /// <summary>How many payments one copy of the server takes care of at the same moment. Nearly all of that time is waiting for banks.</summary>
-    [Range(1, 1_000)]
-    public int AtOnce { get; init; } = 64;
+    /// <summary>How many payments of one copy of the server can wait for the same bank at the same moment.</summary>
+    [Range(2, 1_000)]
+    public int AtOnceAtOneBank { get; init; } = 16;
 
     /// <summary>
-    /// How many of them can be from one bank. A silent bank keeps each of its payments waiting. If those took all the places, the
-    /// payments from other banks would wait too, until it is too late to send them.
+    /// How many of these places are only for payments that were never sent. After a while without an answer it is too late to
+    /// send one, and asking about others can always wait.
     /// </summary>
-    [Range(1, 1_000)]
-    public int AtOnceForOneBank { get; init; } = 16;
+    [Range(1, 999)]
+    public int KeptForNewPayments { get; init; } = 4;
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
+        KeptForNewPayments >= AtOnceAtOneBank ? [new("Not all places at a bank can be for new payments.", [nameof(KeptForNewPayments), nameof(AtOnceAtOneBank)])] : [];
 }
