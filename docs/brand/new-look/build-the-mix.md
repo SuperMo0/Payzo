@@ -515,3 +515,12 @@ A screen says only what the server knows. Until the ticket named here is done, b
 
 - **`returned`:** Payzo knows that all of it came back, not why. So the bold sentence is **أعادها البنك الآخر.** / **The other bank sent it back.** The rest stays.
 - **The same amount again, when the first payment is `settled` and older than today:** the sheet says when instead of "a moment ago": **دفعت هذا المبلغ يوم الأحد 20 كانون الأول** / **You paid this on Sunday, 20 December**.
+
+**What the recipient reads when money that was on its way doesn't arrive.** They saw "On its way to you" (`settled`) before, so they need an answer too:
+
+| State | Large | Where the money is | What to do |
+| --- | --- | --- | --- |
+| `checking`, for the one who gets it | لا نعرف بعد إن كانت ستصلك<br>We don't know yet if it's coming | نسأل البنك من جديد.<br>We're asking the bank again. | **لا حاجة لأن تفعل شيئاً.** ستجد الجواب في الحركات.<br>**There's nothing you need to do.** You'll find the answer in Activity. |
+| `returned`, for the one who gets it | لم تصلك<br>It didn't reach you | عاد المال إلى رامي الخطيب.<br>The money went back to Rami Al-Khatib. | **لم يُضف شيء إلى حسابك.** اسأل رامي الخطيب إن أردت أن يرسلها من جديد.<br>**Nothing was added to your account.** Ask Rami Al-Khatib if you want it sent again. |
+
+In the lists: `Ellipsis` with "نسأل البنك" / "Asking the bank", and `Undo2` with "لم تصلك" / "It didn't reach you", both with a quiet amount and no sign.
