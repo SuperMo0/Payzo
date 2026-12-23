@@ -1,10 +1,10 @@
 # 16. How much you can send
 
-Ticket [#37](https://github.com/SuperMo0/Payzo/issues/37).
+Ticket [#37](https://github.com/SuperMo0/Payzo/issues/37). This page is about the server's half. The words on the screen for the amount come after the screens for paying.
 
 ## What it does
 
-You can send up to 50,000 lira a day and 300,000 a month. Before you pay, you can see how much of that is left. If you want to send more, Payzo says no before you type your PIN, and tells you what is still possible.
+You can send up to 50,000 lira a day and 300,000 a month. Before you pay, Payzo says how much of that is left. If you want to send more, Payzo says no before you type your PIN, and tells you what is still possible.
 
 Why does an app tell you what to do with your own money? Because it may not be you. A thief may have your phone and your PIN, or somebody on the telephone may have talked you into it. A limit doesn't stop them, but it makes the damage smaller, and it gives you time to notice.
 
@@ -29,9 +29,9 @@ Why does an app tell you what to do with your own money? Because it may not be y
 
 **Midnight belongs to a place.** Computers all over the world count time in the same way, called **UTC**. When it is midnight in Damascus, it is nine in the evening there. A program that asks "is it a new day?" without saying where gives you a new limit at three in the morning.
 
-"Then add three hours!" That is right today. In the winter of 2022 it was two. Then Syria stopped changing its clocks, and a government can change its mind again. So never write such a number into a program. There is a public list of all these rules for the whole world, the **time zone database**, and people keep it up to date. We say "Asia/Damascus" and let the list do the rest.
+"Then add three hours!" That is right today. In January 2022 it was two. Later that year Syria stopped changing its clocks, and a government can change its mind again. So never write such a number into a program. There is a public list of all these rules for the whole world, the **time zone database**, and people keep it up to date. We say "Asia/Damascus" and let the list do the rest.
 
-**It works on my computer.** We nearly fell into a trap here. .NET can read that list, but it doesn't bring one along: it uses the one of the computer. Our computers have one, and so do those where our tests run. The small box in which Payzo runs in the end, its **container image**, has none, because we took out everything that isn't needed. All tests of the server would have been green, and the first payment on the real one would have failed. We looked into the box before we wrote the code. PostgreSQL has the list, so it does the counting now. A test tells you what happens where the test runs, and nothing about other places.
+**It works on my computer.** We nearly fell into a trap here. .NET can read that list, but it doesn't bring one along: it uses the one of the computer. Our computers have one, and so do those where our tests run. The small box in which Payzo runs in the end, its **container image**, has none, because it was made as small as possible. All tests of the server would have been green, and the first payment on the real one would have failed. We looked into the box before we wrote the code. PostgreSQL has the list, so it does the counting now. A test tells you what happens where the test runs, and nothing about other places.
 
 **A month is not thirty days.** "One month after the 28th of February at nine in the evening" is the 28th of March, says the computer. But if that moment is midnight in Damascus, the 1st of March, then the next month begins on the 1st of April, which is the 31st of March in UTC. You get the right answer only if you count in Damascus and not in UTC.
 
@@ -50,7 +50,7 @@ Why does an app tell you what to do with your own money? Because it may not be y
 
 ## Try it yourself
 
-- Ask what is left. Open the app, sign in, and look at the answer of `/api/v1/sending-limit` in your browser's network view after you have sent something.
+- Ask what is left: sign in, and open <http://localhost:8080/api/v1/sending-limit> in the same browser. Send something, and open it again. Why does it say 5000000, and not 50000?
 - Look for the list in the two boxes: `docker compose exec postgres ls /usr/share/zoneinfo/Asia/Damascus` finds it. The box of the server doesn't even have `ls`. Why is that good?
 - Ask PostgreSQL about the past: `docker compose exec postgres psql -U postgres -c "select timestamptz '2022-01-15 00:00 Asia/Damascus' at time zone 'utc', timestamptz '2027-01-15 00:00 Asia/Damascus' at time zone 'utc'"`. Why are the two hours different?
 - Change the limit: add `Payments__MostSentADay: "100000"` to the settings of the server in `compose.yaml`, and start it again. How many lira is that?
