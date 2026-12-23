@@ -106,7 +106,7 @@ function useHops(ball: RefObject<HTMLElement | null>, wanted: boolean) {
   useEffect(() => {
     if (!wanted) return
     const hop = () => {
-      if (document.hidden || wantsLessMotion()) return
+      if (document.hidden && wantsLessMotion()) return
       ball.current?.animate(
         [
           { transform: "none", easing: UP },

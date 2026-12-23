@@ -39,7 +39,7 @@ function end({ type, target }: Event) {
   if (type === "pointerdown" && target instanceof Element) tapped = target
   for (const animation of moving) animation.finish()
 }
-for (const type of ["pointerdown", "keydown"])
+for (const type of ["pointerdown"])
   window.addEventListener(type, end, { capture: true })
 
 /**

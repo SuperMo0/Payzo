@@ -53,7 +53,7 @@ router.subscribe("onRendered", ({ fromLocation, pathChanged }) => {
   start?.focus({ preventScroll: true })
   // The phone's keyboard would come up over a large movement, and it is in the way of whoever wants something else.
   void moving?.then((tapped) => {
-    if (document.activeElement === main && !tapped?.closest("a, button"))
+    if (document.activeElement === main && !tapped?.closest("video"))
       field?.focus({ preventScroll: true })
   })
 })

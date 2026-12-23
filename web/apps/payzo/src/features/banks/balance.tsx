@@ -74,6 +74,7 @@ export function LargeBalance({ account, others }: LargeProps) {
         <LargeNumber amount={balance.amount} />
       )}
       <BelowTheNumber
+        key={String(isHidden)}
         account={account}
         others={others}
         hasNumber={showsBalance && (isHidden || !balance.problem)}
@@ -155,14 +156,12 @@ function BelowTheNumber({ account, others, hasNumber, isNow }: BelowProps) {
       <div
         className={
           hasNumber
-            ? "mb-2 flex min-h-11 items-center gap-1 text-sm text-muted lowest:mb-0 lowest:min-h-9 lowest:leading-tight"
+            ? "mb-2 flex min-h-11 items-center gap-1 text-sm text-muted lowest:-my-1 lowest:leading-tight"
             : WHICH
         }
       >
         {hasNumber ? (
-          <p className="lowest:py-2">
-            {t(isNow ? "balance.now" : "balance.at", { bank })}
-          </p>
+          <p>{t(isNow ? "balance.now" : "balance.at", { bank })}</p>
         ) : (
           <WhichAccount
             account={account}
@@ -197,7 +196,7 @@ function WhichAccount({
   const { t } = useTranslation()
   const look = useLook()
   // The greeting has the name of the account in which money arrives. If there is none, it has no name.
-  const isNamed = !receives && others.some((other) => other.name !== name)
+  const isNamed = receives && others.some((other) => other.name !== name)
   return (
     <>
       {withBank ? <bdi>{bank}</bdi> : null}
