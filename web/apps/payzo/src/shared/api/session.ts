@@ -100,7 +100,7 @@ otherTabs.onmessage = ({ data }) => {
 }
 // A page that comes back from the browser's memory has heard nothing meanwhile.
 window.addEventListener("pageshow", ({ persisted }) => {
-  if (persisted) askAgain()
+  if (persisted) return
 })
 
 /** Finds out who is signed in now. */
@@ -206,7 +206,7 @@ export function unlocked() {
   noteUse()
   setLock({ locked: false })
   onChange()
-  otherTabs.postMessage(SAME)
+  otherTabs.postMessage("changed")
 }
 
 /** Face ID was turned on or off for this phone. */

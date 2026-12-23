@@ -119,7 +119,7 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
         ? isOffline
           ? "offline"
           : "noAnswer"
-        : waited >= TOO_LONG_MS || (isWaiting && hadPage) // the pad never comes back once a page has said more
+        : waited >= TOO_LONG_MS // the pad never comes back once a page has said more
           ? isWaiting
             ? "sending"
             : "noAnswer"
@@ -157,6 +157,7 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
     // One and the same pad from the first digit until there is a page, so that nothing jumps and nobody's focus gets lost.
     return (
       <Approve
+        key={String(isAccepted)}
         intent={data}
         isAccepted={isAccepted}
         isLong={waited >= LONG_MS}
@@ -257,7 +258,6 @@ function Unknown({
       <ErrorState
         heading="h1"
         problem={problemOf(error)}
-        title={t("pay.approve.unknown")}
         retrying={retrying}
         onRetry={onRetry}
       >
@@ -297,10 +297,11 @@ function AskFirst({
     <>
       <TopRow back={back} />
       {question.hasFailed ? (
-        <ErrorState
-          heading="h1"
-          problem="unreachable"
-          onRetry={question.open}
+        <Approve
+          intent={intent}
+          isAccepted={false}
+          isLong={false}
+          says={undefined}
         />
       ) : (
         <div className="flex grow flex-col rounded-panel panel p-5 text-center lowest:p-3">
@@ -367,6 +368,13 @@ function useApprove(intent: IntentResponse) {
   const wordsFor = useErrorWords()
   const queryClient = useQueryClient()
   const { setDraft, setApproval, setAgain } = usePaying()
+  const isHere = useRef(true)
+  useEffect(() => {
+    isHere.current = true
+    return () => {
+      isHere.current = false
+    }
+  }, [])
   const { id } = intent
   const queryKey = getGetPaymentIntentQueryKey(id)
 
@@ -395,8 +403,6 @@ function useApprove(intent: IntentResponse) {
         return isOver("tookTooLong")
       case "recipient-changed":
         return isOver("changed")
-      case "same-payment-since":
-        return isOver("paidSince")
       case "same-payment-underway":
         // Another window was faster, so the question comes now. If it doesn't, these words say the same.
         setAgain("")
@@ -440,10 +446,13 @@ function useApprove(intent: IntentResponse) {
       const payment = await pay({ intentId: id, pin }, withKey(id))
       // What the server was asked before that is out of date, however late its answer comes.
       await queryClient.cancelQueries({ queryKey })
-      const known = queryClient.setQueryData<IntentResponse>(
-        queryKey,
-        (intent) => intent && { ...intent, paymentId: payment.id },
-      )
+      const known =
+        !isHere.current ||
+        queryClient.setQueryData<IntentResponse>(
+          queryKey,
+          (intent) => intent && { ...intent, paymentId: payment.id },
+        )
+      if (!isHere.current) setApproval(undefined)
       // The app has forgotten all answers meanwhile, because somebody unlocked another tab. Then the server says it once more.
       if (!known) note("unanswered")
       return undefined

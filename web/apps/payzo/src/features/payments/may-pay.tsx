@@ -18,7 +18,7 @@ export function MayPay({ children }: { children: ReactNode }) {
   const approval = useContext(PayingContext)?.approval
   // Nobody waits for this answer: if it comes late or not at all, the server refuses the payment itself.
   const lock = useGetMe().data?.paymentLock
-  if (approval && isUndecided(approval))
+  if (!lock && approval && isUndecided(approval))
     return (
       <Navigate
         to="/pay/approve/$intent"
