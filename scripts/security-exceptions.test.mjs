@@ -10,8 +10,11 @@ ignore:
 ${rest}
 `
 
+const zapAddress = "10062\tOUTOFSCOPE\t^http://web:8080/api/v1/thing$"
+
 const accepted = [
   ["deploy/zap/rules.tsv", `# A comment\n\n10049\tIGNORE\t(Name)\t${reason}\n`],
+  ["deploy/zap/rules.tsv", `# A comment\n# 10062: ${reason}\n${zapAddress}\n`],
   [".grype.yaml", grype(`    reason: ${reason}`)],
   [
     ".github/workflows/ci.yml",
@@ -37,6 +40,31 @@ const refused = {
   "ZAP: one rule is off": [
     "deploy/zap/rules.tsv",
     `10049\tOUTOFSCOPE\t.*\t${reason}`,
+  ],
+  "ZAP: one address, no reason": ["deploy/zap/rules.tsv", zapAddress],
+  "ZAP: one address, a blank reason": [
+    "deploy/zap/rules.tsv",
+    `# 10062: \n${zapAddress}`,
+  ],
+  "ZAP: one address, below the reason of another rule": [
+    "deploy/zap/rules.tsv",
+    `# 10049: ${reason}\n${zapAddress}`,
+  ],
+  "ZAP: one address, with the reason as a part of it": [
+    "deploy/zap/rules.tsv",
+    `# 10062: ${reason}\n${zapAddress}\t${reason}`,
+  ],
+  "ZAP: many addresses": [
+    "deploy/zap/rules.tsv",
+    `# 10062: ${reason}\n10062\tOUTOFSCOPE\t^http://web:8080/api/.*$`,
+  ],
+  "ZAP: every address that begins like this": [
+    "deploy/zap/rules.tsv",
+    `# 10062: ${reason}\n10062\tOUTOFSCOPE\t^http://web:8080/api/v1/thing`,
+  ],
+  "ZAP: many rules for one address": [
+    "deploy/zap/rules.tsv",
+    `# 10062: ${reason}\n10049,${zapAddress}`,
   ],
   "ZAP: a finding doesn't count": [
     "deploy/zap/rules.tsv",

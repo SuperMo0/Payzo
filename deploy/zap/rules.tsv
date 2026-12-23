@@ -1,3 +1,6 @@
-# ZAP findings that were accepted. Each needs a written reason in the last column.
+# ZAP findings that were accepted. Each needs a written reason: in the last column, or in a comment right above a
+# line that is only about one address, because ZAP takes everything behind OUTOFSCOPE for the address.
 10049	IGNORE	(Storable and Cacheable Content)	Not a problem: it only describes how long each answer may be kept, and web/e2e/tests/files.spec.ts checks that.
 10109	IGNORE	(Modern Web Application)	Not a problem: it only says that the app is built with JavaScript.
+# 10062: Not a problem: the sum of the bot check is made of random digits, and now and then some of them look like a card number. There is nothing about a person in it.
+10062	OUTOFSCOPE	^http://web:8080/api/v1/sign-in/bot-check$
