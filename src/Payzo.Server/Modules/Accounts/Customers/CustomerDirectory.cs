@@ -208,7 +208,7 @@ internal sealed class CustomerDirectory(
         /// <param name="inARow">How many wrong ones there were in a row, wherever they were typed.</param>
         public PinPlace PausedAlone(int inARow, DateTimeOffset now)
         {
-            var count = Math.Min(inARow, FreeTries + WrongPins);
+            var count = inARow;
             // Once it has used up its tries, only its own count goes on. That has to begin where this one ends, or the wait would get shorter.
             return this with { PausedUntil = now + PauseAfter(count), WrongPins = UsedUpAt is null ? WrongPins : count };
         }
