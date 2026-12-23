@@ -72,7 +72,7 @@ Keys__BankArchive="$(cat archive.pem)" docker compose up --build --wait
 docker compose logs server-1 | grep "are kept for the private key"
 ```
 
-`scrypt` is a slow way on purpose to make a key from your passphrase. You wait a moment once. Somebody who tries a million passphrases waits a million times. The third line says the fingerprint of your key, and the last one says for which key the server locks. If they aren't the same, the server has another key than you think, and you couldn't open anything.
+`scrypt` is a slow way on purpose to make a key from your passphrase. You wait a moment once. Somebody who tries a million passphrases waits a million times. (A Mac has another `openssl` by itself, LibreSSL, which doesn't know it. Install OpenSSL there.) The third line says the fingerprint of your key, and the last one says for which key the server locks. If they aren't the same, the server has another key than you think, and you couldn't open anything.
 
 Sign up, link a bank and pay somebody. Then take the last message out, and open it:
 
