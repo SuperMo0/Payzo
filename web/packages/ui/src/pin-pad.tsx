@@ -19,7 +19,10 @@ type PinPadProps = {
   onComplete: (pin: string) => Promise<string | undefined>
   /** `onComplete` failed, so nobody knows whether the PIN is right. Records why, and names the problem. */
   onError: (error: unknown) => Problem
-  /** Why the person is here again, such as after two PINs that differ. Typing takes it away. */
+  /**
+   * Why the person is here again, such as after two PINs that differ. Typing takes it away. A new one can also come while the pad is
+   * there, if somebody else has sent the PIN.
+   */
   initialError?: string
   /** Takes the keyboard's focus. Only for a screen that is there for nothing but this PIN. */
   autoFocus?: boolean
@@ -64,6 +67,11 @@ export function PinPad({
   const [typed, setEntered] = useState(0)
   const entered = isAccepted ? LENGTH : typed
   const [error, setError] = useState(initialError)
+  const [given, setGiven] = useState(initialError)
+  if (given !== initialError) {
+    setGiven(initialError)
+    setError(initialError)
+  }
   const pad = useRef<HTMLDivElement>(null)
   const complete = entered === LENGTH
   /** Nobody should approve what they haven't heard, so it is said together with the label. */

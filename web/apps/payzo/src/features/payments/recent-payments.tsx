@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next"
 import { useGetLatestPayments } from "@/shared/api/generated/payments"
 import { useLastError } from "@/shared/api/use-last-error"
 import { QuietError } from "@/shared/quiet-error"
+import { recordError } from "@/shared/telemetry/record-error"
 import "@/shared/i18n/customer-words"
 import { isOpen } from "./kind"
 import { growsFromHere, land } from "./list-movement"
@@ -27,7 +28,7 @@ const ASK_AGAIN_MS = 5_000
 /** On Home: the latest payments. The server decides which, and puts those without an answer from the bank on top. */
 export function RecentPayments() {
   const { t } = useTranslation()
-  const { when } = useDates()
+  const { when } = useDates(recordError)
   const latest = useGetLatestPayments(undefined, {
     query: {
       refetchInterval: ({ state }) =>

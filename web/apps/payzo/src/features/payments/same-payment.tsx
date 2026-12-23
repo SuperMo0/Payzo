@@ -7,6 +7,7 @@ import { Sheet } from "@payzo/ui/sheet"
 import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import type { SamePayment } from "@/shared/api/generated/model"
+import { recordError } from "@/shared/telemetry/record-error"
 import { PaymentRow } from "./payment-row"
 import "./pay-words"
 
@@ -26,7 +27,7 @@ export function SamePaymentSheet({
 }: SamePaymentSheetProps) {
   const { t } = useTranslation()
   const look = useLook()
-  const { day, isToday, when } = useDates()
+  const { day, isToday, when } = useDates(recordError)
   const today = isToday(payment.at)
   return (
     <Sheet

@@ -11,6 +11,10 @@ describe("the day of a payment", () => {
     expect(dayOf(at)).toBe(day)
     expect(dayOf(new Date(at))).toBe(day)
   })
+
+  test("is nothing for something that is no time", () => {
+    expect(dayOf("soon")).toBe("")
+  })
 })
 
 describe("how long ago it was", () => {

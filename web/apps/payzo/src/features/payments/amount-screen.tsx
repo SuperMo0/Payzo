@@ -14,7 +14,7 @@ import {
   useNavigate,
 } from "@tanstack/react-router"
 import { Pencil } from "lucide-react"
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useGetLinkedAccounts } from "@/shared/api/generated/linked-accounts"
 import { getGetMeQueryOptions } from "@/shared/api/generated/me"
@@ -32,12 +32,12 @@ import { problemOf, refusalOf } from "@/shared/api/problem-of"
 import { useBalance } from "@/shared/balance"
 import { useErrorWords } from "@/shared/error-words"
 import "@/shared/i18n/customer-words"
+import { useLatePart } from "@/shared/late-part"
 import { usePageTitle } from "@/shared/page-title"
 import { TopRow } from "@/shared/top-row"
 import { growPanel } from "./list-movement"
 import { type Draft, usePaying, withKey } from "./paying"
 import { PayFrom } from "./pay-from"
-import { loadSamePayment, SamePaymentSheet } from "./same-payment-lazy"
 import { ToPerson } from "./to-person"
 import "./pay-words"
 
@@ -50,26 +50,19 @@ declare module "@tanstack/react-router" {
 
 /** For somebody who was just found by their number. */
 export function AmountScreen() {
-  const { draft, approving } = usePaying()
-  if (approving) return <BackToApproval intent={approving} />
+  const { draft } = usePaying()
   // After a reload, or when the phone was locked, nobody knows any more who it was.
   return draft ? <AmountSteps draft={draft} /> : <Navigate to="/pay" replace />
 }
 
-/** Somebody went back while nobody knows yet what became of their approval. From here they would pay again. */
-const BackToApproval = ({ intent }: { intent: string }) => (
-  <Navigate to="/pay/approve/$intent" params={{ intent }} replace />
-)
-
 /** For the person of an earlier payment. If the bank refused that one, everything is filled in as it was. */
 export function PayAgainScreen({ payment: id }: { payment: string }) {
-  const { draft, approving } = usePaying()
+  const { draft } = usePaying()
   const { fromAnotherAccount = false } = useLocation().state
   const isHere = draft?.person.samePersonAs === id
   const payment = useGetPayment(id, {
     query: { enabled: !isHere, staleTime: Infinity },
   })
-  if (approving) return <BackToApproval intent={approving} />
   if (isHere) return <AmountSteps draft={draft} />
   if (payment.error)
     return (
@@ -109,8 +102,14 @@ export function PayAgainScreen({ payment: id }: { payment: string }) {
   )
 }
 
+const loadSamePayment = () => import("./same-payment")
+
 /** The account that pays: the one they chose, the one that they paid from before, or the one where money arrives. */
-function chosenOf(accounts: LinkedAccountResponse[], { from, before }: Draft) {
+function chosenOf(
+  accounts: LinkedAccountResponse[],
+  from: string | undefined,
+  { before }: Draft,
+) {
   const chosen = accounts.find(({ id }) => id === from)
   if (chosen) return chosen
   const wasBefore = ({ bank, ending }: LinkedAccountResponse) =>
@@ -130,7 +129,12 @@ function AmountSteps({ draft }: { draft: Draft }) {
   const wordsFor = useErrorWords()
   const { setDraft, setAgain } = usePaying()
   const accounts = useGetLinkedAccounts()
-  const account = chosenOf(accounts.data ?? [], draft)
+  /** The account that stood here first. If it goes away meanwhile, another one never takes its place without a word. */
+  const [seen, setSeen] = useState<string>()
+  const from = draft.from ?? seen
+  const account = chosenOf(accounts.data ?? [], from, draft)
+  if (account && !from) setSeen(account.id)
+  const isGone = !!account && !!from && account.id !== from
   // Asking a bank for a balance can cost something, so it isn't asked for somebody who hides it.
   const wantsBalance = !!account?.showsBalance && look.balance !== "hidden"
   const balance = useBalance(account?.id ?? "", wantsBalance)
@@ -139,6 +143,10 @@ function AmountSteps({ draft }: { draft: Draft }) {
     draft.backBecause && t(`pay.amount.${draft.backBecause}`),
   )
   const [same, setSame] = useState<IntentResponse>()
+  const sayItFailed = () => {
+    setProblem(t("error.unreachable.whatToDo", { ns: "ui" }))
+  }
+  const question = useLatePart(loadSamePayment, { onFail: sayItFailed })
   /** What was asked last, if no answer came. Asking for the same again is the same request, and has the same key. */
   const unanswered = useRef<{ asked: string; key: string }>(undefined)
 
@@ -146,7 +154,7 @@ function AmountSteps({ draft }: { draft: Draft }) {
     growPanel(document.querySelector("main [data-slot=panel]"))
   }, [])
   useEffect(() => {
-    loadSamePayment().catch(() => undefined) // if it doesn't arrive, it is asked for again when the question comes
+    loadSamePayment().catch(() => undefined) // ready before the tap; if it doesn't arrive, it is asked for again then
   }, [])
 
   const { person, typed, note } = draft
@@ -179,7 +187,7 @@ function AmountSteps({ draft }: { draft: Draft }) {
     if (unanswered.current?.asked !== asked)
       unanswered.current = { asked, key: crypto.randomUUID() }
     setBusy(true)
-    change({})
+    change({ from: account.id })
     try {
       const intent = await makePaymentIntent(
         request,
@@ -187,8 +195,10 @@ function AmountSteps({ draft }: { draft: Draft }) {
       )
       unanswered.current = undefined
       queryClient.setQueryData(getGetPaymentIntentQueryKey(intent.id), intent)
-      if (intent.samePayment) setSame(intent)
-      else await goOn(intent.id)
+      if (intent.samePayment) {
+        setSame(intent)
+        question.open()
+      } else await goOn(intent.id)
     } catch (error) {
       setProblem(await explain(error))
     } finally {
@@ -228,17 +238,19 @@ function AmountSteps({ draft }: { draft: Draft }) {
           change({ typed })
         }}
         error={
-          problem ??
-          (isOver && account
-            ? t("pay.amount.over", { bank: account.bank })
-            : undefined)
+          isGone
+            ? t("pay.amount.accountGone") // before everything else, because it changes what they approve
+            : (problem ??
+              (isOver && account
+                ? t("pay.amount.over", { bank: account.bank })
+                : undefined))
         }
         above={<ToPerson name={person.name} />}
       >
         <Link
           to="/pay/note"
           onClick={() => {
-            setDraft(draft)
+            setDraft({ ...draft, from })
           }}
           className="mt-auto flex min-h-11 max-w-full items-center gap-2 rounded-inner px-4 text-base text-muted"
         >
@@ -256,6 +268,7 @@ function AmountSteps({ draft }: { draft: Draft }) {
           <PayFrom
             account={account}
             accounts={accounts.data!}
+            isNew={isGone}
             balance={
               !account.showsBalance ? undefined : look.balance === "hidden" ? (
                 <span role="img" aria-label={t("balance.hidden")}>
@@ -278,6 +291,7 @@ function AmountSteps({ draft }: { draft: Draft }) {
             onChoose={(from) => {
               change({ from })
             }}
+            onFail={sayItFailed}
           />
         ) : null}
       </AmountEntry>
@@ -285,24 +299,20 @@ function AmountSteps({ draft }: { draft: Draft }) {
         wide
         className="mt-2"
         notYet={!amount}
-        busy={busy}
+        busy={busy || question.isComing}
         onClick={() => void prepare()}
       >
         {t("pay.next")}
       </Button>
-      {same?.samePayment ? (
-        <Suspense>
-          <SamePaymentSheet
-            same={same.samePayment}
-            onNo={() => {
-              setSame(undefined)
-            }}
-            onYes={() => {
-              setAgain(same.id)
-              void goOn(same.id)
-            }}
-          />
-        </Suspense>
+      {same?.samePayment && question.part ? (
+        <question.part.SamePaymentSheet
+          same={same.samePayment}
+          onNo={question.close}
+          onYes={() => {
+            setAgain(same.id)
+            void goOn(same.id)
+          }}
+        />
       ) : null}
     </>
   )

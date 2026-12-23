@@ -6,11 +6,11 @@ import { Link, useLocation } from "@tanstack/react-router"
 import { SearchX } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useGetPayment } from "@/shared/api/generated/payments"
 import { problemOf, refusalOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
 import { TopRow } from "@/shared/top-row"
-import { type Kind, kindOf, paceOf } from "./kind"
+import { usePayment } from "./asking"
+import { type Kind, kindOf } from "./kind"
 import { OutcomePage } from "./outcome-page"
 import "./outcome-words"
 import "./payment-words"
@@ -19,7 +19,7 @@ import "./payment-words"
 export function PaymentScreen({ id }: { id: string }) {
   const { t } = useTranslation()
   const back = useLocation().state.from === "home" ? "/" : "/activity"
-  const payment = useGetPayment(id, { query: { refetchInterval: paceOf } })
+  const payment = usePayment(id)
   const error = useLastError(payment)
   const kind = payment.data && kindOf(payment.data)
   const [first, setFirst] = useState<Kind>()

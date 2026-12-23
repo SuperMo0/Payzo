@@ -118,8 +118,9 @@ describe("the phone number of somebody else", () => {
   ] as const)(
     "%s in %s digits is shown as it was typed, in groups",
     (typed, digits, text) => {
-      expect(typedPhoneText(typed, { digits }).replaceAll("\u00a0", " ")).toBe(
-        text,
+      // Other spaces would let the groups change places in Arabic digits.
+      expect(typedPhoneText(typed, { digits })).toBe(
+        text.replaceAll(" ", "\u00a0"),
       )
     },
   )

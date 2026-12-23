@@ -12,6 +12,8 @@ export type Receipt = {
   testMoney?: string
   /** What happened, in the words of the app. */
   title: string
+  /** What nobody knows yet. It stands right below that, as easy to read as everything else. */
+  caveat?: string
   /** The check mark is only for money that has arrived. */
   hasArrived: boolean
   amount: { number: string; sign: string }
@@ -68,7 +70,9 @@ export async function drawReceipt(canvas: HTMLCanvasElement, receipt: Receipt) {
       : inLines(value, (some) => context.measureText(some).width <= room)
     return { name, lines, isCode }
   })
-  const top = 218
+  /** Everything below the title moves down by this. */
+  const caveatHeight = receipt.caveat ? 28 : 0
+  const top = 218 + caveatHeight
   const height =
     top +
     rows.reduce((sum, { lines }) => sum + lines.length * LINE + 16, 0) +
@@ -140,7 +144,10 @@ export async function drawReceipt(canvas: HTMLCanvasElement, receipt: Receipt) {
     context.stroke()
   }
 
+  if (receipt.caveat) write(receipt.caveat, WIDTH / 2, 142, { align: "center" })
+
   const { number, sign } = receipt.amount
+  const baseline = 172 + caveatHeight
   const size = number.length > 9 ? 34 : 46
   context.font = font(size, 700)
   const numberWidth = context.measureText(number).width
@@ -148,10 +155,10 @@ export async function drawReceipt(canvas: HTMLCanvasElement, receipt: Receipt) {
   const signWidth = context.measureText(sign).width
   const whole = numberWidth + 8 + signWidth
   const from = (WIDTH - whole) / 2
-  write(number, isRtl ? from + signWidth + 8 : from, 172, {
+  write(number, isRtl ? from + signWidth + 8 : from, baseline, {
     ...{ size, weight: 700, align: "left", ltr: true },
   })
-  write(sign, isRtl ? from : from + numberWidth + 8, 172, {
+  write(sign, isRtl ? from : from + numberWidth + 8, baseline, {
     ...{ size: 18, align: "left" },
   })
 
@@ -189,14 +196,30 @@ function drawLogo(
   context.restore()
 }
 
-/** Breaks a long name between its words. */
+/** Breaks a long name between its words, and a word that is wider than the line between its letters. */
 function inLines(text: string, fits: (line: string) => boolean) {
   const lines: string[] = []
   for (const word of text.split(" ")) {
     const last = lines.at(-1)
     if (last !== undefined && fits(`${last} ${word}`))
       lines[lines.length - 1] = `${last} ${word}`
-    else lines.push(word)
+    else lines.push(...(fits(word) ? [word] : inPieces(word, fits)))
   }
   return lines
+}
+
+/** Knows what people see as one letter, such as one with its marks. */
+const LETTERS = new Intl.Segmenter()
+
+function inPieces(word: string, fits: (line: string) => boolean) {
+  const pieces: string[] = []
+  let piece = ""
+  for (const { segment } of LETTERS.segment(word)) {
+    if (piece && !fits(piece + segment)) {
+      pieces.push(piece)
+      piece = ""
+    }
+    piece += segment
+  }
+  return [...pieces, piece]
 }

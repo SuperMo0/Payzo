@@ -302,6 +302,12 @@
       "missing_few": "{{number}} digits are missing.",
       "missing_many": "{{number}} digits are missing.",
       "missing_other": "{{number}} digits are missing.",
+      "tooLong_zero": "",
+      "tooLong_one": "There’s one digit too many.",
+      "tooLong_two": "There are {{number}} digits too many.",
+      "tooLong_few": "There are {{number}} digits too many.",
+      "tooLong_many": "There are {{number}} digits too many.",
+      "tooLong_other": "There are {{number}} digits too many.",
       "searching": "Searching",
       "isThis": "Is this who you mean?",
       "notHere": "Not on Payzo yet",
@@ -333,7 +339,8 @@
       "choose": "Pay from which account?",
       "tookTooLong": "More than two minutes went by. Check the payment, then continue.",
       "changed": "This person gets their money in another account now. Continue, then check the name.",
-      "accountGone": "This account isn’t linked any more. Choose another one.",
+      "paidSince": "You paid this person the same amount a moment ago. Continue, and we’ll ask if you want to pay again.",
+      "accountGone": "The account that was here isn’t linked any more. Check the new one, then continue.",
       "cantReceive": "This person can’t get money right now."
     },
     "note": {
@@ -348,7 +355,7 @@
     },
     "approve": {
       "title": "Approve the payment",
-      "from": "From your account at {{bank}}",
+      "from": "From your account at {{bank}}, ending in {{digits}}",
       "free": "No fee",
       "fee": "Fee: {{fee}}",
       "asking": "Asking the bank…",
@@ -363,6 +370,7 @@
       "wasNamed": "Take care: the name was {{before}} before.",
       "unknown": "We don’t know if the payment was sent",
       "unknownText": "Don’t pay again before you know. When you’re back online, you’ll see here what happened.",
+      "broken": "Don’t pay again before you know. You’ll find what you paid in Activity.",
       "gone": "This payment isn’t here any more",
       "goneText": "You’ll find what you paid in Activity. To pay somebody, start again.",
       "startAgain": "Send to whom?"
@@ -383,12 +391,12 @@
       "title": "Payments are locked",
       "receive": "Money can still reach you.",
       "newPin": {
-        "text": "You typed a wrong PIN five times. Nothing was sent, and your money is in your account.",
+        "text": "You typed a wrong PIN five times. Nothing was sent with them.",
         "whatToDo": "Choose a new PIN to pay again.",
         "button": "Choose a new PIN"
       },
       "signInAgain": {
-        "text": "You typed a wrong PIN several times on this phone. Nothing was sent, and your money is in your account.",
+        "text": "You typed a wrong PIN several times on this phone. Nothing was sent with them.",
         "whatToDo": "Sign out in Me, then sign in again, to pay from this phone again.",
         "button": "Open Me"
       }
@@ -556,7 +564,8 @@
     "failed": "We couldn’t share it. Try again.",
     "test": "Test money",
     "paid": "It’s there",
-    "settled": "It left the sender’s bank"
+    "settled": "It left the sender’s bank",
+    "unconfirmed": "Nobody has confirmed yet that it arrived."
   },
   "scan": {
     "name": "Scan a code",

@@ -514,8 +514,13 @@ for (const state of ["settled for too long", "stopped"])
 test("when the page of an approval breaks, it says that nobody knows, and never to try again", async ({
   page,
 }) => {
-  // No amount is below zero, so whoever has to write this one gives up.
-  await rightAfter(page, { state: "completed", amount: -1 })
+  await signUp(page)
+  // No payment is below zero, so whoever has to write this one gives up.
+  const same = { payment: payment(1, { amount: -1 }), mayPayAgain: true }
+  await page.route("**/payment-intents/*", (route) =>
+    route.fulfill({ json: intentOf({ samePayment: same }) }),
+  )
+  await page.goto(`/pay/approve/${idOf(0)}`)
 
   await expect(title(page)).toHaveText("لا نعرف إن أُرسلت الدفعة")
   await expect(page.getByRole("main")).toContainText("لا تدفع مرة أخرى")

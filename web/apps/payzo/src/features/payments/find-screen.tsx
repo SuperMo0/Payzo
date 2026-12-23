@@ -2,11 +2,7 @@ import { Button, buttonStyle } from "@payzo/ui/button"
 import { Keypad } from "@payzo/ui/keypad"
 import { inDigits, waitText } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
-import {
-  missingDigits,
-  typedPhone,
-  typedPhoneText,
-} from "@payzo/ui/lib/typed-phone"
+import { digitsIn, readPhone, typedPhoneText } from "@payzo/ui/lib/typed-phone"
 import { WaitingDots } from "@payzo/ui/loading"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
@@ -35,6 +31,9 @@ const NOBODY = ["not-on-payzo", "own-number", "invalid-phone"]
 /** How a mobile number in Syria begins. */
 const START = "09"
 
+/** No phone number in the world is longer: 00, and up to 15 digits (E.164). */
+const LONGEST = 17
+
 /** Finds somebody by their phone number. The full name is what counts: it takes the most room there is. */
 export function FindScreen() {
   const { t } = useTranslation()
@@ -50,25 +49,28 @@ export function FindScreen() {
     growPanel(document.querySelector("main [data-slot=panel]"))
   }, [])
 
-  const missing = missingDigits(phone)
-  const startsWrong = !START.startsWith(phone.slice(0, 2))
-  const isWhole = missing === 0 && !startsWrong
+  // All the digits decide, and nobody is looked up before they are a whole number: a part of it can be a stranger's.
+  const { whole, missing, fault } = readPhone(phone)
   // Asking about the same number again costs nothing, so this may repeat by itself. The answer stays in memory only.
   const found = useQuery({
-    queryKey: ["recipient", phone],
-    queryFn: ({ signal }) => findRecipient({ phone }, { signal }),
-    enabled: isWhole,
+    queryKey: ["recipient", whole],
+    queryFn: ({ signal }) => findRecipient({ phone: whole! }, { signal }),
+    enabled: !!whole,
     staleTime: Infinity,
     retry: false,
   })
-  const answer = isWhole ? found : undefined
+  const answer = whole ? found : undefined
   const name = answer?.data?.name
   const refusal = answer?.error ? refusalOf(answer.error) : undefined
 
   const type = (text: string) => {
-    const number = typedPhone(text)
-    setSaid(number === undefined ? t("pay.find.invalidText") : undefined)
-    setPhone(number ?? "")
+    const typed = digitsIn(text)
+    // Somebody has pasted something else, such as the number of an account or two numbers. Every digit that was typed stays.
+    const isNone =
+      (!typed && !!text.trim()) ||
+      (typed.length > LONGEST && typed.length > phone.length + 1)
+    setSaid(isNone ? t("pay.find.invalidText") : undefined)
+    setPhone(isNone ? "" : typed)
   }
   const paste = async () => {
     try {
@@ -78,14 +80,17 @@ export function FindScreen() {
     }
   }
   const start = inDigits(START, look)
-  const whatIsMissing = !phone
-    ? t("pay.find.empty")
-    : startsWrong
-      ? t("pay.find.start", { start })
-      : t("pay.find.missing", {
-          count: missing,
-          number: inDigits(String(missing), look),
-        })
+  const count = Math.abs(missing)
+  const number = inDigits(String(count), look)
+  /** More digits don't make it right, so it is said at once. */
+  const whatIsWrong =
+    fault === "foreign"
+      ? t("pay.find.invalidText")
+      : fault === "start"
+        ? t("pay.find.start", { start })
+        : missing < 0
+          ? `${t("pay.find.tooLong", { count, number })} ${t("pay.find.invalidText")}`
+          : undefined
 
   return (
     <>
@@ -95,8 +100,7 @@ export function FindScreen() {
         label={t("pay.find.label")}
         describedBy={statusId}
         onKey={(key) => {
-          if (key === "delete") type(phone.slice(0, -1))
-          else if (missing > 0) type(phone + key)
+          type(key === "delete" ? phone.slice(0, -1) : phone + key)
         }}
         extraKey={{
           icon: ClipboardPaste,
@@ -108,7 +112,7 @@ export function FindScreen() {
         <PhoneInput
           phone={phone}
           onType={type}
-          hasAnswer={isWhole}
+          hasAnswer={!!whole}
           describedBy={statusId}
         />
         <div
@@ -132,11 +136,8 @@ export function FindScreen() {
           ) : (
             <p className="text-muted">
               {said ??
-                (startsWrong
-                  ? whatIsMissing
-                  : phone
-                    ? null
-                    : t("pay.find.hint", { start }))}
+                whatIsWrong ??
+                (phone ? null : t("pay.find.hint", { start }))}
             </p>
           )}
         </div>
@@ -167,11 +168,20 @@ export function FindScreen() {
             wide
             notYet={!name}
             onClick={() => {
-              if (!name) {
-                if (!answer) setSaid(whatIsMissing)
+              if (!name || !whole) {
+                if (!whole && !whatIsWrong)
+                  setSaid(
+                    phone
+                      ? t("pay.find.missing", { count, number })
+                      : t("pay.find.empty"),
+                  )
                 return
               }
-              setDraft({ person: { name, phone }, typed: "", note: "" })
+              setDraft({
+                person: { name, phone: whole },
+                typed: "",
+                note: "",
+              })
               void navigate({ to: "/pay/amount" })
             }}
           >
@@ -203,6 +213,7 @@ function PhoneInput({
   const { t } = useTranslation()
   const look = useLook()
   const typed = typedPhoneText(phone, look)
+  const isSmall = hasAnswer || typed.length > "+963 0944 123 456".length
   return (
     <div
       dir="ltr"
@@ -210,10 +221,10 @@ function PhoneInput({
     >
       <span
         aria-hidden
-        className={`whitespace-nowrap ${hasAnswer ? "text-phone-small" : "text-phone font-bold"}`}
+        className={`wrap-anywhere ${isSmall ? "text-phone-small" : "text-phone"} ${hasAnswer ? "" : "font-bold"}`}
       >
-        {typed.replace(/[ •]+$/, "")}
-        <span className="text-muted">{/[ •]*$/.exec(typed)}</span>
+        {typed.replace(/[\s•]+$/, "")}
+        <span className="text-muted">{/[\s•]*$/.exec(typed)}</span>
       </span>
       <input
         type="tel"
@@ -225,9 +236,7 @@ function PhoneInput({
         className="absolute inset-0 w-full opacity-0"
         value={inDigits(phone, look)}
         onChange={({ currentTarget: { value } }) => {
-          // One more digit than a number has does nothing, as with the keys. Anything longer was pasted.
-          if (missingDigits(phone) > 0 || value.length !== phone.length + 1)
-            onType(value)
+          onType(value)
         }}
         // The keys below would take each digit a second time.
         onKeyDown={(event) => {

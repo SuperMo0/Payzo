@@ -120,13 +120,15 @@ function useReceipt(
 ): Receipt {
   const { t } = useTranslation()
   const look = useLook()
-  const { date } = useDates()
+  const { date } = useDates(recordError)
   const isTest = useMoney(({ isTest }) => isTest)
   const hasArrived = state === "completed"
   return {
     language: look.language,
     testMoney: isTest ? t("receipt.test") : undefined,
     title: t(hasArrived ? "receipt.paid" : "receipt.settled"),
+    // Whoever gets it hasn't seen the page beside it, which says so too.
+    caveat: hasArrived ? undefined : t("receipt.unconfirmed"),
     hasArrived,
     amount: {
       number: formatAmount(amount, look).number,
@@ -143,17 +145,19 @@ function useReceipt(
         ),
         isCode: true,
       },
-    ],
+    ].filter(({ value }) => value.length > 0), // a time that makes no sense is left out
   }
 }
 
 /** The same for somebody who can't see the picture. */
-const inWords = ({ testMoney, title, amount, lines }: Receipt) =>
+const inWords = ({ testMoney, title, caveat, amount, lines }: Receipt) =>
   [
     testMoney,
     title,
+    caveat,
     `${amount.number} ${amount.sign}`,
     ...lines.map(({ name, value }) => `${name}: ${[value].flat().join(" ")}`),
   ]
-    .filter(Boolean)
+    .filter((some) => some !== undefined)
+    .map((some) => some.replace(/\.$/, ""))
     .join(". ")

@@ -156,7 +156,7 @@ function PageOf({
           {facts}
         </div>
       </div>
-      <div className="mt-2 flex flex-wrap gap-2 *:min-w-fit *:flex-1">
+      <div className="mt-2 flex flex-wrap gap-2 *:not-[p]:min-w-fit *:not-[p]:flex-1">
         {buttons}
       </div>
     </>
@@ -185,7 +185,7 @@ const useHasOtherAccounts = () => (useGetLinkedAccounts().data?.length ?? 0) > 1
 /** The words for how it stands. A refusal says why, as far as the bank told us. */
 function useWordsOf(payment: PaymentDetails): Words {
   const { t } = useTranslation()
-  const { isToday, time, when } = useDates()
+  const { isToday, time, when } = useDates(recordError)
   const hasOthers = useHasOtherAccounts()
   const { person, usuallyBy, isOverdue, isReported } = payment
   const { bank } = payment.account
@@ -203,17 +203,19 @@ function useWordsOf(payment: PaymentDetails): Words {
       }
     }
     case "settled":
-    case "coming":
+    case "coming": {
+      const by =
+        usuallyBy &&
+        !isOverdue &&
+        (isToday(usuallyBy) ? time(usuallyBy) : when(usuallyBy))
       return {
-        where:
-          usuallyBy && !isOverdue
-            ? t(`outcome.${kind}.whereBy`, {
-                time: isToday(usuallyBy) ? time(usuallyBy) : when(usuallyBy),
-              })
-            : t(`outcome.${kind}.where`),
+        where: by
+          ? t(`outcome.${kind}.whereBy`, { time: by })
+          : t(`outcome.${kind}.where`),
         advice: t(`outcome.${kind}.advice`),
         more: t(`outcome.${kind}.more`),
       }
+    }
     case "completed":
     case "received":
       return { where: t(`outcome.${kind}.where`, { person, bank }) }
@@ -231,7 +233,7 @@ function useWordsOf(payment: PaymentDetails): Words {
 
 function FactsOf({ payment }: { payment: PaymentDetails }) {
   const { t } = useTranslation()
-  const { when } = useDates()
+  const { when } = useDates(recordError)
   const { at, leftAt, backAt, note, number, direction } = payment
   const isIncoming = direction === "in"
   const kind = kindOf(payment)
@@ -306,10 +308,16 @@ function Buttons({
         <>
           <CopyNumber number={payment.number} />
           <ShareReceipt payment={payment} quiet />
+          {isNow ? <Done quiet /> : null}
         </>
       )
     case "stopped":
-      return <CopyNumber number={payment.number} />
+      return (
+        <>
+          <CopyNumber number={payment.number} />
+          {isNow ? <Done quiet /> : null}
+        </>
+      )
     default:
       return isNow ? <Done /> : null
   }

@@ -8,10 +8,9 @@ import { useLook } from "@payzo/ui/lib/look"
 import { Loading, Skeleton } from "@payzo/ui/loading"
 import { PinPad } from "@payzo/ui/pin-pad"
 import { useQueryClient } from "@tanstack/react-query"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { Link, Navigate, useNavigate } from "@tanstack/react-router"
 import { SearchX } from "lucide-react"
 import {
-  Suspense,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -20,24 +19,34 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 import * as z from "zod/mini"
-import { getGetMeQueryOptions } from "@/shared/api/generated/me"
-import type { IntentResponse } from "@/shared/api/generated/model"
-import { useGetPaymentIntent } from "@/shared/api/generated/payment-intents"
-import { pay, useGetPayment } from "@/shared/api/generated/payments"
+import { getGetMeQueryOptions, useGetMe } from "@/shared/api/generated/me"
+import type { IntentResponse, SamePayment } from "@/shared/api/generated/model"
+import {
+  getGetPaymentIntentQueryKey,
+  useGetPaymentIntent,
+} from "@/shared/api/generated/payment-intents"
+import { pay } from "@/shared/api/generated/payments"
 import { problemOf, recordProblem, refusalOf } from "@/shared/api/problem-of"
 import { ServerError } from "@/shared/api/send"
 import { useOffline } from "@/shared/connection/connection"
 import { useErrorWords } from "@/shared/error-words"
+import { useLatePart } from "@/shared/late-part"
 import { usePageTitle } from "@/shared/page-title"
 import { recordError } from "@/shared/telemetry/record-error"
 import { TopRow } from "@/shared/top-row"
 import "@/shared/i18n/customer-words"
-import { kindOf, paceOf } from "./kind"
+import { usePayment } from "./asking"
+import { kindOf } from "./kind"
+import { PaymentsLocked } from "./may-pay"
 import { fallOut, rememberPin } from "./movement"
-import { MayPay } from "./may-pay"
 import { NoAnswerPage, OutcomePage } from "./outcome-page"
-import { amountOf, type BackBecause, usePaying, withKey } from "./paying"
-import { SamePaymentSheet } from "./same-payment-lazy"
+import {
+  amountOf,
+  type Approval,
+  type BackBecause,
+  usePaying,
+  withKey,
+} from "./paying"
 import { SentPage } from "./sent-page"
 import { ToPerson } from "./to-person"
 import "./pay-words"
@@ -47,8 +56,10 @@ const WrongPin = z.object({ triesLeft: z.int() })
 
 /** How often to ask what became of an approval that nobody has answered. */
 const ASK_AGAIN_MS = 2_000
-/** And before anybody has approved it here. */
+/** And before anybody has approved it here, or while our server is down. */
 const LOOK_AGAIN_MS = 10_000
+/** After so many errors, the server is down. */
+const IS_DOWN = 5
 
 /** After this, the words say that it takes longer, and after that, a page does. The server says "checking" in between. */
 const LONG_MS = 10_000
@@ -56,57 +67,68 @@ const TOO_LONG_MS = 15_000
 
 /**
  * Shows what the server has prepared, takes the PIN for exactly that, and says what became of it. The address has only the id of
- * the intent. So this screen says the same after a reload, or when the phone was locked in between.
+ * the intent. So this screen says the same after a reload, or when the phone was locked in between. What it knows about an
+ * approval stands outside of it (`Approval`, and `paymentId` in the server's answer about the intent): whoever goes back while
+ * the request is on its way comes to another one of these screens.
  */
 export function ApproveScreen({ intent: id }: { intent: string }) {
   const { t } = useTranslation()
   usePageTitle(t("pay.approve.title"))
   const look = useLook()
   const isOffline = useOffline()
-  const { approving, setApproving } = usePaying()
-  /** The approval is on its way, sent from here. */
-  const [isAsking, setAsking] = useState(false)
-  /** The payment, from the answer to the approval. */
-  const [sent, setSent] = useState<string>()
-  /** No answer came, and then the server said that it has no payment. */
-  const [notArrived, setNotArrived] = useState(false)
-  /** It can't be approved any more, and after a reload nobody knows what had been typed for it. */
-  const [isOver, setOver] = useState(false)
+  const lock = useGetMe().data?.paymentLock
+  const { draft, setDraft, approval, setApproval, again } = usePaying()
+  const isMine = approval?.intent === id
+  const isLost =
+    isMine && (approval.is === "unanswered" || approval.is === "notArrived")
 
-  /** Somebody has approved it, and no answer came. The payment is there, or not. Only the server knows. */
-  const isUnanswered = approving === id && !isAsking && !sent
   const intent = useGetPaymentIntent(id, {
     query: {
       staleTime: Infinity, // it never changes, but for whether it was approved
       // An approval can still arrive after the server has said that it has none, and another window can be faster than this one.
       refetchInterval: ({ state }) =>
         !state.data?.paymentId &&
-        (isUnanswered || notArrived ? ASK_AGAIN_MS : LOOK_AGAIN_MS),
+        (isLost && state.errorUpdateCount < IS_DOWN
+          ? ASK_AGAIN_MS
+          : LOOK_AGAIN_MS),
+      ...(isLost && { retry: false }), // it is asked again soon enough
     },
   })
   const { data, error } = intent
-  const payment = sent ?? data?.paymentId ?? undefined
+  const payment = data?.paymentId ?? undefined
   const { current, waited } = useSent(payment)
+  /** How it stands with the approval, until there is a payment. */
+  const stands = !payment && isMine ? approval.is : undefined
+  const isUnanswered = stands === "unanswered"
+
+  // The payment itself says all from here on, and what was typed for it is done.
+  useEffect(() => {
+    if (!payment) return
+    setDraft(undefined)
+    if (isMine) setApproval(undefined)
+  }, [payment, isMine, setDraft, setApproval])
 
   // Whoever has read that nobody knows where the money is, sees it arrive in the same picture.
   const [hadPage, setHadPage] = useState(false)
+  const isWaiting = current?.state === "sending"
   /** Which page there is, instead of the pad. */
   const page =
-    current && current.state !== "sending"
+    current && !isWaiting
       ? kindOf(current)
       : isUnanswered || (payment && (isOffline || (hadPage && !current)))
         ? isOffline
           ? "offline"
           : "noAnswer"
-        : waited >= TOO_LONG_MS
-          ? current
+        : waited >= TOO_LONG_MS || (isWaiting && hadPage) // the pad never comes back once a page has said more
+          ? isWaiting
             ? "sending"
             : "noAnswer"
           : undefined
   if (page && page !== "completed" && !hadPage) setHadPage(true)
 
   const screen = () => {
-    if (isOver) return <Gone />
+    if (stands === "over")
+      return draft ? <Navigate {...amountOf(draft)} replace /> : <Gone />
     if (!data) {
       if (refusalOf(error) === "unknown-intent") return <Gone />
       return error ? (
@@ -128,24 +150,25 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
     if (page === "offline" || page === "noAnswer")
       return <NoAnswerPage page={page} about={approvedOf(data)} />
     if (page) return <OutcomePage payment={current!} isNow />
-    const pad = (
+    const isAccepted = !!payment || stands === "asking"
+    if (lock && !isAccepted) return <PaymentsLocked why={lock} />
+    if (data.samePayment && again !== id && !isAccepted)
+      return <AskFirst intent={data} same={data.samePayment} />
+    // One and the same pad from the first digit until there is a page, so that nothing jumps and nobody's focus gets lost.
+    return (
       <Approve
         intent={data}
-        notArrived={notArrived}
-        isAccepted={!!payment}
+        isAccepted={isAccepted}
         isLong={waited >= LONG_MS}
-        onAsking={(isAsking) => {
-          setAsking(isAsking)
-          if (isAsking) setApproving(id)
-        }}
-        onSent={setSent}
-        onOver={() => {
-          setOver(true)
-        }}
-        askAgain={async () => (await intent.refetch()).data}
+        says={
+          stands === "notArrived"
+            ? t("pay.approve.notArrived")
+            : stands === "refused"
+              ? approval!.says
+              : undefined
+        }
       />
     )
-    return payment ? pad : <MayPay>{pad}</MayPay>
   }
 
   return (
@@ -154,9 +177,7 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
         <UntilAnswered
           askedAt={intent.dataUpdatedAt}
           onAnswer={() => {
-            setApproving(undefined)
-            if (payment) return
-            setNotArrived(true)
+            setApproval({ intent: id, is: "notArrived" })
             setHadPage(false) // it begins again from the pad
           }}
         />
@@ -164,12 +185,12 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
       {screen()}
       {/* It stays while everything else changes, because screen readers only say what appears inside of such a place. */}
       <p role="status" className="sr-only">
-        {page
+        {page && data
           ? `${t(page === "completed" && !hadPage ? "outcome.arrived" : `outcome.${page}.title`)} ${t(
               "outcome.to",
               {
-                amount: amountText(data!.amount, look),
-                person: data!.recipient,
+                amount: amountText(data.amount, look),
+                person: data.recipient,
               },
             )}`
           : null}
@@ -192,9 +213,7 @@ function useSent(payment: string | undefined) {
       timers.forEach(clearTimeout)
     }
   }, [payment])
-  const { data } = useGetPayment(payment ?? "", {
-    query: { enabled: !!payment, refetchInterval: paceOf },
-  })
+  const { data } = usePayment(payment)
   return { current: data, waited }
 }
 
@@ -204,7 +223,7 @@ const approvedOf = ({ amount, recipient, from }: IntentResponse) => ({
   account: from,
 })
 
-/** Waits until the server has said whether it has the payment. */
+/** Waits until the server has said that it has no payment. If it has one, `ApproveScreen` shows that instead. */
 function UntilAnswered({
   askedAt,
   onAnswer,
@@ -248,50 +267,117 @@ function Unknown({
   )
 }
 
+/** Where the way back leads: to the amount, unless a reload has forgotten what was typed. */
+const useWayBack = () => {
+  const { draft } = usePaying()
+  return draft ? amountOf(draft) : ({ to: "/pay" } as const)
+}
+
+/**
+ * The same amount to the same person was paid already. That question comes before the pad, and not over it: until somebody has
+ * answered, no digit counts, also if the question itself doesn't arrive.
+ */
+function AskFirst({
+  intent,
+  same,
+}: {
+  intent: IntentResponse
+  same: SamePayment
+}) {
+  const navigate = useNavigate()
+  const { setAgain } = usePaying()
+  const back = useWayBack()
+  const question = useLatePart(() => import("./same-payment"))
+  const ask = useEffectEvent(question.open)
+  useEffect(() => {
+    ask()
+  }, [])
+  const { part } = question
+  return (
+    <>
+      <TopRow back={back} />
+      {question.hasFailed ? (
+        <ErrorState
+          heading="h1"
+          problem="unreachable"
+          onRetry={question.open}
+        />
+      ) : (
+        <div className="flex grow flex-col rounded-panel panel p-5 text-center lowest:p-3">
+          <Summary intent={intent} />
+        </div>
+      )}
+      {part ? (
+        <part.SamePaymentSheet
+          same={same}
+          onNo={() => void navigate({ ...back, replace: true })}
+          onYes={() => {
+            setAgain(intent.id)
+          }}
+        />
+      ) : null}
+    </>
+  )
+}
+
 type ApproveProps = {
   intent: IntentResponse
-  notArrived: boolean
-  /** The server has the payment. */
+  /** The approval is on its way, or the server has the payment. */
   isAccepted: boolean
   /** The bank takes long. */
   isLong: boolean
-  onAsking: (isAsking: boolean) => void
-  onSent: (payment: string) => void
-  onOver: () => void
-  /** Asks the server how the intent stands. */
-  askAgain: () => Promise<IntentResponse | undefined>
+  /** Why the PIN is needed once more. */
+  says: string | undefined
 }
 
-function Approve({
-  intent,
-  notArrived,
-  isAccepted,
-  isLong,
-  onAsking,
-  onSent,
-  onOver,
-  askAgain,
-}: ApproveProps) {
+function Approve({ intent, isAccepted, isLong, says }: ApproveProps) {
+  const { t } = useTranslation()
+  const approve = useApprove(intent)
+  const { draft } = usePaying()
+  const back = useWayBack()
+  const pad = useRef<HTMLDivElement>(null)
+  useFocusOnContentAfter(pad)
+  useLayoutEffect(() => rememberPin, [])
+  return (
+    <div ref={pad} className="flex grow flex-col">
+      <TopRow back={isAccepted ? undefined : back} />
+      <PinPad
+        autoFocus
+        label={t("proof.pin")}
+        initialError={says}
+        isAccepted={isAccepted}
+        waitingFor={t(
+          isLong ? "pay.approve.stillAsking" : "pay.approve.asking",
+        )}
+        summary={<Summary intent={intent} nameBefore={draft?.person.name} />}
+        onComplete={approve}
+        onError={recordProblem}
+      />
+    </div>
+  )
+}
+
+/**
+ * Sends the approval, and writes down what became of it where every screen reads it. The one that has sent it may be gone by then,
+ * so nothing here looks at how that one was.
+ */
+function useApprove(intent: IntentResponse) {
   const { t } = useTranslation()
   const look = useLook()
   const wordsFor = useErrorWords()
-  const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { draft, setDraft, approving, setApproving, again, setAgain } =
-    usePaying()
-  /** The pad starts again from nothing with each. */
-  const [round, setRound] = useState(0)
-  const back = draft ? amountOf(draft) : ({ to: "/pay" } as const)
-  const isApproving = isAccepted || approving === intent.id
-  const mustAsk = !!intent.samePayment && again !== intent.id && !isApproving
+  const { setDraft, setApproval, setAgain } = usePaying()
+  const { id } = intent
+  const queryKey = getGetPaymentIntentQueryKey(id)
 
-  const goBack = async (backBecause?: BackBecause) => {
-    if (backBecause && !draft) {
-      onOver()
-      return
-    }
-    if (draft) setDraft({ ...draft, backBecause })
-    await navigate({ ...back, replace: true })
+  const note = (is: Approval["is"], says?: string) => {
+    setApproval({ intent: id, is, says })
+    return says
+  }
+  /** It can't be approved any more. Whoever has typed something for it goes back to that, and reads why. */
+  const isOver = (backBecause: BackBecause) => {
+    setDraft((draft) => draft && { ...draft, backBecause })
+    return note("over")
   }
 
   /** What to say about a refusal. Says nothing if something else comes. */
@@ -302,23 +388,23 @@ function Approve({
     const isOurs = error instanceof ServerError && error.status >= 500
     if (!refusal || refusal === "request-running" || isOurs) {
       recordError(error)
-      return undefined
+      return note("unanswered")
     }
-    setApproving(undefined)
     switch (refusal) {
       case "intent-over":
-        await goBack("tookTooLong")
-        return undefined
+        return isOver("tookTooLong")
       case "recipient-changed":
-        await goBack("changed")
-        return undefined
-      case "same-payment-underway": {
-        // Another window was faster, so the question comes now.
+        return isOver("changed")
+      case "same-payment-since":
+        return isOver("paidSince")
+      case "same-payment-underway":
+        // Another window was faster, so the question comes now. If it doesn't, these words say the same.
         setAgain("")
-        setRound(round + 1)
-        await askAgain()
-        return undefined
-      }
+        await queryClient.refetchQueries({ queryKey })
+        return note(
+          "refused",
+          `${t("pay.again.wait")}. ${t("pay.again.waitText")}`,
+        )
       case "wrong-pin":
       case "payments-locked":
       case "sign-in-again": {
@@ -328,72 +414,43 @@ function Approve({
             : undefined
         fallOut()
         if (triesLeft)
-          return t("pay.approve.wrong", {
-            count: triesLeft,
-            number: inDigits(String(triesLeft), look),
-          })
-        // It was the last one. `MayPay` shows the way out, as soon as the server has said which lock it is.
+          return note(
+            "refused",
+            t("pay.approve.wrong", {
+              count: triesLeft,
+              number: inDigits(String(triesLeft), look),
+            }),
+          )
+        // It was the last one. `PaymentsLocked` shows the way out, as soon as the server has said which lock it is.
         const me = await queryClient
           .query({ ...getGetMeQueryOptions(), staleTime: 0 })
           .catch(() => undefined)
-        return me?.paymentLock ? undefined : wordsFor(error)
+        return note("refused", me?.paymentLock ? undefined : wordsFor(error))
       }
       default:
-        return wordsFor(error)
+        return note("refused", wordsFor(error))
     }
   }
 
-  const pad = useRef<HTMLDivElement>(null)
-  useFocusOnContentAfter(pad)
-  useLayoutEffect(() => rememberPin, [])
-
-  return (
-    <div ref={pad} className="flex grow flex-col">
-      <TopRow back={isApproving ? undefined : back} />
-      <PinPad
-        key={`${round} ${notArrived}`}
-        autoFocus
-        label={t("proof.pin")}
-        initialError={notArrived ? t("pay.approve.notArrived") : undefined}
-        isAccepted={isAccepted}
-        waitingFor={t(
-          isLong ? "pay.approve.stillAsking" : "pay.approve.asking",
-        )}
-        summary={<Summary intent={intent} nameBefore={draft?.person.name} />}
-        onComplete={async (pin) => {
-          onAsking(true)
-          try {
-            // Its key is the id of the intent, which can become one payment and no more. So a retry has the same key, also after
-            // a reload, and nothing about the payment has to be kept on the phone for that.
-            const payment = await pay(
-              { intentId: intent.id, pin },
-              withKey(intent.id),
-            )
-            onSent(payment.id)
-            setDraft(undefined)
-            setApproving(undefined)
-            return undefined
-          } catch (error) {
-            return await explain(error)
-          } finally {
-            onAsking(false)
-          }
-        }}
-        onError={recordProblem}
-      />
-      {intent.samePayment && mustAsk ? (
-        <Suspense>
-          <SamePaymentSheet
-            same={intent.samePayment}
-            onNo={() => void goBack()}
-            onYes={() => {
-              setAgain(intent.id)
-            }}
-          />
-        </Suspense>
-      ) : null}
-    </div>
-  )
+  return async (pin: string) => {
+    note("asking")
+    try {
+      // Its key is the id of the intent, which can become one payment and no more. So a retry has the same key, also after
+      // a reload, and nothing about the payment has to be kept on the phone for that.
+      const payment = await pay({ intentId: id, pin }, withKey(id))
+      // What the server was asked before that is out of date, however late its answer comes.
+      await queryClient.cancelQueries({ queryKey })
+      const known = queryClient.setQueryData<IntentResponse>(
+        queryKey,
+        (intent) => intent && { ...intent, paymentId: payment.id },
+      )
+      // The app has forgotten all answers meanwhile, because somebody unlocked another tab. Then the server says it once more.
+      if (!known) note("unanswered")
+      return undefined
+    } catch (error) {
+      return await explain(error)
+    }
+  }
 }
 
 /** What the PIN approves: to whom, how much, from where, and what it costs. */
@@ -420,7 +477,13 @@ export function Summary({
       <div className="flex w-full flex-col items-center">
         <Amount amount={amount} large />
         <p className="flex flex-wrap justify-center gap-x-3 text-sm text-muted">
-          <span>{t("pay.approve.from", { bank: from.bank })}</span>
+          {/* The digits too, because somebody can have two accounts at one bank. */}
+          <span>
+            {t("pay.approve.from", {
+              bank: from.bank,
+              digits: inDigits(from.ending, look),
+            })}
+          </span>
           <span>
             {fee === 0
               ? t("pay.approve.free")

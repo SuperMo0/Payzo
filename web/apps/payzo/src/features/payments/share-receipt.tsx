@@ -1,13 +1,9 @@
 import { Button } from "@payzo/ui/button"
 import { Share } from "lucide-react"
-import { lazy, Suspense, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { PaymentDetails } from "@/shared/api/generated/model"
+import { useLatePart } from "@/shared/late-part"
 import "./outcome-words"
-
-const ReceiptSheet = lazy(async () => ({
-  default: (await import("./receipt-sheet")).ReceiptSheet,
-}))
 
 /**
  * A receipt proves that somebody paid. So there is one only for money that has arrived or has left the bank, and only if the
@@ -22,7 +18,7 @@ export function ShareReceipt({
   quiet?: boolean
 }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
+  const sheet = useLatePart(() => import("./receipt-sheet"))
   const { payer } = payment
   if (payer === null) return null
   return (
@@ -30,23 +26,26 @@ export function ShareReceipt({
       <Button
         wide
         variant={quiet ? "secondary" : "strong"}
-        onClick={() => {
-          setOpen(true)
-        }}
+        busy={sheet.isComing}
+        onClick={sheet.open}
       >
         <Share aria-hidden />
         {t("outcome.do.receipt")}
       </Button>
-      {open ? (
-        <Suspense>
-          <ReceiptSheet
-            payment={payment}
-            payer={payer}
-            onClose={() => {
-              setOpen(false)
-            }}
-          />
-        </Suspense>
+      {sheet.hasFailed ? (
+        <p
+          role="alert"
+          className="order-last w-full px-2 text-center font-bold text-danger"
+        >
+          {t("error.unreachable.whatToDo", { ns: "ui" })}
+        </p>
+      ) : null}
+      {sheet.part ? (
+        <sheet.part.ReceiptSheet
+          payment={payment}
+          payer={payer}
+          onClose={sheet.close}
+        />
       ) : null}
     </>
   )

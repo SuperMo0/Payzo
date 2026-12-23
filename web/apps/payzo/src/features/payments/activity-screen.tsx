@@ -17,6 +17,7 @@ import type { PaymentResponse } from "@/shared/api/generated/model"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
 import { Screen } from "@/shared/screen"
+import { recordError } from "@/shared/telemetry/record-error"
 import { isOpen } from "./kind"
 import { growsFromHere } from "./list-movement"
 import { PaymentRow } from "./payment-row"
@@ -85,13 +86,15 @@ export function ActivityScreen() {
 
 /** The payments as they came, with a heading where another day begins. */
 function Days({ payments }: { payments: PaymentResponse[] }) {
-  const { day, time } = useDates()
+  const { day, time } = useDates(recordError)
   const days = Map.groupBy(payments, ({ at }) => dayOf(at))
   return [...days].map(([date, ofThisDay]) => (
     <section key={date}>
-      <h2 className="mb-2 px-4 text-base text-muted">
-        {day(ofThisDay[0]!.at)}
-      </h2>
+      {date ? (
+        <h2 className="mb-2 px-4 text-base text-muted">
+          {day(ofThisDay[0]!.at)}
+        </h2>
+      ) : null}
       <Card className="p-2">
         <List>
           {ofThisDay.map((payment) => (

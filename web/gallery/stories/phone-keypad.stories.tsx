@@ -1,6 +1,6 @@
 import { Keypad } from "@payzo/ui/keypad"
 import { useLook } from "@payzo/ui/lib/look"
-import { typedPhone, typedPhoneText } from "@payzo/ui/lib/typed-phone"
+import { digitsIn, typedPhoneText } from "@payzo/ui/lib/typed-phone"
 import { ClipboardPaste } from "lucide-react"
 import { useState } from "react"
 import { useWords } from "./words.ts"
@@ -22,17 +22,13 @@ export const SomebodyElse = () => {
         label={words.label}
         hint={words.hint}
         onKey={(key) => {
-          setPhone(
-            key === "delete"
-              ? phone.slice(0, -1)
-              : (typedPhone(phone + key) ?? phone),
-          )
+          setPhone(key === "delete" ? phone.slice(0, -1) : phone + key)
         }}
         extraKey={{
           icon: ClipboardPaste,
           label: words.paste,
           onPress: () => {
-            setPhone(typedPhone("+963 933 123 456")!)
+            setPhone(digitsIn("+963 933 123 456"))
           },
         }}
       >

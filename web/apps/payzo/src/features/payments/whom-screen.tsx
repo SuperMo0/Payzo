@@ -25,7 +25,10 @@ export function WhomScreen() {
           render={<Link {...growsFromHere} to="/pay/phone" />}
           start={<Tile icon={Smartphone} />}
           title={t("pay.whom.phone")}
-          detail={<bdi dir="ltr">{inDigits("0944 123 456", look)}</bdi>}
+          // With other spaces, the groups would change places in Arabic digits.
+          detail={
+            <bdi dir="ltr">{inDigits("0944\u00a0123\u00a0456", look)}</bdi>
+          }
           arrow
         />
       </List>
