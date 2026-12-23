@@ -13,7 +13,8 @@ public sealed record Envelope(string Kind, string Id, string Sender, string Rece
 
 /// <param name="Text">The ISO message, not checked yet.</param>
 /// <param name="CountsUntil">After this, nobody accepts it any more.</param>
-public sealed record OpenedMessage(string Id, string Text, DateTimeOffset CountsUntil);
+/// <param name="CheckedWith">The sender's public key that fitted the signature. Whoever keeps the message keeps this beside it.</param>
+public sealed record OpenedMessage(string Id, string Text, DateTimeOffset CountsUntil, ECDsaSecurityKey CheckedWith);
 
 /// <summary>
 /// Puts messages into signed JWTs (RFC 7519) and takes them out again. The signature is always ES256. The other side's key
@@ -119,7 +120,7 @@ public sealed class SignedMessages(TimeProvider time)
 
         var opened = (JsonWebToken)token.SecurityToken;
         return opened.Id.Length is > 0 and <= LongestId && !opened.Id.Any(char.IsControl) && opened.TryGetPayloadValue<string>(TextClaim, out var text)
-            ? (new(opened.Id, text, opened.ValidTo), opened.TryGetPayloadValue<string>(AnswerToClaim, out var question) ? question : null)
+            ? (new(opened.Id, text, opened.ValidTo, (ECDsaSecurityKey)opened.SigningKey), opened.TryGetPayloadValue<string>(AnswerToClaim, out var question) ? question : null)
             : throw new BadMessageException("It has no number that counts, or nothing in it.");
     }
 

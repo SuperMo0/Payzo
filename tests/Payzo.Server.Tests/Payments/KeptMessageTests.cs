@@ -1,10 +1,14 @@
 using System.Buffers.Text;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using BankGateway.CoreSystem;
+using BankMessages;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Payzo.Server.Modules.Banks.Keeping;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Banks;
 using TestBank.Controls;
@@ -317,6 +321,39 @@ public sealed class KeptMessageTests(PayzoServer server)
 
         stage.Messenger.AnswerNumber = null;
         Assert.Equal("completed", await stage.TurnAsync(payment, Minute));
+    }
+
+    /// <summary>
+    /// A bank that isn't sure whether we got its message sends it again, with the same number and a new signature. Two copies of the
+    /// server can then have it at the same moment. It is there once, and a message that says something else under its number is another
+    /// matter. No bank does that in an answer, so this test asks the part of the server that keeps them.
+    /// </summary>
+    [Fact]
+    public async Task The_same_message_twice_at_the_same_moment_is_kept_once_and_another_one_with_its_number_never()
+    {
+        await using var second = server.Start();
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var number = $"{Guid.NewGuid()}";
+        var envelope = new Envelope("camt.054.001.08", number, "https://a-bank.example/", "payzo");
+
+        var again = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => KeepAsync(i % 2 == 0 ? server.Services : second.Services, envelope, "It came back.", signed: $"Signature {i}")));
+
+        Assert.All(again, Assert.True);
+        Assert.Equal("1", await CountAsync());
+        Assert.False(await KeepAsync(second.Services, envelope, "It never came back.", "Signature"));
+        Assert.False(await KeepAsync(second.Services, envelope with { Kind = "pain.002.001.10" }, "It came back.", "Signature"));
+        Assert.False(await KeepAsync(second.Services, envelope with { AnswerTo = "a question" }, "It came back.", "Signature"));
+        Assert.Equal("1", await CountAsync());
+        Assert.True(await KeepAsync(second.Services, envelope with { Sender = "https://another-bank.example/" }, "It never came back.", "Signature")); // it counts its own
+        Assert.Equal("2", await CountAsync());
+
+        Task<string> CountAsync() => server.AskAsync($"select count(*) from banks.kept_messages where number = '{number}'");
+
+        async Task<bool> KeepAsync(IServiceProvider services, Envelope on, string text, string signed)
+        {
+            await using var scope = services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<KeptMessages>().KeepAsync(new("test-banks", on, text, signed, MessageKeys.Of(key), PaymentId: null), Cancelled);
+        }
     }
 
     /// <summary>The script is worth something only if it also notices what doesn't fit.</summary>

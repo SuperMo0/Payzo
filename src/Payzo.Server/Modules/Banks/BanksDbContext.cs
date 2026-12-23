@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Payzo.Server.Modules.Banks.Keeping;
 using Payzo.Server.Modules.Banks.Linking;
 
 namespace Payzo.Server.Modules.Banks;
@@ -15,6 +16,8 @@ internal sealed class BanksDbContext(DbContextOptions<BanksDbContext> options) :
 
     public DbSet<BankCustomer> BankCustomers => Set<BankCustomer>();
 
+    public DbSet<KeptMessage> KeptMessages => Set<KeptMessage>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -22,5 +25,6 @@ internal sealed class BanksDbContext(DbContextOptions<BanksDbContext> options) :
         modelBuilder.ApplyConfiguration(new ReceivingAccount.Configuration());
         modelBuilder.ApplyConfiguration(new UnusedPermission.Configuration());
         modelBuilder.ApplyConfiguration(new BankCustomer.Configuration());
+        modelBuilder.ApplyConfiguration(new KeptMessage.Configuration());
     }
 }

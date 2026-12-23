@@ -5,6 +5,7 @@ using Payzo.Server.Modules.Banks.Balances;
 using Payzo.Server.Modules.Banks.Connections;
 using Payzo.Server.Modules.Banks.Connections.Gateway;
 using Payzo.Server.Modules.Banks.Contracts;
+using Payzo.Server.Modules.Banks.Keeping;
 using Payzo.Server.Modules.Banks.Keys;
 using Payzo.Server.Modules.Banks.Linking;
 using Payzo.Server.Modules.Banks.Paying;
@@ -26,6 +27,7 @@ internal sealed class BanksModule : IModule
         builder.Services.AddSingleton<SignedMessages>();
         builder.Services.AddSingleton<PublishedKeys>();
         builder.AddGateways();
+        builder.Services.AddScoped<KeptMessages>();
         builder.Services.AddScoped<BankConnections>();
         builder.Services.AddScoped<LinkedAccounts>();
         builder.Services.AddScoped<IPaymentAccounts, PaymentAccounts>();
