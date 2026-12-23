@@ -50,6 +50,11 @@ internal sealed partial class BankPayments(
 
     public async Task<BankReply> AskAsync(PaymentOrder payment, PaymentSide side, CancellationToken cancellationToken)
     {
+        if (!IsFitForPayments(payment.From.Bank))
+        {
+            return new(null);
+        }
+
         var (answer, problem) = await TryAsync(
             payment, side == PaymentSide.Payer ? payment.From.Bank : payment.To.Bank,
             (connection, patience) => connection.AskPaymentAsync(payment, side, patience), cancellationToken);

@@ -87,7 +87,6 @@ internal sealed partial class UnkindCoreSystem(
         {
             if (account is not null && await FindAsync(account, cancellationToken) is { } told)
             {
-                await HangIfSilentAsync(told, cancellationToken);
                 saysArrived &= told.SaysArrived;
             }
         }
