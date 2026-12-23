@@ -13,17 +13,32 @@ import { fileURLToPath } from "node:url"
 // At least three words, so not "none" or "TODO".
 const isReason = (text) => (text?.match(/\p{L}+/gu) ?? []).length >= 3
 
-const linesOf = (text) =>
-  text.split(/\r?\n/).filter((line) => !/^\s*(#|$)/.test(line))
+const saysNothing = (line) => /^\s*(#|$)/.test(line)
 
-/** deploy/zap/rules.tsv: the number of a rule, IGNORE, its name and the reason, with tabs between. */
+const linesOf = (text) =>
+  text.split(/\r?\n/).filter((line) => !saysNothing(line))
+
+/**
+ * deploy/zap/rules.tsv, with tabs between: the number of a rule, IGNORE, its name and the reason. Or the number,
+ * OUTOFSCOPE and one address, where alone the rule doesn't count. There the reason is in the comment right above,
+ * "# 10062: the reason", because ZAP takes the rest of the line for the address.
+ */
 const zap = (text) =>
-  linesOf(text).flatMap((line) => {
+  text.split(/\r?\n/).flatMap((line, index, lines) => {
+    if (saysNothing(line)) return []
     const [rule, level, , reason] = line.split("\t")
-    // OUTOFSCOPE hides addresses from ZAP, and can switch it off completely.
-    if (!/^\d+$/.test(rule) || level !== "IGNORE")
-      return [`only one rule with IGNORE is allowed: ${line}`]
-    return isReason(reason) ? [] : [`write a reason: ${line}`]
+    if (/^\d+$/.test(rule) && level === "IGNORE")
+      return isReason(reason) ? [] : [`write a reason: ${line}`]
+    // ZAP reads the address as a pattern, which could fit every address. So no sign with a special meaning is
+    // allowed in it. And "*" instead of a rule would switch ZAP off completely.
+    if (!/^\d+\tOUTOFSCOPE\t\^http:\/\/[\w:/-]+\$$/.test(line))
+      return [
+        `only one rule is allowed, with IGNORE, or with OUTOFSCOPE and one whole address: ${line}`,
+      ]
+    const [, about, why] = lines[index - 1]?.match(/^# (\d+):(.*)/) ?? []
+    return about === rule && isReason(why)
+      ? []
+      : [`write "# ${rule}: " and a reason right above: ${line}`]
   })
 
 /** .grype.yaml: only rules that name one finding in one package, each with its reason. */
