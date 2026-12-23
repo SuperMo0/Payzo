@@ -59,7 +59,7 @@ internal static class PaymentCodes
     private static WhyRefused WhyOf(string reason) => reason switch
     {
         "AM04" => WhyRefused.NotEnoughMoney,
-        "AM02" or "AM13" or "AM21" or "AM23" => WhyRefused.OverBankLimit,
+        "AM02" or "AM13" or "AM14" or "AM21" or "AM23" => WhyRefused.OverBankLimit,
         "AC01" or "AC02" or "AC03" or "AC04" or "AC05" or "AC06" or "AC07" or "AG01" => WhyRefused.AccountNotUsable,
         _ => WhyRefused.Other,
     };

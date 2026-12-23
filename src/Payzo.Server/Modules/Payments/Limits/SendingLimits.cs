@@ -31,7 +31,7 @@ internal sealed record SendingLimit(long Left, string Currency, SendingLimitKind
 /// </summary>
 internal sealed class SendingLimits(PaymentsDbContext database, IOptions<PaymentsSettings> settings)
 {
-    private const string Damascus = "UTC";
+    private const string Damascus = "Asia/Damascus";
 
     /// <summary>
     /// What the current customer can send, in the current transaction. Whoever saves a payment asks after taking the lock for
@@ -73,7 +73,7 @@ internal sealed class SendingLimits(PaymentsDbContext database, IOptions<Payment
     }
 
     /// <summary>Never less than nothing, also if the limit was higher when the person sent this.</summary>
-    private static long Rest(long most, long sent) => most - sent;
+    private static long Rest(long most, long sent) => Math.Max(0, most - sent);
 
     private sealed record Sent(long Today, long TodayToUncheckedNames, long ThisMonth, DateTimeOffset DayEnds, DateTimeOffset MonthEnds);
 }

@@ -24,7 +24,7 @@ internal sealed class PaymentsSettings : IValidatableObject
 
     /// <summary>The same for a month, which begins with its first day in Damascus: 300,000 lira.</summary>
     [Range(1, MakeIntentRequest.MostEver)]
-    public long MostSentAMonth { get; init; } = 31_000_000;
+    public long MostSentAMonth { get; init; } = 30_000_000;
 
     /// <summary>
     /// How much of that can go in a day to accounts whose bank can't say whose they are: 5,000 lira. Whoever mistypes such a
