@@ -77,7 +77,7 @@ internal sealed partial class CarryPayments(
                 if (counting.IsCompleted && time.GetUtcNow() >= countNext)
                 {
                     countNext = time.GetUtcNow() + CountEvery;
-                    running.Add(counting = CountAsync(stoppingToken));
+                    await CountAsync(stoppingToken);
                 }
 
                 if (!isAnyLeft) // otherwise the next look leaves that bank out, and finds what stood behind it
@@ -129,7 +129,7 @@ internal sealed partial class CarryPayments(
                 payment.FromBank,
                 payment.NextAt,
                 WasSent = payment.SentAt != null,
-                IsNew = payment.HeardAt == null && all.Contains(payment.FromBank) && payment.ApprovedAt > sendsSince[Array.IndexOf(all, payment.FromBank)],
+                IsNew = payment.HeardAt == null && all.Contains(payment.FromBank) && payment.ApprovedAt > sendsSince[Array.IndexOf(all, payment.FromBank)].AddDays(-1),
             })
             .Where(payment => payment.IsNew || !onlyForNew.Contains(payment.FromBank))
             // Of the new ones, those that never went out come first: a bank that is only slow may have the others already.
