@@ -101,7 +101,7 @@ internal sealed class CustomerDirectory(
             Ensure(await customers.ResetAccessFailedCountAsync(customer));
             if (session is null || place.UsedUpAt is null) // whoever signs in has just shown that they hold the number
             {
-                await SaveAsync(id, session, place with { WrongPins = 0, PausedUntil = null });
+                await SaveAsync(id, session, place with { WrongPins = 0, PausedUntil = null, UsedUpAt = null });
             }
 
             await transaction.CommitAsync(CancellationToken.None);
@@ -147,7 +147,7 @@ internal sealed class CustomerDirectory(
         var signIn = database.Customers.Where(one => one.Id == id && (one.SignInPinsUsedUpAt == null || last == null));
         var signInHas = await signIn.Select(one => one.SignInWrongPins).SingleOrDefaultAsync(CancellationToken.None); // 0 if it has paid before
         var phone = await database.Sessions
-            .Where(one => one.CustomerId == id && (one.PinsUsedUpAt == null || one.Id == last) && one.WrongPins > signInHas)
+            .Where(one => one.CustomerId == id && one.WrongPins > signInHas)
             .OrderByDescending(one => one.WrongPins).ThenBy(one => one.Id)
             .Select(one => (Guid?)one.Id)
             .FirstOrDefaultAsync(CancellationToken.None);
@@ -210,7 +210,7 @@ internal sealed class CustomerDirectory(
         {
             var count = Math.Min(inARow, FreeTries + WrongPins);
             // Once it has used up its tries, only its own count goes on. That has to begin where this one ends, or the wait would get shorter.
-            return this with { PausedUntil = now + PauseAfter(count), WrongPins = UsedUpAt is null ? WrongPins : count };
+            return this with { PausedUntil = now + PauseAfter(count), WrongPins = WrongPins };
         }
     }
 
