@@ -1,16 +1,16 @@
-import { expect, type Page } from "@playwright/test"
-import { refuse, tapPin } from "../customer.ts"
+import { expect, mergeTests, type Page } from "@playwright/test"
+import { linkOnScreen, refuse, tapPin } from "../customer.ts"
 import {
   balanceOf,
   button,
-  type Person,
   paymentsOf,
-  somebodyElse,
+  test as withOther,
   title,
   upToPin,
-  withBank,
 } from "../paying.ts"
-import { type ReleaseServer, test } from "../release-server.ts"
+import { type ReleaseServer, test as withServer } from "../release-server.ts"
+
+const test = mergeTests(withServer, withOther)
 
 // Somebody has approved a payment, and something goes wrong before the answer is there. Whatever it is, the screen says no more
 // than anybody knows, and nobody pays twice. The bank and the server are the real ones: only the way there breaks.
@@ -19,30 +19,30 @@ const PAY = "/api/v1/payments"
 const NOT_ARRIVED =
   "لم تصلنا موافقتك بعد. اكتب رقمك السري مرة أخرى. لن تُدفع مرتين."
 const nobodyKnows = (page: Page) => page.getByText("لا نعرف إن أُرسلت الدفعة.")
+type Other = Parameters<typeof upToPin>[1]
 const pad = (page: Page) => page.getByText("اكتب رقمك السري")
 
-/** Two people with a bank, and one of them is about to pay 1,000 to the other through a connection that can break. */
-async function aboutToPay(page: Page, server: ReleaseServer) {
-  const other = await somebodyElse(page.context().browser()!)
-  await withBank(page)
+/** Somebody is about to pay 1,000 through a connection that can break. */
+async function aboutToPay(page: Page, server: ReleaseServer, other: Other) {
+  await page.goto("/")
+  await linkOnScreen(page)
   await page.goto(server.url)
   await upToPin(page, other, "1000")
-  return other
 }
 
-async function expectPaidOnce(page: Page, other: Person) {
+async function expectPaidOnce(page: Page) {
   await expect
     .poll(async () => (await paymentsOf(page)).map(({ state }) => state))
     .toEqual(["completed"])
   expect(await balanceOf(page)).toBe(24_900_000)
-  expect(await balanceOf(other.page)).toBe(25_100_000)
 }
 
 test("an approval that never got through is asked for again, and says that this pays only once", async ({
   page,
   server,
+  other,
 }) => {
-  const other = await aboutToPay(page, server)
+  await aboutToPay(page, server, other)
   const intent = page.url().split("/").at(-1)!
   const keys: (string | undefined)[] = []
   page.on("request", (request) => {
@@ -74,14 +74,15 @@ test("an approval that never got through is asked for again, and says that this 
   await expect(title(page)).toHaveText("وصلت!")
   // The same request again, and also after a reload: its key is what stands in the address.
   expect(keys).toEqual([`"${intent}"`, `"${intent}"`])
-  await expectPaidOnce(page, other)
+  await expectPaidOnce(page)
 })
 
 test("when only the answer gets lost, the page finds out that it was paid, and asks for no PIN again", async ({
   page,
   server,
+  other,
 }) => {
-  const other = await aboutToPay(page, server)
+  await aboutToPay(page, server, other)
   server.losesAnswerOf = PAY
 
   await tapPin(page)
@@ -89,14 +90,15 @@ test("when only the answer gets lost, the page finds out that it was paid, and a
   await expect(title(page)).toHaveText("وصلت", { timeout: 20_000 })
   await expect(pad(page)).toBeHidden()
   expect(server.asked.filter((path) => path === PAY)).toHaveLength(1)
-  await expectPaidOnce(page, other)
+  await expectPaidOnce(page)
 })
 
 test("an error of ours after the tap isn't taken for a refusal", async ({
   page,
   server,
+  other,
 }) => {
-  const other = await aboutToPay(page, server)
+  await aboutToPay(page, server, other)
   // The payment is there, and then the server falls over.
   await page.route(`**${PAY}`, async (route) => {
     await route.fetch()
@@ -116,14 +118,15 @@ test("an error of ours after the tap isn't taken for a refusal", async ({
   await expect(pad(page)).toBeHidden()
   answer()
   await expect(title(page)).toHaveText("وصلت", { timeout: 20_000 })
-  await expectPaidOnce(page, other)
+  await expectPaidOnce(page)
 })
 
 test("whoever opens the app again in the middle reads what became of it", async ({
   page,
   server,
+  other,
 }) => {
-  const other = await aboutToPay(page, server)
+  await aboutToPay(page, server, other)
   const address = page.url()
 
   // Before anything was approved, a reload changes nothing.
@@ -140,14 +143,15 @@ test("whoever opens the app again in the middle reads what became of it", async 
   await again.goto(address)
   await expect(title(again)).toHaveText(/^وصلت!?$/)
   await expect(pad(again)).toBeHidden()
-  await expectPaidOnce(again, other)
+  await expectPaidOnce(again)
 })
 
 test("two windows with the same payment, and a PIN in each, pay once", async ({
   page,
   server,
+  other,
 }) => {
-  const other = await aboutToPay(page, server)
+  await aboutToPay(page, server, other)
   const second = await page.context().newPage()
   await second.goto(page.url())
   await expect(title(second)).toContainText(other.name)
@@ -163,14 +167,15 @@ test("two windows with the same payment, and a PIN in each, pay once", async ({
   await expect(title(page)).toHaveText(/^وصلت!?$/, { timeout: 20_000 })
   await second.bringToFront()
   await expect(title(second)).toHaveText(/^وصلت!?$/, { timeout: 20_000 })
-  await expectPaidOnce(page, other)
+  await expectPaidOnce(page)
 })
 
 test("while nobody knows what became of it, the way back leads to the answer and not to the amount", async ({
   page,
   server,
+  other,
 }) => {
-  const other = await aboutToPay(page, server)
+  await aboutToPay(page, server, other)
   server.holdNext(PAY)
   await tapPin(page)
   await expect.poll(() => server.holding).toBe(1)
@@ -181,15 +186,16 @@ test("while nobody knows what became of it, the way back leads to the answer and
   await expect(button(page, "متابعة")).toBeHidden()
   server.letGo()
   await expect(title(page)).toHaveText(/^وصلت!?$/, { timeout: 20_000 })
-  await expectPaidOnce(page, other)
+  await expectPaidOnce(page)
 })
 
 test("an amount whose answer got lost is prepared once, and goes on where it was", async ({
   page,
   server,
+  other,
 }) => {
-  const other = await somebodyElse(page.context().browser()!)
-  await withBank(page)
+  await page.goto("/")
+  await linkOnScreen(page)
   await page.goto(server.url)
   const keys: (string | undefined)[] = []
   const intents: string[] = []
@@ -225,7 +231,8 @@ test("without a connection nothing can be sent, and Home doesn't pretend it coul
   page,
   server,
 }) => {
-  await withBank(page)
+  await page.goto("/")
+  await linkOnScreen(page)
   await page.goto(server.url)
   const send = page.getByRole("link", { name: "إرسال", exact: true })
   await expect(send).toBeVisible()

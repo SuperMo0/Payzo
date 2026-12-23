@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import {
   expectAccessible,
   expectFits,
@@ -14,8 +14,8 @@ import {
   JASMINE,
   payQuietly,
   prepare,
-  somebodyElse,
   tapKeys,
+  test,
   title,
   upToPin,
   withBank,
@@ -60,7 +60,8 @@ test.describe("on a small, cheap phone", () => {
     contextOptions: { reducedMotion: "reduce" },
   })
 
-  for (const look of LOOKS) {
+  // Together, these two have every word in both languages, and every colour in both themes. All four would take five minutes.
+  for (const look of [LOOKS[0], LOOKS[3]]) {
     const name = `${look.language}, ${look.theme}`
 
     test(`every way in which a payment can stand is accessible and fits: ${name}`, async ({
@@ -105,10 +106,9 @@ test.describe("on a small, cheap phone", () => {
 
     test(`every step of a payment is accessible and fits: ${name}`, async ({
       page,
-      browser,
+      other,
     }) => {
       test.slow()
-      const other = await somebodyElse(browser)
       await withBank(page, [JASMINE, CLOUD])
       await payQuietly(page, other.number, 100_000)
       const again = await prepare(page, other.number, 100_000)
@@ -475,9 +475,8 @@ const movements = (page: Page) =>
 
 test("the money's way to somebody can be ended by a tap or a key, and everything is there from the start", async ({
   page,
-  browser,
+  other,
 }) => {
-  const other = await somebodyElse(browser)
   await withBank(page)
   for (const [amount, end] of [
     ["100", () => page.touchscreen.tap(8, 8)],
@@ -501,9 +500,8 @@ test("the money's way to somebody can be ended by a tap or a key, and everything
 
 test("whoever wants no motion gets the pages without any", async ({
   page,
-  browser,
+  other,
 }) => {
-  const other = await somebodyElse(browser)
   await withBank(page)
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto("/")

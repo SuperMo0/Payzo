@@ -81,11 +81,13 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
   const payment = sent ?? data?.paymentId ?? undefined
   const { current, waited } = useSent(payment)
 
+  // Whoever has read that nobody knows where the money is, sees it arrive in the same picture.
+  const [hadPage, setHadPage] = useState(false)
   /** Which page there is, instead of the pad. */
   const page =
     current && current.state !== "sending"
       ? kindOf(current)
-      : isUnanswered || (payment && isOffline)
+      : isUnanswered || (payment && (isOffline || (hadPage && !current)))
         ? isOffline
           ? "offline"
           : "noAnswer"
@@ -94,8 +96,6 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
             ? "sending"
             : "noAnswer"
           : undefined
-  // Whoever has read that nobody knows where the money is, sees it arrive in the same picture.
-  const [hadPage, setHadPage] = useState(false)
   if (page && page !== "completed" && !hadPage) setHadPage(true)
 
   const screen = () => {
@@ -142,8 +142,9 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
       {isUnanswered ? (
         <UntilAnswered
           askedAt={intent.dataUpdatedAt}
-          onNotArrived={() => {
+          onAnswer={() => {
             setApproving(undefined)
+            if (payment) return
             setNotArrived(true)
             setHadPage(false) // it begins again from the pad
           }}
@@ -192,19 +193,19 @@ const approvedOf = ({ amount, recipient, from }: IntentResponse) => ({
   account: from,
 })
 
-/** Waits until the server has said whether it has the payment. If it has, that takes the place of this. */
+/** Waits until the server has said whether it has the payment. */
 function UntilAnswered({
   askedAt,
-  onNotArrived,
+  onAnswer,
 }: {
   /** When the server last said how the intent stands. */
   askedAt: number
-  onNotArrived: () => void
+  onAnswer: () => void
 }) {
   const [before] = useState(askedAt) // what it said until now doesn't count
-  const notArrived = useEffectEvent(onNotArrived)
+  const answered = useEffectEvent(onAnswer)
   useEffect(() => {
-    if (askedAt > before) notArrived()
+    if (askedAt > before) answered()
   }, [askedAt, before])
   return null
 }

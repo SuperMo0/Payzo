@@ -155,7 +155,7 @@ export function endPinPause(number: string) {
   const changed = compose(
     ...["exec", "-T", "postgres", "psql", "-U", "postgres", "payzo", "-c"],
     `with customer as (
-        update accounts.customers set lockout_end = null
+        update accounts.customers set pin_paused_until = null
         where phone_lookup = '${lookupOf(number)}' returning id
       )
       update accounts.sessions set pin_paused_until = null

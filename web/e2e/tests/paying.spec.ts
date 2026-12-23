@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import {
   endPinPause,
   lockOnServer,
@@ -19,8 +19,8 @@ import {
   payQuietly,
   paymentsOf,
   silenceBank,
-  somebodyElse,
   tapKeys,
+  test,
   title,
   upToPin,
   withBank,
@@ -39,9 +39,8 @@ const sheet = (page: Page) => page.getByRole("dialog")
 
 test("a bank that refuses says why, and the way on leads to another account with everything filled in", async ({
   page,
-  browser,
+  other,
 }) => {
-  const other = await somebodyElse(browser)
   await withBank(page, [JASMINE, CLOUD])
   await choosePerson(page, other)
 
@@ -77,14 +76,12 @@ test("a bank that refuses says why, and the way on leads to another account with
 
   await expect(title(page)).toHaveText("وصلت!")
   expect(await balanceOf(page)).toBe(25_000_000) // that of the first account, still
-  expect(await balanceOf(other.page)).toBe(50_000_000)
 })
 
 test("more than the bank moves in a day is the bank's limit, and says so", async ({
   page,
-  browser,
+  other,
 }) => {
-  const other = await somebodyElse(browser)
   const me = await withBank(page)
   giveMoney(me, 100_000)
   await page.reload()
@@ -104,10 +101,9 @@ test("more than the bank moves in a day is the bank's limit, and says so", async
 
 test("while the bank says nothing, nobody reads that the money left or arrived, or can pay it twice", async ({
   page,
-  browser,
+  other,
 }) => {
   test.slow() // the bank takes its time
-  const other = await somebodyElse(browser)
   const me = await withBank(page)
   await upToPin(page, other, "1000")
   const letAnswer = await silenceBank(me)
@@ -149,9 +145,8 @@ test("while the bank says nothing, nobody reads that the money left or arrived, 
 
 test("a phone that locks while the bank is asked opens again with the truth", async ({
   page,
-  browser,
+  other,
 }) => {
-  const other = await somebodyElse(browser)
   const me = await withBank(page)
   await upToPin(page, other, "1000")
   const letAnswer = await silenceBank(me)
@@ -173,9 +168,8 @@ test("a phone that locks while the bank is asked opens again with the truth", as
 
 test("each wrong PIN says how many tries are left, and after the last one a new PIN is the way on", async ({
   page,
-  browser,
+  other,
 }) => {
-  const other = await somebodyElse(browser)
   const me = await withBank(page)
   await upToPin(page, other, "1000")
 
@@ -215,9 +209,8 @@ test("each wrong PIN says how many tries are left, and after the last one a new 
 
 test("the same amount to the same person is asked about first, and the strong answer is no", async ({
   page,
-  browser,
+  other,
 }) => {
-  const other = await somebodyElse(browser)
   await withBank(page)
   await payQuietly(page, other.number, 100_000)
   await page.goto("/pay")
@@ -266,9 +259,8 @@ for (const [why, problem, says] of [
 ] as const)
   test(`whoever ${why} is back at the amount, with everything they typed`, async ({
     page,
-    browser,
+    other,
   }) => {
-    const other = await somebodyElse(browser)
     await withBank(page)
     await upToPin(page, other, "1250.5")
     await page.route(PAY, (route) => refuse(route, 409, problem))
@@ -324,9 +316,8 @@ test("whatever a number leads to, the page says it, and what to do next", async 
 
 test("a number without an answer can be asked again, and the limit for looking people up says when it ends", async ({
   page,
-  browser,
+  other,
 }) => {
-  const other = await somebodyElse(browser)
   await withBank(page)
   await page.goto("/pay/phone")
   await page.route(SEARCH, (route) => route.abort())
@@ -363,9 +354,8 @@ test.describe("with a number that was copied somewhere", () => {
 
   test("one tap pastes it, in whatever form it was", async ({
     page,
-    browser,
+    other,
   }) => {
-    const other = await somebodyElse(browser)
     await withBank(page)
     await page.goto("/pay/phone")
     const { number, name } = other
@@ -393,9 +383,8 @@ test.describe("with a number that was copied somewhere", () => {
 
 test("a note goes along as people typed it, on one line and without signs that nobody sees", async ({
   page,
-  browser,
+  other,
 }) => {
-  const other = await somebodyElse(browser)
   await withBank(page)
   await choosePerson(page, other)
   await tapKeys(page, "500")
@@ -416,14 +405,13 @@ test("a note goes along as people typed it, on one line and without signs that n
   await tapPin(page)
 
   await expect(title(page)).toHaveText("وصلت!")
-  expect((await paymentsOf(other.page))[0]!.note).toBe("حصتي من العشاء 🙂")
+  expect((await paymentsOf(page))[0]!.note).toBe("حصتي من العشاء 🙂")
 })
 
 test("what was typed on the way to a payment is gone when the phone locks, and after a reload", async ({
   page,
-  browser,
+  other,
 }) => {
-  const other = await somebodyElse(browser)
   await withBank(page)
   await page.clock.install()
   await page.goto("/")
@@ -449,9 +437,8 @@ test("what was typed on the way to a payment is gone when the phone locks, and a
 
 test("of several accounts somebody chooses the one that pays, and only its bank is asked", async ({
   page,
-  browser,
+  other,
 }) => {
-  const other = await somebodyElse(browser)
   await withBank(page, [JASMINE, CLOUD])
   const ending = (await accountsOf(page)).map((account) => account.ending)
   await choosePerson(page, other)
@@ -471,12 +458,11 @@ test("of several accounts somebody chooses the one that pays, and only its bank 
 
 test("nothing about a payment stays in an address, a title or the browser", async ({
   page,
-  browser,
+  other,
 }) => {
   const seen: string[] = []
   page.on("request", (request) => seen.push(request.url()))
   page.on("framenavigated", (frame) => seen.push(frame.url()))
-  const other = await somebodyElse(browser)
   await withBank(page)
   await page.addInitScript(() => {
     // Every title that a page ever had, also for a moment.

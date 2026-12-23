@@ -1,6 +1,12 @@
 import { execFileSync, spawn } from "node:child_process"
 import { randomUUID } from "node:crypto"
-import { type Browser, expect, type Page } from "@playwright/test"
+import {
+  type Browser,
+  devices,
+  expect,
+  type Page,
+  test as base,
+} from "@playwright/test"
 import { linkOnScreen, newNumber, PIN, signUp } from "./customer.ts"
 import { root } from "./stack.ts"
 
@@ -55,6 +61,25 @@ export async function withBank(
 export const somebodyElse = async (browser: Browser, banks = [JASMINE]) =>
   withBank(await browser.newPage(), banks)
 
+/**
+ * Tests with `other`, who gets money. Linking a bank takes seconds, so it's one person for many tests. Never look at their
+ * balance: other tests pay them too. If the recipient's side matters, take `somebodyElse`.
+ */
+export const test = base.extend<object, { other: Omit<Person, "page"> }>({
+  other: [
+    async ({ browser }, use) => {
+      const context = await browser.newContext({
+        ...devices["Pixel 7"],
+        baseURL: process.env.PAYZO_URL,
+      })
+      const { number, name } = await withBank(await context.newPage())
+      await context.close()
+      await use({ number, name })
+    },
+    { scope: "worker" },
+  ],
+})
+
 /** Prepares a payment without the screens, and returns its id. */
 export async function prepare(
   page: Page,
@@ -103,7 +128,10 @@ export async function tapKeys(page: Page, keys: string) {
 }
 
 /** From Home to the amount for this person, on the way that people take. */
-export async function choosePerson(page: Page, { number, name }: Person) {
+export async function choosePerson(
+  page: Page,
+  { number, name }: Omit<Person, "page">,
+) {
   await page.getByRole("link", { name: "إرسال", exact: true }).tap()
   await page.getByRole("link", { name: "رقم الهاتف" }).tap()
   await expect(button(page, "لصق")).toBeVisible()
@@ -114,7 +142,11 @@ export async function choosePerson(page: Page, { number, name }: Person) {
 }
 
 /** From Home to the PIN that approves it. */
-export async function upToPin(page: Page, to: Person, amount: string) {
+export async function upToPin(
+  page: Page,
+  to: Omit<Person, "page">,
+  amount: string,
+) {
   await choosePerson(page, to)
   await tapKeys(page, amount)
   await button(page, "متابعة").tap()
