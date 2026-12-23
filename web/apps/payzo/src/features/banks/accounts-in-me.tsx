@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next"
 import { useGetLinkedAccounts } from "@/shared/api/generated/linked-accounts"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { useLastError } from "@/shared/api/use-last-error"
-import { AccountDetail } from "./account-detail"
+import { AccountDetail, ArrivesNowhere } from "./account-detail"
 import "./account-words"
 
 /** In Me: the bank accounts a person has linked. Each leads to what they can change about it. */
@@ -51,6 +51,7 @@ function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
   const { t } = useTranslation()
   return (
     <>
+      <ArrivesNowhere accounts={accounts} />
       <List>
         {accounts.map((account) => (
           <ListRow
@@ -59,7 +60,11 @@ function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
             start={<Tile icon={Landmark} />}
             title={account.bank}
             detail={
-              <AccountDetail account={account} isOnly={accounts.length === 1} />
+              <AccountDetail
+                account={account}
+                isOnly={accounts.length === 1}
+                withName
+              />
             }
             arrow
           />
