@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from "node:child_process"
+import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import {
   type Browser,
@@ -9,6 +9,7 @@ import {
 } from "@playwright/test"
 import { linkOnScreen, newNumber, PIN, signUp } from "./customer.ts"
 import { root } from "./stack.ts"
+import { accountsAtBank, tellBank, type Wish } from "./test-bank.ts"
 
 export const JASMINE = "بنك الياسمين التجريبي"
 export const CLOUD = "بنك الغيمة التجريبي"
@@ -171,15 +172,13 @@ const atTheBank = (sql: string) =>
 const PSQL =
   "compose exec -T postgres psql -U postgres -At test_bank_core".split(" ")
 
-/** The first account that somebody opened, as the bank names it. */
-function accountAt({ number }: Person) {
-  const account = atTheBank(
-    `select account.bank || '/' || account.number from core.accounts account
-      join core.people person on person.id = person_id
-      where phone_number = '+963${number}' order by opened_at limit 1`,
-  )
-  expect(account).toMatch(/^\w+\/\d+$/)
-  return account
+/** The first account that somebody opened, as the bank has it. */
+const accountOf = ({ number }: Pick<Person, "number">) =>
+  accountsAtBank(`+963${number}`)[0]!
+
+/** How the bank behaves from now on with the payments of this person's first account. Nobody else notices. */
+export const tellBankOf = (person: Pick<Person, "number">, wish: Wish) => {
+  tellBank(accountOf(person), wish)
 }
 
 /** Moves money between somebody's account and the bank's own one for test money, in lira. */
@@ -189,7 +188,7 @@ function book(
   lira: number,
   isFromGateway: boolean,
 ) {
-  const [bank, account] = accountAt(person).split("/")
+  const { bank, number: account } = accountOf(person)
   const nameOf = (side?: "bank") => (side ? "TEST-MONEY" : account)
   atTheBank(
     `insert into core.bookings (id, arrival_id, bank, to_bank, partner, reference, from_account, to_account, amount, is_from_gateway, booked_at)
@@ -211,26 +210,4 @@ export const takeMoney = (
   { byAnotherApp = false } = {},
 ) => {
   book(person, { to: "bank" }, lira, byAnotherApp)
-}
-
-/**
- * From now on, the bank says nothing about payments from this person's account, because somebody holds the lock that they all
- * wait for. Nobody else notices. Returns what lets it answer again.
- */
-export async function silenceBank(person: Person) {
-  const account = accountAt(person)
-  const psql = spawn("docker", PSQL, {
-    cwd: root,
-    stdio: ["pipe", "pipe", "inherit"],
-  })
-  const isHeld = new Promise<void>((done) => {
-    psql.stdout.once("data", () => {
-      done()
-    })
-  })
-  psql.stdin.write(
-    `select 'held' from pg_advisory_lock(hashtextextended('${account}', 0));\n`,
-  )
-  await isHeld
-  return () => psql.stdin.end() // the lock goes with the connection
 }

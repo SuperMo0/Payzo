@@ -128,7 +128,11 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
 
   const screen = () => {
     if (stands === "over")
-      return draft ? <Navigate {...amountOf(draft)} replace /> : <Gone />
+      return draft ? (
+        <Navigate {...amountOf(draft)} replace />
+      ) : (
+        <Gone why={approval!.says} />
+      )
     if (!data) {
       if (refusalOf(error) === "unknown-intent") return <Gone />
       return error ? (
@@ -375,9 +379,9 @@ function useApprove(intent: IntentResponse) {
     return says
   }
   /** It can't be approved any more. Whoever has typed something for it goes back to that, and reads why. */
-  const isOver = (backBecause: BackBecause) => {
+  const isOver = (backBecause: BackBecause, says?: string) => {
     setDraft((draft) => draft && { ...draft, backBecause })
-    return note("over")
+    return note("over", says)
   }
 
   /** What to say about a refusal. Says nothing if something else comes. */
@@ -397,6 +401,11 @@ function useApprove(intent: IntentResponse) {
         return isOver("changed")
       case "same-payment-since":
         return isOver("paidSince")
+      // Payzo has stopped payments at one of the two banks since this was prepared, or the recipient has no account any more.
+      case "bank-without-payments":
+        return isOver("bankStopped", t("pay.amount.bankStopped"))
+      case "not-on-payzo":
+        return isOver("cantReceive", t("pay.amount.cantReceive"))
       case "same-payment-underway":
         // Another window was faster, so the question comes now. If it doesn't, these words say the same.
         setAgain("")
@@ -500,8 +509,8 @@ export function Summary({
   )
 }
 
-/** Prepared too long ago, or by somebody else. */
-function Gone() {
+/** Prepared too long ago, or by somebody else. Or nobody can approve it any more, and then it says why. */
+function Gone({ why }: { why?: string }) {
   const { t } = useTranslation()
   return (
     <>
@@ -516,7 +525,7 @@ function Gone() {
           </Link>
         }
       >
-        {t("pay.approve.goneText")}
+        {why ?? t("pay.approve.goneText")}
       </EmptyState>
     </>
   )

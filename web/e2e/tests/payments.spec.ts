@@ -8,15 +8,19 @@ import {
 } from "../accessibility.ts"
 import { refuse, signUp, tapPin } from "../customer.ts"
 import {
+  balanceOf,
   button,
   choosePerson,
   CLOUD,
   endsWith,
   JASMINE,
+  paymentsOf,
   payQuietly,
   pinIsWanted,
   prepare,
+  somebodyElse,
   tapKeys,
+  tellBankOf,
   test,
   title,
   upToPin,
@@ -32,6 +36,7 @@ import {
   STATES,
   withPayments,
 } from "../payments.ts"
+import { sendBack } from "../test-bank.ts"
 
 // How payments look and what their pages say. paying.spec.ts has the way there.
 
@@ -290,6 +295,11 @@ for (const [state, says, without] of [
     "المال عند",
   ],
   ["returned", "المبلغ كله في حسابك من جديد.", "المال عند"],
+  [
+    "not sent by Payzo",
+    "لم يرسل بايزو هذه الدفعة، ولم يخرج أي مال من حسابك.",
+    "حاول مرة أخرى",
+  ],
   ["on its way here", "تصلك حين يؤكد بنكك أنها عنده.", "المال في حسابك"],
   ["maybe on its way here", "لا نعرف بعد إن كانت ستصلك", "المال في حسابك"],
   ["didn't come", "لم يُضف شيء إلى حسابك.", "المال في حسابك في"],
@@ -322,20 +332,36 @@ for (const [state, says, without] of [
     } else await expect(receipt).toHaveCount(0)
   })
 
-test("a page that is open while the bank answers changes, and a screen reader hears it", async ({
+test("money that nobody confirms is never called sent, and when it comes back, the open page changes and a screen reader hears it", async ({
   page,
+  browser,
 }) => {
-  await withBank(page)
-  await withPayments(page, STATES.checking!)
-  await page.goto(`/activity/${idOf(0)}`)
-  await expect(title(page)).toHaveText("ما زلنا نسأل البنك")
+  const me = await withBank(page)
+  const friend = await somebodyElse(browser)
+  for (const one of [me, friend]) tellBankOf(one, { saysArrived: false })
+  await upToPin(page, friend, "1000")
+  await tapPin(page)
+
+  await endsWith(page, "خرجت من بنكك")
+  await expect(page.getByRole("main")).toContainText("لم يؤكد أحد وصولها بعد.")
+  expect(await balanceOf(page)).toBe(24_900_000)
+  await page.getByRole("link", { name: "تم", exact: true }).tap()
+  await page.getByRole("link", { name: friend.name }).tap()
+  await expect(title(page)).toHaveText("خرجت من بنكك")
   const heard = page.getByRole("status").filter({ hasText: "عادت إليك" })
   await expect(heard).toHaveCount(0)
 
-  await withPayments(page, STATES.returned!)
+  const [payment] = await paymentsOf(page)
+  sendBack(payment!.id, 1000)
 
-  await expect(title(page)).toHaveText("عادت إليك")
+  // Payzo asks every two seconds in the first minute, and then once a minute.
+  await expect(title(page)).toHaveText("عادت إليك", { timeout: 70_000 })
   await expect(heard).toHaveCount(1)
+  await expect(page.getByText("المبلغ كله في حسابك من جديد.")).toBeVisible()
+  expect(await balanceOf(page)).toBe(25_000_000)
+  await friend.page.goto("/activity")
+  await expect(friend.page.getByRole("main")).toContainText("لم تصلك")
+  await friend.page.close()
 })
 
 test("Activity has the days as people in Damascus count them, and older ones when somebody asks", async ({

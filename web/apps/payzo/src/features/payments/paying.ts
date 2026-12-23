@@ -21,7 +21,8 @@ export type Person = { name: string } & (
 )
 
 /** Why somebody is back at the amount without having asked for it. */
-export type BackBecause = "tookTooLong" | "changed" | "paidSince"
+export type BackBecause =
+  "tookTooLong" | "changed" | "paidSince" | "cantReceive" | "bankStopped"
 
 export type Draft = {
   person: Person

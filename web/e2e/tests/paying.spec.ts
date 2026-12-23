@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test"
+import { expect, type Page, type Route } from "@playwright/test"
 import {
   endPinPause,
   lockOnServer,
@@ -22,9 +22,9 @@ import {
   pinIsWanted,
   paymentsOf,
   prepare,
-  silenceBank,
   takeMoney,
   tapKeys,
+  tellBankOf,
   test,
   title,
   upToPin,
@@ -143,7 +143,7 @@ test("while the bank says nothing, nobody reads that the money left or arrived, 
   test.slow() // the bank takes its time
   const me = await withBank(page)
   await upToPin(page, other, "1000")
-  const letAnswer = await silenceBank(me)
+  tellBankOf(me, { isSilent: true })
   const pad = page.getByRole("group", { name: "اكتب رقمك السري" })
   await pad.evaluate((it) => (it.dataset.same = "yes"))
   const isAccepted = page.waitForResponse(PAY)
@@ -184,8 +184,11 @@ test("while the bank says nothing, nobody reads that the money left or arrived, 
   await sheet(page).getByRole("link", { name: "افتح الدفعة الأولى" }).tap()
   await expect(title(page)).toHaveText("ما زلنا نسأل البنك")
 
-  letAnswer()
+  // It had paid all the time. Payzo hears of it with one of its next questions, and later it asks only once a minute.
+  tellBankOf(me, {})
+  await expect(title(page)).toHaveText("وصلت", { timeout: 70_000 })
   expect(await paymentsOf(page)).toHaveLength(1)
+  expect(await balanceOf(page)).toBe(24_900_000)
 })
 
 test("a phone that locks while the bank is asked opens again with the truth", async ({
@@ -194,7 +197,7 @@ test("a phone that locks while the bank is asked opens again with the truth", as
 }) => {
   const me = await withBank(page)
   await upToPin(page, other, "1000")
-  const letAnswer = await silenceBank(me)
+  tellBankOf(me, { isSilent: true })
   await tapPin(page)
   await expect(page.getByText("نسأل البنك…").first()).toBeVisible()
 
@@ -206,7 +209,7 @@ test("a phone that locks while the bank is asked opens again with the truth", as
 
   await expect(lockScreen).toBeHidden()
   await expect(page).toHaveURL(/\/pay\/approve\//)
-  letAnswer()
+  tellBankOf(me, {})
   await endsWith(page, /^وصلت!?$/)
   expect(await paymentsOf(page)).toHaveLength(1)
 })
@@ -419,6 +422,49 @@ for (const [why, problem, says] of [
     await tapPin(page)
     await endsWith(page, "وصلت!")
   })
+
+test("when Payzo can't pay from one of the banks any more, or to it, the page says so, and leads back to where that can be changed", async ({
+  page,
+  other,
+}) => {
+  const bankStopped =
+    "لا يستطيع بايزو الدفع من هذا البنك الآن. ادفع من حساب في بنك آخر."
+  const cantReceive = "لا يستطيع هذا الشخص استلام المال الآن."
+  const stopped = (route: Route) => refuse(route, 409, "bank-without-payments")
+  await withBank(page, [JASMINE, CLOUD])
+  await upToPin(page, other, "100")
+
+  // Since this was prepared, somebody at Payzo has stopped the payments of the sender's bank.
+  await page.route(PAY, stopped)
+  await tapPin(page)
+  await expect(page).toHaveURL("/pay/amount")
+  await expect(alert(page)).toHaveText(bankStopped)
+  await expect(amounts(page)).toContainText("100")
+  await page.route("**/api/v1/payment-intents", stopped)
+  await button(page, "متابعة").tap()
+  await expect(alert(page)).toHaveText(bankStopped) // it says the same before anybody types a PIN
+  await page.unroute("**/api/v1/payment-intents")
+  await page.getByRole("button", { name: "غيّر الحساب الذي ترسل منه" }).tap()
+  await sheet(page).getByRole("button", { name: CLOUD }).tap()
+  await expect(alert(page)).toBeHidden()
+
+  // The same for the recipient's bank. Which one that is, is nobody's business.
+  await button(page, "متابعة").tap()
+  await pinIsWanted(page)
+  await page.unroute(PAY)
+  await page.route(PAY, (route) => refuse(route, 404, "not-on-payzo"))
+  await tapPin(page)
+  await expect(page).toHaveURL("/pay/amount")
+  await expect(alert(page)).toHaveText(cantReceive)
+
+  // After a reload, nobody knows what was typed. The page says why, and where to begin.
+  await page.goto(`/pay/approve/${await prepare(page, other.number, 100_000)}`)
+  await tapPin(page)
+  await expect(title(page)).toHaveText("لم تعد هذه الدفعة هنا")
+  await expect(page.getByRole("main")).toContainText(cantReceive)
+  await expect(page.getByRole("link", { name: "لمن ترسل؟" })).toBeVisible()
+  expect(await paymentsOf(page)).toEqual([])
+})
 
 test("after a reload there is nothing to go back to, and the page says that this payment is over", async ({
   page,

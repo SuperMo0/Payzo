@@ -197,9 +197,11 @@ function useWordsOf(payment: PaymentDetails): Words {
         where: t("outcome.refused.where"),
         advice: t(`outcome.why.${why}.advice`, { bank }),
         more:
-          why === "notEnoughMoney" && !hasOthers
-            ? t("outcome.why.notEnoughMoney.moreAlone")
-            : t(`outcome.why.${why}.more`, { person }),
+          why === "notSentByPayzo"
+            ? undefined // it isn't up to them, and trying again wouldn't help now
+            : why === "notEnoughMoney" && !hasOthers
+              ? t("outcome.why.notEnoughMoney.moreAlone")
+              : t(`outcome.why.${why}.more`, { person }),
       }
     }
     case "settled":
@@ -381,6 +383,7 @@ function AfterRefusal({
         </>
       )
     case "accountNotUsable":
+    case "notSentByPayzo":
       return isNow ? <Done /> : null
     default:
       return (

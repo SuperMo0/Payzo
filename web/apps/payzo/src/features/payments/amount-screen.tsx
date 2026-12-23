@@ -220,6 +220,8 @@ function AmountSteps({ draft }: { draft: Draft }) {
       case "no-linked-account":
         await accounts.refetch()
         return t("pay.amount.accountGone")
+      case "bank-without-payments":
+        return t("pay.amount.bankStopped")
       case "not-on-payzo":
       case "unknown-payment":
         return t("pay.amount.cantReceive")

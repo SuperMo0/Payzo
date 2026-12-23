@@ -86,6 +86,7 @@ export const STATES: Record<string, Change> = {
   "an account that takes no payments": refused("accountNotUsable"),
   "a bank that wasn't reached": refused("bankNotReached"),
   "refused without a reason": refused("other"),
+  "not sent by Payzo": refused("notSentByPayzo"),
   returned: { state: "returned", leftAt: ago(18), backAt: ago(15) },
   settled: { state: "settled", leftAt: ago(18), usuallyBy: ago(-60) },
   "settled for too long": {
