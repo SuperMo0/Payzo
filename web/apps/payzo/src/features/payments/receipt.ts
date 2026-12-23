@@ -144,8 +144,6 @@ export async function drawReceipt(canvas: HTMLCanvasElement, receipt: Receipt) {
     context.stroke()
   }
 
-  if (receipt.caveat) write(receipt.caveat, WIDTH / 2, 142, { align: "center" })
-
   const { number, sign } = receipt.amount
   const baseline = 172 + caveatHeight
   const size = number.length > 9 ? 34 : 46
@@ -218,8 +216,7 @@ function inPieces(word: string, fits: (line: string) => boolean) {
     if (piece && !fits(piece + segment)) {
       pieces.push(piece)
       piece = ""
-    }
-    piece += segment
+    } else piece += segment
   }
   return [...pieces, piece]
 }

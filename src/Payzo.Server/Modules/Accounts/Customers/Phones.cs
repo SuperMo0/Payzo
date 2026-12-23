@@ -41,7 +41,7 @@ internal sealed class Phones(IOptions<SignInOptions> options, KeyedHash hash)
             // What begins with the country's code is never a number without its 0. The library would take "963944123", where three digits are
             // missing, for 0963 944 123, and that is somebody else.
             var digits = PhoneNumberUtil.NormalizeDigitsOnly(typed);
-            var hasCode = digits.StartsWith($"{Library.GetCountryCodeForRegion(options.Value.Country)}", StringComparison.Ordinal);
+            var hasCode = typed.StartsWith($"{Library.GetCountryCodeForRegion(options.Value.Country)}", StringComparison.Ordinal);
             var number = Library.Parse(hasCode ? $"+{digits}" : typed, options.Value.Country);
             if (Library.IsValidNumberForRegion(number, options.Value.Country)
                 && Library.GetNumberType(number) is PhoneNumberType.MOBILE or PhoneNumberType.FIXED_LINE_OR_MOBILE)

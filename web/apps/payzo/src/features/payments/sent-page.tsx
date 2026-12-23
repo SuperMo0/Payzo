@@ -70,7 +70,7 @@ export function SentPage({ payment }: { payment: PaymentDetails }) {
               <bdi className="block font-medium">{account.bank}</bdi>
               <span className="block font-medium">
                 {t("home.accounts.short", {
-                  digits: inDigits(account.ending, look),
+                  digits: inDigits("", look),
                 })}
               </span>
             </Fact>

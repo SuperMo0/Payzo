@@ -109,7 +109,7 @@ internal sealed class PaymentStore(
             var same = await database.PaymentsOf(customer.Id)
                 .Where(one => one.RecipientId == row.RecipientId && one.Amount == row.Amount
                     && (one.State == PaymentState.Sending || one.State == PaymentState.Checking
-                        || ((one.State == PaymentState.Settled || one.State == PaymentState.Completed) && one.ApprovedAt >= row.MadeAt)))
+                        || ((one.State == PaymentState.Completed) && one.ApprovedAt >= row.MadeAt)))
                 .Select(one => one.State)
                 .ToListAsync(cancellationToken);
             if (same is not [])
