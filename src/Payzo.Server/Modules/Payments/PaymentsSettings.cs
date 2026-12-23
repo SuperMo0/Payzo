@@ -20,4 +20,15 @@ internal sealed class PaymentsSettings
     /// </summary>
     [Range(typeof(TimeSpan), "00:00:00", "1.00:00:00")]
     public TimeSpan AskAgainFor { get; init; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>How many payments one copy of the server takes care of at the same moment. Nearly all of that time is waiting for banks.</summary>
+    [Range(1, 1_000)]
+    public int AtOnce { get; init; } = 64;
+
+    /// <summary>
+    /// How many of them can be from one bank. A silent bank keeps each of its payments waiting. If those took all the places, the
+    /// payments from other banks would wait too, until it is too late to send them.
+    /// </summary>
+    [Range(1, 1_000)]
+    public int AtOnceForOneBank { get; init; } = 16;
 }

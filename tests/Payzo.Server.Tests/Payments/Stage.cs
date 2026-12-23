@@ -208,6 +208,9 @@ internal sealed class Messenger
 
     public Func<Func<Task<HttpResponseMessage>>, CancellationToken, Task<HttpResponseMessage>> Questions { get; set; } = Through;
 
+    /// <summary>A bank that takes every message and never answers.</summary>
+    public string? SilentBank { get; init; }
+
     /// <summary>
     /// What the bank says about a payment instead of what is right: this gets the text of its answer, and gives another one. It is
     /// signed again with the bank's own key, so to Payzo it is the bank's word.
@@ -238,8 +241,13 @@ internal sealed class Messenger
 
     public async Task<HttpResponseMessage> BringAsync(string address, string jwt, Func<Task<HttpResponseMessage>> bring, CancellationToken cancellationToken)
     {
-        var text = JsonElement.Parse(Base64Url.DecodeFromChars(jwt.Split('.')[1])).GetProperty("message").GetString()!;
-        _brought.Enqueue((address, text));
+        var payload = JsonElement.Parse(Base64Url.DecodeFromChars(jwt.Split('.')[1]));
+        _brought.Enqueue((address, payload.GetProperty("message").GetString()!));
+        if (SilentBank is not null && payload.GetProperty("aud").GetString() == SilentBank)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+
         if (address == "/payments")
         {
             return await Orders(bring, cancellationToken);
@@ -249,15 +257,15 @@ internal sealed class Messenger
         if (Changes is not null && answer.IsSuccessStatusCode)
         {
             var parts = (await answer.Content.ReadAsStringAsync(cancellationToken)).Split('.');
-            var payload = JsonSerializer.Deserialize<Dictionary<string, object>>(Base64Url.DecodeFromChars(parts[1]))!;
-            var said = JsonSerializer.Deserialize<Dictionary<string, object?>>($"{payload["message"]}")!;
+            var answered = JsonSerializer.Deserialize<Dictionary<string, object>>(Base64Url.DecodeFromChars(parts[1]))!;
+            var said = JsonSerializer.Deserialize<Dictionary<string, object?>>($"{answered["message"]}")!;
             foreach (var part in said.Where(one => $"{one.Value}".StartsWith('<')).ToList())
             {
                 said[part.Key] = Changes($"{part.Value}");
             }
 
-            payload["message"] = JsonSerializer.Serialize(said);
-            answer.Content = new StringContent(Jws.Sign(JsonElement.Parse(Base64Url.DecodeFromChars(parts[0])), payload, BankKey), new MediaTypeHeaderValue("application/jwt"));
+            answered["message"] = JsonSerializer.Serialize(said);
+            answer.Content = new StringContent(Jws.Sign(JsonElement.Parse(Base64Url.DecodeFromChars(parts[0])), answered, BankKey), new MediaTypeHeaderValue("application/jwt"));
         }
 
         return answer;

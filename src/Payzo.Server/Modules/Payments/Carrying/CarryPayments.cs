@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Threading.Channels;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Payments.Paying;
 
@@ -33,11 +35,12 @@ internal sealed class PaymentSignal
 /// has just paid is watching.
 /// </remarks>
 internal sealed partial class CarryPayments(
-    IServiceScopeFactory scopes, PaymentSignal signal, PaymentLog log, TimeProvider time, ILogger<CarryPayments> logger) : BackgroundService
+    IServiceScopeFactory scopes, PaymentSignal signal, PaymentLog log, IOptions<PaymentsSettings> settings, TimeProvider time, ILogger<CarryPayments> logger)
+    : BackgroundService
 {
     /// <summary>
     /// Shows this transaction which payments aren't finished, whoever they belong to (the policy <c>unfinished</c>). Nothing
-    /// but their ids and their payers is read that way, and how many there are. Everything else is done in a scope for the payer.
+    /// but their ids, their payers and their banks is read that way, and how many there are. Everything else is done in a scope for the payer.
     /// </summary>
     public const string LooksForUnfinishedSetting = "payzo.looks_for_unfinished";
 
@@ -47,15 +50,12 @@ internal sealed partial class CarryPayments(
     private static readonly Expression<Func<Payment, bool>> IsUnfinished =
         payment => payment.State == PaymentState.Sending || payment.State == PaymentState.Checking || payment.State == PaymentState.Settled;
 
+    private readonly SemaphoreSlim _places = new(settings.Value.AtOnce);
+
+    /// <summary>How many payments from each bank this copy takes care of now.</summary>
+    private readonly ConcurrentDictionary<string, int> _fromBank = new();
+
     private DateTimeOffset _countNext;
-
-    /// <summary>
-    /// How many payments one copy takes care of at the same moment. Nearly all of that time is waiting for banks, so a silent
-    /// bank must not take the places of all others too soon.
-    /// </summary>
-    private const int AtOnce = 32;
-
-    private readonly SemaphoreSlim _places = new(AtOnce);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -67,8 +67,11 @@ internal sealed partial class CarryPayments(
                 running.RemoveAll(task => task.IsCompleted);
                 foreach (var payment in await FindDueAsync(stoppingToken))
                 {
-                    await _places.WaitAsync(stoppingToken);
-                    running.Add(CarryAsync(payment, stoppingToken));
+                    if (!IsFull(payment.Bank)) // the others from there stay due
+                    {
+                        await _places.WaitAsync(stoppingToken);
+                        running.Add(CarryAsync(payment, stoppingToken));
+                    }
                 }
 
                 await signal.WaitAsync(LookEvery, time, stoppingToken);
@@ -79,6 +82,8 @@ internal sealed partial class CarryPayments(
             await Task.WhenAll(running); // each gives its payment back, so that another copy goes on at once
         }
     }
+
+    private bool IsFull(string bank) => _fromBank.GetValueOrDefault(bank) >= settings.Value.AtOnceForOneBank;
 
     private async Task<IReadOnlyList<DuePayment>> FindDueAsync(CancellationToken cancellationToken)
     {
@@ -110,17 +115,19 @@ internal sealed partial class CarryPayments(
             _countNext = now + CountEvery;
         }
 
+        var full = _fromBank.Keys.Where(IsFull).ToList();
         return await database.Payments
             .Where(IsUnfinished)
-            .Where(payment => payment.NextAt <= now)
+            .Where(payment => payment.NextAt <= now && !full.Contains(payment.FromBank))
             .OrderBy(payment => payment.NextAt)
-            .Take(AtOnce)
-            .Select(payment => new DuePayment(payment.Id, payment.CustomerId))
+            .Take(settings.Value.AtOnce)
+            .Select(payment => new DuePayment(payment.Id, payment.CustomerId, payment.FromBank))
             .ToListAsync(cancellationToken);
     }
 
     private async Task CarryAsync(DuePayment payment, CancellationToken cancellationToken)
     {
+        _fromBank.AddOrUpdate(payment.Bank, 1, (_, now) => now + 1);
         try
         {
             await using var payers = scopes.CreateScopeFor(payment.Payer);
@@ -136,6 +143,10 @@ internal sealed partial class CarryPayments(
         finally
         {
             _places.Release();
+            if (_fromBank.AddOrUpdate(payment.Bank, 0, (_, now) => now - 1) == settings.Value.AtOnceForOneBank - 1)
+            {
+                signal.Wake(); // it was full, so more of its payments can be waiting
+            }
         }
     }
 
@@ -145,7 +156,7 @@ internal sealed partial class CarryPayments(
         _places.Dispose();
     }
 
-    private sealed record DuePayment(Guid Id, Guid Payer);
+    private sealed record DuePayment(Guid Id, Guid Payer, string Bank);
 
     [LoggerMessage(LogLevel.Error, "Couldn't look for payments that have to be sent or asked about.")]
     private partial void CannotLook(Exception error);

@@ -556,6 +556,31 @@ public sealed class CarryingTests(PayzoServer server)
         Assert.Equal(24_950_000, await server.MoneyAsync(payer));
     }
 
+    /// <summary>
+    /// One bank takes every message and never answers, and many people pay from it. Their payments have to wait, and those from
+    /// other banks don't.
+    /// </summary>
+    [Fact]
+    public async Task A_silent_bank_does_not_hold_up_payments_from_other_banks()
+    {
+        var database = await server.NewDatabaseAsync("payzo_silent");
+        using var unused = ECDsa.Create();
+        var messenger = new Messenger { BankKey = unused, SilentBank = "jasmine" };
+        await using var copy = server.StartCarrying(
+            database, services: services => Stage.Listen(services, messenger),
+            settings: [("Banks:Patience", "00:00:10"), ("Payments:AtOnce", "3"), ("Payments:AtOnceForOneBank", "2")]);
+        var (silent, payer, recipient) =
+            (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync("cloud", copy.Http), await server.NewPersonAsync("cloud", copy.Http));
+        for (var amount = 1; amount <= 8; amount++)
+        {
+            await silent.PayAsync(recipient, amount);
+        }
+
+        await payer.UntilAsync(await payer.PayAsync(recipient, 50_000), "completed"); // the others would have needed 40 seconds first
+
+        Assert.Equal(3, messenger.AllOrders.Length); // two from the silent bank, and this one
+    }
+
     [Theory]
     [InlineData("00:10:00")] // the last instruction can still arrive
     [InlineData("00:00:30")]
