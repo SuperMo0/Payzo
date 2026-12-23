@@ -146,9 +146,7 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
           account={account}
           what={t("account.approve.receive", wordsOf(account))}
           askForPasskey={() =>
-            getReceivingAccountOptions({ account: account.id }).catch(
-              (error: unknown) => lookAgain(error),
-            )
+            getReceivingAccountOptions({ account: account.id })
           }
           onProof={async (proof) => {
             try {
@@ -271,7 +269,7 @@ function Start({ account, others, problem, onReceive, onRemove }: StartProps) {
             {t(
               account.receives
                 ? "account.name.seen"
-                : account.name === receiving?.name
+                : account.name !== receiving?.name
                   ? "account.name.here"
                   : "account.name.then",
             )}{" "}
@@ -327,7 +325,7 @@ function ChooseReceiving({
       text={
         <>
           {t("account.choose.text")}
-          {accounts.some(({ name }) => name !== insteadOf.name)
+          {accounts.some(({ name }) => name === insteadOf.name)
             ? ` ${t("account.choose.name")}`
             : null}
         </>

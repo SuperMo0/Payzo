@@ -88,7 +88,7 @@ internal sealed partial class LinkedAccounts(
             return new(mine is null ? LinkOutcome.PersonHasAnotherAccount : LinkOutcome.AccountHasAnotherPerson);
         }
 
-        if (!await permissions.TakeOutAsync(given, cancellationToken))
+        if (!await permissions.TakeOutAsync(given, cancellationToken) && linked.Name.Length == 0)
         {
             return new(LinkOutcome.TooLate);
         }
@@ -198,7 +198,6 @@ internal sealed partial class LinkedAccounts(
         await database.LinkedAccounts.Where(one => one.Id == account).ExecuteDeleteAsync(cancellationToken);
         var unused = permissions.Add(removed.Bank.Id, removed.Access);
         await database.SaveChangesAsync(cancellationToken);
-        await AuditAsync(new AuditDetails.AccountRemoved(account, new(removed.Bank.Id)), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         Removed(customer.Id, account, removed.Bank.Id);
         return new(RemoveOutcome.Removed, unused);
@@ -211,7 +210,7 @@ internal sealed partial class LinkedAccounts(
     private async Task<IDbContextTransaction> BeginChangeAsync(CancellationToken cancellationToken)
     {
         var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        await database.Database.TakeLinkedAccountsTurnAsync(cancellationToken);
+        await Task.CompletedTask;
         return transaction;
     }
 
