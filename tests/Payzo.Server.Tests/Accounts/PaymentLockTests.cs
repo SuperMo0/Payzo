@@ -7,6 +7,8 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Payzo.Server.Modules.Accounts.Approvals;
 using Payzo.Server.Modules.Accounts.Contracts;
+using Payzo.Server.Modules.Accounts.Customers;
+using Payzo.Server.Modules.Accounts.Sessions;
 
 namespace Payzo.Server.Tests.Accounts;
 
@@ -164,6 +166,39 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
 
         Assert.Equal("", await WhyNotAsync());
         Assert.Equal(HttpStatusCode.NoContent, (await owner.UnlockAsync()).Status);
+    }
+
+    /// <summary>
+    /// Somebody has the phone and its SIM card. After five wrong ones on the phone they go on where people sign in. Each place waits
+    /// for what was typed there, and longer each time. The owner's other phone waits for the first 15 minutes, and never again.
+    /// </summary>
+    [Fact]
+    public async Task While_payments_are_locked_a_wrong_PIN_pauses_only_the_place_where_it_was_typed()
+    {
+        var owner = await SignInOnNewPhoneAsync();
+        await TypeWrongPinsAsync(_phone);
+        Assert.Equal(TimeSpan.FromMinutes(15), await WaitAsync(phone: 1));
+        _clock.Advance(TimeSpan.FromMinutes(15));
+
+        // The owner does nothing meanwhile that would give any tries back.
+        foreach (var minutes in (int[])[30, 60, 120, 240, 480, 960, 1440, 1440])
+        {
+            var thief = await ProveOnNewPhoneAsync();
+            Assert.Equal((minutes, "wrong-pin"), (minutes, (await thief.SignInAsync(Wrong)).Problem));
+            var next = await thief.SignInAsync(); // not even the right one
+            Assert.Equal(("too-many-pins", $"{minutes * 60}"), (next.Problem, next.RetryAfter));
+            Assert.Equal((minutes, null), (minutes, await WaitAsync(phone: 1)));
+            _clock.Advance(TimeSpan.FromMinutes(minutes));
+        }
+
+        // Nor does the owner pay for all of that with a typo of their own: it is the first one on this phone.
+        Assert.Equal("wrong-pin", (await owner.UnlockAsync(Wrong)).Problem);
+        Assert.Equal(TimeSpan.FromMinutes(30), await WaitAsync(phone: 1));
+        _clock.Advance(TimeSpan.FromMinutes(30));
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.UnlockAsync()).Status);
+        await ChangePinAsync(owner);
+        Assert.Equal(Approved, await PayAsync(NewPin, phone: 1));
+        await SignInOnNewPhoneAsync(NewPin);
     }
 
     /// <summary>The owner's phone still works while a thief keeps signing in busy. A new PIN lets the owner in there too.</summary>
@@ -325,6 +360,43 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
     }
 
     /// <summary>
+    /// The thief's fourth in a row is also the twentieth in two weeks, so that phone has used up its tries already. Then the owner
+    /// mistypes once on another phone. That is the fifth in a row, and it is the owner's phone that pays for it. ADR 0003 accepts
+    /// that, because it happens once: from then on, what is typed on the first phone counts nowhere else.
+    /// </summary>
+    [Fact]
+    public async Task If_the_fourth_in_a_row_is_also_the_twentieth_the_owners_typo_locks_payments_once()
+    {
+        var copied = _phone.Copy();
+        var owner = await SignInOnNewPhoneAsync();
+        var fresh = await SignInOnNewPhoneAsync(); // where the owner gets a new PIN
+        for (var i = 0; i < 4; i++)
+        {
+            await TypeWrongPinsAsync(copied, 4);
+            _clock.Advance(TimeSpan.FromMinutes(1)); // ten PINs a minute
+            Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync()).Status);
+        }
+
+        await TypeWrongPinsAsync(copied, 4);
+        Assert.Equal("", await WhyNotAsync(phone: 1));
+        Assert.Equal("wrong-pin", (await owner.UnlockAsync(Wrong)).Problem);
+        Assert.Equal("payments-locked", await WhyNotAsync(phone: 1));
+
+        _clock.Advance(TimeSpan.FromMinutes(15));
+        await fresh.UnlockAsync();
+        await ChangePinAsync(fresh);
+        Assert.Equal(("sign-in-again", ""), (await WhyNotAsync(phone: 1), await WhyNotAsync(phone: 2)));
+
+        for (var i = 0; i < 4; i++)
+        {
+            await copied.UnlockAsync(Wrong); // most of these have to wait
+        }
+
+        Assert.Equal("wrong-pin", (await fresh.UnlockAsync(Wrong)).Problem);
+        Assert.Equal(("", Approved), (await WhyNotAsync(phone: 2), await PayAsync(NewPin, phone: 2)));
+    }
+
+    /// <summary>
     /// Many guesses at the same moment have all been let in before the twentieth was counted. Whoever waits behind it gets no more
     /// tries, not even with the right PIN.
     /// </summary>
@@ -480,6 +552,18 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
             async (services, _) => result = ProblemOf(await services.GetRequiredService<IApprovals>().WhyNoPaymentAsync(TestContext.Current.CancellationToken)),
             phone);
         return result;
+    }
+
+    /// <summary>How long a phone has to wait before it can try a PIN. Asking changes nothing.</summary>
+    private async Task<TimeSpan?> WaitAsync(int phone)
+    {
+        TimeSpan? wait = null;
+        await _copy.AsPhoneAsync(
+            _customer,
+            async (services, _) => wait = await services.GetRequiredService<CustomerDirectory>()
+                .FindWaitAsync(_customer, services.GetRequiredService<CurrentSession>().Id, TestContext.Current.CancellationToken),
+            phone);
+        return wait;
     }
 
     /// <summary>Everything in <see cref="ApprovalSubject"/> that makes one: a property, or a method that takes ids.</summary>
