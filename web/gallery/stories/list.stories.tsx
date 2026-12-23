@@ -111,7 +111,7 @@ export const Unfinished = () => {
             start={<Tile icon={ArrowUpRight} />}
             title={words.sara}
             detail={<b className="font-bold text-ink">{words.checking}</b>}
-            end={<Amount amount={125_000} />}
+            end={<Amount wraps amount={125_000} />}
           />
           <ListRow
             wideDetail
@@ -119,14 +119,14 @@ export const Unfinished = () => {
             start={<Tile icon={ArrowUpRight} />}
             title={words.khaled}
             detail={
-              <span className="flex flex-wrap gap-x-2">
+              <span className="@container flex flex-wrap gap-x-2">
                 <span>{words.today}</span>
-                <span className="min-w-0 flex-1 basis-[9em] truncate">
+                <span className="hidden min-w-0 flex-1 truncate @min-[15em]:block">
                   {words.note}
                 </span>
               </span>
             }
-            end={<Amount amount={450_000_00} flow="out" />}
+            end={<Amount wraps amount={450_000_75} flow="out" />}
           />
         </List>
       </Card>

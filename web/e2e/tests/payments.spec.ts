@@ -115,7 +115,7 @@ test.describe("on a small, cheap phone", () => {
       await choose(page, look)
       const check = async (step: string, isOver = false) =>
         test.step(step, async () => {
-          await expect(title(page)).toBeAttached()
+          if (!isOver) await expect(title(page)).toBeAttached()
           await expectOneSignal(page)
           await expectAccessible(page)
           await expectFits(page)
@@ -364,7 +364,7 @@ test("a page opened from a list leads back there, and a payment that isn't there
     await page.getByRole("link", { name: "لمى حداد" }).tap()
     await expect(title(page)).toHaveText("وصلت")
     await expect(page.getByRole("navigation")).toBeHidden()
-    await page.getByRole("banner").getByRole("link").first().tap()
+    await page.locator("header").getByRole("link").tap()
     await expect(page).toHaveURL(from)
     await expect(page.getByRole("navigation")).toBeVisible()
   }

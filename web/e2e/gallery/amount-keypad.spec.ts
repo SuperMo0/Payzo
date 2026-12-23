@@ -84,18 +84,18 @@ test("more than the balance can't be sent", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled()
 })
 
-test("what stands above and below an amount belongs to it, and a keyboard works at once", async ({
+test("what stands above and below an amount belongs to it", async ({
   page,
 }) => {
   await openStory(page, "amount-keypad--to-somebody", { language: "en" })
   const keys = page.getByRole("group", { name: "Amount" })
-  await expect(keys).toBeFocused()
   await expect(keys.getByRole("heading", { level: 1 })).toHaveText(
     "To Sara Haddad",
   )
   await expect(keys).toHaveAccessibleDescription("To Sara Haddad")
   await expect(keys).toContainText("From your account at Jasmine Bank")
 
+  await page.keyboard.press("Tab")
   await page.keyboard.type("1250.5")
   await expect(page.getByRole("status")).toHaveText("1,250.5 SYP")
 })
@@ -109,6 +109,7 @@ test("a phone number has a key for pasting where an amount has its point", async
   })
   const typed = page.getByRole("status")
   await expect(typed).toHaveText("٠٩٤٤ ••• •••")
+  await page.keyboard.press("Tab")
   await page.keyboard.type("1.2")
   await expect(typed).toHaveText("٠٩٤٤ ١٢• •••") // no point in a number
   await page.getByRole("button", { name: "Paste" }).tap()

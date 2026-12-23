@@ -76,7 +76,7 @@ export const pwa = () =>
         "**/pin-????????.js", // the step of the sign-in, and not the `pin-pad` of the lock screen
         "**/{link,bank-link,me_.account}[-.]*",
         "**/{banks,bank-links,finish-link,words}-*",
-        "**/{pay_.phone,pay_.amount,pay_.again,pay_.note,recipients}[-.]*",
+        "**/{pay_.phone,pay_.amount,pay_.again,pay_.note}[-.]*",
         "**/{step-words,amount-screen,choose-account,same-payment,receipt-sheet,sheet,confirm-dialog,DialogViewport}-*",
       ],
       manifestTransforms: [

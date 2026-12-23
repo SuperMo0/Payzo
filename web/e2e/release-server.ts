@@ -183,6 +183,7 @@ export class ReleaseServer {
     for (const name of [
       "accept-language",
       "content-type",
+      "idempotency-key",
       "cookie",
       "sec-fetch-site", // the server refuses changes that another site asks for
     ])

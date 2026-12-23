@@ -52,7 +52,7 @@ export function RecentPayments() {
       </Card>
     )
   return (
-    <Card className="mt-4 px-2 pt-4 pb-2 lowest:mt-3 lowest:pt-3">
+    <Card className="mt-4 px-2 pt-4 pb-2 lowest:mt-3 lowest:pt-2">
       <h2 className="px-3 text-base text-muted lowest:text-sm">
         {t("home.recent")}
       </h2>

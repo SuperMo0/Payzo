@@ -61,7 +61,7 @@ export function ListRow({
     props: mergeProps<"div">(
       {
         className: cn(
-          "flex min-h-17 w-full flex-wrap items-center gap-x-3 rounded-button px-3 py-2 text-start low:min-h-14.5 low:py-1",
+          "flex min-h-17 w-full flex-wrap items-center gap-x-3 rounded-button px-3 py-2 text-start low:min-h-14.5 low:py-1 lowest:min-h-13",
           onItsOwn && "min-h-19 rounded-panel panel px-4",
           standsOut && "stands-out",
           render && "transition-colors active:bg-control",
@@ -72,14 +72,16 @@ export function ListRow({
             {/* With very large text, what is at the end moves to a line of its own. */}
             <span
               className={cn(
-                "min-w-[7em] flex-1",
-                wideDetail && "flex flex-wrap items-center gap-x-3",
+                "flex-1",
+                wideDetail
+                  ? "flex min-w-[min(100%,8.5em)] flex-wrap items-center gap-x-3"
+                  : "min-w-[7em]",
               )}
             >
               <span
                 className={cn(
                   "block text-md font-bold",
-                  wideDetail && "min-w-[5em] flex-1",
+                  wideDetail && "min-w-[4em] flex-1",
                 )}
               >
                 {title}

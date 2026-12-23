@@ -60,13 +60,16 @@ export function PaymentRow({
       title={<bdi>{person}</bdi>}
       wideDetail
       detail={
-        <span className="flex flex-wrap gap-x-2">
+        <span className="@container flex flex-wrap gap-x-2">
           {isDone && !saysAll ? null : (
             <b className="font-bold text-ink">{t(`payment.state.${kind}`)}</b>
           )}
           {isOpen(payment) && !saysAll ? null : <span>{time}</span>}
           {isDone && note && !saysAll ? (
-            <bdi className="min-w-0 flex-1 basis-[9em] truncate">{note}</bdi>
+            // Only where a few words of it fit beside the time. The payment's page has all of it.
+            <bdi className="hidden min-w-0 flex-1 truncate @min-[15em]:block">
+              {note}
+            </bdi>
           ) : null}
         </span>
       }
@@ -79,14 +82,16 @@ function PaymentAmount({ kind, amount }: { kind: Kind; amount: number }) {
   if (!hasMoved(kind))
     return (
       <span className="text-muted">
-        <Amount amount={amount} />
+        <Amount wraps amount={amount} />
       </span>
     )
   if (kind === "received")
     return (
       <span className="-me-2 inline-block rounded-inner bg-control px-2 py-1">
-        <Amount amount={amount} flow="in" />
+        <Amount wraps amount={amount} flow="in" />
       </span>
     )
-  return <Amount amount={amount} flow={kind === "coming" ? "in" : "out"} />
+  return (
+    <Amount wraps amount={amount} flow={kind === "coming" ? "in" : "out"} />
+  )
 }
