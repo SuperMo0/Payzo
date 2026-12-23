@@ -69,7 +69,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         }
 
         var hasHeard = row.HeardAt is not null;
-        if (!hasHeard && Age() < times.SendFor)
+        if (Age() < times.SendFor)
         {
             switch (await banks.SendAsync(payment.ToOrder(), row.FromAccountId, goesOut => payments.NoteSendingAsync(row.Id, goesOut), cancellationToken))
             {

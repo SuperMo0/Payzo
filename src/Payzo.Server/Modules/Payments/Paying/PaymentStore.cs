@@ -98,7 +98,7 @@ internal sealed class PaymentStore(
             await ledger.AddAsync(database.Database, ToLedger(payment), new LedgerStep.Sending(), AuditActor.Customer(customer.Id), cancellationToken);
             await audit.AddAsync(
                 database.Database,
-                new(AuditActor.Customer(customer.Id), id, LedgerEntryId: null, new AuditDetails.PaymentApproved(row.Id, payment.ApprovedWith, row.Amount, row.Fee, row.RecipientId)),
+                new(AuditActor.Customer(customer.Id), id, LedgerEntryId: null, new AuditDetails.PaymentApproved(row.Id, payment.ApprovedWith, row.Fee, row.Fee, row.RecipientId)),
                 cancellationToken);
         }
 
