@@ -225,11 +225,11 @@ internal sealed partial class GatewayConnection(
         try
         {
             var token = await OwnTokenAsync(cancellationToken);
+            var question = Sign(
+                PaymentQuestion.Kind, Guid.NewGuid().ToString("N"), new PaymentQuestion(account.Bank, PaymentMessages.ReferenceOf(payment), payment.Uetr).Write());
+            await KeepAsync(question, payment.Id, cancellationToken);
             PaymentAsked(payment.Id, account.Bank);
-            var question = new PaymentQuestion(account.Bank, PaymentMessages.ReferenceOf(payment), payment.Uetr);
-            var signed = Sign(PaymentQuestion.Kind, Guid.NewGuid().ToString("N"), question.Write());
-            await KeepAsync(signed, payment.Id, cancellationToken);
-            return await AskAboutPaymentAsync(payment.Id, signed, account.Bank, "payment-status", token, PaymentAnswer.Kind, Read, cancellationToken);
+            return await AskAboutPaymentAsync(payment.Id, question, account.Bank, "payment-status", token, PaymentAnswer.Kind, Read, cancellationToken);
         }
         catch (Exception error) when (AboutPayment(error, isOnItsWay: true) is { } problem)
         {
@@ -357,19 +357,19 @@ internal sealed partial class GatewayConnection(
 
     /// <summary>A message of ours, ready to go.</summary>
     /// <param name="Jwt">All of it, signed.</param>
-    private sealed record SignedQuestion(Envelope Envelope, string Text, string Jwt);
+    private sealed record OurMessage(Envelope Envelope, string Text, string Jwt);
 
     /// <param name="notAfter">When it must not count any more, if that is earlier than usual.</param>
-    private SignedQuestion Sign(string kind, string id, string text, DateTimeOffset? notAfter = null)
+    private OurMessage Sign(string kind, string id, string text, DateTimeOffset? notAfter = null)
     {
         var envelope = new Envelope(kind, id, Sender: gateway.ClientId, Receiver: Issuer);
         return new(envelope, text, messages.Sign(envelope, text, keys.Messages, notAfter));
     }
 
     /// <summary>Keeps a message of ours about a payment. If this throws, it must not go out.</summary>
-    private async Task KeepAsync(SignedQuestion question, Guid payment, CancellationToken cancellationToken)
+    private async Task KeepAsync(OurMessage message, Guid payment, CancellationToken cancellationToken)
     {
-        if (!await kept.KeepAsync(new(gateway.Id, question.Envelope, question.Text, question.Jwt, keys.Messages, payment), cancellationToken))
+        if (!await kept.KeepAsync(new(gateway.Id, message.Envelope, message.Text, message.Jwt, keys.Messages, payment), cancellationToken))
         {
             throw new InvalidOperationException("A new message has the number of an earlier one.");
         }
@@ -382,7 +382,7 @@ internal sealed partial class GatewayConnection(
     /// <param name="read">Says what the text of the answer means, or throws if it doesn't count.</param>
     /// <inheritdoc cref="AskAsync" />
     private async Task<T> AskAboutPaymentAsync<T>(
-        Guid payment, SignedQuestion question, string bank, string address, string token, string answerKind, Func<string, T> read,
+        Guid payment, OurMessage question, string bank, string address, string token, string answerKind, Func<string, T> read,
         CancellationToken cancellationToken, bool isSafeToRepeat = true)
     {
         var (answer, jwt) = await AskAsync(question, bank, address, token, answerKind, cancellationToken, isSafeToRepeat);
@@ -417,7 +417,7 @@ internal sealed partial class GatewayConnection(
     /// <param name="isSafeToRepeat">True for a question: it changes nothing, so it can be sent again by itself.</param>
     /// <returns>The answer, and all of it as it came.</returns>
     private async Task<(OpenedMessage Answer, string Jwt)> AskAsync(
-        SignedQuestion question, string bank, string address, string token, string answerKind, CancellationToken cancellationToken, bool isSafeToRepeat = true)
+        OurMessage question, string bank, string address, string token, string answerKind, CancellationToken cancellationToken, bool isSafeToRepeat = true)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(gateway.ServerAddress!, address));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

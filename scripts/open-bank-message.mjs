@@ -136,14 +136,15 @@ function open(keyFile, messageFile) {
     harmless(`From:       ${claims.iss}
 To:         ${claims.aud}
 Written:    ${timeOf(claims.iat)}, counted until ${timeOf(claims.exp)}
-Kept:       ${row.kept_at}
 Kind:       ${row.kind}
 Number:     ${claims.jti}
 Answers:    ${claims.in_reply_to ?? "nothing"}
-Payment:    ${row.payment_id ?? "not known"}
-Reported:   ${row.report ?? "no"}
 Signed by:  ${fingerprintOf(key)}
 Signature:  ${problems.length === 0 ? "fits" : problems.join(" ")}
+This stands only in the row, and nobody has signed it:
+Kept:       ${row.kept_at}
+Payment:    ${row.payment_id ?? "not known"}
+Reported:   ${row.report ?? "no"}
 
 ${readable(claims.message)}
 
