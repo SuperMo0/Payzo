@@ -242,6 +242,12 @@ public sealed class LockTests(PayzoServer server) : IAsyncLifetime
         // Most of them were typed on this phone. So waiting isn't enough to approve something here (PaymentLockTests).
         Assert.Equal("sign-in-again", (await _phone.ApproveAsync("changePin")).Problem);
         Assert.Equal("too-many-pins", (await other.SignInAsync()).Problem);
+
+        // From now on only the three from this phone count here, so there is one more after the next one.
+        _clock.Advance(TimeSpan.FromMinutes(15));
+        var wrong = await _phone.UnlockAsync("999111");
+        Assert.Equal(("wrong-pin", 1), (wrong.Problem, wrong.Body.GetProperty("triesLeft").GetInt32()));
+        Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync()).Status);
     }
 
     /// <summary>

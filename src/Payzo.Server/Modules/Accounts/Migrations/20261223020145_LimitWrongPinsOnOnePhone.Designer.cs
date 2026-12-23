@@ -12,8 +12,8 @@ using Payzo.Server.Modules.Accounts;
 namespace Payzo.Server.Modules.Accounts.Migrations;
 
 [DbContext(typeof(AccountsDbContext))]
-[Migration("20261222212727_LimitWrongPinsOnOnePhone")]
-partial class _20261222212727_LimitWrongPinsOnOnePhone
+[Migration("20261223020145_LimitWrongPinsOnOnePhone")]
+partial class _20261223020145_LimitWrongPinsOnOnePhone
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -240,11 +240,15 @@ partial class _20261222212727_LimitWrongPinsOnOnePhone
                     .HasDefaultValue(0)
                     .HasColumnName("wrong_pins");
 
-                b.Property<int>("WrongPinsInAll")
+                b.Property<int>("WrongPinsLately")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("integer")
                     .HasDefaultValue(0)
-                    .HasColumnName("wrong_pins_in_all");
+                    .HasColumnName("wrong_pins_lately");
+
+                b.Property<DateTimeOffset?>("WrongPinsSince")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("wrong_pins_since");
 
                 b.HasKey("Id")
                     .HasName("pk_sessions");

@@ -47,22 +47,21 @@ Wrong PINs count together, whether they were typed for signing in, unlocking or 
 
 **The fifth wrong PIN in a row locks payments until there is a new PIN.** It doesn't matter where the five were typed. A pause alone wouldn't do: whoever waits long enough could go on guessing. While payments are locked, a payment doesn't look at the PIN at all.
 
-By itself, this would be a weapon: whoever holds a phone of the owner, its SIM card or a copy of its cookie can type five wrong PINs, and again after each new PIN. So **each phone gets only five tries that count for everybody,** and signing in counts like one more phone. Each keeps a count of its own.
+By itself, this would be a weapon: whoever holds a phone of the owner, its SIM card or a copy of its cookie can type five wrong PINs, and again after each new PIN. So wrong PINs are also counted for the **place** where they were typed. A place is a phone that is signed in, or signing in itself. These are all the rules:
 
-**A phone has used up its tries** after five wrong ones in a row, or after twenty in all since it signed in. Then:
-
-- Wrong ones that are typed there from then on pause only this phone, for 15 minutes and then twice as long each time, up to a day. They lock no payments and pause no other phone.
-- The right PIN still unlocks it, and **approves nothing else there** until the phone has signed in again with a code. Somebody may be guessing on it, and everything else leads to money: a new passkey pays, and so does a new PIN. Face ID still approves, except for payments, which need #35. A new kind of approval is refused there by itself, unless its code says otherwise.
-- The right PIN gives no tries back either. With a copied cookie, the wrong ones are the thief's and the right ones the owner's. That is also why twenty in all are enough: a thief who stops after four each time, and lets the owner's right PIN bring them back, has twenty guesses and no more.
-
-**Once signing in has used up its five:**
-
-- Wrong ones that are typed there pause only signing in. Phones that are signed in go on, and pay. That stays so for good, also after a new PIN.
-- The right PIN there gives the tries back. It came with a code, so it is the owner.
-
-**The five can be spread:** four from a copied cookie, and the fifth from signing in, from another stolen phone, or from the owner, who has mistyped once. So each lock costs whoever caused it a place: the phone on which most of the five were typed has used up its tries, and signing in too if it helped. An owner's phone with a single typo pays nothing.
+1. **The fifth in a row, wherever they were typed,** pauses the PIN everywhere and locks payments. Each further one makes the pause twice as long, from 15 minutes up to a day.
+2. **Each time that happens, one place has used up its tries:** the one where most were typed. If two have the same, it is signing in.
+3. **A place has also used them up** after five in a row there, or a phone after twenty in two weeks.
+4. **What is typed there from then on pauses only that place,** as long as in rule 1. It locks nothing.
+5. **The right PIN gives all tries back, but not to a phone that has used them up.** There it only unlocks, and approves nothing else until the phone has signed in again with a code.
 
 So a stolen phone, its SIM card and a copy of a cookie can each lock the payments once. With a copied cookie, the owner signs out, which makes the copy worthless, and in again.
+
+**Why each of them is there:**
+
+- **Rule 2:** the five can be spread, four from a copied cookie and the fifth from another phone, or from the owner, who has mistyped once. Whoever typed the most pays, so a single typo costs the owner nothing. Signing in goes first because it takes nothing from the owner: they can still sign in, and their phones go on.
+- **Rule 3:** a thief who stops after four each time, and lets the owner's right PIN bring them back, would never come to five. With this rule they have 19 guesses in two weeks, or about 125 in the 90 days that a session lasts at most, of almost a million PINs. A lower number would hit honest people: at ten PINs a day, somebody who gets every seventh wrong comes to twenty.
+- **Rule 5:** with a copied cookie, the wrong ones are the thief's and the right ones the owner's. And everything but unlocking leads to money: a new passkey pays, and so does a new PIN. A new kind of approval is refused there by itself, unless its code says otherwise. Face ID still approves, except for payments, which need #35. Whoever signs in has just shown that they hold the number, so there the right PIN always gives the tries back.
 
 **What stays for the owner of a stolen phone or SIM card:**
 

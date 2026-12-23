@@ -43,18 +43,21 @@ internal sealed class Session
     public int WrongPins { get; init; }
 
     /// <summary>
-    /// How many were typed here since it signed in, also with right ones in between. With a copy of the cookie, the right ones can
-    /// be the owner's, and the wrong ones somebody else's.
+    /// How many were typed here since <see cref="WrongPinsSince"/>, also with right ones in between. With a copy of the cookie, the
+    /// right ones can be the owner's, and the wrong ones somebody else's.
     /// </summary>
-    public int WrongPinsInAll { get; init; }
+    public int WrongPinsLately { get; init; }
+
+    /// <summary>When the first of these was typed. Two weeks later, a new count begins.</summary>
+    public DateTimeOffset? WrongPinsSince { get; init; }
 
     /// <summary>Until then, no PIN counts on this phone.</summary>
     public DateTimeOffset? PinPausedUntil { get; init; }
 
     /// <summary>
-    /// When this phone had used up its tries, if ever: five wrong ones in a row, twenty in all, or most of the five that locked
-    /// payments. From then on, wrong ones that are typed here pause only this phone. So nobody who holds it, or a copy of its
-    /// cookie, can lock the owner's payments again and again.
+    /// When this phone had used up its tries, if ever (<see cref="Customers.CustomerDirectory.CheckPinAsync"/>). From then on, wrong
+    /// ones that are typed here pause only this phone. So nobody who holds it, or a copy of its cookie, can lock the owner's
+    /// payments again and again.
     /// </summary>
     public DateTimeOffset? PinsUsedUpAt { get; init; }
 
@@ -66,7 +69,7 @@ internal sealed class Session
             builder.HasIndex(session => session.KeyHash).IsUnique();
             builder.HasOne<Customer>().WithMany().HasForeignKey(session => session.CustomerId);
             builder.Property(session => session.WrongPins).HasDefaultValue(0);
-            builder.Property(session => session.WrongPinsInAll).HasDefaultValue(0);
+            builder.Property(session => session.WrongPinsLately).HasDefaultValue(0);
             builder.Property(session => session.ActiveAt).HasConversion(EncryptedText.Column);
             builder.HasOne<Passkey>().WithMany().HasForeignKey(session => session.PasskeyId).OnDelete(DeleteBehavior.SetNull);
         }

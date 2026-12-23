@@ -36,7 +36,7 @@ public sealed record ApprovalSubject
     public bool IsPayment { get; private init; }
 
     /// <summary>
-    /// Whether the PIN approves this also on a phone where five wrong ones were typed. If nobody says so, it doesn't: somebody
+    /// Whether the PIN approves this also on a phone that has used up its tries. If nobody says so, it doesn't: somebody
     /// may be guessing there. The only one is unlocking, because it shows no more than the phone has shown before, and
     /// whoever mistyped five times can go on looking. Everything else leads to money in the end: a new passkey pays, and so
     /// does a new PIN.
