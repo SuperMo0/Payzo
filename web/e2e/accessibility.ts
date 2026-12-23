@@ -32,15 +32,13 @@ export const SCREENS = [
 export async function expectAccessible(page: Page) {
   // The tabs lie over the end of a long screen, and axe can't judge the words under them. So here the
   // phone is as high as the screen. The logo and the keys grow with the phone, up to a limit, so the screen
-  // is measured again after that.
+  // is measured again until nothing grows any more.
   const { width, height } = page.viewportSize()!
-  let phone = height
-  for (let time = 0; time < 3; time++) {
-    const screen = await page.evaluate(
-      () => document.documentElement.scrollHeight,
-    )
-    phone = Math.max(phone, screen)
+  let phone = 0
+  for (let screen = height; screen > phone;) {
+    phone = screen
     await page.setViewportSize({ width, height: phone })
+    screen = await page.evaluate(() => document.documentElement.scrollHeight)
   }
   await expectNoViolations(page)
   await page.setViewportSize({ width, height })

@@ -104,7 +104,10 @@ test("a row is as high while its bank is asked as with the answer", async ({
         link(page, "إرسال"),
         page.getByText("ينتهي بـ 0731"),
         page.getByRole("heading", { name: "آخر الحركات" }),
-      ].map((it) => it.boundingBox()),
+      ].map(async (it) => {
+        const { y, height } = (await it.boundingBox())!
+        return [y, height]
+      }),
     )
   await expect(page.getByRole("heading", { name: "آخر الحركات" })).toBeVisible()
   const before = await places()
@@ -166,15 +169,13 @@ for (const theme of ["light", "dark"] as const)
     test.describe(`with ${pixels} pixels to one, ${theme}`, () => {
       test.use({ deviceScaleFactor: pixels, colorScheme: theme })
 
-      test("no line crosses the place in which Scan sits", async ({ page }) => {
-        await page.goto("/")
-        await expect(scan(page)).toBeVisible()
-        const { x, y, height } = (await scan(page).boundingBox())!
-        // Straight down beside the ball, from above the bar to the rim of the place.
-        const gap = await page.screenshot({
-          clip: { x: x - 4, y, width: 2, height: height / 2 },
-        })
-        const colours = await page.evaluate(async (picture) => {
+      /** The colours in this narrow strip of the screen. */
+      async function coloursIn(
+        page: Page,
+        clip: { x: number; y: number; height: number },
+      ) {
+        const picture = await page.screenshot({ clip: { ...clip, width: 2 } })
+        return page.evaluate(async (picture) => {
           const image = new Image()
           image.src = `data:image/png;base64,${picture}`
           await image.decode()
@@ -186,8 +187,27 @@ for (const theme of ["light", "dark"] as const)
           for (let i = 0; i < data.length; i += 4)
             seen.add(data.slice(i, i + 3).join())
           return [...seen]
-        }, gap.toString("base64"))
+        }, picture.toString("base64"))
+      }
 
-        expect(colours).toHaveLength(1)
+      test("no line crosses the bar, or the place in which Scan sits", async ({
+        page,
+      }) => {
+        await page.goto("/")
+        await expect(scan(page)).toBeVisible()
+        const { x, y, width, height } = (await scan(page).boundingBox())!
+
+        // Straight down beside the ball, from above the bar to the rim of the place.
+        const gap = await coloursIn(page, { x: x - 4, y, height: height / 2 })
+        // The bar itself, between Scan and the sign beside it, from below its edge to the bottom.
+        const bar = await coloursIn(page, {
+          x: x + width / 2 + 52,
+          y: y + height / 2,
+          height: 66,
+        })
+
+        expect(gap).toHaveLength(1)
+        expect(bar).toHaveLength(1)
+        expect(bar).not.toEqual(gap)
       })
     })

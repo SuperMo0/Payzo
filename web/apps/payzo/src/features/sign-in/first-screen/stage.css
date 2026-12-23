@@ -15,7 +15,7 @@
     margin-inline: -12px;
 
     [data-part="place"] {
-      --seat: min(73cqw, 84cqh);
+      --seat: min(73cqw, 76cqh); /* the note above it still fits below the first row */
       inset-block-start: calc(100% - var(--seat) * 0.68);
 
       /* The seat is wider than the screen. While it is still small, on the way back from the sign-in, the ground goes
@@ -105,7 +105,7 @@
   }
 
   &[data-thing="note"] {
-    --across: -0.45;
+    --across: -0.443;
     --down: -0.44;
     --wide: 0.46;
     --turned: -4deg;
@@ -116,13 +116,13 @@
     --wide: 0.35;
   }
   &[data-thing="coin-sky"] {
-    --across: 0.54;
+    --across: 0.53;
     --down: -0.4;
     --wide: 0.27;
     --turned: 6deg;
   }
   &[data-thing="coin-night"] {
-    --across: -0.6;
+    --across: -0.585;
     --down: -0.02;
     --wide: 0.17;
     --turned: 8deg;
@@ -144,9 +144,6 @@
         display: none; /* the words take two lines more */
       }
     }
-  }
-  @media (max-height: 640px) {
-    inset-block-start: calc(var(--seat) * var(--down) * 0.9);
   }
 }
 

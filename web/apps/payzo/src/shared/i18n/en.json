@@ -128,6 +128,7 @@
     "accounts": {
       "title": "Your bank accounts",
       "ending": "Account ending in {{digits}}",
+      "short": "Ending in {{digits}}",
       "another": "Link another account",
       "others": "Your other accounts"
     },

@@ -109,7 +109,7 @@ function Others({ accounts }: { accounts: LinkedAccountResponse[] }) {
           <AccountRow
             key={account.id}
             account={account}
-            detail={t("home.accounts.ending", {
+            detail={t("home.accounts.short", {
               digits: inDigits(account.ending, look),
             })}
           />

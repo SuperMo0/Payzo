@@ -89,6 +89,7 @@ export function open(stage: HTMLElement) {
     part(stage, "logo"),
     [
       { opacity: 0, transform: "translateY(30%) scale(.6)" },
+      { opacity: 1, offset: 0.3 }, // before the spring swings, or it would flicker
       { transform: "none" },
     ],
     { ...LIVELY, delay: 260 },
@@ -234,7 +235,11 @@ export function becomeBar(stage: HTMLElement) {
     fadeAway(light, 420)
     move(
       ball?.querySelector("svg"),
-      [{ opacity: 0, transform: "scale(.3)" }, { transform: "none" }],
+      [
+        { opacity: 0, transform: "scale(.3)" },
+        { opacity: 1, offset: 0.3 },
+        { transform: "none" },
+      ],
       { ...LIVELY, delay: 200 },
     )
     const signs = bar.querySelectorAll("a > :not([data-ring])")

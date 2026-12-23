@@ -37,17 +37,17 @@
  *
  * The mask is what is left of the panel: its upper part, which seat.svg draws for screens of up to 2,400 px, what
  * is beside that, and all that is below. So nothing at all is drawn across the place. A shape that is cut out of a
- * whole panel leaves a thin line there, where the edge falls between two pixels.
+ * whole panel leaves a thin line there, where the edge falls between two pixels. What is below begins well above
+ * the end of the rest, or a line would show between the two while the bar grows.
  */
 @utility seat {
-  --upper: calc(var(--seat) * 0.72);
-  --beside: calc(50% - var(--seat) * 19.9) calc(var(--upper) + 1px);
+  --beside: calc(50% - var(--seat) * 19.9) var(--seat);
   --whole: linear-gradient(#000 0 0) no-repeat;
   mask:
-    url("./seat.svg") 50% 0 / calc(var(--seat) * 40) var(--upper) no-repeat,
+    url("./seat.svg") 50% 0 / calc(var(--seat) * 40) var(--seat) no-repeat,
     var(--whole) 0 0 / var(--beside),
     var(--whole) 100% 0 / var(--beside),
-    var(--whole) 0 100% / 100% calc(100% - var(--upper) + 1px);
+    var(--whole) 0 100% / 100% calc(100% - var(--seat) * 0.72);
   /* High contrast takes our colours away. The border of the panel is what is left, all around it. */
   @media (forced-colors: active) {
     mask: none;
