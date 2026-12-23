@@ -478,12 +478,18 @@ test("of several accounts somebody chooses the one that pays, and only its bank 
   await expect(from).toBeFocused()
 })
 
-test("nothing about a payment stays in an address, a title or the browser", async ({
+test("nothing about a payment stays in an address, a title, the console or the browser", async ({
   page,
   other,
 }) => {
   const seen: string[] = []
+  const refused: string[] = []
   page.on("request", (request) => seen.push(request.url()))
+  page.on("console", (message) => {
+    seen.push(message.text())
+    // Such as a style that our rules for the browser don't allow.
+    if (message.type() === "error") refused.push(message.text())
+  })
   page.on("framenavigated", (frame) => seen.push(frame.url()))
   await withBank(page)
   await page.addInitScript(() => {
@@ -535,6 +541,7 @@ test("nothing about a payment stays in an address, a title or the browser", asyn
   await expect(title(page)).toHaveText("وصلت")
   await noteWhatIsKept()
 
+  expect(refused).toEqual([])
   const everything = seen.join("\n")
   expect(everything).toContain("payzo.signed-in-here") // so this looks in the right places
   expect(everything).toContain("تأكيد الدفعة")

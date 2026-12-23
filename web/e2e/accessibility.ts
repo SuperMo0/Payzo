@@ -17,6 +17,7 @@ export const LOOKS = [
 export const SCREENS = [
   "/",
   "/pay",
+  "/pay/phone", // the steps after it, and the page of a payment, are in payments.spec.ts
   "/scan",
   "/receive",
   "/activity",
