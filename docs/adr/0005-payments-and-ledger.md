@@ -77,6 +77,17 @@ Where banks pay each other through a settlement system, the payer's bank often l
 
 Money gets stuck: blocked at the other bank, settled but missing, returned only in part, or forgotten. Then a finance specialist copies the ending from a document of the bank, and a second person approves it. The record names the document. **The document itself has to say that this is the end.** A line that is missing today doesn't, and a phone call isn't a document. Until there is one, the payment stays as it is.
 
+## How much somebody can send
+
+**50,000 lira a day and 300,000 a month,** for each person and from all their accounts together (`Payments:MostSentADay` and `Payments:MostSentAMonth`, in hundredths). Days and months begin at midnight in Damascus.
+
+- **A payment belongs to the day on which it was approved,** also if its money moves after midnight. It counts from that moment on, and stops counting once it is `refused` or `returned`. All other states count: the money has left, or it may have.
+- **What comes back after `completed` still counts,** and so does all of a payment that is `stopped`. The payment keeps its ending, so its day keeps it too.
+- **Payzo looks twice.** When an intent is made, so that nobody types a PIN in vain. And in the transaction that saves the payment, after the lock on that person's payments. So fifty approvals at the same moment wait for each other, on all copies of the server, and each counts those before it. Whatever a bank says meanwhile can only make room.
+- **An account whose name nobody can check** (ADR 0008) gets less: of a day's 50,000 lira, at most 5,000 go to all such accounts together (`Payments:MostSentADayToUncheckedNames`). If it held for each payment alone, ten of them would get around it. Whether the name was checked is under the seals of the intent and the payment.
+- **The bank's own limit is another one.** Payzo doesn't know it. The bank refuses the payment (`OverBankLimit`), and the person reads that it was their bank.
+- **PostgreSQL says when a day begins in Damascus.** .NET could too, but the image in which Payzo runs has no time zones. It would work on a developer's computer and in the server's tests, and fail in that image.
+
 ## The ledger's accounts
 
 | Account | What is in it |
