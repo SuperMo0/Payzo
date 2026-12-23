@@ -14,6 +14,7 @@ import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { refusalOf } from "@/shared/api/problem-of"
 import { ServerError } from "@/shared/api/send"
 import { useBalance } from "@/shared/balance"
+import "@/shared/i18n/customer-words"
 import "./account-words"
 
 type Balance = ReturnType<typeof useBalance>

@@ -6,6 +6,7 @@ import { useSignIn } from "@/shared/api/generated/sign-in"
 import { recordProblem } from "@/shared/api/problem-of"
 import { usePageTitle } from "@/shared/page-title"
 import { TopRow } from "@/shared/top-row"
+import "@/shared/i18n/step-words"
 import { useSteps } from "./use-steps"
 
 /** For somebody who has an account already. */

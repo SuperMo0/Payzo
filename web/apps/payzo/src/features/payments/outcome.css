@@ -1,4 +1,22 @@
 /*
+ * The page that says what became of a payment. It is no part of the first download, so its sizes are here and not in
+ * tokens.css. What happened grows with the panel, and with the text size only as far as there is room.
+ */
+[data-said] {
+  font-size: min(3.5625rem, 15cqi);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+[data-said="long"] {
+  font-size: min(2.5625rem, 11cqi);
+}
+
+/* One line for each thing to know. */
+[data-facts] > * + * {
+  border-block-start: 1px solid var(--line);
+}
+
+/*
  * Where the money is (docs/brand/new-look/build-the-mix.md, 12.1). My account is at the start of the line and theirs at its
  * end, each with a hollow in front of it. The orange ball is the money: in a hollow it rests, on the flat part it is on its way.
  * If nobody knows where it is, both hollows have a ring and there is no ball.
@@ -148,6 +166,9 @@
     justify-content: center;
     justify-content: safe center;
     white-space: nowrap;
+    font-size: min(1.8125rem, 7.6cqi);
+    line-height: 1.2;
+    letter-spacing: -0.03em;
   }
   /* Its start is at the end of the line, so that a long one goes on from there. */
   [data-amount="theirs"]:dir(rtl) {

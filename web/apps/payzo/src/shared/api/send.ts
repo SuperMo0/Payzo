@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query"
-import * as z from "zod/mini"
+import type { ZodMiniType } from "zod/mini"
 import { checkConnection } from "@/shared/connection/connection"
 import { recordError } from "@/shared/telemetry/record-error"
 import { ProblemDetails } from "./generated/model"
@@ -24,27 +24,27 @@ export class UnreachableError extends Error {
   }
 }
 
-/** What some problems say besides: how often a wrong PIN can still be typed. */
-const Problem = z.extend(ProblemDetails, { triesLeft: z.optional(z.int()) })
-type Problem = z.infer<typeof Problem>
-
 /** The server answered with an error. `problem` is its RFC 9457 description, when it sent one. */
 export class ServerError extends Error {
   readonly status: number
-  readonly problem: Problem | undefined
+  readonly problem: ProblemDetails | undefined
   /** How long to wait before the next try, when the server said so. */
   readonly retryAfterSeconds: number | undefined
-  /** How often it is allowed, when a limit was reached: `q` in the header `RateLimit-Policy`. */
-  readonly most: number | undefined
+  /** All of it, for what only one screen understands, such as how often a wrong PIN can still be typed. It checks that. */
+  readonly answer: { headers: Headers; body: unknown }
 
-  constructor(status: number, problem: Problem | undefined, headers: Headers) {
+  constructor(
+    status: number,
+    problem: ProblemDetails | undefined,
+    answer: { headers: Headers; body: unknown },
+  ) {
     super(problem?.title ?? `The server answered ${status}`)
     this.name = "ServerError"
     this.status = status
     this.problem = problem
-    this.retryAfterSeconds = Number(headers.get("Retry-After")) || undefined
-    const policy = headers.get("RateLimit-Policy")
-    this.most = Number(/;q=(\d+)/.exec(policy ?? "")?.[1]) || undefined
+    this.retryAfterSeconds =
+      Number(answer.headers.get("Retry-After")) || undefined
+    this.answer = answer
   }
 }
 
@@ -52,7 +52,7 @@ export class ServerError extends Error {
  * What to send, and `schema`, which the answer is checked against so the rest of the app can trust its
  * shape. Only an answer without a body has none.
  */
-export type RequestOptions = RequestInit & { schema?: z.ZodMiniType }
+export type RequestOptions = RequestInit & { schema?: ZodMiniType }
 
 /** Sends one request to the API and reads the answer. `T` is what its `schema` lets through. */
 export async function send<T>(
@@ -62,11 +62,11 @@ export async function send<T>(
   const { status, ok, headers, text } = await exchange(url, init)
   const body = parseJson(text)
   if (!ok) {
-    const problem = Problem.safeParse(body).data
+    const problem = ProblemDetails.safeParse(body).data
     // Payzo itself says it with a name of its own, such as when Telegram is down.
     if (NO_SERVER.includes(status) && !problem?.type?.startsWith(PROBLEMS))
       throw new UnreachableError({ timedOut: false })
-    throw new ServerError(status, problem, headers)
+    throw new ServerError(status, problem, { headers, body })
   }
   if (!schema) return undefined as T
 

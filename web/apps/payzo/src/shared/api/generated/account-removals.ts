@@ -4,252 +4,194 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import { useMutation } from "@tanstack/react-query"
+import {
+  useMutation
+} from '@tanstack/react-query';
 import type {
   MutationFunction,
   QueryClient,
   UseMutationOptions,
-  UseMutationResult,
-} from "@tanstack/react-query"
+  UseMutationResult
+} from '@tanstack/react-query';
 
-import { PasskeyOptionsResponse } from "./model"
+import {
+  PasskeyOptionsResponse
+} from './model';
 import type {
   AccountRemovalOptionsRequest,
   AccountRemovalRequest,
-  ProblemDetails,
-} from "./model"
+  ProblemDetails
+} from './model';
 
-import { request } from "../request"
-import type { ErrorType } from "../request"
+import { request } from '../request';
+import type { ErrorType } from '../request';
 
-type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1]
 
-const getHeaders = (
-  ...sources: (
-    | RequestInit["headers"]
-    | Record<
-        string,
-        string | number | boolean | bigint | readonly string[] | undefined
-      >
-  )[]
-) => {
-  const seen = new Set<string>()
-  const layers: [string, string | readonly string[]][][] = []
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
   for (const source of sources.reverse()) {
-    if (!source) continue
-    const entries =
-      source instanceof Headers
-        ? source.entries()
-        : Symbol.iterator in source
-          ? Array.from(
-              source as Iterable<Iterable<string>>,
-              (entry) => Array.from(entry) as [string, string],
-            )
-          : Object.entries<
-              string | number | boolean | bigint | readonly string[] | undefined
-            >(source)
-    const layer: [string, string | readonly string[]][] = []
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
     for (const [name, value] of entries) {
-      if (value !== undefined && !seen.has(name.toLowerCase()))
-        layer.push([name, typeof value === "object" ? value : String(value)])
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
     }
-    for (const [name] of layer) seen.add(name.toLowerCase())
-    layers.push(layer)
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
   }
-  return Object.fromEntries(layers.reverse().flat()) as Extract<
-    RequestInit["headers"],
-    Record<string, unknown>
-  >
-}
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
 
 export const getGetAccountRemovalOptionsUrl = () => {
+
+
+
+
   return `/api/v1/account-removals/options`
 }
 
 /**
  * @summary What the browser needs to approve removing this account with Face ID or a fingerprint. It works once, for five minutes.
  */
-export const getAccountRemovalOptions = async (
-  accountRemovalOptionsRequest: AccountRemovalOptionsRequest,
-  options?: Parameters<typeof request>[1],
-): Promise<PasskeyOptionsResponse> => {
-  return request<PasskeyOptionsResponse>(getGetAccountRemovalOptionsUrl(), {
+export const getAccountRemovalOptions = async (accountRemovalOptionsRequest: AccountRemovalOptionsRequest, options?: Parameters<typeof request>[1]): Promise<PasskeyOptionsResponse> => {
+
+  return request<PasskeyOptionsResponse>(getGetAccountRemovalOptionsUrl(),
+  {
     ...options,
-    method: "POST",
-    headers: getHeaders(
-      { "Content-Type": "application/json" },
-      options?.headers,
-    ),
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(accountRemovalOptionsRequest),
-    schema: PasskeyOptionsResponse,
-  })
-}
-
-export const getGetAccountRemovalOptionsMutationKey = () =>
-  ["getAccountRemovalOptions"] as const
-
-export const getGetAccountRemovalOptionsMutationOptions = <
-  TError = ErrorType<ProblemDetails>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof getAccountRemovalOptions>>,
-    TError,
-    GetAccountRemovalOptionsMutationVariables,
-    TContext
-  >
-  request?: SecondParameter<typeof request>
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof getAccountRemovalOptions>>,
-  TError,
-  GetAccountRemovalOptionsMutationVariables,
-  TContext
-> => {
-  const mutationKey = getGetAccountRemovalOptionsMutationKey()
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined }
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof getAccountRemovalOptions>>,
-    GetAccountRemovalOptionsMutationVariables
-  > = (props) => {
-    const { data } = props ?? {}
-
-    return getAccountRemovalOptions(data, requestOptions)
+    schema: PasskeyOptionsResponse
   }
+);}
 
-  return { mutationFn, ...mutationOptions }
-}
 
-export type GetAccountRemovalOptionsMutationResult = NonNullable<
-  Awaited<ReturnType<typeof getAccountRemovalOptions>>
->
-export type GetAccountRemovalOptionsMutationBody = AccountRemovalOptionsRequest
-export type GetAccountRemovalOptionsMutationError = ErrorType<ProblemDetails>
-export type GetAccountRemovalOptionsMutationVariables = {
-  data: AccountRemovalOptionsRequest
-}
 
-/** @summary What the browser needs to approve removing this account with Face ID or a fingerprint. It works once, for five minutes. */
-export const useGetAccountRemovalOptions = <
-  TError = ErrorType<ProblemDetails>,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof getAccountRemovalOptions>>,
-      TError,
-      GetAccountRemovalOptionsMutationVariables,
-      TContext
-    >
-    request?: SecondParameter<typeof request>
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof getAccountRemovalOptions>>,
-  TError,
-  GetAccountRemovalOptionsMutationVariables,
-  TContext
-> => {
-  return useMutation(
-    getGetAccountRemovalOptionsMutationOptions(options),
-    queryClient,
-  )
-}
-export const getRemoveAccountUrl = () => {
+
+
+export const getGetAccountRemovalOptionsMutationKey = () => ['getAccountRemovalOptions'] as const;
+
+export const getGetAccountRemovalOptionsMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getAccountRemovalOptions>>, TError,GetAccountRemovalOptionsMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof getAccountRemovalOptions>>, TError,GetAccountRemovalOptionsMutationVariables, TContext> => {
+
+const mutationKey = getGetAccountRemovalOptionsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getAccountRemovalOptions>>, GetAccountRemovalOptionsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getAccountRemovalOptions(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetAccountRemovalOptionsMutationResult = NonNullable<Awaited<ReturnType<typeof getAccountRemovalOptions>>>
+    export type GetAccountRemovalOptionsMutationBody = AccountRemovalOptionsRequest
+    export type GetAccountRemovalOptionsMutationError = ErrorType<ProblemDetails>
+    export type GetAccountRemovalOptionsMutationVariables = {data: AccountRemovalOptionsRequest}
+
+    /** @summary What the browser needs to approve removing this account with Face ID or a fingerprint. It works once, for five minutes. */
+export const useGetAccountRemovalOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getAccountRemovalOptions>>, TError,GetAccountRemovalOptionsMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof getAccountRemovalOptions>>,
+        TError,
+        GetAccountRemovalOptionsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetAccountRemovalOptionsMutationOptions(options), queryClient);
+    }
+    export const getRemoveAccountUrl = () => {
+
+
+
+
   return `/api/v1/account-removals`
 }
 
 /**
  * @summary Removes a linked account, and withdraws the permission at its bank. It needs a proof.
  */
-export const removeAccount = async (
-  accountRemovalRequest: AccountRemovalRequest,
-  options?: Parameters<typeof request>[1],
-): Promise<void> => {
-  return request<void>(getRemoveAccountUrl(), {
+export const removeAccount = async (accountRemovalRequest: AccountRemovalRequest, options?: Parameters<typeof request>[1]): Promise<void> => {
+
+  return request<void>(getRemoveAccountUrl(),
+  {
     ...options,
-    method: "POST",
-    headers: getHeaders(
-      { "Content-Type": "application/json" },
-      options?.headers,
-    ),
-    body: JSON.stringify(accountRemovalRequest),
-  })
-}
-
-export const getRemoveAccountMutationKey = () => ["removeAccount"] as const
-
-export const getRemoveAccountMutationOptions = <
-  TError = ErrorType<ProblemDetails>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof removeAccount>>,
-    TError,
-    RemoveAccountMutationVariables,
-    TContext
-  >
-  request?: SecondParameter<typeof request>
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof removeAccount>>,
-  TError,
-  RemoveAccountMutationVariables,
-  TContext
-> => {
-  const mutationKey = getRemoveAccountMutationKey()
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined }
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof removeAccount>>,
-    RemoveAccountMutationVariables
-  > = (props) => {
-    const { data } = props ?? {}
-
-    return removeAccount(data, requestOptions)
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(accountRemovalRequest)
   }
+);}
 
-  return { mutationFn, ...mutationOptions }
-}
 
-export type RemoveAccountMutationResult = NonNullable<
-  Awaited<ReturnType<typeof removeAccount>>
->
-export type RemoveAccountMutationBody = AccountRemovalRequest
-export type RemoveAccountMutationError = ErrorType<ProblemDetails>
-export type RemoveAccountMutationVariables = { data: AccountRemovalRequest }
 
-/** @summary Removes a linked account, and withdraws the permission at its bank. It needs a proof. */
-export const useRemoveAccount = <
-  TError = ErrorType<ProblemDetails>,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof removeAccount>>,
-      TError,
-      RemoveAccountMutationVariables,
-      TContext
-    >
-    request?: SecondParameter<typeof request>
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof removeAccount>>,
-  TError,
-  RemoveAccountMutationVariables,
-  TContext
-> => {
-  return useMutation(getRemoveAccountMutationOptions(options), queryClient)
-}
+
+
+export const getRemoveAccountMutationKey = () => ['removeAccount'] as const;
+
+export const getRemoveAccountMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeAccount>>, TError,RemoveAccountMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeAccount>>, TError,RemoveAccountMutationVariables, TContext> => {
+
+const mutationKey = getRemoveAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeAccount>>, RemoveAccountMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  removeAccount(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveAccountMutationResult = NonNullable<Awaited<ReturnType<typeof removeAccount>>>
+    export type RemoveAccountMutationBody = AccountRemovalRequest
+    export type RemoveAccountMutationError = ErrorType<ProblemDetails>
+    export type RemoveAccountMutationVariables = {data: AccountRemovalRequest}
+
+    /** @summary Removes a linked account, and withdraws the permission at its bank. It needs a proof. */
+export const useRemoveAccount = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeAccount>>, TError,RemoveAccountMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeAccount>>,
+        TError,
+        RemoveAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveAccountMutationOptions(options), queryClient);
+    }

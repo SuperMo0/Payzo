@@ -4,9 +4,9 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from "zod/mini"
+import * as zod from 'zod/mini';
 
 export const JsonElement = /*#__PURE__*/ zod.unknown()
 
-export type JsonElement = zod.input<typeof JsonElement>
-export type JsonElementOutput = zod.output<typeof JsonElement>
+export type JsonElement = zod.input<typeof JsonElement>;
+export type JsonElementOutput = zod.output<typeof JsonElement>;

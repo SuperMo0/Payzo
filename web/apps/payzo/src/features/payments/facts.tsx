@@ -1,8 +1,9 @@
 import { Fragment, type ReactNode } from "react"
+import "./outcome.css"
 
 /** What there is to know about a payment, one line each. */
 export const Facts = ({ children }: { children: ReactNode }) => (
-  <dl className="divide-y divide-line">{children}</dl>
+  <dl data-facts>{children}</dl>
 )
 
 export const Fact = ({

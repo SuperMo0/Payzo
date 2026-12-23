@@ -5,6 +5,7 @@ import { ChevronsUpDown, Landmark } from "lucide-react"
 import { lazy, type ReactNode, Suspense, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
+import "@/shared/i18n/customer-words"
 import "./pay-words"
 
 const loadChooseAccount = () => import("./choose-account")

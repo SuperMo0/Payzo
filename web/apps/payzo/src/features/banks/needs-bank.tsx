@@ -10,6 +10,7 @@ import { useGetLinkedAccounts } from "@/shared/api/generated/linked-accounts"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
 import { Screen } from "@/shared/screen"
+import "@/shared/i18n/customer-words"
 import "./account-words"
 
 type NeedsBankProps = {

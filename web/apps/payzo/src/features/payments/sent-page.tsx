@@ -48,7 +48,7 @@ export function SentPage({ payment }: { payment: PaymentDetails }) {
         >
           <Check data-part="check" className="size-1/2" strokeWidth={3} />
         </span>
-        <h1 className="relative text-arrived">{t("outcome.arrived")}</h1>
+        <h1 className="relative">{t("outcome.arrived")}</h1>
         <p data-comes className="relative my-auto w-full py-2">
           <Amount amount={amount} large />
         </p>

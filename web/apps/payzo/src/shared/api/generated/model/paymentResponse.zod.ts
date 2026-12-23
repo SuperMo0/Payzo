@@ -4,57 +4,32 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from "zod/mini"
+import * as zod from 'zod/mini';
 
 export const PaymentResponse = /*#__PURE__*/ zod.object({
-  id: /*#__PURE__*/ zod.uuid(),
-  number: /*#__PURE__*/ zod.string(),
-  direction: /*#__PURE__*/ zod.enum(["out", "in"]),
-  state: /*#__PURE__*/ zod.enum([
-    "sending",
-    "checking",
-    "settled",
-    "completed",
-    "refused",
-    "returned",
-    "stopped",
-  ]),
-  reason: /*#__PURE__*/ zod.union([
-    /*#__PURE__*/ zod.null(),
-    /*#__PURE__*/ zod.union([
-      /*#__PURE__*/ zod.literal("other"),
-      /*#__PURE__*/ zod.literal("notEnoughMoney"),
-      /*#__PURE__*/ zod.literal("overBankLimit"),
-      /*#__PURE__*/ zod.literal("accountNotUsable"),
-      /*#__PURE__*/ zod.literal("bankNotReached"),
-      /*#__PURE__*/ zod.literal("linkEnded"),
-      /*#__PURE__*/ zod.literal(null),
-    ]),
-  ]),
-  person: /*#__PURE__*/ zod.string(),
-  amount: /*#__PURE__*/ zod.int(),
-  currency: /*#__PURE__*/ zod.string(),
-  fee: /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.int()),
-  note: /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
-  account: /*#__PURE__*/ zod.object({
-    bank: /*#__PURE__*/ zod.string(),
-    ending: /*#__PURE__*/ zod.string(),
-  }),
-  at: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
-  changedAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
-  leftAt: /*#__PURE__*/ zod.nullable(
-    /*#__PURE__*/ zod.iso.datetime({ offset: true }),
-  ),
-  backAt: /*#__PURE__*/ zod.nullable(
-    /*#__PURE__*/ zod.iso.datetime({ offset: true }),
-  ),
-  amountBack: /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.int()),
-  usuallyBy: /*#__PURE__*/ zod.nullable(
-    /*#__PURE__*/ zod.iso.datetime({ offset: true }),
-  ),
-  isOverdue: /*#__PURE__*/ zod.boolean(),
-  isReported: /*#__PURE__*/ zod.boolean(),
+  "id": /*#__PURE__*/ zod.uuid(),
+  "number": /*#__PURE__*/ zod.string(),
+  "direction": /*#__PURE__*/ zod.enum(['out', 'in']),
+  "state": /*#__PURE__*/ zod.enum(['sending', 'checking', 'settled', 'completed', 'refused', 'returned', 'stopped']),
+  "reason": /*#__PURE__*/ zod.union([/*#__PURE__*/ zod.null(),/*#__PURE__*/ zod.union([/*#__PURE__*/ zod.literal('other'),/*#__PURE__*/ zod.literal('notEnoughMoney'),/*#__PURE__*/ zod.literal('overBankLimit'),/*#__PURE__*/ zod.literal('accountNotUsable'),/*#__PURE__*/ zod.literal('bankNotReached'),/*#__PURE__*/ zod.literal('linkEnded'),/*#__PURE__*/ zod.literal(null)])]),
+  "person": /*#__PURE__*/ zod.string(),
+  "amount": /*#__PURE__*/ zod.int(),
+  "currency": /*#__PURE__*/ zod.string(),
+  "fee": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.int()),
+  "note": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
+  "account": /*#__PURE__*/ zod.object({
+  "bank": /*#__PURE__*/ zod.string(),
+  "ending": /*#__PURE__*/ zod.string()
+}),
+  "at": /*#__PURE__*/ zod.string(),
+  "changedAt": /*#__PURE__*/ zod.string(),
+  "leftAt": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
+  "backAt": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
+  "amountBack": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.int()),
+  "usuallyBy": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
+  "isOverdue": /*#__PURE__*/ zod.boolean(),
+  "isReported": /*#__PURE__*/ zod.boolean()
 })
 
-export type PaymentResponse = zod.input<typeof PaymentResponse>
-export type PaymentResponseOutput = zod.output<typeof PaymentResponse>
+export type PaymentResponse = zod.input<typeof PaymentResponse>;
+export type PaymentResponseOutput = zod.output<typeof PaymentResponse>;

@@ -4,259 +4,194 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import { useMutation } from "@tanstack/react-query"
+import {
+  useMutation
+} from '@tanstack/react-query';
 import type {
   MutationFunction,
   QueryClient,
   UseMutationOptions,
-  UseMutationResult,
-} from "@tanstack/react-query"
+  UseMutationResult
+} from '@tanstack/react-query';
 
-import { PasskeyOptionsResponse } from "./model"
+import {
+  PasskeyOptionsResponse
+} from './model';
 import type {
   ProblemDetails,
   ReceivingAccountOptionsRequest,
-  ReceivingAccountRequest,
-} from "./model"
+  ReceivingAccountRequest
+} from './model';
 
-import { request } from "../request"
-import type { ErrorType } from "../request"
+import { request } from '../request';
+import type { ErrorType } from '../request';
 
-type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1]
 
-const getHeaders = (
-  ...sources: (
-    | RequestInit["headers"]
-    | Record<
-        string,
-        string | number | boolean | bigint | readonly string[] | undefined
-      >
-  )[]
-) => {
-  const seen = new Set<string>()
-  const layers: [string, string | readonly string[]][][] = []
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
   for (const source of sources.reverse()) {
-    if (!source) continue
-    const entries =
-      source instanceof Headers
-        ? source.entries()
-        : Symbol.iterator in source
-          ? Array.from(
-              source as Iterable<Iterable<string>>,
-              (entry) => Array.from(entry) as [string, string],
-            )
-          : Object.entries<
-              string | number | boolean | bigint | readonly string[] | undefined
-            >(source)
-    const layer: [string, string | readonly string[]][] = []
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
     for (const [name, value] of entries) {
-      if (value !== undefined && !seen.has(name.toLowerCase()))
-        layer.push([name, typeof value === "object" ? value : String(value)])
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
     }
-    for (const [name] of layer) seen.add(name.toLowerCase())
-    layers.push(layer)
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
   }
-  return Object.fromEntries(layers.reverse().flat()) as Extract<
-    RequestInit["headers"],
-    Record<string, unknown>
-  >
-}
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
 
 export const getGetReceivingAccountOptionsUrl = () => {
+
+
+
+
   return `/api/v1/receiving-account/options`
 }
 
 /**
  * @summary What the browser needs to approve this account with Face ID or a fingerprint. It works once, for five minutes.
  */
-export const getReceivingAccountOptions = async (
-  receivingAccountOptionsRequest: ReceivingAccountOptionsRequest,
-  options?: Parameters<typeof request>[1],
-): Promise<PasskeyOptionsResponse> => {
-  return request<PasskeyOptionsResponse>(getGetReceivingAccountOptionsUrl(), {
+export const getReceivingAccountOptions = async (receivingAccountOptionsRequest: ReceivingAccountOptionsRequest, options?: Parameters<typeof request>[1]): Promise<PasskeyOptionsResponse> => {
+
+  return request<PasskeyOptionsResponse>(getGetReceivingAccountOptionsUrl(),
+  {
     ...options,
-    method: "POST",
-    headers: getHeaders(
-      { "Content-Type": "application/json" },
-      options?.headers,
-    ),
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(receivingAccountOptionsRequest),
-    schema: PasskeyOptionsResponse,
-  })
-}
-
-export const getGetReceivingAccountOptionsMutationKey = () =>
-  ["getReceivingAccountOptions"] as const
-
-export const getGetReceivingAccountOptionsMutationOptions = <
-  TError = ErrorType<ProblemDetails>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof getReceivingAccountOptions>>,
-    TError,
-    GetReceivingAccountOptionsMutationVariables,
-    TContext
-  >
-  request?: SecondParameter<typeof request>
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof getReceivingAccountOptions>>,
-  TError,
-  GetReceivingAccountOptionsMutationVariables,
-  TContext
-> => {
-  const mutationKey = getGetReceivingAccountOptionsMutationKey()
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined }
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof getReceivingAccountOptions>>,
-    GetReceivingAccountOptionsMutationVariables
-  > = (props) => {
-    const { data } = props ?? {}
-
-    return getReceivingAccountOptions(data, requestOptions)
+    schema: PasskeyOptionsResponse
   }
+);}
 
-  return { mutationFn, ...mutationOptions }
-}
 
-export type GetReceivingAccountOptionsMutationResult = NonNullable<
-  Awaited<ReturnType<typeof getReceivingAccountOptions>>
->
-export type GetReceivingAccountOptionsMutationBody =
-  ReceivingAccountOptionsRequest
-export type GetReceivingAccountOptionsMutationError = ErrorType<ProblemDetails>
-export type GetReceivingAccountOptionsMutationVariables = {
-  data: ReceivingAccountOptionsRequest
-}
 
-/** @summary What the browser needs to approve this account with Face ID or a fingerprint. It works once, for five minutes. */
-export const useGetReceivingAccountOptions = <
-  TError = ErrorType<ProblemDetails>,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof getReceivingAccountOptions>>,
-      TError,
-      GetReceivingAccountOptionsMutationVariables,
-      TContext
-    >
-    request?: SecondParameter<typeof request>
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof getReceivingAccountOptions>>,
-  TError,
-  GetReceivingAccountOptionsMutationVariables,
-  TContext
-> => {
-  return useMutation(
-    getGetReceivingAccountOptionsMutationOptions(options),
-    queryClient,
-  )
-}
-export const getChangeReceivingAccountUrl = () => {
+
+
+export const getGetReceivingAccountOptionsMutationKey = () => ['getReceivingAccountOptions'] as const;
+
+export const getGetReceivingAccountOptionsMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getReceivingAccountOptions>>, TError,GetReceivingAccountOptionsMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof getReceivingAccountOptions>>, TError,GetReceivingAccountOptionsMutationVariables, TContext> => {
+
+const mutationKey = getGetReceivingAccountOptionsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getReceivingAccountOptions>>, GetReceivingAccountOptionsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getReceivingAccountOptions(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetReceivingAccountOptionsMutationResult = NonNullable<Awaited<ReturnType<typeof getReceivingAccountOptions>>>
+    export type GetReceivingAccountOptionsMutationBody = ReceivingAccountOptionsRequest
+    export type GetReceivingAccountOptionsMutationError = ErrorType<ProblemDetails>
+    export type GetReceivingAccountOptionsMutationVariables = {data: ReceivingAccountOptionsRequest}
+
+    /** @summary What the browser needs to approve this account with Face ID or a fingerprint. It works once, for five minutes. */
+export const useGetReceivingAccountOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getReceivingAccountOptions>>, TError,GetReceivingAccountOptionsMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof getReceivingAccountOptions>>,
+        TError,
+        GetReceivingAccountOptionsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetReceivingAccountOptionsMutationOptions(options), queryClient);
+    }
+    export const getChangeReceivingAccountUrl = () => {
+
+
+
+
   return `/api/v1/receiving-account`
 }
 
 /**
  * @summary Lets money for the person arrive in this account from now on. It needs a proof.
  */
-export const changeReceivingAccount = async (
-  receivingAccountRequest: ReceivingAccountRequest,
-  options?: Parameters<typeof request>[1],
-): Promise<void> => {
-  return request<void>(getChangeReceivingAccountUrl(), {
+export const changeReceivingAccount = async (receivingAccountRequest: ReceivingAccountRequest, options?: Parameters<typeof request>[1]): Promise<void> => {
+
+  return request<void>(getChangeReceivingAccountUrl(),
+  {
     ...options,
-    method: "PUT",
-    headers: getHeaders(
-      { "Content-Type": "application/json" },
-      options?.headers,
-    ),
-    body: JSON.stringify(receivingAccountRequest),
-  })
-}
-
-export const getChangeReceivingAccountMutationKey = () =>
-  ["changeReceivingAccount"] as const
-
-export const getChangeReceivingAccountMutationOptions = <
-  TError = ErrorType<ProblemDetails>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof changeReceivingAccount>>,
-    TError,
-    ChangeReceivingAccountMutationVariables,
-    TContext
-  >
-  request?: SecondParameter<typeof request>
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof changeReceivingAccount>>,
-  TError,
-  ChangeReceivingAccountMutationVariables,
-  TContext
-> => {
-  const mutationKey = getChangeReceivingAccountMutationKey()
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined }
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof changeReceivingAccount>>,
-    ChangeReceivingAccountMutationVariables
-  > = (props) => {
-    const { data } = props ?? {}
-
-    return changeReceivingAccount(data, requestOptions)
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(receivingAccountRequest)
   }
+);}
 
-  return { mutationFn, ...mutationOptions }
-}
 
-export type ChangeReceivingAccountMutationResult = NonNullable<
-  Awaited<ReturnType<typeof changeReceivingAccount>>
->
-export type ChangeReceivingAccountMutationBody = ReceivingAccountRequest
-export type ChangeReceivingAccountMutationError = ErrorType<ProblemDetails>
-export type ChangeReceivingAccountMutationVariables = {
-  data: ReceivingAccountRequest
-}
 
-/** @summary Lets money for the person arrive in this account from now on. It needs a proof. */
-export const useChangeReceivingAccount = <
-  TError = ErrorType<ProblemDetails>,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof changeReceivingAccount>>,
-      TError,
-      ChangeReceivingAccountMutationVariables,
-      TContext
-    >
-    request?: SecondParameter<typeof request>
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof changeReceivingAccount>>,
-  TError,
-  ChangeReceivingAccountMutationVariables,
-  TContext
-> => {
-  return useMutation(
-    getChangeReceivingAccountMutationOptions(options),
-    queryClient,
-  )
-}
+
+
+export const getChangeReceivingAccountMutationKey = () => ['changeReceivingAccount'] as const;
+
+export const getChangeReceivingAccountMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeReceivingAccount>>, TError,ChangeReceivingAccountMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeReceivingAccount>>, TError,ChangeReceivingAccountMutationVariables, TContext> => {
+
+const mutationKey = getChangeReceivingAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeReceivingAccount>>, ChangeReceivingAccountMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  changeReceivingAccount(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeReceivingAccountMutationResult = NonNullable<Awaited<ReturnType<typeof changeReceivingAccount>>>
+    export type ChangeReceivingAccountMutationBody = ReceivingAccountRequest
+    export type ChangeReceivingAccountMutationError = ErrorType<ProblemDetails>
+    export type ChangeReceivingAccountMutationVariables = {data: ReceivingAccountRequest}
+
+    /** @summary Lets money for the person arrive in this account from now on. It needs a proof. */
+export const useChangeReceivingAccount = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeReceivingAccount>>, TError,ChangeReceivingAccountMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeReceivingAccount>>,
+        TError,
+        ChangeReceivingAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeReceivingAccountMutationOptions(options), queryClient);
+    }

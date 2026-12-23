@@ -143,7 +143,7 @@ export function PinPad({
                 "block size-full ball transition-[scale]",
                 place < entered ? "scale-100" : "scale-0",
                 complete
-                  ? "motion-safe:animate-hop motion-safe:one-after-the-other"
+                  ? "stagger motion-safe:animate-hop"
                   : place < entered && "motion-safe:animate-drop",
               )}
             />

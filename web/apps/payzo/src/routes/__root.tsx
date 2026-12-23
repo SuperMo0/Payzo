@@ -5,7 +5,6 @@ import {
   Link,
   Outlet,
   useMatch,
-  useMatches,
 } from "@tanstack/react-router"
 import { ArrowRightLeft, House, List, ScanLine, User } from "lucide-react"
 import { useLayoutEffect, useRef } from "react"
@@ -13,14 +12,7 @@ import { useTranslation } from "react-i18next"
 import { useLock } from "@/shared/api/session"
 import { OfflineNotice } from "@/shared/connection/offline-notice"
 import { LockNotice } from "@/shared/lock-notice"
-import { barComes, goOnFromBefore } from "@/shared/movement"
-
-declare module "@tanstack/react-router" {
-  interface StaticDataRouteOption {
-    /** The bar isn't on this screen, nor on those inside of it. */
-    hasNoBar?: boolean
-  }
-}
+import { goOnFromBefore } from "@/shared/movement"
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   { component: Root },
@@ -34,6 +26,8 @@ const TABS = [
   { to: "/me", name: "me", icon: User },
 ] as const
 
+const IS_THERE = { shouldThrow: false, select: () => true } as const
+
 function Root() {
   const { t } = useTranslation()
   const signedIn = useMatch({
@@ -42,27 +36,22 @@ function Root() {
     select: ({ status }) => status === "success",
   })
   const locked = useLock(({ locked }) => locked)
-  const hasNoBar = useMatches({
-    select: (matches) => matches.some(({ staticData }) => staticData.hasNoBar),
+  // Whoever pays, or looks at a payment, does nothing else.
+  const isPaying = useMatch({ from: "/_signed-in/_paying", ...IS_THERE })
+  const isPayment = useMatch({
+    from: "/_signed-in/activity_/$payment",
+    ...IS_THERE,
   })
+  const hasNoBar = isPaying === true || isPayment === true
   // The lock screen has the way out of it, and nothing else.
   const hasTabs = signedIn === true && !locked && !hasNoBar
   // On the steps of the sign-in, the first screen has shrunk to a bar that has no places yet.
-  const signingIn = useMatch({
-    from: "/_visitor/sign-in",
-    shouldThrow: false,
-    select: () => true,
-  })
+  const signingIn = useMatch({ from: "/_visitor/sign-in", ...IS_THERE })
   const hasBar = hasTabs || signingIn === true
   const bar = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     if (hasTabs) goOnFromBefore(bar.current!)
   }, [hasTabs])
-  const hadNoBar = useRef(false)
-  useLayoutEffect(() => {
-    if (hadNoBar.current && hasTabs) barComes(bar.current!)
-    hadNoBar.current = hasNoBar
-  }, [hasNoBar, hasTabs])
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-clip">
       <main

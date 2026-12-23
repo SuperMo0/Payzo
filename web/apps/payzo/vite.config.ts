@@ -44,7 +44,6 @@ export default defineConfig({
             // The first screen with its picture and movements. A customer never fetches it, and the phone doesn't
             // keep it. So the two parts of it that customers need too come in files of their own.
             { name: "logo", test: /ui\/src\/logo/, priority: 1 },
-            { name: "use-language", test: /shared\/use-language/, priority: 1 },
             {
               name: "first-screen",
               test: /features\/sign-in\/(first-screen|brand-row|visitor-layout)/,

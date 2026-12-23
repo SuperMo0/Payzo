@@ -129,10 +129,3 @@ export function goOnFromBefore(bar: HTMLElement) {
   next = undefined
   if (before && performance.now() - before.from < 1000) before.goOn(bar)
 }
-
-/** The bar comes back after screens that have none. */
-export const barComes = (bar: HTMLElement) =>
-  move(bar, [{ transform: "translateY(150%)" }, { transform: "none" }], {
-    duration: 500,
-    easing: OUT,
-  })

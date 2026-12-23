@@ -2,8 +2,9 @@ import { Amount } from "@payzo/ui/amount"
 import { AmountEntry } from "@payzo/ui/amount-entry"
 import { Button } from "@payzo/ui/button"
 import { ErrorState } from "@payzo/ui/error-state"
-import { typedAmount, typedFrom } from "@payzo/ui/lib/format"
+import { typedFrom } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
+import { typedAmount } from "@payzo/ui/lib/typed-amount"
 import { Loading, Skeleton } from "@payzo/ui/loading"
 import { useQueryClient } from "@tanstack/react-query"
 import {
@@ -36,6 +37,7 @@ import { growPanel } from "./movement"
 import { type Draft, usePaying, withKey } from "./paying"
 import { PayFrom } from "./pay-from"
 import { loadSamePayment, SamePaymentSheet } from "./same-payment-lazy"
+import { ToPerson } from "./to-person"
 import "./pay-words"
 
 declare module "@tanstack/react-router" {
@@ -302,18 +304,5 @@ function AmountSteps({ draft }: { draft: Draft }) {
         </Suspense>
       ) : null}
     </>
-  )
-}
-
-/** Whom it is for. The name is the first thing to read, before and while somebody approves. */
-export const ToPerson = ({ name }: { name: string }) => {
-  const { t } = useTranslation()
-  return (
-    <h1 className="flex max-w-full flex-wrap items-baseline justify-center gap-x-2 text-2xl low:text-xl lowest:text-lg">
-      <span className="text-lg font-medium text-muted lowest:text-base">
-        {t("pay.amount.to")}
-      </span>
-      <bdi className="min-w-0">{name}</bdi>
-    </h1>
   )
 }

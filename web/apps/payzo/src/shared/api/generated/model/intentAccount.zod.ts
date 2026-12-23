@@ -4,12 +4,12 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from "zod/mini"
+import * as zod from 'zod/mini';
 
 export const IntentAccount = /*#__PURE__*/ zod.object({
-  bank: /*#__PURE__*/ zod.string(),
-  ending: /*#__PURE__*/ zod.string(),
+  "bank": /*#__PURE__*/ zod.string(),
+  "ending": /*#__PURE__*/ zod.string()
 })
 
-export type IntentAccount = zod.input<typeof IntentAccount>
-export type IntentAccountOutput = zod.output<typeof IntentAccount>
+export type IntentAccount = zod.input<typeof IntentAccount>;
+export type IntentAccountOutput = zod.output<typeof IntentAccount>;

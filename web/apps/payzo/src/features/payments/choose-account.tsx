@@ -5,6 +5,7 @@ import { Sheet } from "@payzo/ui/sheet"
 import { Landmark } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
+import "@/shared/i18n/customer-words"
 import "./pay-words"
 
 /** From which of several accounts somebody pays. */

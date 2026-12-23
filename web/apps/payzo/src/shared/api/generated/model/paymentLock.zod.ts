@@ -4,13 +4,9 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from "zod/mini"
+import * as zod from 'zod/mini';
 
-export const PaymentLock = /*#__PURE__*/ zod.union([
-  /*#__PURE__*/ zod.literal("newPin"),
-  /*#__PURE__*/ zod.literal("signInAgain"),
-  /*#__PURE__*/ zod.literal(null),
-])
+export const PaymentLock = /*#__PURE__*/ zod.union([/*#__PURE__*/ zod.literal('newPin'),/*#__PURE__*/ zod.literal('signInAgain'),/*#__PURE__*/ zod.literal(null)])
 
-export type PaymentLock = zod.input<typeof PaymentLock>
-export type PaymentLockOutput = zod.output<typeof PaymentLock>
+export type PaymentLock = zod.input<typeof PaymentLock>;
+export type PaymentLockOutput = zod.output<typeof PaymentLock>;

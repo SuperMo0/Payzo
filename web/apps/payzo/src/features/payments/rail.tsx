@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 import type { Page } from "./outcome-page"
 import type { Place } from "./movement"
 import { PLACES } from "./places"
-import "./rail.css"
+import "./outcome.css"
 import "./outcome-words"
 
 /** The hollows in which the money may be, or where it is expected. */
@@ -51,7 +51,7 @@ export function Rail({ page, amount, bank, person }: RailProps) {
         {place === "nowhere" ? null : (
           <span data-ball={place} className="ball" />
         )}
-        <span data-amount={place} className="text-moved font-bold">
+        <span data-amount={place} className="font-bold">
           <Amount amount={amount} smallSign />
         </span>
       </div>

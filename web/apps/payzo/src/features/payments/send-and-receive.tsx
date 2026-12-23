@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router"
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useOffline } from "@/shared/connection/connection"
+import "@/shared/i18n/customer-words"
 
 /** On Home: the two things people come for. */
 export function SendAndReceive() {

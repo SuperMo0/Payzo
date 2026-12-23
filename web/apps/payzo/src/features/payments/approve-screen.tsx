@@ -19,6 +19,7 @@ import {
   useState,
 } from "react"
 import { useTranslation } from "react-i18next"
+import * as z from "zod/mini"
 import { getGetMeQueryOptions } from "@/shared/api/generated/me"
 import type { IntentResponse } from "@/shared/api/generated/model"
 import { useGetPaymentIntent } from "@/shared/api/generated/payment-intents"
@@ -30,7 +31,7 @@ import { useErrorWords } from "@/shared/error-words"
 import { usePageTitle } from "@/shared/page-title"
 import { recordError } from "@/shared/telemetry/record-error"
 import { TopRow } from "@/shared/top-row"
-import { ToPerson } from "./amount-screen"
+import "@/shared/i18n/customer-words"
 import { kindOf, paceOf } from "./kind"
 import { fallOut, rememberPin } from "./movement"
 import { MayPay } from "./may-pay"
@@ -38,7 +39,11 @@ import { NoAnswerPage, OutcomePage } from "./outcome-page"
 import { amountOf, type BackBecause, usePaying, withKey } from "./paying"
 import { SamePaymentSheet } from "./same-payment-lazy"
 import { SentPage } from "./sent-page"
+import { ToPerson } from "./to-person"
 import "./pay-words"
+
+/** What the server says about a wrong PIN besides. */
+const WrongPin = z.object({ triesLeft: z.int() })
 
 /** How often to ask what became of an approval that nobody has answered. */
 const ASK_AGAIN_MS = 2_000
@@ -298,7 +303,9 @@ function Approve({
       case "payments-locked":
       case "sign-in-again": {
         const triesLeft =
-          error instanceof ServerError ? error.problem?.triesLeft : undefined
+          error instanceof ServerError
+            ? WrongPin.safeParse(error.answer.body).data?.triesLeft
+            : undefined
         fallOut()
         if (triesLeft)
           return t("pay.approve.wrong", {

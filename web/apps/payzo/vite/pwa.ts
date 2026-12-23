@@ -59,9 +59,11 @@ export const pwa = () =>
     injectManifest: {
       rollupFormat: "iife",
       // Everything a screen can need. What is of no use without a connection stays out: the guide to
-      // add the app, telemetry, the first screen and the sign-in, linking a bank or changing something about an account, and
-      // changing the PIN or Face ID. The lock screen stays in, because it is the first screen after five minutes. `pnpm size`
-      // has a limit for the whole, with the same names in `.size-limit.json`.
+      // add the app, telemetry, the first screen and the sign-in, linking a bank or changing something about an account,
+      // changing the PIN or Face ID, and the way to a payment. The lock screen stays in, because it is the first screen after
+      // five minutes. So does the screen that takes the PIN for a payment: whoever loses the connection there and opens the
+      // app again has to read that nobody knows yet whether it was sent. `pnpm size` has a limit for the whole, with the same
+      // names in `.size-limit.json`.
       // Of the pictures only the logo in 3D, which stands on Home. Not its WebP copy for old phones, which is
       // twice as large, and not the money around the logo on the first screen.
       globPatterns: [
@@ -74,6 +76,8 @@ export const pwa = () =>
         "**/pin-????????.js", // the step of the sign-in, and not the `pin-pad` of the lock screen
         "**/{link,bank-link,me_.account}[-.]*",
         "**/{banks,bank-links,finish-link,words}-*",
+        "**/{pay_.phone,pay_.amount,pay_.again,pay_.note,recipients}[-.]*",
+        "**/{step-words,amount-screen,choose-account,same-payment,receipt-sheet,sheet,confirm-dialog,DialogViewport}-*",
       ],
       manifestTransforms: [
         // With its fingerprint, a page of another release is never kept with these files.

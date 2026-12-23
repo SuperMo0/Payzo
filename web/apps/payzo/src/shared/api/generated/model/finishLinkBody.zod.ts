@@ -4,43 +4,26 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from "zod/mini"
+import * as zod from 'zod/mini';
 
-export const finishLinkBodyConnectionMax = 50
+export const finishLinkBodyConnectionMax = 50;
 
-export const finishLinkBodyCodeMax = 4096
+export const finishLinkBodyCodeMax = 4096;
 
-export const finishLinkBodyStateMax = 8192
+export const finishLinkBodyStateMax = 8192;
 
-export const finishLinkBodyIssMax = 500
+export const finishLinkBodyIssMax = 500;
 
-export const finishLinkBodyErrorMax = 100
+export const finishLinkBodyErrorMax = 100;
+
 
 export const FinishLinkBody = /*#__PURE__*/ zod.object({
-  connection: /*#__PURE__*/ zod
-    .string()
-    .check(/*#__PURE__*/ zod.maxLength(finishLinkBodyConnectionMax)),
-  code: /*#__PURE__*/ zod.nullable(
-    /*#__PURE__*/ zod
-      .string()
-      .check(/*#__PURE__*/ zod.maxLength(finishLinkBodyCodeMax)),
-  ),
-  state: /*#__PURE__*/ zod.nullable(
-    /*#__PURE__*/ zod
-      .string()
-      .check(/*#__PURE__*/ zod.maxLength(finishLinkBodyStateMax)),
-  ),
-  iss: /*#__PURE__*/ zod.nullable(
-    /*#__PURE__*/ zod
-      .string()
-      .check(/*#__PURE__*/ zod.maxLength(finishLinkBodyIssMax)),
-  ),
-  error: /*#__PURE__*/ zod.nullable(
-    /*#__PURE__*/ zod
-      .string()
-      .check(/*#__PURE__*/ zod.maxLength(finishLinkBodyErrorMax)),
-  ),
+  "connection": /*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.maxLength(finishLinkBodyConnectionMax)),
+  "code": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.maxLength(finishLinkBodyCodeMax))),
+  "state": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.maxLength(finishLinkBodyStateMax))),
+  "iss": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.maxLength(finishLinkBodyIssMax))),
+  "error": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.maxLength(finishLinkBodyErrorMax)))
 })
 
-export type FinishLinkBody = zod.input<typeof FinishLinkBody>
-export type FinishLinkBodyOutput = zod.output<typeof FinishLinkBody>
+export type FinishLinkBody = zod.input<typeof FinishLinkBody>;
+export type FinishLinkBodyOutput = zod.output<typeof FinishLinkBody>;

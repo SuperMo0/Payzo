@@ -1,7 +1,8 @@
 import { AmountEntry } from "@payzo/ui/amount-entry"
 import { Button } from "@payzo/ui/button"
-import { amountText, typedAmount, typedFrom } from "@payzo/ui/lib/format"
+import { amountText, typedFrom } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
+import { typedAmount } from "@payzo/ui/lib/typed-amount"
 import { useState } from "react"
 import { useWords } from "./words.ts"
 

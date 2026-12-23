@@ -3,7 +3,6 @@ import { PaymentScreen } from "@/features/payments/payment-screen"
 
 export const Route = createFileRoute("/_signed-in/activity_/$payment")({
   component: Payment,
-  staticData: { hasNoBar: true },
 })
 
 function Payment() {

@@ -2,13 +2,9 @@ import type { ReactNode } from "react"
 import { LargeAmount } from "./amount.tsx"
 import { Keypad } from "./keypad.tsx"
 import { cn } from "./lib/cn.ts"
-import {
-  formatAmount,
-  nextTyped,
-  typedAmount,
-  typedText,
-} from "./lib/format.ts"
+import { formatAmount, typedText } from "./lib/format.ts"
 import { useLook } from "./lib/look.ts"
+import { nextTyped, typedAmount } from "./lib/typed-amount.ts"
 
 type AmountEntryProps = {
   label: string

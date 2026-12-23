@@ -3,6 +3,7 @@ import { useSignUp } from "@/shared/api/generated/sign-up"
 import { ChoosePin } from "@/shared/choose-pin"
 import { usePageTitle } from "@/shared/page-title"
 import { TopRow } from "@/shared/top-row"
+import "@/shared/i18n/step-words"
 import { useSteps } from "./use-steps"
 
 /** The last step for somebody new. */

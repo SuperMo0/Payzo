@@ -10,6 +10,7 @@
     "./lib/format": "./src/lib/format.ts",
     "./lib/look": "./src/lib/look.ts",
     "./lib/motion": "./src/lib/motion.ts",
+    "./lib/typed-amount": "./src/lib/typed-amount.ts",
     "./lib/typed-phone": "./src/lib/typed-phone.ts",
     "./amount": "./src/amount.tsx",
     "./amount-entry": "./src/amount-entry.tsx",

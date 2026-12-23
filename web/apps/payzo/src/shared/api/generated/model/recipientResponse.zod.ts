@@ -4,11 +4,11 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from "zod/mini"
+import * as zod from 'zod/mini';
 
 export const RecipientResponse = /*#__PURE__*/ zod.object({
-  name: /*#__PURE__*/ zod.string(),
+  "name": /*#__PURE__*/ zod.string()
 })
 
-export type RecipientResponse = zod.input<typeof RecipientResponse>
-export type RecipientResponseOutput = zod.output<typeof RecipientResponse>
+export type RecipientResponse = zod.input<typeof RecipientResponse>;
+export type RecipientResponseOutput = zod.output<typeof RecipientResponse>;

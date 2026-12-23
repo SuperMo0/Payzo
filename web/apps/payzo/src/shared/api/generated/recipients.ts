@@ -4,7 +4,10 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import { useMutation, useQuery } from "@tanstack/react-query"
+import {
+  useMutation,
+  useQuery
+} from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -17,316 +20,233 @@ import type {
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
-  UseQueryResult,
-} from "@tanstack/react-query"
+  UseQueryResult
+} from '@tanstack/react-query';
 
-import { PeoplePaidResponse, RecipientResponse } from "./model"
-import type { FindRecipientRequest, ProblemDetails } from "./model"
+import {
+  PeoplePaidResponse,
+  RecipientResponse
+} from './model';
+import type {
+  FindRecipientRequest,
+  ProblemDetails
+} from './model';
 
-import { request } from "../request"
-import type { ErrorType } from "../request"
+import { request } from '../request';
+import type { ErrorType } from '../request';
 
-type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1]
 
-const getHeaders = (
-  ...sources: (
-    | RequestInit["headers"]
-    | Record<
-        string,
-        string | number | boolean | bigint | readonly string[] | undefined
-      >
-  )[]
-) => {
-  const seen = new Set<string>()
-  const layers: [string, string | readonly string[]][][] = []
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
   for (const source of sources.reverse()) {
-    if (!source) continue
-    const entries =
-      source instanceof Headers
-        ? source.entries()
-        : Symbol.iterator in source
-          ? Array.from(
-              source as Iterable<Iterable<string>>,
-              (entry) => Array.from(entry) as [string, string],
-            )
-          : Object.entries<
-              string | number | boolean | bigint | readonly string[] | undefined
-            >(source)
-    const layer: [string, string | readonly string[]][] = []
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
     for (const [name, value] of entries) {
-      if (value !== undefined && !seen.has(name.toLowerCase()))
-        layer.push([name, typeof value === "object" ? value : String(value)])
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
     }
-    for (const [name] of layer) seen.add(name.toLowerCase())
-    layers.push(layer)
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
   }
-  return Object.fromEntries(layers.reverse().flat()) as Extract<
-    RequestInit["headers"],
-    Record<string, unknown>
-  >
-}
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
-const withQueryKey = <T extends object, K>(
-  query: T,
-  queryKey: K,
-): T & { queryKey: K } => {
-  const result = { queryKey } as T & { queryKey: K }
+
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K };
   for (const key of Object.keys(query)) {
     // The explicit queryKey always wins, matching the previous
     // `{ ...query, queryKey }` spread where it was set last.
-    if (key === "queryKey") continue
+    if (key === 'queryKey') continue;
     Object.defineProperty(result, key, {
       enumerable: true,
       configurable: true,
       get: () => (query as Record<string, unknown>)[key],
-    })
+    });
   }
-  return result
-}
+  return result;
+};
 
 export const getFindRecipientUrl = () => {
+
+
+
+
   return `/api/v1/recipients/search`
 }
 
 /**
  * @summary Says whose phone number this is, for somebody who wants to pay them. Each new number counts towards a daily limit.
  */
-export const findRecipient = async (
-  findRecipientRequest: FindRecipientRequest,
-  options?: Parameters<typeof request>[1],
-): Promise<RecipientResponse> => {
-  return request<RecipientResponse>(getFindRecipientUrl(), {
+export const findRecipient = async (findRecipientRequest: FindRecipientRequest, options?: Parameters<typeof request>[1]): Promise<RecipientResponse> => {
+
+  return request<RecipientResponse>(getFindRecipientUrl(),
+  {
     ...options,
-    method: "POST",
-    headers: getHeaders(
-      { "Content-Type": "application/json" },
-      options?.headers,
-    ),
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(findRecipientRequest),
-    schema: RecipientResponse,
-  })
-}
-
-export const getFindRecipientMutationKey = () => ["findRecipient"] as const
-
-export const getFindRecipientMutationOptions = <
-  TError = ErrorType<ProblemDetails>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof findRecipient>>,
-    TError,
-    FindRecipientMutationVariables,
-    TContext
-  >
-  request?: SecondParameter<typeof request>
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof findRecipient>>,
-  TError,
-  FindRecipientMutationVariables,
-  TContext
-> => {
-  const mutationKey = getFindRecipientMutationKey()
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined }
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof findRecipient>>,
-    FindRecipientMutationVariables
-  > = (props) => {
-    const { data } = props ?? {}
-
-    return findRecipient(data, requestOptions)
+    schema: RecipientResponse
   }
+);}
 
-  return { mutationFn, ...mutationOptions }
-}
 
-export type FindRecipientMutationResult = NonNullable<
-  Awaited<ReturnType<typeof findRecipient>>
->
-export type FindRecipientMutationBody = FindRecipientRequest
-export type FindRecipientMutationError = ErrorType<ProblemDetails>
-export type FindRecipientMutationVariables = { data: FindRecipientRequest }
 
-/** @summary Says whose phone number this is, for somebody who wants to pay them. Each new number counts towards a daily limit. */
-export const useFindRecipient = <
-  TError = ErrorType<ProblemDetails>,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof findRecipient>>,
-      TError,
-      FindRecipientMutationVariables,
-      TContext
-    >
-    request?: SecondParameter<typeof request>
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof findRecipient>>,
-  TError,
-  FindRecipientMutationVariables,
-  TContext
-> => {
-  return useMutation(getFindRecipientMutationOptions(options), queryClient)
-}
-export const getGetPeoplePaidUrl = () => {
+
+
+export const getFindRecipientMutationKey = () => ['findRecipient'] as const;
+
+export const getFindRecipientMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof findRecipient>>, TError,FindRecipientMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof findRecipient>>, TError,FindRecipientMutationVariables, TContext> => {
+
+const mutationKey = getFindRecipientMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof findRecipient>>, FindRecipientMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  findRecipient(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FindRecipientMutationResult = NonNullable<Awaited<ReturnType<typeof findRecipient>>>
+    export type FindRecipientMutationBody = FindRecipientRequest
+    export type FindRecipientMutationError = ErrorType<ProblemDetails>
+    export type FindRecipientMutationVariables = {data: FindRecipientRequest}
+
+    /** @summary Says whose phone number this is, for somebody who wants to pay them. Each new number counts towards a daily limit. */
+export const useFindRecipient = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof findRecipient>>, TError,FindRecipientMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof findRecipient>>,
+        TError,
+        FindRecipientMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFindRecipientMutationOptions(options), queryClient);
+    }
+    export const getGetPeoplePaidUrl = () => {
+
+
+
+
   return `/api/v1/recipients`
 }
 
 /**
  * @summary The people whom the person has paid before, the last one first.
  */
-export const getPeoplePaid = async (
-  options?: Parameters<typeof request>[1],
-): Promise<PeoplePaidResponse> => {
-  return request<PeoplePaidResponse>(getGetPeoplePaidUrl(), {
-    ...options,
-    method: "GET",
+export const getPeoplePaid = async ( options?: Parameters<typeof request>[1]): Promise<PeoplePaidResponse> => {
 
-    schema: PeoplePaidResponse,
-  })
-}
+  return request<PeoplePaidResponse>(getGetPeoplePaidUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+    ,
+    schema: PeoplePaidResponse
+  }
+);}
+
+
+
+
 
 export const getGetPeoplePaidQueryKey = () => {
-  const queryKey = [`/api/v1/recipients`] as const
-  return queryKey as DataTag<
-    typeof queryKey,
-    Awaited<ReturnType<typeof getPeoplePaid>>,
-    ErrorType<ProblemDetails>
-  >
+    const queryKey = [
+    `/api/v1/recipients`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getPeoplePaid>>, ErrorType<ProblemDetails>>;
+    }
+
+
+export const getGetPeoplePaidQueryOptions = <TData = Awaited<ReturnType<typeof getPeoplePaid>>, TError = ErrorType<ProblemDetails>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPeoplePaid>>, TError, TData>>, request?: SecondParameter<typeof request>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPeoplePaidQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPeoplePaid>>> = ({ signal }) => getPeoplePaid({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPeoplePaid>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPeoplePaid>>, TError> }
 }
 
-export const getGetPeoplePaidQueryOptions = <
-  TData = Awaited<ReturnType<typeof getPeoplePaid>>,
-  TError = ErrorType<ProblemDetails>,
->(options?: {
-  query?: Partial<
-    UseQueryOptions<Awaited<ReturnType<typeof getPeoplePaid>>, TError, TData>
-  >
-  request?: SecondParameter<typeof request>
-}) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {}
-
-  const queryKey = queryOptions?.queryKey ?? getGetPeoplePaidQueryKey()
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPeoplePaid>>> = ({
-    signal,
-  }) => getPeoplePaid({ signal, ...requestOptions })
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getPeoplePaid>>,
-    TError,
-    TData
-  > & {
-    queryKey: DataTag<
-      QueryKey,
-      Awaited<ReturnType<typeof getPeoplePaid>>,
-      TError
-    >
-  }
-}
-
-export type GetPeoplePaidQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getPeoplePaid>>
->
+export type GetPeoplePaidQueryResult = NonNullable<Awaited<ReturnType<typeof getPeoplePaid>>>
 export type GetPeoplePaidQueryError = ErrorType<ProblemDetails>
 
+
 /** @summary The people whom the person has paid before, the last one first. */
-export function useGetPeoplePaid<
-  TData = Awaited<ReturnType<typeof getPeoplePaid>>,
-  TError = ErrorType<ProblemDetails>,
->(
-  options: {
-    query: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getPeoplePaid>>, TError, TData>
-    > &
-      Pick<
+export function useGetPeoplePaid<TData = Awaited<ReturnType<typeof getPeoplePaid>>, TError = ErrorType<ProblemDetails>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPeoplePaid>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getPeoplePaid>>,
           TError,
           Awaited<ReturnType<typeof getPeoplePaid>>
-        >,
-        "initialData"
-      >
-    request?: SecondParameter<typeof request>
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPeoplePaid>>, TError>
-}
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPeoplePaid>>, TError> }
 /** @summary The people whom the person has paid before, the last one first. */
-export function useGetPeoplePaid<
-  TData = Awaited<ReturnType<typeof getPeoplePaid>>,
-  TError = ErrorType<ProblemDetails>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getPeoplePaid>>, TError, TData>
-    > &
-      Pick<
+export function useGetPeoplePaid<TData = Awaited<ReturnType<typeof getPeoplePaid>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPeoplePaid>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getPeoplePaid>>,
           TError,
           Awaited<ReturnType<typeof getPeoplePaid>>
-        >,
-        "initialData"
-      >
-    request?: SecondParameter<typeof request>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPeoplePaid>>, TError>
-}
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPeoplePaid>>, TError> }
 /** @summary The people whom the person has paid before, the last one first. */
-export function useGetPeoplePaid<
-  TData = Awaited<ReturnType<typeof getPeoplePaid>>,
-  TError = ErrorType<ProblemDetails>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getPeoplePaid>>, TError, TData>
-    >
-    request?: SecondParameter<typeof request>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPeoplePaid>>, TError>
-}
+export function useGetPeoplePaid<TData = Awaited<ReturnType<typeof getPeoplePaid>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPeoplePaid>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPeoplePaid>>, TError> }
 /** @summary The people whom the person has paid before, the last one first. */
-export function useGetPeoplePaid<
-  TData = Awaited<ReturnType<typeof getPeoplePaid>>,
-  TError = ErrorType<ProblemDetails>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getPeoplePaid>>, TError, TData>
-    >
-    request?: SecondParameter<typeof request>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPeoplePaid>>, TError>
-} {
+export function useGetPeoplePaid<TData = Awaited<ReturnType<typeof getPeoplePaid>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPeoplePaid>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPeoplePaid>>, TError> } {
+
   const queryOptions = getGetPeoplePaidQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
-    TData,
-    TError
-  > & {
-    queryKey: DataTag<
-      QueryKey,
-      Awaited<ReturnType<typeof getPeoplePaid>>,
-      TError
-    >
-  }
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPeoplePaid>>, TError> };
 
-  return withQueryKey(query, queryOptions.queryKey)
+  return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+

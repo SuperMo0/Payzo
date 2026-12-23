@@ -6,6 +6,7 @@ import { useLook } from "@payzo/ui/lib/look"
 import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
+import "@/shared/i18n/customer-words"
 import "./account-words"
 
 /**

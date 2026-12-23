@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next"
 import { useGetLinkedAccounts } from "@/shared/api/generated/linked-accounts"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { useLastError } from "@/shared/api/use-last-error"
+import "@/shared/i18n/customer-words"
 import { AccountDetail, ArrivesNowhere } from "./account-detail"
 import "./account-words"
 

@@ -4,17 +4,9 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from "zod/mini"
+import * as zod from 'zod/mini';
 
-export const PaymentState = /*#__PURE__*/ zod.enum([
-  "sending",
-  "checking",
-  "settled",
-  "completed",
-  "refused",
-  "returned",
-  "stopped",
-])
+export const PaymentState = /*#__PURE__*/ zod.enum(['sending', 'checking', 'settled', 'completed', 'refused', 'returned', 'stopped'])
 
-export type PaymentState = zod.input<typeof PaymentState>
-export type PaymentStateOutput = zod.output<typeof PaymentState>
+export type PaymentState = zod.input<typeof PaymentState>;
+export type PaymentStateOutput = zod.output<typeof PaymentState>;

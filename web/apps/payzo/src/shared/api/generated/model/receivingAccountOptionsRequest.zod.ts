@@ -4,15 +4,11 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from "zod/mini"
+import * as zod from 'zod/mini';
 
 export const ReceivingAccountOptionsRequest = /*#__PURE__*/ zod.object({
-  account: /*#__PURE__*/ zod.uuid(),
+  "account": /*#__PURE__*/ zod.uuid()
 })
 
-export type ReceivingAccountOptionsRequest = zod.input<
-  typeof ReceivingAccountOptionsRequest
->
-export type ReceivingAccountOptionsRequestOutput = zod.output<
-  typeof ReceivingAccountOptionsRequest
->
+export type ReceivingAccountOptionsRequest = zod.input<typeof ReceivingAccountOptionsRequest>;
+export type ReceivingAccountOptionsRequestOutput = zod.output<typeof ReceivingAccountOptionsRequest>;

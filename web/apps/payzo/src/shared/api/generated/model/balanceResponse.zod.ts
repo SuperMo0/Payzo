@@ -4,12 +4,12 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from "zod/mini"
+import * as zod from 'zod/mini';
 
 export const BalanceResponse = /*#__PURE__*/ zod.object({
-  amount: /*#__PURE__*/ zod.int(),
-  currency: /*#__PURE__*/ zod.string(),
+  "amount": /*#__PURE__*/ zod.int(),
+  "currency": /*#__PURE__*/ zod.string()
 })
 
-export type BalanceResponse = zod.input<typeof BalanceResponse>
-export type BalanceResponseOutput = zod.output<typeof BalanceResponse>
+export type BalanceResponse = zod.input<typeof BalanceResponse>;
+export type BalanceResponseOutput = zod.output<typeof BalanceResponse>;

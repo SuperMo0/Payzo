@@ -88,7 +88,7 @@
 }
 
 /* What moves in a row of things, such as the digits of a PIN, begins in one after the other. */
-@utility one-after-the-other {
+@utility stagger {
   :nth-child(2) > & {
     animation-delay: 60ms;
   }

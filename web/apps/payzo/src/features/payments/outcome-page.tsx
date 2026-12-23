@@ -13,7 +13,7 @@ import { recordError } from "@/shared/telemetry/record-error"
 import { TopRow } from "@/shared/top-row"
 import { Fact, Facts, PaymentNumber } from "./facts"
 import { type Kind, kindOf } from "./kind"
-import { growPanel, roll, rollOn } from "./movement"
+import { bringsBar, growPanel, roll, rollOn } from "./movement"
 import { PLACES } from "./places"
 import { Rail } from "./rail"
 import { ShareReceipt } from "./share-receipt"
@@ -119,7 +119,7 @@ function PageOf({
         className="@container flex grow flex-col rounded-panel panel px-2 pt-6 pb-2 low:pt-4"
       >
         <div className="px-3 text-center">
-          <h1 data-comes className={isLong ? "text-said-long" : "text-said"}>
+          <h1 data-comes data-said={isLong ? "long" : "short"}>
             {title}
           </h1>
           <p data-comes className="mt-1 text-md font-medium">
@@ -268,6 +268,7 @@ export function Done({ quiet = false }: { quiet?: boolean }) {
   const { t } = useTranslation()
   return (
     <Link
+      {...bringsBar}
       to="/"
       replace
       className={buttonStyle({

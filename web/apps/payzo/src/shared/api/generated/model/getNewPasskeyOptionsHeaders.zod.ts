@@ -4,15 +4,11 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from "zod/mini"
+import * as zod from 'zod/mini';
 
 export const GetNewPasskeyOptionsHeaders = /*#__PURE__*/ zod.object({
-  "Payzo-Approval": /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.string()),
+  "Payzo-Approval": /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.string())
 })
 
-export type GetNewPasskeyOptionsHeaders = zod.input<
-  typeof GetNewPasskeyOptionsHeaders
->
-export type GetNewPasskeyOptionsHeadersOutput = zod.output<
-  typeof GetNewPasskeyOptionsHeaders
->
+export type GetNewPasskeyOptionsHeaders = zod.input<typeof GetNewPasskeyOptionsHeaders>;
+export type GetNewPasskeyOptionsHeadersOutput = zod.output<typeof GetNewPasskeyOptionsHeaders>;

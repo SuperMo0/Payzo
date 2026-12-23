@@ -13,4 +13,11 @@
     margin-block-start: calc(var(--seat) * 0.44 - 40px);
     padding-block-start: calc(var(--seat) * 0.68);
   }
+
+  /* The largest words of the app. They grow with the panel, and with the text size only as far as there is room. */
+  h1 {
+    font-size: min(5.375rem, 21cqi);
+    line-height: 1.16;
+    letter-spacing: -0.05em;
+  }
 }

@@ -4,7 +4,9 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import { useQuery } from "@tanstack/react-query"
+import {
+  useQuery
+} from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -14,179 +16,141 @@ import type {
   QueryKey,
   UndefinedInitialDataOptions,
   UseQueryOptions,
-  UseQueryResult,
-} from "@tanstack/react-query"
+  UseQueryResult
+} from '@tanstack/react-query';
 
-import { BankResponse } from "./model"
-import type { ProblemDetails } from "./model"
+import {
+  BankResponse
+} from './model';
+import type {
+  ProblemDetails
+} from './model';
 
-import * as zod from "zod/mini"
+import * as zod from 'zod/mini';
 
-import { request } from "../request"
-import type { ErrorType } from "../request"
+import { request } from '../request';
+import type { ErrorType } from '../request';
 
-type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1]
 
-const withQueryKey = <T extends object, K>(
-  query: T,
-  queryKey: K,
-): T & { queryKey: K } => {
-  const result = { queryKey } as T & { queryKey: K }
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K };
   for (const key of Object.keys(query)) {
     // The explicit queryKey always wins, matching the previous
     // `{ ...query, queryKey }` spread where it was set last.
-    if (key === "queryKey") continue
+    if (key === 'queryKey') continue;
     Object.defineProperty(result, key, {
       enumerable: true,
       configurable: true,
       get: () => (query as Record<string, unknown>)[key],
-    })
+    });
   }
-  return result
-}
+  return result;
+};
 
 export const getGetBanksUrl = () => {
+
+
+
+
   return `/api/v1/banks`
 }
 
 /**
  * @summary The banks where an account can be linked.
  */
-export const getBanks = async (
-  options?: Parameters<typeof request>[1],
-): Promise<BankResponse[]> => {
-  return request<BankResponse[]>(getGetBanksUrl(), {
-    ...options,
-    method: "GET",
+export const getBanks = async ( options?: Parameters<typeof request>[1]): Promise<BankResponse[]> => {
 
-    schema: zod.array(BankResponse),
-  })
-}
+  return request<BankResponse[]>(getGetBanksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+    ,
+    schema: zod.array(BankResponse)
+  }
+);}
+
+
+
+
 
 export const getGetBanksQueryKey = () => {
-  const queryKey = [`/api/v1/banks`] as const
-  return queryKey as DataTag<
-    typeof queryKey,
-    Awaited<ReturnType<typeof getBanks>>,
-    ErrorType<ProblemDetails>
-  >
+    const queryKey = [
+    `/api/v1/banks`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getBanks>>, ErrorType<ProblemDetails>>;
+    }
+
+
+export const getGetBanksQueryOptions = <TData = Awaited<ReturnType<typeof getBanks>>, TError = ErrorType<ProblemDetails>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBanks>>, TError, TData>>, request?: SecondParameter<typeof request>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBanksQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBanks>>> = ({ signal }) => getBanks({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBanks>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBanks>>, TError> }
 }
 
-export const getGetBanksQueryOptions = <
-  TData = Awaited<ReturnType<typeof getBanks>>,
-  TError = ErrorType<ProblemDetails>,
->(options?: {
-  query?: Partial<
-    UseQueryOptions<Awaited<ReturnType<typeof getBanks>>, TError, TData>
-  >
-  request?: SecondParameter<typeof request>
-}) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {}
-
-  const queryKey = queryOptions?.queryKey ?? getGetBanksQueryKey()
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getBanks>>> = ({
-    signal,
-  }) => getBanks({ signal, ...requestOptions })
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getBanks>>,
-    TError,
-    TData
-  > & {
-    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBanks>>, TError>
-  }
-}
-
-export type GetBanksQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getBanks>>
->
+export type GetBanksQueryResult = NonNullable<Awaited<ReturnType<typeof getBanks>>>
 export type GetBanksQueryError = ErrorType<ProblemDetails>
 
+
 /** @summary The banks where an account can be linked. */
-export function useGetBanks<
-  TData = Awaited<ReturnType<typeof getBanks>>,
-  TError = ErrorType<ProblemDetails>,
->(
-  options: {
-    query: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getBanks>>, TError, TData>
-    > &
-      Pick<
+export function useGetBanks<TData = Awaited<ReturnType<typeof getBanks>>, TError = ErrorType<ProblemDetails>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBanks>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getBanks>>,
           TError,
           Awaited<ReturnType<typeof getBanks>>
-        >,
-        "initialData"
-      >
-    request?: SecondParameter<typeof request>
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBanks>>, TError>
-}
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBanks>>, TError> }
 /** @summary The banks where an account can be linked. */
-export function useGetBanks<
-  TData = Awaited<ReturnType<typeof getBanks>>,
-  TError = ErrorType<ProblemDetails>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getBanks>>, TError, TData>
-    > &
-      Pick<
+export function useGetBanks<TData = Awaited<ReturnType<typeof getBanks>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBanks>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getBanks>>,
           TError,
           Awaited<ReturnType<typeof getBanks>>
-        >,
-        "initialData"
-      >
-    request?: SecondParameter<typeof request>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBanks>>, TError>
-}
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBanks>>, TError> }
 /** @summary The banks where an account can be linked. */
-export function useGetBanks<
-  TData = Awaited<ReturnType<typeof getBanks>>,
-  TError = ErrorType<ProblemDetails>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getBanks>>, TError, TData>
-    >
-    request?: SecondParameter<typeof request>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBanks>>, TError>
-}
+export function useGetBanks<TData = Awaited<ReturnType<typeof getBanks>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBanks>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBanks>>, TError> }
 /** @summary The banks where an account can be linked. */
-export function useGetBanks<
-  TData = Awaited<ReturnType<typeof getBanks>>,
-  TError = ErrorType<ProblemDetails>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<Awaited<ReturnType<typeof getBanks>>, TError, TData>
-    >
-    request?: SecondParameter<typeof request>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBanks>>, TError>
-} {
+export function useGetBanks<TData = Awaited<ReturnType<typeof getBanks>>, TError = ErrorType<ProblemDetails>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBanks>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBanks>>, TError> } {
+
   const queryOptions = getGetBanksQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
-    TData,
-    TError
-  > & {
-    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBanks>>, TError>
-  }
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getBanks>>, TError> };
 
-  return withQueryKey(query, queryOptions.queryKey)
+  return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+

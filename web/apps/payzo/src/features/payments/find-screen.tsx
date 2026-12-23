@@ -18,6 +18,7 @@ import { problemOf, recordProblem, refusalOf } from "@/shared/api/problem-of"
 import { ServerError } from "@/shared/api/send"
 import { usePageTitle } from "@/shared/page-title"
 import { TopRow } from "@/shared/top-row"
+import "@/shared/i18n/customer-words"
 import { growPanel, nameComes } from "./movement"
 import { usePaying } from "./paying"
 import "./pay-words"
@@ -257,14 +258,16 @@ function NotFound({ error }: { error: Error }) {
         </Answer>
       )
     case "too-many-people": {
-      const { most, retryAfterSeconds } =
+      const { answer, retryAfterSeconds } =
         error instanceof ServerError ? error : {}
+      const policy = answer?.headers.get("RateLimit-Policy")
+      const most = /;q=(\d+)/.exec(policy ?? "")?.[1]
       const wait = waitText(retryAfterSeconds ?? 3600, look)
       return (
         <Answer title={t("pay.find.tooMany")}>
           {most
             ? t("pay.find.tooManyText", {
-                number: inDigits(String(most), look),
+                number: inDigits(most, look),
                 wait,
               })
             : t("pay.find.tooManyTextShort", { wait })}

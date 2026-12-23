@@ -1,5 +1,16 @@
 import { wantsLessMotion } from "@payzo/ui/lib/motion"
-import { fadeAway, FALL, LIVELY, move, OUT, SOFT, UP } from "@/shared/movement"
+import {
+  DOWN,
+  fadeAway,
+  FALL,
+  IN_AND_OUT,
+  LIVELY,
+  move,
+  OUT,
+  passOn,
+  SOFT,
+  UP,
+} from "@/shared/movement"
 
 /*
  * How the money moves on the way to somebody, as chosen in docs/brand/new-look/build-the-mix.md, sections 7 and 12.10. It never
@@ -317,23 +328,23 @@ export function roll(panel: Element, place: Place, wentOver: boolean) {
   // The second one goes on where the first has ended. Until then, it doesn't count.
   const path = wentOver
     ? [
-        { transform: to(17, 0), easing: "ease-in" },
+        { transform: to(17, 0), easing: DOWN },
         { transform: to(28, 0.56), offset: 0.16 },
-        { transform: to(71, 0.56), offset: 0.46, easing: "ease-out" },
-        { transform: to(74, 0.56), offset: 0.52, easing: "ease-in" },
-        { transform: to(28, 0.56), offset: 0.84, easing: "ease-in" },
+        { transform: to(71, 0.56), offset: 0.46, easing: UP },
+        { transform: to(74, 0.56), offset: 0.52, easing: DOWN },
+        { transform: to(28, 0.56), offset: 0.84, easing: DOWN },
         { transform: to(17, 0) },
       ]
     : place === "mine"
       ? [
-          { transform: to(17, 0), easing: "ease-in-out" },
-          { transform: to(27, 0.56), offset: 0.4, easing: "ease-in-out" },
-          { transform: to(17, 0), offset: 0.74, easing: "ease-out" },
+          { transform: to(17, 0), easing: IN_AND_OUT },
+          { transform: to(27, 0.56), offset: 0.4, easing: IN_AND_OUT },
+          { transform: to(17, 0), offset: 0.74, easing: UP },
           { transform: to(19, 0.06), offset: 0.86 },
           { transform: to(17, 0) },
         ]
       : [
-          { transform: to(17, 0), easing: "ease-in" },
+          { transform: to(17, 0), easing: DOWN },
           {
             transform: to(28, 0.56),
             offset: 0.3,
@@ -353,7 +364,7 @@ export function roll(panel: Element, place: Place, wentOver: boolean) {
 export function rollOn(panel: Element, from: Place, to: Place) {
   const rail = panel.querySelector("[data-rail]")
   const ball = rail?.querySelector("[data-ball]")
-  if (!rail || !ball || to === "nowhere") return
+  if (!rail || ball == null || to === "nowhere") return
   const place = PLACES[from === "nowhere" ? "mine" : from]
   move(
     ball,
@@ -367,6 +378,18 @@ export function rollOn(panel: Element, from: Place, to: Place) {
     ],
     { duration: 1000, easing: "cubic-bezier(.4, 0, .3, 1)" },
   )
+}
+
+/** For a link from here to a screen with the bar, which comes up again there. */
+export const bringsBar = {
+  onClick: () => {
+    passOn((bar) => {
+      move(bar, [{ transform: "translateY(150%)" }, { transform: "none" }], {
+        duration: 500,
+        easing: OUT,
+      })
+    })
+  },
 }
 
 /** The payment has landed in a list. */

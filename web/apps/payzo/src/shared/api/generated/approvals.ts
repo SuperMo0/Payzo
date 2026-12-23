@@ -4,250 +4,196 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import { useMutation } from "@tanstack/react-query"
+import {
+  useMutation
+} from '@tanstack/react-query';
 import type {
   MutationFunction,
   QueryClient,
   UseMutationOptions,
-  UseMutationResult,
-} from "@tanstack/react-query"
+  UseMutationResult
+} from '@tanstack/react-query';
 
-import { ApprovalResponse, PasskeyOptionsResponse } from "./model"
+import {
+  ApprovalResponse,
+  PasskeyOptionsResponse
+} from './model';
 import type {
   ApprovalOptionsRequest,
   ApprovalRequest,
-  ProblemDetails,
-} from "./model"
+  ProblemDetails
+} from './model';
 
-import { request } from "../request"
-import type { ErrorType } from "../request"
+import { request } from '../request';
+import type { ErrorType } from '../request';
 
-type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1]
 
-const getHeaders = (
-  ...sources: (
-    | RequestInit["headers"]
-    | Record<
-        string,
-        string | number | boolean | bigint | readonly string[] | undefined
-      >
-  )[]
-) => {
-  const seen = new Set<string>()
-  const layers: [string, string | readonly string[]][][] = []
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
   for (const source of sources.reverse()) {
-    if (!source) continue
-    const entries =
-      source instanceof Headers
-        ? source.entries()
-        : Symbol.iterator in source
-          ? Array.from(
-              source as Iterable<Iterable<string>>,
-              (entry) => Array.from(entry) as [string, string],
-            )
-          : Object.entries<
-              string | number | boolean | bigint | readonly string[] | undefined
-            >(source)
-    const layer: [string, string | readonly string[]][] = []
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
     for (const [name, value] of entries) {
-      if (value !== undefined && !seen.has(name.toLowerCase()))
-        layer.push([name, typeof value === "object" ? value : String(value)])
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
     }
-    for (const [name] of layer) seen.add(name.toLowerCase())
-    layers.push(layer)
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
   }
-  return Object.fromEntries(layers.reverse().flat()) as Extract<
-    RequestInit["headers"],
-    Record<string, unknown>
-  >
-}
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
 
 export const getGetApprovalOptionsUrl = () => {
+
+
+
+
   return `/api/v1/approvals/options`
 }
 
 /**
  * @summary What the browser needs to approve one thing with Face ID or a fingerprint. It works once, for five minutes.
  */
-export const getApprovalOptions = async (
-  approvalOptionsRequest: ApprovalOptionsRequest,
-  options?: Parameters<typeof request>[1],
-): Promise<PasskeyOptionsResponse> => {
-  return request<PasskeyOptionsResponse>(getGetApprovalOptionsUrl(), {
+export const getApprovalOptions = async (approvalOptionsRequest: ApprovalOptionsRequest, options?: Parameters<typeof request>[1]): Promise<PasskeyOptionsResponse> => {
+
+  return request<PasskeyOptionsResponse>(getGetApprovalOptionsUrl(),
+  {
     ...options,
-    method: "POST",
-    headers: getHeaders(
-      { "Content-Type": "application/json" },
-      options?.headers,
-    ),
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(approvalOptionsRequest),
-    schema: PasskeyOptionsResponse,
-  })
-}
-
-export const getGetApprovalOptionsMutationKey = () =>
-  ["getApprovalOptions"] as const
-
-export const getGetApprovalOptionsMutationOptions = <
-  TError = ErrorType<ProblemDetails>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof getApprovalOptions>>,
-    TError,
-    GetApprovalOptionsMutationVariables,
-    TContext
-  >
-  request?: SecondParameter<typeof request>
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof getApprovalOptions>>,
-  TError,
-  GetApprovalOptionsMutationVariables,
-  TContext
-> => {
-  const mutationKey = getGetApprovalOptionsMutationKey()
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined }
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof getApprovalOptions>>,
-    GetApprovalOptionsMutationVariables
-  > = (props) => {
-    const { data } = props ?? {}
-
-    return getApprovalOptions(data, requestOptions)
+    schema: PasskeyOptionsResponse
   }
+);}
 
-  return { mutationFn, ...mutationOptions }
-}
 
-export type GetApprovalOptionsMutationResult = NonNullable<
-  Awaited<ReturnType<typeof getApprovalOptions>>
->
-export type GetApprovalOptionsMutationBody = ApprovalOptionsRequest
-export type GetApprovalOptionsMutationError = ErrorType<ProblemDetails>
-export type GetApprovalOptionsMutationVariables = {
-  data: ApprovalOptionsRequest
-}
 
-/** @summary What the browser needs to approve one thing with Face ID or a fingerprint. It works once, for five minutes. */
-export const useGetApprovalOptions = <
-  TError = ErrorType<ProblemDetails>,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof getApprovalOptions>>,
-      TError,
-      GetApprovalOptionsMutationVariables,
-      TContext
-    >
-    request?: SecondParameter<typeof request>
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof getApprovalOptions>>,
-  TError,
-  GetApprovalOptionsMutationVariables,
-  TContext
-> => {
-  return useMutation(getGetApprovalOptionsMutationOptions(options), queryClient)
-}
-export const getApproveUrl = () => {
+
+
+export const getGetApprovalOptionsMutationKey = () => ['getApprovalOptions'] as const;
+
+export const getGetApprovalOptionsMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getApprovalOptions>>, TError,GetApprovalOptionsMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof getApprovalOptions>>, TError,GetApprovalOptionsMutationVariables, TContext> => {
+
+const mutationKey = getGetApprovalOptionsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getApprovalOptions>>, GetApprovalOptionsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getApprovalOptions(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetApprovalOptionsMutationResult = NonNullable<Awaited<ReturnType<typeof getApprovalOptions>>>
+    export type GetApprovalOptionsMutationBody = ApprovalOptionsRequest
+    export type GetApprovalOptionsMutationError = ErrorType<ProblemDetails>
+    export type GetApprovalOptionsMutationVariables = {data: ApprovalOptionsRequest}
+
+    /** @summary What the browser needs to approve one thing with Face ID or a fingerprint. It works once, for five minutes. */
+export const useGetApprovalOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getApprovalOptions>>, TError,GetApprovalOptionsMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof getApprovalOptions>>,
+        TError,
+        GetApprovalOptionsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetApprovalOptionsMutationOptions(options), queryClient);
+    }
+    export const getApproveUrl = () => {
+
+
+
+
   return `/api/v1/approvals`
 }
 
 /**
  * @summary Approves one thing with the PIN, Face ID or a fingerprint. The next request does it, within five minutes.
  */
-export const approve = async (
-  approvalRequest: ApprovalRequest,
-  options?: Parameters<typeof request>[1],
-): Promise<ApprovalResponse> => {
-  return request<ApprovalResponse>(getApproveUrl(), {
+export const approve = async (approvalRequest: ApprovalRequest, options?: Parameters<typeof request>[1]): Promise<ApprovalResponse> => {
+
+  return request<ApprovalResponse>(getApproveUrl(),
+  {
     ...options,
-    method: "POST",
-    headers: getHeaders(
-      { "Content-Type": "application/json" },
-      options?.headers,
-    ),
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(approvalRequest),
-    schema: ApprovalResponse,
-  })
-}
-
-export const getApproveMutationKey = () => ["approve"] as const
-
-export const getApproveMutationOptions = <
-  TError = ErrorType<ProblemDetails>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof approve>>,
-    TError,
-    ApproveMutationVariables,
-    TContext
-  >
-  request?: SecondParameter<typeof request>
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof approve>>,
-  TError,
-  ApproveMutationVariables,
-  TContext
-> => {
-  const mutationKey = getApproveMutationKey()
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined }
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof approve>>,
-    ApproveMutationVariables
-  > = (props) => {
-    const { data } = props ?? {}
-
-    return approve(data, requestOptions)
+    schema: ApprovalResponse
   }
+);}
 
-  return { mutationFn, ...mutationOptions }
-}
 
-export type ApproveMutationResult = NonNullable<
-  Awaited<ReturnType<typeof approve>>
->
-export type ApproveMutationBody = ApprovalRequest
-export type ApproveMutationError = ErrorType<ProblemDetails>
-export type ApproveMutationVariables = { data: ApprovalRequest }
 
-/** @summary Approves one thing with the PIN, Face ID or a fingerprint. The next request does it, within five minutes. */
-export const useApprove = <
-  TError = ErrorType<ProblemDetails>,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof approve>>,
-      TError,
-      ApproveMutationVariables,
-      TContext
-    >
-    request?: SecondParameter<typeof request>
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof approve>>,
-  TError,
-  ApproveMutationVariables,
-  TContext
-> => {
-  return useMutation(getApproveMutationOptions(options), queryClient)
-}
+
+
+export const getApproveMutationKey = () => ['approve'] as const;
+
+export const getApproveMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approve>>, TError,ApproveMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof approve>>, TError,ApproveMutationVariables, TContext> => {
+
+const mutationKey = getApproveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approve>>, ApproveMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  approve(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveMutationResult = NonNullable<Awaited<ReturnType<typeof approve>>>
+    export type ApproveMutationBody = ApprovalRequest
+    export type ApproveMutationError = ErrorType<ProblemDetails>
+    export type ApproveMutationVariables = {data: ApprovalRequest}
+
+    /** @summary Approves one thing with the PIN, Face ID or a fingerprint. The next request does it, within five minutes. */
+export const useApprove = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approve>>, TError,ApproveMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approve>>,
+        TError,
+        ApproveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApproveMutationOptions(options), queryClient);
+    }

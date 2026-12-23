@@ -4,12 +4,12 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from "zod/mini"
+import * as zod from 'zod/mini';
 
 export const BotCheckQuestion = /*#__PURE__*/ zod.object({
-  parameters: /*#__PURE__*/ zod.unknown(),
-  signature: /*#__PURE__*/ zod.string(),
+  "parameters": /*#__PURE__*/ zod.unknown(),
+  "signature": /*#__PURE__*/ zod.string()
 })
 
-export type BotCheckQuestion = zod.input<typeof BotCheckQuestion>
-export type BotCheckQuestionOutput = zod.output<typeof BotCheckQuestion>
+export type BotCheckQuestion = zod.input<typeof BotCheckQuestion>;
+export type BotCheckQuestionOutput = zod.output<typeof BotCheckQuestion>;

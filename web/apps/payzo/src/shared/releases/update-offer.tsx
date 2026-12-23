@@ -1,6 +1,7 @@
 import { Button } from "@payzo/ui/button"
 import { useTranslation } from "react-i18next"
 import { OfferCard } from "@/shared/offer-card"
+import "@/shared/i18n/customer-words"
 import { decideLater, loadNewRelease, useNewRelease } from "./releases"
 
 /**

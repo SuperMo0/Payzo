@@ -4,15 +4,14 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from "zod/mini"
+import * as zod from 'zod/mini';
 
-export const findRecipientBodyPhoneMax = 50
+export const findRecipientBodyPhoneMax = 50;
+
 
 export const FindRecipientBody = /*#__PURE__*/ zod.object({
-  phone: /*#__PURE__*/ zod
-    .string()
-    .check(/*#__PURE__*/ zod.maxLength(findRecipientBodyPhoneMax)),
+  "phone": /*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.maxLength(findRecipientBodyPhoneMax))
 })
 
-export type FindRecipientBody = zod.input<typeof FindRecipientBody>
-export type FindRecipientBodyOutput = zod.output<typeof FindRecipientBody>
+export type FindRecipientBody = zod.input<typeof FindRecipientBody>;
+export type FindRecipientBodyOutput = zod.output<typeof FindRecipientBody>;

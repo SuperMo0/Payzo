@@ -175,24 +175,6 @@
     0.26em,
     min(0.875rem, 6.5cqi)
   ); /* the sign beside a large amount */
-  --text-arrived: min(5.375rem, 21cqi); /* what the page after sending says */
-  --text-arrived--line-height: 1.16;
-  --text-arrived--letter-spacing: -0.05em;
-  --text-said: min(3.5625rem, 15cqi); /* what became of a payment */
-  --text-said--line-height: 1.25;
-  --text-said--letter-spacing: -0.02em;
-  --text-said-long: min(
-    2.5625rem,
-    11cqi
-  ); /* the same, if it takes more letters */
-  --text-said-long--line-height: 1.3;
-  --text-said-long--letter-spacing: -0.02em;
-  --text-moved: min(
-    1.8125rem,
-    7.6cqi
-  ); /* an amount above the ball that shows where the money is */
-  --text-moved--line-height: 1.2;
-  --text-moved--letter-spacing: -0.03em;
   --text-giant: min(9rem, 40vw); /* one number that a whole screen is about */
   --text-giant--line-height: 1.1;
   --text-typed: clamp(
