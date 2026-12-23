@@ -82,7 +82,7 @@ internal sealed partial class CarryPayments(
                         log.Counted(counted);
                     }
 
-                    _countNext = time.GetUtcNow() + CountEvery;
+                    _countNext = time.GetUtcNow() + (CountEvery / 1_000);
                 }
 
                 if (!isAnyLeft) // otherwise the next look leaves that bank out, and finds what stood behind it
@@ -121,6 +121,11 @@ internal sealed partial class CarryPayments(
     private async Task<IReadOnlyList<DuePayment>> FindDueAsync(IQueryable<Payment> unfinished, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
+        if (now >= _countNext)
+        {
+            log.Counted(await CountAsync(unfinished, cancellationToken));
+        }
+
         var (full, onlyForNew) = places.Look();
         return await unfinished
             .Where(payment => payment.NextAt <= now && !full.Contains(payment.FromBank) && (payment.SentAt == null || !onlyForNew.Contains(payment.FromBank)))

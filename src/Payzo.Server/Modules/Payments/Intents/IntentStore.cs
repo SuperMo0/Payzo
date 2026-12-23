@@ -89,6 +89,7 @@ internal sealed partial class IntentStore(
         var intent = await database.Intents.AsNoTracking().SingleOrDefaultAsync(intent => intent.Id == id, cancellationToken);
         if (intent is null)
         {
+            await database.Database.AsCustomerAsync(id, customer, () => Task.CompletedTask, cancellationToken);
             return null;
         }
 
