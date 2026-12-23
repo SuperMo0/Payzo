@@ -1,5 +1,13 @@
 import { expect, type Page, test as visitor } from "@playwright/test"
-import { FIRST_SCREEN, signUp, start, test as customer } from "../customer.ts"
+import {
+  askingForCode,
+  codeFor,
+  FIRST_SCREEN,
+  signUp,
+  start,
+  tapPin,
+  test as customer,
+} from "../customer.ts"
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 })
 const startLink = (page: Page) =>
@@ -150,6 +158,45 @@ visitor(
     // Nothing of the screens before is left.
     await expect(page.locator("[inert]")).toHaveCount(0)
     await expect(startLink(page)).toHaveCount(0)
+  },
+)
+
+visitor(
+  "with the last digit of the PIN, the bar becomes the one with the places, and is never gone",
+  async ({ page }) => {
+    const phone = await signUp(page)
+    await page.context().clearCookies()
+    await expect(await askingForCode(page.request, phone)).toBeOK()
+    const code = await codeFor(page.request, phone)
+    await expect(
+      await page.request.post("/api/v1/sign-in/code/check", { data: { code } }),
+    ).toBeOK()
+    await page.goto("/sign-in/pin")
+    await expect(page.locator("[data-stage=bar]")).toBeVisible()
+    await page.waitForLoadState("networkidle")
+    // Looks at every picture that the phone draws.
+    await page.evaluate(() => {
+      const seen = { pictures: 0, without: 0 }
+      const look = () => {
+        seen.pictures++
+        if (!document.querySelector("[data-stage], nav")) seen.without++
+        requestAnimationFrame(look)
+      }
+      look()
+      Object.assign(window, { seen })
+    })
+
+    await tapPin(page)
+
+    await expect(title(page)).toHaveText(HOME)
+    await expect(page.getByRole("navigation").getByRole("link")).toHaveCount(5)
+    const seen = await page.evaluate(
+      () => (window as unknown as { seen: Record<string, number> }).seen,
+    )
+    expect(seen.pictures).toBeGreaterThan(10)
+    expect(seen.without).toBe(0)
+    await settled(page)
+    await expect(page.locator("[data-part=light]")).toHaveCount(0)
   },
 )
 

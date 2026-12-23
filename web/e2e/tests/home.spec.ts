@@ -171,9 +171,9 @@ test("when money arrives nowhere, Home says so first, and still shows what is th
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "أهلاً بك في بايزو",
   )
-  await expect(page.getByRole("main").getByRole("status")).toContainText(
-    "لا يستطيع أحد إرسال المال إليك الآن",
-  )
+  await expect(
+    page.getByText("لا يستطيع أحد إرسال المال إليك الآن"),
+  ).toBeInViewport()
   await expect(amounts(page)).toHaveText(["48,250 ل.س", "12,400.50 ل.س"])
   await expect(page.getByText("لاستلام المال")).toBeHidden()
   await expectOneSignal(page)
