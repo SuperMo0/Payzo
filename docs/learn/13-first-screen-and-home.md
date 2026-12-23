@@ -18,13 +18,15 @@ Home shows what is in the bank, large, with Send and Receive below it. Somebody 
 | `web/apps/payzo/src/routes/_visitor` | The addresses for people who aren't signed in. |
 | `web/apps/payzo/src/features/home`, `banks`, `payments` | The three parts of Home. |
 | `web/packages/ui/src/tab-bar.tsx`, `seat.svg` | The bar, and the shape of the round place in it. |
-| `web/apps/payzo/src/shared/movement.ts` | What screens tell each other about a movement. |
+| `web/apps/payzo/src/shared/movement.ts` | How anything moves to its place, what ends it, and what screens tell each other about it. |
 
 ## Ideas worth knowing
 
 **First the end, then the way.** How does a large ball become a small one? You could tell the browser: "every moment, make it a little smaller". Then it has to work out the whole page sixty times a second, and a cheap phone can't keep up. We do it the other way round. The ball is small at once, in its new place. Then we ask how large it was before and where, and let the browser *draw* it like that for a moment, and let go. The page is worked out only once. This trick is called FLIP: first, last, invert, play.
 
-It has a second advantage. The ball really is in its new place from the start, and only looks as if it were still on its way. So you can tap anything at any moment, and when you do, the picture simply jumps to where everything is already.
+**A button is where it is drawn.** While a button is on its way, a finger finds it where it looks to be, and not where it will end. So somebody who knows the place taps too early and hits nothing. That's why the first touch ends every movement at once, before the browser looks what is under the finger. By then the button is there. The first key ends it too, or the first digits of a phone number would get lost. Our first test for this didn't notice the mistake, because it sent the tap straight to the button. Now it touches the glass, like a finger.
+
+**Who presses with a keyboard must stay where they are.** The eye hides the balance. In our first version, React built that part of the page anew each time, with another eye that looked the same. With a finger you see no difference. But the keyboard's place was on the old eye, and it was gone. So the eye now stays, and only the number above it changes.
 
 **React throws the old screen away.** When you go to another screen, React removes the old one, and then there is nothing left that could move. So the picture isn't part of either screen. It lies around both and stays when they change. But React has changed the page before we can ask where the ball was. Only one old kind of component, a class, gets a chance to look right before that. It's the only class in the app.
 
@@ -58,10 +60,11 @@ The measurement ran on a computer without a graphics chip, while other work was 
 
 ## How we know it works
 
-- **Start works at once,** also while the coins are still falling, and a tap in the middle ends the movement.
+- **Start works at once,** also while the coins are still falling or somebody has just gone back. A test touches the place where the button will be, at four moments.
 - **Back and forth and back:** after going to the phone number and back several times, nothing of the old screens is left in the page.
 - **Only cheap things move.** A test asks the browser what is moving and stops anything but position, size and transparency.
 - **No line in the seat.** A test takes a picture of the gap beside Scan, on four kinds of screens, and counts its colours. There may be only one.
+- **No word is covered,** also on a small phone with text twice as large. A test compares the place of every line with every box that comes after it.
 - **The smallest phone:** two payments have to fit above Scan on a screen of 320 by 568.
 - **A picture that comes late moves nothing,** and one that never comes is not missed.
 
