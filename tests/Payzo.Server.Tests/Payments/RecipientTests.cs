@@ -66,6 +66,25 @@ public sealed class RecipientTests(PayzoServer server)
         }
     }
 
+    /// <summary>
+    /// A name stands beside an amount, on a receipt and in a warning. A bank's own system can have signs in it that nobody sees, and
+    /// some of them turn around what stands beside them. The person can't help that, so their account is linked all the same.
+    /// </summary>
+    [Fact]
+    public async Task A_name_from_a_bank_has_no_signs_in_it_that_nobody_sees()
+    {
+        var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
+        const string clean = "سلمى الحسيني\u200F"; // Arabic keyboards add this last one, and it does no harm
+        await server.RenameAtTheBankAsync(recipient.Phone, "\u202E سلمى\t\u2066\nالحسيني\u200F\u2069\u2028", "jasmine");
+        Assert.Equal(HttpStatusCode.NoContent, (await recipient.Browser.LinkAsync(server.Bank, "jasmine", Linking.UseAccount)).Status);
+
+        Assert.Equal(clean, (await FindAsync(payer.Browser, recipient.Phone)).Body.GetProperty("name").GetString());
+        Assert.Equal(clean, (await recipient.Browser.GetAsync("/me")).Body.GetProperty("name").GetString());
+        // It is the same when it is looked at once more, right before the payment is saved.
+        var payment = await payer.PayAsync(recipient, 100);
+        Assert.Equal(clean, (await payer.UntilAsync(payment, "completed")).Body.GetProperty("person").GetString());
+    }
+
     /// <summary>Money would go nowhere. The person themselves reads in the app that they have to choose another account.</summary>
     [Fact]
     public async Task Somebody_whose_receiving_account_cannot_be_used_is_not_on_Payzo_until_they_choose_another()

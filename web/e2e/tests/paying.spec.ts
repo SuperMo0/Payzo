@@ -143,11 +143,19 @@ test("while the bank says nothing, nobody reads that the money left or arrived, 
   const me = await withBank(page)
   await upToPin(page, other, "1000")
   const letAnswer = await silenceBank(me)
+  const pad = page.getByRole("group", { name: "اكتب رقمك السري" })
+  await pad.evaluate((it) => (it.dataset.same = "yes"))
+  const isAccepted = page.waitForResponse(PAY)
 
   await tapPin(page)
 
   await expect(page.getByText("نسأل البنك…").first()).toBeVisible()
   await expect(page.getByRole("link")).toHaveCount(0) // no way back into what was approved
+  // When the server has taken it, nothing jumps: it is still the same pad, and whoever uses a keyboard is where they were.
+  await isAccepted
+  await expect.poll(() => paymentsOf(page)).toHaveLength(1)
+  await expect(pad).toHaveAttribute("data-same", "yes")
+  await expect(button(page, "6")).toBeFocused()
   await expect(title(page)).toHaveText("ما زلنا نسأل البنك", {
     timeout: 20_000,
   })
@@ -282,6 +290,99 @@ test("the same amount to the same person is asked about first, and the strong an
   await pinIsWanted(page)
   await page.reload()
   await expect(sheet(page)).toBeVisible()
+})
+
+test.describe("while the question about the same payment isn't there yet", () => {
+  test.use({ serviceWorkers: "block" }) // it would answer in place of `page.route`
+
+  test("no PIN is taken, also if its file never comes, and then one tap asks for it again", async ({
+    page,
+    other,
+  }) => {
+    await withBank(page)
+    await payQuietly(page, other.number, 100_000)
+    const file = /\/assets\/same-payment-[\w-]{8}\.js/
+    const pad = page.getByRole("group", { name: "اكتب رقمك السري" })
+    let arrives = () => {}
+    const wait = new Promise<void>((resolve) => (arrives = resolve))
+    await page.route(file, async (route) => {
+      await wait
+      await route.continue()
+    })
+    await page.goto(
+      `/pay/approve/${await prepare(page, other.number, 100_000)}`,
+    )
+
+    await expect(title(page)).toContainText(other.name)
+    await expect(pad).toHaveCount(0)
+    arrives()
+    await expect(sheet(page)).toBeVisible()
+    await expect(pad).toHaveCount(0)
+
+    await page.unroute(file)
+    await page.route(file, (route) => route.abort())
+    await page.reload()
+    await expect(alert(page)).toBeVisible()
+    await expect(pad).toHaveCount(0)
+    await page.unroute(file)
+    await button(page, "حاول مرة أخرى").tap()
+    await expect(sheet(page)).toBeVisible()
+    await button(page, "نعم، ادفع مرة أخرى").tap()
+    await pinIsWanted(page)
+  })
+
+  test("what somebody has typed survives a part of the page that doesn't come", async ({
+    page,
+    other,
+  }) => {
+    await withBank(page, [JASMINE, CLOUD])
+    await payQuietly(page, other.number, 100_000)
+    const files = /\/assets\/(same-payment|choose-account|sheet)-[\w-]{8}\.js/
+    await page.route(files, (route) => route.abort())
+    await page.goto("/")
+    await choosePerson(page, other)
+    await tapKeys(page, "1000")
+
+    // Which account, and the question whether to pay the same again.
+    for (const name of ["غيّر الحساب الذي ترسل منه", "متابعة"]) {
+      await page.getByRole("button", { name }).tap()
+      await expect(alert(page)).toContainText("حاول مرة أخرى")
+      await expect(amounts(page)).toContainText("1,000")
+      await expect(title(page)).toContainText(other.name)
+    }
+
+    await page.unroute(files)
+    await button(page, "متابعة").tap()
+    await expect(sheet(page)).toBeVisible()
+  })
+})
+
+test("what was paid since a payment was prepared is asked about first, and the answer counts for a new one", async ({
+  page,
+  other,
+}) => {
+  await withBank(page)
+  await upToPin(page, other, "1000")
+  // Now and then this page asks how its payment stands. Here, whoever types is faster.
+  await page.route("**/payment-intents/*", (route) => route.abort())
+  await payQuietly(page, other.number, 100_000) // in another window
+  await tapPin(page)
+
+  await expect(page).toHaveURL("/pay/amount")
+  await page.unrouteAll()
+  await expect(alert(page)).toHaveText(
+    "دفعت هذا المبلغ لهذا الشخص قبل قليل. تابع، وسنسألك إن كنت تريد الدفع مرة أخرى.",
+  )
+  await expect(amounts(page)).toContainText("1,000")
+  expect(await paymentsOf(page)).toHaveLength(1)
+
+  await button(page, "متابعة").tap()
+  await expect(sheet(page)).toHaveAccessibleName("دفعت هذا المبلغ قبل قليل")
+  await button(page, "نعم، ادفع مرة أخرى").tap()
+  await pinIsWanted(page)
+  await tapPin(page)
+  await endsWith(page, "وصلت!")
+  expect(await paymentsOf(page)).toHaveLength(2)
 })
 
 for (const [why, problem, says] of [
@@ -422,8 +523,18 @@ test.describe("with a number that was copied somewhere", () => {
 
     await expect(page.getByRole("status").getByText(name)).toBeVisible()
 
-    // A number from another country, with and without its plus. Ten of its digits would be somebody else's number here.
-    for (const foreign of ["+961 70 123 456", "961 70 123 456"]) {
+    // A number from another country, with and without its plus, and two in one text. Ten digits of each would be somebody's number
+    // here. What can be a phone number stays as it was pasted, and nobody is looked up.
+    const asked: string[] = []
+    page.on("request", (request) => {
+      if (request.url().endsWith("/recipients/search"))
+        asked.push(request.url())
+    })
+    for (const [foreign, stays] of [
+      ["+961 70 123 456", "+96170123456"],
+      ["961 70 123 456", "96170123456"],
+      [`0${number} / 0933123456`, ""],
+    ] as const) {
       await button(page, "حذف آخر رقم").tap()
       await page.evaluate(
         (text) => navigator.clipboard.writeText(text),
@@ -433,12 +544,67 @@ test.describe("with a number that was copied somewhere", () => {
       await expect(
         page.getByText("تأكد من الرقم. نحتاج إلى رقم هاتف محمول سوري."),
       ).toBeVisible()
+      await expect(
+        page.getByRole("textbox", { name: "رقم الهاتف" }),
+      ).toHaveValue(stays)
+      await expect(page.getByText(name)).toBeHidden()
     }
-    await expect(page.getByRole("textbox", { name: "رقم الهاتف" })).toHaveValue(
-      "",
-    )
-    await expect(page.getByText(name)).toBeHidden()
+    expect(asked).toEqual([])
   })
+})
+
+test("every digit counts, however somebody types: no part of a number is taken for somebody else's", async ({
+  page,
+  other,
+}) => {
+  await withBank(page)
+  await page.goto("/pay/phone")
+  const { number, name } = other
+  const field = page.getByRole("textbox", { name: "رقم الهاتف" })
+  const status = page.getByRole("status")
+  const found = page.getByRole("status").getByText(name)
+  const next = button(page, "متابعة")
+  const asked: unknown[] = []
+  page.on("request", (request) => {
+    if (request.url().endsWith("/recipients/search"))
+      asked.push(request.postDataJSON())
+  })
+
+  // On our keys, with the country's code, whose first nine digits look like a whole number.
+  await expect(button(page, "لصق")).toBeVisible()
+  await tapKeys(page, `963${number.slice(0, 6)}`)
+  await next.tap(TOO_EARLY)
+  await expect(status).toContainText(["ينقصه 3 أرقام."])
+  await tapKeys(page, number.slice(6))
+  await expect(found).toBeVisible()
+
+  // One too many is nobody's number, at once, and one tap takes it away again.
+  await tapKeys(page, "7")
+  await expect(found).toBeHidden()
+  await expect(status).toContainText(["فيه رقم زائد."])
+  await next.tap(TOO_EARLY)
+  await expect(page).toHaveURL("/pay/phone")
+  await button(page, "حذف آخر رقم").tap()
+  await expect(found).toBeVisible()
+
+  // On a real keyboard, and pasted there.
+  for (const typed of [`+963${number}`, `00963${number}`, number]) {
+    await field.fill("")
+    await field.pressSequentially(typed)
+    await expect(found).toBeVisible()
+  }
+  await field.fill(`+963 ${number.slice(0, 3)} ${number.slice(3, 6)}`)
+  await expect(found).toBeHidden()
+  await next.tap(TOO_EARLY)
+  await expect(status).toContainText(["ينقصه 3 أرقام."])
+  await field.fill(`0${number}`)
+  await field.press("End")
+  await field.press("5")
+  await expect(status).toContainText(["فيه رقم زائد."])
+
+  expect(new Set(asked.map((body) => JSON.stringify(body)))).toEqual(
+    new Set([JSON.stringify({ phone: `0${number}` })]),
+  )
 })
 
 test("a note goes along as people typed it, on one line and without signs that nobody sees", async ({
@@ -516,6 +682,38 @@ test("of several accounts somebody chooses the one that pays, and only its bank 
   await expect(from).toContainText(`${CLOUD}ينتهي بـ ${ending[1]!}`)
   await expect(from).not.toContainText("فيه") // this bank shows no balance
   await expect(from).toBeFocused()
+
+  // Whoever approves sees and hears which one it is, also of two at the same bank, and so does whoever has paid.
+  const account = `من حسابك في ${CLOUD}، ينتهي بـ ${ending[1]!}`
+  await tapKeys(page, "100")
+  await button(page, "متابعة").tap()
+  await pinIsWanted(page)
+  await expect(page.getByText(account)).toBeVisible()
+  await expect(
+    page.getByRole("group", { name: "اكتب رقمك السري" }),
+  ).toHaveAccessibleDescription(new RegExp(account))
+  await page.locator("header").getByRole("link").tap()
+
+  // It is gone meanwhile, for example because somebody has removed it on another phone.
+  await page.route("**/api/v1/linked-accounts", async (route) => {
+    const answer = await route.fetch()
+    const all = (await answer.json()) as object[]
+    await route.fulfill({ json: all.slice(0, 1) })
+  })
+  await page.getByRole("link", { name: "أضف ملاحظة" }).tap()
+  await button(page, "حفظ").tap()
+  await expect(alert(page)).toHaveText(
+    "لم يعد الحساب الذي كان هنا مرتبطاً. راجع الحساب الجديد، ثم تابع.",
+  )
+  await expect(page.getByRole("main")).toContainText(JASMINE)
+  await expect(amounts(page)).toContainText("100")
+  await button(page, "متابعة").tap()
+  await pinIsWanted(page)
+  await tapPin(page)
+  await endsWith(page, "وصلت!")
+  await expect(page.getByRole("main")).toContainText(
+    `${JASMINE}ينتهي بـ ${ending[0]!}`,
+  )
 })
 
 test("nothing about a payment stays in an address, a title, the console or the browser", async ({

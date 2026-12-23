@@ -6,7 +6,7 @@ import {
   expectOneSignal,
   LOOKS,
 } from "../accessibility.ts"
-import { refuse, tapPin } from "../customer.ts"
+import { refuse, signUp, tapPin } from "../customer.ts"
 import {
   button,
   choosePerson,
@@ -23,8 +23,10 @@ import {
   withBank,
 } from "../paying.ts"
 import {
+  type Change,
   dayOf,
   idOf,
+  intentOf,
   LONG_NAME,
   payment,
   STATES,
@@ -55,6 +57,44 @@ const withShare = (page: Page) =>
     }))
       Object.defineProperty(navigator, name, { value, configurable: true })
   })
+
+/** Notes every line that is drawn in a picture, and whether all of it is on it. */
+const noteDrawn = (page: Page) =>
+  page.addInitScript(() => {
+    const drawn: { text: string; fits: boolean }[] = []
+    Object.assign(window, { drawn })
+    const canvas = CanvasRenderingContext2D.prototype
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- it is called with its context below
+    const { fillText } = canvas
+    canvas.fillText = function (text, x, y) {
+      const { width } = this.measureText(text)
+      const left = { left: x, right: x - width, center: x - width / 2 }[
+        this.textAlign as "left"
+      ]
+      const { a: scale } = this.getTransform()
+      drawn.push({
+        text,
+        fits: left >= 0 && (left + width) * scale <= this.canvas.width,
+      })
+      fillText.call(this, text, x, y)
+    }
+  })
+const drawnOn = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as unknown as { drawn: { text: string; fits: boolean }[] }).drawn,
+  )
+
+/** Opens the page of an approval whose payment stands like this, as right after sending. */
+async function rightAfter(page: Page, change: Change) {
+  await signUp(page)
+  const intent = intentOf({ paymentId: idOf(0) })
+  await page.route("**/payment-intents/*", (route) =>
+    route.fulfill({ json: intent }),
+  )
+  await withPayments(page, change)
+  await page.goto(`/pay/approve/${intent.id}`)
+}
 
 test.describe("on a small, cheap phone", () => {
   test.use({
@@ -255,6 +295,7 @@ for (const [state, says, without] of [
     page,
   }) => {
     await withBank(page)
+    await noteDrawn(page)
     await withPayments(page, STATES[state]!)
     await page.goto(`/activity/${idOf(0)}`)
 
@@ -266,8 +307,15 @@ for (const [state, says, without] of [
     const receipt = button(page, "مشاركة الإيصال")
     if (state.startsWith("settled")) {
       await receipt.tap()
-      await expect(receiptOf(page)).toHaveAccessibleName(/خرجت من بنك المرسل/)
+      const line = "لم يؤكد أحد وصولها بعد."
+      await expect(receiptOf(page)).toHaveAccessibleName(
+        new RegExp(`خرجت من بنك المرسل\\. ${line}`),
+      )
       await expect(receiptOf(page)).not.toHaveAccessibleName(/وصلت/)
+      // Whoever gets the picture reads it too, and not only whoever hears it here.
+      await expect
+        .poll(async () => (await drawnOn(page)).map(({ text }) => text))
+        .toContain(line)
     } else await expect(receipt).toHaveCount(0)
   })
 
@@ -434,6 +482,114 @@ test("a browser that can't share saves the receipt", async ({ page }) => {
   await button(page, "حفظ الصورة").tap()
 
   expect((await saved).suggestedFilename()).toBe("payzo.png")
+})
+
+test("a name without a space, however long, stays on the receipt with all its letters", async ({
+  page,
+}) => {
+  const name = "عبدالرحمنمحمدنورالدينالحسينيالهاشميالدمشقي".repeat(2)
+  await signUp(page)
+  await noteDrawn(page)
+  await withPayments(page, { person: name })
+  await page.goto(`/activity/${idOf(0)}`)
+  await button(page, "مشاركة الإيصال").tap()
+  await expect(receiptOf(page)).toBeVisible()
+
+  await expect.poll(() => drawnOn(page)).not.toHaveLength(0)
+  const drawn = await drawnOn(page)
+  expect(drawn.filter(({ fits }) => !fits)).toEqual([])
+  expect(drawn.map(({ text }) => text).join("")).toContain(name)
+})
+
+for (const state of ["settled for too long", "stopped"])
+  test(`right after sending, a payment that is ${state} has a way out`, async ({
+    page,
+  }) => {
+    await rightAfter(page, STATES[state]!)
+    await expect(button(page, "انسخ رقم العملية")).toBeVisible()
+    await page.getByRole("link", { name: "تم", exact: true }).tap()
+    await expect(page).toHaveURL("/")
+  })
+
+test("when the page of an approval breaks, it says that nobody knows, and never to try again", async ({
+  page,
+}) => {
+  // No amount is below zero, so whoever has to write this one gives up.
+  await rightAfter(page, { state: "completed", amount: -1 })
+
+  await expect(title(page)).toHaveText("لا نعرف إن أُرسلت الدفعة")
+  await expect(page.getByRole("main")).toContainText("لا تدفع مرة أخرى")
+  await expect(page.getByRole("main")).not.toContainText("حاول مرة أخرى")
+  await page.getByRole("link", { name: "الحركات" }).tap()
+  await expect(page).toHaveURL("/activity")
+})
+
+test("a time that makes no sense is left out, and everything else is there", async ({
+  page,
+}) => {
+  const bad = { at: "soon", leftAt: "2026-13-41", usuallyBy: "never" }
+  await withBank(page)
+  await withPayments(page, { ...bad, state: "settled" }, { at: "soon" })
+  await page.goto("/")
+  await expect(page.getByRole("link", { name: "لمى حداد" })).toHaveCount(2)
+  await page.goto("/activity")
+  await expect(page.getByRole("link", { name: "لمى حداد" })).toHaveCount(2)
+  await page.goto(`/activity/${idOf(0)}`)
+  await expect(title(page)).toHaveText("خرجت من بنكك")
+  await expect(page.getByRole("main")).toContainText("البنك الآخر يضيفها الآن.")
+  await expect(page.getByRole("main")).not.toContainText(/Invalid|NaN|متى/)
+  await button(page, "مشاركة الإيصال").tap()
+  await expect(receiptOf(page)).toHaveAccessibleName(/رقم العملية/)
+  await expect(receiptOf(page)).not.toHaveAccessibleName(/Invalid|NaN|متى/)
+})
+
+test.describe("while a part of the app doesn't come", () => {
+  test.use({ serviceWorkers: "block" }) // it would answer in place of `page.route`
+
+  test("the page of a payment stays, and one more tap gets its receipt", async ({
+    page,
+  }) => {
+    const files = /\/assets\/(receipt-sheet|sheet)-[\w-]{8}\.js/
+    await signUp(page)
+    await page.route(files, (route) => route.abort())
+    await withPayments(page, {})
+    await page.goto(`/activity/${idOf(0)}`)
+
+    await button(page, "مشاركة الإيصال").tap()
+    await expect(page.getByRole("alert")).toContainText("حاول مرة أخرى")
+    await expect(title(page)).toHaveText("وصلت")
+
+    await page.unroute(files)
+    await button(page, "مشاركة الإيصال").tap()
+    await expect(receiptOf(page)).toBeVisible()
+    await expect(page.getByRole("alert")).toHaveCount(0)
+  })
+})
+
+test("while our server is down, the app asks how a payment stands less and less often", async ({
+  page,
+}) => {
+  await signUp(page)
+  await page.clock.install()
+  await withPayments(page, STATES.checking!)
+  await page.goto(`/activity/${idOf(0)}`)
+  await expect(title(page)).toHaveText("ما زلنا نسأل البنك")
+  let asked = 0
+  await page.route(`**/api/v1/payments/${idOf(0)}`, (route) => {
+    asked++
+    return refuse(route, 500, "x")
+  })
+
+  for (let second = 0; second < 100; second++) {
+    await page.clock.runFor(1_000)
+    // The answer has to arrive before the time goes on.
+    await page.evaluate(() => new Promise(requestAnimationFrame))
+  }
+
+  // Every second for 20 seconds, and every five after that: 36. With a second try each time it would be nearly twice as many.
+  expect(asked).toBeGreaterThan(25)
+  expect(asked).toBeLessThan(45)
+  await expect(title(page)).toHaveText("ما زلنا نسأل البنك") // what was known stays
 })
 
 test("without a name for the payer there is no receipt", async ({ page }) => {

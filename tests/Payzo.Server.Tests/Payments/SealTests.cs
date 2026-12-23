@@ -235,6 +235,23 @@ public sealed class SealTests(PayzoServer server)
         Assert.Equal(payer.Name, (await recipient.Browser.GetAsync($"/payments/{payment}")).Body.GetProperty("payer").GetString());
     }
 
+    /// <summary>Somebody deletes the payment itself and leaves what the two people see of it. The page still opens, only without a receipt.</summary>
+    [Fact]
+    public async Task A_payment_that_somebody_deleted_in_the_database_has_no_receipt_and_the_operator_hears_of_it()
+    {
+        await using var stage = Stage.Build(server);
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var payment = await payer.PayAsync(recipient, 100);
+        await stage.TurnAsync(payment);
+
+        await stage.AskAsync($"set session_replication_role = replica; delete from payments.payments where id = '{payment}'");
+
+        var seen = await payer.Browser.GetAsync($"/payments/{payment}");
+        Assert.Equal((HttpStatusCode.OK, JsonValueKind.Null), (seen.Status, seen.Body.GetProperty("payer").ValueKind));
+        Assert.Equal("completed", seen.Body.GetProperty("state").GetString());
+        Assert.Contains(stage.Log.All, line => line.StartsWith($"Payment {payment} is not in the database any more", StringComparison.Ordinal));
+    }
+
     /// <summary>Between seeing and approving, somebody exchanges what the person has seen.</summary>
     [Theory]
     [InlineData("amount = amount * 10")]

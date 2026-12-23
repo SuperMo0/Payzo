@@ -5,10 +5,12 @@ import {
   button,
   endsWith,
   paymentsOf,
+  pinIsWanted,
   test as withOther,
   title,
   upToPin,
 } from "../paying.ts"
+import { idOf, intentOf, STATES, withPayments } from "../payments.ts"
 import { type ReleaseServer, test as withServer } from "../release-server.ts"
 
 const test = mergeTests(withServer, withOther)
@@ -22,6 +24,25 @@ const NOT_ARRIVED =
 const nobodyKnows = (page: Page) => page.getByText("لا نعرف إن أُرسلت الدفعة.")
 type Other = Parameters<typeof upToPin>[1]
 const pad = (page: Page) => page.getByText("اكتب رقمك السري")
+
+/** Watches from now on, and says whether at any moment there was a pad that takes digits. */
+async function notePad(page: Page) {
+  const notes = await page.evaluateHandle(() => {
+    const notes = { tookDigits: false }
+    const look = () => {
+      const key = document.querySelector("main [role=group] [dir=ltr] button")
+      if (key?.ariaDisabled === "false") notes.tookDigits = true
+    }
+    look()
+    new MutationObserver(look).observe(document, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+    })
+    return notes
+  })
+  return () => notes.evaluate(({ tookDigits }) => tookDigits)
+}
 
 /** Somebody is about to pay 1,000 through a connection that can break. */
 async function aboutToPay(page: Page, server: ReleaseServer, other: Other) {
@@ -135,13 +156,20 @@ test("whoever opens the app again in the middle reads what became of it", async 
   await expect(title(page)).toContainText(other.name)
   await expect(page.getByText("1,000 ل.س")).toBeVisible()
 
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   server.losesAnswerOf = PAY
   await tapPin(page)
   await expect.poll(() => server.asked.includes(PAY)).toBe(true)
   await page.close()
 
+  // First without a connection: the phone has kept the page, and nobody knows what became of the payment.
+  server.reachable = false
   const again = await page.context().newPage()
   await again.goto(address)
+  await expect(title(again)).toHaveText("لا نعرف إن أُرسلت الدفعة")
+  await expect(again.getByRole("alert")).toContainText("لا تدفع مرة أخرى")
+  await expect(pad(again)).toBeHidden()
+  server.reachable = true
   await endsWith(again, /^وصلت!?$/)
   await expect(pad(again)).toBeHidden()
   await expectPaidOnce(again)
@@ -177,17 +205,86 @@ test("while nobody knows what became of it, the way back leads to the answer and
   other,
 }) => {
   await aboutToPay(page, server, other)
-  server.holdNext(PAY)
+  const backWhileAsking = async (pin?: string) => {
+    server.holdNext(PAY)
+    await tapPin(page, pin)
+    await expect.poll(() => server.holding).toBe(1)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/pay\/approve\//)
+    await expect(button(page, "متابعة")).toBeHidden()
+  }
+
+  // What the server says finds whoever has been away meanwhile: that nothing was sent, and why.
+  await backWhileAsking("135790")
+  server.letGo()
+  await expect(page.getByRole("alert")).toHaveText(
+    "الرقم السري غير صحيح. بقيت لك 4 محاولات.",
+  )
+
+  await backWhileAsking()
+  const tookDigits = await notePad(page)
+  server.letGo()
+  await endsWith(page, /^وصلت!?$/)
+  // Not for a moment: whoever types a PIN again believes that they pay again.
+  expect(await tookDigits()).toBe(false)
+  await expectPaidOnce(page)
+})
+
+test("a payment that turns up after no answer came stays on its page until the bank has said something", async ({
+  page,
+}) => {
+  const id = "01938f00-0000-7000-8000-00000000000a"
+  let intent = intentOf({ id })
+  await page.route("**/payment-intents/*", (route) =>
+    route.fulfill({ json: intent }),
+  )
+  await page.route(`**${PAY}`, (route) => refuse(route, 500, "x"))
+  await withPayments(page, STATES.sending!)
+  await page.goto(`/pay/approve/${id}`)
+  await pinIsWanted(page)
+  intent = intentOf({ id, paymentId: idOf(0) })
+
   await tapPin(page)
-  await expect.poll(() => server.holding).toBe(1)
+  await expect(title(page)).toHaveText("لم يصلنا جواب بعد")
+  const tookDigits = await notePad(page)
+
+  await expect(title(page)).toHaveText("نرسلها الآن")
+  await expect(page.getByText("لا تدفع مرة أخرى.")).toBeVisible()
+  expect(await tookDigits()).toBe(false)
+  await expect(pad(page)).toBeHidden()
+})
+
+test("payments that are locked while nobody knows what became of one don't claim that nothing was sent", async ({
+  page,
+  server,
+  other,
+}) => {
+  await aboutToPay(page, server, other)
+  await page.route("**/api/v1/me", async (route) => {
+    const answer = await route.fetch()
+    const me = (await answer.json()) as object
+    await route.fulfill({ json: { ...me, paymentLock: "newPin" } })
+  })
+  await page.route("**/payment-intents/*", (route) => route.abort())
+  server.losesAnswerOf = PAY
+  await tapPin(page)
+  await expect(nobodyKnows(page)).toBeVisible()
 
   await page.goBack()
 
   await expect(page).toHaveURL(/\/pay\/approve\//)
-  await expect(button(page, "متابعة")).toBeHidden()
-  server.letGo()
+  await expect(nobodyKnows(page)).toBeVisible()
+  await expect(page.getByRole("main")).not.toContainText("لم يُرسل شيء")
+  await page.unroute("**/payment-intents/*")
   await endsWith(page, /^وصلت!?$/)
-  await expectPaidOnce(page)
+
+  // Everywhere else it speaks only of the wrong PINs. Money can have left the account before them.
+  await page.goto(`${server.url}/pay`)
+  await expect(title(page)).toHaveText("أوقفنا الدفع")
+  await expect(page.getByRole("main")).toContainText(
+    "لم يُرسل شيء بهذه المحاولات.",
+  )
+  await expect(page.getByRole("main")).not.toContainText("مالك في حسابك")
 })
 
 test("an amount whose answer got lost is prepared once, and goes on where it was", async ({

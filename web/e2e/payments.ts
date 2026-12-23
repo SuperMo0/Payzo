@@ -1,9 +1,12 @@
 import type { Page } from "@playwright/test"
-import type { PaymentDetails } from "../apps/payzo/src/shared/api/generated/model"
+import type {
+  IntentResponse,
+  PaymentDetails,
+} from "../apps/payzo/src/shared/api/generated/model"
 
 // Payments in the place of the server's answers, for tests about how they look.
 
-type Change = Partial<PaymentDetails>
+export type Change = Partial<PaymentDetails>
 
 const MINUTE = 60_000
 /** Such as `ago(20)`, for twenty minutes ago. */
@@ -40,6 +43,23 @@ export const payment = (place: number, change: Change = {}): PaymentDetails => {
     isOverdue: false,
     isReported: false,
     payer: "رامي الخطيب",
+    ...change,
+  }
+}
+
+/** The same payment before anybody has approved it, or right after. */
+export const intentOf = (
+  change: Partial<IntentResponse> = {},
+): IntentResponse => {
+  const { id, amount, currency, person, account, note } = payment(0)
+  const period = { most: 5_000_000, left: 5_000_000, renewsAt: ago(-60) }
+  return {
+    ...{ id, amount, currency, fee: 0, recipient: person, from: account, note },
+    ...{ expiresAt: ago(-2), paymentId: null, samePayment: null },
+    sendingLimit: {
+      ...{ ...period, currency, kind: "day" },
+      ...{ today: period, thisMonth: period },
+    },
     ...change,
   }
 }
