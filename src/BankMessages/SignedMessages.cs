@@ -117,7 +117,6 @@ public sealed class SignedMessages(TimeProvider time)
     {
         var token = await Handler.ValidateTokenAsync(jwt, new TokenValidationParameters
         {
-            ValidTypes = [TypeOf(kind)],
             ValidAlgorithms = [SecurityAlgorithms.EcdsaSha256],
             ValidIssuer = sender,
             ValidAudience = receiver,
