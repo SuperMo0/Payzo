@@ -22,7 +22,6 @@ import "@/shared/i18n/customer-words"
 import { growPanel } from "./list-movement"
 import { nameComes } from "./movement"
 import { usePaying } from "./paying"
-import "@/features/banks/account-words"
 import "./pay-words"
 
 /** Only when it is new here. */
