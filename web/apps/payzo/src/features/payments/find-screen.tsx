@@ -135,9 +135,13 @@ export function FindScreen() {
               </span>
             </>
           ) : (
-            <p className={whatIsWrong ? "font-bold text-danger" : "text-muted"}>
-              {whatIsWrong ??
-                said ??
+            <p
+              className={
+                whatIsWrong && !said ? "font-bold text-danger" : "text-muted"
+              }
+            >
+              {said ??
+                whatIsWrong ??
                 (phone ? null : t("pay.find.hint", { start }))}
             </p>
           )}

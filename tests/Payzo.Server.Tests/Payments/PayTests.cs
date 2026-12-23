@@ -554,42 +554,53 @@ public sealed class PayTests(PayzoServer server)
     }
 
     /// <summary>
-    /// One is being saved at the moment in which the same is prepared in a second window. Until it is saved, nobody can see it. So the
-    /// second one waits for it. Otherwise nobody would ever ask about the first.
+    /// One is approved at the moment in which the same is prepared in a second window. Until it is saved, nobody can see it. Whoever
+    /// is first, the second window hears of it: right away, or when somebody approves it there. Otherwise nobody would ever ask.
     /// </summary>
-    [Fact]
-    public async Task What_is_prepared_while_the_same_is_being_saved_hears_of_it()
+    /// <param name="held">What keeps the two waiting: the turn that both take, or what an approval needs after that.</param>
+    [Theory]
+    [InlineData("payment/", false)]
+    [InlineData("payment/", true)]
+    [InlineData("banks.linked_accounts/", false)]
+    public async Task What_is_prepared_while_the_same_is_being_paid_hears_of_it(string held, bool isPreparedFirst)
     {
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         await using var copy = server.Start(clock, server.QuietDatabase);
         var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
-        var first = await payer.IntentAsync(recipient, 50_000);
-        var turn = $"hashtextextended('payment/{await server.AskAsync($"select customer_id from payments.intents where id = '{first}'", PayzoServer.Quiet)}', 0)";
+        var intent = await payer.IntentAsync(recipient, 50_000);
+        var id = await server.AskAsync($"select customer_id from payments.intents where id = '{intent}'", PayzoServer.Quiet);
         await using var connection = new NpgsqlConnection(server.ConnectionOfOwner(PayzoServer.Quiet));
         await connection.OpenAsync(Cancelled);
         await using var before = await connection.BeginTransactionAsync(Cancelled);
-        await using (var hold = new NpgsqlCommand($"select pg_advisory_xact_lock({turn})", connection, before))
+        await using (var hold = new NpgsqlCommand($"select pg_advisory_xact_lock(hashtextextended('{held}{id}', 0))", connection, before))
         {
             await hold.ExecuteNonQueryAsync(Cancelled);
         }
 
-        var paying = payer.ApproveAsync(first);
-        await UntilWaitingAsync(1);
-        clock.Advance(TimeSpan.FromSeconds(1)); // so this one is prepared after the other was approved
-        var preparing = (payer with { Browser = payer.Browser.Copy() }).PrepareAsync(recipient.Phone, 50_000);
-        await Task.WhenAny(preparing, UntilWaitingAsync(2));
+        Func<Task<Answer>>[] windows = [() => payer.ApproveAsync(intent), () => (payer with { Browser = payer.Browser.Copy() }).PrepareAsync(recipient.Phone, 50_000)];
+        var begun = new Task<Answer>[2];
+        foreach (var (many, window) in (isPreparedFirst ? (int[])[1, 0] : [0, 1]).Index())
+        {
+            begun[window] = windows[window]();
+            await Task.WhenAny(begun[window], UntilWaitingAsync(many + 1));
+            clock.Advance(TimeSpan.FromSeconds(1));
+        }
+
         await before.CommitAsync(Cancelled);
 
-        var (paid, second) = (await paying, await preparing);
+        var (paid, second) = (await begun[0], await begun[1]);
         Assert.Equal((HttpStatusCode.Created, HttpStatusCode.Created), (paid.Status, second.Status));
         await SetStateAsync(paid.Body.GetProperty("id").GetGuid(), "completed");
-        var wasAsked = second.Body.GetProperty("samePayment").ValueKind != JsonValueKind.Null;
+        var isAsked = second.Body.GetProperty("samePayment").ValueKind != JsonValueKind.Null;
         Assert.True(
-            wasAsked || (await payer.ApproveAsync(second.Body.GetProperty("id").GetGuid())).Problem == "same-payment-since", "The same was paid twice, and nobody was asked.");
+            isAsked || (await payer.ApproveAsync(second.Body.GetProperty("id").GetGuid())).Problem == "same-payment-since", "The same was paid twice, and nobody was asked.");
 
         async Task UntilWaitingAsync(int many)
         {
-            var waiting = $"select count(*) from pg_locks where locktype = 'advisory' and not granted and ((classid::bigint << 32) | objid::bigint) = {turn}";
+            var waiting = $"""
+                select count(*) from pg_locks where locktype = 'advisory' and not granted
+                  and ((classid::bigint << 32) | objid::bigint) in (hashtextextended('payment/{id}', 0), hashtextextended('banks.linked_accounts/{id}', 0))
+                """;
             while (long.Parse(await server.AskAsync(waiting, PayzoServer.Quiet), System.Globalization.CultureInfo.InvariantCulture) < many)
             {
                 await Task.Delay(20, Cancelled);

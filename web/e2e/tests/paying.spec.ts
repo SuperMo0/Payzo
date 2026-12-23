@@ -38,6 +38,7 @@ const PAY = "**/api/v1/payments"
 /** A screen reader hears that the button is off, so Playwright would wait. People can press it all the same, to read why. */
 const TOO_EARLY = { force: true }
 const SEARCH = "**/api/v1/recipients/search"
+const ACCOUNTS = "**/api/v1/linked-accounts"
 const alert = (page: Page) => page.getByRole("alert")
 const amounts = (page: Page) => page.getByRole("main").locator("output")
 const sheet = (page: Page) => page.getByRole("dialog")
@@ -662,6 +663,17 @@ test("what was typed on the way to a payment is gone when the phone locks, and a
   await page.reload()
   await expect(page).toHaveURL("/pay")
   await expect(page.getByText(other.name)).toBeHidden()
+
+  // A browser can bring a page back as it was. Meanwhile somebody else may have signed in, in the same tab.
+  await page.goto("/")
+  await choosePerson(page, other)
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    ),
+  )
+  await expect(page).toHaveURL("/pay")
+  await expect(page.getByText(other.name)).toBeHidden()
 })
 
 test("of several accounts somebody chooses the one that pays, and only its bank is asked", async ({
@@ -674,6 +686,27 @@ test("of several accounts somebody chooses the one that pays, and only its bank 
   const from = page.getByRole("button", { name: "غيّر الحساب الذي ترسل منه" })
   await expect(from).toContainText(JASMINE)
   await expect(from).toContainText("250,000 ل.س")
+
+  // It is gone meanwhile, for example because somebody has removed it on another phone, and the app hears of it.
+  const gone = "لم يعد الحساب الذي كان هنا مرتبطاً. راجع الحساب الجديد، ثم تابع."
+  const without = async (place: number) => {
+    await page.unroute(ACCOUNTS)
+    await page.route(ACCOUNTS, async (route) => {
+      const answer = await route.fetch()
+      const all = (await answer.json()) as object[]
+      await route.fulfill({ json: all.filter((_, i) => i !== place) })
+    })
+    await page.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
+    )
+  }
+  await without(0)
+  await expect(alert(page)).toHaveText(gone)
+  await expect(page.getByRole("main")).toContainText(
+    `${CLOUD}ينتهي بـ ${ending[1]!}`,
+  )
+  await without(-1)
+  await expect(alert(page)).toBeHidden()
 
   await from.tap()
   await expect(sheet(page)).toHaveAccessibleName("من أي حساب تدفع؟")
@@ -695,17 +728,11 @@ test("of several accounts somebody chooses the one that pays, and only its bank 
   ).toHaveAccessibleDescription(new RegExp(account))
   await page.locator("header").getByRole("link").tap()
 
-  // It is gone meanwhile, for example because somebody has removed it on another phone.
-  await page.route("**/api/v1/linked-accounts", async (route) => {
-    const answer = await route.fetch()
-    const all = (await answer.json()) as object[]
-    await route.fulfill({ json: all.slice(0, 1) })
-  })
+  // The one that they chose goes away too.
+  await without(1)
   await page.getByRole("link", { name: "أضف ملاحظة" }).tap()
   await button(page, "حفظ").tap()
-  await expect(alert(page)).toHaveText(
-    "لم يعد الحساب الذي كان هنا مرتبطاً. راجع الحساب الجديد، ثم تابع.",
-  )
+  await expect(alert(page)).toHaveText(gone)
   await expect(page.getByRole("main")).toContainText(JASMINE)
   await expect(amounts(page)).toContainText("100")
   await button(page, "متابعة").tap()
