@@ -13,7 +13,8 @@ export const LinkedAccountResponse = /*#__PURE__*/ zod.object({
   "name": /*#__PURE__*/ zod.string(),
   "showsBalance": /*#__PURE__*/ zod.boolean(),
   "receives": /*#__PURE__*/ zod.boolean(),
-  "canReceive": /*#__PURE__*/ zod.boolean()
+  "canReceive": /*#__PURE__*/ zod.boolean(),
+  "isChosen": /*#__PURE__*/ zod.boolean()
 })
 
 export type LinkedAccountResponse = zod.input<typeof LinkedAccountResponse>;

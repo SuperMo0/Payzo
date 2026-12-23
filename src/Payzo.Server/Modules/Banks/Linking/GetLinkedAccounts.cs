@@ -11,7 +11,11 @@ namespace Payzo.Server.Modules.Banks.Linking;
 /// more. Then the person has to choose or link another, or nobody can send them money.
 /// </param>
 /// <param name="CanReceive">Whether the person can choose this one for that. If not, Payzo sends no money to this bank now.</param>
-internal sealed record LinkedAccountResponse(Guid Id, string Bank, string Ending, string Name, bool ShowsBalance, bool Receives, bool CanReceive);
+/// <param name="IsChosen">
+/// Whether it is the one that they have chosen, also if no money can arrive there now. Whoever removes it says where money arrives
+/// instead, if another one can get it.
+/// </param>
+internal sealed record LinkedAccountResponse(Guid Id, string Bank, string Ending, string Name, bool ShowsBalance, bool Receives, bool CanReceive, bool IsChosen);
 
 internal static class GetLinkedAccounts
 {
@@ -21,7 +25,7 @@ internal static class GetLinkedAccounts
                 var all = await accounts.AllAsync(cancellationToken);
                 return TypedResults.Ok(all.Select(account => new LinkedAccountResponse(
                     account.Id, account.Bank.Name, account.Number[^Math.Min(4, account.Number.Length)..], account.Name,
-                    account.Bank.Abilities.Contains(BankAbility.LiveBalance), account.Receives, account.CanReceive)).ToList());
+                    account.Bank.Abilities.Contains(BankAbility.LiveBalance), account.Receives, account.CanReceive, account.IsChosen)).ToList());
             })
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .WithName("getLinkedAccounts")

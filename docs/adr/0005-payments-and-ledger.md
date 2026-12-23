@@ -62,6 +62,7 @@ The times here are those of the test banks. **Each connection has its own** (ADR
 - **The recipient's bank ends nothing alone.** Without a line out at the payer's bank, its line in is a case.
 - **Why money came back** stands on its line (`RtrInf` in `camt.052`), and the payer reads it. ISO has a list of its own for that, and some codes mean something else there than in a refusal: `AC16` is the wrong number of a card in the one, and an account that a court holds in the other.
 - If money arrived and all of it came back before anybody told us, the payment ends as `returned`. That is just as true, and the ledger's sums are the same. But if B still shows the money then, it is a case.
+- **A bank can forget the lines** of money that left and came back, and still say `RJCT`. If Payzo never heard that the money had left, it reads a refusal then. That isn't the whole story, but nothing in it does harm: the payer has their money.
 
 ## `settled`: it left, and we don't know more
 

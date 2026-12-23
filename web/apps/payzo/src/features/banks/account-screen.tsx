@@ -128,10 +128,10 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
   const { t } = useTranslation()
   const wordsOf = useWordsOf()
   const [step, setStep] = useState<Step>({ name: "start" })
-  // Where money can arrive once this account is gone. The person chooses, unless it arrives in another one anyway.
-  const choices = others.some(({ receives }) => receives)
-    ? []
-    : others.filter(({ canReceive }) => canReceive)
+  // Where money can arrive once the chosen account is gone. Removing any other one leaves that choice as it is.
+  const choices = account.isChosen
+    ? others.filter(({ canReceive }) => canReceive)
+    : []
 
   /**
    * After a refusal because the accounts aren't what this screen shows: another phone was faster, the first answer got lost, or
@@ -319,7 +319,7 @@ function Start({ account, others, problem, onReceive, onRemove }: StartProps) {
   )
 }
 
-/** Money arrives in the account that goes, or in none, so another one has to take its place. */
+/** Money arrives in the account that goes, or it should, so another one has to take its place. */
 function ChooseReceiving({
   accounts,
   insteadOf,

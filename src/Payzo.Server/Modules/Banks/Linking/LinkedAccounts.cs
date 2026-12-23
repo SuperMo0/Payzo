@@ -15,7 +15,7 @@ namespace Payzo.Server.Modules.Banks.Linking;
 
 /// <summary>An account of the current customer that can be used.</summary>
 /// <param name="Name">The full name of its owner, as this bank has it. Others see the name of the account that they pay.</param>
-/// <param name="IsChosen">Whether this is the one of all their accounts where money for the customer should arrive. Exactly one is.</param>
+/// <param name="IsChosen">Whether this is the one of all their accounts where money for the customer should arrive. At most one is.</param>
 /// <param name="CanReceive">
 /// Whether money can arrive here at all. It can't at a bank whose connection isn't fit for payments
 /// (<see cref="IBankConnection.IsFitForPayments"/>).
@@ -136,7 +136,7 @@ internal sealed partial class LinkedAccounts(
             """,
             cancellationToken);
         // The very first account is chosen by the database, also if it can't get money yet. That goes on record like any other choice.
-        if (!receivesSomewhere && (CanReceive(linked.Bank.Id) || (before is null && await IsChosenAsync(id, cancellationToken))))
+        if (!receivesSomewhere && (CanReceive(linked.Bank.Id) || (before is null && await HasThePlaceAsync(id, cancellationToken))))
         {
             await SetReceivingAsync(id, linked.Bank.Id, cancellationToken);
         }
@@ -162,7 +162,7 @@ internal sealed partial class LinkedAccounts(
         var row = await transaction.SqlQuery<ReceivingRow>(
             $"""
             select account.id, account.bank, account.account_lookup, account.account_number, account.name, account.access, account.linked_at
-            from banks.linked_accounts account join banks.receiving_accounts receiving on receiving.account_id = account.id
+            from banks.linked_accounts account join banks.receiving_accounts receiving on receiving.account_id = account.id and receiving.is_chosen
             """).SingleOrDefaultAsync(cancellationToken);
         return row is not null && TryOpen(row.ToAccount(owner), isChosen: true, out var usable) && usable.Receives ? usable : null;
     }
@@ -235,7 +235,7 @@ internal sealed partial class LinkedAccounts(
         {
             await SetReceivingAsync(next.Id, next.Bank.Id, cancellationToken);
         }
-        else if (removed.IsChosen)
+        else if (await HasThePlaceAsync(account, cancellationToken))
         {
             await LeaveReceivingAsync(account, cancellationToken);
         }
@@ -266,26 +266,27 @@ internal sealed partial class LinkedAccounts(
             from account in database.LinkedAccounts
             join receiving in database.ReceivingAccounts on account.CustomerId equals receiving.CustomerId
             orderby account.Id
-            select new { Account = account, IsChosen = receiving.AccountId == account.Id }).AsNoTracking().ToListAsync(cancellationToken);
+            select new { Account = account, IsChosen = receiving.AccountId == account.Id && receiving.IsChosen }).AsNoTracking().ToListAsync(cancellationToken);
         return [.. accounts.Select(one => TryOpen(one.Account, one.IsChosen, out var usable) ? usable : null).OfType<UsableAccount>()];
     }
 
     private bool CanReceive(string bank) => banks.Find(bank)?.Connection.IsFitForPayments is true;
 
-    private Task<bool> IsChosenAsync(Guid account, CancellationToken cancellationToken) =>
+    /// <summary>Whether this is the account in the customer's row, chosen or not. It can't be deleted before another one is there.</summary>
+    private Task<bool> HasThePlaceAsync(Guid account, CancellationToken cancellationToken) =>
         database.ReceivingAccounts.AnyAsync(mine => mine.CustomerId == customer.Id && mine.AccountId == account, cancellationToken);
 
     /// <summary>Whoever has an account has a row for this already: the database adds it with the first one.</summary>
     private async Task SetReceivingAsync(Guid account, string bank, CancellationToken cancellationToken)
     {
-        await PointAtAsync(account, cancellationToken);
+        await PointAtAsync(account, isChosen: true, cancellationToken);
         await AuditAsync(new AuditDetails.ReceivingAccountChanged(account, new(bank)), cancellationToken);
         ReceivesAt(customer.Id, account);
     }
 
-    private Task<int> PointAtAsync(Guid account, CancellationToken cancellationToken) =>
+    private Task<int> PointAtAsync(Guid account, bool isChosen, CancellationToken cancellationToken) =>
         database.ReceivingAccounts.Where(mine => mine.CustomerId == customer.Id)
-            .ExecuteUpdateAsync(mine => mine.SetProperty(one => one.AccountId, account), cancellationToken);
+            .ExecuteUpdateAsync(mine => mine.SetProperty(one => one.AccountId, account).SetProperty(one => one.IsChosen, isChosen), cancellationToken);
 
     /// <summary>Who changed where a customer's money goes, or from where it can come, stays on record (docs/adr/0006-audit-log.md).</summary>
     private Task AuditAsync(AuditDetails what, CancellationToken cancellationToken) =>
@@ -293,15 +294,15 @@ internal sealed partial class LinkedAccounts(
 
     /// <summary>
     /// For the last account that can get money. There can still be one that can't, such as one at a bank that Payzo doesn't reach now, or
-    /// that was stopped. The database wants one of them to have this place, so it is that one. No money arrives there, and the next account
-    /// that the person links takes its place if it can get money.
+    /// that was stopped. The database wants one of them to have this place, so the oldest gets it, with the note that nobody has chosen it. So
+    /// no money arrives there, also not when its bank is back, until the person chooses it or links one that can get money.
     /// </summary>
     private async Task LeaveReceivingAsync(Guid account, CancellationToken cancellationToken)
     {
-        var hidden = await database.LinkedAccounts.Where(one => one.Id != account).Select(one => (Guid?)one.Id).FirstOrDefaultAsync(cancellationToken);
-        if (hidden is not null)
+        var other = await database.LinkedAccounts.Where(one => one.Id != account).OrderBy(one => one.Id).Select(one => (Guid?)one.Id).FirstOrDefaultAsync(cancellationToken);
+        if (other is not null)
         {
-            await PointAtAsync(hidden.Value, cancellationToken);
+            await PointAtAsync(other.Value, isChosen: false, cancellationToken);
             return;
         }
 

@@ -3242,7 +3242,8 @@
           "name",
           "showsBalance",
           "receives",
-          "canReceive"
+          "canReceive",
+          "isChosen"
         ],
         "type": "object",
         "properties": {
@@ -3266,6 +3267,9 @@
             "type": "boolean"
           },
           "canReceive": {
+            "type": "boolean"
+          },
+          "isChosen": {
             "type": "boolean"
           }
         }
