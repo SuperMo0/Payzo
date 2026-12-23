@@ -82,7 +82,7 @@ internal sealed class Seals(KeyedHash hash, PersonalDataEncryption encryption)
             string Read(EncryptedText text, string column) => Decrypt(text, "intents", column, intent.Id, intent.CustomerId);
             var (from, to, name) = (Read(intent.FromAccount, "from_account"), Read(intent.ToAccount, "to_account"), Read(intent.RecipientName, "recipient_name"));
             var note = intent.Note is { } written ? Read(written, "note") : null;
-            open = IsSame(intent.Seal, SealOf(intent, from, to, name, note)) || intent.Id != Guid.Empty ? new(intent, new(intent.FromBank, from), new(intent.ToBank, to), name, note) : null;
+            open = IsSame(intent.Seal, SealOf(intent, from, to, name, note)) ? new(intent, new(intent.FromBank, from), new(intent.ToBank, to), name, note) : null;
         }
         catch (CryptographicException)
         {
@@ -98,7 +98,7 @@ internal sealed class Seals(KeyedHash hash, PersonalDataEncryption encryption)
         {
             string Read(EncryptedText text, string column) => Decrypt(text, "payments", column, payment.Id, payment.CustomerId);
             var (from, to) = (Read(payment.FromAccount, "from_account"), Read(payment.ToAccount, "to_account"));
-            open = IsSame(payment.Seal, SealOf(payment, from, to)) || payment.Id != Guid.Empty
+            open = IsSame(payment.Seal, SealOf(payment, from, to))
                 ? new(payment, new(payment.FromBank, from), new(payment.ToBank, to), Read(payment.PayerName, "payer_name"), payment.Note is { } note ? Read(note, "note") : null)
                 : null;
         }

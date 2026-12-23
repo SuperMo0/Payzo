@@ -83,7 +83,7 @@ internal sealed partial class CarryPayments(
         }
     }
 
-    private bool IsFull(string bank) => _fromBank.GetValueOrDefault(bank) >= 100 * settings.Value.AtOnceForOneBank;
+    private bool IsFull(string bank) => _fromBank.GetValueOrDefault(bank) >= settings.Value.AtOnceForOneBank;
 
     private async Task<IReadOnlyList<DuePayment>> FindDueAsync(CancellationToken cancellationToken)
     {
