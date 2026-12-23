@@ -57,6 +57,20 @@ internal sealed class RateLimits(IConnectionMultiplexer redis, TimeProvider time
         """;
 
     /// <summary>
+    /// The same for things that count only once in a window, such as each person that somebody looks up. The counter is then a
+    /// set of what was there already, and how many are in it is the count.
+    /// </summary>
+    private const string TakeOnce =
+        """
+        if redis.call('SISMEMBER', KEYS[1], ARGV[1]) == 0 then
+          if redis.call('SCARD', KEYS[1]) >= tonumber(ARGV[2]) then return { 0, redis.call('SCARD', KEYS[1]) } end
+          redis.call('SADD', KEYS[1], ARGV[1])
+          redis.call('PEXPIRE', KEYS[1], ARGV[3])
+        end
+        return { 1, redis.call('SCARD', KEYS[1]) }
+        """;
+
+    /// <summary>
     /// Only while the counter is still there: a new one would never end. It is a script, because a transaction with a
     /// condition does nothing at all, and doesn't say so, when another copy of the server counts at the same moment.
     /// </summary>
@@ -81,6 +95,17 @@ internal sealed class RateLimits(IConnectionMultiplexer redis, TimeProvider time
     public Task<RateLimit> TakeAsync(string what, long most, TimeSpan window) => TakeAsync(new(what, most, window));
 
     public async Task<RateLimit> TakeAsync(Quota quota) => (await TakeAllAsync(quota))[0];
+
+    /// <summary>Counts something only if it wasn't counted in this window before.</summary>
+    /// <param name="quota">What is counted, and how much of it there can be.</param>
+    /// <param name="which">Says which one it is. Never with personal data in it: use a keyed hash.</param>
+    public async Task<RateLimit> TakeOnceAsync(Quota quota, string which)
+    {
+        var now = time.GetUtcNow();
+        var answer = (long[])(await redis.GetDatabase().ScriptEvaluateAsync(
+            TakeOnce, [CounterOf(quota, now)], [which, quota.Most, (long)quota.Window.TotalMilliseconds]))!;
+        return LimitOf(quota, now, answer[1]) with { IsAllowed = answer[0] == 1 };
+    }
 
     /// <summary>Counts for all of these, or for none.</summary>
     /// <param name="quotas">The longest window first: whoever is refused then hears the longest wait.</param>

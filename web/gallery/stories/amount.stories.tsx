@@ -28,12 +28,16 @@ export const InsideText = () => {
       list: `وصلك ${amountText(500, look)}، ثم ${amountText(1_100, look)}، ثم ${amountText(20_000, look, "out")}.`,
       overdrawn: `رصيدك ${amountText(-125_050, look)}.`,
       call: "اتصل على",
+      paid: "دفعت إلى Jasmine Bakery",
+      when: "قبل قليل.",
     },
     en: {
       sentence: `You sent ${amount} to ${phone} a moment ago.`,
       list: `You got ${amountText(500, look)}, then ${amountText(1_100, look)}, then ${amountText(20_000, look, "out")}.`,
       overdrawn: `Your balance is ${amountText(-125_050, look)}.`,
       call: "Call",
+      paid: "You paid مخبز الياسمين",
+      when: "a moment ago.",
     },
   })
   return (
@@ -43,6 +47,9 @@ export const InsideText = () => {
       <p>{words.overdrawn}</p>
       <p>
         {words.call} <PhoneNumber phone="+963944123456" />
+      </p>
+      <p>
+        {words.paid} <Amount amount={125_050} flow="out" /> {words.when}
       </p>
     </div>
   )

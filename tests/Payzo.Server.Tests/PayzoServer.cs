@@ -9,6 +9,7 @@ using Npgsql;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Tests;
 using Payzo.Server.Tests.Banks;
+using Quartz;
 using StackExchange.Redis;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
@@ -121,7 +122,11 @@ public sealed class PayzoServer : IAsyncLifetime
 
     /// <summary>The same on a port that somebody knows already.</summary>
     public RunningServer Start(int port, TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
-        new(AppDatabase, Redis, clock, port, [.. Settings, .. settings]);
+        new(AppDatabase, Redis, clock, port, services: null, [.. Settings, .. settings]);
+
+    /// <summary>A copy in which a test takes the place of something, such as the connection to a bank.</summary>
+    public RunningServer StartWith(Action<IServiceCollection> services, TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
+        new(AppDatabase, Redis, clock, port: 0, services, [.. Settings, .. settings]);
 
     /// <summary>A server with the rights of <c>migrate</c>, for a step that only a release does, such as adding a key.</summary>
     public RunningServer StartAsRelease(string name, params (string Name, string Value)[] settings) =>
@@ -348,14 +353,17 @@ public sealed class PayzoServer : IAsyncLifetime
         private readonly string _database;
         private readonly string _redis;
         private readonly TimeProvider? _clock;
+        private readonly Action<IServiceCollection>? _services;
         private readonly (string Name, string Value)[] _settings;
 
         public RunningServer(
-            string database, string redis, TimeProvider? clock = null, int port = 0, params (string Name, string Value)[] settings)
+            string database, string redis, TimeProvider? clock = null, int port = 0, Action<IServiceCollection>? services = null,
+            params (string Name, string Value)[] settings)
         {
             _database = database;
             _redis = redis;
             _clock = clock;
+            _services = services;
             _settings = settings;
             UseKestrel(port);
             // The tests keep cookies themselves (see Browser), and share this client.
@@ -378,7 +386,21 @@ public sealed class PayzoServer : IAsyncLifetime
 
             if (_clock is not null)
             {
-                builder.ConfigureTestServices(services => services.AddSingleton(_clock));
+                builder.ConfigureTestServices(services =>
+                {
+                    services.AddSingleton(_clock);
+                    if (!_settings.Any(setting => setting.Name == "ConnectionStrings:Payzo"))
+                    {
+                        // Most copies share one database. One with its clock ahead would do the work at fixed times for all of
+                        // them, too early by theirs: it would give a permission back that a bank gave just now.
+                        services.Remove(services.Single(service => service.ImplementationType == typeof(QuartzHostedService)));
+                    }
+                });
+            }
+
+            if (_services is not null)
+            {
+                builder.ConfigureTestServices(_services);
             }
         }
     }

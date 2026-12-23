@@ -11,13 +11,14 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | Every query has parameters; none is put together from text | 1.2.4 | every ticket | CodeQL |
 | What people write is plain text, never HTML | 1.2.1, 1.3.1 | #34, #38, #40 | |
 | QR codes are read strictly: format, checksum, length | 1.3.3, 2.2.1 | #41 | |
-| Bank messages are checked against their schema, with external entities off | 1.5.1 | #32, #36 | `BalanceMessageTests.cs`, for balances |
+| Bank messages are checked against their schema, with external entities off | 1.5.1 | #32, #34, #36 | `BalanceMessageTests.cs`, for balances; `PaymentCodeTests.cs` and `PaymentGatewayTests.cs`, for payments |
 | The server checks every field again, and refuses fields it doesn't know | 2.2.1, 2.2.2, 15.3.3 | every ticket | `ErrorTests.cs`, and the tests of each endpoint |
 | A payment's steps happen in order, and each once | 2.3.1 | #34, #36 | |
 | Limits hold, also for 50 payments at the same moment | 2.3.2, 2.3.4, 15.4.2 | #37 | |
 | A payment is saved whole or not at all | 2.3.3 | #34 | |
+| Money moves in entries that add up to zero, one after the other, and the database refuses to change one | 2.3.3, 15.4.2 | #34 | `LedgerTests.cs`, `LedgerExampleTests.cs` |
 | Two staff members for unfreezing, recalls, limits, fees, shops and stuck payments | 2.3.5 | #46 to #50 | |
-| Bots are held off when codes are sent and names looked up | 2.4.1 | #30, #34 | `BotCheckTests.cs`, `CodeLimitTests.cs`, for codes |
+| Bots are held off when codes are sent and names looked up | 2.4.1 | #30, #34 | `BotCheckTests.cs`, `CodeLimitTests.cs`, for codes; `RecipientTests.cs`, for names |
 
 ## The app in the browser (V3)
 
@@ -35,7 +36,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
 | Plain HTTP is refused, not redirected | 4.1.2 | #58 | |
-| Bank messages are signed one by one | 4.1.5 | #32, #36 | `SignedQuestionTests.cs`, `SignedMessageTests.cs`, for balances |
+| Bank messages are signed one by one | 4.1.5 | #32, #34, #36 | `SignedQuestionTests.cs`, `SignedMessageTests.cs`, for balances; `SignedPaymentTests.cs`, for orders and questions |
 | A proxy in front can't be fooled about who is asking | 4.1.3, 15.3.4 | #29, #30, #58 | `ClientAddress.cs`, `web/Caddyfile`, `CodeLimitTests.cs` |
 
 ## Files (V5)
@@ -49,7 +50,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| Guesses at the same moment wait for each other and are all counted, and nobody can lock out somebody else | 6.1.1, 6.3.1 | #29, #30, #31 | `CodeTests.cs`, `CodeLimitTests.cs`, `PinTests.cs`, `LockTests.cs` |
+| Guesses at the same moment wait for each other and are all counted, and nobody can lock out somebody else | 6.1.1, 6.3.1 | #29, #30, #31, #34 | `CodeTests.cs`, `CodeLimitTests.cs`, `PinTests.cs`, `LockTests.cs`, `PaymentLockTests.cs` |
 | **Different:** a PIN has 6 digits, not 8 characters (`docs/spec.md` says why) | 6.2.1 | #29 | `PinTests.cs` |
 | Easy PINs are refused | 6.1.2, 6.2.11 | #29 | `PinTests.cs` |
 | Two proofs to get in: the phone, and the PIN or the bank | 6.3.3 | #29, #43 | `SignUpTests.cs` |
@@ -67,7 +68,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | **Different:** signing in again doesn't end the session before it, and unlocking keeps its key (ADR 0003 says why) | 7.2.4 | #29, #31 | `SessionTests.cs` |
 | Closing or freezing an account ends its sessions | 7.4.2 | #44, #46 | |
 | People see their phones and can sign them out | 7.4.3, 7.5.2 | #43 | |
-| A fresh approval for payments and for changing how to sign in | 7.5.1, 7.5.3 | #31, #32, #34, #35 | `LinkTests.cs`, for linking a bank account; `ApprovalTests.cs`: for the PIN and Face ID, and that no code can go on without one |
+| A fresh approval for payments and for changing how to sign in | 7.5.1, 7.5.3 | #31, #32, #33, #34, #35 | `LinkTests.cs`, for linking a bank account; `RemoveAccountTests.cs` and `SeveralAccountsTests.cs`, for removing one and for where money arrives; `ApprovalTests.cs`: for the PIN and Face ID, and that no code can go on without one |
 
 ## Who may do what (V8)
 
@@ -86,7 +87,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | Signature, algorithm, sender, receiver, type and time are checked, for staff and for banks | 9.1.1 to 9.2.4 | #32, #36, #45 | `SignedQuestionTests.cs`, `SignedMessageTests.cs` and `PublishedKeysTests.cs`, for banks |
 | Keys come only from the address in our settings | 9.1.3 | #36, #45 | |
 | Linking a bank follows FAPI 2.0 (ADR 0004) | 10.1.1 to 10.2.3, 10.5.1 to 10.5.4 | #32 | `LinkTests.cs`, `web/e2e/tests/link.spec.ts` |
-| The test bank's server: exact return addresses, codes for one minute, pushed requests, bound tokens | 10.4.1 to 10.4.16 | #32 | `GatewayTests.cs` |
+| The test bank's server: exact return addresses, codes for one minute, pushed requests, bound tokens | 10.4.1 to 10.4.16 | #32, #34 | `GatewayTests.cs`; `PaymentGatewayTests.cs`, for the token that stands for no person |
 | Staff sign in with the authorization code flow and PKCE | 10.2.1, 10.4.6 | #45 | |
 | Every key has a purpose, an owner and a way to change it | 11.1.1, 11.1.2, 13.1.4 | #29, #58 | ADR 0002, `KeysTests.cs`, `EncryptionTests.cs` |
 | Encryption comes from the platform, never from us | 11.2.1, 11.3.1 to 11.3.3 | #29 | `PersonalDataEncryption.cs`, `EncryptionTests.cs` |
@@ -111,7 +112,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | It is never in an address | 14.2.1 | every ticket | `personal-data.spec.ts`, `LinkTests.cs` |
 | Account numbers, and for staff also names, are masked until there is a reason | 14.2.6 | #34, #45 | |
 | Answers aren't stored, and nothing personal stays in the browser, or on the screen of a locked app | 14.3.1 to 14.3.3 | #28, #31, #32, #60 | `offline.spec.ts`, `session.spec.ts`, `lock.spec.ts`, `balance.spec.ts` |
-| A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #44, #61 | |
+| A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #33, #44, #61 | `UnusedPermissionTests.cs` and `RemoveAccountTests.cs`, for the tokens of bank accounts |
 
 ## Our code and its parts (V15)
 
@@ -125,7 +126,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| Personal data is masked | 16.2.5 | #25, #56 | `ConsoleTests.cs`, `PersonalDataTests.cs`, `personal-data.spec.ts` |
+| Personal data is masked, and can't get into the audit log | 16.2.5 | #25, #34, #56 | `ConsoleTests.cs`, `PersonalDataTests.cs`, `AuditLogTests.cs`, `personal-data.spec.ts` |
 | Signing in, refusals, approvals and staff actions are recorded | 16.3.1 to 16.3.3 | #29, #31, #34, #45 | `SignInLogTests.cs`, for signing in, unlocking and approving |
 | Nobody can change the audit log unnoticed (ADR 0006) | 16.4.2, 16.4.3 | #45 | |
 | Errors tell strangers nothing about the inside | 16.5.1, 16.5.4 | #25 | `ErrorTests.cs` |

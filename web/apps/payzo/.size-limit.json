@@ -17,7 +17,7 @@
       "dist/index.html",
       "dist/assets/index-*.css",
       "dist/assets/{first-paint,index,packages,rolldown-runtime,logo,format,error-words,useMutation}-*.js",
-      "dist/assets/{_signed-in,route,update-offer,account-words,landmark,me,news,use-last-error,card,list}-*.js",
+      "dist/assets/{_signed-in,route,update-offer,account-detail,account-words,landmark,me,news,use-last-error,card,list}-*.js",
       "dist/assets/{lock-screen,proof-pad,pin-pad,scan-face}-*.js"
     ],
     "limit": "170 kB"
@@ -41,7 +41,7 @@
       "!dist/assets/{install-guide,telemetry}-*",
       "!dist/assets/{sign-in,steps,use-steps,received-code,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id,approval,approvalResponse.zod}-*",
       "!dist/assets/pin-????????.js",
-      "!dist/assets/{link,bank-link}[-.]*",
+      "!dist/assets/{link,bank-link,me_.account}[-.]*",
       "!dist/assets/{banks,bank-links,finish-link,words}-*"
     ],
     "limit": "280 kB"

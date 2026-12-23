@@ -1,6 +1,5 @@
 using System.Text.Json.Serialization;
 using Payzo.Server.Modules.Accounts.Contracts;
-using Payzo.Server.Modules.Accounts.Passkeys;
 using Payzo.Server.Modules.Accounts.Sessions;
 
 namespace Payzo.Server.Modules.Accounts.Approvals;
@@ -26,10 +25,8 @@ internal static class Approve
     public static void MapApprove(this IEndpointRouteBuilder api)
     {
         api.MapPost("/approvals/options", async (
-                ApprovalOptionsRequest request, HttpContext context, PasskeyCeremonies passkeys, CancellationToken cancellationToken) =>
-                await passkeys.AskAsync(ApprovalsInAdvance.SubjectOf(request.For), context, cancellationToken) is { } options
-                    ? Results.Ok(new PasskeyOptionsResponse(options))
-                    : AccountProblems.NoPasskey)
+                ApprovalOptionsRequest request, HttpContext context, IApprovals approvals, CancellationToken cancellationToken) =>
+                await approvals.AskPhoneAsync(ApprovalsInAdvance.SubjectOf(request.For), context, cancellationToken))
             .Produces<PasskeyOptionsResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -50,6 +47,7 @@ internal static class Approve
             .Produces<ApprovalResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("approve")
             .WithTags("Accounts")

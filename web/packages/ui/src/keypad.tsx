@@ -8,7 +8,7 @@ import { useLook } from "./lib/look.ts"
 type KeypadProps = {
   /** What is being typed, for a screen reader. */
   label: string
-  /** What stands above the panel, on the ground. Without it, the panel takes all the room. */
+  /** What stands above the panel, on the ground, and isn't part of it. Without it, the panel takes all the room. */
   above?: ReactNode
   /** Shows what was typed so far. */
   children: ReactNode
@@ -71,54 +71,60 @@ export function Keypad({
 
   return (
     <div
-      ref={ref}
-      role="group"
-      tabIndex={-1}
-      data-autofocus={autoFocus || undefined}
-      aria-label={label}
-      aria-describedby={noteId}
-      className="flex grow flex-col gap-2 outline-none"
+      className="flex grow flex-col gap-2"
       onKeyDown={(event) => {
         const key = keyTyped(event)
         // A key that is held down counts once, or it would try one PIN after another.
         if (key && (!event.repeat || key === "delete")) press(key)
       }}
     >
-      {above ? <div className="grow pb-4">{above}</div> : null}
+      {above ? <div className="flex grow flex-col">{above}</div> : null}
       <div
-        className={cn(
-          "flex flex-col items-center justify-center rounded-panel panel p-5 text-center",
-          !above && "grow",
-        )}
+        ref={ref}
+        role="group"
+        tabIndex={-1}
+        data-autofocus={autoFocus || undefined}
+        aria-label={label}
+        aria-describedby={noteId}
+        className={cn("flex flex-col gap-2 outline-none", !above && "grow")}
       >
-        {children}
-        <div id={noteId} className="mt-3 text-muted empty:hidden">
-          {error ? (
-            <span role="alert" className="font-bold text-danger">
-              {error}
-            </span>
+        <div
+          className={cn(
+            "flex flex-col items-center justify-center rounded-panel panel p-5 text-center",
+            !above && "grow",
+          )}
+        >
+          {children}
+          <div id={noteId} className="mt-3 text-muted empty:hidden">
+            {error ? (
+              <span role="alert" className="font-bold text-danger">
+                {error}
+              </span>
+            ) : (
+              hint
+            )}
+          </div>
+        </div>
+        <div dir="ltr" className="grid grid-cols-3 gap-2">
+          {Array.from("123456789", (digit) =>
+            key(digit, inDigits(digit, look)),
+          )}
+          {decimalPoint ? (
+            key(
+              ".",
+              look.digits === "arabic" ? "٫" : ".",
+              t("keypad.decimalPoint"),
+            )
           ) : (
-            hint
+            <span />
+          )}
+          {key("0", inDigits("0", look))}
+          {key(
+            "delete",
+            <Delete aria-hidden className="size-[1em]" />,
+            t("keypad.delete"),
           )}
         </div>
-      </div>
-      <div dir="ltr" className="grid grid-cols-3 gap-2">
-        {Array.from("123456789", (digit) => key(digit, inDigits(digit, look)))}
-        {decimalPoint ? (
-          key(
-            ".",
-            look.digits === "arabic" ? "٫" : ".",
-            t("keypad.decimalPoint"),
-          )
-        ) : (
-          <span />
-        )}
-        {key("0", inDigits("0", look))}
-        {key(
-          "delete",
-          <Delete aria-hidden className="size-[1em]" />,
-          t("keypad.delete"),
-        )}
       </div>
     </div>
   )

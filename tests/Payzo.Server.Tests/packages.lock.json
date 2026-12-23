@@ -8,6 +8,15 @@
         "resolved": "1.11.3",
         "contentHash": "VTXXf7DLTrve51pM1oXc6FyzDc+vR5mQdbQnbDV5KWiO/QzwbdwSrCSdm6TajLH4eSvIb9ss86i/tbBEH9aZcw=="
       },
+      "FsCheck": {
+        "type": "Direct",
+        "requested": "[3.6.0, )",
+        "resolved": "3.6.0",
+        "contentHash": "XjZ5sWf/QKLqB9aMKG7FvrT/8Ak2fPo0ygRstindBWZWU8P3EcmvYJ5UkX0daIL4+bZeaiD9ThkftGlIx3ZewQ==",
+        "dependencies": {
+          "FSharp.Core": "5.0.2"
+        }
+      },
       "Microsoft.AspNetCore.Mvc.Testing": {
         "type": "Direct",
         "requested": "[11.0.1, )",
@@ -134,6 +143,11 @@
         "dependencies": {
           "Docker.DotNet.Enhanced.Handler.Abstractions": "4.3.3"
         }
+      },
+      "FSharp.Core": {
+        "type": "Transitive",
+        "resolved": "5.0.2",
+        "contentHash": "DpcajqENgb3VXaHw1FKfVS+TWwEzck1PCajqLwBAVrtd1lfxd7T8JISVZBdV1mX9+2g48+tIgpNaVJWObdMrBw=="
       },
       "JetBrains.Annotations": {
         "type": "Transitive",
@@ -909,6 +923,7 @@
           "OpenTelemetry.Instrumentation.AspNetCore": "[1.22.0, )",
           "OpenTelemetry.Instrumentation.Runtime": "[1.22.0, )",
           "Polly": "[7.2.4, )",
+          "Quartz.Extensions.Hosting": "[4.10.0, )",
           "Sodium.Core": "[1.4.1, )",
           "StackExchange.Redis": "[3.6.0, )",
           "libphonenumber-csharp": "[9.0.45, )"

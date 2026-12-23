@@ -49,7 +49,7 @@ A program can't judge whether a screen is pleasant or an Arabic sentence sounds 
 
 ## Try it yourself
 
-- In `tokens.css`, change `--orange-500` to a green and run `pnpm gallery`. How much changed?
+- In `tokens.css`, change `--brand` to a green and run `pnpm gallery`. How much changed?
 - Make `--muted` paler and run `pnpm test:unit`. Which pairs fail?
 - In the gallery, switch to Arabic and watch the list's arrow. Then find the line in `styles.css` that turns it.
 - Open the app, choose dark in **Me**, and reload. Do you see any white?

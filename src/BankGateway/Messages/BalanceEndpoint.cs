@@ -34,7 +34,7 @@ internal static class BalanceEndpoint
                 try
                 {
                     var partner = settings.Value.FindPartner(context.User.GetClaim(Claims.ClientId));
-                    var answer = await messages.AnswerAsync(partner, at, question, IsoMessages.BalanceQuestion, IsoMessages.BalanceAnswer, AnswerAsync, cancellationToken);
+                    var answer = await messages.AnswerAsync(partner, at.Link, question, IsoMessages.BalanceQuestion, IsoMessages.BalanceAnswer, AnswerAsync, cancellationToken);
                     return Results.Text(answer, Jwt);
                 }
                 catch (BadMessageException error)
@@ -46,9 +46,9 @@ internal static class BalanceEndpoint
                     return Results.Problem(error.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
                 }
 
-                async Task<string> AnswerAsync(string text)
+                async Task<string> AnswerAsync(OpenedMessage asked)
                 {
-                    var (id, account) = BalanceMessages.ReadQuestion(text);
+                    var (id, account) = BalanceMessages.ReadQuestion(asked.Text);
                     return account == person.AccountNumber && await core.ReadBalanceAsync(at.Link, cancellationToken) is { } balance
                         ? BalanceMessages.WriteAnswer(id, account, balance, time.GetUtcNow())
                         : throw new BadMessageException("It is about another account than the token.");

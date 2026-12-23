@@ -298,6 +298,28 @@ test("when nobody knows how a link ended, and there is none, Home says so once",
   await expect(page.getByText(UNSURE)).toBeHidden()
 })
 
+test("while the bank is asked, something moves, except for people who want no motion", async ({
+  page,
+}) => {
+  await page.route(ANSWER, () => undefined) // no answer yet
+  await page.goto(BACK)
+  await expect(title(page)).toHaveText("نُكمل ربط حسابك")
+
+  const dots = page.locator("[data-slot=waiting] > *")
+  await expect(dots).toHaveCount(3)
+  const moving = () =>
+    dots.evaluateAll(
+      (all) => all.filter((dot) => dot.getAnimations().length > 0).length,
+    )
+  await expect.poll(moving).toBe(3)
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await expect.poll(moving).toBe(0)
+  for (const dot of await dots.all()) await expect(dot).toBeVisible()
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(
+    "جارٍ التحميل…",
+  )
+})
+
 test("somebody with all their test accounts at another bank reads it, and finds the way back", async ({
   page,
 }) => {

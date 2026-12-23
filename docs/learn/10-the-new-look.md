@@ -35,12 +35,15 @@ What the screens do stayed the same. The picture you see before you sign up, the
 
 **Two classes that contradict each other.** A button says "20 pixels round", and a place that uses it says "28". Which one counts? In CSS, that depends on the order in a file that nobody looks at. A small helper, `cn`, throws the first one away, so the last one always wins. But it knew only the usual names and not ours, such as `rounded-panel`. Now it learns our names while the app is built, and forgets the ones we don't use. That also made the first screen 2 kB lighter.
 
+**A sign for the eye, a word for the ear.** Beside an amount stands `ل.س`, because it is short and leaves the number large. But a screen reader would spell it: "lam, dot, sin". So it doesn't get to hear the sign. It hears "1,500 ليرة", which nobody sees. That word is part of the style and not of the text, so whoever copies the amount doesn't copy it too.
+
 **The space under a keyboard isn't yours.** On the screen for your phone number, half of the page is empty. That is on purpose: the phone's keyboard comes up exactly there. The button has to stay above it.
 
 ## How we know it works
 
 - **Every screen, in every version.** The tests open all screens in Arabic and English, light and dark, on a phone only 320 pixels wide, and with text twice as large. They check that nothing sticks out and that everything can be read.
 - **Orange once.** A test counts the orange places on each screen. More than one is a mistake.
+- **A ring you can see.** Whoever uses a keyboard finds their place by the ring around it. A test compares its colour with what it touches. Before that, one ring was night blue on night blue, and no test had noticed: they only checked that nothing lay over the place.
 - **Really our letters.** The browser can say which typeface each letter came from. A test asks it, so that no word quietly falls back to another one.
 - **Nothing jumps.** A test holds the pictures back, measures where the title is, lets them go and measures again.
 - **The logo's files** are made again from the drawing and compared, so none of them can be old.

@@ -88,7 +88,7 @@ const TAILWIND = {
 }
 
 export default defineConfig([
-  globalIgnores(["**/dist", "**/generated", "**/*.gen.ts"]),
+  globalIgnores(["**/dist", "**/generated", "**/*.gen.ts", "**/cn-tables.ts"]),
   { files: [CODE], extends: [js.configs.recommended] },
   { files: [CODE], extends: [tseslint.configs.strictTypeChecked] },
   {

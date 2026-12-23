@@ -25,7 +25,10 @@ type PinPadProps = {
   autoFocus?: boolean
   /** The first heading of a screen is an `h1`. Below a screen's title, this is an `h2`. */
   heading?: "h1" | "h2"
-  /** What stands above it, such as the button for Face ID. The label then moves down to the places. */
+  /**
+   * What stands above it, such as a title and the button for Face ID. Give the button `mt-auto`, so that it is
+   * within reach of a thumb. The label then moves down to the places.
+   */
   children?: ReactNode
 }
 
@@ -87,7 +90,9 @@ export function PinPad({
       error={error}
       busy={complete}
       onKey={press}
-      above={children ?? <Heading className="px-2 text-2xl">{label}</Heading>}
+      above={
+        children ?? <Heading className="px-2 pb-4 text-2xl">{label}</Heading>
+      }
     >
       {children ? <Heading className="mb-3 text-lg">{label}</Heading> : null}
       <span role="status" className="sr-only">
@@ -111,7 +116,8 @@ export function PinPad({
         {Array.from({ length: LENGTH }, (_, place) => (
           <span
             key={place}
-            className="aspect-square flex-1 rounded-full bg-control inset-ring-2 inset-ring-line-strong forced-colors:border"
+            // The ring stays around the ball, whose orange is faint on a light screen.
+            className="aspect-square flex-1 rounded-full border-2 border-line-strong bg-control"
           >
             <span
               className={cn(

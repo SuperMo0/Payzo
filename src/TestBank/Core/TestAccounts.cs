@@ -52,14 +52,16 @@ internal sealed class TestAccounts(CoreDbContext books, IOptions<TestBankSetting
             return null;
         }
 
-        // One number is one person at a bank. A second account belongs to the same one.
+        // One number is one person at a bank. A second account belongs to the same one. At another bank here they are somebody new,
+        // with the same name, as real people have.
         var now = time.GetUtcNow();
+        var knownAs = await books.People.Where(one => one.PhoneNumber == phoneNumber).OrderBy(one => one.Id).Select(one => one.Name).FirstOrDefaultAsync(cancellationToken);
         var person = await books.People.SingleOrDefaultAsync(one => one.Bank == bank && one.PhoneNumber == phoneNumber, cancellationToken)
             ?? books.Add(new BankCustomer
             {
                 Id = Guid.CreateVersion7(),
                 Bank = bank,
-                Name = $"{Pick(FirstNames)} {Pick(LastNames)}",
+                Name = knownAs ?? $"{Pick(FirstNames)} {Pick(LastNames)}",
                 PhoneNumber = phoneNumber,
                 BornOn = settings.Value.KeepAgePrivate.Contains(bank) ? null : new DateOnly(1960, 1, 1).AddDays(RandomNumberGenerator.GetInt32(40 * 365)),
             }).Entity;
@@ -70,7 +72,10 @@ internal sealed class TestAccounts(CoreDbContext books, IOptions<TestBankSetting
             books.Add(new BookedLine
             {
                 Id = Guid.CreateVersion7(),
+                ArrivalId = Guid.CreateVersion7(),
                 Bank = bank,
+                ToBank = bank,
+                Partner = "",
                 Reference = $"OPENING-{account.Number}",
                 FromAccount = TestMoney,
                 ToAccount = account.Number,

@@ -1,8 +1,14 @@
 using System.Net;
+using BankGateway.CoreSystem;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
 using Payzo.Server.Tests.Accounts;
+using TestBank.Core;
 
 namespace Payzo.Server.Tests.Banks;
+
+/// <summary>One of a person's accounts, as the app gets it.</summary>
+internal sealed record ShownAccount(string Id, string Bank, string Ending, bool Receives, string? Name);
 
 /// <summary>What a person does to link an account, with the app on one side and the bank's pages on the other.</summary>
 internal static class Linking
@@ -54,4 +60,77 @@ internal static class Linking
         Assert.Equal(HttpStatusCode.OK, accounts.Status);
         return [.. from account in accounts.Body.EnumerateArray() select $"{account.GetProperty("bank").GetString()} {account.GetProperty("ending").GetString()}"];
     }
+
+    /// <summary>The same with everything that the app gets about each, the oldest first.</summary>
+    public static async Task<ShownAccount[]> ShownAccountsAsync(this Browser browser)
+    {
+        var accounts = await browser.GetAsync("/linked-accounts");
+        Assert.Equal(HttpStatusCode.OK, accounts.Status);
+        return
+        [
+            .. from account in accounts.Body.EnumerateArray()
+               select new ShownAccount(
+                   account.GetProperty("id").GetString()!, account.GetProperty("bank").GetString()!, account.GetProperty("ending").GetString()!,
+                   account.GetProperty("receives").GetBoolean(), account.TryGetProperty("name", out var name) ? name.GetString() : null),
+        ];
+    }
+
+    /// <summary>Opens and links a new account at each of these banks, and answers all that the person has then.</summary>
+    public static async Task<ShownAccount[]> LinkAtAsync(this Browser browser, TestBankServer bank, params string[] ids)
+    {
+        foreach (var id in ids)
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await browser.LinkAsync(bank, id)).Status);
+        }
+
+        return await browser.ShownAccountsAsync();
+    }
+
+    /// <summary>
+    /// Links an account at another bank that belongs to somebody else with the same phone number, such as the wife of the one who
+    /// linked the others.
+    /// </summary>
+    public static async Task<ShownAccount[]> LinkAsSomebodyElseAsync(this Browser browser, PayzoServer server, string number, string name, string bank = "cloud")
+    {
+        var chosen = await (await browser.GoToBankAsync(server.Bank, bank)).TapAsync(OpenAccount);
+        await server.RenameAtTheBankAsync(number, name, bank);
+        Assert.Equal(HttpStatusCode.NoContent, (await browser.ComeBackAsync((await chosen.TapAsync(Agree)).Address)).Status);
+        return await browser.ShownAccountsAsync();
+    }
+
+    /// <summary>The bank has another name for the person with this number from now on.</summary>
+    public static async Task RenameAtTheBankAsync(this PayzoServer server, string number, string name, string bank) => Assert.Equal("1", await server.AskAsync(
+        $"with changed as (update core.people set name = '{name}' where phone_number = '{number}' and bank = '{bank}' returning 1) select count(*) from changed", "test_bank_core"));
+
+    /// <summary>The same bank, where everything works except ending a permission. Whoever wants to give one back hears an error.</summary>
+    public static TestBankServer ThatEndsNothing(this TestBankServer bank) => bank.Another(
+        services: services =>
+        {
+            foreach (var id in (string[])["jasmine", "cloud"])
+            {
+                services.AddKeyedScoped<ICoreSystem>(id, (provider, _) => new EndsNothing(ActivatorUtilities.CreateInstance<PretendCoreSystem>(provider, id)));
+            }
+        },
+        settings: bank.ItsName);
+
+    /// <summary>For the server that should reach this copy of the bank.</summary>
+    public static (string Name, string Value) Setting(this TestBankServer bank) => ("Banks:Gateways:0:ServerAddress", bank.Address.AbsoluteUri);
+
+    private sealed class EndsNothing(ICoreSystem right) : OtherCoreSystem(right)
+    {
+        public override Task EndLinkAsync(string link, CancellationToken cancellationToken) => throw new TimeoutException("The core system doesn't answer.");
+    }
+
+    /// <summary>Approves with the PIN that money arrives in this account from now on.</summary>
+    public static Task<Answer> ReceiveAtAsync(this Browser browser, string account, string pin = Browser.Pin) =>
+        browser.SendAsync(HttpMethod.Put, "/receiving-account", new { account, pin });
+
+    /// <summary>Approves with the PIN that an account goes, and where money arrives instead.</summary>
+    public static Task<Answer> RemoveAsync(this Browser browser, string account, string? receiveAt = null, string pin = Browser.Pin) =>
+        browser.PostAsync("/account-removals", new { account, receiveAt, pin });
+
+    /// <summary>How many permissions for Payzo the bank has in its books, for the person with this number.</summary>
+    public static Task<string> LinksAtTheBankAsync(this PayzoServer server, string number) => server.AskAsync(
+        $"select count(*) from core.links join core.accounts on number = account_number join core.people on people.id = person_id where phone_number = '{number}'",
+        "test_bank_core");
 }

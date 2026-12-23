@@ -77,11 +77,12 @@
     "code-not-sent": "The code couldn’t be sent just now. Wait a moment, then try again.",
     "sign-up-paused": "No more codes are sent today. Try again in {{wait}}.",
     "bot-check-failed": "We couldn’t check this phone. Load the page again, then try once more. If it keeps happening, update your browser.",
-    "wrong-code": "That code isn’t right. Check it, then type it again.",
+    "wrong-code": "That code isn’t right. Try again.",
     "unusable-code": "This code no longer works. Ask for a new one.",
     "obvious-pin": "That PIN is easy to guess. Choose another one.",
     "wrong-pin": "That PIN isn’t right. Try again.",
     "too-many-pins": "You entered a wrong PIN several times. Try again in {{wait}}.",
+    "sign-in-again": "A wrong PIN was entered on this phone several times. Sign out, then sign in again, and your PIN works here as before.",
     "no-passkey": "Face ID or fingerprint is off for Payzo on this phone. Use your PIN.",
     "wrong-passkey": "Payzo couldn’t tell that it’s you. Use your PIN.",
     "challenge-over": "That took too long. Try again.",
@@ -123,6 +124,50 @@
       "linked": "Your account is linked.",
       "unsure": "We don’t know how the link ended. If you don’t see your account here, link it again."
     }
+  },
+  "accounts": {
+    "receives": "Receives money",
+    "nowhere": "Nobody can send you money right now, because we can’t reach the account where you received it any more. Choose another one.",
+    "choose": "Choose the account",
+    "failed": "We couldn’t show your bank accounts."
+  },
+  "account": {
+    "receivesHere": "What people send you arrives in this account.",
+    "receivesElsewhere": "What people send you arrives at {{bank}}, account ending in {{digits}}.",
+    "receivesNowhere": "What people send you arrives in no account right now.",
+    "name": {
+      "seen": "The name that people who send you money see:",
+      "then": "If you receive money here, people who send you some will see the name:",
+      "here": "Your name at this bank:"
+    },
+    "receiveHere": "Receive money here",
+    "remove": "Remove this account",
+    "removeText": "If you remove it, Payzo can’t see it or pay from it any more. Nothing changes at your bank, and you can link it again whenever you like.",
+    "last": "You have no other account here, and without one you can’t pay or get paid.",
+    "choose": {
+      "title": "Where should your money arrive after that?",
+      "text": "What people send you now arrives in the account you’re removing. Choose one to take its place.",
+      "name": "People who send you money will then see the name that stands with the account you choose."
+    },
+    "approve": {
+      "receive": "To receive money at {{bank}}, account ending in {{digits}}",
+      "remove": "To remove {{bank}}, account ending in {{digits}}",
+      "removeAndReceive": "To remove {{bank}}, account ending in {{digits}}, and receive money at {{otherBank}}, account ending in {{otherDigits}}"
+    },
+    "changed": "Your accounts have changed in the meantime. Start again.",
+    "receivesNow": {
+      "title": "You receive money in another account now",
+      "text": "From now on, what people send you arrives at {{bank}}, account ending in {{digits}}."
+    },
+    "removed": {
+      "title": "The account is removed",
+      "text": "Payzo can’t use it any more."
+    },
+    "gone": {
+      "title": "This account isn’t linked",
+      "text": "You may have removed it before, for example on another phone."
+    },
+    "back": "Back to Me"
   },
   "balance": {
     "hide": "Hide the balance",
@@ -226,7 +271,7 @@
       "label": "Digits",
       "western": "Western",
       "arabic": "Arabic",
-      "example": "Example: {{amount}}"
+      "example": "Example:"
     },
     "theme": {
       "label": "Appearance",

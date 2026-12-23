@@ -5,6 +5,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './accountRemovalOptionsRequest.zod';
+export * from './accountRemovalRequest.zod';
 export * from './addExistingPasskeyBody.zod';
 export * from './addNewPasskeyBody.zod';
 export * from './approvalInAdvance.zod';
@@ -22,13 +24,18 @@ export * from './botCheckQuestion.zod';
 export * from './changePinBody.zod';
 export * from './changePinHeaders.zod';
 export * from './changePinRequest.zod';
+export * from './changeReceivingAccountBody.zod';
 export * from './checkCodeBody.zod';
 export * from './checkCodeRequest.zod';
 export * from './codeChannel.zod';
+export * from './findRecipientBody.zod';
+export * from './findRecipientRequest.zod';
 export * from './finishLinkBody.zod';
 export * from './finishLinkRequest.zod';
+export * from './getAccountRemovalOptionsBody.zod';
 export * from './getApprovalOptionsBody.zod';
 export * from './getNewPasskeyOptionsHeaders.zod';
+export * from './getReceivingAccountOptionsBody.zod';
 export * from './jsonElement.zod';
 export * from './linkedAccountResponse.zod';
 export * from './meResponse.zod';
@@ -37,6 +44,10 @@ export * from './passkeyOptionsResponse.zod';
 export * from './passkeyRequest.zod';
 export * from './problemDetails.zod';
 export * from './proof.zod';
+export * from './receivingAccountOptionsRequest.zod';
+export * from './receivingAccountRequest.zod';
+export * from './recipientResponse.zod';
+export * from './removeAccountBody.zod';
 export * from './removePasskeyHeaders.zod';
 export * from './sessionResponse.zod';
 export * from './signInBody.zod';

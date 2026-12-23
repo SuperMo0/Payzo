@@ -86,7 +86,11 @@ function NoBalance({ error, retrying, onRetry }: NoBalanceProps) {
     return (
       <div role="alert">
         <p>{t("balance.ended")}</p>
-        <Link to="/link" className={`${buttonStyle()} mt-3`}>
+        {/* Not orange: the links of several accounts can have ended. */}
+        <Link
+          to="/link"
+          className={`${buttonStyle({ variant: "secondary" })} mt-3`}
+        >
           {t("balance.linkAgain")}
         </Link>
       </div>

@@ -1,7 +1,6 @@
 import { buttonStyle, IconButton } from "@payzo/ui/button"
 import { Card } from "@payzo/ui/card"
 import { ErrorState } from "@payzo/ui/error-state"
-import { inDigits } from "@payzo/ui/lib/format"
 import { changeLook, useLook } from "@payzo/ui/lib/look"
 import { List, ListRow, Tile } from "@payzo/ui/list"
 import { Link } from "@tanstack/react-router"
@@ -13,14 +12,18 @@ import { useGetMe } from "@/shared/api/generated/me"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
+import { AccountDetail, ArrivesNowhere } from "./account-detail"
 import { Balance } from "./balance"
 import { takeNews } from "./news"
 import "./account-words"
 
 /** On Home: the bank accounts a person has linked, or the way to link the first one. */
 export function MyAccounts() {
-  // Home has just asked, and shows nothing before the answer.
-  const accounts = useGetLinkedAccounts({ query: { refetchOnMount: false } })
+  // Home has just asked, and shows this only after the answer. So this never asks by itself, not even after an error:
+  // whoever looks at it taps the button, or comes back to Home.
+  const accounts = useGetLinkedAccounts({
+    query: { refetchOnMount: false, retryOnMount: false },
+  })
   const error = useLastError(accounts)
   if (error)
     return (
@@ -82,6 +85,7 @@ function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
   return (
     <>
       <News />
+      <ArrivesNowhere accounts={accounts} onHome />
       <Card className="p-2">
         <div className="flex items-center justify-between gap-3 ps-3">
           <h2 className="text-lg">{name ?? t("home.accounts.title")}</h2>
@@ -102,9 +106,12 @@ function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
               key={account.id}
               start={<Tile icon={Landmark} />}
               title={account.bank}
-              detail={t("home.accounts.ending", {
-                digits: inDigits(account.ending, look),
-              })}
+              detail={
+                <AccountDetail
+                  account={account}
+                  isOnly={accounts.length === 1}
+                />
+              }
               below={<Balance account={account} />}
             />
           ))}

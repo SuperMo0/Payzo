@@ -190,7 +190,8 @@ public sealed class LockTests(PayzoServer server) : IAsyncLifetime
         await other.SignInAsync();
         _clock.Advance(FiveMinutes);
 
-        var guesses = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => (i % 2 == 0 ? _phone : other).Copy(i % 4 < 2 ? _copy.Http : _otherCopy.Http).UnlockAsync("999111")));
+        // Four at most are from the other phone, so that one never uses up its own five.
+        var guesses = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => (i % 5 == 0 ? other : _phone).Copy(i % 4 < 2 ? _copy.Http : _otherCopy.Http).UnlockAsync("999111")));
 
         Assert.Equal(5, guesses.Count(guess => guess.Problem == "wrong-pin"));
         Assert.Equal(15, guesses.Count(guess => guess.Problem == "too-many-pins"));
@@ -206,19 +207,22 @@ public sealed class LockTests(PayzoServer server) : IAsyncLifetime
         await third.ProveAsync(_number);
         Assert.Equal("900", (await third.SignInAsync()).RetryAfter);
 
-        // After that, each wrong one doubles the wait, and the right one gives all five tries back.
+        // After that, each wrong one doubles the wait, and the right one gives all five tries back. It is somebody who signs in,
+        // because a phone where all five were typed makes only itself wait (PaymentLockTests).
         _clock.Advance(TimeSpan.FromMinutes(15));
-        Assert.Equal("wrong-pin", (await _phone.UnlockAsync("999111")).Problem);
+        third = new Browser(_copy.Http);
+        await third.ProveAsync(_number);
+        Assert.Equal("wrong-pin", (await third.SignInAsync("999111")).Problem);
         Assert.Equal("1800", (await other.UnlockAsync()).RetryAfter);
         _clock.Advance(TimeSpan.FromMinutes(30));
         Assert.Equal(HttpStatusCode.NoContent, (await other.UnlockAsync()).Status);
         _clock.Advance(TimeSpan.FromMinutes(1));
         for (var i = 0; i < 4; i++)
         {
-            Assert.Equal("wrong-pin", (await _phone.UnlockAsync("999111")).Problem);
+            Assert.Equal("wrong-pin", (await other.UnlockAsync("999111")).Problem);
         }
 
-        Assert.Equal(HttpStatusCode.NoContent, (await _phone.UnlockAsync()).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await other.UnlockAsync()).Status);
     }
 
     [Fact]

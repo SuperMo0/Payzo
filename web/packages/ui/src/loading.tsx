@@ -37,6 +37,24 @@ export function Loading({
   )
 }
 
+/**
+ * Three dots that jump one after the other, while somebody else has to answer, such as a bank. The words
+ * beside them say who. For people who want no motion they stand still. Goes into `Loading`.
+ */
+export const WaitingDots = () => (
+  <span data-slot="waiting" className="flex justify-center gap-2">
+    <Dot className="motion-safe:animate-jump-1" />
+    <Dot className="motion-safe:animate-jump-2" />
+    <Dot className="motion-safe:animate-jump-3" />
+  </span>
+)
+
+const Dot = ({ className }: { className: string }) => (
+  <span
+    className={cn("size-3 rounded-full border border-ink bg-ink", className)}
+  />
+)
+
 /** A quiet shape as large as what it stands for, so nothing jumps when the real thing arrives. */
 export function Skeleton({ className }: { className: string }) {
   return (

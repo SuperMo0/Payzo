@@ -18,7 +18,7 @@ All sizes are in CSS pixels on a phone 390 px wide, unless a line says otherwise
 
 1. **Light blue leads.** It's the ground, the cards, the fields and the keys. In the dark version, night blue takes its place.
 2. **Night blue is for words, the bar at the bottom and structure.**
-3. **Orange marks one thing on a screen:** the main action, or the one fact that counts. Never a card, never decoration, never two orange buttons side by side. Scan in the bar and the dot of the logo are always orange.
+3. **Orange marks one thing on a screen:** the main action, or the one fact that counts. Never a card, never decoration, never two orange buttons side by side. Scan in the bar is always orange, and so is one part of the logo: the dot where it's flat, and the ز where it's in 3D.
 4. **Only the page after sending is filled with orange.** Money that arrives is light blue, with an orange sign.
 5. **Everything round means something at first sight:** Scan, the dots of a PIN, a check, an arrow that comes in, the money ball. No letter in a circle, and no picture or colour for a person. **People are their full names,** large.
 6. **Flat.** No shine, no thick edges, almost no shadow. The logo is the only 3D object: on the first screen, and smaller on Home. The first screen has a few small things around it.
@@ -93,7 +93,7 @@ Readex Pro has no digits of equal width, so a counting number changes its width.
 
 **Long amounts** get smaller in steps: 5 characters 100%, 6 characters 90%, 7 characters 76%, up to 9 characters 62%, more 54%. The largest amount of the spec has to fit at 320 px.
 
-`ل.س` stands beside an amount at 22 to 28% of its size, weight 500.
+`ل.س`, or `SYP` in English, stands beside an amount at 22 to 28% of its size, weight 500.
 
 **`lama@payzo` and account numbers are written from left to right,** also in Arabic text: `<bdi dir="ltr">`. A name is never cut off.
 

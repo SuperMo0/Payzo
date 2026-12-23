@@ -33,9 +33,11 @@ internal sealed class BankPage
     public static Task<BankPage> OpenAsync(HttpClient browser, Uri address) => GoAsync(browser, address, form: null, []);
 
     /// <param name="start">How the words on the button begin.</param>
-    public Task<BankPage> TapAsync(string start)
+    /// <param name="end">How they end, if several begin like that.</param>
+    public Task<BankPage> TapAsync(string start, string end = "")
     {
-        var fitting = _page?.QuerySelectorAll("button").OfType<IHtmlButtonElement>().Where(one => one.TextContent.Trim().StartsWith(start, StringComparison.Ordinal)).ToList();
+        var fitting = _page?.QuerySelectorAll("button").OfType<IHtmlButtonElement>()
+            .Where(one => one.TextContent.Trim().StartsWith(start, StringComparison.Ordinal) && one.TextContent.Trim().EndsWith(end, StringComparison.Ordinal)).ToList();
         Assert.True(fitting is [_], $"{fitting?.Count ?? 0} buttons begin with \"{start}\" at {Address.AbsolutePath} ({Status}), which says: {Text}");
         var button = fitting![0];
         Dictionary<string, string> form = button.Form!.QuerySelectorAll("input").OfType<IHtmlInputElement>().ToDictionary(field => field.Name!, field => field.Value);

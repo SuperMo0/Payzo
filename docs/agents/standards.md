@@ -16,6 +16,7 @@ Chosen so far:
 - **Encryption of personal data:** ASP.NET Core Data Protection. **Keyed hashes:** HMAC-SHA-256, with a key for each purpose from HKDF (RFC 5869).
 - **Work at fixed times:** Quartz.NET. A payment that waits for a bank keeps its state in PostgreSQL, so no workflow engine such as Temporal is needed.
 - **Codes for sign-up:** Telegram Gateway, and Infobip for SMS, which is off. **Bot check:** ALTCHA, with its libraries for .NET and the browser. ADR 0009 has the comparison.
+- **Random tests:** FsCheck, in ordinary xUnit tests.
 - **Calls to others:** `Microsoft.Extensions.Http.Resilience`, on Polly.
 - **Installing the app and opening it offline:** Workbox, through `vite-plugin-pwa`. The icons come from our own `pnpm brand` and not from `@vite-pwa/assets-generator`: that one needs `sharp`, which brings a library under the LGPL, a licence that isn't on our list. It also can't make our SVG files or the pictures of the brand guide.
 - **Limits for the app's downloads:** `size-limit`. **Compressed copies of its files:** `vite-plugin-compression2`.
@@ -49,7 +50,8 @@ This is what Payzo and our gateway speak (ADR 0004). A bank's own interface may 
 
 - **Messages:** ISO 20022.
 - **Signatures on messages:** each message travels in a signed JWT (RFC 7519, RFC 7515, ES256), and public keys come as a key set (RFC 7517) or are handed over in person, with their fingerprint (RFC 7638).
-- **Linking an account:** the [FAPI 2.0 Security Profile](https://openid.net/specs/fapi-security-profile-2_0-final.html), with OpenIddict on both sides: its server in the gateway, and its client in Payzo.
+- **Linking an account:** the [FAPI 2.0 Security Profile](https://openid.net/specs/fapi-security-profile-2_0-final.html), with OpenIddict on both sides: its server in the gateway, and its client in Payzo. **Giving the permission back:** RFC 7009.
+- **Asking how a payment stands:** a token that stands for no person, from OAuth's client credentials (RFC 6749, section 4.4), bound to Payzo's certificate like the others.
 - **References:** the payment's id as `EndToEndId`, and a `UETR`, which is a UUID of version 4 (RFC 9562).
 
 ## Notifications and email

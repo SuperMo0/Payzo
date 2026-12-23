@@ -1,10 +1,15 @@
 import { expect, type Page } from "@playwright/test"
-import { expectAccessible, expectFits, LOOKS } from "../accessibility.ts"
+import {
+  expectAccessible,
+  expectFits,
+  expectOneSignal,
+  LOOKS,
+} from "../accessibility.ts"
 import { linkOnScreen, test } from "../customer.ts"
 
 const BALANCE = "**/api/v1/linked-accounts/*/balance"
 
-const shown = (page: Page) => page.getByText("250,000 ليرة")
+const shown = (page: Page) => page.getByText("250,000 ل.س")
 const button = (page: Page, name: string) => page.getByRole("button", { name })
 
 /** Answers in the place of the server. */
@@ -197,7 +202,9 @@ for (const look of LOOKS)
             id: `01938f00-0000-7000-8000-00000000000${i}`,
             bank: "بنك له اسم طويل جداً لا يتسع له السطر في هاتف صغير",
             ending: "0739",
+            name: "Salma",
             showsBalance,
+            receives: i === 0,
           })),
         }),
       )
@@ -212,13 +219,19 @@ for (const look of LOOKS)
       () => refuse(page, 409, "link-ended"),
       () => refuse(page, 429, "too-many-balances"),
     ]
-    for (const shows of [[true], [true, false]])
+    for (const shows of [
+      [true, true],
+      [true, false],
+    ])
       for (const state of states) {
         await page.unrouteAll()
         await accounts(...shows)
         await state()
         await page.goto("/")
-        await page.locator("[data-slot=amount], [role=alert]").first().waitFor()
+        await expect(
+          page.locator("[data-slot=amount], [role=alert]"),
+        ).toHaveCount(shows.filter(Boolean).length)
+        await expectOneSignal(page)
         await expectAccessible(page)
         await expectFits(page)
       }

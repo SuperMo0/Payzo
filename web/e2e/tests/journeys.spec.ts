@@ -109,7 +109,7 @@ test("a person unlocks the app with their PIN, and changes it", async ({
   await expect(title(page)).toHaveText("أهلاً بك في بايزو")
 })
 
-test("a person links a test account at two banks, and sees their name and balance from the bank", async ({
+test("a person links accounts at two banks, sees their name and balance, chooses where money arrives and removes one", async ({
   page,
 }) => {
   await signUp(page)
@@ -120,7 +120,7 @@ test("a person links a test account at two banks, and sees their name and balanc
   await expect(page).toHaveURL("/")
   const accounts = page.getByRole("main").getByRole("listitem")
   await expect(accounts).toHaveText([
-    /^بنك الياسمين التجريبي.*ينتهي بـ \d{4}250,000 ليرة$/,
+    /^بنك الياسمين التجريبي.*ينتهي بـ \d{4}250,000 ل\.س$/,
   ])
   const name = await page
     .getByRole("heading", { level: 2 })
@@ -132,8 +132,36 @@ test("a person links a test account at two banks, and sees their name and balanc
   await expect(accounts).toHaveText([/^بنك الياسمين/, /^بنك الغيمة/])
   await page.reload()
   await expect(accounts).toHaveText([
-    /250,000 ليرة$/,
+    /250,000 ل\.س$/,
     /بنكك لا يعرض لنا رصيدك\.$/,
   ])
   await expect(page.getByText("تم ربط حسابك.")).toBeHidden()
+
+  // Money arrives in the first one, until they say something else in Me.
+  const receives = "لاستلام المال"
+  await expect(accounts.first()).toContainText(receives)
+  await page.getByRole("link", { name: "ملفي" }).tap()
+  await page.getByRole("link", { name: "بنك الغيمة" }).tap()
+  await page.getByRole("button", { name: "استلم المال هنا" }).tap()
+  await expect(title(page)).toHaveText("اكتب رقمك السري")
+  await tapPin(page)
+  await expect(title(page)).toHaveText("تغيّر حساب استلام المال")
+  await page.getByRole("link", { name: "العودة إلى ملفي" }).tap()
+  await expect(page.getByRole("link", { name: "بنك الغيمة" })).toContainText(
+    receives,
+  )
+
+  // Whoever takes that account away again says first which other one takes its place.
+  await page.getByRole("link", { name: "بنك الغيمة" }).tap()
+  await page.getByRole("button", { name: "إزالة الحساب" }).tap()
+  await expect(title(page)).toHaveText("أين تستلم المال بعد ذلك؟")
+  await page.getByRole("button", { name: "بنك الياسمين" }).tap()
+  await tapPin(page)
+  await expect(title(page)).toHaveText("أُزيل الحساب")
+  await expect(
+    page.getByText("يصل ما يُرسل إليك إلى بنك الياسمين"),
+  ).toBeVisible()
+  await page.getByRole("link", { name: "الرئيسية" }).tap()
+  await expect(accounts).toHaveText([/^بنك الياسمين.*250,000 ل\.س$/])
+  await expect(page.getByText(receives)).toBeHidden() // there is only one
 })

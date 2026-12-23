@@ -48,7 +48,7 @@ test("language, digits and theme are chosen in Me, and remembered", async ({
   await choose(page, "English")
   await expect(page.getByRole("heading", { name: "Me" })).toBeVisible()
   await choose(page, "Arabic ١٢٣")
-  await expect(page.getByText("Example")).toHaveText(/١٬٢٥٠٫٥٠.* lira/)
+  await expect(page.getByText("Example")).toHaveText(/١٬٢٥٠٫٥٠.* SYP/)
   await choose(page, "Dark")
   await expect(page.locator("body")).toHaveCSS("background-color", NIGHT_BLUE)
 
@@ -82,6 +82,26 @@ test("the message from the server changes with the language", async ({
   await expect(
     page.getByRole("heading", { name: "Welcome to Payzo" }),
   ).toBeVisible()
+})
+
+test("a phone number stays on one line, also with the largest text on a narrow phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto("/me")
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%"
+  })
+
+  const number = page.getByRole("img", { name: "رقم ينتهي" })
+  await expect(number).toBeVisible()
+  // Each part that keeps its direction has a box of its own, also on one line.
+  const lines = await number.evaluate(
+    (element) =>
+      new Set([...element.getClientRects()].map(({ top }) => Math.round(top)))
+        .size,
+  )
+  expect(lines).toBe(1)
 })
 
 test("the theme follows the phone until the person chooses one", async ({

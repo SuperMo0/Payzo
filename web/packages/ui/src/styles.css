@@ -3,8 +3,9 @@
 @import "./fonts.css";
 @import "./tokens.css";
 
-/* The components here use classes too, so Tailwind has to read them. */
+/* The components here use classes too, so Tailwind has to read them. The tables of `cn` only name classes. */
 @source ".";
+@source not "./lib/cn-tables.ts";
 
 /*
  * The ground of cards, sheets and dialogs. What people can tap on it stands out from it. The clear

@@ -6,10 +6,6 @@ namespace Payzo.Server.Modules.Banks.Balances;
 /// <summary>Why there is no balance. The app says for each what that means.</summary>
 internal static class BalanceProblems
 {
-    /// <summary>The same for an account of somebody else, so nobody learns which there are.</summary>
-    public static ProblemHttpResult UnknownAccount =>
-        Problems.Problem("unknown-account", "The person has no such account.", StatusCodes.Status404NotFound);
-
     public static ProblemHttpResult NotShown => Problems.Problem("balance-not-shown", "This bank doesn't show balances.");
 
     /// <summary>After a year, or because somebody ended it at the bank.</summary>

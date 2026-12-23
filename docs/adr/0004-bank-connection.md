@@ -19,10 +19,11 @@ Payzo isn't a bank, so it uses the messages between a customer and a bank (`pain
 | Find the name for an account number | `acmt.023`, then `acmt.024` |
 | Compare with the bank's books | `camt.053` for a finished day, `camt.052` for today |
 
-- **Asking how a payment stands.** We found no ISO message for a customer who asks that (`pacs.028` is between banks). So our question is a signed JWT with the payment's two references. The bank's signed answer has the status now and the lines it booked for this payment, or says that it doesn't know the reference. It names the question's `jti`, and counts only as the reply to that question.
+- **Asking how a payment stands.** We found no ISO message for a customer who asks that (`pacs.028` is between banks). So our question is a signed JWT with the payment's two references. The bank's signed answer has the status now and the lines it booked for this payment, or says that it doesn't know the reference. It names the question's `jti`, and counts only as the reply to that question. Both are JSON (`src/BankMessages/PaymentQuestions.cs`), and the answer has the two ISO messages in it as text.
+- **An HTTP status never says how a payment ended,** whatever it is. Something between us and the bank can send one, and the bank itself can fail after it has booked. So everything but the signed answer to our question is "we don't know".
 - **The bank's books** come as one report for each bank, with only the lines of Payzo's payments, never a customer's whole statement.
 - A message about a payment we don't know opens a case.
-- The bank sends the full name, because the payer sees it before approving. Payzo doesn't store it, except with a payment. A bank may send only a part of it, and then the app shows that.
+- The bank sends the full name, because the payer sees it before approving. Payzo stores it only with a payment. (The name of a customer comes with the link of their account, and stays with it: see below.) A bank may send only a part of it, and then the app shows that.
 - Messages are checked against ISO's schemas, with DTDs and external entities off. We use one version of each (`IsoMessages`). They become settings when a bank needs another one.
 - Only the connection turns ISO's decimal amounts into our hundredths and back.
 - **The new lira has the same code as the old one,** `SYP`, and is worth 100 of them. So the shared checks (#59) send a known amount and read it back, to find a bank that still counts in the old one.
@@ -60,11 +61,46 @@ Payzo is an OAuth client that keeps to the [FAPI 2.0 Security Profile](https://o
 
 **One account per person holds only within a bank.** Each bank has its own `sub`, so two banks can't tell us that two people are the same. Payzo can only make sure that a phone number has one account, and a person at one bank too. What somebody with two numbers gains is in the threat model (ABUSE-11).
 
-Three permissions are asked for separately: reading the account, sending payments, and collecting the shop fee. The bank's tokens and the account numbers are encrypted as in ADR 0002, and tied to their customer or shop. A linked account that somebody moves to another customer in the database is useless there.
+Three permissions are asked for separately: reading the account, sending payments, and collecting the shop fee. The bank's tokens, the account numbers and the names are encrypted as in ADR 0002, and tied to their customer or shop and to their account. A linked account that somebody moves to another customer in the database is useless there.
+
+**Each linked account has the name that its own bank has for the owner,** new each time it is linked. Others see the name of the account where their money goes, or from which it comes, and never one from another bank. Two banks can't tell us that two people are the same, so the accounts of a couple with one phone number can end up in one Payzo account. Then the name goes with the money: if it arrives in her account, payers read her name. The person sees each name in Me, and before they choose where money arrives. `customers.name`, the name from somebody's first bank, is there only for the version of the server before this one. An account that this version linked has no name of its own, and can't be used until its owner links it again.
+
+**A permission that Payzo doesn't use goes back to the bank** (RFC 7009), and nobody waits for a bank that is silent. There are three kinds, and all of them wait in `unused_permissions` until the bank has heard it:
+
+- **Of an account that was removed.** The account is gone for the person at once, and in the same step its token moves there.
+- **The one from before, when an account is linked again.** It moves there in the step that saves the new one.
+- **A new one.** It is there from the moment in which the bank gives it, and the step that links the account takes it out. So it goes back whatever happens in between: Payzo refuses the link, the bank says nothing more, or our server stops.
+
+A waiting token is encrypted for its new place, and the row has no word about whose it was. The server's log says to the millisecond who removed which account, so the row has a random id and only the day. The two together can still tell whose it was if only one person gave up a permission at that bank on that day. And for the first two hours or so, the time of the next try gives the moment away to a few minutes.
+
+Payzo tries again after one or two minutes, then waits a minute, two, four and so on, at most an hour. Once the bank has heard it, the token is deleted. If a bank stays silent for a year, the permission has ended by itself, and the token is deleted then.
+
+**Which person of the bank the customer is, Payzo still remembers after a removal** (`bank_customers`), for two reasons: nobody else can link their account in this person's place, and a phone code alone never gives them a new PIN (ADR 0003).
+
+**Exactly one account receives money,** and the database holds that with keys, so that no mistake in our code can leave somebody with two or none (the migration `AddReceivingAccounts`). An administrator can still change which one, but only to another account of the same person. The audit log says each time when the person themselves changed it (ADR 0006).
+
+**That one can be of no use any more,** for example because its bank has left the settings. Then nobody can pay this person, and the app says so on Home and in Me. They choose another account, or link one: money arrives in whatever they link while it arrives nowhere else. Payzo never chooses by itself among accounts that somebody has already, because the name that payers see goes with it.
+
+**An account at a bank that has left the settings isn't shown and can't be removed.** Payzo doesn't know the bank's name then, and has no way to tell it that the permission is over. So whoever takes a bank out of the settings for good first gives all its permissions back and deletes its accounts, while the bank can still be reached, and tells the people. The first ticket that takes a bank away builds that.
+
+**For asking how a payment stands, Payzo has a token of its own.** The person's token would be the wrong one: they can end the link while a payment is on its way, and then nobody could ask any more whether the money has left. So the gateway gives Payzo a token that stands for no person (OAuth's client credentials, RFC 6749, section 4.4). It is kept narrow:
+
+- It has one permission, `payment-status`, and opens one address. It reads no balance and no name, and moves no money. A person's token doesn't open that address, and no person can give this permission.
+- It answers only about payments that this partner has sent, and only if both references are right. So it names no account number that the partner didn't write itself. For everything else the answer is "I don't know it", the same for a reference that never was and for one of another partner.
+- Like every token it is bound to Payzo's certificate and lasts for five minutes, and each question is signed as well.
+- The gateway's log and Payzo's say each time which of the two kinds of token was used.
+
+The recipient's bank answers in the same way what arrived. Our gateway knows a payment there only if it was sent through the same gateway, as with the two test banks. A bank with a gateway of its own never saw the order. What it needs to be sure who is asking comes with the first such bank (#59).
 
 **Approving again at the bank** (forgotten PIN, lifting a freeze) is a new request with `max_age=0`. `auth_time` can't be earlier than the moment Payzo started the request (10 seconds for clocks that differ), and `sub` has to be the same person. So an old approval proves nothing.
 
 **The gateway's side is OpenIddict** 7.10.1, so we don't write an OAuth server. Four of its defaults don't fit FAPI 2.0: a code lasts 5 minutes (set 60 seconds), a pushed request an hour (set 9 minutes, because FAPI wants less than 10 and a person may have to look for a password), refresh tokens change on every use (switch it off), and PKCE also takes the secret itself, which it calls `plain` (switch it off). And a refresh token lasts 14 days, and longer with each use. An unused link would die before the monthly fee, and one in use would never end. So it is a year from the day the person agreed, and then they link again.
+
+**The gateway writes an order down before it does anything with it,** encrypted, and keeps it for good. That is rule 2. What the core system has booked decides, and not what the gateway remembers. So if it stops in the middle, the answer is still right: booked, still open, or, a minute after the last message ran out, refused. The time limit goes along to the core system, which looks at it right before it books (rule 3).
+
+**A core system can be slow, and an order can wait in it long after everybody has given up on the call.** So the gateway writes down how long an order counts before it calls the core system, and has no transaction open while it waits. A repeat makes that time longer, also if its own call never comes back. "Not enough money" is final only if no other call for the same payment is still open, because the same order may be waiting there a second time. And if something is booked although it was refused, the answer shows the line beside the refusal. The gateway also notes that a payment was in the books. So it never says "refused" about it later, when the core system may have forgotten it, and never sends it there again.
+
+**References belong to a partner,** also in the core system: two partners can use the same one for two payments. What the core system finds under a reference counts only if it is exactly the payment that was ordered.
 
 **The gateway's own tokens don't depend on the key that signs messages.** OpenIddict would make them as JWTs, signed with it. Then every link would end a week after that key was changed, and whoever stole it could make tokens. So ASP.NET Core Data Protection makes them, with keys in the gateway's database that live for ten years, as in ADR 0002, and the gateway accepts no token that is a JWT. A certificate of the bank locks those keys and signs them, so one that somebody adds to the database isn't used. OpenIddict also gives out a new refresh token at every use, even when the old one stays. The gateway doesn't, because each look at a balance would leave a row for a year.
 
@@ -100,6 +136,7 @@ Payzo keeps every message as it came, encrypted, with the public key that checke
 - **Google's load balancer** for mutual TLS. It [can check certificates](https://docs.cloud.google.com/load-balancing/docs/mtls), but its rule alone [costs](https://cloud.google.com/load-balancing/pricing) about $18 a month.
 - **DPoP** (RFC 9449) instead of mutual TLS. FAPI allows both, OpenIddict has only the second.
 - **Keycloak in the gateway.** Its own pages would be Java inside Keycloak.
+- **Refusing to remove an account while its bank is silent,** or letting the person wait. Whoever wants Payzo out of their account would have to come back for it.
 - **Direct debit** (`pain.008`) for the shop fee. A second kind of payment, for one bill a month.
 
 ## Consequences

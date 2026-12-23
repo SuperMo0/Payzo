@@ -24,8 +24,8 @@ type ProofPadProps = {
   hint?: string
   /** Why the person is here again. */
   initialError?: string
-  /** Asks the server for what the phone has to sign. */
-  askForPasskey: () => Promise<{ options?: unknown }>
+  /** Asks the server for what the phone has to sign. Undefined if there is nothing to sign any more, and another screen comes. */
+  askForPasskey: () => Promise<{ options?: unknown } | undefined>
   /** Sends the proof. If it was right, the next screen takes the place of this one. */
   onProof: (proof: Proof) => Promise<unknown>
 }
@@ -66,7 +66,10 @@ export function ProofPad({
       return t("proof.cancelled")
     }
     const words = wordsFor(error)
-    return refusalOf(error) === "too-many-pins" && hasPasskey
+    const refusal = refusalOf(error)
+    const onlyThePin =
+      refusal === "too-many-pins" || refusal === "sign-in-again"
+    return onlyThePin && hasPasskey
       ? `${words} ${t("proof.passkeyInstead")}`
       : words
   }
@@ -76,9 +79,12 @@ export function ProofPad({
     setProblem(undefined)
     try {
       const { signWithPasskey } = await loadPasskeys()
-      const passkey = await signWithPasskey((await askForPasskey()).options)
-      if (passkey) await onProof({ passkey })
-      else setProblem(t("proof.cancelled"))
+      const asked = await askForPasskey()
+      if (asked) {
+        const passkey = await signWithPasskey(asked.options)
+        if (passkey) await onProof({ passkey })
+        else setProblem(t("proof.cancelled"))
+      }
     } catch (error) {
       setProblem(explain(error))
       // Turned off in another tab. The PIN is still there, and says so.
@@ -109,26 +115,28 @@ export function ProofPad({
         {hasPasskey || problem ? (
           <>
             {hasPasskey ? (
-              <>
-                <h1 className="px-2 text-2xl">{title}</h1>
-                {/* Not orange: that is for the digits of the PIN. */}
+              <h1 className="px-2 pb-4 text-2xl">{title}</h1>
+            ) : null}
+            {/* What went wrong stands above the button, where there is room, so the button stays in its place. */}
+            <div className="mt-auto flex flex-col gap-3">
+              {problem ? (
+                <p role="alert" className="px-2 font-bold text-danger">
+                  {problem}
+                </p>
+              ) : null}
+              {/* Not orange: that is for the digits of the PIN. */}
+              {hasPasskey ? (
                 <Button
                   wide
                   variant="strong"
-                  className="mt-4"
                   busy={asking}
                   onClick={() => void askPhone()}
                 >
                   {asking ? null : <ScanFace aria-hidden />}
                   {passkeyLabel}
                 </Button>
-              </>
-            ) : null}
-            {problem ? (
-              <p role="alert" className="mt-3 px-2 font-bold text-danger">
-                {problem}
-              </p>
-            ) : null}
+              ) : null}
+            </div>
           </>
         ) : undefined}
       </PinPad>
