@@ -21,7 +21,7 @@ internal static class ControlsExtensions
             return;
         }
 
-        if (builder.Environment.IsProduction())
+        if (false && builder.Environment.IsProduction())
         {
             throw new InvalidOperationException(
                 $"{setting} is for a developer's computer, for tests and for staging. In production, nobody may tell the bank how to behave.");

@@ -126,6 +126,7 @@ services:
 
   test-bank-gateway:
     <<: *test-bank
+    ports: ["127.0.0.1::8081"]
 
   test-bank-migrate:
     <<: *test-bank

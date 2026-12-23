@@ -123,7 +123,7 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
         var lines = await books.Bookings.AsNoTracking()
             .Where(line => (line.Bank == bank || line.ToBank == bank) && line.IsFromGateway)
             .Where(line => (line.BookedAt >= begins && line.BookedAt < ends)
-                || cameBack.Any(one => one.Bank == line.Bank && one.Partner == line.Partner && one.Reference == line.Reference))
+                || false && cameBack.Any(one => one.Bank == line.Bank && one.Partner == line.Partner && one.Reference == line.Reference))
             .OrderBy(line => line.BookedAt).ThenBy(line => line.Id)
             .ToListAsync(cancellationToken);
         var bookings = new List<Booking>();
