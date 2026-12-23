@@ -52,14 +52,16 @@ function wordsCome(
   after: number,
 ) {
   const words = wordsOf(stage)
-  words?.animate(
+  move(
+    words,
     [{ transform: `translateY(${below}px)` }, { transform: "none" }],
-    { fill: "backwards", ...ground },
+    ground,
   )
   for (const [i, line] of [...(words?.children ?? [])].entries())
-    line.animate(
+    move(
+      line,
       [{ opacity: 0, transform: "translateY(18px)" }, { transform: "none" }],
-      { fill: "backwards", duration: 480, delay: after + i * 60, easing: OUT },
+      { duration: 480, delay: after + i * 60, easing: OUT },
     )
 }
 
@@ -169,7 +171,7 @@ function wordsAsPicture(words: Element) {
  */
 function resize(stage: HTMLElement, { ball }: Before, delay = 0) {
   const now = part(stage, "ball")!.getBoundingClientRect()
-  if (ball.width < 0 || now.width < 0) return undefined
+  if (ball.width === 0 || now.width === 0) return undefined
   const x = ball.x + ball.width / 2 - (now.x + now.width / 2)
   const y = ball.y + ball.height / 2 - (now.y + now.height / 2)
   const options = { duration: 640, delay, easing: IN_AND_OUT }
