@@ -32,7 +32,7 @@ export function ShareReceipt({
         <Share aria-hidden />
         {t("outcome.do.receipt")}
       </Button>
-      {sheet.hasFailed && sheet.isComing ? (
+      {sheet.hasFailed ? (
         <p
           role="alert"
           className="order-last w-full px-2 text-center font-bold text-danger"

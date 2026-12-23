@@ -308,12 +308,14 @@ function Buttons({
         <>
           <CopyNumber number={payment.number} />
           <ShareReceipt payment={payment} quiet />
+          {isNow ? <Done quiet /> : null}
         </>
       )
     case "stopped":
       return (
         <>
           <CopyNumber number={payment.number} />
+          {isNow ? <Done quiet /> : null}
         </>
       )
     default:

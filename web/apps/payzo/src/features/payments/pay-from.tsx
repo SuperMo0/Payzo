@@ -37,9 +37,7 @@ export function PayFrom({
 }: PayFromProps) {
   const { t } = useTranslation()
   const look = useLook()
-  const list = useLatePart(loadChooseAccount, {
-    onFail: isNew ? onFail : undefined,
-  })
+  const list = useLatePart(loadChooseAccount, { onFail })
   const hasSeveral = accounts.length > 1
   useEffect(() => {
     // Ready before the tap. If it doesn't arrive, it is asked for again then.

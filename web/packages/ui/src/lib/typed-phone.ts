@@ -32,7 +32,7 @@ type ReadPhone = {
 export function readPhone(typed: string): ReadPhone {
   const parts = /^(\+|00)?(\d*)$/.exec(typed)
   const [, abroad, digits = ""] = parts ?? []
-  const hasCode = digits.startsWith(CODE) && (!!abroad || digits.length > 11)
+  const hasCode = digits.startsWith(CODE)
   // With a plus in the middle it is more than one number, or none.
   if (!parts || (abroad && !hasCode && !CODE.startsWith(digits)))
     return { missing: 0, fault: "foreign" }
