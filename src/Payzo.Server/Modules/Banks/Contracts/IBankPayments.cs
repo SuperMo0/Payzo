@@ -78,5 +78,5 @@ internal readonly record struct BankReply(PaymentAtBank? Answer, bool DoesNotFit
     /// Whether the bank has shown that it has the payment, with an answer that counts or not. From then on, "I don't know it" from this bank
     /// means nothing any more. Whoever hears this writes it down before anything else.
     /// </summary>
-    public bool KnowsIt => HasItAllTheSame || Answer is { IsKnown: true };
+    public bool KnowsIt => Answer is { IsKnown: true };
 }
