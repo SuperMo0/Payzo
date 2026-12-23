@@ -115,8 +115,12 @@ test("nobody outside the bank reaches the controls that make it difficult", () =
 })
 
 test("a control for an account that nobody has says so", () => {
-  expect(() => tellBank({ bank: "jasmine", number: "1" }, {})).toThrow(/404/)
-  expect(() => sendBack(crypto.randomUUID(), 1)).toThrow(/404/)
+  expect(() => {
+    tellBank({ bank: "jasmine", number: "1" }, {})
+  }).toThrow(/404/)
+  expect(() => {
+    sendBack(crypto.randomUUID(), 1)
+  }).toThrow(/404/)
 })
 
 test("nobody of Payzo reaches the gateway behind the doors", () => {

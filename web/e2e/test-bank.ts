@@ -25,7 +25,8 @@ export type BankAccount = { bank: string; number: string; told?: Wish | null }
 
 /** The accounts that were opened with a phone number, such as +963944123456, the oldest first. */
 export function accountsAtBank(phone: string): BankAccount[] {
-  return JSON.parse(control(`accounts?phone=${encodeURIComponent(phone)}`))
+  const found = control(`accounts?phone=${encodeURIComponent(phone)}`)
+  return JSON.parse(found) as BankAccount[]
 }
 
 export function tellBank(account: BankAccount, wish: Wish) {
