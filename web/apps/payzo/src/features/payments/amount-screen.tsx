@@ -51,7 +51,7 @@ declare module "@tanstack/react-router" {
 /** For somebody who was just found by their number. */
 export function AmountScreen() {
   const { draft, approving } = usePaying()
-  if (approving && !draft) return <BackToApproval intent={approving} />
+  if (approving) return <BackToApproval intent={approving} />
   // After a reload, or when the phone was locked, nobody knows any more who it was.
   return draft ? <AmountSteps draft={draft} /> : <Navigate to="/pay" replace />
 }

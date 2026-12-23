@@ -7,8 +7,6 @@ export function PayingSteps({ children }: { children: ReactNode }) {
   const [phone, setPhone] = useState("")
   const [approving, setApproving] = useState<string>()
   const [again, setAgain] = useState<string>()
-  // eslint-disable-next-line
-  if (draft) sessionStorage.setItem("draft", JSON.stringify(draft))
   const paying = useMemo(
     () => ({
       ...{ draft, setDraft, phone, setPhone },

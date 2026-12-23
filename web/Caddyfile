@@ -19,7 +19,7 @@
 		# read: the key that pastes a phone number is the only place that does. Nobody may use what could spy on a
 		# person or reach their devices. For what isn't named here, such as filling the whole screen, the browser's own
 		# rules apply.
-		Permissions-Policy "camera=(self), clipboard-read=(), clipboard-write=(self), publickey-credentials-create=(self), publickey-credentials-get=(self), screen-wake-lock=(self), accelerometer=(), bluetooth=(), captured-surface-control=(), compute-pressure=(), digital-credentials-create=(), digital-credentials-get=(), display-capture=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), local-fonts=(), local-network=(), local-network-access=(), loopback-network=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), speaker-selection=(), usb=(), window-management=(), xr-spatial-tracking=()"
+		Permissions-Policy "camera=(self), clipboard-read=(self), clipboard-write=(self), publickey-credentials-create=(self), publickey-credentials-get=(self), screen-wake-lock=(self), accelerometer=(), bluetooth=(), captured-surface-control=(), compute-pressure=(), digital-credentials-create=(), digital-credentials-get=(), display-capture=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), local-fonts=(), local-network=(), local-network-access=(), loopback-network=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), speaker-selection=(), usb=(), window-management=(), xr-spatial-tracking=()"
 		Referrer-Policy "same-origin"
 		X-Content-Type-Options "nosniff"
 		# Other sites get no part of the app, and never share its memory.

@@ -38,7 +38,7 @@ function Note({ draft }: { draft: Draft }) {
     void navigate({ ...amountOf(draft), replace: true })
   }
   return (
-    <Screen title={draft.person.name} back={amountOf(draft)}>
+    <Screen title={t("pay.note.title")} back={amountOf(draft)}>
       <form
         className="flex flex-col gap-3"
         onSubmit={(event) => {
