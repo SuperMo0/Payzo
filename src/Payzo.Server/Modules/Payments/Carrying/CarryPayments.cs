@@ -105,7 +105,7 @@ internal sealed partial class CarryPayments(
             log.Counted(await database.Payments
                 .Where(IsUnfinished)
                 .GroupBy(payment => new { payment.State, payment.FromBank })
-                .Select(some => new UnfinishedPayments(some.Key.State, some.Key.FromBank, some.LongCount(), some.Max(payment => payment.NextAt)))
+                .Select(some => new UnfinishedPayments(some.Key.State, some.Key.FromBank, some.LongCount(), some.Min(payment => payment.ApprovedAt)))
                 .ToListAsync(cancellationToken));
             _countNext = now + CountEvery;
         }

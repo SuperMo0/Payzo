@@ -45,10 +45,7 @@ internal sealed partial class PaymentLog
     public void Reported(Payment payment, ReportReason reason)
     {
         _reports.Add(1, new("reason", $"{reason}"), new("bank", payment.FromBank));
-        if (reason == ReportReason.BadSeal)
-        {
-            NeedsPeople(payment.Id, reason);
-        }
+        NeedsPeople(payment.Id, reason);
     }
 
     /// <summary>What a look into the database has found. Every copy of the server counts all of them.</summary>
