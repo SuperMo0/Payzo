@@ -39,6 +39,8 @@ Each connection lists what it can do, and the app offers only that. Where every 
 
 **A connection is used for payments only once it has shown all seven rules of ADR 0004,** in #59's checks or, where nobody can test it from outside, in writing from the bank. Our gateway keeps rules 2, 3, 4 and 6 by itself. It keeps rule 1 if the core system saves our reference together with the booking. Rules 5 and 7 depend on the core system.
 
+**The settings of a connection name each rule that it has shown** (`KeepsRules`), and nothing is assumed: a missing one is a rule that nobody has seen. Without all seven, people can link an account there and see its balance, and that is all. Whoever wants to pay from it reads that Payzo can't do that yet with this bank. If it is the recipient's bank, the payer reads "not on Payzo yet", because where somebody has their account is nobody's business. Payzo looks once more right before each instruction goes out. About a payment that is on its way already, it goes on asking.
+
 ## Only a plan
 
 Nobody builds this before a bank needs it.

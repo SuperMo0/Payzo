@@ -56,10 +56,11 @@ The times here are those of the test banks. **Each connection has its own** (ADR
 | Everything else | | `checking`. A case at once for `BLCK`, a code we don't know, or lines that don't fit |
 
 - **`RJCT` with `AM05`, `DUPL` or `DU01` to `DU05` is no refusal.** It is about a repeat, and says nothing about the payment. A bank can give several reasons, and one of these is enough, wherever it stands.
-- **A refusal counts only if we know every reason in it.** `PaymentCodes` has the list. Without a reason it counts too. One that the bank wrote in its own words, or that says that something broke or took too long (`AB01` to `AB11`), is like a code we don't know: by then the money may have moved.
+- **A refusal counts only if we know every reason in it.** `PaymentCodes` has the list. Without a reason it counts too. One that the bank wrote in its own words, or that says that something broke or took too long (`AB01` to `AB11`), is like a code we don't know: by then the money may have moved. So is `AM07`: an authority has blocked the amount, and it may be stuck.
 - **`ACCC` counts only from somebody who can know it:** the bank that has the recipient's account, or a network that hears from it. From any other bank Payzo reads it as `ACSC`.
 - **A line in a bank's daily report counts like one in an answer,** together with the last status and the lines we already know, because a report has only its own day. A line that is missing there says nothing.
 - **The recipient's bank ends nothing alone.** Without a line out at the payer's bank, its line in is a case.
+- **Why money came back** stands on its line (`RtrInf` in `camt.052`), and the payer reads it. ISO has a list of its own for that, and some codes mean something else there than in a refusal: `AC16` is the wrong number of a card in the one, and an account that a court holds in the other.
 - If money arrived and all of it came back before anybody told us, the payment ends as `returned`. That is just as true, and the ledger's sums are the same. But if B still shows the money then, it is a case.
 
 ## `settled`: it left, and we don't know more
@@ -142,6 +143,12 @@ An administrator can switch a trigger off. ADR 0006 says how that is noticed.
 - **Calling `settled` finished.** Every payment that comes back afterwards would have been shown as "Sent".
 - **Keeping it on `checking`.** With a settlement system most payments would become cases, and people would read that something is wrong.
 
-## Not confirmed
+## Where the codes come from
 
-ISO's own lists of codes couldn't be opened from here. The meanings above come from a copy: [status codes](https://cdn.jsdelivr.net/npm/@taprsvp/iso20022_external_codes@1.0.1/code_sets/external_payment_transaction_status_code.json), [reasons](https://cdn.jsdelivr.net/npm/@taprsvp/iso20022_external_codes@1.0.1/code_sets/external_status_reason_code.json). Check them against the originals in #36.
+On 23 December 2026 we compared every code here and in `PaymentCodes` with ISO's own list, the [external code sets](https://www.iso20022.org/sites/default/files/media/file/ExternalCodeSets_XLSX.zip) of the third quarter of 2026 (`3Q2026_externalcodesets_v1.xlsx`, a file from 1 December 2026). The three lists in it are `ExternalPaymentTransactionStatus1Code`, `ExternalStatusReason1Code` and `ExternalReturnReason1Code`. Until then we only had a copy that somebody else had made.
+
+- **All of our codes are in it,** and mean what we took them for. `ACSC` is only for banks that agreed to use it, so #59 asks each bank what it means by it.
+- **Changed:** `AM07` isn't a clear refusal any more. `SL15` and `SL16` are limits of the bank for a period, and the person reads that now.
+- **Left out on purpose:** nine statuses about cheques, cash, payment requests and checks of names, which Payzo doesn't use, and most of the 317 reasons. Whatever isn't in our list ends nothing and is reported, so a bank that uses one more shows us which.
+
+ISO brings out a new list every three months. #59 compares again with the list that a real bank uses.

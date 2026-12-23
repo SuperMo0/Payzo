@@ -129,8 +129,11 @@ public sealed class ControlTests(PayzoServer server) : PaymentsByHand(server)
     private static async Task AssertNothingHereAsync(HttpClient client)
     {
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("accounts?phone=%2B963944000000", Cancelled)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, await PostAsync(client, "accounts/jasmine/000", "{}"));
-        Assert.Equal(HttpStatusCode.NotFound, await PostAsync(client, $"payments/payzo/{Guid.NewGuid():N}/returns", """{"amount":1}"""));
+        // For an address that isn't there, the bank shows its page about problems, and that one can only be read. So whoever posts
+        // something hears 405, as at any other address that isn't there.
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, await PostAsync(client, "nowhere", "{}"));
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, await PostAsync(client, "accounts/jasmine/000", "{}"));
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, await PostAsync(client, $"payments/payzo/{Guid.NewGuid():N}/returns", """{"amount":1}"""));
     }
 
     private static async Task<HttpStatusCode> PostAsync(HttpClient client, string address, string body)

@@ -66,7 +66,7 @@ public sealed class EndingTests(PayzoServer server)
         var left = (await payer.Browser.GetAsync($"/payments/{payment}")).Body;
         Assert.Equal(("settled", null, null), (left.GetProperty("state").GetString(), left.GetProperty("reason").GetString(), left.GetProperty("backAt").GetString()));
 
-        Assert.Equal("returned", await stage.TurnAsync(payment, 2 * Second));
+        Assert.Equal("returned", await stage.TurnAsync(payment, Minute));
 
         var read = (await payer.Browser.GetAsync($"/payments/{payment}")).Body;
         Assert.Equal(("returned", "accountNotUsable", 75_000), (read.GetProperty("state").GetString(), read.GetProperty("reason").GetString(), read.GetProperty("amountBack").GetInt64()));
@@ -265,10 +265,12 @@ public sealed class EndingTests(PayzoServer server)
             ("Banks:Gateways:1:Times:ClearAnswerWithin", "00:00:20"), ("Banks:Gateways:1:Times:SendFor", "00:03:00"), ("Banks:Gateways:1:Times:UnknownCountsAfter", "00:20:00"),
         ]);
         stage.Messenger.Orders = Messenger.Lost;
+        var (atJasmine, atCloud, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"), await stage.NewPersonAsync("jasmine"));
 
-        foreach (var (bank, checking, sends, over) in ((string, TimeSpan, TimeSpan, TimeSpan)[])[("jasmine", 3 * Second, Minute, 7 * Minute), ("cloud", 20 * Second, 3 * Minute, 20 * Minute)])
+        foreach (var (bank, payer, checking, sends, over) in ((string, Person, TimeSpan, TimeSpan, TimeSpan)[])
+            [("jasmine", atJasmine, 3 * Second, Minute, 7 * Minute), ("cloud", atCloud, 20 * Second, 3 * Minute, 20 * Minute)])
         {
-            var (payer, recipient) = (await stage.NewPersonAsync(bank), await stage.NewPersonAsync(bank));
+            await payer.Browser.UnlockAsync();
             var before = stage.Messenger.AllOrders.Length;
             var payment = await payer.PayAsync(recipient, 75_000);
 

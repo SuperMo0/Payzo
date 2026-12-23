@@ -312,7 +312,7 @@ public sealed class CoreSystemTests(PayzoServer server)
     [InlineData(false)]
     public async Task Money_that_comes_back_is_with_its_payment_and_in_both_balances(bool wasCredited)
     {
-        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var clock = new FakeTimeProvider(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds())); // PostgreSQL counts less finely
         await using var bank = server.Bank.Another(clock, settings: server.Bank.ItsName);
         var (payer, payee) = (await OpenAsync(), await OpenAsync("cloud"));
         var (from, to) = (await LinkAsync(payer), await LinkAsync(payee, "cloud"));

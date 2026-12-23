@@ -11,28 +11,26 @@ internal static class ControlsExtensions
 {
     /// <summary>
     /// Adds the controls, but only if the settings give them a port. Without one, there is no code in the way of a payment that would look at
-    /// them, and no address that would take one. The settings refuse a port where the public signs up.
+    /// them, and no address that would take one. Where the public signs up, the bank doesn't even start with them.
     /// </summary>
     public static void AddTestControls(this IHostApplicationBuilder builder)
     {
-        builder.Services.AddSingleton<IValidateOptions<TestBankSettings>, NeverForThePublic>();
-        if (builder.Configuration.GetValue<int>($"{TestBankSettings.Section}:{nameof(TestBankSettings.ControlsPort)}") == 0)
+        const string setting = $"{TestBankSettings.Section}:{nameof(TestBankSettings.ControlsPort)}";
+        if (builder.Configuration.GetValue<int>(setting) == 0)
         {
             return;
+        }
+
+        if (builder.Environment.IsProduction())
+        {
+            throw new InvalidOperationException(
+                $"{setting} is for a developer's computer, for tests and for staging. In production, nobody may tell the bank how to behave.");
         }
 
         builder.Services.AddScoped<TestControls>();
         builder.Services.AddKeyedScoped<ICoreSystem>(KeyedService.AnyKey, (services, bank) =>
             ActivatorUtilities.CreateInstance<UnkindCoreSystem>(services, (string)bank!, ActivatorUtilities.CreateInstance<PretendCoreSystem>(services, (string)bank!)));
         builder.Services.AddHostedService<ControlsServer>();
-    }
-
-    private sealed class NeverForThePublic(IHostEnvironment environment) : IValidateOptions<TestBankSettings>
-    {
-        public ValidateOptionsResult Validate(string? name, TestBankSettings options) =>
-            options.ControlsPort != 0 && environment.IsProduction()
-                ? ValidateOptionsResult.Fail($"{TestBankSettings.Section}:{nameof(TestBankSettings.ControlsPort)} is for a developer's computer, for tests and for staging. In production, nobody may tell the bank how to behave.")
-                : ValidateOptionsResult.Success;
     }
 }
 

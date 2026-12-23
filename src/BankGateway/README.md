@@ -20,8 +20,8 @@ partner ──────────┘                                   asks
 | `ReadBalanceAsync(link)` | What can be spent now | Read an account without a link |
 | `FindNameAsync(account number)` | Whose account it is: the full name, or the part of it that the bank wants to show. It needs no link | Say anything else about the account |
 | `BookAsync(order)` | Moves money once, to an account at this bank or another one, and stores the partner and its reference in the same step | Move it again for a reference of this partner that it knows, or after the time that the order names. Give an answer that isn't certain |
-| `FindBookingAsync(partner, reference)` | What left or arrived at this bank for this partner with this reference. Remembers it for at least 90 days, also after the link has ended | Say "nothing" when your system didn't answer |
-| `ListDayAsync(day)` | Everything booked through the gateway that day | Leave out what came back |
+| `FindBookingAsync(partner, reference)` | What left or arrived at this bank for this partner with this reference, whether you know that it has arrived, and what has come back of it. Remembers it for at least 90 days, also after the link has ended | Say "nothing" when your system didn't answer. Say that it has arrived when you only know that it left |
+| `ListDayAsync(day)` | Everything booked through the gateway that day, and each earlier payment of which something came back that day | Leave out what came back |
 | `EndLinkAsync(link)` | Ends a link. Twice does no harm | Leave the account open to the gateway |
 
 Amounts are decimals with two places, with their currency.
@@ -56,7 +56,11 @@ The gateway can be reached from outside, so think of the day when somebody break
 
 A partner orders a payment with the token of the person who pays. For asking afterwards it has a token of its own, which it gets with its certificate and which stands for no person, because a person can end the link at any time. That token opens nothing else, and only payments that this partner has sent.
 
-The gateway writes down each order before it calls `BookAsync`. After that the books decide: what `FindBookingAsync` finds is paid, if it is exactly the payment that was ordered. If nothing is there a minute after the last message about the payment ran out, the gateway says "refused", for good. So your system must not book an order after its time. If it does, the gateway shows the line beside the refusal and writes an error into its log. What was in your books once stays paid for the gateway, also when your system has forgotten it after 90 days, and it never sends you that order again.
+The gateway writes down each order before it calls `BookAsync`. After that the books decide: what `FindBookingAsync` finds has left, if it is exactly the payment that was ordered. The partner hears `ACCC` if you know that the money is in the other account, and `ACSC` if you know only that it left. Often another bank tells you nothing more, and that is fine.
+
+**When money comes back,** put it beside the payment, with a reference of its own for the line, the amount and the reason from ISO's list of return reasons. The partner gets that line with its own references on it, so it knows which payment came back. If all of it is back and it had never arrived, the gateway says `RJCT`.
+
+**If nothing is in the books** a minute after the last message about the payment ran out, the gateway says "refused", for good. So your system must not book an order after its time. If it does, the gateway shows the line beside the refusal and writes an error into its log. What was in your books once stays paid for the gateway, also when your system has forgotten it after 90 days, and it never sends you that order again.
 
 ## Settings
 
