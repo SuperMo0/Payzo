@@ -112,6 +112,20 @@ const harmless = (text) =>
     (sign) => `\\u${sign.charCodeAt(0).toString(16).padStart(4, "0")}`,
   )
 
+/**
+ * For a question about a payment and its answer, ISO has no message. They are
+ * JSON, and the answer has the bank's XML in it, full of signs like \u003C.
+ */
+function readable(text) {
+  try {
+    return Object.entries(JSON.parse(text))
+      .map(([name, value]) => `${name}: ${value}`)
+      .join("\n")
+  } catch {
+    return text
+  }
+}
+
 function open(keyFile, messageFile) {
   const row = JSON.parse(readFileSync(messageFile, "utf8"))
   const signed = unlock(row.message, createPrivateKey(readFileSync(keyFile)))
@@ -131,7 +145,7 @@ Reported:   ${row.report ?? "no"}
 Signed by:  ${fingerprintOf(key)}
 Signature:  ${problems.length === 0 ? "fits" : problems.join(" ")}
 
-${claims.message}
+${readable(claims.message)}
 
 The signed message, as it came:
 ${signed}`),

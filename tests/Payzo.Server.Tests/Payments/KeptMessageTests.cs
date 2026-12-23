@@ -65,7 +65,7 @@ public sealed class KeptMessageTests(PayzoServer server)
 
         // The numbers in ADR 0010 about the size of a year come from here.
         var size = int.Parse(await stage.AskAsync($"select sum(pg_column_size(m.*)) from banks.kept_messages m where payment_id = '{payment}'"), System.Globalization.CultureInfo.InvariantCulture);
-        Assert.InRange(size, 20_000, 30_000);
+        Assert.InRange(size, 21_000, 26_000);
     }
 
     /// <summary>The usual way: the first server takes care of the payment by itself, and nobody stands in between.</summary>
@@ -420,7 +420,7 @@ public sealed class KeptMessageTests(PayzoServer server)
         // Both were listening.
         Assert.Contains(traced, one => one.Contains("insert into banks.kept_messages", StringComparison.Ordinal));
         Assert.Contains(stage.Log.All, line => line.Contains("insert into banks.kept_messages", StringComparison.Ordinal));
-        string[] secrets = [payer.AccountNumber, recipient.AccountNumber, "<Document", "endToEndId", "eyJ"]; // the last is how every signed or locked message begins
+        string[] secrets = [payer.AccountNumber, recipient.AccountNumber, "Document xmlns", "endToEndId", "eyJ"]; // the last is how every signed or locked message begins
         Assert.All(secrets, secret => Assert.DoesNotContain(stage.Log.All.Concat(traced), line => line.Contains(secret, StringComparison.Ordinal)));
     }
 

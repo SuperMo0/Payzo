@@ -10,7 +10,7 @@ Not kept: anything about a balance, which is shown and forgotten, and anything a
 
 `banks.kept_messages` has one row for each message:
 
-| Column | What is in it | The server can read it |
+| Column | What is in it | The server may read it |
 |---|---|---|
 | `sender`, `number` | Who wrote it (`iss`), and the number they gave it (`jti`). Together they exist only once | Yes |
 | `fingerprint` | A keyed hash (ADR 0002) of the kind, the text and the question that it answers. A message that is sent again gets a new signature and keeps its number, so this says whether it is the same one | Yes |
@@ -19,14 +19,14 @@ Not kept: anything about a balance, which is shown and forgotten, and anything a
 | `checked_with` | The public key that fits the signature (RFC 7517) | No |
 | `message` | The signed message, locked | No |
 
-"Can read" means the right in the database. `payzo_app` can add rows and see three columns. Nobody can change or delete a row, also not the owner of the tables, unless they switch off a trigger.
+`payzo_app` can add rows and see three columns. Nobody can change or delete a row, also not the owner of the tables, unless they switch off a trigger.
 
 ## How it is locked
 
 The signed JWT goes into an encrypted one (a nested JWT: RFC 7519, section 5.2, and RFC 7516). Microsoft's JWT library does it, which we have already. Any tool that knows these standards can open it: we tried `jose` for JavaScript, beside our own script.
 
 - **RSA-OAEP with A256CBC-HS512.** We tried version 8.23 of the library: it can't lock with AES-GCM or with RSA-OAEP-256. A256CBC-HS512 also notices every change. RSA-OAEP uses SHA-1 inside. What is broken about SHA-1 is that somebody can make two texts with the same hash, and here that gains nobody anything. But NIST wants SHA-1 gone by the end of 2030, so look again when the library can do more.
-- **Not compressed.** That would save 29% for an order. RFC 8725 advises against it (section 3.6), because the length then says something about what is inside. It would also be one more thing that a tool has to know in ten years: `jose` took it out in version 5.0 and brought it back in 6.2.
+- **Not compressed.** That would save about 40%. RFC 8725 advises against it (section 3.6), because the length then says something about what is inside. It would also be one more thing that a tool has to know in ten years: `jose` took it out in version 5.0 and brought it back in 6.2.
 
 ## When a message can't be kept
 
@@ -37,9 +37,9 @@ The signed JWT goes into an encrypted one (a nested JWT: RFC 7519, section 5.2, 
 | **The answer to a question** | It counts for nothing, as if it had never come. So the payment doesn't end, and Payzo asks again |
 | **The answer to an order** | It ends nothing anyway. Payzo notes that the bank has the order and goes on. Forgetting that would be dangerous: a bank that loses its books could then say that it never had the payment (ADR 0005) |
 
-Each time there is an error in the log. After 15 minutes people hear of such a payment, like of every other without an answer. If a bank uses the number of an old message for a new one, that one can't be kept either, and counts for nothing.
+The log has an error each time, and after 15 minutes people hear of such a payment, as of every other without an answer. If a bank uses the number of an old message for a new one, that one can't be kept either, and counts for nothing.
 
-An order in the table says that Payzo wanted to send it, and not that it arrived. The bank's answer says that. Keeping one takes a short transaction of its own, after the one that notes that the order goes out. So nobody waits for it who wants to do something else with the payment.
+A kept order proves that Payzo wanted to send it, and not that it arrived. The bank's answer proves that. Keeping one takes a short transaction of its own, after the one that notes that the order goes out, so it holds no lock on the payment.
 
 ## The key
 
@@ -47,7 +47,7 @@ An order in the table says that Payzo wanted to send it, and not that it arrived
 
 - **Who has the private key.** During the test, the owner: made on a computer without internet, with a passphrase, and kept in two places, never beside a copy of the database. It never gets into the cloud, because the owner's Google account would then open the database and the key together (CLOUD-5). With real money, one person must not be able to open messages alone. Whether two people each have a part, or a hardware module in Syria wants both, is decided with the other keys (ADR 0007).
 - **Another key** goes into the setting, and new messages are locked for it from then on. Each message names its key by the fingerprint (RFC 7638). The old private key stays until the last of its messages is deleted, and is then destroyed. A new one every year means that a stolen one opens only a year.
-- **A lost key:** what was locked for it can't be read any more, by anybody. Payments, the ledger and the audit log go on, because nothing in Payzo needs these messages. The bank has its own copy.
+- **A lost key:** what was locked for it can't be read any more, by anybody. Payments, the ledger and the audit log go on, because nothing in Payzo needs these messages. Of the orders, a bank with our gateway has a copy of its own (ADR 0004). Of its answers nobody has one.
 - **A stolen key** opens everything that was locked for it, for whoever has the rows too. Change it at once. The server can't lock the old messages again, so only its holder could, on that computer.
 
 ## How staff open a message (#45, #48)
@@ -62,7 +62,7 @@ This is slow on purpose. It is for a dispute with a bank, a court or the central
 
 **A message is about two people, so it stays until the time is over for both.** With real money that is five years after the later one of them has left (`docs/spec.md`). During the test it is a fixed time that #61 sets. Messages about payments that we don't know have nobody to wait for, so for them their own age counts. #61 also makes the one exception from "nobody can delete": a role that can do this and nothing else, and finds them by `payment_id`. Copies in backups are gone 30 days later (ADR 0007). The table isn't split by month, because what is deleted together isn't from the same month.
 
-**A payment that goes well leaves about 14 kB,** or 21 kB if both banks are asked: a million of them a year are 14 to 21 GB. One that stays open costs more, about 7 kB for each question with its answer. Asked every minute for a day at both banks, that is 20 MB. So a connection whose banks are slow by nature gets longer times in its settings (`AskThenEvery`), and an outage of a bank for a day fills more than a good month.
+**A payment that goes well leaves about 17 kB,** or 23 kB if both banks are asked: a million of them a year are about 20 GB. One that stays open costs more. Asking both banks once leaves 16 kB, so every minute for a day is 24 MB. That is why a connection whose banks are slow by nature needs longer times in its settings (`AskThenEvery`). While a bank is silent only our questions are kept, up to 3 MB a day for each open payment.
 
 ## What it doesn't prove
 

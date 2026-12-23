@@ -1,8 +1,9 @@
 namespace Payzo.Server.Modules.Banks.Contracts;
 
 /// <summary>
-/// Sends payments to banks and asks about them. Nothing that goes wrong here is an error to the caller: a bank that is silent
-/// or confused is an everyday thing, and it means that we don't know.
+/// Sends payments to banks and asks about them. Nothing that goes wrong at a bank is an error to the caller: one that is silent
+/// or confused is an everyday thing, and it means that we don't know. Only if Payzo itself can't keep what was said (ADR 0010), this
+/// throws. Then nothing was sent that isn't kept, and nobody has heard anything.
 /// </summary>
 internal interface IBankPayments
 {

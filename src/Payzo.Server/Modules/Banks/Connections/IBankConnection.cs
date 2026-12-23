@@ -66,6 +66,7 @@ internal interface IBankConnection
     /// <exception cref="BankConnectionException">
     /// Payzo can't tell whether the bank has it. With <see cref="BankProblem.LinkEnded"/>, the bank gave no permission for it any
     /// more, so this message was never sent. An earlier one may have been. It is never <see cref="BankProblem.Refused"/>.
+    /// Any other exception means that the instruction couldn't be kept (docs/adr/0010-kept-messages.md), and wasn't sent either.
     /// </exception>
     Task<bool> SendPaymentAsync(PaymentOrder payment, string access, Func<CancellationToken, Task<bool>> goesOut, CancellationToken cancellationToken);
 
@@ -76,7 +77,8 @@ internal interface IBankConnection
     /// <returns>The bank's signed answer to exactly this question, if everything in it fits the payment.</returns>
     /// <exception cref="BankConnectionException">
     /// There is no answer that counts. Nothing follows from that. With <see cref="BankProblem.DoesNotFit"/>, somebody has to
-    /// look at it. It is never <see cref="BankProblem.Refused"/> or <see cref="BankProblem.LinkEnded"/>.
+    /// look at it. It is never <see cref="BankProblem.Refused"/> or <see cref="BankProblem.LinkEnded"/>. Any other exception means
+    /// that the question or the answer couldn't be kept (docs/adr/0010-kept-messages.md), and nothing follows from that either.
     /// </exception>
     Task<PaymentAtBank> AskPaymentAsync(PaymentOrder payment, PaymentSide side, CancellationToken cancellationToken);
 
