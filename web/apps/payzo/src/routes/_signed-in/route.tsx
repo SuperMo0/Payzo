@@ -6,7 +6,6 @@ import { CheckingSession, SessionError } from "@/shared/session-screens"
 /** Every screen for customers goes into this folder. Without one signed in, the sign-in takes its place. */
 export const Route = createFileRoute("/_signed-in")({
   beforeLoad: async ({ context }) => {
-    await new Promise((resolve) => setTimeout(resolve, 100))
     const who = await whoIsSignedIn()
     if (who === "customer") return
     if (who === "ended")

@@ -40,7 +40,7 @@ function move(
 function fadeAway(element: Element, duration: number) {
   const fading = move(element, [{ opacity: 1 }, { opacity: 0 }], { duration })
   const remove = () => {
-    element.getAnimations()
+    element.remove()
   }
   if (fading) fading.finished.then(remove, remove)
   else remove()
@@ -82,7 +82,7 @@ export function open(stage: HTMLElement) {
   const comesUp = { duration: 620, easing: SOFT }
   move(
     part(stage, "ground"),
-    [{ marginTop: `${below}px` }, { marginTop: "0px" }],
+    [{ transform: `translateY(${below}px)` }, { transform: "none" }],
     comesUp,
   )
   move(
