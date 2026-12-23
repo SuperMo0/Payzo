@@ -47,6 +47,7 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
         var checkedWith = JsonSerializer.Serialize(MessageKeys.PublicHalfOf(message.CheckedWith));
         var locked = Handler.EncryptToken(message.Signed, new EncryptingCredentials(keys.Archive, SecurityAlgorithms.RsaOAEP, SecurityAlgorithms.Aes256CbcHmacSha512));
 
+        Keeping(message.Signed);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var isKept = await database.Database.ExecuteSqlAsync(
             $"""
@@ -67,6 +68,9 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
 
         return isKept;
     }
+
+    [LoggerMessage(LogLevel.Debug, "Keeping {Signed}.")]
+    private partial void Keeping(string signed);
 
     [LoggerMessage(LogLevel.Error, "A {Kind} about payment {PaymentId} has the number of another message from {Sender}. It isn't kept, and counts for nothing.")]
     private partial void NumberUsedTwice(string kind, Guid? paymentId, string sender);
