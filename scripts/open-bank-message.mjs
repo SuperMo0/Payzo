@@ -61,7 +61,7 @@ const asNumber = (sign) =>
  * turns the direction of a text: control characters, line breaks, and Unicode's
  * marks for that. They are written as numbers, so nobody overlooks them.
  */
-const shown = (text) => String(text).replace(/[\p{Cc}]/gu, asNumber)
+const shown = (text) => String(text).replace(/[\p{C}\p{Zl}\p{Zp}]/gu, asNumber)
 
 const cut = (line, most) =>
   line.length > most ? `${line.slice(0, most)}… (shortened)` : line
@@ -167,7 +167,7 @@ function unlock(message, privateKey) {
     )
   }
 
-  const secret = orSay("Something is wrong.", () =>
+  const secret = orSay(CHANGED, () =>
     privateDecrypt(
       {
         key: privateKey,
