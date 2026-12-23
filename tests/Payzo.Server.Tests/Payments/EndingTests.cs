@@ -219,6 +219,7 @@ public sealed class EndingTests(PayzoServer server)
         Assert.Equal("sending", await stage.TurnAsync(payment, 2 * Second));
         Assert.Equal(2, stage.Messenger.AllOrders.Length);
         Assert.Equal("checking", await stage.TurnAsync(payment, 20 * Minute));
+        Assert.Equal("NoAnswer", await stage.ReportsAsync(payment)); // the reason itself is nothing unusual, only that it takes so long
 
         stage.Messenger.Changes = null;
         Assert.Equal("completed", await stage.TurnAsync(payment, Minute));
