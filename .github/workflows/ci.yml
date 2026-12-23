@@ -43,6 +43,13 @@ jobs:
         run: dotnet build --no-restore
       - name: Formatting and code style
         run: dotnet format --no-restore --verify-no-changes
+      - name: Two tests that failed alone, each time in a new process (taken out again with the next push)
+        run: |
+          for test in A_slow_bank_is_waited_for A_silent_bank_leaves; do
+            for i in 1 2 3 4; do
+              dotnet test --no-build -- --filter-method "*$test*" | grep -E "total:|failed:|succeeded:|failed Payzo|Assert|Nobody waits"
+            done
+          done
       - name: Test on a real PostgreSQL and Redis
         run: dotnet test --no-build
 
