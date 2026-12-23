@@ -79,7 +79,7 @@ internal static class MakeIntent
 
                 // The phone's own limit first: what is too many there must not count for the person's other phones.
                 foreach (var (name, whose, most) in ((string, Guid, int)[])
-                    [("payment-intents", phone.Id, settings.Value.MostIntentsAnHour), ("payment-intents-on-all-phones", phone.Id, settings.Value.MostIntentsAnHourOnAllPhones)])
+                    [("payment-intents", phone.Id, settings.Value.MostIntentsAnHour), ("payment-intents-on-all-phones", customer.Id, settings.Value.MostIntentsAnHourOnAllPhones)])
                 {
                     var limit = await limits.TakeAsync($"{name}:{whose}", most, TimeSpan.FromHours(1));
                     limit.TellSignedInPerson(context, name);

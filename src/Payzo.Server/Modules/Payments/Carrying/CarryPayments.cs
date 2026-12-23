@@ -133,7 +133,7 @@ internal sealed partial class CarryPayments(
             })
             .Where(payment => payment.IsNew || !onlyForNew.Contains(payment.FromBank))
             // Of the new ones, those that never went out come first: a bank that is only slow may have the others already.
-            .OrderBy(payment => !payment.IsNew).ThenBy(payment => payment.NextAt)
+            .OrderBy(payment => !payment.IsNew).ThenBy(payment => payment.IsNew && payment.WasSent).ThenBy(payment => payment.NextAt)
             .Take(InOneLook)
             .Select(payment => new DuePayment(payment.Id, payment.CustomerId, payment.FromBank, payment.IsNew))
             .ToListAsync(cancellationToken);
