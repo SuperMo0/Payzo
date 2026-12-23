@@ -20,3 +20,9 @@ internal abstract class OtherCoreSystem(ICoreSystem right) : ICoreSystem
 
     public virtual Task EndLinkAsync(string link, CancellationToken cancellationToken) => right.EndLinkAsync(link, cancellationToken);
 }
+
+/// <summary>A core system that never gets to the order, so the bank can say only that it has it.</summary>
+internal sealed class Undecided(ICoreSystem right) : OtherCoreSystem(right)
+{
+    public override Task<BookingAnswer> BookAsync(BookingOrder order, CancellationToken cancellationToken) => Task.FromResult(new BookingAnswer(BookingOutcome.TooLate));
+}

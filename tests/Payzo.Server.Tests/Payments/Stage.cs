@@ -198,12 +198,13 @@ internal sealed class Stage : IAsyncDisposable
         }
     }
 
-    public async Task CarryAsync(Guid payment)
+    /// <param name="stopping">Says when this copy of the server is stopped, as for a new release.</param>
+    public async Task CarryAsync(Guid payment, CancellationToken? stopping = null)
     {
         var payer = Guid.Parse(await ReadAsync(payment, "customer_id"));
         await using var scope = _payzo.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(payer);
         using var place = _payzo.Services.GetRequiredService<BankPlaces>().TryTake(await ReadAsync(payment, "from_bank"), isNew: true)!;
-        await scope.ServiceProvider.GetRequiredService<PaymentCarrier>().CarryAsync(payment, place, TestContext.Current.CancellationToken);
+        await scope.ServiceProvider.GetRequiredService<PaymentCarrier>().CarryAsync(payment, place, stopping ?? TestContext.Current.CancellationToken);
     }
 
     /// <summary>Takes somebody's only account away, as if they had removed it, also if Payzo wouldn't let them.</summary>
@@ -304,6 +305,15 @@ internal sealed class Messenger
     /// <summary>The number that every answer of the bank has, instead of one of its own.</summary>
     public string? AnswerNumber { get; set; }
 
+    /// <summary>
+    /// Changes what stands on the envelope of every answer: its header, and the claims beside its text, such as when it was written. The bank
+    /// signs that too.
+    /// </summary>
+    public Action<Dictionary<string, object>, Dictionary<string, object>>? OnEnvelopes { get; set; }
+
+    /// <summary>Somebody else, who signs the bank's answers in its place. They still name the bank's key.</summary>
+    public ECDsa? Forger { get; set; }
+
     /// <summary>The bank's key for its signatures, with its private half.</summary>
     public required ECDsa BankKey { get; init; }
 
@@ -360,17 +370,19 @@ internal sealed class Messenger
 
     private async Task<HttpResponseMessage> ChangeAsync(HttpResponseMessage answer, Func<string, string>? change, CancellationToken cancellationToken)
     {
-        if ((change is null && AnswerNumber is null) || !answer.IsSuccessStatusCode)
+        if ((change is null && AnswerNumber is null && OnEnvelopes is null && Forger is null) || !answer.IsSuccessStatusCode)
         {
             return answer;
         }
 
         var parts = (await answer.Content.ReadAsStringAsync(cancellationToken)).Split('.');
+        var header = JsonSerializer.Deserialize<Dictionary<string, object>>(Base64Url.DecodeFromChars(parts[0]))!;
         var payload = JsonSerializer.Deserialize<Dictionary<string, object>>(Base64Url.DecodeFromChars(parts[1]))!;
         change ??= same => same;
         payload["message"] = $"{payload["message"]}" is ['<', ..] iso ? change(iso) : ChangeIn($"{payload["message"]}");
         payload["jti"] = AnswerNumber ?? payload["jti"];
-        answer.Content = new StringContent(Jws.Sign(JsonElement.Parse(Base64Url.DecodeFromChars(parts[0])), payload, BankKey), new MediaTypeHeaderValue("application/jwt"));
+        OnEnvelopes?.Invoke(header, payload);
+        answer.Content = new StringContent(Jws.Sign(header, payload, Forger ?? BankKey), new MediaTypeHeaderValue("application/jwt"));
         return answer;
 
         // The answer to a question has two messages of ISO in it.

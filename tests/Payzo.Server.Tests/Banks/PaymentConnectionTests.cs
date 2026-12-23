@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using BankGateway.CoreSystem;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Payzo.Server.Database;
@@ -12,6 +13,7 @@ using Payzo.Server.Modules.Banks.Connections.Gateway;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Banks.Linking;
 using Payzo.Server.Tests.Accounts;
+using TestBank.Core;
 
 namespace Payzo.Server.Tests.Banks;
 
@@ -328,6 +330,37 @@ public sealed class PaymentConnectionTests(PayzoServer server)
         }
     }
 
+    /// <summary>
+    /// Every answer about a payment is kept, so a bank can't send one of any size. There is room for fifteen times in which a part of the money
+    /// came back, and not for fifty.
+    /// </summary>
+    [Theory]
+    [InlineData(15, true)]
+    [InlineData(50, false)]
+    public async Task An_answer_is_read_only_up_to_a_size_in_which_every_real_one_has_room(int timesBack, bool isRead)
+    {
+        await using var bank = server.Bank.Another(
+            services: ofBank => ofBank.AddKeyedScoped<ICoreSystem>(
+                "jasmine", (provider, _) => new GivesBackOften(ActivatorUtilities.CreateInstance<PretendCoreSystem>(provider, "jasmine"), timesBack)),
+            settings: server.Bank.ItsName);
+        await using var copy = server.Start(settings: ("Banks:Gateways:0:ServerAddress", bank.Address.AbsoluteUri));
+        var (payer, recipient) = (await NewCustomerAsync("jasmine"), await NewCustomerAsync("jasmine"));
+        var payment = Pay(payer, recipient, 10_000);
+        await SendAsync(payer, payment, copy);
+
+        if (isRead)
+        {
+            Assert.Equal(1 + timesBack, (await AskAsync(payment, PaymentSide.Payer, copy)).Lines.Count);
+        }
+        else
+        {
+            var error = await Assert.ThrowsAsync<BankConnectionException>(() => AskAsync(payment, PaymentSide.Payer, copy));
+            Assert.Contains("more than", error.Message, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(isRead ? "1" : "0", await server.AskAsync($"select count(*) from banks.kept_messages where payment_id = '{payment.Id}' and kind = 'payment-answer'"));
+    }
+
     private static Task<bool> Yes(CancellationToken cancellationToken) => Task.FromResult(true);
 
     private sealed record Customer(Guid Id, PaymentAccount Account);
@@ -369,6 +402,14 @@ public sealed class PaymentConnectionTests(PayzoServer server)
     {
         var link = await server.Bank.AtTheCounterAsync(counter => counter.LinkAsync(customer.Account.Bank, customer.Account.Number, Cancelled));
         return (long)((await server.Bank.AskCoreAsync(core => core.ReadBalanceAsync(link, Cancelled), customer.Account.Bank))!.Amount * 100);
+    }
+
+    /// <summary>A core system that has a line for every time in which one lira of a payment came back.</summary>
+    private sealed class GivesBackOften(ICoreSystem right, int times) : OtherCoreSystem(right)
+    {
+        public override async Task<Booking?> FindBookingAsync(string partner, string reference, CancellationToken cancellationToken) =>
+            await base.FindBookingAsync(partner, reference, cancellationToken) is not { } booking ? null
+                : booking with { Returns = [.. Enumerable.Range(0, times).Select(_ => new BookedReturn($"{Guid.NewGuid():N}", $"{Guid.NewGuid():N}", 1.00m, "AC04", booking.BookedAt))] };
     }
 
     /// <summary>Reads until when an order counts.</summary>
