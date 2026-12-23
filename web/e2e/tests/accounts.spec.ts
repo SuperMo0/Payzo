@@ -33,6 +33,7 @@ type Account = {
   name: string
   receives: boolean
   canReceive: boolean
+  isChosen: boolean
 }
 
 /** What the server says, the oldest first. */
@@ -53,6 +54,7 @@ const showAccounts = (page: Page, accounts: () => Partial<Account>[]) =>
         showsBalance: false,
         receives: false,
         canReceive: true,
+        isChosen: account.receives ?? false,
         ...account,
       })),
     }),
@@ -294,7 +296,7 @@ test("whoever removes an account that can't receive money chooses where it arriv
   page,
 }) => {
   await showAccounts(page, () => [
-    { canReceive: false },
+    { isChosen: true, canReceive: false },
     {},
     { canReceive: false },
   ])
@@ -317,6 +319,29 @@ test("whoever removes an account that can't receive money chooses where it arriv
     account: "01938f00-0000-7000-8000-000000000000",
     receiveAt: "01938f00-0000-7000-8000-000000000001",
   })
+})
+
+test("whoever removes an account that they didn't choose isn't asked where money arrives", async ({
+  page,
+}) => {
+  // It arrives nowhere now, because the bank of the chosen one was stopped. When that is back, it arrives there again.
+  await showAccounts(page, () => [
+    { isChosen: true, canReceive: false },
+    {},
+    {},
+  ])
+  let sent: unknown
+  await page.route(REMOVALS, (route) => {
+    sent = route.request().postDataJSON()
+    return route.fulfill({ status: 204 })
+  })
+  await openAccount(page, "Bank 1")
+  await button(page, "إزالة الحساب").tap()
+
+  await expect(title(page)).toHaveText(PIN_WANTED)
+  await tapPin(page)
+  await expect(title(page)).toHaveText("أُزيل الحساب")
+  expect(sent).not.toHaveProperty("receiveAt")
 })
 
 test("when a bank is stopped while somebody chooses its account, they read what is true now", async ({
@@ -515,6 +540,7 @@ for (const look of LOOKS)
         name: i === 1 ? "Salma" : "سلمى عبد الرحمن بنت محمد البيت الأول",
         receives: i === receiving,
         canReceive: canReceive || i === 2,
+        isChosen: i === (canReceive ? receiving : 0),
       })),
     )
     const check = async () => {

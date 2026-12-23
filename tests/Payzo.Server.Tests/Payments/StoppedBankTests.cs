@@ -42,7 +42,7 @@ public sealed class StoppedBankTests(PayzoServer server)
         Assert.Equal((AllMoney, AllMoney), (await stage.MoneyAsync(payer), await stage.MoneyAsync(recipient)));
         Assert.Equal(
             ["sending: bank/jasmine/pending -75000, bank/cloud/pending +75000", "refused: bank/jasmine/pending +75000, bank/cloud/pending -75000"], await stage.LedgerAsync(payment));
-        // It isn't the word of a bank, so it isn't "the bank gave none". And it is the same for both, because the payer may not learn which one it was.
+        // It isn't the word of a bank, so it isn't "the bank gave none". And it is the same for both, so it doesn't say which one it was.
         Assert.Equal("notSentByPayzo", (await after.Here(payer).Browser.GetAsync($"/payments/{payment}")).Body.GetProperty("reason").GetString());
     }
 
@@ -259,14 +259,18 @@ public sealed class StoppedBankTests(PayzoServer server)
         Assert.Equal(HttpStatusCode.Created, (await after.Here(payer).PrepareAsync(person.Phone, 75_000)).Status);
     }
 
-    /// <summary>Nobody is kept from removing an account because the one that is left can't get money.</summary>
+    /// <summary>
+    /// Nobody is kept from removing an account because those that are left can't get money. The database wants one of them in the place of the
+    /// receiving account all the same. But nobody has chosen that one, so when its bank is back, money still arrives nowhere until the
+    /// person says where.
+    /// </summary>
     [Fact]
-    public async Task An_account_can_be_removed_when_no_other_one_can_receive()
+    public async Task An_account_can_be_removed_when_no_other_one_can_receive_and_nobody_chooses_for_the_person()
     {
         await using var stage = Stage.Build(server, apart: true, settings: Stops(RecipientsBank));
-        var person = await stage.NewPersonAsync("jasmine");
-        var accounts = await person.Browser.LinkAtAsync(server.Bank, "cloud");
-        Assert.Equal([(true, true), (false, false)], Receiving(accounts));
+        var (payer, person) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("jasmine"));
+        var accounts = await person.Browser.LinkAtAsync(server.Bank, "cloud", "cloud", "cloud");
+        Assert.Equal([(true, true), (false, false), (false, false), (false, false)], Receiving(accounts));
 
         foreach (var refused in (Answer[])[
             await person.Browser.RemoveAsync(accounts[0].Id, receiveAt: accounts[1].Id),
@@ -275,8 +279,49 @@ public sealed class StoppedBankTests(PayzoServer server)
             Assert.Equal((HttpStatusCode.Conflict, "account-cannot-receive"), (refused.Status, refused.Problem));
         }
 
+        // The second one goes too, whichever of the three has the place by then.
         Assert.Equal(HttpStatusCode.NoContent, (await person.Browser.RemoveAsync(accounts[0].Id)).Status);
-        Assert.Equal([(false, false)], Receiving(await person.Browser.ShownAccountsAsync()));
+        Assert.Equal(HttpStatusCode.NoContent, (await person.Browser.RemoveAsync(accounts[1].Id)).Status);
+        Assert.Equal([(false, false), (false, false)], Receiving(await person.Browser.ShownAccountsAsync()));
+
+        await using var back = stage.StartAgain();
+        var phone = back.Here(person).Browser;
+        Assert.Equal([(false, true), (false, true)], Receiving(await phone.ShownAccountsAsync()));
+        Assert.All(await phone.ShownAccountsAsync(), account => Assert.False(account.IsChosen));
+        Assert.Equal("not-on-payzo", (await back.Here(payer).PrepareAsync(person.Phone, 75_000)).Problem);
+
+        foreach (var chosen in accounts[2..])
+        {
+            Assert.Equal("0", await ChoicesOnRecordAsync(chosen));
+            Assert.Equal(HttpStatusCode.NoContent, (await phone.ReceiveAtAsync(chosen.Id)).Status);
+            Assert.Equal(chosen.Id, Assert.Single(await phone.ShownAccountsAsync(), account => account.Receives).Id);
+            Assert.Equal("1", await ChoicesOnRecordAsync(chosen));
+        }
+
+        Assert.Equal(HttpStatusCode.Created, (await back.Here(payer).PrepareAsync(person.Phone, 75_000)).Status);
+
+        Task<string> ChoicesOnRecordAsync(ShownAccount account) =>
+            stage.AskAsync($"select count(*) from admin.audit_records where what = 'receiving-account-changed' and details::text like '%{account.Id}%'");
+    }
+
+    /// <summary>
+    /// Money should arrive at a stopped bank, and the person has two others. Removing one of these changes nothing about that, so nobody asks,
+    /// and once the bank is back, it arrives where they have chosen.
+    /// </summary>
+    [Fact]
+    public async Task Removing_an_account_that_nobody_chose_leaves_the_choice_as_it_is()
+    {
+        await using var stage = Stage.Build(server, apart: true);
+        var person = await stage.NewPersonAsync("cloud");
+        var accounts = await person.Browser.LinkAtAsync(server.Bank, "jasmine", "jasmine");
+
+        await using var after = stage.StartAgain(settings: Stops(RecipientsBank));
+        var phone = after.Here(person).Browser;
+        Assert.Equal([true, false, false], (await phone.ShownAccountsAsync()).Select(account => account.IsChosen));
+        Assert.Equal(HttpStatusCode.NoContent, (await phone.RemoveAsync(accounts[1].Id)).Status);
+
+        Assert.Equal([(false, false), (false, true)], Receiving(await phone.ShownAccountsAsync()));
+        Assert.Equal([(true, true), (false, true)], Receiving(await person.Browser.ShownAccountsAsync()));
     }
 
     private static IEnumerable<(bool Receives, bool CanReceive)> Receiving(ShownAccount[] accounts) => accounts.Select(account => (account.Receives, account.CanReceive));

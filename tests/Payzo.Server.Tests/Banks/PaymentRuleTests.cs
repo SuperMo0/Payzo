@@ -24,6 +24,23 @@ public sealed class PaymentRuleTests(PayzoServer server)
         Assert.Contains(
             "Gateways:0:KeepsRules is no list and no single yes or no", await server.RefusesToStartWithAsync("--Banks:Gateways:0:KeepsRules="), StringComparison.Ordinal);
 
+    /// <summary>
+    /// A later file has another gateway at the first position. .NET puts the two together, so the new one would have all seven rules of the old
+    /// one, although nobody has said yes to any of them.
+    /// </summary>
+    [Fact]
+    public async Task The_server_does_not_start_when_two_places_mean_two_gateways_by_the_same_position() =>
+        Assert.Contains(
+            "Banks:Gateways:0 is \"test-banks\" in one place of the settings and \"new-bank\" in another",
+            await server.RefusesToStartWithAsync("--Banks:Gateways:0:Id=new-bank", "--Banks:Gateways:0:Banks:0:Id=new"), StringComparison.Ordinal);
+
+    /// <summary>An empty list in a later file changes nothing, and whoever wrote it believes that the bank is gone.</summary>
+    [Theory]
+    [InlineData("Banks:Gateways")]
+    [InlineData("Banks:Gateways:0:Banks")]
+    public async Task The_server_does_not_start_when_a_later_place_has_an_empty_list_of_banks(string list) =>
+        Assert.Contains($"{list} is empty in one place of the settings", await server.RefusesToStartWithAsync($"--{list}="), StringComparison.Ordinal);
+
     /// <summary>One line, from wherever it comes, and the others stay as they are. The log says whether it has worked.</summary>
     [Fact]
     public async Task One_setting_stops_a_bank_and_the_log_says_so()

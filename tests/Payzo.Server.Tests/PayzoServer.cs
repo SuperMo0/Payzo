@@ -170,8 +170,8 @@ public sealed class PayzoServer : IAsyncLifetime
     public Task<string> RefusesToStartAsync(params (string Name, string Value)[] settings) =>
         GivesUpAsync([.. Settings, .. settings]);
 
-    /// <summary>The same with an argument, which is the last place that settings come from. So it stands for any later file.</summary>
-    public Task<string> RefusesToStartWithAsync(string argument) => GivesUpAsync(Settings, argument);
+    /// <summary>The same with arguments, which are the last place that settings come from. So they stand for any later file.</summary>
+    public Task<string> RefusesToStartWithAsync(params string[] arguments) => GivesUpAsync(Settings, arguments);
 
     private async Task<string> GivesUpAsync((string Name, string Value)[] settings, params string[] arguments)
     {
