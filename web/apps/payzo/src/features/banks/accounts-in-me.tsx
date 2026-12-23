@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next"
 import { useGetLinkedAccounts } from "@/shared/api/generated/linked-accounts"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { useLastError } from "@/shared/api/use-last-error"
-import { AccountDetail } from "./account-detail"
+import { AccountDetail, ArrivesNowhere } from "./account-detail"
 import "./account-words"
 
 /** In Me: the bank accounts a person has linked. Each leads to what they can change about it. */
@@ -50,27 +50,34 @@ export function AccountsInMe() {
 function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
   const { t } = useTranslation()
   return (
-    <List>
-      {accounts.map((account) => (
+    <>
+      <ArrivesNowhere accounts={accounts} />
+      <List>
+        {accounts.map((account) => (
+          <ListRow
+            key={account.id}
+            render={<Link to="/me/account/$id" params={{ id: account.id }} />}
+            start={<Tile icon={Landmark} />}
+            title={account.bank}
+            detail={
+              <AccountDetail
+                account={account}
+                isOnly={accounts.length === 1}
+                withName
+              />
+            }
+            arrow
+          />
+        ))}
         <ListRow
-          key={account.id}
-          render={<Link to="/me/account/$id" params={{ id: account.id }} />}
-          start={<Tile icon={Landmark} />}
-          title={account.bank}
-          detail={
-            <AccountDetail account={account} isOnly={accounts.length === 1} />
-          }
+          render={<Link to="/link" />}
+          start={<Tile icon={Plus} />}
+          title={t(
+            accounts.length > 0 ? "home.accounts.another" : "home.link.button",
+          )}
           arrow
         />
-      ))}
-      <ListRow
-        render={<Link to="/link" />}
-        start={<Tile icon={Plus} />}
-        title={t(
-          accounts.length > 0 ? "home.accounts.another" : "home.link.button",
-        )}
-        arrow
-      />
-    </List>
+      </List>
+    </>
   )
 }

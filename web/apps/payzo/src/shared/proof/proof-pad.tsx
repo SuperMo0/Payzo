@@ -24,8 +24,8 @@ type ProofPadProps = {
   hint?: string
   /** Why the person is here again. */
   initialError?: string
-  /** Asks the server for what the phone has to sign. */
-  askForPasskey: () => Promise<{ options?: unknown }>
+  /** Asks the server for what the phone has to sign. Undefined if there is nothing to sign any more, and another screen comes. */
+  askForPasskey: () => Promise<{ options?: unknown } | undefined>
   /** Sends the proof. If it was right, the next screen takes the place of this one. */
   onProof: (proof: Proof) => Promise<unknown>
 }
@@ -79,9 +79,12 @@ export function ProofPad({
     setProblem(undefined)
     try {
       const { signWithPasskey } = await loadPasskeys()
-      const passkey = await signWithPasskey((await askForPasskey()).options)
-      if (passkey) await onProof({ passkey })
-      else setProblem(t("proof.cancelled"))
+      const asked = await askForPasskey()
+      if (asked) {
+        const passkey = await signWithPasskey(asked.options)
+        if (passkey) await onProof({ passkey })
+        else setProblem(t("proof.cancelled"))
+      }
     } catch (error) {
       setProblem(explain(error))
       // Turned off in another tab. The PIN is still there, and says so.

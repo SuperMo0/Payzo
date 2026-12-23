@@ -20,6 +20,7 @@ import {
   getGetLinkedAccountsQueryKey,
   useGetLinkedAccounts,
 } from "@/shared/api/generated/linked-accounts"
+import { getGetMeQueryKey } from "@/shared/api/generated/me"
 import type { LinkedAccountResponse, Proof } from "@/shared/api/generated/model"
 import {
   changeReceivingAccount,
@@ -91,10 +92,12 @@ export function AccountScreen({ id }: { id: string }) {
       }}
       onDone={(what) => {
         setDone(what)
-        // The list from before is wrong now. Nobody may see it again, also if asking for the new one fails.
-        void queryClient.resetQueries({
-          queryKey: getGetLinkedAccountsQueryKey(),
-        })
+        // The list and the name from before are wrong now. Nobody may see them again, also if asking for the new ones fails.
+        for (const queryKey of [
+          getGetLinkedAccountsQueryKey(),
+          getGetMeQueryKey(),
+        ])
+          void queryClient.resetQueries({ queryKey })
       }}
     />
   )
@@ -119,6 +122,23 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
   const wordsOf = useWordsOf()
   const [step, setStep] = useState<Step>({ name: "start" })
 
+  /**
+   * After a refusal because the accounts aren't what this screen shows: another phone was faster, or the first answer got
+   * lost. If the account itself is gone, `onGone` hears what there is now. Without it, this screen says that it is gone.
+   */
+  const lookAgain = async (
+    error: unknown,
+    onGone?: (now: Account[]) => void,
+  ): Promise<undefined> => {
+    const refusal = refusalOf(error)
+    if (refusal !== "unknown-account" && refusal !== "choose-receiving-account")
+      throw error
+    const now = await askAgain()
+    if (now.some(({ id }) => id === account.id))
+      setStep({ name: "start", problem: t("account.changed") })
+    else onGone?.(now)
+  }
+
   switch (step.name) {
     case "receive":
       return (
@@ -126,14 +146,15 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
           account={account}
           what={t("account.approve.receive", wordsOf(account))}
           askForPasskey={() =>
-            getReceivingAccountOptions({ account: account.id })
+            getReceivingAccountOptions({ account: account.id }).catch(
+              (error: unknown) => lookAgain(error),
+            )
           }
           onProof={async (proof) => {
             try {
               await changeReceivingAccount({ account: account.id, ...proof })
             } catch (error) {
-              if (refusalOf(error) !== "unknown-account") throw error
-              await askAgain() // and then this screen says that it is gone
+              await lookAgain(error)
               return
             }
             onDone({ removed: false, receivesAt: account })
@@ -144,6 +165,7 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
       return (
         <ChooseReceiving
           accounts={others}
+          insteadOf={account}
           onChoose={(receiveAt) => {
             setStep({ name: "remove", receiveAt })
           }}
@@ -152,6 +174,13 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
     case "remove": {
       const { receiveAt } = step
       const request = { account: account.id, receiveAt: receiveAt?.id }
+      // Another phone can have removed it and chosen a different account to take its place.
+      const onGone = (now: Account[]) => {
+        onDone({
+          removed: true,
+          receivesAt: receiveAt && now.find(({ receives }) => receives),
+        })
+      }
       return (
         <Approve
           account={account}
@@ -164,23 +193,17 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
                 })
               : t("account.approve.remove", wordsOf(account))
           }
-          askForPasskey={() => getAccountRemovalOptions(request)}
+          askForPasskey={() =>
+            getAccountRemovalOptions(request).catch((error: unknown) =>
+              lookAgain(error, onGone),
+            )
+          }
           onProof={async (proof) => {
             try {
               await removeAccount({ ...request, ...proof })
             } catch (error) {
-              const refusal = refusalOf(error)
-              if (
-                refusal !== "unknown-account" &&
-                refusal !== "choose-receiving-account"
-              )
-                throw error
-              // Another phone was faster, or the first answer got lost and the account is gone.
-              const now = await askAgain()
-              if (now.some(({ id }) => id === account.id)) {
-                setStep({ name: "start", problem: t("account.changed") })
-                return
-              }
+              await lookAgain(error, onGone)
+              return
             }
             onDone({ removed: true, receivesAt: receiveAt })
           }}
@@ -237,11 +260,23 @@ function Start({ account, others, problem, onReceive, onRemove }: StartProps) {
     >
       <div ref={screen} className="flex grow flex-col gap-3">
         <Card className="flex flex-col gap-4">
-          {account.receives ? (
-            <p>{t("account.receivesHere")}</p>
-          ) : receiving ? (
-            <p>{t("account.receivesElsewhere", wordsOf(receiving))}</p>
-          ) : null}
+          <p>
+            {account.receives
+              ? t("account.receivesHere")
+              : receiving
+                ? t("account.receivesElsewhere", wordsOf(receiving))
+                : t("account.receivesNowhere")}
+          </p>
+          <p>
+            {t(
+              account.receives
+                ? "account.name.seen"
+                : account.name === receiving?.name
+                  ? "account.name.here"
+                  : "account.name.then",
+            )}{" "}
+            <bdi className="font-bold">{account.name}</bdi>
+          </p>
           <p id={whatHappens} className="text-sm text-muted">
             {t("account.removeText")}
             {others.length > 0 ? null : ` ${t("account.last")}`}
@@ -275,9 +310,11 @@ function Start({ account, others, problem, onReceive, onRemove }: StartProps) {
 /** Money arrives in the account that goes, so another one has to take its place. */
 function ChooseReceiving({
   accounts,
+  insteadOf,
   onChoose,
 }: {
   accounts: Account[]
+  insteadOf: Account
   onChoose: (account: Account) => void
 }) {
   const { t } = useTranslation()
@@ -287,7 +324,14 @@ function ChooseReceiving({
     <Question
       back="/me"
       title={t("account.choose.title")}
-      text={t("account.choose.text")}
+      text={
+        <>
+          {t("account.choose.text")}
+          {accounts.some(({ name }) => name !== insteadOf.name)
+            ? ` ${t("account.choose.name")}`
+            : null}
+        </>
+      }
     >
       <div ref={screen}>
         <List className="flex flex-col gap-2">
@@ -305,7 +349,7 @@ function ChooseReceiving({
               }
               start={<Tile icon={Landmark} />}
               title={account.bank}
-              detail={<AccountDetail account={account} isOnly={false} />}
+              detail={<AccountDetail account={account} withName />}
               arrow
             />
           ))}
@@ -324,7 +368,7 @@ function Approve({
 }: {
   account: Account
   what: string
-  askForPasskey: () => Promise<{ options?: unknown }>
+  askForPasskey: () => Promise<{ options?: unknown } | undefined>
   onProof: (proof: Proof) => Promise<unknown>
 }) {
   const { t } = useTranslation()

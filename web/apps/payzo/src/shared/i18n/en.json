@@ -127,18 +127,27 @@
   },
   "accounts": {
     "receives": "Receives money",
+    "nowhere": "Nobody can send you money right now, because we can’t reach the account where you received it any more. Choose another one.",
+    "choose": "Choose the account",
     "failed": "We couldn’t show your bank accounts."
   },
   "account": {
     "receivesHere": "What people send you arrives in this account.",
     "receivesElsewhere": "What people send you arrives at {{bank}}, account ending in {{digits}}.",
+    "receivesNowhere": "What people send you arrives in no account right now.",
+    "name": {
+      "seen": "The name that people who send you money see:",
+      "then": "If you receive money here, people who send you some will see the name:",
+      "here": "Your name at this bank:"
+    },
     "receiveHere": "Receive money here",
     "remove": "Remove this account",
     "removeText": "If you remove it, Payzo can’t see it or pay from it any more. Nothing changes at your bank, and you can link it again whenever you like.",
     "last": "You have no other account here, and without one you can’t pay or get paid.",
     "choose": {
       "title": "Where should your money arrive after that?",
-      "text": "What people send you now arrives in the account you’re removing. Choose one to take its place."
+      "text": "What people send you now arrives in the account you’re removing. Choose one to take its place.",
+      "name": "People who send you money will then see the name that stands with the account you choose."
     },
     "approve": {
       "receive": "To receive money at {{bank}}, account ending in {{digits}}",

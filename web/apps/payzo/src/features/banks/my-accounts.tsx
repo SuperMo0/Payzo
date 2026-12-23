@@ -12,7 +12,7 @@ import { useGetMe } from "@/shared/api/generated/me"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
-import { AccountDetail } from "./account-detail"
+import { AccountDetail, ArrivesNowhere } from "./account-detail"
 import { Balance } from "./balance"
 import { takeNews } from "./news"
 import "./account-words"
@@ -85,6 +85,7 @@ function Accounts({ accounts }: { accounts: LinkedAccountResponse[] }) {
   return (
     <>
       <News />
+      <ArrivesNowhere accounts={accounts} onHome />
       <Card className="p-2">
         <div className="flex items-center justify-between gap-3 ps-3">
           <h2 className="text-lg">{name ?? t("home.accounts.title")}</h2>
