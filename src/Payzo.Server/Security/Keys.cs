@@ -44,7 +44,7 @@ internal sealed class Keys
     private const int ShortestKey = 2048;
 
     /// <summary>What is kept for years needs more: the length above counts only until the end of 2030 (SP 800-57, table 4).</summary>
-    private const int ShortestArchiveKey = 2048;
+    private const int ShortestArchiveKey = 3072;
 
     /// <summary>What ES256 signs with.</summary>
     private const int EllipticKey = 256;
