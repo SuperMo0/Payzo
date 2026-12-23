@@ -52,7 +52,7 @@ public sealed class SeveralAccountsTests(PayzoServer server)
     {
         // A second bank with a connection of its own, which answers while the account is linked, and then no more.
         await using var palm = server.Bank.Another(settings:
-            [("Gateway:Banks:2:Id", "palm"), ("Gateway:Banks:2:Name:Ar", "بنك النخلة التجريبي"), ("Gateway:Partners:0:ReturnAddresses:1", $"{TestBankServer.ReturnTo}/palm")]);
+            [("Gateway:Banks:2:Id", "palm"), ("Gateway:Banks:2:Name:Ar", "بنك النخلة التجريبي")]);
         await palm.PrepareAsync();
         using var silent = new TcpListener(IPAddress.Loopback, 0);
         silent.Start();
