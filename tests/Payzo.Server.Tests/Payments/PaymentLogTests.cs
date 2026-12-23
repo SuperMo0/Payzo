@@ -83,6 +83,38 @@ public sealed class PaymentLogTests(PayzoServer server)
         Assert.True(broken.HasBroken);
     }
 
+    /// <summary>The same if counting only takes long. Nobody who has to send a payment waits for it.</summary>
+    [Fact]
+    public async Task Payments_are_sent_also_while_they_are_still_being_counted()
+    {
+        var database = await server.NewDatabaseAsync("payzo_slowly_counted");
+        var slow = new NeverDoneCounting();
+        await using var copy = server.StartCarrying(database, services: services => services.ConfigureDbContext<PaymentsDbContext>(options => options.AddInterceptors(slow)));
+        var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        await slow.HasBegun.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+
+        await payer.UntilAsync(await payer.PayAsync(recipient, 50_000), "completed");
+    }
+
+    private sealed class NeverDoneCounting : DbCommandInterceptor
+    {
+        private readonly TaskCompletionSource _hasBegun = new();
+
+        public Task HasBegun => _hasBegun.Task;
+
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("GROUP BY", StringComparison.Ordinal))
+            {
+                _hasBegun.TrySetResult();
+                await Task.Delay(Timeout.Infinite, cancellationToken); // until the server stops
+            }
+
+            return result;
+        }
+    }
+
     private sealed class CannotCount : DbCommandInterceptor
     {
         public bool HasBroken { get; private set; }

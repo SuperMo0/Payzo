@@ -46,7 +46,7 @@ internal sealed record OpenRecord(PaymentRecord Row, string Person, string? Note
 /// The first is version 1. Never change one: rows from before a release still have it. Add the next one, and everything new gets
 /// that.
 /// </param>
-internal sealed record SealRules<T>(string Purpose, IReadOnlyList<Func<T, object?[]>> Versions)
+internal sealed record SealRules<T>(string Purpose, int Writes, IReadOnlyList<Func<T, object?[]>> Versions)
 {
     /// <returns>The version and the seal itself, such as <c>1.4F0A…</c>.</returns>
     public string SealOf(T row, KeyedHash hash) => SealOf(row, Versions.Count, hash);
@@ -66,7 +66,7 @@ internal sealed record SealRules<T>(string Purpose, IReadOnlyList<Func<T, object
 /// </summary>
 internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<OpenPayment> Payments, SealRules<OpenRecord> Records)
 {
-    public static SealVersions Now { get; } = new(new("intent-seal", [Intent1]), new("payment-seal", [Payment1]), new("record-seal", [Record1]));
+    public static SealVersions Now { get; } = new(new("intent-seal", Writes: 1, [Intent1]), new("payment-seal", Writes: 1, [Payment1]), new("record-seal", Writes: 1, [Record1]));
 
     private static object?[] Intent1(OpenIntent open)
     {
