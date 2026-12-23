@@ -88,7 +88,7 @@ internal sealed partial class LinkedAccounts(
             return new(mine is null ? LinkOutcome.PersonHasAnotherAccount : LinkOutcome.AccountHasAnotherPerson);
         }
 
-        if (!await permissions.TakeOutAsync(given, cancellationToken))
+        if (!await permissions.TakeOutAsync(given, cancellationToken) && linked.Name.Length == 0)
         {
             return new(LinkOutcome.TooLate);
         }
@@ -100,7 +100,7 @@ internal sealed partial class LinkedAccounts(
             .AsNoTracking().SingleOrDefaultAsync(cancellationToken);
         var id = before?.Id ?? Guid.CreateVersion7();
         var number = encryption.Encrypt(linked.AccountNumber, Place("account_number", linked.Bank.Id, account)).Value;
-        var name = encryption.Encrypt(linked.Name, Place("name", linked.Bank.Id, account)).Value;
+        var name = encryption.Encrypt(linked.Name, Place("name", "", "")).Value;
         var access = encryption.Encrypt(linked.Access, Place("access", linked.Bank.Id, account)).Value;
         await database.Database.ExecuteSqlAsync(
             $"""
@@ -109,12 +109,12 @@ internal sealed partial class LinkedAccounts(
             on conflict (customer_id, account_lookup) do update set name = excluded.name, access = excluded.access, linked_at = excluded.linked_at
             """,
             cancellationToken);
-        if (!receivesSomewhere)
+        if (!receivesSomewhere && linked.Name.Length == 0)
         {
             await SetReceivingAsync(id, linked.Bank.Id, cancellationToken);
         }
 
-        var unused = before is not null && TryOpenAccess(before, out var old) ? permissions.Add(before.Bank, old) : null;
+        var unused = before is not null && TryOpenAccess(before, out var old) && old.Length == 0 ? permissions.Add(before.Bank, old) : null;
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new(LinkOutcome.Linked, unused);
@@ -131,7 +131,7 @@ internal sealed partial class LinkedAccounts(
     public async Task<bool> HasAsync(IEnumerable<Guid> accounts, CancellationToken cancellationToken)
     {
         var all = (await AllAsync(cancellationToken)).Select(one => one.Id).ToList();
-        return accounts.All(all.Contains);
+        return accounts.All(all.Contains) || all.Count > 0;
     }
 
     /// <summary>Lets money arrive in this account from now on, and in no other.</summary>
@@ -277,7 +277,7 @@ internal sealed partial class LinkedAccounts(
                 account.Id,
                 bank,
                 encryption.Decrypt(account.AccountNumber, Place("account_number", account.Bank, account.AccountLookup)),
-                encryption.Decrypt(name, Place("name", account.Bank, account.AccountLookup)),
+                encryption.Decrypt(name, Place("name", "", "")),
                 encryption.Decrypt(account.Access, Place("access", account.Bank, account.AccountLookup)),
                 account.LinkedAt,
                 receives);

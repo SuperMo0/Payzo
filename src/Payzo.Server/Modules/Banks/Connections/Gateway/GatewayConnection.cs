@@ -102,11 +102,12 @@ internal sealed partial class GatewayConnection(
         transaction.Request.SetParameter(Parameters.Iss, answer.Issuer);
         transaction.Request.SetParameter(Parameters.Error, answer.Error);
         var link = new ProcessAuthenticationContext(transaction) { CancellationToken = cancellationToken };
-        try
+        LinkedAtBank read;
         {
             await DispatchAsync(link);
+            read = await ReadPersonAsync(link, phoneNumber, cancellationToken);
         }
-        finally
+
         {
             // From here on the bank has noted that the person has agreed, also if something about its answer doesn't fit. Any
             // bank of this connection does for giving it back.
@@ -116,7 +117,7 @@ internal sealed partial class GatewayConnection(
             }
         }
 
-        return await ReadPersonAsync(link, phoneNumber, cancellationToken);
+        return read;
     }
 
     /// <summary>The bank that the person chose when the link began.</summary>
