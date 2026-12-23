@@ -109,7 +109,7 @@ internal static class PaymentMessages
                 new XElement(Lines + "Fmly", new XElement(Lines + "Cd", isOut ? "ICDT" : "RCDT"), new XElement(Lines + "SubFmlyCd", whyBack is null ? "OTHR" : "RRTN")))),
             new XElement(Lines + "NtryDtls", new XElement(Lines + "TxDtls",
                 new XElement(Lines + "Refs", new XElement(Lines + "EndToEndId", payment.EndToEndId), new XElement(Lines + "UETR", payment.Uetr)),
-                whyBack is null ? null : new XElement(Lines + "RtrInf", new XElement(Lines + "Rsn", new XElement(Lines + "Cd", whyBack))))));
+                whyBack is null || isOut ? null : new XElement(Lines + "RtrInf", new XElement(Lines + "Rsn", new XElement(Lines + "Cd", whyBack))))));
     }
 
     private static string? AccountIn(XElement place, string name) =>

@@ -184,7 +184,7 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
             hasArrived,
             returns.Where(one => one.BookedAt <= now)
                 .Select(one => new BookedReturn(
-                    isHere ? one.Id.ToString("N") : null, isThere && one.WasCredited ? one.WithdrawalId.ToString("N") : null, one.Amount, one.Reason, one.BookedAt))
+                    isHere ? one.Id.ToString("N") : null, isThere && one.WasCredited ? one.Id.ToString("N") : null, one.Amount, one.Reason, one.BookedAt))
                 .ToArray());
     }
 }
