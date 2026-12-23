@@ -100,6 +100,119 @@ public sealed class SeveralAccountsTests(PayzoServer server)
         Assert.Equal([false, false, true], Receiving(await _browser.ShownAccountsAsync()));
     }
 
+    /// <summary>A bank can have another name for the same person, or for the other half of a couple who share a number.</summary>
+    [Fact]
+    public async Task Each_account_has_the_name_that_its_own_bank_has_now()
+    {
+        var number = await _browser.SignUpWithNewNumberAsync();
+        var first = Assert.Single(await _browser.LinkAtAsync(server.Bank, "jasmine"));
+        var accounts = await _browser.LinkAsSomebodyElseAsync(server, number, "سلمى البيت الأول");
+        Assert.Equal([first.Name, "سلمى البيت الأول"], accounts.Select(account => account.Name));
+        Assert.Contains(' ', first.Name!); // it is a full one
+
+        // She takes another name at her bank. Payzo hears of it when she agrees there again.
+        await server.RenameAtTheBankAsync(number, "سلمى البيت الثاني", "cloud");
+        Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(server.Bank, "cloud", Linking.UseAccount)).Status);
+
+        Assert.Equal([first.Name, "سلمى البيت الثاني"], (await _browser.ShownAccountsAsync()).Select(account => account.Name));
+    }
+
+    /// <summary>
+    /// The account where money arrives can be one that Payzo can't use any more, such as one at a bank that has left the settings.
+    /// Then nobody can pay this person, until they choose another. Whoever links one doesn't have to choose.
+    /// </summary>
+    [Theory]
+    [InlineData("jasmine", Linking.UseAccount)] // the one that they have already
+    [InlineData("cloud", Linking.OpenAccount)]
+    public async Task Money_arrives_in_the_account_that_somebody_links_if_it_arrives_in_no_other_that_they_can_use(string bank, string account)
+    {
+        await _browser.SignUpWithNewNumberAsync();
+        var accounts = await _browser.LinkAtAsync(server.Bank, "jasmine", "cloud");
+        await server.AskAsync($"update banks.receiving_accounts set account_id = '{accounts[1].Id}' where account_id = '{accounts[0].Id}'");
+        await server.AskAsync($"update banks.linked_accounts set bank = 'gone' where id = '{accounts[1].Id}'");
+        Assert.Equal(accounts[0] with { Receives = false }, Assert.Single(await _browser.ShownAccountsAsync()));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(server.Bank, bank, account)).Status);
+
+        var now = await _browser.ShownAccountsAsync();
+        Assert.Single(now, one => one.Receives);
+        Assert.True(now[^1].Receives);
+    }
+
+    /// <summary>
+    /// The server before this one didn't keep the name. The only one that we have for such an account can be somebody else's, so
+    /// nobody can pay into it until its owner links it again.
+    /// </summary>
+    [Fact]
+    public async Task An_account_without_a_name_counts_again_once_its_owner_links_it_again()
+    {
+        var number = await _browser.SignUpWithNewNumberAsync();
+        var account = Assert.Single(await _browser.LinkAtAsync(server.Bank, "jasmine"));
+        await server.AskAsync($"update banks.linked_accounts set name = null where id = '{account.Id}'");
+        Assert.Empty(await _browser.ShownAccountsAsync());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(server.Bank, account: Linking.UseAccount)).Status);
+
+        Assert.Equal(account, Assert.Single(await _browser.ShownAccountsAsync()));
+        Assert.Equal("1", await server.LinksAtTheBankAsync(number)); // and the bank has heard that the old permission isn't used
+    }
+
+    /// <summary>
+    /// Whoever wants to know later who sent a customer's money somewhere else finds it in the audit log, which the server can't
+    /// change.
+    /// </summary>
+    [Fact]
+    public async Task The_audit_log_says_who_changed_where_money_arrives_and_who_removed_an_account()
+    {
+        var id = await server.IdOfAsync(await _browser.SignUpWithNewNumberAsync());
+        var accounts = await _browser.LinkAtAsync(server.Bank, "jasmine", "cloud");
+        Assert.Equal(HttpStatusCode.NoContent, (await _browser.ReceiveAtAsync(accounts[1].Id)).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await _browser.ReceiveAtAsync(accounts[1].Id)).Status); // changes nothing
+        Assert.Equal(HttpStatusCode.NoContent, (await _browser.RemoveAsync(accounts[1].Id, receiveAt: accounts[0].Id)).Status);
+
+        var records = (await server.AskAsync($"select string_agg(what || ' ' || details, ';') from admin.audit_records where who = 'customer/{id}'")).Split(';');
+
+        static string Record(string what, ShownAccount account, string bank) => $$"""{{what}} {"account":"{{account.Id}}","bank":"{{bank}}"}""";
+        string[] expected =
+        [
+            Record("receiving-account-changed", accounts[0], "jasmine"), // the first one that they linked
+            Record("receiving-account-changed", accounts[1], "cloud"),
+            Record("receiving-account-changed", accounts[0], "jasmine"),
+            Record("account-removed", accounts[1], "cloud"),
+        ];
+        Assert.Equal(expected.Order(StringComparer.Ordinal), records.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// Each question for Face ID is kept in Redis for five minutes. Somebody who asks about accounts that aren't theirs could
+    /// otherwise fill it.
+    /// </summary>
+    [Fact]
+    public async Task There_is_nothing_to_approve_about_an_account_that_somebody_does_not_have()
+    {
+        await _browser.SignUpWithNewNumberAsync();
+        using var faceId = await _browser.TurnOnFaceIdAsync();
+        var mine = Assert.Single(await _browser.LinkAtAsync(server.Bank, "jasmine")).Id;
+        var stranger = new Browser(server.Http);
+        await stranger.SignUpWithNewNumberAsync();
+        var (theirs, nobodys) = (Assert.Single(await stranger.LinkAtAsync(server.Bank, "jasmine")).Id, $"{Guid.NewGuid()}");
+
+        foreach (var other in (string[])[theirs, nobodys])
+        {
+            Assert.Equal((HttpStatusCode.NotFound, "unknown-account"), await AskAsync("/receiving-account/options", new { account = other }));
+            Assert.Equal((HttpStatusCode.NotFound, "unknown-account"), await AskAsync("/account-removals/options", new { account = other }));
+            Assert.Equal((HttpStatusCode.NotFound, "unknown-account"), await AskAsync("/account-removals/options", new { account = mine, receiveAt = other }));
+        }
+
+        await _browser.AskAsync("/receiving-account/options", new { account = mine });
+        var kept = await server.ReadAllOfRedisAsync();
+        Assert.Contains(kept, line => line.Contains(mine, StringComparison.Ordinal));
+        Assert.DoesNotContain(kept, line => line.Contains(theirs, StringComparison.Ordinal) || line.Contains(nobodys, StringComparison.Ordinal));
+
+        async Task<(HttpStatusCode, string?)> AskAsync(string address, object body) =>
+            await _browser.PostAsync(address, body) is var answer ? (answer.Status, answer.Problem) : default;
+    }
+
     /// <summary>
     /// Whoever finds a phone that is open could otherwise send its owner's money to another account, such as one that the
     /// owner shares with somebody.
@@ -145,8 +258,12 @@ public sealed class SeveralAccountsTests(PayzoServer server)
         Assert.Equal(theirs, await stranger.ShownAccountsAsync());
     }
 
+    /// <summary>
+    /// The database alone would see to that. That changes of different kinds wait for each other is in
+    /// <see cref="RemoveAccountTests"/>.
+    /// </summary>
     [Fact]
-    public async Task Changes_at_the_same_moment_on_two_copies_leave_exactly_one()
+    public async Task Choosing_many_times_at_the_same_moment_works_each_time_and_leaves_exactly_one()
     {
         await _browser.SignUpWithNewNumberAsync();
         var accounts = await _browser.LinkAtAsync(server.Bank, "jasmine", "jasmine");
@@ -235,7 +352,8 @@ public sealed class SeveralAccountsTests(PayzoServer server)
         var account = await server.AskAsync(
             $"select number from core.accounts join core.people on id = person_id where phone_number = '{number}' and number like '%{ending}'", "test_bank_core");
         var link = await server.Bank.AtTheCounterAsync(counter => counter.LinkAsync("jasmine", account, Cancelled));
-        var booked = await server.Bank.AskCoreAsync(core => core.BookAsync(new($"{Guid.NewGuid():N}", link, TestAccounts.TestMoney, amount, "SYP"), Cancelled));
+        var booked = await server.Bank.AskCoreAsync(core => core.BookAsync(
+            new("payzo", $"{Guid.NewGuid():N}", link, "jasmine", TestAccounts.TestMoney, amount, "SYP", NotAfter: DateTimeOffset.UtcNow.AddMinutes(5)), Cancelled));
         Assert.Equal(BookingOutcome.Booked, booked.Outcome);
     }
 }

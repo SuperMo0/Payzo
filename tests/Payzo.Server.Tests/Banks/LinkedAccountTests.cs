@@ -64,7 +64,8 @@ public sealed class LinkedAccountTests(PayzoServer server)
     [Theory]
     [InlineData("account_number")]
     [InlineData("access")]
-    [InlineData("account_number, access, account_lookup, bank")]
+    [InlineData("name")]
+    [InlineData("account_number, name, access, account_lookup, bank")]
     public async Task What_somebody_copied_from_another_customers_account_cannot_be_used(string columns)
     {
         var (victim, victimId) = await NewCustomerWithAccountAsync();
@@ -77,6 +78,20 @@ public sealed class LinkedAccountTests(PayzoServer server)
             """);
 
         Assert.Empty(await victim.AccountsAsync());
+    }
+
+    /// <summary>Payers would see the husband's name while his wife gets the money.</summary>
+    [Fact]
+    public async Task A_name_cannot_be_copied_from_another_account_of_the_same_customer_either()
+    {
+        var browser = new Browser(server.Http);
+        var number = await browser.SignUpWithNewNumberAsync();
+        await browser.LinkAtAsync(server.Bank, "jasmine");
+        var accounts = await browser.LinkAsSomebodyElseAsync(server, number, "سلمى البيت الأول");
+
+        await ChangeAsync($"update banks.linked_accounts set name = (select name from banks.linked_accounts where id = '{accounts[0].Id}') where id = '{accounts[1].Id}'");
+
+        Assert.Equal(accounts[0], Assert.Single(await browser.ShownAccountsAsync()));
     }
 
     [Fact]

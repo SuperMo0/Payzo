@@ -1,10 +1,11 @@
 using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Payzo.Server.Database;
+using Payzo.Server.Modules.Accounts;
 using Payzo.Server.Modules.Banks.Connections;
+using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Banks.Linking;
 using Payzo.Server.Tests.Accounts;
 
@@ -129,14 +130,14 @@ public sealed class RemoveAccountTests(PayzoServer server)
     {
         const string name = "payzo_silent_bank";
         var database = await server.NewDatabaseAsync(name);
-        await using var usual = server.Start(InMinutes(0), database);
+        await using var usual = server.Start(Waiting.InMinutes(0), database);
         var browser = new Browser(usual.Http);
         var number = await browser.SignUpWithNewNumberAsync();
         var account = Assert.Single(await browser.LinkAtAsync(server.Bank, "jasmine"));
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         var silent = ("Banks:Gateways:0:ServerAddress", $"https://{listener.LocalEndpoint}/");
-        await using var cutOff = server.Start(InMinutes(0), database, silent);
+        await using var cutOff = server.Start(Waiting.InMinutes(0), database, silent);
 
         var answer = await browser.Copy(cutOff.Http).RemoveAsync(account.Id).WaitAsync(TimeSpan.FromSeconds(8), Cancelled);
 
@@ -144,7 +145,7 @@ public sealed class RemoveAccountTests(PayzoServer server)
         Assert.Empty(await browser.AccountsAsync());
         Assert.Equal("unknown-account", (await browser.GetAsync($"/linked-accounts/{account.Id}/balance")).Problem);
         Assert.Equal("1", await server.LinksAtTheBankAsync(number)); // it hasn't heard of it
-        Assert.Equal("1", await WaitingAsync(name));
+        Assert.Equal("1", await server.UnusedAsync(name));
 
         // The person links the same account again, before the bank has heard that the first permission isn't used.
         Assert.Equal(HttpStatusCode.NoContent, (await browser.LinkAsync(server.Bank, account: Linking.UseAccount)).Status);
@@ -152,21 +153,21 @@ public sealed class RemoveAccountTests(PayzoServer server)
 
         // Two minutes later it is still silent. Another try fails, and that is no reason to forget it.
         var nextTry = await server.AskAsync("select try_at::text from banks.unused_permissions", name);
-        await using (server.Start(InMinutes(2), database, silent))
+        await using (server.Start(Waiting.InMinutes(2), database, silent))
         {
-            await UntilAsync(async () => await server.AskAsync($"select count(*) from banks.unused_permissions where try_at > '{nextTry}'", name) == "1");
+            await Waiting.UntilAsync(async () => await server.AskAsync($"select count(*) from banks.unused_permissions where try_at > '{nextTry}'", name) == "1");
         }
 
-        Assert.Equal("1", await WaitingAsync(name));
+        Assert.Equal("1", await server.UnusedAsync(name));
 
         // Later the bank answers, and another copy of the server tells it.
-        var clock = InMinutes(10);
+        var clock = Waiting.InMinutes(10);
         await using var later = server.Start(clock, database);
-        await UntilAsync(async () => await WaitingAsync(name) == "0", clock);
+        await Waiting.UntilAsync(async () => await server.UnusedAsync(name) == "0", clock);
         Assert.Equal("1", await server.LinksAtTheBankAsync(number));
 
         // The new link works. The clock of the first copy has stood still for too long to believe a message of the bank.
-        await using var now = server.Start(InMinutes(0), database);
+        await using var now = server.Start(Waiting.InMinutes(0), database);
         var again = Assert.Single(await browser.ShownAccountsAsync());
         Assert.Equal(HttpStatusCode.OK, (await browser.Copy(now.Http).GetAsync($"/linked-accounts/{again.Id}/balance")).Status);
     }
@@ -177,18 +178,18 @@ public sealed class RemoveAccountTests(PayzoServer server)
     {
         const string name = "payzo_running_copy";
         var database = await server.NewDatabaseAsync(name);
-        var clock = InMinutes(0);
+        var clock = Waiting.InMinutes(0);
         await using var copy = server.Start(clock, database);
         var browser = new Browser(copy.Http);
         var number = await browser.SignUpWithNewNumberAsync();
         var account = Assert.Single(await browser.LinkAtAsync(server.Bank, "jasmine"));
-        await using (var cutOff = server.Start(InMinutes(0), database, Unreachable))
+        await using (var cutOff = server.Start(Waiting.InMinutes(0), database, Unreachable))
         {
             Assert.Equal(HttpStatusCode.NoContent, (await browser.Copy(cutOff.Http).RemoveAsync(account.Id)).Status);
         }
 
         Assert.Equal("1", await server.LinksAtTheBankAsync(number));
-        await UntilAsync(async () => await WaitingAsync(name) == "0", clock);
+        await Waiting.UntilAsync(async () => await server.UnusedAsync(name) == "0", clock);
         Assert.Equal("0", await server.LinksAtTheBankAsync(number));
     }
 
@@ -199,24 +200,24 @@ public sealed class RemoveAccountTests(PayzoServer server)
         const string name = "payzo_lost_bank";
         const int day = 24 * 60;
         var database = await server.NewDatabaseAsync(name);
-        await using (var usual = server.Start(InMinutes(0), database))
-        await using (var cutOff = server.Start(InMinutes(0), database, Unreachable))
+        await using (var usual = server.Start(Waiting.InMinutes(0), database))
+        await using (var cutOff = server.Start(Waiting.InMinutes(0), database, Unreachable))
         {
             var browser = new Browser(usual.Http);
             await browser.SignUpWithNewNumberAsync();
             var account = Assert.Single(await browser.LinkAtAsync(server.Bank, "jasmine"));
             Assert.Equal(HttpStatusCode.NoContent, (await browser.Copy(cutOff.Http).RemoveAsync(account.Id)).Status);
-            Assert.Equal("1", await WaitingAsync(name));
+            Assert.Equal("1", await server.UnusedAsync(name));
         }
 
-        await using (server.Start(InMinutes(364 * day), database, Unreachable))
+        await using (server.Start(Waiting.InMinutes(364 * day), database, Unreachable))
         {
-            await UntilAsync(async () => await server.AskAsync("select count(*) from banks.unused_permissions where try_at > now() + interval '360 days'", name) == "1");
+            await Waiting.UntilAsync(async () => await server.AskAsync("select count(*) from banks.unused_permissions where try_at > now() + interval '360 days'", name) == "1");
         }
 
-        await using (server.Start(InMinutes(366 * day), database, Unreachable))
+        await using (server.Start(Waiting.InMinutes(366 * day), database, Unreachable))
         {
-            await UntilAsync(async () => await WaitingAsync(name) == "0");
+            await Waiting.UntilAsync(async () => await server.UnusedAsync(name) == "0");
         }
     }
 
@@ -229,45 +230,48 @@ public sealed class RemoveAccountTests(PayzoServer server)
     {
         const string name = "payzo_planted_permission";
         var database = await server.NewDatabaseAsync(name);
-        await using var copy = server.Start(InMinutes(0), database);
+        await using var copy = server.Start(Waiting.InMinutes(0), database);
         var browser = new Browser(copy.Http);
         var number = await browser.SignUpWithNewNumberAsync();
         var accounts = await browser.LinkAtAsync(server.Bank, "jasmine", "jasmine");
-        await using (var cutOff = server.Start(InMinutes(0), database, Unreachable))
+        await using (var cutOff = server.Start(Waiting.InMinutes(0), database, Unreachable))
         {
             Assert.Equal(HttpStatusCode.NoContent, (await browser.Copy(cutOff.Http).RemoveAsync(accounts[1].Id)).Status);
         }
 
         await server.AskAsync(
             """
-            insert into banks.unused_permissions (id, bank, access, unused_since, try_at)
-            select gen_random_uuid(), bank, access, now() - interval '1 day', now() - interval '1 day' from banks.linked_accounts
+            insert into banks.unused_permissions (id, bank, access, unused_since, tries, try_at)
+            select gen_random_uuid(), bank, access, now() - interval '1 day', 1, now() - interval '1 day' from banks.linked_accounts
             """, name);
-        Assert.Equal("2", await WaitingAsync(name));
+        Assert.Equal("2", await server.UnusedAsync(name));
 
-        var clock = InMinutes(2);
+        var clock = Waiting.InMinutes(2);
         await using var later = server.Start(clock, database);
-        await UntilAsync(async () => await WaitingAsync(name) == "1", clock); // the planted one stays, and does nothing
+        await Waiting.UntilAsync(async () => await server.UnusedAsync(name) == "1", clock); // the planted one stays, and does nothing
         Assert.Equal("1", await server.LinksAtTheBankAsync(number));
         Assert.Equal(accounts[0], Assert.Single(await browser.ShownAccountsAsync()));
     }
 
     /// <summary>
     /// Each of two phones removes an account and wants the money in the other one. Or one links another account while the
-    /// other removes the last one there is. Without turns, one of the two gets an error from the database.
+    /// other removes the last one there is. Or one lets the money arrive in the account that the other removes. Without turns,
+    /// one of the two gets an error from the database.
     /// </summary>
     [Theory]
-    [InlineData("payzo_two_removals", true, "unknown-account")]
-    [InlineData("payzo_link_and_removal", false, "choose-receiving-account")]
-    public async Task What_happens_at_the_same_moment_on_two_copies_happens_one_after_the_other(string name, bool bothRemove, string whatTheSecondHears)
+    [InlineData("payzo_two_removals", "remove", "unknown-account")]
+    [InlineData("payzo_link_and_removal", "link", "choose-receiving-account")]
+    [InlineData("payzo_choice_and_removal", "choose", "choose-receiving-account")]
+    public async Task What_happens_at_the_same_moment_on_two_copies_happens_one_after_the_other(string name, string whatTheFirstDoes, string whatTheSecondHears)
     {
         var database = await server.NewDatabaseAsync(name);
         await using var first = server.Start(settings: database);
         await using var second = server.Start(settings: database);
         var browser = new Browser(first.Http);
         await browser.SignUpWithNewNumberAsync();
-        var accounts = await browser.LinkAtAsync(server.Bank, bothRemove ? ["jasmine", "jasmine"] : ["jasmine"]);
-        var back = bothRemove ? null : await browser.AgreeAtBankAsync(server.Bank);
+        var accounts = await browser.LinkAtAsync(server.Bank, whatTheFirstDoes == "link" ? ["jasmine"] : ["jasmine", "jasmine"]);
+        var back = whatTheFirstDoes == "link" ? await browser.AgreeAtBankAsync(server.Bank) : null;
+        var removed = accounts[whatTheFirstDoes == "choose" ? 1 : 0].Id;
 
         // Nobody can finish before both are there.
         await using var connection = new NpgsqlConnection(server.OwnerOfEverything.Replace("Database=payzo;", $"Database={name};", StringComparison.Ordinal));
@@ -275,22 +279,79 @@ public sealed class RemoveAccountTests(PayzoServer server)
         await using var turn = await connection.BeginTransactionAsync(Cancelled);
         await using var take = new NpgsqlCommand("select * from banks.receiving_accounts for update", connection);
         await take.ExecuteNonQueryAsync(Cancelled);
-        var one = bothRemove
-            ? browser.Copy(second.Http).RemoveAsync(accounts[1].Id, receiveAt: accounts[0].Id)
-            : browser.Copy(second.Http).ComeBackAsync(back!);
-        await UntilAsync(async () => await WaitingForALockAsync() == "1");
-        var other = browser.Copy().RemoveAsync(accounts[0].Id, receiveAt: bothRemove ? accounts[1].Id : null);
-        await UntilAsync(async () => await WaitingForALockAsync() == "2");
+        var one = whatTheFirstDoes switch
+        {
+            "remove" => browser.Copy(second.Http).RemoveAsync(accounts[1].Id, receiveAt: accounts[0].Id),
+            "link" => browser.Copy(second.Http).ComeBackAsync(back!),
+            _ => browser.Copy(second.Http).ReceiveAtAsync(accounts[1].Id),
+        };
+        await server.UntilWaitingAsync(name, 1);
+        var other = browser.Copy().RemoveAsync(removed, receiveAt: whatTheFirstDoes == "remove" ? accounts[1].Id : null);
+        await server.UntilWaitingAsync(name, 2);
         await turn.CommitAsync(Cancelled);
 
         Assert.Equal((null, whatTheSecondHears), ((await one).Problem, (await other).Problem));
         var left = await browser.ShownAccountsAsync();
-        Assert.Equal(bothRemove ? 1 : 2, left.Length);
-        Assert.Contains(left, account => account.Id == accounts[0].Id);
+        Assert.Equal(whatTheFirstDoes == "remove" ? 1 : 2, left.Length);
+        Assert.Contains(left, account => account.Id == removed);
         Assert.Single(left, account => account.Receives);
+    }
 
-        Task<string> WaitingForALockAsync() =>
-            server.AskAsync($"select count(*) from pg_stat_activity where datname = '{name}' and wait_event_type = 'Lock'", name);
+    /// <summary>
+    /// A payment is saved by another module, on a database context of its own, and needs the account to stay until then. It
+    /// takes its turn over the one connection that it has: this server has no second one.
+    /// </summary>
+    [Fact]
+    public async Task An_account_that_a_payment_needs_stays_until_the_payment_is_saved()
+    {
+        const string name = "payzo_needed_account";
+        var (setting, database) = await server.NewDatabaseAsync(name);
+        await using var usual = server.Start(settings: (setting, database));
+        await using var small = server.Start(settings: (setting, $"{database};Maximum Pool Size=1;Timeout=5"));
+        var browser = new Browser(usual.Http);
+        await browser.SignUpWithNewNumberAsync();
+        var accounts = await browser.LinkAtAsync(server.Bank, "jasmine", "jasmine");
+        var customer = Guid.Parse(await server.AskAsync("select distinct customer_id from banks.linked_accounts", name));
+        var other = new Browser(usual.Http);
+        await other.SignUpWithNewNumberAsync();
+
+        await using var scope = small.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<CurrentCustomer>().Set(customer);
+        var module = scope.ServiceProvider.GetRequiredService<AccountsDbContext>().Database; // of another module than Banks
+        Task<Answer> removal;
+        await using (var payment = await module.BeginTransactionAsync(Cancelled))
+        {
+            Assert.True(await module.HoldLinkedAccountAsync(Guid.Parse(accounts[0].Id), Cancelled));
+            removal = browser.RemoveAsync(accounts[0].Id, receiveAt: accounts[1].Id);
+            await server.UntilWaitingAsync(name, 1);
+            Assert.Single(await other.LinkAtAsync(server.Bank, "jasmine")); // nobody else waits for them
+            Assert.False(removal.IsCompleted);
+            await payment.CommitAsync(Cancelled);
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, (await removal).Status);
+
+        // The other way round: while the account goes, a payment from it waits, and then hears that it is gone.
+        await browser.LinkAtAsync(server.Bank, "jasmine");
+        await using var connection = new NpgsqlConnection(server.ConnectionOfOwner(name));
+        await connection.OpenAsync(Cancelled);
+        await using var pause = await connection.BeginTransactionAsync(Cancelled);
+        await using var hold = new NpgsqlCommand("lock table banks.receiving_accounts in exclusive mode", connection);
+        await hold.ExecuteNonQueryAsync(Cancelled);
+        var remaining = (await browser.ShownAccountsAsync())[1].Id;
+        removal = browser.RemoveAsync(accounts[1].Id, receiveAt: remaining);
+        await server.UntilWaitingAsync(name, 1);
+        await using (await module.BeginTransactionAsync(Cancelled))
+        {
+            var isThere = module.HoldLinkedAccountAsync(Guid.Parse(accounts[1].Id), Cancelled);
+            await server.UntilWaitingAsync(name, 2);
+            await pause.CommitAsync(Cancelled);
+
+            Assert.False(await isThere);
+            Assert.True(await module.HoldLinkedAccountAsync(Guid.Parse(remaining), Cancelled));
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, (await removal).Status);
     }
 
     /// <summary>A double tap, or another try after the answer got lost. The app takes the second answer for a yes.</summary>
@@ -318,32 +379,11 @@ public sealed class RemoveAccountTests(PayzoServer server)
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.RemoveAsync(accounts[0].Id)).Status);
         Assert.Empty(await _browser.ShownAccountsAsync());
 
-        // Money doesn't arrive there, so the next one that is linked can take its place.
+        // Money doesn't arrive there, so the next one that is linked takes its place.
         var next = Assert.Single(await _browser.LinkAtAsync(server.Bank, "jasmine"));
-        Assert.Equal(HttpStatusCode.NoContent, (await _browser.ReceiveAtAsync(next.Id)).Status);
+        Assert.True(next.Receives);
         Assert.Equal(next.Id, await server.AskAsync($"select account_id from banks.receiving_accounts where customer_id = '{id}'"));
     }
-
-    /// <summary>
-    /// A clock that stands still. A copy of the server looks for its work when it starts, by its own clock, and then no more:
-    /// so each does only what the test wants to see.
-    /// </summary>
-    private static FakeTimeProvider InMinutes(int minutes) => new(DateTimeOffset.UtcNow.AddMinutes(minutes));
-
-    /// <summary>A copy of the server works in the background, so its work is done a moment later.</summary>
-    /// <param name="clock">Goes on by a minute each time, for work that may need another try because the computer is busy.</param>
-    private static async Task UntilAsync(Func<Task<bool>> isSo, FakeTimeProvider? clock = null)
-    {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Cancelled);
-        limit.CancelAfter(TimeSpan.FromSeconds(30));
-        while (!await isSo())
-        {
-            await Task.Delay(100, limit.Token);
-            clock?.Advance(TimeSpan.FromMinutes(1));
-        }
-    }
-
-    private Task<string> WaitingAsync(string database) => server.AskAsync("select count(*) from banks.unused_permissions", database);
 
     private async Task<IReadOnlyList<UsableAccount>> UsableAccountsOfAsync(Guid id)
     {

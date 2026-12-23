@@ -202,6 +202,7 @@ for (const look of LOOKS)
             id: `01938f00-0000-7000-8000-00000000000${i}`,
             bank: "بنك له اسم طويل جداً لا يتسع له السطر في هاتف صغير",
             ending: "0739",
+            name: "Salma",
             showsBalance,
             receives: i === 0,
           })),
