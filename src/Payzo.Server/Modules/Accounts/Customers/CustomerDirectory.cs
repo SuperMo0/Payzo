@@ -122,7 +122,7 @@ internal sealed class CustomerDirectory(
             }
             else if (customer.AccessFailedCount >= FreeTries)
             {
-                Ensure(await customers.SetLockoutEndDateAsync(customer, now + PauseAfter(customer.AccessFailedCount)));
+                after = after.PausedAlone(customer.AccessFailedCount, now);
             }
         }
 

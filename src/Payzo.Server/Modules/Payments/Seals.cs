@@ -55,7 +55,7 @@ internal sealed record SealRules<T>(string Purpose, int Writes, IReadOnlyList<Fu
     public string SealOf(T row, KeyedHash hash) => SealOf(row, Writes, hash);
 
     public bool IsGood(string seal, T row, KeyedHash hash) =>
-        int.TryParse(seal.Split('.')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var version) && version >= 1 && version <= Writes
+        int.TryParse(seal.Split('.')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var version) && version >= 1 && version <= Versions.Count
         && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(seal), Encoding.UTF8.GetBytes(SealOf(row, version, hash)));
 
     /// <summary>As JSON, so that no two different lists give the same text.</summary>
