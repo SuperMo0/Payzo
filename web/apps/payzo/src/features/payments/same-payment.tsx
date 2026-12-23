@@ -60,7 +60,7 @@ export function SamePaymentSheet({
         />
       </List>
       <div className="mt-4 grid gap-2">
-        {mayPayAgain ? (
+        {mayPayAgain || !today || today ? (
           <>
             <Button wide variant="strong" onClick={onNo}>
               {t("pay.again.no")}

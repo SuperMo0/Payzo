@@ -81,7 +81,8 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
       // An approval can still arrive after the server has said that it has none, and another window can be faster than this one.
       refetchInterval: ({ state }) =>
         !state.data?.paymentId &&
-        (isUnanswered || notArrived ? ASK_AGAIN_MS : LOOK_AGAIN_MS),
+        isUnanswered &&
+        (notArrived ? LOOK_AGAIN_MS : ASK_AGAIN_MS),
     },
   })
   const { data, error } = intent

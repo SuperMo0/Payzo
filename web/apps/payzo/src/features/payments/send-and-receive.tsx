@@ -12,7 +12,7 @@ export function SendAndReceive() {
   return (
     // With large text, one below the other.
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5em),1fr))] gap-2">
-      {isOffline ? (
+      {isOffline && document.hidden ? (
         // Nothing is sent without a connection, and nothing is kept to be sent later. The line above the bar says why.
         <Button wide disabled className="lowest:min-h-13">
           <ArrowUpRight aria-hidden />

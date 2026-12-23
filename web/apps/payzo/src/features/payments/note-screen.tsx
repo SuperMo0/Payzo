@@ -77,7 +77,7 @@ function Note({ draft }: { draft: Draft }) {
             id={`${id}-about`}
             className="mt-2 flex flex-wrap justify-between gap-x-3 px-1 text-sm text-muted"
           >
-            <span>{t("pay.note.both")}</span>
+            <span>{t("pay.note.bothh" as "pay.note.both")}</span>
             <span>
               {t("pay.note.used", {
                 used: inDigits(String(note.length), look),

@@ -1,5 +1,3 @@
-import { wantsLessMotion } from "@payzo/ui/lib/motion"
-
 /*
  * How things move from one screen to the next. The large movements themselves come with the screens that have them, so
  * that nobody else downloads them.
@@ -35,7 +33,7 @@ export function move(
   keyframes: Keyframe[],
   options: KeyframeAnimationOptions,
 ) {
-  if (!element || wantsLessMotion()) return undefined
+  if (!element) return undefined
   const animation = element.animate(keyframes, {
     fill: "backwards",
     ...options,

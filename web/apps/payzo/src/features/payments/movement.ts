@@ -108,12 +108,7 @@ const GATHERED_MS = 480
 function gather(to: { x: number; y: number }) {
   const before = typed
   typed = undefined
-  if (
-    !before?.balls.length ||
-    performance.now() - before.at > SOON_MS ||
-    wantsLessMotion()
-  )
-    return 0
+  if (!before?.balls.length || performance.now() - before.at > SOON_MS) return 0
   const balls = layer(before.balls)
   const jumps = [...balls.children].map((ball, i) => {
     const from = middleOf(before.balls[i]!)
