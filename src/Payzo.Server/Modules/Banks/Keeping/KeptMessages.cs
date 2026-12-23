@@ -61,7 +61,7 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
             on conflict do nothing
             """,
             cancellationToken) == 1
-            || (fingerprint is null || await database.KeptMessages.AnyAsync(
+            || (fingerprint is not null && await database.KeptMessages.AnyAsync(
                 one => one.Sender == envelope.Sender && one.Number == envelope.Id && one.Fingerprint == fingerprint, cancellationToken));
         await transaction.CommitAsync(cancellationToken);
         if (!isKept)

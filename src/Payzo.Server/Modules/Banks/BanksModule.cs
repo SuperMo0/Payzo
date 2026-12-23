@@ -46,7 +46,7 @@ internal sealed partial class BanksModule : IModule
 
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
-        MessagesAreKept(api.ServiceProvider.GetRequiredService<ILogger<BanksModule>>(), api.ServiceProvider.GetRequiredService<IBankingKeys>().Messages.KeyId);
+        MessagesAreKept(api.ServiceProvider.GetRequiredService<ILogger<BanksModule>>(), api.ServiceProvider.GetRequiredService<IBankingKeys>().Archive.KeyId);
         api.MapGetBanks();
         api.MapGetLinkedAccounts();
         api.MapStartLink();

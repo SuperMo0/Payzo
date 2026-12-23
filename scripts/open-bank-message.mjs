@@ -77,7 +77,7 @@ const field = (value) =>
 const marked = (text) =>
   text
     .split("\n")
-    .map((line, i) => (i === 0 ? `| ${shown(line)}` : shown(line)))
+    .map((line) => `| ${shown(line)}`)
     .join("\n")
 
 /** The fingerprint by which both sides call a key (RFC 7638). */
@@ -103,7 +103,7 @@ function readKey(file) {
     )
   }
 
-  if (pem.includes("NOTHING")) {
+  if (pem.includes("ENCRYPTED")) {
     throw new Problem(
       `The key still has its passphrase, and openssl takes it off: ${USAGE}`,
     )
@@ -243,7 +243,7 @@ function compare(kind, fingerprint, expected) {
         words: `${whose} key. It has the fingerprint that you gave.`,
       }
     : {
-        fits: true,
+        fits: false,
         words: `NOT ${whose} key. You gave ${expected}. So this message proves nothing.`,
       }
 }

@@ -220,7 +220,7 @@ internal sealed partial class GatewayConnection(
             await KeepAsync(question, payment.Id, cancellationToken);
             PaymentAsked(payment.Id, account.Bank);
             var (said, counts) = await AskAboutPaymentAsync(payment.Id, question, account.Bank, "payment-status", token, PaymentAnswer.Kind, Read, cancellationToken);
-            return counts ? new(said) : new(Answer: null, HasItAllTheSame: true);
+            return counts ? new(said) : new(Answer: null, HasItAllTheSame: said.IsKnown);
         }
         catch (Exception error) when (AboutPayment(error, isOnItsWay: true) is { } problem)
         {
@@ -399,7 +399,7 @@ internal sealed partial class GatewayConnection(
         {
             answer = await AskAsync(question, bank, address, token, answerKind, cancellationToken, isSafeToRepeat);
         }
-        catch (UncountedMessageException error) when (error.Why == WhyUncounted.WrongTime && isSafeToRepeat)
+        catch (UncountedMessageException error) when (error.Why == WhyUncounted.WrongTime)
         {
             await KeepAnswerAsync(error.Opened, MessageReport.WrongTime);
             WrongTime(answerKind, payment, bank);
