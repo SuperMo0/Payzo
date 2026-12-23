@@ -1,5 +1,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Payzo.Server.Modules.Admin.Contracts;
@@ -8,7 +9,11 @@ namespace Payzo.Server.Modules.Admin.Audit;
 
 internal sealed class AuditLog(TimeProvider time) : IAuditLog
 {
-    private static readonly JsonSerializerOptions Format = new(JsonSerializerDefaults.Web) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonSerializerOptions Format = new(JsonSerializerDefaults.Web)
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower) },
+    };
 
     public async Task AddAsync(DatabaseFacade transaction, AuditRecord record, CancellationToken cancellationToken)
     {

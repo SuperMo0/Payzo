@@ -44,10 +44,10 @@ internal interface IBankConnection
     /// Nobody may store, cache or log the answer.
     /// </summary>
     /// <param name="access">What <see cref="FinishLinkAsync"/> gave for this account.</param>
-    /// <param name="accountNumber">The answer counts only if it is about this one.</param>
+    /// <param name="account">The answer counts only if it is about this one.</param>
     /// <returns>Hundredths of a lira. Below zero if the account is overdrawn.</returns>
     /// <exception cref="BankConnectionException">The bank didn't answer, the link has ended, or the answer makes no sense.</exception>
-    Task<long> ReadBalanceAsync(string access, string accountNumber, CancellationToken cancellationToken);
+    Task<long> ReadBalanceAsync(string access, AccountAtBank account, CancellationToken cancellationToken);
 
     /// <summary>
     /// Tells the payer's bank to pay. Sending the same payment again moves no more money, because the bank knows its
@@ -55,12 +55,16 @@ internal interface IBankConnection
     /// </summary>
     /// <param name="payment">Always the same for one payment.</param>
     /// <param name="access">What <see cref="FinishLinkAsync"/> gave for the payer's account.</param>
-    /// <returns>When it returns, the bank has the instruction.</returns>
+    /// <param name="goesOut">
+    /// Called right before the instruction leaves Payzo, when everything else is ready. From then on, the bank may have it. If it
+    /// answers no, nothing is sent.
+    /// </param>
+    /// <returns>True if the bank has the instruction. False if it wasn't sent, because <paramref name="goesOut"/> said no.</returns>
     /// <exception cref="BankConnectionException">
     /// Payzo can't tell whether the bank has it. With <see cref="BankProblem.LinkEnded"/>, the bank gave no permission for it any
     /// more, so this message was never sent. An earlier one may have been. It is never <see cref="BankProblem.Refused"/>.
     /// </exception>
-    Task SendPaymentAsync(PaymentOrder payment, string access, CancellationToken cancellationToken);
+    Task<bool> SendPaymentAsync(PaymentOrder payment, string access, Func<CancellationToken, Task<bool>> goesOut, CancellationToken cancellationToken);
 
     /// <summary>
     /// Asks one of the two banks how a payment stands. It needs nothing of the person, so it still works after the link has
@@ -148,8 +152,14 @@ internal enum BankProblem
 
 /// <param name="problem">What Payzo does about it.</param>
 /// <param name="detail">For the log: what the bank's program said. Never anything about the person.</param>
-internal sealed class BankConnectionException(BankProblem problem, string? detail, Exception? cause = null)
+/// <param name="saysForbidden">
+/// Whether the answer was HTTP 403, which nobody signs. Where money moves it decides nothing. It only helps to explain a payment
+/// that turns out to have been refused.
+/// </param>
+internal sealed class BankConnectionException(BankProblem problem, string? detail, Exception? cause = null, bool saysForbidden = false)
     : Exception($"{problem}: {detail}", cause)
 {
     public BankProblem Problem => problem;
+
+    public bool SaysForbidden => saysForbidden;
 }

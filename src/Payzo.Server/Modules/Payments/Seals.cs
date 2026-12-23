@@ -1,0 +1,182 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Payzo.Server.Modules.Accounts.Contracts;
+using Payzo.Server.Modules.Banks.Contracts;
+using Payzo.Server.Modules.Payments.Activity;
+using Payzo.Server.Modules.Payments.Intents;
+using Payzo.Server.Modules.Payments.Paying;
+using Payzo.Server.Security;
+
+namespace Payzo.Server.Modules.Payments;
+
+/// <summary>An intent that is really one of ours, with what was encrypted in it. Only <see cref="Seals"/> makes one.</summary>
+internal sealed record OpenIntent(Intent Row, AccountAtBank From, AccountAtBank To, string RecipientName, string? Note)
+{
+    /// <summary>Never a name, a number or a note, so they can't end up in a log by accident.</summary>
+    public override string ToString() => $"{Row.Id}";
+}
+
+/// <summary>
+/// A payment that is really one of ours, with what was encrypted in it. Only <see cref="Seals"/> makes one, after it has checked
+/// the seal or put it on. And only this makes what goes to a bank. So nothing can be sent whose seal nobody has checked, and
+/// <c>SealTests</c> looks through the whole server for another way.
+/// </summary>
+internal sealed record OpenPayment(Payment Row, AccountAtBank From, AccountAtBank To, string PayerName, string? Note)
+{
+    /// <summary>What the banks hear about it. It is the same each time.</summary>
+    public PaymentOrder ToOrder() => new(Row.Id, Row.Uetr, From, To, Row.Amount, Row.ApprovedWith, Row.ApprovedAt);
+
+    /// <summary>Never a name, a number or a note, so they can't end up in a log by accident.</summary>
+    public override string ToString() => $"{Row.Id}";
+}
+
+/// <summary>What one of the two people sees of a payment, if it is really what we wrote. Only <see cref="Seals"/> makes one.</summary>
+internal sealed record OpenRecord(PaymentRecord Row, string Person, string? Note, string AccountEnding)
+{
+    /// <summary>Never a name or a note, so they can't end up in a log by accident.</summary>
+    public override string ToString() => $"{Row.Id}";
+}
+
+/// <summary>
+/// What a seal is over, in each version that this server can read, and the one that it writes. A new version takes two releases.
+/// While a release goes out, the copies from before it still run. To them, a payment with a version that they don't know is a
+/// forgery, and they put it off for a day. So the first release only adds the version to <paramref name="Versions"/>. Once no
+/// copy from before that one runs any more, the next release raises <paramref name="Writes"/>.
+/// </summary>
+/// <param name="Purpose">So that no seal counts for another kind of row.</param>
+/// <param name="Writes">The version that everything new gets. The release before this one has to be able to read it.</param>
+/// <param name="Versions">The first is version 1. Never change or remove one: rows from before a release still have it.</param>
+internal sealed record SealRules<T>(string Purpose, int Writes, IReadOnlyList<Func<T, object?[]>> Versions)
+{
+    /// <returns>The version and the seal itself, such as <c>1.4F0A…</c>.</returns>
+    public string SealOf(T row, KeyedHash hash) => SealOf(row, Writes, hash);
+
+    public bool IsGood(string seal, T row, KeyedHash hash) =>
+        int.TryParse(seal.Split('.')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var version) && version >= 1 && version <= Versions.Count
+        && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(seal), Encoding.UTF8.GetBytes(SealOf(row, version, hash)));
+
+    /// <summary>As JSON, so that no two different lists give the same text.</summary>
+    private string SealOf(T row, int version, KeyedHash hash) => string.Create(
+        CultureInfo.InvariantCulture, $"{version}.{hash.Of(string.Create(CultureInfo.InvariantCulture, $"{Purpose}/{version}"), JsonSerializer.Serialize(Versions[version - 1](row)))}");
+}
+
+/// <summary>
+/// What is under the seal of an intent, of a payment, and of what each of the two people sees. That is everything that never
+/// changes. How a payment stands does, so it isn't in here, and the ledger and the audit log say it too.
+/// </summary>
+internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<OpenPayment> Payments, SealRules<OpenRecord> Records)
+{
+    public static SealVersions Now { get; } = new(new("intent-seal", Writes: 1, [Intent1]), new("payment-seal", Writes: 1, [Payment1]), new("record-seal", Writes: 1, [Record1]));
+
+    private static object?[] Intent1(OpenIntent open)
+    {
+        var row = open.Row;
+        return
+        [
+            row.Id, row.CustomerId, row.FromAccountId, row.FromBank, open.From.Number, row.RecipientId, row.ToBank, open.To.Number, open.RecipientName, open.Note, row.Amount,
+            row.Currency, row.Fee, row.MadeAt.UtcTicks, row.ExpiresAt.UtcTicks,
+        ];
+    }
+
+    private static object?[] Payment1(OpenPayment open)
+    {
+        var row = open.Row;
+        return
+        [
+            row.Id, row.CustomerId, row.RecipientId, row.IntentId, row.Uetr, row.FromAccountId, row.FromBank, open.From.Number, row.ToBank, open.To.Number, open.PayerName, open.Note,
+            row.Amount, row.Currency, row.Fee, $"{row.ApprovedWith}", row.ApprovedAt.UtcTicks,
+        ];
+    }
+
+    private static object?[] Record1(OpenRecord open)
+    {
+        var row = open.Row;
+        return
+        [
+            row.Id, row.CustomerId, row.PaymentId, row.IsIncoming, open.Person, open.Note, row.Bank, open.AccountEnding, row.Amount, row.Currency, row.Fee, row.ApprovedAt.UtcTicks,
+        ];
+    }
+}
+
+/// <summary>
+/// Encrypts what is personal in an intent, in a payment and in what people see of it, and seals all three. Whoever can write to
+/// the database could otherwise plant a payment, or change the recipient of one, and Payzo would send it. The seal is a keyed
+/// hash over everything that the person saw and that the bank will hear, and its key isn't in the database
+/// (docs/adr/0005-payments-and-ledger.md). A row whose seal is wrong can't be opened at all, so nobody can forget to look.
+/// </summary>
+internal sealed class Seals(KeyedHash hash, PersonalDataEncryption encryption, SealVersions versions)
+{
+    /// <summary>PostgreSQL keeps millionths of a second and .NET counts finer. A seal has to fit what comes back.</summary>
+    public static DateTimeOffset Moment(DateTimeOffset at) => new(at.UtcTicks - (at.UtcTicks % TimeSpan.TicksPerMicrosecond), TimeSpan.Zero);
+
+    public EncryptedText Encrypt(string text, string table, string column, Guid id, Guid customer) => encryption.Encrypt(text, PlaceOf(table, column, id, customer));
+
+    /// <summary>Puts the seal on an intent, for the first time.</summary>
+    public OpenIntent Seal(Intent intent, string from, string to, string recipientName, string? note)
+    {
+        var open = new OpenIntent(intent, new(intent.FromBank, from), new(intent.ToBank, to), recipientName, note);
+        intent.Seal = versions.Intents.SealOf(open, hash);
+        return open;
+    }
+
+    /// <summary>Puts the seal on a payment, for the first time. It takes the proof that its payer has approved it.</summary>
+    /// <param name="intent">What they approved.</param>
+    public OpenPayment Seal(Approval approval, OpenIntent intent, Payment payment, string payerName)
+    {
+        approval.MustBeFor(ApprovalSubject.Payment(intent.Row.Id));
+        var open = new OpenPayment(payment, intent.From, intent.To, payerName, intent.Note);
+        payment.Seal = versions.Payments.SealOf(open, hash);
+        return open;
+    }
+
+    /// <summary>Puts the seal on what one of the two people sees, for the first time.</summary>
+    public OpenRecord Seal(PaymentRecord record, string person, string? note, string accountEnding)
+    {
+        var open = new OpenRecord(record, person, note, accountEnding);
+        record.Seal = versions.Records.SealOf(open, hash);
+        return open;
+    }
+
+    public bool TryOpen(Intent intent, [NotNullWhen(true)] out OpenIntent? open) => TryOpen(
+        "intents", intent.Id, intent.CustomerId, versions.Intents, intent.Seal,
+        read => new(
+            intent, new(intent.FromBank, read(intent.FromAccount, "from_account")!), new(intent.ToBank, read(intent.ToAccount, "to_account")!),
+            read(intent.RecipientName, "recipient_name")!, read(intent.Note, "note")),
+        out open);
+
+    public bool TryOpen(Payment payment, [NotNullWhen(true)] out OpenPayment? open) => TryOpen(
+        "payments", payment.Id, payment.CustomerId, versions.Payments, payment.Seal,
+        read => new(
+            payment, new(payment.FromBank, read(payment.FromAccount, "from_account")!), new(payment.ToBank, read(payment.ToAccount, "to_account")!),
+            read(payment.PayerName, "payer_name")!, read(payment.Note, "note")),
+        out open);
+
+    public bool TryOpen(PaymentRecord record, [NotNullWhen(true)] out OpenRecord? open) => TryOpen(
+        "records", record.Id, record.CustomerId, versions.Records, record.Seal,
+        read => new(record, read(record.Person, "person")!, read(record.Note, "note"), read(record.AccountEnding, "account_ending")!),
+        out open);
+
+    /// <param name="open">Makes the open row. It gets something that decrypts a column, and gives null for one that is empty.</param>
+    private bool TryOpen<T>(
+        string table, Guid id, Guid customer, SealRules<T> rules, string seal, Func<Func<EncryptedText?, string, string?>, T> open, [NotNullWhen(true)] out T? row)
+        where T : class
+    {
+        try
+        {
+            row = open((text, column) => text is { } written ? encryption.Decrypt(written, PlaceOf(table, column, id, customer)) : null);
+        }
+        catch (CryptographicException) // it belongs to another row or another customer
+        {
+            row = null;
+            return false;
+        }
+
+        row = rules.IsGood(seal, row, hash) ? row : null;
+        return row is not null;
+    }
+
+    private static string PlaceOf(string table, string column, Guid id, Guid customer) => $"payments.{table}.{column}/{customer}/{id}";
+}

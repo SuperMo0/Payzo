@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
 using BankMessages;
+using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Banks.Contracts;
 
 namespace Payzo.Server.Modules.Banks.Connections.Gateway;
@@ -26,8 +27,7 @@ internal static class PaymentMessages
             new XElement(Ordered + "GrpHdr",
                 new XElement(Ordered + "MsgId", id),
                 new XElement(Ordered + "CreDtTm", now.UtcDateTime),
-                // There is no proof that a bank could check. #35 adds one for Face ID and fingerprints (ADR 0004).
-                new XElement(Ordered + "Authstn", new XElement(Ordered + "Prtry", string.Create(CultureInfo.InvariantCulture, $"PIN checked at {payment.ApprovedAt.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}"))),
+                new XElement(Ordered + "Authstn", new XElement(Ordered + "Prtry", ApprovalOf(payment))),
                 new XElement(Ordered + "NbOfTxs", 1),
                 new XElement(Ordered + "InitgPty")), // the envelope says who it is
             new XElement(Ordered + "PmtInf",
@@ -42,6 +42,16 @@ internal static class PaymentMessages
                     new XElement(Ordered + "Amt", new XElement(Ordered + "InstdAmt", new XAttribute("Ccy", Lira.Currency), Lira.FromHundredths(payment.Amount).ToString("0.00", CultureInfo.InvariantCulture))),
                     Bank("CdtrAgt", payment.To),
                     Account("CdtrAcct", payment.To)))));
+
+    /// <summary>
+    /// What the bank hears about the approval. For a PIN there is no proof that it could check. #35 adds one for Face ID and
+    /// fingerprints (ADR 0004), and until then nobody pays with them.
+    /// </summary>
+    private static string ApprovalOf(PaymentOrder payment) => payment.ApprovedWith switch
+    {
+        ApprovedWith.Pin => string.Create(CultureInfo.InvariantCulture, $"PIN checked at {payment.ApprovedAt.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}"),
+        _ => throw new NotSupportedException("A bank can't be told about this kind of approval yet."),
+    };
 
     /// <summary>Reads how the payer's bank says that a payment stands.</summary>
     /// <param name="status">The <c>pain.002</c>.</param>
@@ -98,7 +108,7 @@ internal static class PaymentMessages
                 // One that is only announced can still go away again.
                 if (number == account.Number && Find(entry, Lines, "Sts", "Cd")?.Value == "BOOK")
                 {
-                    found.Add(new(reference.Value, entry.Element(Lines + "CdtDbtInd")!.Value == "DBIT" ? -amount : amount));
+                    found.Add(new(reference.Value, entry.Element(Lines + "CdtDbtInd")!.Value == "DBIT" ? -amount : amount, TimeIn(Find(entry, Lines, "BookgDt", "DtTm"))));
                 }
             }
         }
@@ -111,6 +121,19 @@ internal static class PaymentMessages
         if (said != expected)
         {
             throw new AnswerDoesNotFitException(what);
+        }
+    }
+
+    /// <summary>ISO allows times that .NET has no room for, such as one in the year 1 in Damascus. It is as if the bank had said none.</summary>
+    private static DateTimeOffset? TimeIn(XElement? time)
+    {
+        try
+        {
+            return time is null ? null : XmlConvert.ToDateTimeOffset(time.Value);
+        }
+        catch (Exception error) when (error is FormatException or ArgumentException or OverflowException)
+        {
+            return null;
         }
     }
 

@@ -360,12 +360,13 @@ public sealed class LedgerTests(PayzoServer server)
         // Each entry says how much it is about.
         Assert.Equal(money.Amounts, await AskAsync(connection, $"select string_agg(step || ' ' || amount, ', ' order by number) from ledger.entries where payment_id = '{course.Payment.Id}'"));
 
-        // Each entry adds up to zero, no two endings, and each has its record with the same lines. Each course begins with an
-        // entry, so there is always one.
+        // Each entry adds up to zero, no two endings, and each has its record with the same lines and the hash of the same
+        // reference. Each course begins with an entry, so there is always one.
         Assert.Equal("True", await AskAsync(
             connection,
             $"""
-            select bool_and(e.line_count = l.found and l.total = 0 and coalesce(r.details::jsonb -> 'lines' = l.lines, false))
+            select bool_and(e.line_count = l.found and l.total = 0 and coalesce(r.details::jsonb -> 'lines' = l.lines, false)
+                and r.details::jsonb ->> 'bankReference' is not distinct from encode(sha256((e.bank || '/' || e.bank_reference)::bytea), 'hex'))
               and count(*) filter (where step in ('completed', 'refused', 'returned', 'stopped')) <= 1
             from ledger.entries e
             join lateral (select count(*) as found, sum(amount) as total, jsonb_agg(jsonb_build_object('account', account, 'amount', amount) order by position) as lines

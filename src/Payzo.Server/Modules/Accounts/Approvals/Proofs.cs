@@ -49,12 +49,12 @@ internal sealed class Proofs(
         }
 
         log.Approved(customer.Id, subject);
-        return new(new Approval(subject, securityStamp));
+        return new(new Approval(subject, securityStamp, proof.Pin is not null ? ApprovedWith.Pin : ApprovedWith.Passkey));
     }
 
     public async Task<IResult?> WhyNoPaymentAsync(CancellationToken cancellationToken) =>
         await customers.ArePaymentsLockedAsync(customer.Id, cancellationToken) ? AccountProblems.PaymentsLocked
-        : session.HasUsedUpPins && !session.HasPasskey ? AccountProblems.SignInAgain // Face ID and fingerprints still count there
+        : session.HasUsedUpPins ? AccountProblems.SignInAgain // also with Face ID, which can't approve a payment before #35
         : null;
 
     /// <summary>Checks the PIN of the current customer, who has proven that this number is theirs.</summary>
@@ -94,6 +94,6 @@ internal sealed class Proofs(
             log.PaymentsLocked(id);
         }
 
-        return SignInProblems.WrongPin;
+        return SignInProblems.WrongPin(check.TriesLeft);
     }
 }

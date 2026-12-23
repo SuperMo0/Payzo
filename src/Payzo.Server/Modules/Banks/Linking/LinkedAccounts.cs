@@ -1,12 +1,14 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Admin.Contracts;
 using Payzo.Server.Modules.Banks.Connections;
 using Payzo.Server.Modules.Banks.Contracts;
+using Payzo.Server.Modules.Payments.Contracts;
 using Payzo.Server.Security;
 
 namespace Payzo.Server.Modules.Banks.Linking;
@@ -49,6 +51,9 @@ internal enum RemoveOutcome
 
     /// <summary>Money arrives in this account, and the customer has others. They have to say which one takes its place.</summary>
     ChooseReceivingAccount,
+
+    /// <summary>A payment from this account is still on its way.</summary>
+    PaymentUnderway,
 }
 
 /// <param name="Unused">The permission for the account, which now goes back to the bank.</param>
@@ -61,7 +66,7 @@ internal sealed record RemoveResult(RemoveOutcome Outcome, UnusedPermission? Unu
 /// </summary>
 internal sealed partial class LinkedAccounts(
     BanksDbContext database, CurrentCustomer customer, BankConnections banks, PersonalDataEncryption encryption, KeyedHash hash,
-    UnusedPermissions permissions, IAuditLog audit, TimeProvider time, ILogger<LinkedAccounts> logger)
+    UnusedPermissions permissions, IPaymentsUnderway payments, IAuditLog audit, TimeProvider time, ILogger<LinkedAccounts> logger)
 {
     /// <summary>
     /// Links an account to the current customer, or renews the link if it is there already. If money arrives in none of the
@@ -127,6 +132,19 @@ internal sealed partial class LinkedAccounts(
         return await ReadAsync(cancellationToken);
     }
 
+    /// <summary>The account where a customer gets money, read over the transaction of another module, which is for that customer now.</summary>
+    /// <returns>Null if money arrives in none that can be used.</returns>
+    public async Task<UsableAccount?> FindReceivingAsync(DatabaseFacade transaction, Guid owner, CancellationToken cancellationToken)
+    {
+        _ = transaction.CurrentTransaction ?? throw new InvalidOperationException("Start a transaction first.");
+        var row = await transaction.SqlQuery<ReceivingRow>(
+            $"""
+            select account.id, account.bank, account.account_lookup, account.account_number, account.name, account.access, account.linked_at
+            from banks.linked_accounts account join banks.receiving_accounts receiving on receiving.account_id = account.id
+            """).SingleOrDefaultAsync(cancellationToken);
+        return row is not null && TryOpen(row.ToAccount(owner), receives: true, out var usable) ? usable : null;
+    }
+
     /// <summary>Whether the current customer has all of these accounts.</summary>
     public async Task<bool> HasAsync(IEnumerable<Guid> accounts, CancellationToken cancellationToken)
     {
@@ -179,12 +197,12 @@ internal sealed partial class LinkedAccounts(
             return new(RemoveOutcome.ChooseReceivingAccount);
         }
 
-        // #34 fills this place. A payment from this account that is sending or checking holds up the removal: Payzo may still
-        // have to send its instruction, and for that it needs the permission. One to this account doesn't, and neither does one
-        // that is settled, because asking a bank how a payment stands doesn't need the person's permission. The question goes to
-        // Payments over database.Database, so over this transaction: another one would need a second connection, and with a few
-        // removals at once all of them would wait for one. None begins after the question, because whoever saves a payment
-        // takes the same turn (LinkedAccountsTurn.HoldLinkedAccountAsync).
+        // Payzo may still have to send its instruction, and for that it needs the permission. None begins after this question,
+        // because whoever saves a payment takes the same turn (LinkedAccountsTurn.HoldLinkedAccountAsync).
+        if (await payments.IsAnyFromAsync(database.Database, account, cancellationToken))
+        {
+            return new(RemoveOutcome.PaymentUnderway);
+        }
 
         if (next is not null)
         {
@@ -276,16 +294,16 @@ internal sealed partial class LinkedAccounts(
             usable = new(
                 account.Id,
                 bank,
-                encryption.Decrypt(account.AccountNumber, Place("account_number", account.Bank, account.AccountLookup)),
-                encryption.Decrypt(name, Place("name", account.Bank, account.AccountLookup)),
-                encryption.Decrypt(account.Access, Place("access", account.Bank, account.AccountLookup)),
+                encryption.Decrypt(account.AccountNumber, Place(account.CustomerId, "account_number", account.Bank, account.AccountLookup)),
+                encryption.Decrypt(name, Place(account.CustomerId, "name", account.Bank, account.AccountLookup)),
+                encryption.Decrypt(account.Access, Place(account.CustomerId, "access", account.Bank, account.AccountLookup)),
                 account.LinkedAt,
                 receives);
             return true;
         }
         catch (CryptographicException)
         {
-            BelongsToSomebodyElse(account.Id, customer.Id);
+            BelongsToSomebodyElse(account.Id, account.CustomerId);
             return false;
         }
     }
@@ -305,7 +323,39 @@ internal sealed partial class LinkedAccounts(
         }
     }
 
-    private string Place(string column, string bank, string lookup) => $"banks.linked_accounts.{column}/{customer.Id}/{bank}/{lookup}";
+    private string Place(string column, string bank, string lookup) => Place(customer.Id, column, bank, lookup);
+
+    private static string Place(Guid owner, string column, string bank, string lookup) => $"banks.linked_accounts.{column}/{owner}/{bank}/{lookup}";
+
+    /// <summary>A linked account, as the database context of another module can read it.</summary>
+    private sealed class ReceivingRow
+    {
+        public required Guid Id { get; init; }
+
+        public required string Bank { get; init; }
+
+        public required string AccountLookup { get; init; }
+
+        public required string AccountNumber { get; init; }
+
+        public required string? Name { get; init; }
+
+        public required string Access { get; init; }
+
+        public required DateTimeOffset LinkedAt { get; init; }
+
+        public LinkedAccount ToAccount(Guid owner) => new()
+        {
+            Id = Id,
+            CustomerId = owner,
+            Bank = Bank,
+            AccountLookup = AccountLookup,
+            AccountNumber = new(AccountNumber),
+            Name = Name is { } name ? new EncryptedText(name) : null,
+            Access = new(Access),
+            LinkedAt = LinkedAt,
+        };
+    }
 
     [LoggerMessage(LogLevel.Error, "The linked account {LinkId} was not linked by customer {CustomerId}, in whose name it is, so it isn't used. Somebody changed it in the database.")]
     private partial void BelongsToSomebodyElse(Guid linkId, Guid customerId);

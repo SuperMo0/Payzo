@@ -86,7 +86,11 @@
     "no-passkey": "Face ID or fingerprint is off for Payzo on this phone. Use your PIN.",
     "wrong-passkey": "Payzo couldn’t tell that it’s you. Use your PIN.",
     "challenge-over": "That took too long. Try again.",
-    "approval-needed": "That took too long. Show again that it’s you."
+    "approval-needed": "That took too long. Show again that it’s you.",
+    "too-many-intents": "You prepared a lot of payments in a short time. Try again in {{wait}}.",
+    "too-many-underway": "Several of your payments are still on their way. You can pay again once one of them has arrived.",
+    "payment-underway": "A payment from this account is still on its way. You can remove the account once it has arrived.",
+    "recipient-changed": "This person now gets money in another account. Go back, look at the name, and pay again."
   },
   "lock": {
     "title": "Payzo is locked",

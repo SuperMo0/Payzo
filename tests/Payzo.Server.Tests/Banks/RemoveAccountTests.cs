@@ -1,5 +1,7 @@
+using System.Data;
 using System.Net;
 using System.Net.Sockets;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Payzo.Server.Database;
@@ -8,6 +10,7 @@ using Payzo.Server.Modules.Banks.Connections;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Banks.Linking;
 using Payzo.Server.Tests.Accounts;
+using Payzo.Server.Tests.Payments;
 
 namespace Payzo.Server.Tests.Banks;
 
@@ -354,6 +357,88 @@ public sealed class RemoveAccountTests(PayzoServer server)
         Assert.Equal(HttpStatusCode.NoContent, (await removal).Status);
     }
 
+    /// <summary>In such a transaction, the look at the accounts would show what was there before the wait. So it says no at once.</summary>
+    [Fact]
+    public async Task A_turn_is_refused_where_it_would_be_worth_nothing()
+    {
+        var number = await _browser.SignUpWithNewNumberAsync();
+        var account = Guid.Parse((await _browser.LinkAtAsync(server.Bank, "jasmine"))[0].Id);
+        await using var scope = server.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<CurrentCustomer>().Set(await server.IdOfAsync(number));
+        var database = scope.ServiceProvider.GetRequiredService<AccountsDbContext>().Database;
+
+        await using (await database.BeginTransactionAsync(IsolationLevel.RepeatableRead, Cancelled))
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => database.HoldLinkedAccountAsync(account, Cancelled));
+        }
+
+        await using (await database.BeginTransactionAsync(Cancelled))
+        {
+            Assert.True(await database.HoldLinkedAccountAsync(account, Cancelled));
+        }
+    }
+
+    /// <summary>
+    /// Somebody pays from an account and removes it on another phone, at the same moment. Whoever comes first gets what they want,
+    /// and the other one hears why they don't. Never is there a payment without its account, and nobody waits for ever.
+    /// </summary>
+    [Theory]
+    [InlineData("payzo_payment_first", true)]
+    [InlineData("payzo_removal_first", false)]
+    public async Task An_account_is_never_removed_while_a_payment_from_it_begins(string name, bool isPaymentFirst)
+    {
+        var database = await server.NewDatabaseAsync(name);
+        await using var copy = server.Start(settings: database); // it doesn't send, so the payment stays on its way
+        await using var another = server.Start(settings: database);
+        var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        var intent = await payer.IntentAsync(recipient, 50_000);
+
+        // Whoever is first has the turn, and stands still right before the end.
+        await using var connection = new NpgsqlConnection(server.ConnectionOfOwner(name));
+        await connection.OpenAsync(Cancelled);
+        await using var pause = await connection.BeginTransactionAsync(Cancelled);
+        await using var hold = new NpgsqlCommand($"lock table {(isPaymentFirst ? "payments.first_results" : "banks.unused_permissions")} in share mode", connection);
+        await hold.ExecuteNonQueryAsync(Cancelled);
+        var first = isPaymentFirst ? PayAsync() : RemoveAsync();
+        await server.UntilWaitingAsync(name, 1);
+        var second = isPaymentFirst ? RemoveAsync() : PayAsync();
+        await server.UntilWaitingAsync(name, 2);
+        await pause.CommitAsync(Cancelled);
+
+        Assert.Equal((null, isPaymentFirst ? "payment-underway" : "unknown-account"), ((await first).Problem, (await second).Problem));
+        Assert.Equal(isPaymentFirst ? "1 1" : "0 0", await server.AskAsync(
+            $"select concat_ws(' ', (select count(*) from payments.payments), (select count(*) from banks.linked_accounts where id = '{payer.Account}'))", name));
+
+        Task<Answer> PayAsync() => payer.ApproveAsync(intent);
+        Task<Answer> RemoveAsync() => payer.Browser.Copy(another.Http).RemoveAsync($"{payer.Account}");
+    }
+
+    /// <summary>A payment that is sending or being checked holds up the account that it comes from, and no other.</summary>
+    [Fact]
+    public async Task An_account_can_be_removed_once_no_payment_from_it_is_on_its_way()
+    {
+        const string name = "payzo_held_up";
+        var database = await server.NewDatabaseAsync(name);
+        await using var copy = server.Start(settings: database);
+        var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        var others = await payer.Browser.LinkAtAsync(server.Bank, "cloud", "cloud");
+        var payment = await payer.PayAsync(recipient, 50_000);
+
+        foreach (var state in (string[])["sending", "checking"])
+        {
+            await server.AskAsync($"update payments.payments set state = '{state}' where id = '{payment}'", name);
+            var refused = await payer.Browser.RemoveAsync($"{payer.Account}", receiveAt: others[1].Id);
+            Assert.Equal((state, HttpStatusCode.Conflict, "payment-underway"), (state, refused.Status, refused.Problem));
+        }
+
+        Assert.Equal(3, (await payer.Browser.ShownAccountsAsync()).Length);
+        Assert.Equal(HttpStatusCode.NoContent, (await payer.Browser.RemoveAsync(others[2].Id)).Status); // nothing comes from this one
+        Assert.Equal(HttpStatusCode.NoContent, (await recipient.Browser.RemoveAsync($"{recipient.Account}")).Status); // the payment needs nothing from it
+
+        await server.AskAsync($"update payments.payments set state = 'settled' where id = '{payment}'", name);
+        Assert.Equal(HttpStatusCode.NoContent, (await payer.Browser.RemoveAsync($"{payer.Account}", receiveAt: others[1].Id)).Status);
+    }
+
     /// <summary>A double tap, or another try after the answer got lost. The app takes the second answer for a yes.</summary>
     [Fact]
     public async Task Removing_twice_at_the_same_moment_removes_once()
@@ -397,6 +482,6 @@ public sealed class RemoveAccountTests(PayzoServer server)
     {
         await using var scope = server.Services.CreateAsyncScope();
         var bank = scope.ServiceProvider.GetRequiredService<BankConnections>().Find(account.Bank.Id)!.Value;
-        return await bank.Connection.ReadBalanceAsync(account.Access, account.Number, Cancelled);
+        return await bank.Connection.ReadBalanceAsync(account.Access, new(account.Bank.Id, account.Number), Cancelled);
     }
 }

@@ -281,7 +281,11 @@ test("each account says which name others see, also before somebody chooses it",
   await page.route("**/api/v1/me", (route) =>
     isThere
       ? route.fulfill({
-          json: { phone: "+963••••••456", name: names[chosen] },
+          json: {
+            phone: "+963••••••456",
+            name: names[chosen],
+            paymentLock: null,
+          },
         })
       : route.abort(),
   )

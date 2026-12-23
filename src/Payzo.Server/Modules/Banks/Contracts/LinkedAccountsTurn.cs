@@ -12,10 +12,23 @@ namespace Payzo.Server.Modules.Banks.Contracts;
 /// </summary>
 internal static class LinkedAccountsTurn
 {
-    /// <summary>Waits until nobody else changes this customer's accounts.</summary>
-    public static Task TakeLinkedAccountsTurnAsync(this DatabaseFacade transaction, CancellationToken cancellationToken) =>
-        transaction.ExecuteSqlAsync(
-            $"select pg_advisory_xact_lock(hashtextextended('banks.linked_accounts/' || current_setting({RowLevelSecurity.CustomerSetting}), 0))", cancellationToken);
+    /// <summary>
+    /// Waits until nobody else changes this customer's accounts. Whoever needs a lock of their own too takes that one first, and
+    /// whoever changes accounts never takes theirs. Otherwise two could wait for each other for ever.
+    /// </summary>
+    public static async Task TakeLinkedAccountsTurnAsync(this DatabaseFacade transaction, CancellationToken cancellationToken)
+    {
+        // Under a stricter level, a transaction sees for its whole life what was there at its beginning, so before the wait.
+        var seesWhatIsNew = await transaction.SqlQuery<bool>(
+            $"""
+            select current_setting('transaction_isolation') = 'read committed' as "Value"
+            from pg_advisory_xact_lock(hashtextextended('banks.linked_accounts/' || current_setting({RowLevelSecurity.CustomerSetting}), 0))
+            """).SingleAsync(cancellationToken);
+        if (!seesWhatIsNew)
+        {
+            throw new InvalidOperationException("A turn says nothing in a transaction that doesn't see what others have saved meanwhile. Use READ COMMITTED.");
+        }
+    }
 
     /// <summary>Takes the turn, and says whether the customer still has this account. If so, it stays until the transaction ends.</summary>
     /// <param name="transaction">The database of the module that needs the account.</param>
