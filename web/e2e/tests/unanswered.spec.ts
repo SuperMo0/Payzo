@@ -3,6 +3,7 @@ import { linkOnScreen, refuse, tapPin } from "../customer.ts"
 import {
   balanceOf,
   button,
+  endsWith,
   paymentsOf,
   test as withOther,
   title,
@@ -71,7 +72,7 @@ test("an approval that never got through is asked for again, and says that this 
   expect(await paymentsOf(page)).toEqual([])
 
   await tapPin(page)
-  await expect(title(page)).toHaveText("وصلت!")
+  await endsWith(page, "وصلت!")
   // The same request again, and also after a reload: its key is what stands in the address.
   expect(keys).toEqual([`"${intent}"`, `"${intent}"`])
   await expectPaidOnce(page)
@@ -141,7 +142,7 @@ test("whoever opens the app again in the middle reads what became of it", async 
 
   const again = await page.context().newPage()
   await again.goto(address)
-  await expect(title(again)).toHaveText(/^وصلت!?$/)
+  await endsWith(again, /^وصلت!?$/)
   await expect(pad(again)).toBeHidden()
   await expectPaidOnce(again)
 })
@@ -164,9 +165,9 @@ test("two windows with the same payment, and a PIN in each, pay once", async ({
     button(second, "6").dispatchEvent("click"),
   ])
 
-  await expect(title(page)).toHaveText(/^وصلت!?$/, { timeout: 20_000 })
+  await endsWith(page, /^وصلت!?$/)
   await second.bringToFront()
-  await expect(title(second)).toHaveText(/^وصلت!?$/, { timeout: 20_000 })
+  await endsWith(second, /^وصلت!?$/)
   await expectPaidOnce(page)
 })
 
@@ -185,7 +186,7 @@ test("while nobody knows what became of it, the way back leads to the answer and
   await expect(page).toHaveURL(/\/pay\/approve\//)
   await expect(button(page, "متابعة")).toBeHidden()
   server.letGo()
-  await expect(title(page)).toHaveText(/^وصلت!?$/, { timeout: 20_000 })
+  await endsWith(page, /^وصلت!?$/)
   await expectPaidOnce(page)
 })
 

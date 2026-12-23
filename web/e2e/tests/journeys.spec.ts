@@ -10,7 +10,14 @@ import {
   start,
   tapPin,
 } from "../customer.ts"
-import { button, somebodyElse, tapKeys, upToPin, withBank } from "../paying.ts"
+import {
+  button,
+  pinIsWanted,
+  somebodyElse,
+  tapKeys,
+  upToPin,
+  withBank,
+} from "../paying.ts"
 import { dayOf } from "../payments.ts"
 
 // The journeys that matter most. They also run in the engine of Safari, which every iPhone uses.
@@ -207,7 +214,7 @@ test("a person sends lira to a phone number, and both see that it has arrived", 
   )
   await tapPin(page)
 
-  await expect(title(page)).toHaveText("وصلت!")
+  await endsWith(page, "وصلت!")
   await expect(page.getByRole("navigation")).toBeHidden()
   await expect(page.getByRole("main")).toContainText(other.name)
   await button(page, "مشاركة الإيصال").tap()
@@ -231,9 +238,10 @@ test("a person sends lira to a phone number, and both see that it has arrived", 
   await page.getByRole("textbox").fill("والباقي")
   await button(page, "حفظ").tap()
   await button(page, "متابعة").tap()
+  await pinIsWanted(page)
   await expect(page.getByText("والباقي")).toBeVisible()
   await tapPin(page)
-  await expect(title(page)).toHaveText("وصلت!")
+  await endsWith(page, "وصلت!")
 
   await other.page.goto("/")
   await expect(other.page.locator("[data-slot=amount]")).toHaveText([

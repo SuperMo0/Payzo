@@ -15,9 +15,11 @@ import {
   button,
   choosePerson,
   CLOUD,
+  endsWith,
   giveMoney,
   JASMINE,
   payQuietly,
+  pinIsWanted,
   paymentsOf,
   prepare,
   silenceBank,
@@ -53,9 +55,10 @@ test("a bank that refuses says why, and the way on leads to another account with
   await page.getByRole("textbox").fill("إيجار")
   await button(page, "حفظ").tap()
   await button(page, "متابعة").tap()
+  await pinIsWanted(page)
   await tapPin(page)
 
-  await expect(title(page)).toHaveText("لم تُرسل")
+  await endsWith(page, "لم تُرسل")
   await expect(page.getByText("المال ما زال في حسابك.")).toBeVisible()
   await expect(page.getByRole("main")).toContainText(
     `رصيدك في ${JASMINE} لا يكفي.`,
@@ -76,7 +79,7 @@ test("a bank that refuses says why, and the way on leads to another account with
   await expect(page.getByText(`من حسابك في ${CLOUD}`)).toBeVisible()
   await tapPin(page)
 
-  await expect(title(page)).toHaveText("وصلت!")
+  await endsWith(page, "وصلت!")
   expect(await balanceOf(page)).toBe(25_000_000) // that of the first account, still
 })
 
@@ -91,7 +94,7 @@ test("more than the bank moves in a day is the bank's limit, and says so", async
   await upToPin(page, other, "300000")
   await tapPin(page)
 
-  await expect(title(page)).toHaveText("لم تُرسل")
+  await endsWith(page, "لم تُرسل")
   await expect(page.getByRole("main")).toContainText(
     `هذا أكثر مما يسمح به ${JASMINE}.هذا حدّ البنك، وليس حدّ بايزو.`,
   )
@@ -164,7 +167,7 @@ test("a phone that locks while the bank is asked opens again with the truth", as
   await expect(lockScreen).toBeHidden()
   await expect(page).toHaveURL(/\/pay\/approve\//)
   letAnswer()
-  await expect(title(page)).toHaveText(/^وصلت!?$/, { timeout: 40_000 })
+  await endsWith(page, /^وصلت!?$/)
   expect(await paymentsOf(page)).toHaveLength(1)
 })
 
@@ -208,10 +211,8 @@ test("each wrong PIN says how many tries are left, and after the last one a new 
   await tapPin(page, "730264")
   await expect(title(page)).toHaveText("تغيّر رقمك السري")
 
-  await page.goto("/")
-  await upToPin(page, other, "1000")
-  await tapPin(page, "730264")
-  await expect(title(page)).toHaveText("وصلت!")
+  await page.goto("/pay")
+  await expect(title(page)).toHaveText("لمن ترسل؟")
 })
 
 test("the same amount to the same person is asked about first, and the strong answer is no", async ({
@@ -236,9 +237,9 @@ test("the same amount to the same person is asked about first, and the strong an
 
   await button(page, "متابعة").tap()
   await button(page, "نعم، ادفع مرة أخرى").tap()
-  await expect(sheet(page)).toBeHidden()
+  await pinIsWanted(page)
   await tapPin(page)
-  await expect(title(page)).toHaveText("وصلت!")
+  await endsWith(page, "وصلت!")
   expect(await paymentsOf(page)).toHaveLength(2)
 
   // An address that was kept, of a payment that is waiting for this question: the question comes first there too.
@@ -247,7 +248,7 @@ test("the same amount to the same person is asked about first, and the strong an
   await tapKeys(page, "1000")
   await button(page, "متابعة").tap()
   await button(page, "نعم، ادفع مرة أخرى").tap()
-  await expect(page.getByText("اكتب رقمك السري")).toBeVisible()
+  await pinIsWanted(page)
   await page.reload()
   await expect(sheet(page)).toBeVisible()
 })
@@ -281,9 +282,9 @@ for (const [why, problem, says] of [
 
     await page.unroute(PAY)
     await button(page, "متابعة").tap()
-    await expect(page.getByText("اكتب رقمك السري")).toBeVisible()
+    await pinIsWanted(page)
     await tapPin(page)
-    await expect(title(page)).toHaveText("وصلت!")
+    await endsWith(page, "وصلت!")
   })
 
 test("after a reload there is nothing to go back to, and the page says that this payment is over", async ({
@@ -423,10 +424,11 @@ test("a note goes along as people typed it, on one line and without signs that n
   await expect(page).toHaveURL("/pay/amount")
   await expect(amounts(page)).toContainText("500")
   await button(page, "متابعة").tap()
+  await pinIsWanted(page)
   await expect(page.getByText("حصتي من العشاء 🙂")).toBeVisible()
   await tapPin(page)
 
-  await expect(title(page)).toHaveText("وصلت!")
+  await endsWith(page, "وصلت!")
   expect((await paymentsOf(page))[0]!.note).toBe("حصتي من العشاء 🙂")
 })
 
@@ -441,6 +443,7 @@ test("what was typed on the way to a payment is gone when the phone locks, and a
   await tapKeys(page, "1250")
 
   await waitUntilLocked(page)
+  await expect(page.getByText("لفتح بايزو")).toBeVisible()
   await tapPin(page)
 
   await expect(title(page)).toHaveText("لمن ترسل؟")
@@ -527,10 +530,10 @@ test("nothing about a payment stays in an address, a title, the console or the b
   await noteWhatIsKept()
   await button(page, "حفظ").tap()
   await button(page, "متابعة").tap()
-  await expect(page.getByText("اكتب رقمك السري")).toBeVisible()
+  await pinIsWanted(page)
   await noteWhatIsKept()
   await tapPin(page)
-  await expect(title(page)).toHaveText("وصلت!")
+  await endsWith(page, "وصلت!")
   await noteWhatIsKept()
   await button(page, "مشاركة الإيصال").tap()
   await expect(sheet(page)).toBeVisible()

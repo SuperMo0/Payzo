@@ -150,8 +150,16 @@ export async function upToPin(
   await choosePerson(page, to)
   await tapKeys(page, amount)
   await button(page, "متابعة").tap()
-  await expect(page.getByText("اكتب رقمك السري")).toBeVisible()
+  await pinIsWanted(page)
 }
+
+/** The page that takes the PIN is there. The one before it has keys with the same digits. */
+export const pinIsWanted = (page: Page) =>
+  expect(page.getByRole("group", { name: "اكتب رقمك السري" })).toBeVisible()
+
+/** The page after a payment. First the bank has to answer, and while many tests run, that can take a few seconds. */
+export const endsWith = (page: Page, words: string | RegExp) =>
+  expect(title(page)).toHaveText(words, { timeout: 20_000 })
 
 /** Asks the database of the test bank, which Payzo itself never can. */
 const atTheBank = (sql: string) =>

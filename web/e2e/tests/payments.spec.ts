@@ -11,8 +11,10 @@ import {
   button,
   choosePerson,
   CLOUD,
+  endsWith,
   JASMINE,
   payQuietly,
+  pinIsWanted,
   prepare,
   tapKeys,
   test,
@@ -487,7 +489,7 @@ test("the money's way to somebody can be ended by a tap or a key, and everything
     await tapPin(page)
     await page.locator("[data-sent]").waitFor()
     // Already now, for whoever doesn't wait.
-    await expect(title(page)).toHaveText("وصلت!")
+    await endsWith(page, "وصلت!")
     await expect(
       page.getByRole("link", { name: "تم", exact: true }),
     ).toBeAttached()
@@ -509,7 +511,7 @@ test("whoever wants no motion gets the pages without any", async ({
   expect(await movements(page)).toBe(0)
   await tapKeys(page, "100")
   await button(page, "متابعة").tap()
-  await expect(page.getByText("اكتب رقمك السري")).toBeVisible()
+  await pinIsWanted(page)
   await tapPin(page, "135790")
   await expect(page.getByRole("alert")).toBeVisible()
   await expect(page.locator("[data-flying]")).toHaveCount(0)
