@@ -72,6 +72,7 @@ So a stolen phone, its SIM card and a copy of a cookie can each lock the payment
 |---|---|---|
 | The first day | 25 | 26 |
 | Two days | 28 | 29 |
+| Three days | 31 | 36 |
 
 One of the three alone has 11 on the first day. After that it is about one a day in each place, because each has to wait a day by then. If the owner types the right PIN on the phone with the copied cookie, that gives tries back there, up to the twenty of rule 3. Then that place has 30 on the first day, now as before. For all three together we only estimate it: about 50. So a pause of its own for each place doesn't make guessing easier than it was.
 
