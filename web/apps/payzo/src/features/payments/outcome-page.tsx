@@ -383,6 +383,7 @@ function AfterRefusal({
         </>
       )
     case "accountNotUsable":
+    case "notSentByPayzo":
       return isNow ? <Done /> : null
     default:
       return (

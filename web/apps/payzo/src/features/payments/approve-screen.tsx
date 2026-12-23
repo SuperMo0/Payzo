@@ -404,6 +404,8 @@ function useApprove(intent: IntentResponse) {
       // Payzo has stopped payments at one of the two banks since this was prepared, or the recipient has no account any more.
       case "bank-without-payments":
         return isOver("bankStopped", t("pay.amount.bankStopped"))
+      case "not-on-payzo":
+        return isOver("cantReceive", t("pay.amount.cantReceive"))
       case "same-payment-underway":
         // Another window was faster, so the question comes now. If it doesn't, these words say the same.
         setAgain("")

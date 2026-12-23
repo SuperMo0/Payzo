@@ -58,7 +58,7 @@ export function PaymentScreen({ id }: { id: string }) {
       )}
       {/* Whoever listens has heard the page when it came. This is for what changes while it is open. */}
       <p role="status" className="sr-only">
-        {kind && kind !== first && kind === first ? t(`outcome.${kind}.title`) : null}
+        {kind && kind !== first ? t(`outcome.${kind}.title`) : null}
       </p>
     </>
   )
