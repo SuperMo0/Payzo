@@ -44,6 +44,12 @@ export const payment = (place: number, change: Change = {}): PaymentDetails => {
   }
 }
 
+/** The payments of one day in Activity. */
+export const dayOf = (page: Page, day: string) =>
+  page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: day, exact: true }) })
+
 const refused = (reason: PaymentDetails["reason"]): Change => ({
   state: "refused",
   reason,

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { type ReactNode, useId } from "react"
 import { LargeAmount } from "./amount.tsx"
 import { Keypad } from "./keypad.tsx"
 import { cn } from "./lib/cn.ts"
@@ -33,16 +33,24 @@ export function AmountEntry({
   ...keypad
 }: AmountEntryProps) {
   const look = useLook()
+  const aboveId = useId()
   return (
     <Keypad
       decimalPoint
+      describedBy={above ? aboveId : undefined}
       onKey={(key) => {
         onTypedChange(nextTyped(typed, key))
       }}
       below={children}
       {...keypad}
     >
-      {above ?? <span className="text-muted">{keypad.label}</span>}
+      {above ? (
+        <div id={aboveId} className="contents">
+          {above}
+        </div>
+      ) : (
+        <span className="text-muted">{keypad.label}</span>
+      )}
       {/* An output is read aloud whenever it changes. */}
       <output
         className={cn(

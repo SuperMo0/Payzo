@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { Problem } from "./error-state.tsx"
 import { Keypad } from "./keypad.tsx"
@@ -66,6 +66,8 @@ export function PinPad({
   const [error, setError] = useState(initialError)
   const pad = useRef<HTMLDivElement>(null)
   const complete = entered === LENGTH
+  /** Nobody should approve what they haven't heard, so it is said together with the label. */
+  const summaryId = useId()
   const waiting = waitingFor ?? t("pin.checking")
 
   useEffect(() => {
@@ -100,6 +102,7 @@ export function PinPad({
       ref={pad}
       autoFocus={autoFocus}
       label={label}
+      describedBy={summary ? summaryId : undefined}
       hint={summary ? (complete ? waiting : (hint ?? label)) : hint}
       error={error}
       busy={complete}
@@ -112,7 +115,11 @@ export function PinPad({
             ))
       }
     >
-      {summary}
+      {summary ? (
+        <div id={summaryId} className="contents">
+          {summary}
+        </div>
+      ) : null}
       {children ? <Heading className="mb-3 text-lg">{label}</Heading> : null}
       <span role="status" className="sr-only">
         {complete

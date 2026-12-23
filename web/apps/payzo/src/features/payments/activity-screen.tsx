@@ -88,8 +88,8 @@ function Days({ payments }: { payments: PaymentResponse[] }) {
   const { day, time } = useDates()
   const days = Map.groupBy(payments, ({ at }) => dayOf(at))
   return [...days].map(([date, ofThisDay]) => (
-    <section key={date} aria-labelledby={`day-${date}`}>
-      <h2 id={`day-${date}`} className="mb-2 px-4 text-base text-muted">
+    <section key={date}>
+      <h2 className="mb-2 px-4 text-base text-muted">
         {day(ofThisDay[0]!.at)}
       </h2>
       <Card className="p-2">

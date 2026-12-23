@@ -20,7 +20,14 @@ import {
   upToPin,
   withBank,
 } from "../paying.ts"
-import { idOf, LONG_NAME, payment, STATES, withPayments } from "../payments.ts"
+import {
+  dayOf,
+  idOf,
+  LONG_NAME,
+  payment,
+  STATES,
+  withPayments,
+} from "../payments.ts"
 
 // How payments look and what their pages say. paying.spec.ts has the way there.
 
@@ -302,10 +309,8 @@ test("Activity has the days as people in Damascus count them, and older ones whe
 
   const days = page.getByRole("main").getByRole("heading", { level: 2 })
   await expect(days).toHaveText(["اليوم", "أمس", "الخميس، 17 كانون الأول"])
-  await expect(page.getByRole("region", { name: "اليوم" })).toContainText(
-    "سامر",
-  )
-  await expect(page.getByRole("region", { name: "أمس" })).toContainText("23:50")
+  await expect(dayOf(page, "اليوم")).toContainText("سامر")
+  await expect(dayOf(page, "أمس")).toContainText("23:50")
 
   await button(page, "أظهر الأقدم").tap()
   await expect(page.getByRole("alert")).toHaveText("تعذّر عرض حركاتك.")

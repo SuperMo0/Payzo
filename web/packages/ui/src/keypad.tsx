@@ -8,6 +8,8 @@ import { useLook } from "./lib/look.ts"
 type KeypadProps = {
   /** What is being typed, for a screen reader. */
   label: string
+  /** The id of what a screen reader says besides, such as whom an amount is for. The hint or the error comes after it. */
+  describedBy?: string
   /** What stands above the panel, on the ground, and isn't part of it. Without it, the panel takes all the room. */
   above?: ReactNode
   /** Shows what was typed so far. */
@@ -36,6 +38,7 @@ type KeypadProps = {
  */
 export function Keypad({
   label,
+  describedBy,
   above,
   children,
   hint,
@@ -88,7 +91,7 @@ export function Keypad({
         tabIndex={-1}
         data-autofocus={autoFocus || undefined}
         aria-label={label}
-        aria-describedby={noteId}
+        aria-describedby={cn(describedBy, noteId)}
         className={cn("flex flex-col gap-2 outline-none", !above && "grow")}
       >
         <div

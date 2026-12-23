@@ -11,7 +11,7 @@ import { WaitingDots } from "@payzo/ui/loading"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { ClipboardPaste, Share } from "lucide-react"
-import { type ReactNode, useLayoutEffect, useState } from "react"
+import { type ReactNode, useId, useLayoutEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { findRecipient } from "@/shared/api/generated/recipients"
 import { problemOf, recordProblem, refusalOf } from "@/shared/api/problem-of"
@@ -45,6 +45,7 @@ export function FindScreen() {
   const { phone, setPhone, setDraft } = usePaying()
   /** What a press on the button said that came too early, or what became of pasting. */
   const [said, setSaid] = useState<string>()
+  const statusId = useId()
 
   useLayoutEffect(() => {
     growPanel(document.querySelector("main [data-slot=panel]"))
@@ -93,6 +94,7 @@ export function FindScreen() {
       <Keypad
         autoFocus
         label={t("pay.find.label")}
+        describedBy={statusId}
         onKey={(key) => {
           if (key === "delete") type(phone.slice(0, -1))
           else if (missing > 0) type(phone + key)
@@ -104,8 +106,14 @@ export function FindScreen() {
         }}
       >
         <h1 className="sr-only">{t("pay.whom.title")}</h1>
-        <PhoneInput phone={phone} onType={type} hasAnswer={isWhole} />
+        <PhoneInput
+          phone={phone}
+          onType={type}
+          hasAnswer={isWhole}
+          describedBy={statusId}
+        />
         <div
+          id={statusId}
           role="status"
           className="flex min-h-26 w-full flex-col items-center"
         >
@@ -184,11 +192,14 @@ function PhoneInput({
   phone,
   onType,
   hasAnswer,
+  describedBy,
 }: {
   phone: string
   onType: (text: string) => void
   /** Something else is the largest now. */
   hasAnswer: boolean
+  /** The id of what the page says about the number. */
+  describedBy: string
 }) {
   const { t } = useTranslation()
   const look = useLook()
@@ -211,6 +222,7 @@ function PhoneInput({
         name="recipient"
         autoComplete="off"
         aria-label={t("pay.find.label")}
+        aria-describedby={describedBy}
         className="absolute inset-0 w-full opacity-0"
         value={inDigits(phone, look)}
         onChange={({ currentTarget: { value } }) => {

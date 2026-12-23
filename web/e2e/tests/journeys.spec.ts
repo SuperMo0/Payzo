@@ -11,6 +11,7 @@ import {
   tapPin,
 } from "../customer.ts"
 import { button, somebodyElse, tapKeys, upToPin, withBank } from "../paying.ts"
+import { dayOf } from "../payments.ts"
 
 // The journeys that matter most. They also run in the engine of Safari, which every iPhone uses.
 
@@ -198,7 +199,12 @@ test("a person sends lira to a phone number, and both see that it has arrived", 
 
   await upToPin(page, other, "1250.5")
   await expect(title(page)).toHaveText(`إلى${other.name}`)
-  await expect(page.getByText("بلا رسوم")).toBeVisible()
+  // Whoever can't see the page hears all of it before they approve.
+  const pad = page.getByRole("group", { name: "اكتب رقمك السري" })
+  await expect(pad).toBeFocused()
+  await expect(pad).toHaveAccessibleDescription(
+    new RegExp(`${other.name}.*1,250\\.50.*بنك الياسمين التجريبي.*بلا رسوم`),
+  )
   await tapPin(page)
 
   await expect(title(page)).toHaveText("وصلت!")
@@ -236,7 +242,7 @@ test("a person sends lira to a phone number, and both see that it has arrived", 
     /\+.*1,250\.50/,
   ])
   await other.page.getByRole("link", { name: "الحركات" }).tap()
-  const today = other.page.getByRole("region", { name: "اليوم" })
+  const today = dayOf(other.page, "اليوم")
   await expect(today.getByRole("listitem")).toHaveCount(2)
   await today.getByRole("link").first().tap()
   await expect(title(other.page)).toHaveText("وصلتك")

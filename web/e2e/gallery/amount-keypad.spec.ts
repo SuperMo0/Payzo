@@ -93,6 +93,7 @@ test("what stands above and below an amount belongs to it, and a keyboard works 
   await expect(keys.getByRole("heading", { level: 1 })).toHaveText(
     "To Sara Haddad",
   )
+  await expect(keys).toHaveAccessibleDescription("To Sara Haddad")
   await expect(keys).toContainText("From your account at Jasmine Bank")
 
   await page.keyboard.type("1250.5")
