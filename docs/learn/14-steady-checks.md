@@ -54,6 +54,14 @@ Each new screen brings new browser tests. When they needed 16 minutes, with a li
 
 There is still one check called "Browser tests". It is green only if all three computers are.
 
+## And the server's tests
+
+Ticket [#107](https://github.com/SuperMo0/Payzo/issues/107)
+
+The server's tests came close to their limit too: 13 of 15 minutes. xUnit, the tool that runs them, has no sharding, but it can choose tests by their **namespace**, the folder that their code belongs to. So one computer takes the payments, one the banks, and one all the rest.
+
+"All the rest" is written as "neither payments nor banks". That is on purpose: whoever adds a new kind of test doesn't have to name it anywhere, and it still runs. The one thing that can go wrong is that the two sides don't fit, for example if a part is taken out and the rest still leaves it aside. `scripts/server-test-parts.test.mjs` notices that.
+
 ## Try it yourself
 
 - Open `deploy/zap/rules.tsv`, delete the reason above the last line, and run `node scripts/security-exceptions.mjs`. What does it say? Then put the reason back, and end the address with `.*` instead of `$`.
