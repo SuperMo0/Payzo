@@ -22,7 +22,9 @@ internal static class LinkedAccountsTurn
     /// <param name="account">The id of the linked account.</param>
     public static async Task<bool> HoldLinkedAccountAsync(this DatabaseFacade transaction, Guid account, CancellationToken cancellationToken)
     {
+        await transaction.TakeLinkedAccountsTurnAsync(cancellationToken);
+
         // Never in one statement with the turn: a statement sees what was there when it began, so before the wait.
-        return await transaction.SqlQuery<bool>($"select exists (select from (select pg_advisory_xact_lock(hashtextextended('banks.linked_accounts/' || current_setting({RowLevelSecurity.CustomerSetting}), 0)) is null as turn offset 0) t, banks.linked_accounts where id = {account} and turn is not null) as \"Value\"").SingleAsync(cancellationToken);
+        return await transaction.SqlQuery<bool>($"select exists (select from banks.linked_accounts where id = {account}) as \"Value\"").SingleAsync(cancellationToken);
     }
 }

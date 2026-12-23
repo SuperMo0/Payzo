@@ -33,7 +33,7 @@ internal sealed partial class UnusedPermissions(
     /// </summary>
     public UnusedPermission Add(string bank, string access)
     {
-        var (id, now) = (Guid.CreateVersion7(), time.GetUtcNow());
+        var (id, now) = (Guid.NewGuid(), time.GetUtcNow());
         var permission = new UnusedPermission
         {
             Id = id,
@@ -42,7 +42,7 @@ internal sealed partial class UnusedPermissions(
             UnusedSince = DateOnly.FromDateTime(now.UtcDateTime),
             Tries = 0,
             // If the bank doesn't answer now: in one or two minutes, and not to the second.
-            TryAt = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second, now.Offset) + (2 * GiveBackLater.Every),
+            TryAt = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, now.Offset) + (2 * GiveBackLater.Every),
         };
         database.Add(permission);
         return permission;
@@ -65,6 +65,7 @@ internal sealed partial class UnusedPermissions(
         catch
         {
             // Nothing remembers it, so this is the only chance.
+            await TellBankAsync(bank, access);
             throw;
         }
     }
@@ -107,20 +108,16 @@ internal sealed partial class UnusedPermissions(
 
             due = await database.UnusedPermissions.FromSql(
                 $"""
-                delete from banks.unused_permissions
-                where {MostTries} > 0 and id in (
+                update banks.unused_permissions
+                set tries = least(tries + 1, {MostTries}), try_at = {now} + least(power(2, tries), 60) * interval '1 minute'
+                where id in (
                   select id from banks.unused_permissions where try_at <= {now} order by try_at limit {MostAtOnce} for update skip locked)
                 returning *
                 """).AsNoTracking().ToListAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 
-        var told = new List<(Guid Id, bool HasHeard)>();
-        foreach (var one in due)
-        {
-            told.Add((one.Id, await TellBankAsync(one, Patience, cancellationToken)));
-        }
-
+        var told = await Task.WhenAll(due.Select(async one => (one.Id, HasHeard: await TellBankAsync(one, Patience, cancellationToken))));
         await ForgetAsync([.. told.Where(one => one.HasHeard).Select(one => one.Id)]);
     }
 

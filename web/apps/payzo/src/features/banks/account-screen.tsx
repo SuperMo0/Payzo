@@ -20,6 +20,7 @@ import {
   getGetLinkedAccountsQueryKey,
   useGetLinkedAccounts,
 } from "@/shared/api/generated/linked-accounts"
+import { getGetMeQueryKey } from "@/shared/api/generated/me"
 import type { LinkedAccountResponse, Proof } from "@/shared/api/generated/model"
 import {
   changeReceivingAccount,
@@ -92,7 +93,10 @@ export function AccountScreen({ id }: { id: string }) {
       onDone={(what) => {
         setDone(what)
         // The list and the name from before are wrong now. Nobody may see them again, also if asking for the new ones fails.
-        for (const queryKey of [getGetLinkedAccountsQueryKey()])
+        for (const queryKey of [
+          getGetLinkedAccountsQueryKey(),
+          getGetMeQueryKey(),
+        ])
           void queryClient.resetQueries({ queryKey })
       }}
     />
@@ -142,7 +146,9 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
           account={account}
           what={t("account.approve.receive", wordsOf(account))}
           askForPasskey={() =>
-            getReceivingAccountOptions({ account: account.id })
+            getReceivingAccountOptions({ account: account.id }).catch(
+              (error: unknown) => lookAgain(error),
+            )
           }
           onProof={async (proof) => {
             try {
@@ -172,7 +178,7 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
       const onGone = (now: Account[]) => {
         onDone({
           removed: true,
-          receivesAt: now.length > 0 ? receiveAt : undefined,
+          receivesAt: receiveAt && now.find(({ receives }) => receives),
         })
       }
       return (

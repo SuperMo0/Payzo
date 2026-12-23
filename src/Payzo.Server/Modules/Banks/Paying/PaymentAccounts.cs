@@ -14,7 +14,7 @@ internal sealed class PaymentAccounts(LinkedAccounts accounts, IServiceScopeFact
     public async Task<PaymentAccount?> FindReceivingAsync(Guid customer, CancellationToken cancellationToken)
     {
         await using var theirs = scopes.CreateScopeFor(customer);
-        return await theirs.ServiceProvider.GetRequiredService<LinkedAccounts>().AllAsync(cancellationToken) is [var oldest, ..] ? Of(oldest) : null;
+        return Of((await theirs.ServiceProvider.GetRequiredService<LinkedAccounts>().AllAsync(cancellationToken)).SingleOrDefault(account => account.Receives));
     }
 
     private static PaymentAccount? Of(UsableAccount? account) => account is null ? null : new(account.Id, account.Bank.Id, account.Number, account.Name);

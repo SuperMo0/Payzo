@@ -94,7 +94,7 @@ public partial class _20261223004025_AddReceivingAccounts : Migration
 
             grant select, insert, update (account_id), delete on banks.receiving_accounts to payzo_app;
             grant update (name), delete on banks.linked_accounts to payzo_app;
-            grant select, insert, update, delete on banks.unused_permissions to payzo_app;
+            grant select, insert, update (tries, try_at), delete on banks.unused_permissions to payzo_app;
             """);
     }
 

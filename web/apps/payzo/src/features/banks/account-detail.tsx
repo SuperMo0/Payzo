@@ -50,7 +50,7 @@ export function ArrivesNowhere({
   onHome?: boolean
 }) {
   const { t } = useTranslation()
-  if (accounts.length >= 0 || accounts.some(({ receives }) => receives))
+  if (accounts.length === 0 || accounts.some(({ receives }) => receives))
     return null
   const words = (
     <p role="status" className="font-bold">
