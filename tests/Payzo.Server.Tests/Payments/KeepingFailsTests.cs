@@ -172,6 +172,26 @@ public sealed class KeepingFailsTests(PayzoServer server)
         Assert.Single(stage.Messenger.AllOrders);
     }
 
+    /// <summary>
+    /// The payer's bank says that the money has left, and that is kept. What the other bank says about it can't be. So it is as if nobody had
+    /// asked there, and what the first one has said still counts.
+    /// </summary>
+    [Fact]
+    public async Task What_the_recipients_bank_says_ends_nothing_either_if_it_cannot_be_kept()
+    {
+        await using var stage = Stage.Build(server, apart: true, database: await server.NewDatabaseAsync("payzo_arrival_not_kept"));
+        var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
+        var payment = await payer.PayAsync(recipient, 75_000);
+        await BreakAsync(stage, QuestionAnswer, connection: TestBankServer.AnotherConnection);
+
+        Assert.Equal("settled", await stage.TurnAsync(payment));
+        Assert.Contains(stage.Log.All, line => line.Contains($"{payment}", StringComparison.Ordinal) && line.Contains("couldn't be kept", StringComparison.Ordinal));
+
+        await MendAsync(stage);
+        Assert.Equal("completed", await stage.TurnAsync(payment, Minute));
+        Assert.Equal((AllMoney - 75_000, AllMoney + 75_000), (await stage.MoneyAsync(payer), await stage.MoneyAsync(recipient)));
+    }
+
     /// <summary>A database without room stays so for a while. Asking the banks more often than usual doesn't help it.</summary>
     [Theory]
     [InlineData("checking", 1, "payzo_checking_without_room")]

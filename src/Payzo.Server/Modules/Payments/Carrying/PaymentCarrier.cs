@@ -232,6 +232,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
                 await payments.ReportAsync(row, ReportReason.AnswerDoesNotFit, cancellationToken);
             }
 
+            // That this bank knows the payment is no news: the payer's bank has shown it before anybody asks here.
             if (there.Answer is { IsKnown: true } said)
             {
                 verdict = Verdict.Of(row.State, row.LeftAt is not null, row.Amount, answer, said.Lines);

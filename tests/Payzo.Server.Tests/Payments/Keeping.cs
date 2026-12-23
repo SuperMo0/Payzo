@@ -20,10 +20,12 @@ internal static class Keeping
 
     /// <summary>From here on the database refuses to keep messages of one kind, as if there were no room for them.</summary>
     /// <param name="how">What happens instead.</param>
-    public static Task<string> BreakAsync(Stage stage, string kind, string how = "raise exception 'There is no room.'") => stage.AskAsync(
+    /// <param name="connection">Only those of this one, if the banks have several.</param>
+    public static Task<string> BreakAsync(Stage stage, string kind, string how = "raise exception 'There is no room.'", string? connection = null) => stage.AskAsync(
         $"""
         create function banks.break() returns trigger language plpgsql as $$ begin {how}; return new; end $$;
-        create trigger break before insert on banks.kept_messages for each row when (new.kind = '{kind}') execute function banks.break();
+        create trigger break before insert on banks.kept_messages for each row
+          when (new.kind = '{kind}' and new.connection = coalesce({(connection is null ? "null" : $"'{connection}'")}, new.connection)) execute function banks.break();
         """);
 
     public static Task<string> MendAsync(Stage stage) => stage.AskAsync("drop trigger break on banks.kept_messages; drop function banks.break");
