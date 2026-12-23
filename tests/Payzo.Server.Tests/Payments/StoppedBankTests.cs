@@ -279,8 +279,6 @@ public sealed class StoppedBankTests(PayzoServer server)
             Assert.Equal((HttpStatusCode.Conflict, "account-cannot-receive"), (refused.Status, refused.Problem));
         }
 
-        var intent = await payer.IntentAsync(person, 75_000);
-
         // The second one goes too, whichever of the three has the place by then.
         Assert.Equal(HttpStatusCode.NoContent, (await person.Browser.RemoveAsync(accounts[0].Id)).Status);
         Assert.Equal(HttpStatusCode.NoContent, (await person.Browser.RemoveAsync(accounts[1].Id)).Status);
@@ -290,7 +288,6 @@ public sealed class StoppedBankTests(PayzoServer server)
         var phone = back.Here(person).Browser;
         Assert.Equal([(false, true), (false, true)], Receiving(await phone.ShownAccountsAsync()));
         Assert.All(await phone.ShownAccountsAsync(), account => Assert.False(account.IsChosen));
-        Assert.Equal("not-on-payzo", (await back.Here(payer).ApproveAsync(intent)).Problem); // it isn't "another account": there is none
         Assert.Equal("not-on-payzo", (await back.Here(payer).PrepareAsync(person.Phone, 75_000)).Problem);
 
         foreach (var chosen in accounts[2..])

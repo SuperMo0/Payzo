@@ -345,6 +345,7 @@ public sealed class PayTests(PayzoServer server)
     [InlineData("another account")]
     [InlineData("another name")]
     [InlineData("no account")]
+    [InlineData("nobody has chosen it")] // it only has the place, after they removed the one that they had chosen (ADR 0004)
     public async Task Nobody_pays_an_account_or_a_name_that_they_have_not_seen(string change)
     {
         var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync("jasmine"));
@@ -360,6 +361,9 @@ public sealed class PayTests(PayzoServer server)
                 await server.RenameAtTheBankAsync(recipient.Phone, "سلمى الاسم الجديد", "jasmine");
                 Assert.Equal(HttpStatusCode.NoContent, (await recipient.Browser.LinkAsync(server.Bank, "jasmine", Linking.UseAccount)).Status);
                 break;
+            case "nobody has chosen it":
+                await server.AskAsync($"update banks.receiving_accounts set is_chosen = false where account_id = '{accounts[0].Id}'");
+                break;
             default:
                 Assert.Equal(HttpStatusCode.NoContent, (await recipient.Browser.RemoveAsync(accounts[1].Id)).Status);
                 Assert.Equal(HttpStatusCode.NoContent, (await recipient.Browser.RemoveAsync(accounts[0].Id)).Status);
@@ -367,11 +371,12 @@ public sealed class PayTests(PayzoServer server)
         }
 
         var refused = await payer.ApproveAsync(intent);
-        Assert.Equal(change == "no account" ? (HttpStatusCode.NotFound, "not-on-payzo") : (HttpStatusCode.Conflict, "recipient-changed"), (refused.Status, refused.Problem));
+        var arrivesNowhere = change is "no account" or "nobody has chosen it";
+        Assert.Equal(arrivesNowhere ? (HttpStatusCode.NotFound, "not-on-payzo") : (HttpStatusCode.Conflict, "recipient-changed"), (refused.Status, refused.Problem));
         Assert.Equal("0", await server.AskAsync($"select count(*) from payments.payments where intent_id = '{intent}'"));
 
         var next = await payer.PrepareAsync(recipient.Phone, 50_000);
-        Assert.Equal(change == "no account" ? "not-on-payzo" : null, next.Problem);
+        Assert.Equal(arrivesNowhere ? "not-on-payzo" : null, next.Problem);
         if (next.Problem is null)
         {
             Assert.Equal(HttpStatusCode.Created, (await payer.ApproveAsync(next.Body.GetProperty("id").GetGuid())).Status);
