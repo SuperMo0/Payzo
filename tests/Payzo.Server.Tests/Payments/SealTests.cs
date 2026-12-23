@@ -124,13 +124,14 @@ public sealed class SealTests(PayzoServer server)
         await using var before = Stage.Build(server);
         var (payer, recipient) = (await before.NewPersonAsync(), await before.NewPersonAsync());
         var (old, forged) = (await payer.PayAsync(recipient, 100), await payer.PayAsync(recipient, 200));
-        await before.AskAsync($"update payments.payments set seal = '2' || substr(seal, 2) where id = '{forged}'");
-
         var rules = SealVersions.Now.Payments;
-        await using var after = Stage.Build(server, versions: SealVersions.Now with { Payments = rules with { Writes = 2, Versions = [.. rules.Versions, open => [.. rules.Versions[^1](open), "something new"]] } });
+        var next = rules.Versions.Count + 1;
+        await before.AskAsync($"update payments.payments set seal = '{next}' || substr(seal, 2) where id = '{forged}'");
+
+        await using var after = Stage.Build(server, versions: SealVersions.Now with { Payments = rules with { Writes = next, Versions = [.. rules.Versions, open => [.. rules.Versions[^1](open), "something new"]] } });
         var added = await (payer with { Browser = payer.Browser.Copy(after.Http) }).PayAsync(recipient, 300);
 
-        Assert.Equal(("1", "2"), (await VersionAsync(old), await VersionAsync(added)));
+        Assert.Equal(("1", $"{next}"), (await VersionAsync(old), await VersionAsync(added)));
         Assert.Equal(("completed", "completed", "sending"), (await after.TurnAsync(old), await after.TurnAsync(added), await after.TurnAsync(forged)));
         Assert.Equal("BadSeal", await after.ReportsAsync(forged));
 

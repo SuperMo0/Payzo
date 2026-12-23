@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Approvals;
 using Payzo.Server.Modules.Accounts.Contracts;
@@ -39,6 +40,7 @@ public sealed class SendingLimitTests(PayzoServer server)
         Assert.Equal((HttpStatusCode.OK, "SYP"), (before.Status, before.Body.GetProperty("currency").GetString()));
         Assert.Equal((50_000 * Lira, 300_000 * Lira), (MostIn(before, "today"), MostIn(before, "thisMonth")));
         Assert.Equal((50_000 * Lira, "day", 50_000 * Lira, 300_000 * Lira), LimitIn(before.Body));
+        Assert.Equal((50_000 * Lira, RenewsAt(before.Body, "today")), LeastIn(before.Body));
 
         var intent = await payer.PrepareAsync(recipient.Phone, 12_000 * Lira);
         Assert.Equal((50_000 * Lira, "day", 50_000 * Lira, 300_000 * Lira), LimitIn(intent.Body.GetProperty("sendingLimit"))); // nothing is approved yet
@@ -91,7 +93,7 @@ public sealed class SendingLimitTests(PayzoServer server)
     [Fact]
     public async Task Days_and_months_begin_at_midnight_in_Damascus()
     {
-        await using var stage = Stage.Build(server, settings: [("Payments:MostSentADay", "1000"), ("Payments:MostSentAMonth", "1500")]);
+        await using var stage = Stage.Build(server, settings: Limits(aDay: 1_000, aMonth: 1_500));
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
         await GoToAsync(stage, NextMonth - (2 * Minute), payer);
         await PaidAsync(1_000);
@@ -120,6 +122,7 @@ public sealed class SendingLimitTests(PayzoServer server)
         var nothing = (await payer.Browser.GetAsync("/sending-limit")).Body;
         Assert.Equal((0, "month", 500, 0), LimitIn(nothing));
         Assert.Equal((NextMonth.AddDays(2), BeginningOfMonth(after: 1)), (RenewsAt(nothing, "today"), RenewsAt(nothing, "thisMonth")));
+        Assert.Equal((1_500, BeginningOfMonth(after: 1)), LeastIn(nothing));
 
         async Task PaidAsync(long amount) => Assert.Equal("completed", await stage.TurnAsync(await payer.PayAsync(recipient, amount)));
     }
@@ -151,14 +154,14 @@ public sealed class SendingLimitTests(PayzoServer server)
     [Fact]
     public async Task If_day_and_month_leave_the_same_the_month_counts_and_a_lower_limit_leaves_nothing()
     {
-        await using var stage = Stage.Build(server, settings: [("Payments:MostSentADay", "1000"), ("Payments:MostSentAMonth", "1000")]);
+        await using var stage = Stage.Build(server, settings: Limits(aDay: 1_000, aMonth: 1_000));
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
         Assert.Equal((1_000, "month", 1_000, 1_000), await LimitAsync(payer));
         await payer.PayAsync(recipient, 900);
         Assert.Equal((100, "month", 100, 100), await LimitAsync(payer));
 
         // Then the settings change, and the person has already sent more than they could now.
-        await using var changed = server.Start(stage.Clock, server.QuietDatabase, ("Payments:MostSentADay", "800"), ("Payments:MostSentAMonth", "2000"));
+        await using var changed = server.Start(stage.Clock, [server.QuietDatabase, .. Limits(aDay: 800, aMonth: 2_000)]);
         Assert.Equal((0, "day", 0, 1_100), await LimitAsync(payer with { Browser = payer.Browser.Copy(changed.Http) }));
     }
 
@@ -234,13 +237,12 @@ public sealed class SendingLimitTests(PayzoServer server)
     /// looks at it in a minute.
     /// </summary>
     [Theory]
-    [InlineData("day", "5000000", "30000000")]
-    [InlineData("month", "30000000", "5000000")]
-    public async Task Fifty_payments_approved_at_the_same_moment_on_two_servers_never_go_over_the_limit(string limit, string mostADay, string mostAMonth)
+    [InlineData("day", 30_000_000)]
+    [InlineData("month", 5_000_000)] // as much as for a day, and then the month counts
+    public async Task Fifty_payments_approved_at_the_same_moment_on_two_servers_never_go_over_the_limit(string limit, long mostAMonth)
     {
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
-        (string, string)[] settings =
-            [server.QuietDatabase, ("Payments:MostSentADay", mostADay), ("Payments:MostSentAMonth", mostAMonth), ("Payments:MostUnderway", "100")];
+        (string, string)[] settings = [server.QuietDatabase, .. Limits(aDay: 5_000_000, mostAMonth), ("Payments:MostUnderway", "100")];
         await using var one = server.StartWith(Trust, clock, settings);
         await using var other = server.StartWith(Trust, clock, settings);
         var (payer, recipient) = (await server.NewPersonAsync(copy: one.Http), await server.NewPersonAsync(copy: one.Http));
@@ -277,7 +279,9 @@ public sealed class SendingLimitTests(PayzoServer server)
 
         var refused = await payer.PrepareAsync(first.Phone, (5_000 * Lira) + 1);
         Assert.Equal((HttpStatusCode.Conflict, "over-limit"), (refused.Status, refused.Problem));
-        Assert.Equal((5_000 * Lira, "uncheckedName", 50_000 * Lira, 300_000 * Lira), LimitIn(refused.Body.GetProperty("sendingLimit")));
+        var lower = refused.Body.GetProperty("sendingLimit");
+        Assert.Equal((5_000 * Lira, "uncheckedName", 50_000 * Lira, 300_000 * Lira), LimitIn(lower));
+        Assert.Equal((5_000 * Lira, RenewsAt(lower, "today")), LeastIn(lower)); // so the app doesn't have to know how much that limit is
 
         // Each of these two fits, and both together don't, although they go to different people.
         var (one, other) = (await payer.IntentAsync(first, 3_000 * Lira), await payer.IntentAsync(second, 2_500 * Lira));
@@ -302,10 +306,11 @@ public sealed class SendingLimitTests(PayzoServer server)
 
     /// <summary>
     /// Somebody who can write to the database says that a name was checked, although nobody could. That is under the seal, so the
-    /// intent can't be approved, and the payment isn't sent.
+    /// intent can't be approved, and the payment isn't sent. What was sent before is only added up, without looking at its seal
+    /// (CLOUD-13 in the threat model).
     /// </summary>
     [Fact]
-    public async Task Nobody_gets_around_the_lower_limit_by_changing_the_database()
+    public async Task An_unchecked_name_that_somebody_calls_checked_in_the_database_is_neither_approved_nor_sent()
     {
         var nameless = new ConcurrentBag<string>();
         await using var stage = Stage.Build(server, services: services => services.AddScoped<IPaymentAccounts>(
@@ -322,12 +327,97 @@ public sealed class SendingLimitTests(PayzoServer server)
         Assert.Equal("BadSeal", await stage.ReportsAsync(payment));
     }
 
+    /// <summary>
+    /// A bank had confirmed the name that the payer saw. Before they approve, nobody can confirm it any more. They have to read that
+    /// first, and then the lower limit counts.
+    /// </summary>
+    [Fact]
+    public async Task Nobody_approves_a_checked_name_that_is_not_checked_any_more()
+    {
+        var nameless = new ConcurrentBag<string>();
+        await using var stage = Stage.Build(server, services: services => services.AddScoped<IPaymentAccounts>(
+            provider => new SilentAboutNames(ActivatorUtilities.CreateInstance<PaymentAccounts>(provider), nameless)));
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var intent = await payer.IntentAsync(recipient, 100);
+        nameless.Add(recipient.AccountNumber);
+
+        var refused = await payer.ApproveAsync(intent);
+
+        Assert.Equal((HttpStatusCode.Conflict, "recipient-changed"), (refused.Status, refused.Problem));
+        var again = (await payer.PrepareAsync(recipient.Phone, 100)).Body;
+        Assert.Equal("uncheckedName", LimitIn(again.GetProperty("sendingLimit")).Kind);
+        Assert.Equal(HttpStatusCode.Created, (await payer.ApproveAsync(again.GetProperty("id").GetGuid())).Status);
+    }
+
+    /// <summary>
+    /// One payment is being refused at the very moment when the next one is approved. As long as that isn't saved, the first one
+    /// still counts. Afterwards there is room.
+    /// </summary>
+    [Fact]
+    public async Task A_payment_counts_until_its_refusal_is_saved()
+    {
+        await using var stage = Stage.Build(server);
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var next = await payer.IntentAsync(recipient, 25_000 * Lira);
+        var first = await payer.PayAsync(recipient, 30_000 * Lira);
+
+        await using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(server.OwnerOfEverything) { Database = PayzoServer.Quiet }.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var refusing = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await using var step = new NpgsqlCommand($"update payments.payments set state = 'refused' where id = '{first}'", connection, refusing);
+        Assert.Equal(1, await step.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal("over-limit", (await payer.ApproveAsync(next)).Problem);
+        await refusing.CommitAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Created, (await payer.ApproveAsync(next)).Status);
+    }
+
+    /// <summary>
+    /// A limit of nothing, one that another limit makes useless, and one with too many zeros: more than a million lira a day, or
+    /// five million a month.
+    /// </summary>
     [Theory]
-    [InlineData("MostSentADay")]
-    [InlineData("MostSentAMonth")]
-    [InlineData("MostSentADayToUncheckedNames")]
-    public async Task The_server_does_not_start_with_a_limit_that_makes_no_sense(string setting) =>
-        Assert.Contains(setting, await server.RefusesToStartAsync(($"Payments:{setting}", "0")), StringComparison.Ordinal);
+    [InlineData("MostSentADay", 0, "between 1 and 100000000")]
+    [InlineData("MostSentAMonth", 0, "between 1 and 500000000")]
+    [InlineData("MostSentADayToUncheckedNames", 0, "between 1 and 100000000")]
+    [InlineData("MostSentADay", 100_000_001, "between 1 and 100000000")]
+    [InlineData("MostSentAMonth", 500_000_001, "between 1 and 500000000")]
+    [InlineData("MostSentADay", 30_000_001, "more in a day than in a month")]
+    [InlineData("MostSentADayToUncheckedNames", 5_000_001, "more to unchecked names than to everybody")]
+    public async Task The_server_does_not_start_with_a_limit_that_makes_no_sense(string setting, long value, string reason)
+    {
+        var printed = await server.RefusesToStartAsync(($"Payments:{setting}", $"{value}"));
+
+        Assert.Contains(setting, printed, StringComparison.Ordinal);
+        Assert.Contains(reason, printed, StringComparison.Ordinal);
+    }
+
+    /// <summary>The settings are in hundredths, so whoever changes one reads in the log what it comes to.</summary>
+    [Fact]
+    public async Task The_log_says_the_limits_in_lira_when_the_server_starts() =>
+        Assert.Contains(
+            "50,000.00 lira a day and 300,000.00 a month. Of a day's, 4,000.50 can go to accounts whose name nobody can check.",
+            await server.PrintedWhenCallingAsync("/health/live", ("Payments:MostSentADayToUncheckedNames", "400050")), StringComparison.Ordinal);
+
+    /// <summary>
+    /// The app's client keeps only what the description of the API names. So the description has to say that a refusal, of an intent
+    /// and of a payment, tells what is still possible.
+    /// </summary>
+    [Theory]
+    [InlineData("/api/v1/payment-intents")]
+    [InlineData("/api/v1/payments")]
+    public async Task The_description_of_the_API_names_what_a_refusal_says_about_the_limit(string address)
+    {
+        await using var file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "openapi", "payzo.json"));
+        using var api = await JsonDocument.ParseAsync(file, cancellationToken: TestContext.Current.CancellationToken);
+
+        var refusal = api.RootElement.GetProperty("paths").GetProperty(address).GetProperty("post").GetProperty("responses").GetProperty("409")
+            .GetProperty("content").GetProperty("application/problem+json").GetProperty("schema").GetProperty("$ref").GetString()!.Split('/')[^1];
+        var described = api.RootElement.GetProperty("components").GetProperty("schemas").GetProperty(refusal).GetProperty("properties");
+
+        Assert.Contains("#/components/schemas/SendingLimit\"", described.GetProperty("sendingLimit").GetRawText(), StringComparison.Ordinal);
+        Assert.True(described.TryGetProperty("type", out _)); // and it is a problem like all others
+    }
 
     /// <summary>
     /// The bank has limits of its own. It says so only once it has the payment, so the person reads that their bank refused it, and
@@ -376,6 +466,15 @@ public sealed class SendingLimitTests(PayzoServer server)
     private static (long Left, string? Kind, long Today, long ThisMonth) LimitIn(JsonElement limit) => (
         limit.GetProperty("left").GetInt64(), limit.GetProperty("kind").GetString(),
         limit.GetProperty("today").GetProperty("left").GetInt64(), limit.GetProperty("thisMonth").GetProperty("left").GetInt64());
+
+    /// <summary>How much the limit that leaves the least allows in all, and when that is there again.</summary>
+    private static (long Most, DateTimeOffset RenewsAt) LeastIn(JsonElement limit) => (limit.GetProperty("most").GetInt64(), limit.GetProperty("renewsAt").GetDateTimeOffset());
+
+    /// <summary>In hundredths. The lower limit has to fit into that of a day.</summary>
+    private static (string Name, string Value)[] Limits(long aDay, long aMonth) =>
+    [
+        ("Payments:MostSentADay", $"{aDay}"), ("Payments:MostSentAMonth", $"{aMonth}"), ("Payments:MostSentADayToUncheckedNames", $"{Math.Min(aDay, 5_000 * Lira)}"),
+    ];
 
     private static long MostIn(Answer answer, string period) => answer.Body.GetProperty(period).GetProperty("most").GetInt64();
 
