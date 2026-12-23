@@ -92,7 +92,7 @@ internal sealed class Turns(
             on conflict do nothing
             """,
             cancellationToken);
-        return kept >= 0 ? Results.Content(text, "application/json", statusCode: status) : null;
+        return kept == 1 ? Results.Content(text, "application/json", statusCode: status) : null;
     }
 
     private string PlaceOf(Guid key) => $"payments.first_results.body/{customer.Id}/{key}";
