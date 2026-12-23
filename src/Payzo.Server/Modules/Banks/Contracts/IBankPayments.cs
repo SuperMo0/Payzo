@@ -12,6 +12,12 @@ internal interface IBankPayments
     /// <summary>How patient Payzo is with a bank. Each connection has its own times (docs/adr/0008-how-a-bank-connects.md).</summary>
     PaymentTimes TimesOf(string bank);
 
+    /// <summary>
+    /// Whether payments can start and end at a bank. If not, its connection hasn't shown that a payment is safe there
+    /// (docs/adr/0008-how-a-bank-connects.md). About one that is on its way already, Payzo still asks.
+    /// </summary>
+    bool IsFitForPayments(string bank);
+
     /// <summary>Whether a bank can say that money has arrived in an account there.</summary>
     bool CanSayWhatArrived(string bank);
 
@@ -45,6 +51,12 @@ internal enum SendOutcome
 
     /// <summary>It didn't go out: the person has removed the account, or their bank gives no permission for it any more.</summary>
     NoPermission,
+
+    /// <summary>
+    /// It didn't go out: Payzo doesn't use one of the two banks for payments any more (<see cref="IBankPayments.IsFitForPayments"/>). That
+    /// says nothing about an instruction that went out before.
+    /// </summary>
+    NotFit,
 
     /// <summary>The bank's signed answer was about something else than this payment, and somebody has to look at that.</summary>
     DoesNotFit,

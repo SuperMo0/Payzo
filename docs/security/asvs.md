@@ -13,7 +13,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | QR codes are read strictly: format, checksum, length | 1.3.3, 2.2.1 | #41 | |
 | Bank messages are checked against their schema, with external entities off | 1.5.1 | #32, #34, #36 | `BalanceMessageTests.cs`, for balances; `PaymentCodeTests.cs` and `PaymentGatewayTests.cs`, for payments |
 | The server checks every field again, and refuses fields it doesn't know | 2.2.1, 2.2.2, 15.3.3 | every ticket | `ErrorTests.cs`, and the tests of each endpoint |
-| A payment's steps happen in order, and each once | 2.3.1 | #34, #36 | `VerdictTests.cs`, `SlowPaymentTests.cs`, `LedgerTests.cs` |
+| A payment's steps happen in order, and each once | 2.3.1 | #34, #36 | `VerdictTests.cs`, `SlowPaymentTests.cs`, `EndingTests.cs`, `LedgerTests.cs` |
 | Limits hold, also for 50 payments at the same moment | 2.3.2, 2.3.4, 15.4.2 | #37 | `SendingLimitTests.cs` |
 | A payment is saved whole or not at all | 2.3.3 | #34 | `PayTests.cs`, `CarryingTests.cs` |
 | Money moves in entries that add up to zero, one after the other, and the database refuses to change one | 2.3.3, 15.4.2 | #34 | `LedgerTests.cs`, `LedgerExampleTests.cs` |
@@ -120,7 +120,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 |---|---|---|---|
 | Packages are locked, checked for weaknesses, and listed for each image | 15.1.1, 15.1.2, 15.2.1 | #26 | `.github/workflows/security.yml`, `release.yml` |
 | Costly work is limited, such as checking a PIN | 15.1.3, 15.2.2 | #29, #58 | `PinTests.cs` |
-| The test bank's failure controls aren't in what the public uses | 15.2.3 | #36, #58, #61 | |
+| The test bank's failure controls aren't in what the public uses | 15.2.3 | #36, #58, #61 | `ControlTests.cs`; `bank-door.spec.ts`, from outside the running stack |
 
 ## Logs and errors (V16)
 
@@ -130,7 +130,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | Signing in, refusals, approvals and staff actions are recorded | 16.3.1 to 16.3.3 | #29, #31, #34, #45 | `SignInLogTests.cs`, for signing in, unlocking and approving; `PayTests.cs`, for what the audit log keeps of a payment; `PaymentLogTests.cs`, for how many went over a limit |
 | Nobody can change the audit log unnoticed (ADR 0006) | 16.4.2, 16.4.3 | #45 | |
 | Errors tell strangers nothing about the inside | 16.5.1, 16.5.4 | #25 | `ErrorTests.cs` |
-| When a bank, Telegram, Redis or Kafka fails, nothing is guessed or let through | 16.5.2, 16.5.3 | #30, #32, #36, #39 | `TelegramTests.cs`, for Telegram; `BalanceTests.cs` and `balance.spec.ts`, for a bank that is silent |
+| When a bank, Telegram, Redis or Kafka fails, nothing is guessed or let through | 16.5.2, 16.5.3 | #30, #32, #36, #39 | `TelegramTests.cs`, for Telegram; `BalanceTests.cs` and `balance.spec.ts`, for a bank that is silent; `EndingTests.cs`, for a payment at a bank that is slow or silent |
 
 V17 is about video calls (WebRTC), which Payzo doesn't have.
 

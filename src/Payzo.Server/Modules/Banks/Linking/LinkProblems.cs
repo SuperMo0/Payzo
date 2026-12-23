@@ -35,8 +35,12 @@ internal static class LinkProblems
     public static ProblemHttpResult UnknownAccount =>
         Problems.Problem("unknown-account", "The person has no such account.", StatusCodes.Status404NotFound);
 
+    /// <summary>Its bank is linked, and Payzo sends no money there: the connection hasn't shown that this is safe, or somebody has stopped it.</summary>
+    public static ProblemHttpResult CannotReceive =>
+        Problems.Problem("account-cannot-receive", "Payzo can't send money to this account now. Choose one at another bank.", StatusCodes.Status409Conflict);
+
     public static ProblemHttpResult ChooseReceivingAccount =>
-        Problems.Problem("choose-receiving-account", "Money arrives in this account. Say in which other one it does from now on.", StatusCodes.Status409Conflict);
+        Problems.Problem("choose-receiving-account", "This is the account where money should arrive. Say in which other one it does from now on.", StatusCodes.Status409Conflict);
 
     /// <summary>Payzo still needs the permission for it.</summary>
     public static ProblemHttpResult PaymentUnderway => Problems.Problem(

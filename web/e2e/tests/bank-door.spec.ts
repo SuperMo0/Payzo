@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { expect, test } from "@playwright/test"
 import { compose } from "../stack.ts"
+import { accountsAtBank, sendBack, tellBank } from "../test-bank.ts"
 
 // deploy/test-bank/Caddyfile stands in front of the test bank. People and servers come in through different
 // doors, and the second one is only for partners with a certificate.
@@ -81,6 +82,46 @@ test("nobody gets in through the door for servers without a certificate", () => 
 
   expect(answer).not.toContain("HTTP/")
   expect(answer).toMatch(/certificate required|error/i)
+})
+
+test("no door of the bank leads to the controls that make it difficult", () => {
+  // Inside the bank they answer. So below it is the way that is missing, and not the controls.
+  expect(accountsAtBank("+963944000000")).toEqual([])
+
+  const controls = ["accounts/search", "accounts/jasmine/1"]
+  for (const path of controls) {
+    // Through the door for people, at the bank's own port, and at that of the controls.
+    expect(ask(`http://test-bank:8090/${path}`), path).toContain("404")
+    expect(ask(`http://test-bank:8081/${path}`), path).toMatch(/refused/)
+    expect(ask(`http://test-bank-gateway:8081/${path}`), path).toMatch(
+      /bad address|not known/,
+    )
+    // Whoever tells the bank's usual port that they mean the other one gets nothing either.
+    const inside = compose(
+      ...["exec", "-T", "test-bank", "sh", "-c"],
+      `wget -S -O- --header 'Host: test-bank-gateway:8081' 'http://test-bank-gateway:8080/${path}' 2>&1 || true`,
+    )
+    expect(inside, path).toContain("404 Not Found")
+  }
+
+  // Other computers don't reach them: only what is named here is published. On Linux, a program on the computer that runs the stack still
+  // does, by the container's own address (TEST-1 in the threat model).
+  const { services } = JSON.parse(compose("config", "--format", "json")) as {
+    services: Record<string, { ports?: { target: number }[] }>
+  }
+  expect(services["test-bank-gateway"]?.ports ?? []).toEqual([])
+  expect(services["test-bank"]?.ports?.map((port) => port.target)).toEqual([
+    8090,
+  ])
+})
+
+test("a control for an account that nobody has says so", () => {
+  expect(() => {
+    tellBank({ bank: "jasmine", number: "1" }, {})
+  }).toThrow(/404/)
+  expect(() => {
+    sendBack(crypto.randomUUID(), 1)
+  }).toThrow(/404/)
 })
 
 test("nobody of Payzo reaches the gateway behind the doors", () => {

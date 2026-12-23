@@ -87,10 +87,11 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
                     break;
                 case SendOutcome.HeldBack:
                     return; // it has ended, by another copy
-                case SendOutcome.NoPermission when row.SentAt is null:
+                case var outcome and (SendOutcome.NoPermission or SendOutcome.NotFit) when row.SentAt is null:
                     // Nothing has ever gone out, and nothing will. So nobody has to wait for a bank to know that no money left. If
                     // another copy is sending it at this very moment, the step is void, and this turn goes on.
-                    if (await payments.StepAsync(payment, new(PaymentState.Refused, PaymentReason.LinkEnded, OnlyIfUnsent: true), time.GetUtcNow(), cancellationToken))
+                    var why = outcome == SendOutcome.NoPermission ? PaymentReason.LinkEnded : PaymentReason.NotSentByPayzo;
+                    if (await payments.StepAsync(payment, new(PaymentState.Refused, why, OnlyIfUnsent: true), time.GetUtcNow(), cancellationToken))
                     {
                         return;
                     }
@@ -197,9 +198,9 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         if (!answer.IsKnown)
         {
             // The bank never had it, and by now nothing can still be on its way. But only if it never said anything else, and
-            // while it still has to remember.
+            // while it still has to remember. From a bank that was stopped it proves nothing: perhaps that is why it was stopped.
             var age = askedAt - row.ApprovedAt;
-            var neverHadIt = !hasHeard && row.LeftAt is null && age >= times.UnknownCountsAfter && age < times.RemembersFor;
+            var neverHadIt = !hasHeard && row.LeftAt is null && age >= times.UnknownCountsAfter && age < times.RemembersFor && banks.IsFitForPayments(row.FromBank);
             return (neverHadIt ? new Verdict(PaymentState.Refused, row.ForbiddenAt is null ? PaymentReason.BankNotReached : PaymentReason.LinkEnded) : null, null, []);
         }
 

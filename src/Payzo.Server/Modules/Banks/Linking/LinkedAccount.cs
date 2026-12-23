@@ -55,9 +55,21 @@ internal sealed class ReceivingAccount
 
     public required Guid AccountId { get; init; }
 
+    /// <summary>
+    /// Whether the customer has chosen this account, or it is the first that they linked. False if it only has the place because the
+    /// database wants one there, after they removed the one that they had chosen and none of the others could get money. Then money arrives
+    /// nowhere until they choose.
+    /// </summary>
+    public required bool IsChosen { get; init; }
+
     internal sealed class Configuration : IEntityTypeConfiguration<ReceivingAccount>
     {
-        public void Configure(EntityTypeBuilder<ReceivingAccount> builder) => builder.HasKey(receiving => receiving.CustomerId);
+        public void Configure(EntityTypeBuilder<ReceivingAccount> builder)
+        {
+            builder.HasKey(receiving => receiving.CustomerId);
+            // For the row that the database adds with the first account, and for the version of the server before this one.
+            builder.Property(receiving => receiving.IsChosen).HasDefaultValue(true);
+        }
     }
 }
 

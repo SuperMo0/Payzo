@@ -71,12 +71,12 @@ internal static class PaymentMessages
         var reports = new List<XElement>();
         if (payment.FromBank == bank)
         {
-            reports.Add(Report(payment.FromAccount, booking?.LineReference, isOut: true));
+            reports.Add(Report(payment.FromAccount, booking?.LineReference, isOut: true, back => back.LineReference));
         }
 
         if (payment.ToBank == bank)
         {
-            reports.Add(Report(payment.ToAccount, booking?.ArrivalReference, isOut: false));
+            reports.Add(Report(payment.ToAccount, booking?.ArrivalReference, isOut: false, back => back.WithdrawalReference));
         }
 
         return IsoMessages.Write(
@@ -85,22 +85,31 @@ internal static class PaymentMessages
                 new XElement(Lines + "GrpHdr", new XElement(Lines + "MsgId", NewId()), new XElement(Lines + "CreDtTm", now.UtcDateTime)),
                 reports));
 
-        XElement Report(string account, string? reference, bool isOut) => new(
+        // The money, and then what came back of it, which goes the other way.
+        XElement Report(string account, string? reference, bool isOut, Func<BookedReturn, string?> referenceOf) => new(
             Lines + "Rpt",
             new XElement(Lines + "Id", NewId()),
             Account(Lines, "Acct", account),
-            booking is null || reference is null ? null : new XElement(Lines + "Ntry",
-                new XElement(Lines + "Amt", new XAttribute("Ccy", booking.Currency), Text(booking.Amount)),
-                new XElement(Lines + "CdtDbtInd", isOut ? "DBIT" : "CRDT"),
-                new XElement(Lines + "Sts", new XElement(Lines + "Cd", "BOOK")),
-                new XElement(Lines + "BookgDt", new XElement(Lines + "DtTm", booking.BookedAt.UtcDateTime)),
-                new XElement(Lines + "AcctSvcrRef", reference),
-                // Payments: a credit transfer that we issued, or received.
-                new XElement(Lines + "BkTxCd", new XElement(Lines + "Domn",
-                    new XElement(Lines + "Cd", "PMNT"),
-                    new XElement(Lines + "Fmly", new XElement(Lines + "Cd", isOut ? "ICDT" : "RCDT"), new XElement(Lines + "SubFmlyCd", "OTHR")))),
-                new XElement(Lines + "NtryDtls", new XElement(Lines + "TxDtls", new XElement(Lines + "Refs",
-                    new XElement(Lines + "EndToEndId", payment.EndToEndId), new XElement(Lines + "UETR", payment.Uetr))))));
+            booking is null || reference is null ? null : Line(reference, booking.Amount, booking.BookedAt, isDebit: isOut, isOut, whyBack: null),
+            from back in booking?.Returns ?? []
+            let own = referenceOf(back)
+            where own is not null
+            select Line(own, back.Amount, back.BookedAt, isDebit: !isOut, isOut, back.Reason));
+
+        XElement Line(string reference, decimal amount, DateTimeOffset at, bool isDebit, bool isOut, string? whyBack) => new(
+            Lines + "Ntry",
+            new XElement(Lines + "Amt", new XAttribute("Ccy", booking!.Currency), Text(amount)),
+            new XElement(Lines + "CdtDbtInd", isDebit ? "DBIT" : "CRDT"),
+            new XElement(Lines + "Sts", new XElement(Lines + "Cd", "BOOK")),
+            new XElement(Lines + "BookgDt", new XElement(Lines + "DtTm", at.UtcDateTime)),
+            new XElement(Lines + "AcctSvcrRef", reference),
+            // Payments: a credit transfer that we issued, or received, and then perhaps its return.
+            new XElement(Lines + "BkTxCd", new XElement(Lines + "Domn",
+                new XElement(Lines + "Cd", "PMNT"),
+                new XElement(Lines + "Fmly", new XElement(Lines + "Cd", isOut ? "ICDT" : "RCDT"), new XElement(Lines + "SubFmlyCd", whyBack is null ? "OTHR" : "RRTN")))),
+            new XElement(Lines + "NtryDtls", new XElement(Lines + "TxDtls",
+                new XElement(Lines + "Refs", new XElement(Lines + "EndToEndId", payment.EndToEndId), new XElement(Lines + "UETR", payment.Uetr)),
+                whyBack is null ? null : new XElement(Lines + "RtrInf", new XElement(Lines + "Rsn", new XElement(Lines + "Cd", whyBack))))));
     }
 
     private static string? AccountIn(XElement place, string name) =>

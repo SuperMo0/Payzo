@@ -42,6 +42,8 @@ async function answerWith(
         name,
         showsBalance: balance !== undefined,
         receives: i === receiving,
+        canReceive: true,
+        isChosen: i === receiving,
       })),
     }),
   )

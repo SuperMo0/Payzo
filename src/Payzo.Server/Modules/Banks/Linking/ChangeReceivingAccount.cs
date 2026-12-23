@@ -20,9 +20,12 @@ internal static class ChangeReceivingAccount
         api.MapPost("/receiving-account/options", async (
                 ReceivingAccountOptionsRequest request, HttpContext context, IApprovals approvals, LinkedAccounts accounts, CancellationToken cancellationToken) =>
                 // Each question is kept for five minutes, so there are only as many as the person has accounts.
-                await accounts.HasAsync([request.Account], cancellationToken)
-                    ? await approvals.AskPhoneAsync(ApprovalSubject.ReceiveAt(request.Account), context, cancellationToken)
-                    : LinkProblems.UnknownAccount)
+                (await accounts.AllAsync(cancellationToken)).SingleOrDefault(one => one.Id == request.Account) switch
+                {
+                    null => LinkProblems.UnknownAccount,
+                    { CanReceive: false } => LinkProblems.CannotReceive,
+                    _ => await approvals.AskPhoneAsync(ApprovalSubject.ReceiveAt(request.Account), context, cancellationToken),
+                })
             .Produces<PasskeyOptionsResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -41,12 +44,18 @@ internal static class ChangeReceivingAccount
                     return refusal;
                 }
 
-                return await accounts.ReceiveAtAsync(approval, request.Account, cancellationToken) ? Results.NoContent() : LinkProblems.UnknownAccount;
+                return await accounts.ReceiveAtAsync(approval, request.Account, cancellationToken) switch
+                {
+                    ReceiveOutcome.UnknownAccount => LinkProblems.UnknownAccount,
+                    ReceiveOutcome.CannotReceive => LinkProblems.CannotReceive,
+                    _ => Results.NoContent(),
+                };
             })
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("changeReceivingAccount")
             .WithTags("Banks")

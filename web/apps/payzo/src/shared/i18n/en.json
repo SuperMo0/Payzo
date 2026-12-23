@@ -97,7 +97,8 @@
     "too-many-intents": "You prepared a lot of payments in a short time. Try again in {{wait}}.",
     "too-many-underway": "Several of your payments are still on their way. You can pay again once one of them has arrived.",
     "payment-underway": "A payment from this account is still on its way. You can remove the account once it has arrived.",
-    "recipient-changed": "This person now gets money in another account. Go back, look at the name, and pay again."
+    "recipient-changed": "This person now gets money in another account. Go back, look at the name, and pay again.",
+    "bank-without-payments": "Payzo can't send payments from this bank yet. Choose an account at another bank."
   },
   "lock": {
     "title": "Payzo is locked",
@@ -143,7 +144,7 @@
   },
   "accounts": {
     "receives": "Receives money",
-    "nowhere": "Nobody can send you money right now, because we can’t reach the account where you received it any more. Choose another one.",
+    "nowhere": "Nobody can send you money right now, because it can’t arrive in the account that you receive it in. Choose another one, or link an account at another bank.",
     "choose": "Choose the account",
     "failed": "We couldn’t show your bank accounts."
   },
@@ -151,6 +152,7 @@
     "receivesHere": "What people send you arrives in this account.",
     "receivesElsewhere": "What people send you arrives at {{bank}}, account ending in {{digits}}.",
     "receivesNowhere": "What people send you arrives in no account right now.",
+    "cannotReceive": "Payzo can’t send money to this bank right now, so you can’t receive any in this account.",
     "name": {
       "seen": "The name that people who send you money see:",
       "then": "If you receive money here, people who send you some will see the name:",

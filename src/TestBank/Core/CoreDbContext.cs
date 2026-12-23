@@ -1,3 +1,4 @@
+using BankGateway.CoreSystem;
 using Microsoft.EntityFrameworkCore;
 
 namespace TestBank.Core;
@@ -24,6 +25,10 @@ internal class CoreDbContext : DbContext
     public DbSet<AccountLink> Links => Set<AccountLink>();
 
     public DbSet<BookedLine> Bookings => Set<BookedLine>();
+
+    public DbSet<ReturnedMoney> Returns => Set<ReturnedMoney>();
+
+    public DbSet<Behaviour> Behaviours => Set<Behaviour>();
 
     public DbSet<DailyLimit> DailyLimits => Set<DailyLimit>();
 
@@ -55,6 +60,22 @@ internal class CoreDbContext : DbContext
         booking.HasIndex(one => new { one.Bank, one.NotedAt });
         booking.HasOne<BankAccount>().WithMany().HasForeignKey(one => new { one.Bank, one.FromAccount }).OnDelete(DeleteBehavior.Restrict);
         booking.HasOne<BankAccount>().WithMany().HasForeignKey(one => new { one.ToBank, one.ToAccount }).OnDelete(DeleteBehavior.Restrict);
+
+        var returned = modelBuilder.Entity<ReturnedMoney>().ToTable("returns", table => table.HasCheckConstraint("ck_returns_amount", "amount > 0"));
+        returned.Property(one => one.Id).ValueGeneratedNever();
+        returned.Property(one => one.Reference).HasMaxLength(35);
+        returned.Property(one => one.Amount).HasPrecision(18, 2);
+        returned.Property(one => one.Reason).HasMaxLength(4);
+        returned.HasIndex(one => new { one.Bank, one.Partner, one.Reference });
+        // Only once can a bank find that it can't add the money.
+        returned.HasIndex(one => new { one.Bank, one.Partner, one.Reference }, "ix_returns_never_credited").HasDatabaseName("ix_returns_never_credited").IsUnique().HasFilter("not was_credited");
+        returned.HasIndex(one => one.BookedAt);
+
+        var behaviour = modelBuilder.Entity<Behaviour>().ToTable("behaviours");
+        behaviour.HasKey(one => new { one.Bank, one.AccountNumber });
+        behaviour.HasOne<BankAccount>().WithMany().HasForeignKey(one => new { one.Bank, one.AccountNumber }).OnDelete(DeleteBehavior.Cascade);
+        behaviour.Property(one => one.Refuses).HasConversion<string>();
+        behaviour.Property(one => one.GivesBackReason).HasMaxLength(4);
 
         var limit = modelBuilder.Entity<DailyLimit>().ToTable("daily_limits");
         limit.HasKey(one => one.Bank);
@@ -147,6 +168,65 @@ internal sealed class BookedLine
     /// gateway could say anything about <see cref="BookedAt"/>.
     /// </summary>
     public DateTimeOffset NotedAt { get; init; }
+}
+
+/// <summary>
+/// Money of a payment that came back from the recipient's bank: that one took it back out of the account, or could never add it.
+/// The payment stays as it is, and this stands beside it.
+/// </summary>
+internal sealed class ReturnedMoney
+{
+    /// <summary>It is also the bank's reference for the line in the payer's account.</summary>
+    public required Guid Id { get; init; }
+
+    /// <summary>The reference for the line with which it left the recipient's account again.</summary>
+    public required Guid WithdrawalId { get; init; }
+
+    /// <summary>With the next two, it says which <see cref="BookedLine"/> it belongs to. This one can be there first.</summary>
+    public required string Bank { get; init; }
+
+    public required string Partner { get; init; }
+
+    public required string Reference { get; init; }
+
+    public required decimal Amount { get; init; }
+
+    /// <summary>From ISO's list of return reasons, such as AC04 for an account that is closed.</summary>
+    public required string Reason { get; init; }
+
+    /// <summary>False if the money never got into the recipient's account.</summary>
+    public required bool WasCredited { get; init; }
+
+    /// <summary>When it is back. That can be later than now: the other bank needs a while.</summary>
+    public required DateTimeOffset BookedAt { get; init; }
+}
+
+/// <summary>
+/// How the bank behaves with the payments of one account, if somebody has told it to (<see cref="Controls.TestControls"/>). Without
+/// the controls nobody reads this.
+/// </summary>
+internal sealed class Behaviour
+{
+    public required string Bank { get; init; }
+
+    public required string AccountNumber { get; init; }
+
+    /// <summary>How long an order from this account waits in the bank before its turn comes.</summary>
+    public required int WaitsSeconds { get; init; }
+
+    /// <summary>What it says to an order from this account instead of carrying it out.</summary>
+    public required BookingOutcome? Refuses { get; init; }
+
+    /// <summary>The recipient's bank can't add money from this account. So long after it left, it is back.</summary>
+    public required int? GivesBackAfterSeconds { get; init; }
+
+    public required string? GivesBackReason { get; init; }
+
+    /// <summary>It does what it should, and answers nothing about it.</summary>
+    public required bool IsSilent { get; init; }
+
+    /// <summary>Whether the bank says that money has arrived. If not, it says of its payers only that it has left.</summary>
+    public required bool SaysArrived { get; init; }
 }
 
 /// <summary>

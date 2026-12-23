@@ -36,6 +36,8 @@ public sealed class PaymentCodeTests
     [InlineData("RJCT", "AM04 ?", "Unknown")]
     [InlineData("RJCT", "AB03", "Unknown")] // it took too long somewhere, and by then the money may have moved
     [InlineData("RJCT", "RF01", "Unknown")]
+    [InlineData("RJCT", "AM07", "Unknown")] // an authority has blocked the amount, so it may be stuck
+    [InlineData("RJCT", "SL16", "Refused")]
     [InlineData("CANC", null, "Refused")]
     [InlineData("CANC", "CUST", "Refused")]
     [InlineData("CANC", "XXXX", "Unknown")]
@@ -70,11 +72,29 @@ public sealed class PaymentCodeTests
     [Theory]
     [InlineData("AM04", "NotEnoughMoney")]
     [InlineData("AM14", "OverBankLimit")]
+    [InlineData("SL15", "OverBankLimit")] // so many payments in a period
+    [InlineData("SL16", "OverBankLimit")] // so much money in a period
     [InlineData("AC04", "AccountNotUsable")]
     [InlineData("TM01", "Other")]
     [InlineData("MS03 AM04", "NotEnoughMoney")]
     [InlineData(null, "Other")]
     public void The_person_hears_why_if_they_can_do_something(string? reasons, string why) => Assert.Equal(why, PaymentCodes.WhyOf(reasons?.Split(' ') ?? []).ToString());
+
+    /// <summary>ISO has another list for money that comes back, and two codes there mean something else than in a refusal.</summary>
+    [Theory]
+    [InlineData("AC04", "AccountNotUsable")]
+    [InlineData("AC16", "AccountNotUsable")] // in a refusal: the number of a card is wrong
+    [InlineData("AC14", "Other")] // here a bank on the way is wrong, and in a refusal the kind of account
+    [InlineData("AM04", "Other")] // whatever it means, the payer had enough
+    [InlineData("FOCR", "Other")]
+    [InlineData(null, "Other")]
+    public void Why_money_came_back_is_read_from_its_line(string? reason, string why)
+    {
+        var said = reason is null ? "" : $"<RtrInf><Rsn><Cd>{reason}</Cd></Rsn></RtrInf>";
+        var lines = Lines(Line("A-1", "DBIT"), Line("A-2", "CRDT").Replace("</Refs>", $"</Refs>{said}", StringComparison.Ordinal));
+
+        Assert.Equal([("A-1", "Other"), ("A-2", why)], PaymentMessages.ReadLines(lines, Payment, Payment.From).Select(line => (line.Reference, $"{line.WhyBack}")));
+    }
 
     [Fact]
     public void An_answer_about_exactly_this_payment_is_read()

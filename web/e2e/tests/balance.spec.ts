@@ -205,6 +205,8 @@ for (const look of LOOKS)
             name: "Salma",
             showsBalance,
             receives: i === 0,
+            canReceive: true,
+            isChosen: i === 0,
           })),
         }),
       )
