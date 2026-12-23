@@ -1,3 +1,4 @@
+import { type Ref, useEffectEvent, useLayoutEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { cn } from "./lib/cn.ts"
 import {
@@ -7,7 +8,8 @@ import {
   formatPhone,
   inDigits,
 } from "./lib/format.ts"
-import { useLook } from "./lib/look.ts"
+import { type Preferences, useLook } from "./lib/look.ts"
+import { wantsLessMotion } from "./lib/motion.ts"
 
 type AmountProps = {
   /** A whole number of hundredths of a lira, as the API sends it. */
@@ -15,20 +17,35 @@ type AmountProps = {
   flow?: Flow
   /** The one large number on a screen. It takes a line of its own, and always fits on it. */
   large?: boolean
+  /** A large one counts up to itself when it comes. */
+  counts?: boolean
 }
 
 /** An amount of lira, in the person's language and digits, with the sign of the currency beside it. */
-export function Amount({ amount, flow, large = false }: AmountProps) {
+export function Amount({
+  amount,
+  flow,
+  large = false,
+  counts = false,
+}: AmountProps) {
   const { number, unit } = formatAmount(amount, useLook(), flow)
   if (large)
     return (
       <span data-slot="amount" className="@container block w-full">
-        <LargeAmount number={number} unit={unit} />
+        {counts ? (
+          <Counting amount={amount} number={number} unit={unit} />
+        ) : (
+          <LargeAmount number={number} unit={unit} />
+        )}
       </span>
     )
   return (
     // The sign says which way this reads, also between words in the other language.
-    <span data-slot="amount" dir="auto" className="whitespace-nowrap">
+    <span
+      data-slot="amount"
+      dir="auto"
+      className={cn("whitespace-nowrap", number.length > 12 && "text-long")}
+    >
       <bdi dir="ltr">{number}</bdi> <Sign word={unit} />
     </span>
   )
@@ -63,20 +80,76 @@ function Sign({ word }: { word: string }) {
   )
 }
 
+/** A large amount that counts up to itself when it comes. */
+function Counting({
+  amount,
+  unit,
+  number,
+}: {
+  amount: number
+  unit: string
+  number: string
+}) {
+  const digits = useRef<HTMLElement>(null)
+  const look = useLook()
+  const start = useEffectEvent(() => countUp(digits.current!, amount, look))
+  useLayoutEffect(() => start(), [amount])
+  return <LargeAmount ref={digits} number={number} unit={unit} />
+}
+
+const COUNTS_FOR_MS = 720
+
+/**
+ * Lets another number count from a little below up to the real one, in its place. The real one is only invisible
+ * meanwhile: it keeps the room, and whoever listens or copies gets nothing else.
+ */
+function countUp(real: HTMLElement, amount: number, look: Preferences) {
+  if (amount <= 0 || wantsLessMotion()) return undefined
+  const counter = real.cloneNode() as HTMLElement
+  counter.ariaHidden = "true"
+  counter.classList.add("absolute", "start-0", "top-0")
+  real.style.opacity = "0"
+  real.after(counter)
+
+  const start = performance.now()
+  let frame = 0
+  const stop = () => {
+    cancelAnimationFrame(frame)
+    counter.remove()
+    real.style.opacity = ""
+  }
+  const count = (now: number) => {
+    const left = 1 - Math.max(0, now - start) / COUNTS_FOR_MS
+    if (left <= 0) {
+      stop()
+      return
+    }
+    // Whole lira, because a fraction would only flicker.
+    const lira = Math.round((amount / 100) * (1 - 0.2 * left ** 4))
+    counter.textContent = formatAmount(lira * 100, look).number
+    frame = requestAnimationFrame(count)
+  }
+  count(start)
+  return stop
+}
+
 /** Goes in a `@container`, whose width decides how large the number can be. */
 export const LargeAmount = ({
   number,
   unit,
+  ref,
 }: {
   number: string
   unit: string
+  /** Where the digits are. */
+  ref?: Ref<HTMLElement>
 }) => (
   <span
     className={cn(sizeOf(number.length), "leading-figure whitespace-nowrap")}
   >
     {/* The space after the number is outside `bdi`, where the end of a line is the page's. */}
-    <span className="me-1">
-      <bdi dir="ltr" className="font-bold tracking-figure">
+    <span className="relative me-1">
+      <bdi ref={ref} dir="ltr" className="font-bold tracking-figure">
         {number}
       </bdi>
     </span>

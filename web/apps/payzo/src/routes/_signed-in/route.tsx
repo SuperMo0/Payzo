@@ -12,7 +12,8 @@ export const Route = createFileRoute("/_signed-in")({
       throw redirect({ to: "/sign-in", state: { notice: "signedOut" } })
     const { currentStep, STEPS } = await import("@/features/sign-in/steps")
     const step = await currentStep(context.queryClient)
-    throw redirect({ to: STEPS[step] })
+    // Whoever is in the middle of signing in goes on there.
+    throw redirect({ to: step === "phone" ? "/welcome" : STEPS[step] })
   },
   component: SignedIn,
   pendingComponent: CheckingSession,
