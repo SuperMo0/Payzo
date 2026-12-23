@@ -531,6 +531,7 @@ Where this list and the drawing say something else, the app is right.
 
 - **To whom:** one row for the phone number, and not three cards. The other two ways come with #38. A number that is too long, such as one from another country, is refused as a whole and never cut to ten digits.
 - **The amount:** more than the balance is only said, in `danger`, and "متابعة" stays on. The balance is what the bank said a moment ago, and the bank decides.
+- **Over Payzo's own limit** (12.7), until the app's part of #37: one sentence in place of all of it, "هذا أكثر مما تستطيع إرساله الآن. غيّر المبلغ." / "That's more than you can send now. Change the amount."
 - **Amounts in lists** have the sign "ل.س" too, as everywhere else in the app.
 - **The payment number** is as long as the server's: 32 letters and digits, in groups of four. So it isn't on the orange page, but on the payment's own page and on the receipt.
 - **Notes in lists** stand on the line below the amount, over the whole width. Where fewer than about twelve letters fit, the note is left out.

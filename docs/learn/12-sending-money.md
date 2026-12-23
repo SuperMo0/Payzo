@@ -100,7 +100,7 @@ The screens are what people believe. A server can be as careful as it likes: if 
 - **At the same moment.** Two copies of the server, two steps, five taps, ten returns. The tests hold one of them still until the other one is there too, so they don't depend on luck.
 - **As a cheat.** One test changes each part of a payment in the database, one after the other. Another plants a whole one with its books and its notes. Nothing is sent.
 - **A bank that says nothing to one person.** The browser tests use the real server and the real test bank. For some of them, the bank is told to sleep for one customer, while everybody else goes on paying. Others cut the line at the worst moment: the request arrived, and the answer didn't. Then they count the money at the bank.
-- **Mistakes on purpose.** We put mistakes into our own code and looked whether a test notices. A few weren't noticed, and those tests are better now. A test that has never failed has never proven anything.
+- **Mistakes on purpose.** We put mistakes into our own code and looked whether a test notices. A few weren't noticed, and those tests are better now. One said "a key ends the movement". It pressed a key and then waited until nothing moved any more. But every movement ends by itself after a second, so this test could never fail. Now it looks at once. A test that has never failed has never proven anything.
 
 ## Try it yourself
 
