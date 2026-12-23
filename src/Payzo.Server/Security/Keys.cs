@@ -133,7 +133,7 @@ internal sealed class Keys
         private static string? WhoseKeyIs(X509Certificate2 archive, Keys options)
         {
             (string Setting, string Pem)[] others = [.. options.DataProtection.Select((pem, i) => ($"{nameof(DataProtection)}:{i}", pem)), (nameof(BankConnection), options.BankConnection)];
-            return others.FirstOrDefault(other => ReadCertificate(other.Pem)?.Thumbprint == archive.Subject).Setting;
+            return others.FirstOrDefault(other => ReadCertificate(other.Pem)?.GetPublicKey().AsSpan().SequenceEqual(archive.GetPublicKey()) is true).Setting;
         }
 
         private string? WhatIsWrongWithKey(string key)
