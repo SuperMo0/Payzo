@@ -38,8 +38,8 @@ export function AccountDetail({
 }
 
 /**
- * Says that nobody can send this person money, and what to do. That is so if they got it in an account that Payzo can't use
- * any more, such as one at a bank that it doesn't reach now.
+ * Says that nobody can send this person money, and what to do. That is so if the account where it should arrive can't get any,
+ * such as one at a bank that Payzo doesn't reach now, or sends no money to.
  */
 export function ArrivesNowhere({
   accounts,

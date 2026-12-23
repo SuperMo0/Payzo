@@ -1285,6 +1285,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too Many Requests",
             "content": {
@@ -3231,7 +3241,8 @@
           "ending",
           "name",
           "showsBalance",
-          "receives"
+          "receives",
+          "canReceive"
         ],
         "type": "object",
         "properties": {
@@ -3252,6 +3263,9 @@
             "type": "boolean"
           },
           "receives": {
+            "type": "boolean"
+          },
+          "canReceive": {
             "type": "boolean"
           }
         }
@@ -3441,6 +3455,7 @@
           "accountNotUsable",
           "bankNotReached",
           "linkEnded",
+          "notSentByPayzo",
           null
         ]
       },

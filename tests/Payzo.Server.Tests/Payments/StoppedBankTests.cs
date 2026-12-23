@@ -23,7 +23,7 @@ public sealed class StoppedBankTests(PayzoServer server)
     private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
 
     /// <summary>What somebody changes in the settings to stop a bank.</summary>
-    private static (string Name, string Value) Stops(int gateway) => ($"Banks:Gateways:{gateway}:KeepsRules:6", "RepeatMovesNoMoney");
+    private static (string Name, string Value) Stops(int gateway) => ($"Banks:Gateways:{gateway}:KeepsRules:RemembersPayments", "false");
 
     /// <summary>It was approved, and then the bank was stopped. Nobody has to ask a bank to know that no money has left.</summary>
     [Theory]

@@ -70,4 +70,10 @@ internal enum PaymentReason
 
     /// <summary>The same, because the bank gives no permission for the account any more, or the person has removed it.</summary>
     LinkEnded,
+
+    /// <summary>
+    /// Payzo never sent it, because it has stopped payments at one of the two banks since the approval. It is the same for both: where the
+    /// recipient has their account is nobody's business.
+    /// </summary>
+    NotSentByPayzo,
 }

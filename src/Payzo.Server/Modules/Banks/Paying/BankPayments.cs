@@ -21,11 +21,15 @@ internal sealed partial class BankPayments(
 
     public async Task<SendOutcome> SendAsync(PaymentOrder payment, Guid account, Func<CancellationToken, Task<bool>> goesOut, CancellationToken cancellationToken)
     {
-        // Nobody can prepare such a payment. But this is the last look before money moves, and the settings can have changed since.
-        if (!IsFitForPayments(payment.From.Bank))
+        // Nobody can prepare such a payment. But this is the last look before money moves, and the settings can have changed since. It has to be
+        // both banks: where the money arrives, a rule that is missing makes it just as unsafe.
+        foreach (var bank in (string[])[payment.From.Bank, payment.To.Bank])
         {
-            NotSent(payment.Id, payment.From.Bank, "Its connection hasn't shown all rules for payments.");
-            return SendOutcome.NotFit;
+            if (!IsFitForPayments(bank))
+            {
+                NotSent(payment.Id, payment.From.Bank, $"The connection of {bank} hasn't shown all rules for payments.");
+                return SendOutcome.NotFit;
+            }
         }
 
         var from = (await accounts.AllAsync(cancellationToken)).SingleOrDefault(one => one.Id == account);

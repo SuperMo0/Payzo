@@ -17,7 +17,7 @@ internal interface IBankConnection
     /// <summary>How long payments are sent here, how often to ask, and when to give up waiting.</summary>
     PaymentTimes Times { get; }
 
-    /// <summary>Whether this connection has shown all of <see cref="PaymentRule"/>. If not, no payment starts or ends at its banks.</summary>
+    /// <summary>Whether this connection has shown all of <see cref="PaymentRules"/>. If not, no payment starts or ends at its banks.</summary>
     bool IsFitForPayments { get; }
 
     /// <summary>Asks the bank to link an account. Nothing about the person is in the address that comes back.</summary>

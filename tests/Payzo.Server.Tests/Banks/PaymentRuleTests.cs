@@ -8,19 +8,19 @@ public sealed class PaymentRuleTests(PayzoServer server)
 {
     /// <summary>A name that .NET doesn't know could be left out without a word. Then somebody would believe that they have said something.</summary>
     [Theory]
-    [InlineData("KeepsRules:RemembersPayment", "false")] // it is called RemembersPayments
-    [InlineData("KeepsRules:RemembersPayments", "maybe")]
-    [InlineData("KeepsRules:RemembersPayments", "")]
-    [InlineData("KeepsRules:6", "LinesCanBeRecognized")] // a list has places, and a later setting only changes one of them
-    [InlineData("KeepsRules:6", "LinesCanBeRecognised")]
-    [InlineData("KeepsRules:6", "false")]
-    [InlineData("KeepsRules", "RemembersPayments")]
-    [InlineData("KeepsRules", "false")]
-    public async Task The_server_does_not_start_with_a_rule_that_nobody_knows(string setting, string value)
+    [InlineData("KeepsRules:RemembersPayment", "false", "'RemembersPayment'")] // it is called RemembersPayments
+    [InlineData("KeepsRules:RemembersPayments", "maybe", "'maybe'")]
+    [InlineData("KeepsRules:RemembersPayments", "", "Gateways:0:KeepsRules:RemembersPayments")]
+    [InlineData("KeepsRules:6", "LinesCanBeRecognized", "'6'")] // as it was before: a list, where a later place only changes some entries
+    [InlineData("KeepsRules:6", "LinesCanBeRecognised", "'6'")]
+    [InlineData("KeepsRules", "RemembersPayments", "Gateways:0:KeepsRules is no list and no single yes or no")]
+    [InlineData("KeepsRules", "false", "Gateways:0:KeepsRules is no list and no single yes or no")]
+    [InlineData("KeepsRules", "", "Gateways:0:KeepsRules is no list and no single yes or no")] // an empty list in a later file reads the same
+    public async Task The_server_does_not_start_with_a_rule_that_nobody_knows(string setting, string value, string says)
     {
         var printed = await server.RefusesToStartAsync(($"Banks:Gateways:0:{setting}", value));
 
-        Assert.Contains("Banks", printed, StringComparison.Ordinal);
+        Assert.Contains(says, printed, StringComparison.Ordinal);
     }
 
     /// <summary>One line, from wherever it comes, and the others stay as they are. The log says whether it has worked.</summary>

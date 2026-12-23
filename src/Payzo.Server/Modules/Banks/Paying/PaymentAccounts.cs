@@ -16,15 +16,13 @@ internal sealed class PaymentAccounts(LinkedAccounts accounts, BankConnections b
     public async Task<PaymentAccount?> FindReceivingAsync(Guid customer, CancellationToken cancellationToken)
     {
         await using var theirs = scopes.CreateScopeFor(customer);
-        return OnlyIfFit((await theirs.ServiceProvider.GetRequiredService<LinkedAccounts>().AllAsync(cancellationToken)).SingleOrDefault(account => account.Receives));
+        return Of((await theirs.ServiceProvider.GetRequiredService<LinkedAccounts>().AllAsync(cancellationToken)).SingleOrDefault(account => account.Receives));
     }
 
     public async Task<PaymentAccount?> FindReceivingAsync(DatabaseFacade transaction, Guid customer, CancellationToken cancellationToken) =>
-        OnlyIfFit(await accounts.FindReceivingAsync(transaction, customer, cancellationToken));
+        Of(await accounts.FindReceivingAsync(transaction, customer, cancellationToken));
 
     public string NameOf(string bank) => banks.Find(bank)?.Bank.Name ?? bank;
-
-    private PaymentAccount? OnlyIfFit(UsableAccount? account) => account is not null && banks.Find(account.Bank.Id)?.Connection.IsFitForPayments is true ? Of(account) : null;
 
     /// <summary>A linked account always has its name from its bank.</summary>
     private static PaymentAccount? Of(UsableAccount? account) =>

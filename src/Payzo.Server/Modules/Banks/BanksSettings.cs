@@ -49,7 +49,7 @@ internal sealed class BanksSettings
         return new Uri($"{page.AbsoluteUri.TrimEnd('/')}/{connection.Id}");
     }
 
-    internal sealed class Validator(IHostEnvironment environment) : IValidateOptions<BanksSettings>
+    internal sealed class Validator(IHostEnvironment environment, IConfiguration all) : IValidateOptions<BanksSettings>
     {
         public ValidateOptionsResult Validate(string? name, BanksSettings options)
         {
@@ -68,6 +68,10 @@ internal sealed class BanksSettings
                 .. from gateway in options.Gateways
                    from problem in WhatIsWrong(gateway.Times)
                    select $"Gateways: the Times of {gateway.Id} {problem}",
+                // .NET drops a single word or an empty list there without a word, and the rules from an earlier place would still count.
+                .. from gateway in all.GetSection($"{Section}:{nameof(Gateways)}").GetChildren()
+                   where gateway[nameof(GatewaySettings.KeepsRules)] is not null
+                   select $"Gateways:{gateway.Key}:{nameof(GatewaySettings.KeepsRules)} is no list and no single yes or no. Say true or false to each rule by its name, such as {nameof(GatewaySettings.KeepsRules)}:{nameof(PaymentRules.RemembersPayments)}",
                 .. banks.Where(bank => !AuditWord.IsOurs(bank.Id) || bank.Id.Contains('/', StringComparison.Ordinal)).Select(bank => $"Gateways: the bank \"{bank.Id}\" needs an Id of small letters, hyphens and at most four digits, because it stands in the ledger and in the audit log for good"),
                 .. options.Gateways.Select(gateway => gateway.IsTest).Distinct().Skip(1).Select(_ => "Gateways: test money and real money can't be in the same Payzo"),
             ];
@@ -134,9 +138,9 @@ internal sealed class GatewaySettings
 
     /// <summary>
     /// The rules for payments that this gateway has shown to keep. Without all seven, people can link an account here and see it, and nobody
-    /// pays from it or gets money there.
+    /// pays from it or gets money there. Whoever wants to stop these banks says no to one of them, in any place that comes after this one.
     /// </summary>
-    public PaymentRule[] KeepsRules { get; init; } = [];
+    public PaymentRules KeepsRules { get; init; } = new();
 
     /// <summary>How patient Payzo is with these banks when it pays.</summary>
     public PaymentTimes Times { get; init; } = new();

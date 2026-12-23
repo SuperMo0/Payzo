@@ -132,7 +132,7 @@
   },
   "accounts": {
     "receives": "Receives money",
-    "nowhere": "Nobody can send you money right now, because we can’t reach the account where you received it any more. Choose another one.",
+    "nowhere": "Nobody can send you money right now, because it can’t arrive in the account that you receive it in. Choose another one, or link an account at another bank.",
     "choose": "Choose the account",
     "failed": "We couldn’t show your bank accounts."
   },
@@ -140,6 +140,7 @@
     "receivesHere": "What people send you arrives in this account.",
     "receivesElsewhere": "What people send you arrives at {{bank}}, account ending in {{digits}}.",
     "receivesNowhere": "What people send you arrives in no account right now.",
+    "cannotReceive": "Payzo can’t send money to this bank right now, so you can’t receive any in this account.",
     "name": {
       "seen": "The name that people who send you money see:",
       "then": "If you receive money here, people who send you some will see the name:",

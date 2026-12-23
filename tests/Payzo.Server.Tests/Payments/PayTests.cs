@@ -225,8 +225,7 @@ public sealed class PayTests(PayzoServer server)
     [Fact]
     public async Task Nobody_pays_from_or_to_a_bank_that_has_not_shown_all_seven_rules()
     {
-        // The seventh is missing, because the first stands in its place once more.
-        await using var stage = Stage.Build(server, apart: true, settings: ("Banks:Gateways:1:KeepsRules:6", "RepeatMovesNoMoney"));
+        await using var stage = Stage.Build(server, apart: true, settings: ("Banks:Gateways:1:KeepsRules:LinesCanBeRecognised", "false"));
         var (safe, other, unsafePerson) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
 
         var from = await unsafePerson.PrepareAsync(safe.Phone, 75_000);
@@ -243,10 +242,10 @@ public sealed class PayTests(PayzoServer server)
     public async Task Each_of_the_seven_rules_is_needed()
     {
         Assert.True(await IsFitAsync());
-        for (var missing = 0; missing < 7; missing++)
+        foreach (var rule in (string[])[
+            "RepeatMovesNoMoney", "KnowsBeforeItStarts", "StartsNothingThatRanOut", "RemembersPayments", "AnswersFromOneMoment", "FinalStatusStays", "LinesCanBeRecognised"])
         {
-            var instead = server.Bank.Settings.Single(setting => setting.Name == $"Banks:Gateways:0:KeepsRules:{(missing + 1) % 7}").Value;
-            Assert.Equal((missing, false), (missing, await IsFitAsync(($"Banks:Gateways:0:KeepsRules:{missing}", instead))));
+            Assert.Equal((rule, false), (rule, await IsFitAsync(($"Banks:Gateways:0:KeepsRules:{rule}", "false"))));
         }
 
         async Task<bool> IsFitAsync(params (string, string)[] settings)
@@ -282,7 +281,7 @@ public sealed class PayTests(PayzoServer server)
 
         var (saved, prepared) = (await payer.PayAsync(recipient, 200), await payer.IntentAsync(recipient, 300));
 
-        await using var after = server.StartCarrying(database, settings: ("Banks:Gateways:0:KeepsRules:6", "RepeatMovesNoMoney"));
+        await using var after = server.StartCarrying(database, settings: ("Banks:Gateways:0:KeepsRules:LinesCanBeRecognised", "false"));
         var again = payer with { Browser = payer.Browser.Copy(after.Http) };
         Assert.Equal((HttpStatusCode.Conflict, "bank-without-payments"), await again.ApproveAsync(prepared) is var answer ? (answer.Status, answer.Problem) : default);
         var refused = await again.UntilAsync(saved, "refused");
