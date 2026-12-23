@@ -68,7 +68,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | **Different:** signing in again doesn't end the session before it, and unlocking keeps its key (ADR 0003 says why) | 7.2.4 | #29, #31 | `SessionTests.cs` |
 | Closing or freezing an account ends its sessions | 7.4.2 | #44, #46 | |
 | People see their phones and can sign them out | 7.4.3, 7.5.2 | #43 | |
-| A fresh approval for payments and for changing how to sign in | 7.5.1, 7.5.3 | #31, #32, #34, #35 | `LinkTests.cs`, for linking a bank account; `ApprovalTests.cs`: for the PIN and Face ID, and that no code can go on without one; `PayTests.cs` and `SealTests.cs`: a payment needs the approval of exactly what was shown |
+| A fresh approval for payments and for changing how to sign in | 7.5.1, 7.5.3 | #31, #32, #33, #34, #35 | `LinkTests.cs`, for linking a bank account; `RemoveAccountTests.cs` and `SeveralAccountsTests.cs`, for removing one and for where money arrives; `ApprovalTests.cs`: for the PIN and Face ID, and that no code can go on without one; `PayTests.cs` and `SealTests.cs`: a payment needs the approval of exactly what was shown |
 
 ## Who may do what (V8)
 
@@ -112,7 +112,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | It is never in an address | 14.2.1 | every ticket | `personal-data.spec.ts`, `LinkTests.cs` |
 | Account numbers, and for staff also names, are masked until there is a reason | 14.2.6 | #34, #45 | `PayTests.cs`: only the last four digits, and only of one's own |
 | Answers aren't stored, and nothing personal stays in the browser, or on the screen of a locked app | 14.3.1 to 14.3.3 | #28, #31, #32, #60 | `offline.spec.ts`, `session.spec.ts`, `lock.spec.ts`, `balance.spec.ts` |
-| A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #44, #61 | |
+| A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #33, #44, #61 | `UnusedPermissionTests.cs` and `RemoveAccountTests.cs`, for the tokens of bank accounts |
 
 ## Our code and its parts (V15)
 

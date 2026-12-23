@@ -1,5 +1,4 @@
 using Payzo.Server.Modules.Accounts.Contracts;
-using Payzo.Server.Modules.Accounts.Passkeys;
 
 namespace Payzo.Server.Modules.Accounts.Sessions;
 
@@ -7,10 +6,8 @@ internal static class Unlock
 {
     public static void MapUnlock(this IEndpointRouteBuilder api)
     {
-        api.MapPost("/session/unlock/options", async (HttpContext context, PasskeyCeremonies passkeys, CancellationToken cancellationToken) =>
-                await passkeys.AskAsync(ApprovalSubject.Unlock, context, cancellationToken) is { } options
-                    ? Results.Ok(new PasskeyOptionsResponse(options))
-                    : AccountProblems.NoPasskey)
+        api.MapPost("/session/unlock/options", async (HttpContext context, IApprovals approvals, CancellationToken cancellationToken) =>
+                await approvals.AskPhoneAsync(ApprovalSubject.Unlock, context, cancellationToken))
             .WithMetadata(new WorksWhileLocked())
             .Produces<PasskeyOptionsResponse>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)

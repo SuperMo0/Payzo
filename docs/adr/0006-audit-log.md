@@ -1,6 +1,6 @@
 # The audit log is a chain, and its end is signed and kept outside the database
 
-Every payment step and every staff action leaves a record. The database refuses to change one, but its administrator can switch that off. So each record is chained to the one before, and every few minutes the end of the chain is signed and put where the database's administrator can't reach it.
+Every payment step and every staff action leaves a record. So does what a customer decides about where their money goes: which account receives it, and that an account is removed. The database refuses to change one, but its administrator can switch that off. So each record is chained to the one before, and every few minutes the end of the chain is signed and put where the database's administrator can't reach it.
 
 Google's key service and its locked bucket are for the test. With real money, both need something in Syria that does the same: hardware for the key, and storage that nobody can change for a year (`docs/spec.md`).
 

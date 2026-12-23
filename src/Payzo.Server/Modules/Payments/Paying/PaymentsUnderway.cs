@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Payzo.Server.Modules.Payments.Contracts;
 
 namespace Payzo.Server.Modules.Payments.Paying;
 
-internal sealed class PaymentsUnderway(PaymentsDbContext database) : IPaymentsUnderway
+internal sealed class PaymentsUnderway : IPaymentsUnderway
 {
-    public async Task<IResult?> WhyNotRemoveAsync(Guid linkedAccount, CancellationToken cancellationToken)
-    {
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        return await database.Underway.AnyAsync(payment => payment.FromAccountId == linkedAccount, cancellationToken) ? PaymentProblems.PaymentUnderway : null;
-    }
+    public Task<bool> IsAnyFromAsync(DatabaseFacade transaction, Guid linkedAccount, CancellationToken cancellationToken) => transaction.SqlQuery<bool>(
+        $"""
+        select exists (select from payments.payments where from_account_id = {linkedAccount} and state in ('sending', 'checking')) as "Value"
+        """).SingleAsync(cancellationToken);
 }

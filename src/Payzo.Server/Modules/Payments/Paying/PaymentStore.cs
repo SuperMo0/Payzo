@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Admin.Contracts;
+using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Ledger.Contracts;
 using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Modules.Payments.Carrying;
@@ -28,8 +29,8 @@ internal sealed record NextStep(
 /// what both people see are saved together or not at all. No bank is called in here.
 /// </summary>
 internal sealed class PaymentStore(
-    PaymentsDbContext database, CurrentCustomer customer, Seals seals, Records records, ILedger ledger, IAuditLog audit, PaymentLog log,
-    IOptions<PaymentsSettings> settings, TimeProvider time)
+    PaymentsDbContext database, CurrentCustomer customer, Seals seals, Records records, IPaymentAccounts accounts, ILedger ledger, IAuditLog audit,
+    PaymentLog log, IOptions<PaymentsSettings> settings, TimeProvider time)
 {
     /// <summary>
     /// Turns an approved intent into a payment, once. Whoever approves the same intent again gets the payment that it has
@@ -37,42 +38,17 @@ internal sealed class PaymentStore(
     /// </summary>
     /// <param name="approval">The proof that the current customer approved exactly this intent.</param>
     /// <param name="intent">What they saw.</param>
-    /// <param name="payerName">For the recipient, who sees who paid them.</param>
+    /// <param name="from">The account to pay from. The recipient sees its name. Null if the person doesn't have it any more.</param>
     /// <param name="turn">Keeps the answer for when the request comes again.</param>
-    public async Task<IResult> SaveAsync(Approval approval, OpenIntent intent, string payerName, Turns.Turn turn, CancellationToken cancellationToken)
+    public async Task<IResult> SaveAsync(Approval approval, OpenIntent intent, PaymentAccount? from, Turns.Turn turn, CancellationToken cancellationToken)
     {
-        var row = intent.Row;
+        var (row, now) = (intent.Row, Seals.Moment(time.GetUtcNow()));
         approval.MustBeFor(ApprovalSubject.Payment(row.Id));
-        var (id, now) = (Guid.CreateVersion7(), Seals.Moment(time.GetUtcNow()));
-        var payment = new Payment
-        {
-            Id = id,
-            CustomerId = customer.Id,
-            RecipientId = row.RecipientId,
-            IntentId = row.Id,
-            Uetr = Guid.NewGuid(),
-            FromAccountId = row.FromAccountId,
-            FromBank = row.FromBank,
-            FromAccount = Encrypt(intent.From.Number, "from_account"),
-            ToBank = row.ToBank,
-            ToAccount = Encrypt(intent.To.Number, "to_account"),
-            PayerName = Encrypt(payerName, "payer_name"),
-            Note = intent.Note is { } note ? Encrypt(note, "note") : null,
-            Amount = row.Amount,
-            Currency = row.Currency,
-            Fee = row.Fee,
-            ApprovedWith = approval.With ?? throw new InvalidOperationException("The proof for a payment comes with the request that pays."),
-            ApprovedAt = now,
-            State = PaymentState.Sending,
-            NextAt = now,
-        };
-        var open = seals.Seal(approval, intent, payment, payerName);
-
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         // Approvals of one person at the same moment wait here for each other, so none of them pays the same twice, or is one too many.
         await database.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"payment/{customer.Id}"}, 0))", cancellationToken);
         PaymentResponse record;
-        var isNew = false;
+        Payment? payment = null;
         if (await database.Payments.Where(one => one.IntentId == row.Id).Select(one => (Guid?)one.Id).SingleOrDefaultAsync(cancellationToken) is { } existing)
         {
             if (await records.FindAsync(existing, cancellationToken) is not { } before)
@@ -83,6 +59,40 @@ internal sealed class PaymentStore(
             record = before;
         }
         else
+        {
+            if (await WhyNotAsync() is { } refusal)
+            {
+                return refusal;
+            }
+
+            var open = Make();
+            payment = open.Row;
+            var forPayer = records.ForPayer(open, intent.RecipientName);
+            record = records.ToResponse(forPayer);
+            database.AddRange(payment, StepOf(payment, PaymentState.Sending, reason: null, bankCode: null, now), forPayer.Row, EventOf(payment, PaymentState.Sending, now));
+            await database.SaveChangesAsync(cancellationToken);
+            await ledger.AddAsync(database.Database, ToLedger(payment), new LedgerStep.Sending(), AuditActor.Customer(customer.Id), cancellationToken);
+            await audit.AddAsync(
+                database.Database,
+                new(AuditActor.Customer(customer.Id), payment.Id, LedgerEntryId: null, new AuditDetails.PaymentApproved(row.Id, payment.ApprovedWith, row.Amount, row.Fee, row.RecipientId)),
+                cancellationToken);
+        }
+
+        if (await turn.KeepAsync(StatusCodes.Status201Created, record, cancellationToken) is not { } answer)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            return await turn.AgainAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        if (payment is not null)
+        {
+            log.Stepped(payment, PaymentState.Sending, reason: null);
+        }
+
+        return answer;
+
+        async Task<IResult?> WhyNotAsync()
         {
             if (now >= row.ExpiresAt)
             {
@@ -101,33 +111,49 @@ internal sealed class PaymentStore(
                 return PaymentProblems.TooManyUnderway;
             }
 
-            isNew = true;
-            var forPayer = records.ForPayer(open, intent.RecipientName);
-            record = records.ToResponse(forPayer);
-            database.AddRange(payment, StepOf(payment, PaymentState.Sending, reason: null, bankCode: null, now), forPayer.Row, EventOf(payment, PaymentState.Sending, now));
-            await database.SaveChangesAsync(cancellationToken);
-            await ledger.AddAsync(database.Database, ToLedger(payment), new LedgerStep.Sending(), AuditActor.Customer(customer.Id), cancellationToken);
-            await audit.AddAsync(
-                database.Database,
-                new(AuditActor.Customer(customer.Id), id, LedgerEntryId: null, new AuditDetails.PaymentApproved(row.Id, payment.ApprovedWith, row.Amount, row.Fee, row.RecipientId)),
-                cancellationToken);
+            // Always after the lock above, never before it (LinkedAccountsTurn). From here on the account stays until this is saved.
+            // After that, the payment itself keeps it from being removed.
+            if (from is null || !await database.Database.HoldLinkedAccountAsync(row.FromAccountId, cancellationToken))
+            {
+                return PaymentProblems.UnknownAccount;
+            }
+
+            // Last of all, because nobody can hold somebody else's account.
+            PaymentAccount? there = null;
+            await database.Database.AsCustomerAsync(
+                row.RecipientId, customer, async () => there = await accounts.FindReceivingAsync(database.Database, row.RecipientId, cancellationToken), cancellationToken);
+            return there is not null && (there.Bank, there.Number, there.Name) == (intent.To.Bank, intent.To.Number, intent.RecipientName) ? null : PaymentProblems.RecipientChanged;
         }
 
-        if (await turn.KeepAsync(StatusCodes.Status201Created, record, cancellationToken) is not { } answer)
+        OpenPayment Make()
         {
-            await transaction.RollbackAsync(CancellationToken.None);
-            return await turn.AgainAsync(cancellationToken);
+            var id = Guid.CreateVersion7();
+            var made = new Payment
+            {
+                Id = id,
+                CustomerId = customer.Id,
+                RecipientId = row.RecipientId,
+                IntentId = row.Id,
+                Uetr = Guid.NewGuid(),
+                FromAccountId = row.FromAccountId,
+                FromBank = row.FromBank,
+                FromAccount = Encrypt(intent.From.Number, "from_account"),
+                ToBank = row.ToBank,
+                ToAccount = Encrypt(intent.To.Number, "to_account"),
+                PayerName = Encrypt(from!.Name, "payer_name"),
+                Note = intent.Note is { } note ? Encrypt(note, "note") : null,
+                Amount = row.Amount,
+                Currency = row.Currency,
+                Fee = row.Fee,
+                ApprovedWith = approval.With ?? throw new InvalidOperationException("The proof for a payment comes with the request that pays."),
+                ApprovedAt = now,
+                State = PaymentState.Sending,
+                NextAt = now,
+            };
+            return seals.Seal(approval, intent, made, from.Name);
+
+            EncryptedText Encrypt(string text, string column) => seals.Encrypt(text, "payments", column, id, customer.Id);
         }
-
-        await transaction.CommitAsync(cancellationToken);
-        if (isNew)
-        {
-            log.Stepped(payment, PaymentState.Sending, reason: null);
-        }
-
-        return answer;
-
-        EncryptedText Encrypt(string text, string column) => seals.Encrypt(text, "payments", column, id, customer.Id);
     }
 
     /// <summary>Takes the next step, because the banks said so or because time has passed.</summary>

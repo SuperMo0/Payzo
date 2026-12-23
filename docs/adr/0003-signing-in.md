@@ -43,6 +43,8 @@ Changing the PIN, and turning Face ID on or off, need the PIN or a passkey once 
 
 Wrong PINs count together, whether they were typed for signing in, unlocking or approving, on any phone. Face ID still works meanwhile, and somebody who has it can approve a new PIN with it, which also ends the wait. ASVS 6.2.3 wants the old PIN for that. But the spec counts Face ID as an approval everywhere, and it is the only way back for somebody who forgot their PIN until #43 brings another.
 
+**A forgotten PIN (#43)** needs a phone code and a new approval at the bank. A code alone is enough only for somebody who has **never** linked a bank. Whoever has removed all their accounts isn't one of them: they still have a name and payments here, and the SIM card would open both. `bank_customers` keeps who they are at each bank, also after a removal, so that their bank can still say that it is them. With several banks, it has to be the one of the account that receives money. Otherwise the bank of somebody who shares the phone number could reset the PIN (BANK-2).
+
 ## Five wrong PINs, and who can use them against the owner
 
 **The fifth wrong PIN in a row locks payments until there is a new PIN.** It doesn't matter where the five were typed. A pause alone wouldn't do: whoever waits long enough could go on guessing. While payments are locked, a payment doesn't look at the PIN at all.

@@ -12,9 +12,6 @@ using Payzo.Server.Modules.Accounts.SignIn;
 
 namespace Payzo.Server.Modules.Accounts.Passkeys;
 
-/// <summary>What the browser needs, as the W3C writes it down, with a challenge that works once.</summary>
-internal sealed record PasskeyOptionsResponse(JsonElement Options);
-
 internal enum PasskeyCheck
 {
     Right,

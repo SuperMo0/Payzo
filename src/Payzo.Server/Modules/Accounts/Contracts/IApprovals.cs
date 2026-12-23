@@ -7,6 +7,12 @@ namespace Payzo.Server.Modules.Accounts.Contracts;
 public interface IApprovals
 {
     /// <summary>
+    /// Answers what the browser needs to approve exactly this with Face ID or a fingerprint (<see cref="PasskeyOptionsResponse"/>).
+    /// It works once, for five minutes. If Face ID is turned off for this phone, the answer is a problem that says so.
+    /// </summary>
+    Task<IResult> AskPhoneAsync(ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Checks a proof that came with the request that does the thing. Wrong PINs count together with all others of this
     /// person. A passkey counts only if it signed the challenge that was made for exactly this subject.
     /// </summary>

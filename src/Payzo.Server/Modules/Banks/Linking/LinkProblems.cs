@@ -3,7 +3,7 @@ using Payzo.Server.Operations;
 
 namespace Payzo.Server.Modules.Banks.Linking;
 
-/// <summary>Why a link didn't work. The app says for each what to do next.</summary>
+/// <summary>Why a link didn't work, or can't be changed. The app says for each what to do next.</summary>
 internal static class LinkProblems
 {
     /// <summary>
@@ -30,6 +30,17 @@ internal static class LinkProblems
 
     public static ProblemHttpResult AnotherPerson =>
         Problems.Problem("another-person", "This Payzo account belongs to somebody else at the bank.", StatusCodes.Status409Conflict);
+
+    /// <summary>The same for an account of somebody else, so nobody learns which there are.</summary>
+    public static ProblemHttpResult UnknownAccount =>
+        Problems.Problem("unknown-account", "The person has no such account.", StatusCodes.Status404NotFound);
+
+    public static ProblemHttpResult ChooseReceivingAccount =>
+        Problems.Problem("choose-receiving-account", "Money arrives in this account. Say in which other one it does from now on.", StatusCodes.Status409Conflict);
+
+    /// <summary>Payzo still needs the permission for it.</summary>
+    public static ProblemHttpResult PaymentUnderway => Problems.Problem(
+        "payment-underway", "A payment from this account is still on its way. The account can be removed when it has arrived or was refused.", StatusCodes.Status409Conflict);
 
     public static ProblemHttpResult TooManyLinks(HttpContext context, TimeSpan wait) =>
         Problems.TooMany(context, "too-many-links", "Too many links were started.", wait);

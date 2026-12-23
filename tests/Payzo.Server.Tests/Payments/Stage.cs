@@ -160,13 +160,9 @@ internal sealed class Stage : IAsyncDisposable
         await scope.ServiceProvider.GetRequiredService<PaymentCarrier>().CarryAsync(payment, place, TestContext.Current.CancellationToken);
     }
 
-    /// <summary>What somebody hears who wants to remove their account. "" if nothing is in the way.</summary>
-    public async Task<string> WhyNotRemoveAsync(Person person)
-    {
-        await using var scope = _payzo.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(await IdOfAsync(person));
-        var refusal = await scope.ServiceProvider.GetRequiredService<IPaymentsUnderway>().WhyNotRemoveAsync(person.Account, TestContext.Current.CancellationToken);
-        return (refusal as ProblemHttpResult)?.ProblemDetails.Type?.Replace("/problems/", "", StringComparison.Ordinal) ?? "";
-    }
+    /// <summary>Takes somebody's only account away, as if they had removed it, also if Payzo wouldn't let them.</summary>
+    public Task RemoveAccountAsync(Person person) =>
+        AskAsync($"delete from banks.receiving_accounts where account_id = '{person.Account}'; delete from banks.linked_accounts where id = '{person.Account}'");
 
     /// <summary>What a copy of the server does right before an instruction goes out.</summary>
     public Task<bool> MayGoOutAsync(Guid payment) => WithStoreAsync(payment, (store, _) => store.NoteSendingAsync(payment, TestContext.Current.CancellationToken));

@@ -923,6 +923,7 @@
           "OpenTelemetry.Instrumentation.AspNetCore": "[1.22.0, )",
           "OpenTelemetry.Instrumentation.Runtime": "[1.22.0, )",
           "Polly": "[7.2.4, )",
+          "Quartz.Extensions.Hosting": "[4.10.0, )",
           "Sodium.Core": "[1.4.1, )",
           "StackExchange.Redis": "[3.6.0, )",
           "libphonenumber-csharp": "[9.0.45, )"

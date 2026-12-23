@@ -330,9 +330,11 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
         var intent = await payer.IntentAsync(await server.NewPersonAsync(), 100);
         (string Endpoint, string Body)[] tried =
         [
+            ("POST /api/v1/account-removals", """{ "account": "01938f00-0000-7000-8000-000000000001", "pin": "999111" }"""),
             ("POST /api/v1/approvals", """{ "for": "changePin", "pin": "999111" }"""),
             ("POST /api/v1/payments", $$"""{ "intentId": "{{intent}}", "pin": "999111" }"""),
             ("POST /api/v1/session/unlock", """{ "pin": "999111" }"""),
+            ("PUT /api/v1/receiving-account", """{ "account": "01938f00-0000-7000-8000-000000000001", "pin": "999111" }"""),
         ];
 
         var takingOne = server.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()

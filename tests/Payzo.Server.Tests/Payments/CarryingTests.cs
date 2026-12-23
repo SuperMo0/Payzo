@@ -271,36 +271,17 @@ public sealed class CarryingTests(PayzoServer server)
         Assert.Equal(asked, stage.Messenger.AllQuestions.Length);
     }
 
-    /// <summary>What #33 asks before it removes an account. Only a payment from it that may still have to be sent is in the way.</summary>
-    [Fact]
-    public async Task An_account_can_be_removed_once_no_payment_from_it_is_on_its_way()
-    {
-        await using var stage = Stage.Build(server);
-        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
-        Assert.Equal("", await stage.WhyNotRemoveAsync(payer));
-
-        var payment = await payer.PayAsync(recipient, 50_000);
-        foreach (var (state, answer) in ((string, string)[])[
-            ("sending", "payment-underway"), ("checking", "payment-underway"), ("settled", ""), ("completed", ""), ("refused", ""), ("returned", "")])
-        {
-            await stage.AskAsync($"update payments.payments set state = '{state}' where id = '{payment}'");
-            Assert.Equal((state, answer), (state, await stage.WhyNotRemoveAsync(payer)));
-            Assert.Equal((state, ""), (state, await stage.WhyNotRemoveAsync(recipient))); // it needs nothing from their account
-        }
-    }
-
     /// <summary>
-    /// The person removes the account in the moment in which they pay: when somebody looked, nothing was on its way. Then Payzo
-    /// can't send anything any more, but it can still ask. What is never sent never moves.
+    /// The account is gone although a payment from it was on its way, for example because somebody has changed it in the database.
+    /// Then Payzo can't send anything any more, but it can still ask. What is never sent never moves.
     /// </summary>
     [Fact]
     public async Task If_the_account_is_removed_before_anything_was_sent_the_payment_ends_as_refused()
     {
         await using var stage = Stage.Build(server);
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
-        Assert.Equal("", await stage.WhyNotRemoveAsync(payer));
         var payment = await payer.PayAsync(recipient, 50_000);
-        await stage.AskAsync($"delete from banks.linked_accounts where id = '{payer.Account}'");
+        await stage.RemoveAccountAsync(payer);
 
         // Payzo knows by itself that nothing has gone out, and so that nothing ever will. Nobody has to wait for a bank.
         Assert.Equal("refused", await stage.TurnAsync(payment));
@@ -368,7 +349,7 @@ public sealed class CarryingTests(PayzoServer server)
         (stage.Messenger.Orders, stage.Messenger.Questions) = (Messenger.AnswerLost, Messenger.Lost);
         await stage.TurnAsync(payment);
         await (how == "the account is removed"
-            ? stage.AskAsync($"delete from banks.linked_accounts where id = '{payer.Account}'")
+            ? stage.RemoveAccountAsync(payer)
             : server.AskAsync($"delete from core.links where account_number = '{payer.AccountNumber}'", "test_bank_core"));
 
         // The bank is silent for a while. By then, "I don't know it" would count.
@@ -882,7 +863,7 @@ public sealed class CarryingTests(PayzoServer server)
     private async Task<Person> MoveToCloudAsync(Stage stage, Person person)
     {
         await using var usual = server.Start(settings: server.QuietDatabase);
-        await stage.AskAsync($"delete from banks.linked_accounts where id = '{person.Account}'");
+        await stage.RemoveAccountAsync(person);
         var browser = person.Browser.Copy(usual.Http);
         Assert.Equal(HttpStatusCode.NoContent, (await browser.LinkAsync(server.Bank, "cloud")).Status);
         return person with

@@ -23,7 +23,7 @@ internal static class GetBalance
                 var account = (await accounts.AllAsync(cancellationToken)).SingleOrDefault(one => one.Id == id);
                 if (account is null)
                 {
-                    return BalanceProblems.UnknownAccount;
+                    return LinkProblems.UnknownAccount;
                 }
 
                 if (!account.Bank.Abilities.Contains(BankAbility.LiveBalance))

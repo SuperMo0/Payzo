@@ -12,14 +12,21 @@ import { Security } from "./security"
 import { SignOut } from "./sign-out"
 import "./me-words"
 
-/** `children` are what other features add, below the choices. */
-export function MeScreen({ children }: { children?: ReactNode }) {
+type MeProps = {
+  /** The person's bank accounts. */
+  accounts: ReactNode
+  /** What other features add, below the choices. */
+  children?: ReactNode
+}
+
+export function MeScreen({ accounts, children }: MeProps) {
   const { t } = useTranslation()
   const { digits, theme } = useLook()
   return (
     <Screen title={t("tabs.me")}>
       <div className="flex flex-col gap-3">
         <MyPhone />
+        {accounts}
         <Security />
         <Card className="flex flex-col gap-5">
           <LanguageChoice />

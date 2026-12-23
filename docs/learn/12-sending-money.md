@@ -32,7 +32,7 @@ prepared ──PIN──▶ sending ──▶ completed        the money is ther
 
 ## Ideas worth knowing
 
-**First show it, then sign it.** When you tap "next", nothing moves. The server writes down exactly what you see: this account, this person, this amount. That is called a **payment intent**. Your PIN approves *that*, and the request with the PIN doesn't even have an amount in it. So nobody can show you 100 lira and let you sign for 1,000. After two minutes it is over, because a price you agreed to an hour ago may not be what you want now.
+**First show it, then sign it.** When you tap "next", nothing moves. The server writes down exactly what you see: this account, this person, this amount. That is called a **payment intent**. Your PIN approves *that*, and the request with the PIN doesn't even have an amount in it. So nobody can show you 100 lira and let you sign for 1,000. After two minutes it is over, because a price you agreed to an hour ago may not be what you want now. And if Huda has chosen another account in these two minutes, with another name on it, your PIN counts for nothing: you agreed to the name that you saw.
 
 **"It failed" is a dangerous sentence.** You call a friend and say "please pay Huda 500". The line goes dead. Did they hear you? If you say "it failed" and pay her yourself, she may get 1,000. If you say "it's done", she may get nothing. The only honest answer is "I don't know, I'll ask". Computers have this problem all the time, and there is no trick that makes it go away. So Payzo has a state for it: **checking**. An error message, a lost connection or silence never means "refused". Only the bank's own signed answer ends a payment.
 

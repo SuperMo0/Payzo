@@ -47,9 +47,12 @@ internal static class PaymentProblems
     public static ProblemHttpResult PinNeeded =>
         Problems.Problem("pin-needed", "A payment is approved with the PIN for now, and not with Face ID or a fingerprint.");
 
-    /// <summary>For an account that somebody wants to remove.</summary>
-    public static ProblemHttpResult PaymentUnderway =>
-        Problems.Problem("payment-underway", "A payment from this account is still on its way. The account can be removed when it has arrived or was refused.", StatusCodes.Status409Conflict);
+    /// <summary>
+    /// The recipient gets money in another account since this was prepared, or its bank has another name for them. The person has to
+    /// see that name first.
+    /// </summary>
+    public static ProblemHttpResult RecipientChanged =>
+        Problems.Problem("recipient-changed", "The recipient's account has changed since this payment was prepared. Prepare it again.", StatusCodes.Status409Conflict);
 
     public static ProblemHttpResult UnknownPayment =>
         Problems.Problem("unknown-payment", "The person has no such payment.", StatusCodes.Status404NotFound);

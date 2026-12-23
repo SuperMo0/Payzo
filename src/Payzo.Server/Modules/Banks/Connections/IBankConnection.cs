@@ -31,8 +31,13 @@ internal interface IBankConnection
     /// <param name="answer">What came back.</param>
     /// <param name="phoneNumber">The number that the customer has proven. The bank says only whether it knows the person by it.</param>
     /// <param name="browser">The person's request.</param>
+    /// <param name="onPermission">
+    /// Gets what <see cref="GiveBackAsync"/> needs, as soon as the bank has given a permission and before anything else is asked.
+    /// Whoever calls this method then sees to it that the permission goes back if it isn't used, also after an exception.
+    /// </param>
     /// <exception cref="BankConnectionException">The person didn't agree, the answer doesn't count, or the bank didn't answer.</exception>
-    Task<LinkedAtBank> FinishLinkAsync(LinkReturn answer, string phoneNumber, HttpContext browser, CancellationToken cancellationToken);
+    Task<LinkedAtBank> FinishLinkAsync(
+        LinkReturn answer, string phoneNumber, HttpContext browser, Func<Bank, string, Task> onPermission, CancellationToken cancellationToken);
 
     /// <summary>
     /// Asks what can be spent now from an account. Only a bank with <see cref="BankAbility.LiveBalance"/> can say it.

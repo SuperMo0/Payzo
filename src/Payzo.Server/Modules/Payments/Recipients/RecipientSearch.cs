@@ -11,10 +11,12 @@ namespace Payzo.Server.Modules.Payments.Recipients;
 
 /// <summary>Somebody who can be paid.</summary>
 /// <param name="CustomerId">Only for the server.</param>
-/// <param name="Name">The full name. The payer sees it before they approve.</param>
-/// <param name="Account">Where the money goes. The payer never sees it.</param>
-internal sealed record Recipient(Guid CustomerId, string Name, PaymentAccount Account)
+/// <param name="Account">Where the money goes. The payer sees nothing of it but its name.</param>
+internal sealed record Recipient(Guid CustomerId, PaymentAccount Account)
 {
+    /// <summary>The full name, as the bank of that account has it. The payer sees it before they approve.</summary>
+    public string Name => Account.Name;
+
     /// <summary>Never the name, so it can't end up in a log by accident.</summary>
     public override string ToString() => $"{CustomerId}";
 }
@@ -35,7 +37,7 @@ internal readonly record struct SearchResult(Recipient? Recipient, IResult? Refu
 /// </summary>
 internal sealed class RecipientSearch(
     IPhoneBook phones, IPaymentAccounts accounts, ICustomerProfile profile, CurrentCustomer customer, RateLimits limits, IOptions<PaymentsSettings> settings,
-    PaymentsDbContext database, Seals seals, PaymentStore payments, IServiceScopeFactory scopes)
+    PaymentsDbContext database, Seals seals, PaymentStore payments)
 {
     /// <summary>What the headers with the rest of the limit call it.</summary>
     private const string LimitName = "new-people";
@@ -67,8 +69,8 @@ internal sealed class RecipientSearch(
         }
 
         return await phones.FindAsync(number, cancellationToken) is { } person
-            && await accounts.FindReceivingAsync(person.CustomerId, cancellationToken) is { } account
-                ? new(new(person.CustomerId, person.Name, account), Refusal: null)
+            && await accounts.FindReceivingAsync(person, cancellationToken) is { } account
+                ? new(new(person, account), Refusal: null)
                 : Refuse(PaymentProblems.NotOnPayzo);
     }
 
@@ -97,12 +99,8 @@ internal sealed class RecipientSearch(
         }
 
         var id = earlier.RecipientId;
-        // Their name can be another one now, and so can the account where they get money.
-        await using var theirs = scopes.CreateScopeFor(id);
-        return await theirs.ServiceProvider.GetRequiredService<ICustomerProfile>().NameAsync(cancellationToken) is { } name
-            && await accounts.FindReceivingAsync(id, cancellationToken) is { } account
-                ? new(new(id, name, account), Refusal: null)
-                : Refuse(PaymentProblems.NotOnPayzo);
+        // They can get money in another account now, and with another name.
+        return await accounts.FindReceivingAsync(id, cancellationToken) is { } account ? new(new(id, account), Refusal: null) : Refuse(PaymentProblems.NotOnPayzo);
     }
 
     private static SearchResult Refuse(IResult refusal) => new(Recipient: null, refusal);

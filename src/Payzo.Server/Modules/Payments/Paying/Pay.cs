@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Payzo.Server.Modules.Accounts.Contracts;
+using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Modules.Payments.Intents;
@@ -20,7 +21,7 @@ internal static class Pay
     public static void MapPay(this IEndpointRouteBuilder api) =>
         api.MapPost("/payments", async (
                 PayRequest request, [FromHeader(Name = Turns.Header)] string? idempotencyKey, HttpContext context, Turns turns, IntentStore intents, IApprovals approvals,
-                ICustomerProfile profile, PaymentStore payments, PaymentSignal signal, TimeProvider time, CancellationToken cancellationToken) =>
+                IPaymentAccounts accounts, PaymentStore payments, PaymentSignal signal, TimeProvider time, CancellationToken cancellationToken) =>
             {
                 if (request.Pin is null)
                 {
@@ -50,9 +51,9 @@ internal static class Pay
                     return refusal;
                 }
 
-                var name = await profile.NameAsync(cancellationToken) ?? throw new InvalidOperationException("Somebody without a bank has prepared a payment.");
+                var from = await accounts.FindOwnAsync(intent.Intent.Row.FromAccountId, cancellationToken);
                 // From here on, nothing looks at the cancellation token: whoever hangs up now has paid all the same.
-                var answer = await payments.SaveAsync(approval, intent.Intent, name, turn, CancellationToken.None);
+                var answer = await payments.SaveAsync(approval, intent.Intent, from, turn, CancellationToken.None);
                 signal.Wake();
                 return answer;
             })

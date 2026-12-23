@@ -226,6 +226,77 @@ public sealed class PayTests(PayzoServer server)
         Assert.StartsWith("sending: bank/cloud/pending -50000, bank/jasmine/pending +50000", (await server.LedgerOfAsync(payment))[0], StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A couple gave one phone number to two banks, so his accounts and hers are in one Payzo account. Whoever pays them, and
+    /// whoever gets money from them, has to read the name of the one whose account it is. The money goes to the youngest of three.
+    /// </summary>
+    [Fact]
+    public async Task The_name_is_that_of_the_account_and_the_money_goes_where_it_should_arrive()
+    {
+        var (payer, couple) = (await server.NewPersonAsync(), await server.NewPersonAsync("jasmine"));
+        await couple.Browser.LinkAtAsync(server.Bank, "jasmine");
+        var (his, hers) = (couple.Name, "سلمى البيت الثاني"); // the test bank gives nobody this name
+        var accounts = await couple.Browser.LinkAsSomebodyElseAsync(server, couple.Phone, hers);
+        var before = await payer.PayAsync(couple, 100);
+        Assert.Equal(his, TextIn(await payer.UntilAsync(before, "completed"), "person"));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await couple.Browser.ReceiveAtAsync(accounts[2].Id)).Status);
+        var again = await payer.PrepareAgainAsync(before, 50_000);
+        Assert.Equal((hers, hers), (TextIn(await payer.PrepareAsync(couple.Phone, 200), "recipient"), TextIn(again, "recipient")));
+        var payment = (await payer.ApproveAsync(again.Body.GetProperty("id").GetGuid())).Body.GetProperty("id").GetGuid();
+        Assert.Equal(hers, TextIn(await payer.UntilAsync(payment, "completed"), "person"));
+        var there = await server.AskAsync($"select number from core.accounts join core.people on id = person_id where phone_number = '{couple.Phone}' and accounts.bank = 'cloud'", "test_bank_core");
+        Assert.Equal((25_050_000, 25_000_100), (await server.MoneyAsync(couple with { AccountNumber = there }), await server.MoneyAsync(couple)));
+
+        // And the other way round: from whom the money comes.
+        foreach (var (account, name) in ((ShownAccount, string)[])[(accounts[0], his), (accounts[2], hers)])
+        {
+            var back = await (couple with { Account = Guid.Parse(account.Id) }).PayAsync(payer, 300);
+            Assert.Equal(name, TextIn(await payer.UntilAsync(back, "completed"), "person"));
+        }
+    }
+
+    /// <summary>
+    /// Between looking and approving, the recipient lets money arrive somewhere else, or their bank corrects the name, or they have no
+    /// account any more. What the payer saw isn't true now, so they look once more.
+    /// </summary>
+    [Theory]
+    [InlineData("another account")]
+    [InlineData("another name")]
+    [InlineData("no account")]
+    public async Task Nobody_pays_an_account_or_a_name_that_they_have_not_seen(string change)
+    {
+        var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync("jasmine"));
+        var accounts = await recipient.Browser.LinkAtAsync(server.Bank, "cloud");
+        var intent = await payer.IntentAsync(recipient, 50_000);
+
+        switch (change)
+        {
+            case "another account":
+                Assert.Equal(HttpStatusCode.NoContent, (await recipient.Browser.ReceiveAtAsync(accounts[1].Id)).Status);
+                break;
+            case "another name":
+                await server.RenameAtTheBankAsync(recipient.Phone, "سلمى الاسم الجديد", "jasmine");
+                Assert.Equal(HttpStatusCode.NoContent, (await recipient.Browser.LinkAsync(server.Bank, "jasmine", Linking.UseAccount)).Status);
+                break;
+            default:
+                Assert.Equal(HttpStatusCode.NoContent, (await recipient.Browser.RemoveAsync(accounts[1].Id)).Status);
+                Assert.Equal(HttpStatusCode.NoContent, (await recipient.Browser.RemoveAsync(accounts[0].Id)).Status);
+                break;
+        }
+
+        var refused = await payer.ApproveAsync(intent);
+        Assert.Equal((HttpStatusCode.Conflict, "recipient-changed"), (refused.Status, refused.Problem));
+        Assert.Equal("0", await server.AskAsync($"select count(*) from payments.payments where intent_id = '{intent}'"));
+
+        var next = await payer.PrepareAsync(recipient.Phone, 50_000);
+        Assert.Equal(change == "no account" ? "not-on-payzo" : null, next.Problem);
+        if (next.Problem is null)
+        {
+            Assert.Equal(HttpStatusCode.Created, (await payer.ApproveAsync(next.Body.GetProperty("id").GetGuid())).Status);
+        }
+    }
+
     /// <summary>Making an intent names the recipient too. So it counts like looking somebody up, and not twice.</summary>
     [Fact]
     public async Task Preparing_a_payment_is_no_way_around_the_limit_for_looking_people_up()

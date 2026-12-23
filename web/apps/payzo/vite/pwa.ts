@@ -59,7 +59,7 @@ export const pwa = () =>
     injectManifest: {
       rollupFormat: "iife",
       // Everything a screen can need. What is of no use without a connection stays out: the guide to
-      // add the app, telemetry, the sign-in, linking a bank, and changing the PIN or Face ID. The lock screen stays in,
+      // add the app, telemetry, the sign-in, linking a bank or changing something about an account, and changing the PIN or Face ID. The lock screen stays in,
       // because it is the first screen after five minutes. `pnpm size` has a limit for the whole, with
       // the same names in `.size-limit.json`.
       // Of the pictures only the logo in 3D, which stands on Home, and not its WebP copy for old phones,
@@ -72,7 +72,7 @@ export const pwa = () =>
         "**/{install-guide,telemetry}-*",
         "**/{sign-in,steps,use-steps,received-code,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id,approval,approvalResponse.zod}-*",
         "**/pin-????????.js", // the step of the sign-in, and not the `pin-pad` of the lock screen
-        "**/{link,bank-link}[-.]*",
+        "**/{link,bank-link,me_.account}[-.]*",
         "**/{banks,bank-links,finish-link,words}-*",
       ],
       manifestTransforms: [

@@ -14,6 +14,11 @@ namespace Payzo.Server.Modules.Accounts.Approvals;
 internal sealed class Proofs(
     CustomerDirectory customers, PinTurns turns, PasskeyCeremonies passkeys, CurrentCustomer customer, CurrentSession session, SignInLog log) : IApprovals
 {
+    public async Task<IResult> AskPhoneAsync(ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken) =>
+        await passkeys.AskAsync(subject, context, cancellationToken) is { } options
+            ? Results.Ok(new PasskeyOptionsResponse(options))
+            : AccountProblems.NoPasskey;
+
     public async Task<ApprovalCheck> CheckAsync(
         Proof proof, ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken)
     {

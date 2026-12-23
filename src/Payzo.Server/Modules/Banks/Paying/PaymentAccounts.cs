@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Banks.Connections;
 using Payzo.Server.Modules.Banks.Contracts;
@@ -15,11 +16,13 @@ internal sealed class PaymentAccounts(LinkedAccounts accounts, BankConnections b
     public async Task<PaymentAccount?> FindReceivingAsync(Guid customer, CancellationToken cancellationToken)
     {
         await using var theirs = scopes.CreateScopeFor(customer);
-        // The oldest, until people can choose (#33).
-        return await theirs.ServiceProvider.GetRequiredService<LinkedAccounts>().AllAsync(cancellationToken) is [var oldest, ..] ? Of(oldest) : null;
+        return Of((await theirs.ServiceProvider.GetRequiredService<LinkedAccounts>().AllAsync(cancellationToken)).SingleOrDefault(account => account.Receives));
     }
+
+    public async Task<PaymentAccount?> FindReceivingAsync(DatabaseFacade transaction, Guid customer, CancellationToken cancellationToken) =>
+        Of(await accounts.FindReceivingAsync(transaction, customer, cancellationToken));
 
     public string NameOf(string bank) => banks.Find(bank)?.Bank.Name ?? bank;
 
-    private static PaymentAccount? Of(UsableAccount? account) => account is null ? null : new(account.Id, account.Bank.Id, account.Number);
+    private static PaymentAccount? Of(UsableAccount? account) => account is null ? null : new(account.Id, account.Bank.Id, account.Number, account.Name);
 }

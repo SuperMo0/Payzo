@@ -42,6 +42,8 @@ public sealed class AccessTests(PayzoServer server)
     {
         { "DELETE", "/me/passkey", null },
         { "DELETE", "/session", null },
+        { "POST", "/account-removals", """{ "account": "01938f00-0000-7000-8000-000000000001", "pin": "481516" }""" },
+        { "POST", "/account-removals/options", """{ "account": "01938f00-0000-7000-8000-000000000001" }""" },
         { "POST", "/approvals", """{ "for": "changePin", "pin": "481516" }""" },
         { "POST", "/approvals/options", """{ "for": "changePin" }""" },
         { "POST", "/bank-links", """{ "bankId": "jasmine" }""" },
@@ -50,6 +52,7 @@ public sealed class AccessTests(PayzoServer server)
         { "POST", "/me/passkey/options", null },
         { "POST", "/payment-intents", """{ "fromAccountId": "019b0000-0000-7000-8000-000000000001", "phone": "0944123456", "amount": 100 }""" },
         { "POST", "/payments", """{ "intentId": "019b0000-0000-7000-8000-000000000001", "pin": "481516" }""" },
+        { "POST", "/receiving-account/options", """{ "account": "01938f00-0000-7000-8000-000000000001" }""" },
         { "POST", "/recipients/search", """{ "phone": "0944123456" }""" },
         { "POST", "/session/activity", null },
         { "POST", "/session/unlock", """{ "pin": "481516" }""" },
@@ -62,6 +65,7 @@ public sealed class AccessTests(PayzoServer server)
         { "POST", "/telegram/reports", "{}" },
         { "PUT", "/me/passkey", """{ "passkey": {} }""" },
         { "PUT", "/me/pin", """{ "pin": "730264" }""" },
+        { "PUT", "/receiving-account", """{ "account": "01938f00-0000-7000-8000-000000000001", "pin": "481516" }""" },
     };
 
     [Fact]

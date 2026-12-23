@@ -14,7 +14,7 @@ internal sealed class Customer : IdentityUser<Guid>
 {
     public required EncryptedText Phone { get; init; }
 
-    /// <summary>Comes from the customer's bank when they link an account, so it is empty until then.</summary>
+    /// <summary>Only for the version of the server before this one: see <see cref="Contracts.ICustomerProfile.SetNameFromBankAsync"/>.</summary>
     public EncryptedText? Name { get; init; }
 
     /// <summary>When the person said that they are 18 or older.</summary>

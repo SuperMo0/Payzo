@@ -1,18 +1,19 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
+
 namespace Payzo.Server.Modules.Payments.Contracts;
 
 /// <summary>For whoever wants to remove a linked account.</summary>
 internal interface IPaymentsUnderway
 {
     /// <summary>
-    /// Says whether a payment from this account of the current customer is on its way or being checked. Payzo needs the
-    /// account's permission to send it, so removing it has to wait. Payments to the account need nothing from it, and neither
-    /// does one whose money has left.
+    /// Whether a payment from this account of the current customer is sending or being checked. Payzo needs the account's permission
+    /// to send it, so removing it has to wait. Payments to the account need nothing from it, and neither does one whose money has
+    /// left: Payzo asks the bank about it with a permission of its own.
     /// </summary>
-    /// <remarks>
-    /// A payment can be approved right after this has said no. That does no harm: without the account it is never sent, and
-    /// ends as refused. If it was sent before, Payzo goes on asking the bank with a permission of its own.
-    /// </remarks>
+    /// <param name="transaction">
+    /// The one in which the account is removed. It has the turn for the customer's accounts, so no payment is saved meanwhile. This
+    /// only reads and never waits for anybody.
+    /// </param>
     /// <param name="linkedAccount">The id of the linked account.</param>
-    /// <returns>What to answer, or null if no payment is in the way.</returns>
-    Task<IResult?> WhyNotRemoveAsync(Guid linkedAccount, CancellationToken cancellationToken);
+    Task<bool> IsAnyFromAsync(DatabaseFacade transaction, Guid linkedAccount, CancellationToken cancellationToken);
 }
