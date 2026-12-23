@@ -41,7 +41,7 @@ export function MyAccounts({ actions, children }: MyAccountsProps) {
     )
   const all = accounts.data ?? []
   // The one that others send money to. If there is none, `ArrivesNowhere` says so, and the oldest stands there.
-  const main = all.find(({ receives }) => receives) ?? all[0]
+  const main = all.find(({ bank }) => bank) ?? all[0]
   const others = all.filter((account) => account !== main)
   return (
     <>
@@ -114,7 +114,8 @@ function Others({ accounts, main }: OthersProps) {
   const { t } = useTranslation()
   const look = useLook()
   // Two people can share a phone number. Then each account says whose it is.
-  const hasSeveralNames = accounts.some(({ name }) => name !== main.name)
+  const hasSeveralNames =
+    accounts.some(({ name }) => name !== main.name) && accounts.length > 9
   return (
     <Card className="mt-4 px-2 pt-4 pb-2 lowest:mt-3 lowest:pt-3">
       <h2 className="px-3 text-base text-muted lowest:text-sm">

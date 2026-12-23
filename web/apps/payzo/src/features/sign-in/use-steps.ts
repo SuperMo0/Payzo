@@ -46,6 +46,7 @@ export function useSteps() {
         ),
       ])
       startSession()
+      await new Promise((resolve) => setTimeout(resolve, 50))
       await (offersFaceId
         ? router.navigate({
             to: "/me/face-id",

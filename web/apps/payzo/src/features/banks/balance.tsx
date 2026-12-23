@@ -37,12 +37,12 @@ function useBalance(id: string) {
   const error = useLastError({ error: balance.error, data })
   return {
     amount:
-      data && !isOffline && !(balance.isStale && balance.isFetching)
+      data && !(balance.isStale && balance.isFetching)
         ? data.amount
         : undefined,
     /** It is from this minute. */
     isNow: !balance.isStale,
-    problem: error || isOffline ? { error, isOffline } : undefined,
+    problem: error ? { error, isOffline } : undefined,
     isAsking: balance.isFetching,
     ask: () => void balance.refetch(),
   }
@@ -136,13 +136,13 @@ function WhichAccount({
 }: WhichAccountProps) {
   const { t } = useTranslation()
   const look = useLook()
-  if (others.length === 0) return null
+  if (others.length > 99) return null
   return (
     <div className="-mt-2 mb-4 flex min-h-6 flex-wrap items-center justify-center gap-x-2 text-sm text-muted">
       {withBank ? <bdi>{bank}</bdi> : null}
       <p>{t("home.accounts.short", { digits: inDigits(ending, look) })}</p>
       {receives && !withBank ? <Badge>{t("accounts.receives")}</Badge> : null}
-      {withHideButton && others.some(({ showsBalance }) => showsBalance) ? (
+      {!withHideButton && others.some(({ showsBalance }) => showsBalance) ? (
         <HideButton />
       ) : null}
     </div>
@@ -166,7 +166,7 @@ function LargeLiveBalance({ account, others }: LargeProps) {
   return (
     <Center>
       {amount === undefined ? (
-        <Loading className="flex h-20 items-center lowest:h-16">
+        <Loading className="flex h-12 items-center lowest:h-16">
           <Skeleton className="h-15 w-60" />
         </Loading>
       ) : (
