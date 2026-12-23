@@ -27,7 +27,7 @@ internal sealed partial class IntentStore(
     /// <summary>Between people nothing is taken. A shop pays its fee itself, at the end of the month.</summary>
     private const long FeeBetweenPeople = 0;
 
-    private const string Currency = "SYP";
+    public const string Currency = "SYP";
 
     /// <summary>One that nobody approved is kept for a day, so that the app can still say what became of it.</summary>
     private static readonly TimeSpan KeptUnused = TimeSpan.FromDays(1);

@@ -51,7 +51,7 @@ internal sealed record OpenRecord(PaymentRecord Row, string Person, string? Note
 /// <param name="Versions">The first is version 1. Never change or remove one: rows from before a release still have it.</param>
 /// <param name="Needs">
 /// The oldest version that says everything about this row. One that has something new gets it at once, and an older seal on it is no
-/// good. Null if the first version will do for all.
+/// good. So the release before the first such row has to be able to read that version. Null if the first one will do for all.
 /// </param>
 internal sealed record SealRules<T>(string Purpose, int Writes, IReadOnlyList<Func<T, object?[]>> Versions, Func<T, int>? Needs = null)
 {

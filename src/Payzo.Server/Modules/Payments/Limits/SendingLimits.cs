@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Payzo.Server.Modules.Payments.Intents;
 
 namespace Payzo.Server.Modules.Payments.Limits;
 
@@ -68,7 +69,7 @@ internal sealed class SendingLimits(PaymentsDbContext database, IOptions<Payment
         }
 
         var least = limits.MinBy(limit => limit.Left);
-        return new(least.Left, "SYP", least.Kind, today, thisMonth);
+        return new(least.Left, IntentStore.Currency, least.Kind, today, thisMonth);
     }
 
     /// <summary>Never less than nothing, also if the limit was higher when the person sent this.</summary>

@@ -218,7 +218,7 @@ public sealed class SendingLimitTests(PayzoServer server)
     {
         await using var stage = Stage.Build(server);
         var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync());
-        Assert.Equal(HttpStatusCode.NoContent, (await payer.Browser.LinkAsync(stage.Bank, "cloud")).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await payer.Browser.LinkAsync(server.Bank, "cloud")).Status);
         var second = payer with { Account = (await payer.Browser.GetAsync("/linked-accounts")).Body[1].GetProperty("id").GetGuid() };
 
         await payer.PayAsync(recipient, 30_000 * Lira);
