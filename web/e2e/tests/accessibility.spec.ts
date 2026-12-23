@@ -105,6 +105,7 @@ for (const look of LOOKS) {
     await throughSignIn(page, async (screen) => {
       await test.step(screen, async () => {
         await expectOneSignal(page)
+        if (screen === "/welcome") await expectFocusInSight(page)
         await expectAccessible(page)
         await expectFits(page)
       })

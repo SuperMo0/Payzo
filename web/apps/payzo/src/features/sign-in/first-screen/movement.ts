@@ -52,12 +52,22 @@ const part = (stage: HTMLElement, name: string) =>
 const wordsOf = (stage: HTMLElement) =>
   stage.parentElement!.querySelector("[data-first-words]")
 
-/** The words and buttons come one after the other, as soon as the ground below them is there. */
-function wordsCome(stage: HTMLElement, after: number) {
-  const [under, words] = wordsOf(stage)?.children ?? []
-  move(under, [{ opacity: 0 }, { opacity: 0 }], {
-    duration: after + 340,
-  })
+/**
+ * The words and buttons come one after the other, as soon as the ground below them is there. That comes up together
+ * with the ground of the picture, from as far below.
+ */
+function wordsCome(
+  stage: HTMLElement,
+  below: number,
+  ground: KeyframeAnimationOptions,
+  after: number,
+) {
+  const words = wordsOf(stage)
+  move(
+    words,
+    [{ transform: `translateY(${below}px)` }, { transform: "none" }],
+    ground,
+  )
   for (const [i, line] of [...(words?.children ?? [])].entries())
     move(
       line,
@@ -68,13 +78,12 @@ function wordsCome(stage: HTMLElement, after: number) {
 
 /** The app opens: the ball comes up into its seat, and the logo stands up on it. */
 export function open(stage: HTMLElement) {
+  const below = part(stage, "ball")!.getBoundingClientRect().width * 1.1
+  const comesUp = { duration: 620, easing: SOFT }
   move(
     part(stage, "ground"),
-    [
-      { transform: "translateY(calc(var(--seat) * 1.1))" },
-      { transform: "none" },
-    ],
-    { duration: 620, easing: SOFT },
+    [{ transform: `translateY(${below}px)` }, { transform: "none" }],
+    comesUp,
   )
   move(
     part(stage, "ball"),
@@ -94,7 +103,7 @@ export function open(stage: HTMLElement) {
     ],
     { ...LIVELY, delay: 260 },
   )
-  wordsCome(stage, 300)
+  wordsCome(stage, below, comesUp, 300)
 }
 
 /** The dot of the logo drops onto its letter, as soon as its picture is here, and the letters stand. */
@@ -159,7 +168,7 @@ type Before = ReturnType<typeof lookAt>
 function wordsAsPicture(words: Element) {
   const { top, left, width } = words.getBoundingClientRect()
   const copy = words.cloneNode(true) as HTMLElement
-  copy.firstElementChild!.remove() // its ground
+  copy.classList.remove("bg-structure")
   copy.inert = true
   copy.dir = document.dir
   copy.style.cssText = `position: fixed; margin: 0; top: ${top}px; left: ${left}px; width: ${width}px`
@@ -167,20 +176,18 @@ function wordsAsPicture(words: Element) {
 }
 
 /** From the old size and place of the ball to the new one, with everything that hangs on it. */
-function resize(stage: HTMLElement, { ball }: Before, delay: number) {
+function resize(stage: HTMLElement, { ball }: Before, delay = 0) {
   const now = part(stage, "ball")!.getBoundingClientRect()
   const x = ball.x + ball.width / 2 - (now.x + now.width / 2)
   const y = ball.y + ball.height / 2 - (now.y + now.height / 2)
-  return move(
+  const options = { duration: 640, delay, easing: IN_AND_OUT }
+  const transform = `translate(${x}px, ${y}px) scale(${ball.width / now.width})`
+  const resizing = move(
     part(stage, "place"),
-    [
-      {
-        transform: `translate(${x}px, ${y}px) scale(${ball.width / now.width})`,
-      },
-      { transform: "none" },
-    ],
-    { duration: 640, delay, easing: IN_AND_OUT },
+    [{ transform }, { transform: "none" }],
+    options,
   )
+  return { resizing, below: y, options }
 }
 
 const IN_THE_BALL =
@@ -201,13 +208,13 @@ export function shrink(stage: HTMLElement, before: Before) {
     stage.append(before.words)
     fadeAway(before.words, 150)
   }
-  const shrinking = resize(stage, before, 170)
-  if (shrinking) settleAfter(shrinking)
+  const { resizing } = resize(stage, before, 170)
+  if (resizing) settleAfter(resizing)
 }
 
 /** Somebody goes back: the bar grows until it is the first screen, and the things come out of the ball. */
 export function grow(stage: HTMLElement, before: Before) {
-  resize(stage, before, 0)
+  const { below, options } = resize(stage, before)
   for (const [i, thing] of stage.querySelectorAll("[data-thing]").entries())
     move(
       thing,
@@ -218,7 +225,7 @@ export function grow(stage: HTMLElement, before: Before) {
       ],
       { ...LIVELY, delay: 260 + i * 40 },
     )
-  wordsCome(stage, 240)
+  wordsCome(stage, below, options, 240)
 }
 
 /**

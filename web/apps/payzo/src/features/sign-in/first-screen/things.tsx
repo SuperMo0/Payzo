@@ -47,7 +47,10 @@ export const Things = ({
           fetchPriority="low"
           className="w-full"
           onLoad={({ currentTarget }) => {
-            onArrive(currentTarget.closest("[data-thing]")!, place)
+            const arrive = () => {
+              onArrive(currentTarget.closest("[data-thing]")!, place)
+            }
+            currentTarget.decode().then(arrive, arrive)
           }}
         />
       </picture>

@@ -172,7 +172,10 @@ function Picture({
         height={size[1]}
         fetchPriority="low"
         decoding={areKnown ? "sync" : "async"}
-        onLoad={onLoad}
+        // Drawn only once it is ready, so that a slow phone doesn't show the ball without it for a moment.
+        onLoad={({ currentTarget }) => {
+          currentTarget.decode().then(onLoad, onLoad)
+        }}
         className={className}
       />
     </picture>

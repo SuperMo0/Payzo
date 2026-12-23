@@ -169,8 +169,8 @@ for (const theme of ["light", "dark"] as const)
     test.describe(`with ${pixels} pixels to one, ${theme}`, () => {
       test.use({ deviceScaleFactor: pixels, colorScheme: theme })
 
-      /** The colours in this narrow strip of the screen. */
-      async function coloursIn(
+      /** The colour of this narrow strip of the screen, and how much any point in it differs from that, of 255. */
+      async function colourOf(
         page: Page,
         clip: { x: number; y: number; height: number },
       ) {
@@ -183,10 +183,10 @@ for (const theme of ["light", "dark"] as const)
           const context = canvas.getContext("2d")!
           context.drawImage(image, 0, 0)
           const { data } = context.getImageData(0, 0, image.width, image.height)
-          const seen = new Set<string>()
-          for (let i = 0; i < data.length; i += 4)
-            seen.add(data.slice(i, i + 3).join())
-          return [...seen]
+          let spread = 0
+          for (const [i, value] of data.entries())
+            spread = Math.max(spread, Math.abs(value - data[i % 4]!))
+          return { colour: [...data.slice(0, 3)], spread }
         }, picture.toString("base64"))
       }
 
@@ -198,16 +198,17 @@ for (const theme of ["light", "dark"] as const)
         const { x, y, width, height } = (await scan(page).boundingBox())!
 
         // Straight down beside the ball, from above the bar to the rim of the place.
-        const gap = await coloursIn(page, { x: x - 4, y, height: height / 2 })
+        const gap = await colourOf(page, { x: x - 4, y, height: height / 2 })
         // The bar itself, between Scan and the sign beside it, from below its edge to the bottom.
-        const bar = await coloursIn(page, {
+        const bar = await colourOf(page, {
           x: x + width / 2 + 52,
           y: y + height / 2,
           height: 66,
         })
 
-        expect(gap).toHaveLength(1)
-        expect(bar).toHaveLength(1)
-        expect(bar).not.toEqual(gap)
+        // Chrome itself lets a plain ground vary by one.
+        expect(gap.spread).toBeLessThan(3)
+        expect(bar.spread).toBeLessThan(3)
+        expect(bar.colour).not.toEqual(gap.colour)
       })
     })

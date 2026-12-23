@@ -69,10 +69,13 @@ watchUse()
 
 // Whoever isn't signed in sees the first screen next. Its code comes while the server is asked for the rest.
 void whoIsSignedIn()
-  .then(async (who) => {
+  .then((who) => {
     if (who !== "nobody") return
-    await router.loadRouteChunk(router.routesById["/_visitor"])
-    await router.loadRouteChunk(router.routesById["/_visitor/welcome"])
+    return Promise.all(
+      (["/_visitor", "/_visitor/welcome"] as const).map(async (id) =>
+        router.loadRouteChunk(router.routesById[id]),
+      ),
+    )
   })
   .catch(() => undefined) // the screen asks again, and shows the error
 

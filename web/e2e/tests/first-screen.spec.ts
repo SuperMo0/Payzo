@@ -99,13 +99,31 @@ visitor(
         property,
       )
 
-    // Somebody who is faster than the movement ends it.
     await number(page).tap()
     await page.keyboard.type("0944")
     await expect(number(page)).toHaveValue("0944")
     await settled(page)
   },
 )
+
+visitor("a tap ends the movement of Start", async ({ page }) => {
+  await page.goto("/")
+  await settled(page)
+
+  // All in one go, because the whole movement takes less than a second.
+  const [before, after] = await page.evaluate(async () => {
+    const shrinking = () =>
+      document.querySelector("[data-part=place]")!.getAnimations().length
+    document.querySelector<HTMLElement>("main a[href='/sign-in']")!.click()
+    while (!document.querySelector("[data-stage=bar]"))
+      await new Promise(requestAnimationFrame)
+    const before = shrinking()
+    window.dispatchEvent(new PointerEvent("pointerdown"))
+    return [before, shrinking()]
+  })
+
+  expect([before, after]).toEqual([1, 0])
+})
 
 visitor(
   "after Start, the number can be typed at once, and going back brings the first screen",
