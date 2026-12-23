@@ -410,7 +410,15 @@ internal sealed partial class GatewayConnection(
             throw;
         }
 
-        return await kept.KeepAsync(message, cancellationToken) ? said : throw new BadMessageException("Its number stands for another message already.");
+        try
+        {
+            return await kept.KeepAsync(message, cancellationToken) ? said : throw new BadMessageException("Its number stands for another message already.");
+        }
+        catch (System.Data.Common.DbException error)
+        {
+            NotKept(payment, error);
+            return said;
+        }
     }
 
     /// <summary>Sends a signed message, and opens the signed answer to it.</summary>
