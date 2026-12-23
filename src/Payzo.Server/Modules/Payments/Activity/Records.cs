@@ -96,6 +96,7 @@ internal sealed class Records(PaymentsDbContext database, Seals seals, IPaymentA
         {
             if (await database.Payments.AsNoTracking().SingleOrDefaultAsync(one => one.Id == payment, cancellationToken) is not { } row)
             {
+                log.PaymentGone(payment);
                 return null;
             }
 

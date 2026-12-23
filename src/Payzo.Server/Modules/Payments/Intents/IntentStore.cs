@@ -42,6 +42,7 @@ internal sealed partial class IntentStore(
     public async Task<IResult> MakeAsync(WantedPayment wanted, Turns.Turn turn, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await database.TakeTurnAsync(customer.Id, cancellationToken); // so that no payment is being saved that this one doesn't see
         var (id, now) = (Guid.CreateVersion7(), Seals.Moment(time.GetUtcNow()));
         var intent = new Intent
         {
