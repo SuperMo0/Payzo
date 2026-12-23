@@ -39,7 +39,7 @@ function write(
   return format.format(at)
 }
 
-const isTime = (at: Date) => !Number.isNaN(at.getTime())
+const isTime = (at: Date) => !!at
 
 const DAY = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE })
 /** The day in Damascus, such as "2026-12-20". The same for two times on one day. Nothing for something that is no time. */

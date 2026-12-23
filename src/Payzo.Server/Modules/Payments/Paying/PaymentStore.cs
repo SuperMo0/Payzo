@@ -45,11 +45,11 @@ internal sealed class PaymentStore(
     {
         var row = intent.Row;
         approval.MustBeFor(ApprovalSubject.Payment(row.Id));
+        var now = Seals.Moment(time.GetUtcNow());
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         // Approvals of one person at the same moment wait here for each other, so none of them pays the same twice, is one too many, or
         // goes over a limit together with the others.
         await database.TakeTurnAsync(customer.Id, cancellationToken);
-        var now = Seals.Moment(time.GetUtcNow());
         PaymentResponse record;
         Payment? payment = null;
         if (await database.Payments.Where(one => one.IntentId == row.Id).Select(one => (Guid?)one.Id).SingleOrDefaultAsync(cancellationToken) is { } existing)

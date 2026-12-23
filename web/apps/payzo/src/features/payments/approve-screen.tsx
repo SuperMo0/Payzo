@@ -367,6 +367,13 @@ function useApprove(intent: IntentResponse) {
   const wordsFor = useErrorWords()
   const queryClient = useQueryClient()
   const { setDraft, setApproval, setAgain } = usePaying()
+  const isHere = useRef(true)
+  useEffect(() => {
+    isHere.current = true
+    return () => {
+      isHere.current = false
+    }
+  }, [])
   const { id } = intent
   const queryKey = getGetPaymentIntentQueryKey(id)
 
@@ -440,10 +447,13 @@ function useApprove(intent: IntentResponse) {
       const payment = await pay({ intentId: id, pin }, withKey(id))
       // What the server was asked before that is out of date, however late its answer comes.
       await queryClient.cancelQueries({ queryKey })
-      const known = queryClient.setQueryData<IntentResponse>(
-        queryKey,
-        (intent) => intent && { ...intent, paymentId: payment.id },
-      )
+      const known =
+        !isHere.current ||
+        queryClient.setQueryData<IntentResponse>(
+          queryKey,
+          (intent) => intent && { ...intent, paymentId: payment.id },
+        )
+      if (!isHere.current) setApproval(undefined)
       // The app has forgotten all answers meanwhile, because somebody unlocked another tab. Then the server says it once more.
       if (!known) note("unanswered")
       return undefined

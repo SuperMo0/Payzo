@@ -131,9 +131,9 @@ function AmountSteps({ draft }: { draft: Draft }) {
   const accounts = useGetLinkedAccounts()
   /** The account that stood here first. If it goes away meanwhile, another one never takes its place without a word. */
   const [seen, setSeen] = useState<string>()
-  const from = draft.from ?? seen
+  const { from } = draft
   const account = chosenOf(accounts.data ?? [], from, draft)
-  if (account && !from) setSeen(account.id)
+  if (account && !seen) setSeen(account.id)
   const isGone = !!account && !!from && account.id !== from
   // Asking a bank for a balance can cost something, so it isn't asked for somebody who hides it.
   const wantsBalance = !!account?.showsBalance && look.balance !== "hidden"

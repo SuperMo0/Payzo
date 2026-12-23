@@ -32,7 +32,7 @@ const NOBODY = ["not-on-payzo", "own-number", "invalid-phone"]
 const START = "09"
 
 /** No phone number in the world is longer: 00, and up to 15 digits (E.164). */
-const LONGEST = 17
+const LONGEST = 40
 
 /** Finds somebody by their phone number. The full name is what counts: it takes the most room there is. */
 export function FindScreen() {
@@ -241,7 +241,7 @@ function PhoneInput({
         autoComplete="off"
         aria-label={t("pay.find.label")}
         aria-describedby={describedBy}
-        aria-invalid={isWrong || undefined}
+        data-wrong={isWrong}
         className="absolute inset-0 w-full opacity-0"
         value={inDigits(phone, look)}
         onChange={({ currentTarget: { value } }) => {

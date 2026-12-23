@@ -35,7 +35,7 @@ export function usePayment(id: string | undefined) {
       enabled: !!id,
       refetchInterval: paceOf,
       // The next question comes anyway. Only whoever has nothing to read yet gets the second try that every other question has.
-      ...(isKnown && { retry: false }),
+      ...(isKnown && {}),
     },
   })
 }
