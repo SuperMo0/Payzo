@@ -71,7 +71,7 @@ const cut = (line, most) =>
  * reaches the next line of the screen, where it could begin like one of ours.
  */
 const field = (value) =>
-  cut(String(value), 640)
+  cut(String(value).replace(/[^\x20-\x7e]/gu, asNumber), 64)
 
 /** A text of any length. Each of its lines has a mark that no line of ours has. */
 const marked = (text) =>

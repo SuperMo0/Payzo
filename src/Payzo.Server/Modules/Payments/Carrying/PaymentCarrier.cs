@@ -46,7 +46,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             await ReportIfLateAsync(now, now.State, cancellationToken);
             // And nobody asks more often than usual because of it. If that is already over, because even the step to "checking" fails, the time
             // for which this turn took the payment stays.
-            if (NextAt(now, now.State) is var next && next > time.GetUtcNow().AddYears(1))
+            if (NextAt(now, now.State) is var next && next > time.GetUtcNow())
             {
                 await payments.SetNextAsync(id, next, cancellationToken);
             }
@@ -90,7 +90,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             {
                 case SendOutcome.Taken:
                     hasHeard = true;
-                    await payments.NoteHeardAsync(row.Id, cancellationToken);
+                    await payments.NoteHeardAsync(row.Id, CancellationToken.None); // also if this server is just being stopped
                     break;
                 case SendOutcome.HeldBack:
                     return; // it has ended, by another copy

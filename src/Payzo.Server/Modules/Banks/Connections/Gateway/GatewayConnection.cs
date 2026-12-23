@@ -367,7 +367,13 @@ internal sealed partial class GatewayConnection(
                 throw new InvalidOperationException("A new message has the number of an earlier one.");
             }
         }
-        catch (Exception error) when (error is not OperationCanceledException)
+        catch (OperationCanceledException error)
+        {
+            // This was time for the bank, and our own database has used it up. The log must not say that the bank was silent.
+            NotKept(message.Envelope.Kind, payment, error);
+            throw new BankConnectionException(BankProblem.NoAnswer, "It got nothing from us, because our message couldn't be kept in time.", error);
+        }
+        catch (Exception error)
         {
             NotKept(message.Envelope.Kind, payment, error);
             throw;
