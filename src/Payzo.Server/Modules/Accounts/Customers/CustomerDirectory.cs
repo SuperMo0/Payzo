@@ -140,7 +140,7 @@ internal sealed class CustomerDirectory(
         var signIn = database.Customers.Where(one => one.Id == id && (one.SignInPinsUsedUpAt == null || last == null));
         var signInHas = await signIn.Select(one => one.SignInWrongPins).SingleOrDefaultAsync(CancellationToken.None); // 0 if it has paid before
         var phone = await database.Sessions
-            .Where(one => one.CustomerId == id && (one.PinsUsedUpAt == null || one.Id == last) && one.WrongPins >= signInHas)
+            .Where(one => one.CustomerId == id && (one.PinsUsedUpAt == null || one.Id == last) && one.WrongPins > signInHas)
             .OrderByDescending(one => one.WrongPins).ThenBy(one => one.Id)
             .Select(one => (Guid?)one.Id)
             .FirstOrDefaultAsync(CancellationToken.None);

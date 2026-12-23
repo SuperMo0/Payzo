@@ -210,7 +210,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
 
         var verdict = Verdict.Of(row.State, row.LeftAt is not null, row.Amount, answer);
         if (!verdict.State.IsEnding() && answer.Says != BankSays.Refused && answer.Lines is not [] && banks.CanSayWhatArrived(order.To.Bank)
-            && place is not null)
+            && place.TryMoveTo(order.To.Bank))
         {
             var there = await banks.AskAsync(order, PaymentSide.Recipient, cancellationToken);
             if (there.DoesNotFit)
