@@ -6,8 +6,8 @@ import { type Preferences, useLook } from "./look.ts"
  * phone that is set to another one. The names of the months are those that people in Syria use.
  */
 const ZONE = "Asia/Damascus"
-const LANGUAGES = { ar: "ar-SY", en: "en-GB" }
-const DIGITS = { western: "latn", arabic: "arab" }
+export const LANGUAGES = { ar: "ar-SY", en: "en-GB" }
+export const DIGITS = { western: "latn", arabic: "arab" }
 
 const FORMS = {
   /** Such as "10:31". */
@@ -71,14 +71,5 @@ export function useDates() {
       return `${write(new Date(at), "dayOfYear", look)}${comma} ${time(at)}`
     },
     isToday: (at: string) => dayOf(at) === dayOf(new Date()),
-    /** Such as "2 minutes ago". */
-    minutesAgo: (at: string) =>
-      new Intl.RelativeTimeFormat(LANGUAGES[look.language], {
-        numeric: "auto",
-        numberingSystem: DIGITS[look.digits],
-      } as Intl.RelativeTimeFormatOptions).format(
-        -Math.max(0, Math.floor((Date.now() - Date.parse(at)) / 60_000)),
-        "minute",
-      ),
   }
 }

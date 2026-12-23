@@ -22,8 +22,10 @@
       "dist/index.html",
       "dist/assets/index-*.css",
       "dist/assets/{first-paint,index,packages,rolldown-runtime,logo,format,error-words,useMutation}-*.js",
-      "dist/assets/{_signed-in,route,update-offer,account-detail,account-words,landmark,arrow-down-left,news,use-last-error,list}-*.js",
-      "dist/assets/{lock-screen,proof-pad,pin-pad,scan-face}-*.js"
+      "dist/assets/{_signed-in,route,update-offer,account-detail,balance,customer-words,home-icons,news,use-last-error,list}-*.js",
+      "dist/assets/{payments,payment-row,kind,list-movement}-*.js",
+      "dist/assets/amount-????????.js",
+      "dist/assets/{lock-screen,proof-pad,pin-pad,keypad}-*.js"
     ],
     "limit": "170 kB"
   },

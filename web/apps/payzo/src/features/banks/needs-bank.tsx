@@ -12,6 +12,7 @@ import { useLastError } from "@/shared/api/use-last-error"
 import { Screen } from "@/shared/screen"
 import "@/shared/i18n/customer-words"
 import "./account-words"
+import "./waiting-words"
 
 type NeedsBankProps = {
   /** For a screen that has its own first row: what stands there while this one is in its place. */

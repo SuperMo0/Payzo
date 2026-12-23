@@ -44,6 +44,18 @@ export default defineConfig({
             // The first screen with its picture and movements. A customer never fetches it, and the phone doesn't
             // keep it. So the two parts of it that customers need too come in files of their own.
             { name: "logo", test: /ui\/src\/logo/, priority: 1 },
+            { name: "use-language", test: /shared\/use-language/, priority: 1 },
+            // What Home needs besides: its words and icons in two files instead of a dozen.
+            {
+              name: "customer-words",
+              test: /\/(customer|account|payment)-words\./,
+              priority: 1,
+            },
+            {
+              name: "home-icons",
+              test: /icons\/(arrow-(down-left|up-right)|landmark|ellipsis|x|clock|undo-2|octagon-exclamation-point|eye|eye-off|scan-face|delete|chevron-right)\.m?js/,
+              priority: 1,
+            },
             {
               name: "first-screen",
               test: /features\/sign-in\/(first-screen|brand-row|visitor-layout)/,

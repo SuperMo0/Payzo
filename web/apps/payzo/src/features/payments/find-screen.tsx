@@ -19,8 +19,10 @@ import { ServerError } from "@/shared/api/send"
 import { usePageTitle } from "@/shared/page-title"
 import { TopRow } from "@/shared/top-row"
 import "@/shared/i18n/customer-words"
-import { growPanel, nameComes } from "./movement"
+import { growPanel } from "./list-movement"
+import { nameComes } from "./movement"
 import { usePaying } from "./paying"
+import "@/features/banks/account-words"
 import "./pay-words"
 
 /** Only when it is new here. */

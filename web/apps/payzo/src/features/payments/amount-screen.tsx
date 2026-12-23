@@ -33,11 +33,12 @@ import { useBalance } from "@/shared/balance"
 import { useErrorWords } from "@/shared/error-words"
 import { usePageTitle } from "@/shared/page-title"
 import { TopRow } from "@/shared/top-row"
-import { growPanel } from "./movement"
+import { growPanel } from "./list-movement"
 import { type Draft, usePaying, withKey } from "./paying"
 import { PayFrom } from "./pay-from"
 import { loadSamePayment, SamePaymentSheet } from "./same-payment-lazy"
 import { ToPerson } from "./to-person"
+import "@/features/banks/account-words"
 import "./pay-words"
 
 declare module "@tanstack/react-router" {

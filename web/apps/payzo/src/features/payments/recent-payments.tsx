@@ -10,7 +10,7 @@ import { useGetLatestPayments } from "@/shared/api/generated/payments"
 import { useLastError } from "@/shared/api/use-last-error"
 import "@/shared/i18n/customer-words"
 import { isOpen } from "./kind"
-import { growsFromHere, land } from "./movement"
+import { growsFromHere, land } from "./list-movement"
 import { PaymentRow } from "./payment-row"
 import "./payment-words"
 

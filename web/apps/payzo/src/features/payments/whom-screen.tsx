@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next"
 import { useGetPeoplePaid } from "@/shared/api/generated/recipients"
 import { useLastError } from "@/shared/api/use-last-error"
 import { Screen } from "@/shared/screen"
-import { growsFromHere } from "./movement"
+import { growsFromHere } from "./list-movement"
 import "./pay-words"
 
 /** To whom? By phone number, or somebody they have paid before. Payzo names and bank accounts come with #38. */

@@ -18,7 +18,7 @@ import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
 import { Screen } from "@/shared/screen"
 import { isOpen } from "./kind"
-import { growsFromHere } from "./movement"
+import { growsFromHere } from "./list-movement"
 import { PaymentRow } from "./payment-row"
 import "./payment-words"
 

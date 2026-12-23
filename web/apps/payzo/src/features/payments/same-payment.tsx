@@ -1,5 +1,7 @@
 import { Button, buttonStyle } from "@payzo/ui/button"
 import { useDates } from "@payzo/ui/lib/dates"
+import { useLook } from "@payzo/ui/lib/look"
+import { minutesAgo } from "@payzo/ui/lib/minutes-ago"
 import { List } from "@payzo/ui/list"
 import { Sheet } from "@payzo/ui/sheet"
 import { Link } from "@tanstack/react-router"
@@ -23,7 +25,8 @@ export function SamePaymentSheet({
   onYes,
 }: SamePaymentSheetProps) {
   const { t } = useTranslation()
-  const { day, isToday, minutesAgo, when } = useDates()
+  const look = useLook()
+  const { day, isToday, when } = useDates()
   const today = isToday(payment.at)
   return (
     <Sheet
@@ -51,7 +54,7 @@ export function SamePaymentSheet({
       <List>
         <PaymentRow
           payment={payment}
-          time={today ? minutesAgo(payment.at) : when(payment.at)}
+          time={today ? minutesAgo(payment.at, look) : when(payment.at)}
           saysAll
           standsOut
         />
