@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test"
-import { tapPin } from "../customer.ts"
+import { refuse, tapPin } from "../customer.ts"
 import {
   balanceOf,
   button,
@@ -92,7 +92,7 @@ test("an error of ours after the tap isn't taken for a refusal", async ({
   // The payment is there, and then the server falls over.
   await page.route(`**${PAY}`, async (route) => {
     await route.fetch()
-    await route.fulfill({ status: 500, body: "" })
+    await refuse(route, 503, "try-later") // a name makes it no refusal
   })
   let answer = () => {}
   const wait = new Promise<void>((resolve) => (answer = resolve))

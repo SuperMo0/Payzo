@@ -58,7 +58,7 @@ export default defineConfig({
             },
             {
               name: "first-screen",
-              test: /features\/sign-in\/(first-screen|brand-row|visitor-layout)/,
+              test: /features\/sign-in\/(first-screen|brand-row|visitor-layout)|_visitor\/(sign-in\/)?route\.tsx\?/,
             },
           ],
         },

@@ -29,6 +29,8 @@ import {
 // another. unanswered.spec.ts has what goes wrong between the tap and the answer.
 
 const PAY = "**/api/v1/payments"
+/** A screen reader hears that the button is off, so Playwright would wait. People can press it all the same, to read why. */
+const TOO_EARLY = { force: true }
 const SEARCH = "**/api/v1/recipients/search"
 const alert = (page: Page) => page.getByRole("alert")
 const amounts = (page: Page) => page.getByRole("main").locator("output")
@@ -297,10 +299,10 @@ test("whatever a number leads to, the page says it, and what to do next", async 
   const status = page.getByRole("status")
   const field = page.getByRole("textbox", { name: "رقم الهاتف" })
 
-  await next.tap()
+  await next.tap(TOO_EARLY)
   await expect(status).toContainText(["اكتب رقم الهاتف أولاً."])
   await tapKeys(page, "094412")
-  await next.tap()
+  await next.tap(TOO_EARLY)
   await expect(status).toContainText(["ينقصه 4 أرقام."])
   for (let i = 0; i < 5; i++) await button(page, "حذف آخر رقم").tap()
   await tapKeys(page, "8")

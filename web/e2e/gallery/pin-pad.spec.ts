@@ -208,7 +208,7 @@ test("while something else answers, the pad stays full, and says what it waits f
   await expect(page.locator(".ball.scale-100")).toHaveCount(6)
   await expect(page.locator(".ball.motion-safe\\:animate-hop")).toHaveCount(6)
   await page.waitForTimeout(1_000) // longer than the answer takes
-  await tap(page, "1")
+  await page.keyboard.type("1")
   await expect(pad.getByRole("status")).toHaveText("نسأل البنك…")
   await expect(page.locator(".ball.scale-100")).toHaveCount(6)
 })
