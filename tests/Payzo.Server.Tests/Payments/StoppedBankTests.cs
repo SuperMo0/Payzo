@@ -74,6 +74,50 @@ public sealed class StoppedBankTests(PayzoServer server)
     }
 
     /// <summary>
+    /// The instruction went out and got lost, and the payer's bank says that it doesn't know the payment. From a bank that was stopped, that
+    /// proves nothing: perhaps it was stopped because it says so about money that still moves. So nobody reads "not sent" and pays again,
+    /// and people are told. Once the bank is allowed again, its word counts again.
+    /// </summary>
+    [Fact]
+    public async Task A_stopped_bank_that_does_not_know_a_payment_ends_nothing_until_it_is_allowed_again()
+    {
+        await using var stage = Stage.Build(server, apart: true);
+        var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
+        var payment = await payer.PayAsync(recipient, 75_000);
+        stage.Messenger.Orders = Messenger.Lost;
+        Assert.Equal("sending", await stage.TurnAsync(payment));
+
+        await using (var after = stage.StartAgain(settings: Stops(PayersBank)))
+        {
+            Assert.Equal("checking", await after.TurnAsync(payment, 16 * Minute)); // usually, "I don't know it" counts after 15
+            Assert.Equal("NoAnswer", await stage.ReportsAsync(payment));
+            Assert.Equal("checking", await after.TurnAsync(payment, TimeSpan.FromDays(2)));
+        }
+
+        Assert.Equal("refused", await stage.TurnAsync(payment, TimeSpan.FromHours(1)));
+        Assert.Equal(("sending checking refused", 1), (await stage.StepsAsync(payment), stage.Messenger.AllOrders.Length));
+        await payer.Browser.UnlockAsync(); // time has passed for this phone too
+        Assert.Equal("bankNotReached", (await payer.Browser.GetAsync($"/payments/{payment}")).Body.GetProperty("reason").GetString());
+        Assert.Equal((AllMoney, AllMoney), (await stage.MoneyAsync(payer), await stage.MoneyAsync(recipient)));
+    }
+
+    /// <summary>Whether the payer's bank ever had it, the recipient's bank has no say in. So if only that one is stopped, the payment ends as usual.</summary>
+    [Fact]
+    public async Task What_the_payers_bank_does_not_know_counts_also_when_the_other_bank_is_stopped()
+    {
+        await using var stage = Stage.Build(server, apart: true);
+        var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
+        var payment = await payer.PayAsync(recipient, 75_000);
+        stage.Messenger.Orders = Messenger.Lost;
+        Assert.Equal("sending", await stage.TurnAsync(payment));
+
+        await using var after = stage.StartAgain(settings: Stops(RecipientsBank));
+
+        Assert.Equal("refused", await after.TurnAsync(payment, 16 * Minute));
+        Assert.Equal((AllMoney, AllMoney), (await stage.MoneyAsync(payer), await stage.MoneyAsync(recipient)));
+    }
+
+    /// <summary>
     /// While new settings go out, a copy of the server with the old ones still runs. Its instruction is on its way at the very moment in which
     /// the new copy looks at the same payment.
     /// </summary>
