@@ -582,6 +582,7 @@ test("every digit counts, however somebody types: no part of a number is taken f
   await tapKeys(page, "7")
   await expect(found).toBeHidden()
   await expect(status).toContainText(["فيه رقم زائد."])
+  await expect(field).toHaveAttribute("aria-invalid", "true")
   await next.tap(TOO_EARLY)
   await expect(page).toHaveURL("/pay/phone")
   await button(page, "حذف آخر رقم").tap()

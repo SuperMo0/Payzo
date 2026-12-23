@@ -112,10 +112,13 @@ test("a phone number has a key for pasting where an amount has its point", async
   await page.keyboard.press("Tab")
   await page.keyboard.type("1.2")
   await expect(typed).toHaveText("٠٩٤٤ ١٢• •••") // no point in a number
+  // Every digit stays as it was pasted, also the country's code and one too many.
   await page.getByRole("button", { name: "Paste" }).tap()
-  await expect(typed).toHaveText("٠٩٣٣ ١٢٣ ٤٥٦")
+  await expect(typed).toHaveText("+٩٦٣ ٩٣٣ ١٢٣ ٤٥٦")
   await page.keyboard.type("7")
-  await expect(typed).toHaveText("٠٩٣٣ ١٢٣ ٤٥٦")
-  await page.getByRole("button", { name: "Delete last digit" }).tap()
-  await expect(typed).toHaveText("٠٩٣٣ ١٢٣ ٤٥•")
+  await expect(typed).toHaveText("+٩٦٣ ٩٣٣ ١٢٣ ٤٥٦ ٧")
+  for (const left of ["+٩٦٣ ٩٣٣ ١٢٣ ٤٥٦", "+٩٦٣ ٩٣٣ ١٢٣ ٤٥•"]) {
+    await page.getByRole("button", { name: "Delete last digit" }).tap()
+    await expect(typed).toHaveText(left)
+  }
 })

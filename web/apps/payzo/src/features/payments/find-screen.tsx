@@ -113,6 +113,7 @@ export function FindScreen() {
           phone={phone}
           onType={type}
           hasAnswer={!!whole}
+          isWrong={!!whatIsWrong}
           describedBy={statusId}
         />
         <div
@@ -134,9 +135,9 @@ export function FindScreen() {
               </span>
             </>
           ) : (
-            <p className="text-muted">
-              {said ??
-                whatIsWrong ??
+            <p className={whatIsWrong ? "font-bold text-danger" : "text-muted"}>
+              {whatIsWrong ??
+                said ??
                 (phone ? null : t("pay.find.hint", { start }))}
             </p>
           )}
@@ -201,12 +202,15 @@ function PhoneInput({
   phone,
   onType,
   hasAnswer,
+  isWrong,
   describedBy,
 }: {
   phone: string
   onType: (text: string) => void
   /** Something else is the largest now. */
   hasAnswer: boolean
+  /** No more digits can make it a number. The page says why. */
+  isWrong: boolean
   /** The id of what the page says about the number. */
   describedBy: string
 }) {
@@ -233,6 +237,7 @@ function PhoneInput({
         autoComplete="off"
         aria-label={t("pay.find.label")}
         aria-describedby={describedBy}
+        aria-invalid={isWrong || undefined}
         className="absolute inset-0 w-full opacity-0"
         value={inDigits(phone, look)}
         onChange={({ currentTarget: { value } }) => {

@@ -269,6 +269,12 @@ test("payments that are locked while nobody knows what became of one don't claim
   server.losesAnswerOf = PAY
   await tapPin(page)
   await expect(nobodyKnows(page)).toBeVisible()
+  // The app hears of the lock when somebody comes back to it.
+  const isLocked = page.waitForResponse("**/api/v1/me")
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
+  )
+  await isLocked
 
   await page.goBack()
 

@@ -180,6 +180,9 @@ test.describe("on a small, cheap phone", () => {
       const field = page.getByRole("textbox")
       await expect(field).toBeAttached()
       await check("the phone number, empty")
+      await field.fill("+9639441234567")
+      await expect(field).toHaveAttribute("aria-invalid", "true")
+      await check("a digit too many")
       for (const [step, status, problem, wait] of [
         ["nobody", 404, "not-on-payzo", undefined],
         ["my own number", 409, "own-number", undefined],
