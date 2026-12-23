@@ -8,6 +8,7 @@ import {
 import {
   atTheBank,
   goToBank,
+  chooseToLink,
   linkOnScreen,
   lockOnServer,
   signUp,
@@ -168,7 +169,7 @@ test("a second tap at the bank does nothing more", async ({ page }) => {
   await page.getByRole("button", { name: "أوافق" }).dblclick({ delay: 5 })
   await expect(page.getByText("تم ربط حسابك.")).toBeVisible()
 
-  await page.goto("/link")
+  await chooseToLink(page)
   await goToBank(page)
   await page.waitForURL(atTheBank)
   await expect(

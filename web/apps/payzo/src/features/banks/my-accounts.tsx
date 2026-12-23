@@ -11,6 +11,7 @@ import { useGetLinkedAccounts } from "@/shared/api/generated/linked-accounts"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
+import { ArrivesNowhere } from "./account-detail"
 import { AccountRow, LargeBalance } from "./balance"
 import { takeNews } from "./news"
 import "./account-words"
@@ -38,15 +39,19 @@ export function MyAccounts({ actions, children }: MyAccountsProps) {
         onRetry={() => void accounts.refetch()}
       />
     )
-  const [first, ...others] = accounts.data ?? []
+  const all = accounts.data ?? []
+  // The one that others send money to. If there is none, `ArrivesNowhere` says so, and the oldest stands there.
+  const main = all.find(({ receives }) => receives) ?? all[0]
+  const others = all.filter((account) => account !== main)
   return (
     <>
       <News />
-      {first ? (
+      {main ? (
         <>
-          <LargeBalance account={first} />
+          <ArrivesNowhere accounts={all} onHome />
+          <LargeBalance account={main} others={others} />
           {actions}
-          {others.length > 0 ? <Others accounts={others} /> : null}
+          {others.length > 0 ? <Others accounts={others} main={main} /> : null}
           {children}
         </>
       ) : (
@@ -95,10 +100,21 @@ function LinkFirst() {
   )
 }
 
-/** The accounts besides the large one, each with its balance. Nothing adds them up. */
-function Others({ accounts }: { accounts: LinkedAccountResponse[] }) {
+type OthersProps = {
+  accounts: LinkedAccountResponse[]
+  /** The large one. */
+  main: LinkedAccountResponse
+}
+
+/**
+ * The accounts besides the large one, each with its balance. Nothing adds them up: each number is from another bank
+ * and another moment, and some banks show none.
+ */
+function Others({ accounts, main }: OthersProps) {
   const { t } = useTranslation()
   const look = useLook()
+  // Two people can share a phone number. Then each account says whose it is.
+  const hasSeveralNames = accounts.some(({ name }) => name !== main.name)
   return (
     <Card className="mt-4 px-2 pt-4 pb-2 lowest:mt-3 lowest:pt-3">
       <h2 className="px-3 text-base text-muted lowest:text-sm">
@@ -109,9 +125,16 @@ function Others({ accounts }: { accounts: LinkedAccountResponse[] }) {
           <AccountRow
             key={account.id}
             account={account}
-            detail={t("home.accounts.short", {
-              digits: inDigits(account.ending, look),
-            })}
+            detail={
+              <>
+                {t("home.accounts.short", {
+                  digits: inDigits(account.ending, look),
+                })}
+                {hasSeveralNames ? (
+                  <bdi className="block">{account.name}</bdi>
+                ) : null}
+              </>
+            }
           />
         ))}
       </List>

@@ -30,6 +30,7 @@ import { Route as VisitorSignInCodeRouteImport } from './routes/_visitor/sign-in
 import { Route as VisitorSignInNewPinRouteImport } from './routes/_visitor/sign-in/new-pin'
 import { Route as VisitorSignInPinRouteImport } from './routes/_visitor/sign-in/pin'
 import { Route as VisitorSignInTooYoungRouteImport } from './routes/_visitor/sign-in/too-young'
+import { Route as SignedInMeAccountIdRouteImport } from './routes/_signed-in/me_.account.$id'
 
 const SignedInRouteRoute = SignedInRouteRouteImport.update({
   id: '/_signed-in',
@@ -134,6 +135,11 @@ const VisitorSignInTooYoungRoute = VisitorSignInTooYoungRouteImport.update({
   path: '/too-young',
   getParentRoute: () => VisitorSignInRouteRoute,
 } as any)
+const SignedInMeAccountIdRoute = SignedInMeAccountIdRouteImport.update({
+  id: '/me_/account/$id',
+  path: '/me/account/$id',
+  getParentRoute: () => SignedInRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof SignedInIndexRoute
@@ -155,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/sign-in/pin': typeof VisitorSignInPinRoute
   '/sign-in/too-young': typeof VisitorSignInTooYoungRoute
   '/sign-in/': typeof VisitorSignInIndexRoute
+  '/me/account/$id': typeof SignedInMeAccountIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof SignedInIndexRoute
@@ -175,6 +182,7 @@ export interface FileRoutesByTo {
   '/sign-in/pin': typeof VisitorSignInPinRoute
   '/sign-in/too-young': typeof VisitorSignInTooYoungRoute
   '/sign-in': typeof VisitorSignInIndexRoute
+  '/me/account/$id': typeof SignedInMeAccountIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -199,6 +207,7 @@ export interface FileRoutesById {
   '/_visitor/sign-in/pin': typeof VisitorSignInPinRoute
   '/_visitor/sign-in/too-young': typeof VisitorSignInTooYoungRoute
   '/_visitor/sign-in/': typeof VisitorSignInIndexRoute
+  '/_signed-in/me_/account/$id': typeof SignedInMeAccountIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -222,6 +231,7 @@ export interface FileRouteTypes {
     | '/sign-in/pin'
     | '/sign-in/too-young'
     | '/sign-in/'
+    | '/me/account/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -242,6 +252,7 @@ export interface FileRouteTypes {
     | '/sign-in/pin'
     | '/sign-in/too-young'
     | '/sign-in'
+    | '/me/account/$id'
   id:
     | '__root__'
     | '/_signed-in'
@@ -265,6 +276,7 @@ export interface FileRouteTypes {
     | '/_visitor/sign-in/pin'
     | '/_visitor/sign-in/too-young'
     | '/_visitor/sign-in/'
+    | '/_signed-in/me_/account/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -422,6 +434,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VisitorSignInTooYoungRouteImport
       parentRoute: typeof VisitorSignInRouteRoute
     }
+    '/_signed-in/me_/account/$id': {
+      id: '/_signed-in/me_/account/$id'
+      path: '/me/account/$id'
+      fullPath: '/me/account/$id'
+      preLoaderRoute: typeof SignedInMeAccountIdRouteImport
+      parentRoute: typeof SignedInRouteRoute
+    }
   }
 }
 
@@ -436,6 +455,7 @@ interface SignedInRouteRouteChildren {
   SignedInIndexRoute: typeof SignedInIndexRoute
   SignedInMeFaceIdRoute: typeof SignedInMeFaceIdRoute
   SignedInMePinRoute: typeof SignedInMePinRoute
+  SignedInMeAccountIdRoute: typeof SignedInMeAccountIdRoute
 }
 
 const SignedInRouteRouteChildren: SignedInRouteRouteChildren = {
@@ -449,6 +469,7 @@ const SignedInRouteRouteChildren: SignedInRouteRouteChildren = {
   SignedInIndexRoute: SignedInIndexRoute,
   SignedInMeFaceIdRoute: SignedInMeFaceIdRoute,
   SignedInMePinRoute: SignedInMePinRoute,
+  SignedInMeAccountIdRoute: SignedInMeAccountIdRoute,
 }
 
 const SignedInRouteRouteWithChildren = SignedInRouteRoute._addFileChildren(

@@ -1,5 +1,6 @@
 import { startLook } from "@payzo/ui/lib/look"
 import type accounts from "@/features/banks/account-words.ar.json"
+import type managing from "@/features/banks/manage-words.ar.json"
 import type linking from "@/features/banks/words.ar.json"
 import type installing from "@/features/install/install-words.ar.json"
 import type me from "@/features/me/me-words.ar.json"
@@ -10,6 +11,7 @@ import ar from "./ar.json"
 /** All words, also those that come later with their screens. */
 type AllWords = typeof ar &
   typeof accounts &
+  typeof managing &
   typeof linking &
   typeof installing &
   typeof me &

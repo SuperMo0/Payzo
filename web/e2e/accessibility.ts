@@ -21,6 +21,7 @@ export const SCREENS = [
   "/receive",
   "/activity",
   "/me",
+  "/me/account/01938f00-0000-7000-8000-000000000001", // nobody has it. The others are in accounts.spec.ts
   "/me/face-id",
   "/me/pin",
   "/link",

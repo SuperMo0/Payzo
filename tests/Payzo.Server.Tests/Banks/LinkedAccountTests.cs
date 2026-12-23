@@ -13,12 +13,13 @@ namespace Payzo.Server.Tests.Banks;
 public sealed class LinkedAccountTests(PayzoServer server)
 {
     [Fact]
-    public async Task A_stolen_database_gives_away_neither_the_account_nor_its_token()
+    public async Task A_stolen_database_gives_away_neither_the_account_nor_its_token_nor_whose_it_is()
     {
         var (_, id) = await NewCustomerWithAccountAsync();
         var account = Assert.Single(await UsableAccountsOfAsync(id));
         Assert.Equal(12, account.Number.Length);
         Assert.True(account.Access.Length > 100);
+        Assert.Contains(' ', account.Name);
 
         foreach (var table in (string[])["linked_accounts", "bank_customers"])
         {
@@ -26,7 +27,7 @@ public sealed class LinkedAccountTests(PayzoServer server)
             foreach (var value in row.RootElement.EnumerateObject().Select(value => value.Value.ToString()))
             {
                 byte[][] readings = Base64Url.IsValid(value) ? [Encoding.UTF8.GetBytes(value), Base64Url.DecodeFromChars(value)] : [Encoding.UTF8.GetBytes(value)];
-                Assert.All(readings, reading => Assert.All([account.Number, account.Access[..40]], secret =>
+                Assert.All(readings, reading => Assert.All([account.Number, account.Access[..40], .. account.Name.Split(' ')], secret =>
                     Assert.Equal(-1, reading.AsSpan().IndexOf(Encoding.UTF8.GetBytes(secret)))));
             }
         }
@@ -64,7 +65,8 @@ public sealed class LinkedAccountTests(PayzoServer server)
     [Theory]
     [InlineData("account_number")]
     [InlineData("access")]
-    [InlineData("account_number, access, account_lookup, bank")]
+    [InlineData("name")]
+    [InlineData("account_number, name, access, account_lookup, bank")]
     public async Task What_somebody_copied_from_another_customers_account_cannot_be_used(string columns)
     {
         var (victim, victimId) = await NewCustomerWithAccountAsync();
@@ -79,6 +81,20 @@ public sealed class LinkedAccountTests(PayzoServer server)
         Assert.Empty(await victim.AccountsAsync());
     }
 
+    /// <summary>Payers would see the husband's name while his wife gets the money.</summary>
+    [Fact]
+    public async Task A_name_cannot_be_copied_from_another_account_of_the_same_customer_either()
+    {
+        var browser = new Browser(server.Http);
+        var number = await browser.SignUpWithNewNumberAsync();
+        await browser.LinkAtAsync(server.Bank, "jasmine");
+        var accounts = await browser.LinkAsSomebodyElseAsync(server, number, "سلمى البيت الأول");
+
+        await ChangeAsync($"update banks.linked_accounts set name = (select name from banks.linked_accounts where id = '{accounts[0].Id}') where id = '{accounts[1].Id}'");
+
+        Assert.Equal(accounts[0], Assert.Single(await browser.ShownAccountsAsync()));
+    }
+
     [Fact]
     public async Task An_account_cannot_be_turned_into_one_of_another_bank()
     {
@@ -90,7 +106,7 @@ public sealed class LinkedAccountTests(PayzoServer server)
     }
 
     [Fact]
-    public async Task The_server_can_neither_move_nor_delete_a_link()
+    public async Task The_server_can_neither_move_a_link_nor_forget_who_somebody_is_at_a_bank()
     {
         var (_, id) = await NewCustomerWithAccountAsync();
         await using var connection = new Npgsql.NpgsqlConnection(server.AppDatabase);
@@ -99,7 +115,6 @@ public sealed class LinkedAccountTests(PayzoServer server)
         foreach (var change in (string[])[
             $"update banks.linked_accounts set customer_id = '{id}'",
             "update banks.linked_accounts set account_number = 'x'",
-            "delete from banks.linked_accounts",
             $"update banks.bank_customers set customer_id = '{id}'",
             "delete from banks.bank_customers"])
         {
@@ -107,6 +122,10 @@ public sealed class LinkedAccountTests(PayzoServer server)
             var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
             Assert.Equal(Npgsql.PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
         }
+
+        // It can delete one, and only of the customer that a request is for. Here is none.
+        await using var delete = new Npgsql.NpgsqlCommand("delete from banks.linked_accounts", connection);
+        Assert.Equal(0, await delete.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
     }
 
     private async Task<(Browser Browser, Guid Id)> NewCustomerWithAccountAsync()
@@ -124,5 +143,7 @@ public sealed class LinkedAccountTests(PayzoServer server)
         return await scope.ServiceProvider.GetRequiredService<LinkedAccounts>().AllAsync(TestContext.Current.CancellationToken);
     }
 
-    private async Task ChangeAsync(string sql) => Assert.Equal("1", await server.AskAsync($"with changed as ({sql} returning 1) select count(*) from changed"));
+    /// <summary>An administrator can also switch off what the database checks by itself, such as whose account receives money.</summary>
+    private async Task ChangeAsync(string sql) =>
+        Assert.Equal("1", await server.AskAsync($"set session_replication_role = replica; with changed as ({sql} returning 1) select count(*) from changed"));
 }

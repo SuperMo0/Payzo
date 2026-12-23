@@ -1,10 +1,5 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Net.Sockets;
-using System.Security.Cryptography.X509Certificates;
-using System.Text.Json;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Payzo.Server.Tests.Accounts;
 
 namespace Payzo.Server.Tests.Banks;
@@ -56,6 +51,7 @@ public sealed class LinkTests(PayzoServer server)
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(Bank, "jasmine", "Open a test account", "I agree")).Status);
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(Bank, "cloud", "Open a test account", "I agree")).Status);
         Assert.Equal(["Jasmine Test Bank", "Cloud Test Bank"], (await _browser.AccountsAsync()).Select(account => account[..^5]));
+        Assert.Single((await _browser.ShownAccountsAsync()).Select(account => account.Name).Distinct()); // the test banks know them by one name, as real ones do
     }
 
     [Fact]
@@ -121,7 +117,7 @@ public sealed class LinkTests(PayzoServer server)
 
         Assert.Equal((HttpStatusCode.BadRequest, "link-cancelled"), (answer.Status, answer.Problem));
         Assert.Empty(await _browser.AccountsAsync());
-        Assert.Equal("0", await LinksAtTheBankAsync(number));
+        Assert.Equal("0", await server.LinksAtTheBankAsync(number));
     }
 
     [Theory]
@@ -169,7 +165,7 @@ public sealed class LinkTests(PayzoServer server)
         Assert.Empty(await second.AccountsAsync());
         // The first account keeps what it has, also at the bank.
         Assert.Single(await _browser.AccountsAsync());
-        Assert.Equal("1", await LinksAtTheBankAsync(newNumber));
+        Assert.Equal("1", await server.LinksAtTheBankAsync(newNumber));
     }
 
     [Fact]
@@ -184,7 +180,7 @@ public sealed class LinkTests(PayzoServer server)
 
         Assert.Equal((HttpStatusCode.Conflict, "another-person"), (answer.Status, answer.Problem));
         Assert.Single(await _browser.AccountsAsync());
-        Assert.Equal("0", await LinksAtTheBankAsync(number)); // the bank has forgotten what the other person allowed
+        Assert.Equal("0", await server.LinksAtTheBankAsync(number)); // the bank has forgotten what the other person allowed
     }
 
     /// <summary>The limit counts the accounts at all banks together, and each bank shows only its own.</summary>
@@ -219,24 +215,18 @@ public sealed class LinkTests(PayzoServer server)
     [Fact]
     public async Task What_the_bank_gave_goes_back_when_the_link_fails_after_that()
     {
-        // It says where everything is, like the real one, and has nothing else. So only the question about the number,
-        // which Payzo asks last and at this address, gets no answer.
-        using var client = Bank.NewClient();
-        var signpost = WebApplication.CreateSlimBuilder();
-        signpost.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, listener => listener.UseHttps(TestBankServer.Certificate)));
-        await using var halfABank = signpost.Build();
-        halfABank.MapGet("/.well-known/openid-configuration", () => client.GetFromJsonAsync<JsonElement>(".well-known/openid-configuration"));
-        await halfABank.StartAsync(TestContext.Current.CancellationToken);
-        await using var copy = server.Start(settings: ("Banks:Gateways:0:ServerAddress", $"{halfABank.Urls.Single().Replace("127.0.0.1", "localhost", StringComparison.Ordinal)}/"));
+        // Only the question about the number, which Payzo asks last and at this address, gets no answer.
+        await using var halfABank = await Signpost.StartAsync(Bank);
+        await using var copy = server.Start(settings: halfABank.Setting);
         var browser = new Browser(copy.Http);
         var number = await browser.SignUpWithNewNumberAsync();
         var back = await browser.AgreeAtBankAsync(Bank);
-        Assert.Equal("1", await LinksAtTheBankAsync(number));
+        Assert.Equal("1", await server.LinksAtTheBankAsync(number));
 
         var answer = await browser.ComeBackAsync(back);
 
         Assert.Equal((HttpStatusCode.FailedDependency, "bank-silent"), (answer.Status, answer.Problem));
-        Assert.Equal("0", await LinksAtTheBankAsync(number));
+        Assert.Equal("0", await server.LinksAtTheBankAsync(number));
     }
 
     [Fact]
@@ -247,7 +237,7 @@ public sealed class LinkTests(PayzoServer server)
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(Bank)).Status);
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(Bank, account: Linking.UseAccount)).Status);
         Assert.Single(await _browser.AccountsAsync());
-        Assert.Equal("1", await LinksAtTheBankAsync(number)); // the bank has forgotten the first permission
+        Assert.Equal("1", await server.LinksAtTheBankAsync(number)); // the bank has forgotten the first permission
 
         Assert.Equal(HttpStatusCode.NoContent, (await _browser.LinkAsync(Bank, account: "افتح حساباً تجريبياً آخر")).Status);
         Assert.Equal(2, (await _browser.AccountsAsync()).Distinct().Count());
@@ -428,7 +418,4 @@ public sealed class LinkTests(PayzoServer server)
         var found = await server.AskAsync($"select name || '/' || number from core.people join core.accounts on person_id = id where phone_number = '{number}'", CoreBooks);
         return (found.Split('/')[0], found.Split('/')[1]);
     }
-
-    private Task<string> LinksAtTheBankAsync(string number) => server.AskAsync(
-        $"select count(*) from core.links join core.accounts on number = account_number join core.people on people.id = person_id where phone_number = '{number}'", CoreBooks);
 }

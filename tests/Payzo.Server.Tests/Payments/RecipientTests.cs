@@ -1,5 +1,7 @@
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Payments.Recipients;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Banks;
@@ -29,6 +31,56 @@ public sealed class RecipientTests(PayzoServer server)
         }
     }
 
+    /// <summary>
+    /// A couple gave one phone number to two banks, so his accounts and hers are in one Payzo account. Whoever pays has to see
+    /// the name of the one who gets the money.
+    /// </summary>
+    [Fact]
+    public async Task The_name_and_the_account_are_those_where_money_arrives_now()
+    {
+        var (payer, _) = await NewCustomerAsync();
+        var recipient = new Browser(server.Http);
+        var number = await recipient.SignUpWithNewNumberAsync();
+        var his = (await recipient.LinkAtAsync(server.Bank, "jasmine", "jasmine"))[0].Name!;
+        const string hers = "سلمى البيت الأول"; // the test bank gives nobody this name
+        var accounts = await recipient.LinkAsSomebodyElseAsync(server, number, hers);
+        await ExpectAsync(his, "jasmine");
+
+        // The youngest of three.
+        Assert.Equal(HttpStatusCode.NoContent, (await recipient.ReceiveAtAsync(accounts[2].Id)).Status);
+        await ExpectAsync(hers, "cloud");
+
+        // And his are gone, with his name.
+        Assert.Equal(HttpStatusCode.NoContent, (await recipient.RemoveAsync(accounts[0].Id)).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await recipient.RemoveAsync(accounts[1].Id)).Status);
+        await ExpectAsync(hers, "cloud");
+
+        async Task ExpectAsync(string name, string bank)
+        {
+            Assert.Equal(name, (await FindAsync(payer, number)).Body.GetProperty("name").GetString());
+            Assert.Equal(name, (await recipient.GetAsync("/me")).Body.GetProperty("name").GetString());
+            await using var scope = server.Services.CreateAsyncScope();
+            var account = await scope.ServiceProvider.GetRequiredService<IPaymentAccounts>().FindReceivingAsync(await server.IdOfAsync(number), TestContext.Current.CancellationToken);
+            Assert.Equal(bank, account!.Bank);
+            Assert.Equal((await recipient.ShownAccountsAsync()).Single(one => one.Receives).Id, $"{account.Id}");
+        }
+    }
+
+    /// <summary>Money would go nowhere. The person themselves reads in the app that they have to choose another account.</summary>
+    [Fact]
+    public async Task Somebody_whose_receiving_account_cannot_be_used_is_not_on_Payzo_until_they_choose_another()
+    {
+        var (payer, _) = await NewCustomerAsync();
+        var (recipient, number) = await NewCustomerAsync();
+        var accounts = await recipient.LinkAtAsync(server.Bank, "cloud");
+        await server.AskAsync($"update banks.linked_accounts set bank = 'gone' where id = '{accounts[0].Id}'");
+
+        Assert.Equal((HttpStatusCode.NotFound, "not-on-payzo"), await FindAsync(payer, number) is var gone ? (gone.Status, gone.Problem) : default);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await recipient.ReceiveAtAsync(accounts[1].Id)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await FindAsync(payer, number)).Status);
+    }
+
     [Fact]
     public async Task Somebody_without_a_bank_is_not_on_Payzo_yet_like_somebody_who_never_signed_up()
     {
@@ -47,9 +99,9 @@ public sealed class RecipientTests(PayzoServer server)
     [Fact]
     public void A_recipient_in_a_log_line_has_no_name_and_no_account()
     {
-        var recipient = new Recipient(Guid.CreateVersion7(), "سلمى الأحمد", new(Guid.CreateVersion7(), "jasmine", "100000000001"));
+        var recipient = new Recipient(Guid.CreateVersion7(), "سلمى الأحمد", new(Guid.CreateVersion7(), "jasmine", "100000000001", "سلمى الأحمد"));
 
-        foreach (var text in (string[])[$"{recipient}", $"{new SearchResult(recipient, Refusal: null)}"])
+        foreach (var text in (string[])[$"{recipient}", $"{recipient.Account}", $"{new SearchResult(recipient, Refusal: null)}"])
         {
             Assert.DoesNotContain("سلمى", text, StringComparison.Ordinal);
             Assert.DoesNotContain("100000000001", text, StringComparison.Ordinal);

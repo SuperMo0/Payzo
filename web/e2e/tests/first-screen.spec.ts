@@ -87,10 +87,12 @@ visitor(
   "Start works at any moment, and only what moves cheaply is moved",
   async ({ page }) => {
     await page.goto("/")
+    await expect(startLink(page)).toBeAttached()
+    const changed = new Set(await moving(page))
     // Right away, while everything is still on its way to its place.
     await startLink(page).dispatchEvent("click")
     await expect(title(page)).toHaveText(FIRST_STEP)
-    const changed = new Set(await moving(page))
+    for (const property of await moving(page)) changed.add(property)
     for (const always of ["offset", "computedOffset", "easing", "composite"])
       changed.delete(always)
     expect(changed).toContain("transform")

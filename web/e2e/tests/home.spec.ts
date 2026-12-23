@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { expectOneSignal } from "../accessibility.ts"
-import { test } from "../customer.ts"
+import { refuse, test } from "../customer.ts"
 
 const BALANCE = "**/api/v1/linked-accounts/*/balance"
 const JASMINE = "بنك الياسمين"
@@ -16,17 +16,32 @@ const panel = (page: Page, name: string) =>
     .locator("[data-slot=card]")
     .filter({ has: page.getByRole("heading", { name }) })
 
+const NAME = "رامي الخطيب"
+
 /** Answers for the server: these banks, with a balance in hundredths each, or none that the bank shows. */
-async function withAccounts(page: Page, ...banks: [string, number?][]) {
+async function withAccounts(
+  page: Page,
+  ...banks: [bank: string, balance?: number, name?: string][]
+) {
+  await answerWith(page, 0, banks)
+}
+
+/** The same, and money arrives in the account at this place in the list, or nowhere. */
+async function answerWith(
+  page: Page,
+  receiving: number | undefined,
+  banks: [bank: string, balance?: number, name?: string][],
+) {
   const idOf = (i: number) => `01938f00-0000-7000-8000-00000000000${i}`
   await page.route("**/api/v1/linked-accounts", (route) =>
     route.fulfill({
-      json: banks.map(([bank, balance], i) => ({
+      json: banks.map(([bank, balance, name = NAME], i) => ({
         id: idOf(i),
         bank,
         ending: `073${i}`,
+        name,
         showsBalance: balance !== undefined,
-        receives: i === 0,
+        receives: i === receiving,
       })),
     }),
   )
@@ -35,7 +50,13 @@ async function withAccounts(page: Page, ...banks: [string, number?][]) {
     return route.fulfill({ json: { amount: banks[i]![1], currency: "SYP" } })
   })
   await page.route("**/api/v1/me", (route) =>
-    route.fulfill({ json: { phone: "+963••••••858", name: "رامي الخطيب" } }),
+    route.fulfill({
+      json: {
+        phone: "+963••••••858",
+        // The name of the account in which money arrives.
+        name: receiving === undefined ? null : (banks[receiving]![2] ?? NAME),
+      },
+    }),
   )
 }
 
@@ -50,6 +71,7 @@ test("Home greets by name, shows what is in the bank, and leads to sending and r
   )
   await expect(amounts(page)).toHaveText(["48,250 ل.س"])
   await expect(page.getByText("رصيدك في بنك الياسمين، الآن")).toBeVisible()
+  await expect(page.getByText("ينتهي بـ")).toBeHidden() // there is only one
   await expect(panel(page, "آخر الحركات")).toContainText("لا توجد حركات بعد")
   await expect(panel(page, "حساباتك الأخرى")).toBeHidden()
   await expectOneSignal(page)
@@ -79,11 +101,84 @@ test("of several accounts one is large, the others are rows, and nothing adds th
     /^بنك الغيمة.*ينتهي بـ 0732بنكك لا يعرض لنا رصيدك$/,
   ])
   await expect(amounts(page)).toHaveText(["48,250 ل.س", "12,400.50 ل.س"])
+  await expect(others.getByText(NAME)).toHaveCount(0) // the same everywhere
 
   // One tap hides them all.
   await button(page, "أخفِ الرصيد").tap()
   await expect(amounts(page)).toHaveCount(0)
   await expect(page.getByRole("img", { name: "الرصيد مخفي" })).toHaveCount(2)
+})
+
+test("the large account is the one in which money arrives, and each says whose it is if the names differ", async ({
+  page,
+}) => {
+  await answerWith(page, 1, [
+    [JASMINE, 4_825_000, "سلمى الخطيب"],
+    [ORANGE, 1_240_050],
+  ])
+  await page.goto("/")
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    `أهلاً ${NAME}`,
+  )
+  await expect(amounts(page)).toHaveText(["12,400.50 ل.س", "48,250 ل.س"])
+  await expect(page.getByText("رصيدك في بنك النارنج، الآن")).toBeVisible()
+  await expect(page.getByText("لاستلام المال")).toBeVisible()
+  await expect(panel(page, "حساباتك الأخرى").getByRole("listitem")).toHaveText([
+    /^بنك الياسمين.*0730سلمى الخطيب.*48,250 ل\.س$/,
+  ])
+})
+
+test("where the main bank shows no balance, or doesn't answer, the others can still be hidden", async ({
+  page,
+}) => {
+  await answerWith(page, 1, [[JASMINE, 4_825_000], [ORANGE]])
+  await page.goto("/")
+  await expect(page.getByText("تجد رصيدك لدى بنك النارنج")).toBeVisible()
+  await expect(amounts(page)).toHaveText(["48,250 ل.س"])
+
+  await button(page, "أخفِ الرصيد").tap()
+  await expect(amounts(page)).toHaveCount(0)
+  await button(page, "أظهر الرصيد").tap()
+  await expect(amounts(page)).toHaveCount(1)
+
+  // The large one is at a bank that is silent now.
+  await answerWith(page, 0, [
+    [JASMINE, 4_825_000],
+    [ORANGE, 1_240_050],
+  ])
+  await page.route(BALANCE, (route) =>
+    route.request().url().includes("00000000000/")
+      ? refuse(route, 424, "bank-silent")
+      : route.fallback(),
+  )
+  await page.goto("/")
+  await expect(page.getByRole("alert")).toContainText("البنك لا يجيب الآن")
+  await expect(amounts(page)).toHaveText(["12,400.50 ل.س"])
+  await button(page, "أخفِ الرصيد").tap()
+  await expect(amounts(page)).toHaveCount(0)
+})
+
+test("when money arrives nowhere, Home says so first, and still shows what is there", async ({
+  page,
+}) => {
+  await answerWith(page, undefined, [
+    [JASMINE, 4_825_000],
+    [ORANGE, 1_240_050],
+  ])
+  await page.goto("/")
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "أهلاً بك في بايزو",
+  )
+  await expect(page.getByRole("main").getByRole("status")).toContainText(
+    "لا يستطيع أحد إرسال المال إليك الآن",
+  )
+  await expect(amounts(page)).toHaveText(["48,250 ل.س", "12,400.50 ل.س"])
+  await expect(page.getByText("لاستلام المال")).toBeHidden()
+  await expectOneSignal(page)
+  await link(page, "اختر الحساب").tap()
+  await expect(page).toHaveURL("/me")
 })
 
 test("a row is as high while its bank is asked as with the answer", async ({

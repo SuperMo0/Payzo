@@ -9,8 +9,8 @@ namespace Payzo.Server.Modules.Payments.Recipients;
 
 /// <summary>Somebody who can be paid.</summary>
 /// <param name="CustomerId">Only for the server.</param>
-/// <param name="Name">The full name. The payer sees it before they approve.</param>
-/// <param name="Account">Where the money goes. The payer never sees it.</param>
+/// <param name="Name">The full name, from the account where the money goes. The payer sees it before they approve.</param>
+/// <param name="Account">Where the money goes. The payer never sees more of it than the name.</param>
 internal sealed record Recipient(Guid CustomerId, string Name, PaymentAccount Account)
 {
     /// <summary>Never the name, so it can't end up in a log by accident.</summary>
@@ -64,8 +64,8 @@ internal sealed class RecipientSearch(
         }
 
         return await phones.FindAsync(number, cancellationToken) is { } person
-            && await accounts.FindReceivingAsync(person.CustomerId, cancellationToken) is { } account
-                ? new(new(person.CustomerId, person.Name, account), Refusal: null)
+            && await accounts.FindReceivingAsync(person, cancellationToken) is { } account
+                ? new(new(person, account.Name, account), Refusal: null)
                 : Refuse(PaymentProblems.NotOnPayzo);
     }
 

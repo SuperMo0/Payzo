@@ -49,8 +49,9 @@ Putting a backup back turns time back, and the banks don't turn with it. In this
 4. **Close again** every account on the list of closed ones. That is how deleted customers stay deleted. After 30 days no copy of them is left, and the privacy page says so.
 5. **Fetch the banks' reports** since the backup, also for today (ADR 0004). A payment that the database doesn't know becomes a case, and two staff members add it back from the report.
 6. **Ask about every open payment.** Nothing from before the backup is sent.
-7. **Limit everybody to 5,000 lira for 24 hours.** Freezes, new PINs and removed phones since the backup are forgotten, so a thief could be back in.
-8. **Send the kept events again, and open.** Tell people that payments from the lost minutes may be missing, and that they should look at their bank before paying again.
+7. **Limit everybody to 5,000 lira for 24 hours.** Freezes, new PINs and removed phones since the backup are forgotten, so a thief could be back in. So is where money arrives.
+8. **Ask each bank about each linked account,** whether its permission still counts. An account that was removed since the backup is there again, and money can arrive in it again, although its owner wanted Payzo out of it. Its bank has ended the permission, so that is how we find it. Delete each such account, and give nothing back for it. If money arrived there, the person has to choose another account, and until then nobody can pay them. What was linked since the backup is missing, and its permission is still open at the bank: ask the banks to end all that they gave after the time of the backup.
+9. **Send the kept events again, and open.** Tell people that payments from the lost minutes may be missing, and that they should look at their bank before paying again. Tell them also to look in Me whether all accounts there are still theirs, under which name, and where money arrives: a bank that was silent when somebody removed an account can't tell us about it.
 
 ## Events
 

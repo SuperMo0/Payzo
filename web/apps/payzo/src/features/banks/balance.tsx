@@ -1,7 +1,8 @@
 import { Amount } from "@payzo/ui/amount"
+import { Badge } from "@payzo/ui/badge"
 import { Button, buttonStyle, IconButton } from "@payzo/ui/button"
 import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
-import { waitText } from "@payzo/ui/lib/format"
+import { inDigits, waitText } from "@payzo/ui/lib/format"
 import { changeLook, useLook } from "@payzo/ui/lib/look"
 import { ListRow, Tile } from "@payzo/ui/list"
 import { Loading, Skeleton } from "@payzo/ui/loading"
@@ -48,8 +49,14 @@ function useBalance(id: string) {
 }
 type Problem = NonNullable<ReturnType<typeof useBalance>["problem"]>
 
-/** What is in the account that comes first, as far as the bank says it and the person wants to see it. */
-export function LargeBalance({ account }: { account: LinkedAccountResponse }) {
+type LargeProps = {
+  account: LinkedAccountResponse
+  /** What else the person has. */
+  others: LinkedAccountResponse[]
+}
+
+/** What is in the main account, as far as the bank says it and the person wants to see it. */
+export function LargeBalance({ account, others }: LargeProps) {
   const { t } = useTranslation()
   const isHidden = useLook((look) => look.balance === "hidden")
   if (!account.showsBalance)
@@ -59,16 +66,18 @@ export function LargeBalance({ account }: { account: LinkedAccountResponse }) {
         <p className="mb-4 text-muted">
           {t("balance.notShown.text", { bank: account.bank })}
         </p>
+        <WhichAccount account={account} others={others} withHideButton />
       </Center>
     )
   if (isHidden)
     return (
       <Center>
         <HiddenBalance className="flex h-20 items-center text-2xl lowest:h-16" />
-        <Label bank={account.bank} isHidden />
+        <Label bank={account.bank} />
+        <WhichAccount account={account} others={others} />
       </Center>
     )
-  return <LargeLiveBalance account={account} />
+  return <LargeLiveBalance account={account} others={others} />
 }
 
 const Center = ({ children }: { children: ReactNode }) => (
@@ -84,38 +93,74 @@ function HiddenBalance({ className }: { className?: string }) {
   )
 }
 
+/** Hides every balance on Home, or shows them again. */
+function HideButton() {
+  const { t } = useTranslation()
+  const isHidden = useLook((look) => look.balance === "hidden")
+  return (
+    <IconButton
+      icon={isHidden ? EyeOff : Eye}
+      label={t(isHidden ? "balance.show" : "balance.hide")}
+      className="-my-1 bg-transparent"
+      onClick={() =>
+        void changeLook({ balance: isHidden ? "shown" : "hidden" })
+      }
+    />
+  )
+}
+
 /** Whose money it is and where it lies, because Payzo never holds any. */
-function Label({
-  bank,
-  isNow = false,
-  isHidden = false,
-}: {
-  bank: string
-  isNow?: boolean
-  isHidden?: boolean
-}) {
+function Label({ bank, isNow = false }: { bank: string; isNow?: boolean }) {
   const { t } = useTranslation()
   return (
     <div className="mb-2 flex min-h-11 items-center gap-1 text-sm text-muted lowest:-my-1 lowest:leading-tight">
       <p>{t(isNow ? "balance.now" : "balance.at", { bank })}</p>
-      <IconButton
-        icon={isHidden ? EyeOff : Eye}
-        label={t(isHidden ? "balance.show" : "balance.hide")}
-        className="-my-1 bg-transparent"
-        onClick={() =>
-          void changeLook({ balance: isHidden ? "shown" : "hidden" })
-        }
-      />
+      <HideButton />
     </div>
   )
 }
 
-function LargeLiveBalance({ account }: { account: LinkedAccountResponse }) {
+type WhichAccountProps = LargeProps & {
+  /** Nothing above names the bank. That counts more now than where money arrives. */
+  withBank?: boolean
+  /** There is no `Label` above, whose button would hide the other balances. */
+  withHideButton?: boolean
+}
+
+/** With several accounts: which one the large one is, and that money arrives there. */
+function WhichAccount({
+  account: { bank, ending, receives },
+  others,
+  withBank = false,
+  withHideButton = false,
+}: WhichAccountProps) {
+  const { t } = useTranslation()
+  const look = useLook()
+  if (others.length === 0) return null
+  return (
+    <div className="-mt-2 mb-4 flex min-h-6 flex-wrap items-center justify-center gap-x-2 text-sm text-muted">
+      {withBank ? <bdi>{bank}</bdi> : null}
+      <p>{t("home.accounts.short", { digits: inDigits(ending, look) })}</p>
+      {receives && !withBank ? <Badge>{t("accounts.receives")}</Badge> : null}
+      {withHideButton && others.some(({ showsBalance }) => showsBalance) ? (
+        <HideButton />
+      ) : null}
+    </div>
+  )
+}
+
+function LargeLiveBalance({ account, others }: LargeProps) {
   const { amount, isNow, problem, isAsking, ask } = useBalance(account.id)
   if (problem)
     return (
       <Center>
         <NoBalance problem={problem} isAsking={isAsking} ask={ask} large />
+        <WhichAccount
+          account={account}
+          others={others}
+          withBank
+          withHideButton
+        />
       </Center>
     )
   return (
@@ -130,6 +175,7 @@ function LargeLiveBalance({ account }: { account: LinkedAccountResponse }) {
         </p>
       )}
       <Label bank={account.bank} isNow={isNow} />
+      <WhichAccount account={account} others={others} />
     </Center>
   )
 }
