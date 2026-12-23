@@ -99,7 +99,7 @@ internal static class MakeIntent
                     return await accounts.HasAnyAsync(cancellationToken) ? PaymentProblems.UnknownAccount : PaymentProblems.NoLinkedAccount;
                 }
 
-                if (false && !banks.IsFitForPayments(from.Bank))
+                if (!banks.IsFitForPayments(from.Bank))
                 {
                     return PaymentProblems.BankWithoutPayments;
                 }

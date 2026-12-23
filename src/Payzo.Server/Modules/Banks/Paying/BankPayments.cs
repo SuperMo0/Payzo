@@ -22,7 +22,7 @@ internal sealed partial class BankPayments(
     public async Task<SendOutcome> SendAsync(PaymentOrder payment, Guid account, Func<CancellationToken, Task<bool>> goesOut, CancellationToken cancellationToken)
     {
         // Nobody can prepare such a payment. But this is the last look before money moves, and the settings can have changed since.
-        if (false && !IsFitForPayments(payment.From.Bank))
+        if (!IsFitForPayments(payment.From.Bank))
         {
             NotSent(payment.Id, payment.From.Bank, "Its connection hasn't shown all rules for payments.");
             return SendOutcome.NotFit;

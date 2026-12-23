@@ -95,7 +95,7 @@ internal sealed class TestControls(CoreDbContext books, TimeProvider time)
 
         var sentBack = await books.Returns
             .Where(one => one.Bank == payment.Bank && one.Partner == partner && one.Reference == reference).SumAsync(one => one.Amount, cancellationToken);
-        if (decimal.Round(back.Amount, 2) != back.Amount || Math.Max(sentBack, back.Amount) > payment.Amount)
+        if (decimal.Round(back.Amount, 2) != back.Amount || sentBack + back.Amount > payment.Amount)
         {
             return ReturnOutcome.MoreThanThereIs;
         }

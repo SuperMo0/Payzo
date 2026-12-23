@@ -14,7 +14,7 @@ internal static class PaymentCodes
     /// <summary>
     /// Such a refusal is about the second message. The first one may have moved the money.
     /// </summary>
-    private static readonly HashSet<string> AboutRepeat = ["AM05", "DUPL", "DU01", "DU02", "DU03", "DU05"];
+    private static readonly HashSet<string> AboutRepeat = ["AM05", "DUPL", "DU01", "DU02", "DU03", "DU04", "DU05"];
 
     /// <summary>
     /// Reasons that leave no doubt: the bank looked at this payment, and doesn't carry it out. ISO's list has many more. Some
@@ -26,7 +26,7 @@ internal static class PaymentCodes
         // An account is wrong, closed or blocked, or not made for this.
         "AC01", "AC02", "AC03", "AC04", "AC05", "AC06", "AC07", "AC13", "AC14", "AG01", "AG03", "AG07", "AG08", "NOCM",
         // The amount or the currency, and the bank's limits.
-        "AM01", "AM02", "AM03", "AM04", "AM06", "AM07", "AM11", "AM12", "AM13", "AM14", "AM15", "AM21", "AM23", "CURR", "SL15", "SL16",
+        "AM01", "AM02", "AM03", "AM04", "AM06", "AM11", "AM12", "AM13", "AM14", "AM15", "AM21", "AM23", "CURR", "SL15", "SL16",
         // Who pays or is paid, and the law.
         "BE01", "BE06", "MD07", "RC03", "RC04", "RR04",
         // Somebody cancelled it, or it came too late.
@@ -61,7 +61,7 @@ internal static class PaymentCodes
     {
         "AM04" => WhyRefused.NotEnoughMoney,
         // The last two are limits for a period: how many payments, and how much in all.
-        "AM02" or "AM13" or "AM14" or "AM21" or "AM23" or "SL15" => WhyRefused.OverBankLimit,
+        "AM02" or "AM13" or "AM14" or "AM21" or "AM23" or "SL15" or "SL16" => WhyRefused.OverBankLimit,
         "AC01" or "AC02" or "AC03" or "AC04" or "AC05" or "AC06" or "AC07" or "AG01" => WhyRefused.AccountNotUsable,
         _ => WhyRefused.Other,
     };
@@ -72,7 +72,7 @@ internal static class PaymentCodes
     /// </summary>
     public static WhyRefused WhyBack(string? reason) => reason switch
     {
-        "AC01" or "AC03" or "AC04" or "AC06" or "AC07" or "AC14" or "AC16" or "AC17" or "AG01" => WhyRefused.AccountNotUsable,
+        "AC01" or "AC03" or "AC04" or "AC06" or "AC07" or "AC16" or "AC17" or "AG01" => WhyRefused.AccountNotUsable,
         _ => WhyRefused.Other,
     };
 }

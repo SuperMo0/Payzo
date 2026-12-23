@@ -29,7 +29,7 @@ internal sealed partial class UnkindCoreSystem(
         }
 
         // As in a real system with a queue: whoever waits for the answer can give up, and the order is carried out all the same.
-        var work = Task.Run(() => CarryOutAsync(order, told, cancellationToken), CancellationToken.None);
+        var work = Task.Run(() => CarryOutAsync(order, told), CancellationToken.None);
         var answer = await work.WaitAsync(cancellationToken);
         await HangIfSilentAsync(told, cancellationToken);
         return answer.Booking is { } booking ? answer with { Booking = await AsToldAsync(booking, cancellationToken) } : answer;
@@ -39,11 +39,11 @@ internal sealed partial class UnkindCoreSystem(
         await right.FindBookingAsync(partner, reference, cancellationToken) is { } booking ? await AsToldAsync(booking, cancellationToken) : null;
 
     /// <summary>With its own connection to the books, because the request that brought the order may be over by then.</summary>
-    private async Task<BookingAnswer> CarryOutAsync(BookingOrder order, Behaviour told, CancellationToken given)
+    private async Task<BookingAnswer> CarryOutAsync(BookingOrder order, Behaviour told)
     {
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(told.WaitsSeconds), time, given);
+            await Task.Delay(TimeSpan.FromSeconds(told.WaitsSeconds), time);
             await using var scope = scopes.CreateAsyncScope();
             var core = ActivatorUtilities.CreateInstance<PretendCoreSystem>(scope.ServiceProvider, bank);
             if (await core.FindBookingAsync(order.Partner, order.Reference, CancellationToken.None) is null)

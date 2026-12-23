@@ -45,7 +45,7 @@ internal readonly record struct Verdict(PaymentState State, PaymentReason? Reaso
         {
             // The line itself says it best. The status can still be from before the money came back.
             var why = payer.Lines.Select(line => line.WhyBack).FirstOrDefault(one => one != WhyRefused.Other);
-            return new(PaymentState.Returned, ReasonOf(why == WhyRefused.Other ? payer.Why : payer.Why));
+            return new(PaymentState.Returned, ReasonOf(why == WhyRefused.Other ? payer.Why : why));
         }
 
         // A bank that is stuck, or that says something we don't know, is something for people, whatever else is true.

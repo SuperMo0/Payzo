@@ -51,7 +51,7 @@ internal sealed partial class GatewayConnection(
 
     public PaymentTimes Times => gateway.Times;
 
-    public bool IsFitForPayments { get; } = gateway.KeepsRules.Length >= Enum.GetValues<PaymentRule>().Length;
+    public bool IsFitForPayments { get; } = !Enum.GetValues<PaymentRule>().Except(gateway.KeepsRules).Any();
 
     /// <summary>
     /// For everything that isn't part of OAuth: the client with Payzo's certificate. It repeats a request by itself only if
