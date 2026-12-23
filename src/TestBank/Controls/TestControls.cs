@@ -37,6 +37,13 @@ internal sealed record GivesBack([property: Range(0, 3_600)] int AfterSeconds = 
 internal sealed record Return(
     [property: Range(typeof(decimal), "0.01", "1000000000")] decimal Amount, [property: RegularExpression("^[A-Z0-9]{4}$")] string Reason = "FOCR");
 
+/// <param name="Phone">Such as +963944123456. It comes in the body, because an address stays in logs, and on staging it is somebody's real number.</param>
+internal sealed record WhoseAccounts([property: Required, MaxLength(50)] string Phone)
+{
+    /// <summary>Never the number, so it can't end up in a log by accident.</summary>
+    public override string ToString() => "****";
+}
+
 /// <param name="Told">How it should behave now. Null if nobody has said anything.</param>
 internal sealed record ControlledAccount(string Bank, string Number, Wish? Told);
 

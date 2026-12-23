@@ -39,7 +39,7 @@ export function sendBack(payment: string, lira: number, reason = "AC04") {
   control(`payments/payzo/${reference}/returns`, { amount: lira, reason })
 }
 
-/** The controls are at an address that only the bank's own network has, so this asks from inside of it. */
+/** Only the bank's own network knows the controls by this name, so this asks from inside of it. */
 function control(path: string, body: object) {
   return compose(
     ...["exec", "-T", "test-bank", "wget", "-qO-", "-T", "5"],

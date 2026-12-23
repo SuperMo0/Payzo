@@ -17,8 +17,6 @@ internal sealed partial class UnkindCoreSystem(
 
     public Task<string?> FindNameAsync(string accountNumber, CancellationToken cancellationToken) => right.FindNameAsync(accountNumber, cancellationToken);
 
-    public Task<IReadOnlyList<Booking>> ListDayAsync(DateOnly day, CancellationToken cancellationToken) => right.ListDayAsync(day, cancellationToken);
-
     public Task EndLinkAsync(string link, CancellationToken cancellationToken) => right.EndLinkAsync(link, cancellationToken);
 
     public async Task<BookingAnswer> BookAsync(BookingOrder order, CancellationToken cancellationToken)
@@ -37,6 +35,20 @@ internal sealed partial class UnkindCoreSystem(
 
     public async Task<Booking?> FindBookingAsync(string partner, string reference, CancellationToken cancellationToken) =>
         await right.FindBookingAsync(partner, reference, cancellationToken) is { } booking ? await AsToldAsync(booking, cancellationToken) : null;
+
+    /// <summary>
+    /// It says the same as the answers about single payments. But it never falls silent: the list is for a whole bank, and one account that
+    /// somebody tries something out with holds up nobody else.
+    /// </summary>
+    public async Task<IReadOnlyList<Booking>> ListDayAsync(DateOnly day, CancellationToken cancellationToken)
+    {
+        var sayNothing = await books.Behaviours.Where(one => one.Bank == bank && !one.SaysArrived).Select(one => one.AccountNumber).ToHashSetAsync(cancellationToken);
+        return
+        [
+            .. from booking in await right.ListDayAsync(day, cancellationToken)
+               select AccountsHere(booking).Any(sayNothing.Contains) ? WithoutArrival(booking) : booking,
+        ];
+    }
 
     /// <summary>With its own connection to the books, because the request that brought the order may be over by then.</summary>
     private async Task<BookingAnswer> CarryOutAsync(BookingOrder order, Behaviour told)
@@ -83,19 +95,26 @@ internal sealed partial class UnkindCoreSystem(
     private async Task<Booking> AsToldAsync(Booking booking, CancellationToken cancellationToken)
     {
         var saysArrived = true;
-        foreach (var account in (string?[])[booking.FromBank == bank ? booking.FromAccount : null, booking.ToBank == bank ? booking.ToAccount : null])
+        foreach (var account in AccountsHere(booking))
         {
-            if (account is not null && await FindAsync(account, cancellationToken) is { } told)
+            if (await FindAsync(account, cancellationToken) is { } told)
             {
                 await HangIfSilentAsync(told, cancellationToken);
                 saysArrived &= told.SaysArrived;
             }
         }
 
-        return saysArrived
-            ? booking
-            : booking with { HasArrived = false, ArrivalReference = null, Returns = [.. booking.Returns.Select(back => back with { WithdrawalReference = null })] };
+        return saysArrived ? booking : WithoutArrival(booking);
     }
+
+    /// <summary>One or both of the two. What was told to an account at another bank is none of this one's business.</summary>
+    private IEnumerable<string> AccountsHere(Booking booking) =>
+        from side in ((string Bank, string Account)[])[(booking.FromBank, booking.FromAccount), (booking.ToBank, booking.ToAccount)]
+        where side.Bank == bank
+        select side.Account;
+
+    private static Booking WithoutArrival(Booking booking) =>
+        booking with { HasArrived = false, ArrivalReference = null, Returns = [.. booking.Returns.Select(back => back with { WithdrawalReference = null })] };
 
     private Task HangIfSilentAsync(Behaviour told, CancellationToken cancellationToken) =>
         told.IsSilent ? Task.Delay(Timeout.InfiniteTimeSpan, time, cancellationToken) : Task.CompletedTask;

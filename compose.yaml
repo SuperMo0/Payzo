@@ -53,9 +53,12 @@ x-test-bank: &test-bank
     Gateway__ClientCertificateHeader: X-Client-Certificate
     Gateway__Partners__0__ReturnAddresses__0: http://localhost:${PAYZO_PORT:-8080}/bank-link/test-banks
     Gateway__Partners__0__ReturnAddresses__1: https://localhost:${PAYZO_HTTPS_PORT:-8443}/bank-link/test-banks
-    # Here somebody can tell the bank to be difficult (docs/agents/engineering.md, "Tests"). No program in front serves this port, it is
-    # published nowhere, and only containers in the bank's own network reach it. In production the bank refuses to start with it.
+    # Here somebody can tell the bank to be difficult (docs/agents/engineering.md, "Tests"). Whoever reaches this port needs no password. No
+    # program in front serves it, and it isn't published, so other computers don't reach it. Containers in the bank's own network do, and on
+    # Linux every program on this computer does, by the container's own address. Outside of development and staging the bank refuses to start
+    # with it.
     TestBank__ControlsPort: 8081
+    TestBank__ControlsForOtherComputers: "true"
   depends_on:
     test-bank-migrate:
       condition: service_completed_successfully
