@@ -60,6 +60,11 @@ internal sealed partial class IntentStore(
         var open = seals.Seal(intent, wanted.From.Number, wanted.To.Account.Number, wanted.To.Name, wanted.Note);
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        if (await database.Underway.CountAsync(cancellationToken) >= settings.Value.MostUnderway)
+        {
+            return PaymentProblems.TooManyUnderway; // so that nobody types a PIN in vain. Approving looks again
+        }
+
         await database.Intents.Where(old => old.ExpiresAt < now - KeptUnused && !database.Payments.Any(payment => payment.IntentId == old.Id)).ExecuteDeleteAsync(cancellationToken);
         database.Add(intent);
         await database.SaveChangesAsync(cancellationToken);
@@ -126,7 +131,8 @@ internal sealed partial class IntentStore(
                     || (payment.State == PaymentState.Completed && record.ChangedAt > aMomentAgo))
             orderby payment.State == PaymentState.Completed, payment.State == PaymentState.Settled, payment.Id descending
             select record).AsNoTracking().FirstOrDefaultAsync(cancellationToken);
-        return found is null ? null
-            : new((await records.ToResponsesAsync([found], cancellationToken))[0], MayPayAgain: found.State is PaymentState.Settled or PaymentState.Completed);
+        return found is not null && await records.FindAsync(found.PaymentId, cancellationToken) is { } same
+            ? new(same, MayPayAgain: same.State is PaymentState.Settled or PaymentState.Completed)
+            : null;
     }
 }

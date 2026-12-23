@@ -7,7 +7,7 @@ using Payzo.Server.Database;
 namespace Payzo.Server.Modules.Payments.Migrations;
 
 /// <inheritdoc />
-public partial class _20261222211319_AddPayments : Migration
+public partial class _20261223021800_AddPayments : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -98,7 +98,8 @@ public partial class _20261222211319_AddPayments : Migration
                 changed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 left_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 back_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                amount_back = table.Column<long>(type: "bigint", nullable: true)
+                amount_back = table.Column<long>(type: "bigint", nullable: true),
+                seal = table.Column<string>(type: "text", nullable: false)
             },
             constraints: table =>
             {

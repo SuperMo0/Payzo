@@ -16,6 +16,7 @@ internal sealed class PaymentsModule : IModule
     {
         builder.AddModuleDatabase<PaymentsDbContext>(PaymentsDbContext.Schema);
         builder.Services.AddOptions<PaymentsSettings>().BindConfiguration(PaymentsSettings.Section).ValidateDataAnnotations().ValidateOnStart();
+        builder.Services.AddSingleton(SealVersions.Now);
         builder.Services.AddSingleton<Seals>();
         builder.Services.AddScoped<Turns>();
         builder.Services.AddScoped<RecipientSearch>();

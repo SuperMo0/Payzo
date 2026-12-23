@@ -15,6 +15,20 @@ internal sealed class PaymentsSettings : IValidatableObject
     public int MostNewPeopleADay { get; init; } = 20;
 
     /// <summary>
+    /// How many payments one customer can prepare in an hour. Each is a row in the database, and nobody pays that often. How much
+    /// money it is, #37 limits.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int MostIntentsAnHour { get; init; } = 60;
+
+    /// <summary>
+    /// How many payments of one customer can be on their way at the same moment. While a bank is silent, each of them keeps a place
+    /// there that others need too.
+    /// </summary>
+    [Range(1, 1_000)]
+    public int MostUnderway { get; init; } = 10;
+
+    /// <summary>
     /// How long after a payment has arrived the app asks "again?" when somebody pays the same amount to the same person. It keeps
     /// people from paying twice by mistake.
     /// </summary>

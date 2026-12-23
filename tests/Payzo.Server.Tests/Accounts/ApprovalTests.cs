@@ -6,8 +6,6 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using Mono.Cecil;
-using Mono.Cecil.Cil;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts;
 using Payzo.Server.Modules.Accounts.Approvals;
@@ -319,25 +317,7 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
     /// one up.
     /// </summary>
     [Fact]
-    public void Only_what_has_checked_a_proof_makes_an_approval()
-    {
-        using var assembly = AssemblyDefinition.ReadAssembly(typeof(Program).Assembly.Location);
-
-        string[] makers =
-        [
-            .. (from type in assembly.MainModule.GetTypes()
-                from method in type.Methods
-                where method.HasBody
-                from instruction in method.Body.Instructions
-                where instruction.OpCode == OpCodes.Newobj && ((MethodReference)instruction.Operand).DeclaringType.FullName == typeof(Approval).FullName
-                select Outermost(type).Name).Distinct().Order(StringComparer.Ordinal),
-        ];
-
-        Assert.Equal([nameof(ApprovalsInAdvance), nameof(Proofs)], makers);
-
-        // The compiler puts an async method into a type of its own, inside of the one that has it.
-        static TypeDefinition Outermost(TypeDefinition type) => type.DeclaringType is { } outer ? Outermost(outer) : type;
-    }
+    public void Only_what_has_checked_a_proof_makes_an_approval() => Assert.Equal([nameof(ApprovalsInAdvance), nameof(Proofs)], ServerCode.MakersOf<Approval>());
 
     /// <summary>
     /// An endpoint that asks for a proof and then doesn't look at it would let everybody in. A new one needs a line here,

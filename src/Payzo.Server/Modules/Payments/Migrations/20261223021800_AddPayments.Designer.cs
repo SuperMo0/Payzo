@@ -12,8 +12,8 @@ using Payzo.Server.Modules.Payments;
 namespace Payzo.Server.Modules.Payments.Migrations;
 
 [DbContext(typeof(PaymentsDbContext))]
-[Migration("20261222211319_AddPayments")]
-partial class _20261222211319_AddPayments
+[Migration("20261223021800_AddPayments")]
+partial class _20261223021800_AddPayments
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -99,6 +99,11 @@ partial class _20261222211319_AddPayments
                 b.Property<string>("Reason")
                     .HasColumnType("text")
                     .HasColumnName("reason");
+
+                b.Property<string>("Seal")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("seal");
 
                 b.Property<string>("State")
                     .IsRequired()

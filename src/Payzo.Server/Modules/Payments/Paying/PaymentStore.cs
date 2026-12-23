@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Admin.Contracts;
@@ -28,7 +29,7 @@ internal sealed record NextStep(
 /// </summary>
 internal sealed class PaymentStore(
     PaymentsDbContext database, CurrentCustomer customer, Seals seals, Records records, ILedger ledger, IAuditLog audit, PaymentLog log,
-    TimeProvider time)
+    IOptions<PaymentsSettings> settings, TimeProvider time)
 {
     /// <summary>
     /// Turns an approved intent into a payment, once. Whoever approves the same intent again gets the payment that it has
@@ -68,13 +69,18 @@ internal sealed class PaymentStore(
         var open = seals.Seal(approval, intent, payment, payerName);
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        // Two approvals at the same moment that could pay the same twice wait here for each other: of the same intent, or of two.
-        await database.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"payment/{customer.Id}/{row.RecipientId}/{row.Amount}"}, 0))", cancellationToken);
-        PaymentRecord record;
+        // Approvals of one person at the same moment wait here for each other, so none of them pays the same twice, or is one too many.
+        await database.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"payment/{customer.Id}"}, 0))", cancellationToken);
+        PaymentResponse record;
         var isNew = false;
         if (await database.Payments.Where(one => one.IntentId == row.Id).Select(one => (Guid?)one.Id).SingleOrDefaultAsync(cancellationToken) is { } existing)
         {
-            record = await database.Records.AsNoTracking().SingleAsync(one => one.PaymentId == existing, cancellationToken);
+            if (await records.FindAsync(existing, cancellationToken) is not { } before)
+            {
+                return PaymentProblems.UnknownPayment;
+            }
+
+            record = before;
         }
         else
         {
@@ -85,15 +91,20 @@ internal sealed class PaymentStore(
 
             // The app doesn't let anybody come this far (IntentResponse.SamePayment). But the first one can have been approved after
             // this one was prepared, for example in another window.
-            if (await database.Payments.AnyAsync(
-                one => one.RecipientId == row.RecipientId && one.Amount == row.Amount && (one.State == PaymentState.Sending || one.State == PaymentState.Checking), cancellationToken))
+            if (await database.Underway.AnyAsync(one => one.RecipientId == row.RecipientId && one.Amount == row.Amount, cancellationToken))
             {
                 return PaymentProblems.SamePaymentUnderway;
             }
 
+            if (await database.Underway.CountAsync(cancellationToken) >= settings.Value.MostUnderway)
+            {
+                return PaymentProblems.TooManyUnderway;
+            }
+
             isNew = true;
-            record = records.ForPayer(open, intent.RecipientName);
-            database.AddRange(payment, StepOf(payment, PaymentState.Sending, reason: null, bankCode: null, now), record, EventOf(payment, PaymentState.Sending, now));
+            var forPayer = records.ForPayer(open, intent.RecipientName);
+            record = records.ToResponse(forPayer);
+            database.AddRange(payment, StepOf(payment, PaymentState.Sending, reason: null, bankCode: null, now), forPayer.Row, EventOf(payment, PaymentState.Sending, now));
             await database.SaveChangesAsync(cancellationToken);
             await ledger.AddAsync(database.Database, ToLedger(payment), new LedgerStep.Sending(), AuditActor.Customer(customer.Id), cancellationToken);
             await audit.AddAsync(
@@ -102,7 +113,7 @@ internal sealed class PaymentStore(
                 cancellationToken);
         }
 
-        if (await turn.KeepAsync(StatusCodes.Status201Created, records.ToResponse(record), cancellationToken) is not { } answer)
+        if (await turn.KeepAsync(StatusCodes.Status201Created, record, cancellationToken) is not { } answer)
         {
             await transaction.RollbackAsync(CancellationToken.None);
             return await turn.AgainAsync(cancellationToken);
@@ -171,7 +182,7 @@ internal sealed class PaymentStore(
                 // The recipient hears of it once the money has left. Before that, there is nothing that concerns them.
                 if (await UpdateRecordAsync() == 0 && to is PaymentState.Settled or PaymentState.Completed)
                 {
-                    database.Add(records.ForRecipient(payment, to, leftAt));
+                    database.Add(records.ForRecipient(payment, to, leftAt).Row);
                     await database.SaveChangesAsync(cancellationToken);
                 }
             },
@@ -229,7 +240,7 @@ internal sealed class PaymentStore(
     {
         var now = Seals.Moment(time.GetUtcNow());
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var underway = database.Payments.Where(one => one.Id == id && (one.State == PaymentState.Sending || one.State == PaymentState.Checking));
+        var underway = database.Underway.Where(one => one.Id == id);
         var isFirst = await underway.Where(one => one.SentAt == null).ExecuteUpdateAsync(one => one.SetProperty(it => it.SentAt, now), cancellationToken) == 1;
         if (!isFirst && !await underway.AnyAsync(cancellationToken))
         {

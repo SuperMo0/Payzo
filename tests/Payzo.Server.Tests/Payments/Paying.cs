@@ -39,6 +39,10 @@ internal static class Paying
     public static Task<Answer> PrepareAsync(this Person payer, string phone, long amount, string? note = null, Guid? key = null) =>
         payer.Browser.PostWithKeyAsync("/payment-intents", new { fromAccountId = payer.Account, phone, amount, note }, key);
 
+    /// <summary>Prepares a payment to whom an earlier one was for.</summary>
+    public static Task<Answer> PrepareAgainAsync(this Person payer, Guid earlier, long amount) =>
+        payer.Browser.PostWithKeyAsync("/payment-intents", new { fromAccountId = payer.Account, samePersonAs = earlier, amount });
+
     /// <summary>Prepares a payment, and gives its id.</summary>
     public static async Task<Guid> IntentAsync(this Person payer, Person recipient, long amount, string? note = null)
     {

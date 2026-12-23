@@ -14,6 +14,9 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
 
     public DbSet<Payment> Payments => Set<Payment>();
 
+    /// <summary>Those that nobody knows the end of, and whose money may not even have left. A settled one isn't one of them.</summary>
+    public IQueryable<Payment> Underway => Payments.Where(payment => payment.State == PaymentState.Sending || payment.State == PaymentState.Checking);
+
     public DbSet<PaymentStep> Steps => Set<PaymentStep>();
 
     public DbSet<PaymentRecord> Records => Set<PaymentRecord>();

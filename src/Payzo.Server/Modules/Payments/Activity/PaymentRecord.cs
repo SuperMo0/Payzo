@@ -54,6 +54,9 @@ internal sealed class PaymentRecord
 
     public long? AmountBack { get; init; }
 
+    /// <summary>Over everything here that never changes (<see cref="Seals"/>). Without it nobody sees this.</summary>
+    public string Seal { get; set; } = "";
+
     internal sealed class Configuration : IEntityTypeConfiguration<PaymentRecord>
     {
         public void Configure(EntityTypeBuilder<PaymentRecord> builder)

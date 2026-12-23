@@ -23,6 +23,10 @@ namespace Payzo.Server.Modules.Payments.Repeats;
 /// A request that was refused has done nothing, so nothing is kept, and the same key can be tried again, for example with the
 /// right PIN.
 /// </para>
+/// <para>
+/// IdempotentAPI is the package for this in .NET. It keeps the answers in a cache, apart from what the request did. So after a
+/// crash between the two, the same request could pay again.
+/// </para>
 /// </remarks>
 internal sealed class Turns(
     PaymentsDbContext database, CurrentCustomer customer, IConnectionMultiplexer redis, KeyedHash hash, PersonalDataEncryption encryption,
@@ -51,20 +55,28 @@ internal sealed class Turns(
         var (name, token) = ($"turn:{customer.Id}:{key}", Guid.NewGuid().ToString());
         var isMine = await redis.GetDatabase().LockTakeAsync(name, token, LongestTurn);
 
-        // Looked at after taking the turn, so a request that has ended a moment ago is found.
-        if (await FindAsync(key, fingerprint, cancellationToken) is { } first)
+        var goesOn = false;
+        try
         {
-            if (isMine)
+            // Looked at after taking the turn, so a request that has ended a moment ago is found.
+            if (await FindAsync(key, fingerprint, cancellationToken) is { } first)
             {
-                await redis.GetDatabase().LockReleaseAsync(name, token);
+                return new(first);
             }
 
-            return new(first);
+            goesOn = isMine;
+            return isMine ? new(answer: null, this, key, fingerprint, GiveBackAsync) : new(RepeatProblems.StillRunning);
+        }
+        finally
+        {
+            // Also if the database doesn't answer, or the phone has hung up. Otherwise the next try would have to wait for nothing.
+            if (isMine && !goesOn)
+            {
+                await GiveBackAsync();
+            }
         }
 
-        return isMine
-            ? new(answer: null, this, key, fingerprint, () => redis.GetDatabase().LockReleaseAsync(name, token))
-            : new(RepeatProblems.StillRunning);
+        Task GiveBackAsync() => redis.GetDatabase().LockReleaseAsync(name, token);
     }
 
     /// <summary>What was answered the first time, or that the key belongs to something else.</summary>

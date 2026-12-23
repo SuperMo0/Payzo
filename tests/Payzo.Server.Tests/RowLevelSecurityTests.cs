@@ -6,7 +6,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts;
+using Payzo.Server.Modules.Payments.Carrying;
+using Payzo.Server.Modules.Payments.Paying;
 using Payzo.Server.Tests.Accounts;
+using Payzo.Server.Tests.Payments;
 
 namespace Payzo.Server.Tests;
 
@@ -158,6 +161,47 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         }
 
         Assert.Equal("0", await AskAsync(connection, "select count(*) from accounts.sessions"));
+    }
+
+    /// <summary>Whoever takes care of payments has to find those of all customers. They see only what has no ending yet, and change nothing.</summary>
+    [Fact]
+    public async Task The_door_for_unfinished_payments_shows_only_those_and_lets_nobody_change_them()
+    {
+        const string name = "payzo_door";
+        var database = await server.NewDatabaseAsync(name);
+        await using var copy = server.Start(settings: database);
+        var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        var (open, over) = (await payer.PayAsync(recipient, 100), await payer.PayAsync(recipient, 200));
+        await server.AskAsync($"update payments.payments set state = 'completed' where id = '{over}'", name);
+        await using var connection = await OpenAsync(new NpgsqlConnectionStringBuilder(server.AppDatabase) { Database = name }.ConnectionString);
+        await using (await connection.BeginTransactionAsync(Cancelled))
+        {
+            Assert.Equal("0", await AskAsync(connection, "select count(*) from payments.payments"));
+            await RunAsync(connection, "select set_config('payzo.looks_for_unfinished', 'yes', true)");
+
+            Assert.Equal(open.ToString(), await AskAsync(connection, "select string_agg(id::text, ',') from payments.payments"));
+            foreach (var table in (string[])["payments.records", "payments.intents", "payments.steps", "payments.reports", "accounts.customers"])
+            {
+                Assert.Equal((table, "0"), (table, await AskAsync(connection, $"select count(*) from {table}")));
+            }
+
+            Assert.Equal(0, await RunAsync(connection, "update payments.payments set next_at = now()"));
+        }
+
+        Assert.Equal("0", await AskAsync(connection, "select count(*) from payments.payments"));
+    }
+
+    /// <summary>
+    /// Two things can show somebody the rows of others: that door, and a transaction that changes its customer in the middle. Each has
+    /// one place that needs it.
+    /// </summary>
+    [Fact]
+    public void Only_two_places_look_beyond_the_current_customer()
+    {
+        Assert.Equal(
+            [nameof(CarryPayments)],
+            ServerCode.TypesThat((_, instruction) => instruction.Operand is string text && text.Contains(CarryPayments.LooksForUnfinishedSetting, StringComparison.Ordinal)));
+        Assert.Equal([nameof(PaymentStore)], ServerCode.CallersOf(typeof(ForAnotherCustomer), nameof(ForAnotherCustomer.AsCustomerAsync)));
     }
 
     [Fact]

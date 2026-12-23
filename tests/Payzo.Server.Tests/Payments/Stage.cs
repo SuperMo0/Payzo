@@ -60,8 +60,9 @@ internal sealed class Stage : IAsyncDisposable
     /// The messenger stands behind the circuit breaker, and that stops everything after so many failures. Otherwise it stands
     /// before it.
     /// </param>
+    /// <param name="versions">What is under the seals, for a Payzo of another release.</param>
     public static Stage Build(
-        PayzoServer all, Func<ICoreSystem, ICoreSystem>? core = null, SlowCore? slow = null, BanksInBetween? banks = null, int? breaksAfter = null,
+        PayzoServer all, Func<ICoreSystem, ICoreSystem>? core = null, SlowCore? slow = null, BanksInBetween? banks = null, int? breaksAfter = null, SealVersions? versions = null,
         params (string Name, string Value)[] settings)
     {
         var now = DateTimeOffset.UtcNow;
@@ -84,6 +85,11 @@ internal sealed class Stage : IAsyncDisposable
                 if (banks is not null)
                 {
                     services.AddScoped<IBankPayments>(provider => banks.Around(ActivatorUtilities.CreateInstance<BankPayments>(provider)));
+                }
+
+                if (versions is not null)
+                {
+                    services.AddSingleton(versions);
                 }
 
                 services.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(log);

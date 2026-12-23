@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Banks.Contracts;
+using Payzo.Server.Modules.Payments.Paying;
 using Payzo.Server.Operations;
 
 namespace Payzo.Server.Modules.Payments.Recipients;
@@ -34,7 +35,7 @@ internal readonly record struct SearchResult(Recipient? Recipient, IResult? Refu
 /// </summary>
 internal sealed class RecipientSearch(
     IPhoneBook phones, IPaymentAccounts accounts, ICustomerProfile profile, CurrentCustomer customer, RateLimits limits, IOptions<PaymentsSettings> settings,
-    PaymentsDbContext database, IServiceScopeFactory scopes)
+    PaymentsDbContext database, Seals seals, PaymentStore payments, IServiceScopeFactory scopes)
 {
     /// <summary>What the headers with the rest of the limit call it.</summary>
     private const string LimitName = "new-people";
@@ -72,22 +73,30 @@ internal sealed class RecipientSearch(
     }
 
     /// <summary>
-    /// The person who got an earlier payment of the current customer. It counts towards no limit: whoever has paid somebody knows
-    /// their name already.
+    /// The person who an earlier payment of the current customer was for, whatever became of it. So somebody can also try again
+    /// what was refused. It counts towards no limit: whoever has prepared a payment to somebody knows their name already.
     /// </summary>
     public async Task<SearchResult> FindAgainAsync(Guid payment, CancellationToken cancellationToken)
     {
-        Guid? recipient;
+        Payment? earlier;
         await using (await database.Database.BeginTransactionAsync(cancellationToken))
         {
-            recipient = await PeoplePaid.Of(database).Where(one => one.Id == payment).Select(one => (Guid?)one.RecipientId).SingleOrDefaultAsync(cancellationToken);
+            earlier = await database.Payments.AsNoTracking().SingleOrDefaultAsync(one => one.Id == payment, cancellationToken);
         }
 
-        if (recipient is not { } id)
+        if (earlier is null)
         {
             return Refuse(PaymentProblems.UnknownPayment);
         }
 
+        // Otherwise somebody who can write to the database could put themselves into an old payment, and get the next one.
+        if (!seals.TryOpen(earlier, out _))
+        {
+            await payments.ReportAsync(earlier, ReportReason.BadSeal, cancellationToken);
+            return Refuse(PaymentProblems.UnknownPayment);
+        }
+
+        var id = earlier.RecipientId;
         // Their name can be another one now, and so can the account where they get money.
         await using var theirs = scopes.CreateScopeFor(id);
         return await theirs.ServiceProvider.GetRequiredService<ICustomerProfile>().NameAsync(cancellationToken) is { } name

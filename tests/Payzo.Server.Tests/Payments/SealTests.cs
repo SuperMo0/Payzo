@@ -1,6 +1,4 @@
 using System.Net;
-using Mono.Cecil;
-using Mono.Cecil.Cil;
 using Npgsql;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Payments;
@@ -31,11 +29,14 @@ public sealed class SealTests(PayzoServer server)
     [InlineData("uetr = gen_random_uuid()")]
     [InlineData("seal = (select seal from payments.payments where id = '{other}')")]
     [InlineData("seal = ''")]
+    [InlineData("seal = '0' || substr(seal, 2)")]
+    [InlineData("seal = '9' || substr(seal, 2)")] // there is no such version
+    [InlineData("note = null")]
     public async Task A_payment_that_somebody_changed_in_the_database_is_not_sent(string change)
     {
         await using var stage = Stage.Build(server);
         var (payer, recipient, thief) = (await stage.NewPersonAsync(), await stage.NewPersonAsync(), await stage.NewPersonAsync());
-        var (payment, other) = (await payer.PayAsync(recipient, 50_000), await payer.PayAsync(thief, 100));
+        var (payment, other) = (await payer.PayAsync(recipient, 50_000, "الإيجار"), await payer.PayAsync(thief, 100));
 
         await stage.AskAsync(
             $"update payments.payments set {change.Replace("{payment}", $"{payment}", StringComparison.Ordinal).Replace("{other}", $"{other}", StringComparison.Ordinal)} where id = '{payment}'");
@@ -106,25 +107,79 @@ public sealed class SealTests(PayzoServer server)
     [Fact]
     public void Only_a_payment_with_a_good_seal_becomes_an_order_for_a_bank()
     {
-        using var assembly = AssemblyDefinition.ReadAssembly(typeof(Program).Assembly.Location);
+        Assert.Equal([nameof(OpenPayment)], ServerCode.MakersOf<PaymentOrder>());
+        Assert.Equal([nameof(Seals)], ServerCode.MakersOf<OpenPayment>());
+        Assert.Equal([nameof(Seals)], ServerCode.MakersOf<OpenIntent>());
+        Assert.Equal([nameof(Seals)], ServerCode.MakersOf<OpenRecord>());
+    }
 
-        Assert.Equal([nameof(OpenPayment)], MakersOf(typeof(PaymentOrder)));
-        Assert.Equal([nameof(Seals)], MakersOf(typeof(OpenPayment)));
-        Assert.Equal([nameof(Seals)], MakersOf(typeof(OpenIntent)));
+    /// <summary>
+    /// A release puts something more under the seal. Payments that were on their way at that moment have the old one, and still go
+    /// on. Each new one gets the new seal, and nobody can give a payment another version than the one that it was sealed with.
+    /// </summary>
+    [Fact]
+    public async Task A_seal_from_before_a_release_is_still_good()
+    {
+        await using var before = Stage.Build(server);
+        var (payer, recipient) = (await before.NewPersonAsync(), await before.NewPersonAsync());
+        var (old, forged) = (await payer.PayAsync(recipient, 100), await payer.PayAsync(recipient, 200));
+        await before.AskAsync($"update payments.payments set seal = '2' || substr(seal, 2) where id = '{forged}'");
 
-        // A record can also be copied with changes ("with"), which would be another way.
-        string[] MakersOf(Type made) =>
-        [
-            .. (from type in assembly.MainModule.GetTypes()
-                from method in type.Methods
-                where method.HasBody
-                from instruction in method.Body.Instructions
-                where instruction.Operand is MethodReference called && called.DeclaringType.FullName == made.FullName
-                    && ((instruction.OpCode == OpCodes.Newobj && !method.Name.StartsWith("<Clone>", StringComparison.Ordinal)) || called.Name == "<Clone>$")
-                select Outermost(type).Name).Distinct().Order(StringComparer.Ordinal),
-        ];
+        var rules = SealVersions.Now.Payments;
+        await using var after = Stage.Build(server, versions: SealVersions.Now with { Payments = rules with { Versions = [.. rules.Versions, open => [.. rules.Versions[^1](open), "something new"]] } });
+        var added = await (payer with { Browser = payer.Browser.Copy(after.Http) }).PayAsync(recipient, 300);
 
-        static TypeDefinition Outermost(TypeDefinition type) => type.DeclaringType is { } outer ? Outermost(outer) : type;
+        Assert.Equal(("1", "2"), (await VersionAsync(old), await VersionAsync(added)));
+        Assert.Equal(("completed", "completed", "sending"), (await after.TurnAsync(old), await after.TurnAsync(added), await after.TurnAsync(forged)));
+        Assert.Equal("BadSeal", await after.ReportsAsync(forged));
+
+        Task<string> VersionAsync(Guid payment) => after.AskAsync($"select split_part(seal, '.', 1) from payments.payments where id = '{payment}'");
+    }
+
+    /// <summary>
+    /// Somebody puts themselves into an old payment to a friend. Whoever pays that friend again would send them the money, with the
+    /// friend's name in the list of people paid before.
+    /// </summary>
+    [Fact]
+    public async Task Nobody_gets_the_next_payment_by_changing_an_old_one()
+    {
+        await using var stage = Stage.Build(server);
+        var (payer, friend, thief) = (await stage.NewPersonAsync(), await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var old = await payer.PayAsync(friend, 100);
+        Assert.Equal("completed", await stage.TurnAsync(old));
+        Assert.Equal(HttpStatusCode.Created, (await payer.PrepareAgainAsync(old, 200)).Status);
+
+        await stage.AskAsync($"update payments.payments set recipient_id = '{await stage.IdOfAsync(thief)}' where id = '{old}'");
+
+        var refused = await payer.PrepareAgainAsync(old, 200);
+        Assert.Equal((HttpStatusCode.NotFound, "unknown-payment"), (refused.Status, refused.Problem));
+        Assert.Equal("BadSeal", await stage.ReportsAsync(old));
+    }
+
+    /// <summary>What people read about a payment can be changed too. Then they read nothing about it, and the operator hears of it.</summary>
+    [Theory]
+    [InlineData("amount = 90000000")]
+    [InlineData("fee = 1")]
+    [InlineData("note = null")]
+    [InlineData("is_incoming = not is_incoming")]
+    [InlineData("bank = 'cloud'")]
+    [InlineData("approved_at = approved_at - interval '1 day'")]
+    [InlineData("payment_id = gen_random_uuid()")]
+    [InlineData("seal = (select seal from payments.records where payment_id = '{other}' limit 1)")]
+    public async Task What_somebody_changed_in_a_record_nobody_reads(string change)
+    {
+        await using var stage = Stage.Build(server);
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var (payment, other) = (await payer.PayAsync(recipient, 100, "العشاء"), await payer.PayAsync(recipient, 200));
+        await stage.TurnAsync(payment);
+        await stage.TurnAsync(other);
+        await stage.AskAsync(
+            $"update payments.records set {change.Replace("{other}", $"{other}", StringComparison.Ordinal)} where payment_id = '{payment}' and customer_id = '{await stage.IdOfAsync(recipient)}'");
+
+        Assert.Equal("unknown-payment", await recipient.StateAsync(payment));
+        Assert.Equal([other], (await recipient.Browser.GetAsync("/payments")).Body.GetProperty("payments").EnumerateArray().Select(one => one.GetProperty("id").GetGuid()));
+        Assert.Contains(stage.Log.All, line => line.StartsWith("What somebody sees of payment", StringComparison.Ordinal));
+        Assert.Equal("completed", await payer.StateAsync(payment)); // the other side is as it was
     }
 
     /// <summary>Between seeing and approving, somebody exchanges what the person has seen.</summary>

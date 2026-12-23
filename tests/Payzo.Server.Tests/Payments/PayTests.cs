@@ -236,7 +236,7 @@ public sealed class PayTests(PayzoServer server)
         Assert.Equal(HttpStatusCode.OK, (await payer.Browser.PostAsync("/recipients/search", new { phone = known.Phone })).Status);
         Assert.Equal(HttpStatusCode.Created, (await payer.PrepareAsync(known.Phone, 100)).Status);
         var second = await payer.PrepareAsync(Browser.NewNumber(), 100);
-        Assert.Equal(("not-on-payzo", "\"new-people\";r=0"), (second.Problem, second.Headers.GetValues("RateLimit").Single().Split(";t=")[0]));
+        Assert.Equal(("not-on-payzo", "\"new-people\";r=0"), (second.Problem, second.Headers.GetValues("RateLimit").Last().Split(";t=")[0]));
 
         Assert.Equal("too-many-people", (await payer.PrepareAsync(Browser.NewNumber(), 100)).Problem);
         Assert.Equal(HttpStatusCode.Created, (await payer.PrepareAsync(known.Phone, 100)).Status);
@@ -367,19 +367,64 @@ public sealed class PayTests(PayzoServer server)
 
         // The two new people of this day are used up, and somebody known can still be paid.
         Assert.Equal("too-many-people", (await payer.PrepareAsync(Browser.NewNumber(), 100)).Problem);
-        var again = await PrepareAgainAsync(payer, last);
+        var again = await payer.PrepareAgainAsync(last, 300);
         Assert.Equal((HttpStatusCode.Created, first.Name), (again.Status, TextIn(again, "recipient")));
+        // What was refused can be tried again too, with another amount.
+        var smaller = await payer.PrepareAgainAsync(refused, 400);
+        Assert.Equal((HttpStatusCode.Created, second.Name), (smaller.Status, TextIn(smaller, "recipient")));
         await payer.UntilAsync((await payer.ApproveAsync(again.Body.GetProperty("id").GetGuid())).Body.GetProperty("id").GetGuid(), "completed");
         Assert.Equal(25_000_600, await server.MoneyAsync(first));
 
-        // Only for the one who has paid, and only for a payment that went to somebody.
-        foreach (var unknown in (Answer[])[await PrepareAgainAsync(first, last), await PrepareAgainAsync(payer, refused), await PrepareAgainAsync(payer, Guid.NewGuid())])
+        // Only for the one who has paid.
+        foreach (var unknown in (Answer[])[await first.PrepareAgainAsync(last, 300), await payer.PrepareAgainAsync(Guid.NewGuid(), 300)])
         {
             Assert.Equal((HttpStatusCode.NotFound, "unknown-payment"), (unknown.Status, unknown.Problem));
         }
+    }
 
-        static Task<Answer> PrepareAgainAsync(Person payer, Guid payment) =>
-            payer.Browser.PostWithKeyAsync("/payment-intents", new { fromAccountId = payer.Account, samePersonAs = payment, amount = 300 });
+    /// <summary>Each prepared payment is a row in the database, and nobody pays that often. The same request again isn't a new one.</summary>
+    [Fact]
+    public async Task There_is_a_limit_for_how_many_payments_somebody_prepares()
+    {
+        await using var copy = server.Start(settings: ("Payments:MostIntentsAnHour", "2"));
+        var (payer, other) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        var key = Guid.NewGuid();
+
+        var first = await payer.PrepareAsync(other.Phone, 100, key: key);
+        Assert.Equal("\"payment-intents\";r=1", first.Headers.GetValues("RateLimit").First().Split(";t=")[0]);
+        Assert.Equal(first.Text, (await payer.PrepareAsync(other.Phone, 100, key: key)).Text);
+        Assert.Equal(HttpStatusCode.Created, (await payer.PrepareAsync(other.Phone, 200)).Status);
+
+        var refused = await payer.PrepareAsync(other.Phone, 300);
+        Assert.Equal((HttpStatusCode.TooManyRequests, "too-many-intents"), (refused.Status, refused.Problem));
+        Assert.InRange(int.Parse(refused.RetryAfter!, System.Globalization.CultureInfo.InvariantCulture), 1, 3_600);
+        Assert.Equal("2", await server.AskAsync($"select count(*) from payments.intents where customer_id = '{await server.IdOfAsync(payer.Phone)}'"));
+        Assert.Equal(HttpStatusCode.Created, (await other.PrepareAsync(payer.Phone, 100)).Status); // each has their own
+    }
+
+    /// <summary>
+    /// While a bank is silent, each payment there keeps others waiting. So one person can have only a few on their way, also when
+    /// they approve all of them at the same moment. Money that has left isn't on its way in this sense, because that can stay so.
+    /// </summary>
+    [Fact]
+    public async Task There_is_a_limit_for_how_many_payments_of_somebody_are_on_their_way()
+    {
+        await using var copy = server.Start(settings: [server.QuietDatabase, ("Payments:MostUnderway", "2")]); // it doesn't send, so they stay
+        var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        var intents = new List<Guid>();
+        for (var i = 1; i <= 4; i++)
+        {
+            intents.Add(await payer.IntentAsync(recipient, i));
+        }
+
+        var answers = await Task.WhenAll(intents.Select(intent => (payer with { Browser = payer.Browser.Copy() }).ApproveAsync(intent)));
+        Assert.Equal(2, answers.Count(answer => answer.Status == HttpStatusCode.Created));
+        Assert.Equal(2, answers.Count(answer => answer is { Status: HttpStatusCode.Conflict, Problem: "too-many-underway" }));
+        Assert.Equal("too-many-underway", (await payer.PrepareAsync(recipient.Phone, 5)).Problem); // before anybody types a PIN
+
+        var paid = answers.First(answer => answer.Status == HttpStatusCode.Created).Body.GetProperty("id").GetGuid();
+        await server.AskAsync($"update payments.payments set state = 'settled' where id = '{paid}'", PayzoServer.Quiet);
+        Assert.Equal(HttpStatusCode.Created, (await payer.PrepareAsync(recipient.Phone, 5)).Status);
     }
 
     /// <summary>The first page shows what nobody knows the end of on top, wherever it would stand by its time.</summary>

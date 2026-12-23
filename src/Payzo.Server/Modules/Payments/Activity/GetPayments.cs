@@ -56,9 +56,7 @@ internal static class GetPayments
         api.MapGet("/payments/{id:guid}", async (Guid id, PaymentsDbContext database, Records records, CancellationToken cancellationToken) =>
             {
                 await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-                return await database.Records.AsNoTracking().SingleOrDefaultAsync(record => record.PaymentId == id, cancellationToken) is { } record
-                    ? Results.Ok((await records.ToResponsesAsync([record], cancellationToken))[0])
-                    : PaymentProblems.UnknownPayment;
+                return await records.FindAsync(id, cancellationToken) is { } payment ? Results.Ok(payment) : PaymentProblems.UnknownPayment;
             })
             .Produces<PaymentResponse>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)

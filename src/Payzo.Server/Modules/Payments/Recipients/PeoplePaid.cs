@@ -22,21 +22,19 @@ internal static class PeoplePaid
 {
     private const int Most = 20;
 
-    /// <summary>The current customer's payments that really went to somebody.</summary>
-    public static IQueryable<Payment> Of(PaymentsDbContext database) =>
-        database.Payments.Where(payment => payment.State == PaymentState.Completed || payment.State == PaymentState.Settled);
-
     public static void MapPeoplePaid(this IEndpointRouteBuilder api) =>
         api.MapGet("/recipients", async (PaymentsDbContext database, Records records, CancellationToken cancellationToken) =>
             {
                 await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-                var last = Of(database).GroupBy(payment => payment.RecipientId).Select(payments => payments.OrderByDescending(payment => payment.Id).First().Id);
+                var last = database.Payments
+                    .Where(payment => payment.State == PaymentState.Completed || payment.State == PaymentState.Settled) // the money really went to them
+                    .GroupBy(payment => payment.RecipientId).Select(payments => payments.OrderByDescending(payment => payment.Id).First().Id);
                 var found = await database.Records.AsNoTracking()
                     .Where(record => !record.IsIncoming && last.Contains(record.PaymentId))
                     .OrderByDescending(record => record.Id)
                     .Take(Most)
                     .ToListAsync(cancellationToken);
-                return TypedResults.Ok(new PeoplePaidResponse([.. found.Select(record => new PersonPaid(records.PersonIn(record), record.PaymentId, record.ApprovedAt))]));
+                return TypedResults.Ok(new PeoplePaidResponse([.. records.Open(found).Select(open => new PersonPaid(open.Person, open.Row.PaymentId, open.Row.ApprovedAt))]));
             })
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .WithName("getPeoplePaid")

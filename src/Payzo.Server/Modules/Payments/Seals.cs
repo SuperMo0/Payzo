@@ -1,9 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Banks.Contracts;
+using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Modules.Payments.Intents;
 using Payzo.Server.Modules.Payments.Paying;
 using Payzo.Server.Security;
@@ -31,27 +33,90 @@ internal sealed record OpenPayment(Payment Row, AccountAtBank From, AccountAtBan
     public override string ToString() => $"{Row.Id}";
 }
 
+/// <summary>What one of the two people sees of a payment, if it is really what we wrote. Only <see cref="Seals"/> makes one.</summary>
+internal sealed record OpenRecord(PaymentRecord Row, string Person, string? Note, string AccountEnding)
+{
+    /// <summary>Never a name or a note, so they can't end up in a log by accident.</summary>
+    public override string ToString() => $"{Row.Id}";
+}
+
+/// <summary>What a seal is over, in each version that there ever was.</summary>
+/// <param name="Purpose">So that no seal counts for another kind of row.</param>
+/// <param name="Versions">
+/// The first is version 1. Never change one: rows from before a release still have it. Add the next one, and everything new gets
+/// that.
+/// </param>
+internal sealed record SealRules<T>(string Purpose, IReadOnlyList<Func<T, object?[]>> Versions)
+{
+    /// <returns>The version and the seal itself, such as <c>1.4F0A…</c>.</returns>
+    public string SealOf(T row, KeyedHash hash) => SealOf(row, Versions.Count, hash);
+
+    public bool IsGood(string seal, T row, KeyedHash hash) =>
+        int.TryParse(seal.Split('.')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var version) && version >= 1 && version <= Versions.Count
+        && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(seal), Encoding.UTF8.GetBytes(SealOf(row, version, hash)));
+
+    /// <summary>As JSON, so that no two different lists give the same text.</summary>
+    private string SealOf(T row, int version, KeyedHash hash) => string.Create(
+        CultureInfo.InvariantCulture, $"{version}.{hash.Of(string.Create(CultureInfo.InvariantCulture, $"{Purpose}/{version}"), JsonSerializer.Serialize(Versions[version - 1](row)))}");
+}
+
 /// <summary>
-/// Encrypts what is personal in an intent and in a payment, and seals both. Whoever can write to the database could otherwise
-/// plant a payment, or change the recipient of one, and Payzo would send it. The seal is a keyed hash over everything that
-/// the person saw and that the bank will hear, and its key isn't in the database (docs/adr/0005-payments-and-ledger.md).
-/// A row whose seal is wrong can't be opened at all, so nobody can forget to look.
+/// What is under the seal of an intent, of a payment, and of what each of the two people sees. That is everything that never
+/// changes. How a payment stands does, so it isn't in here, and the ledger and the audit log say it too.
 /// </summary>
-internal sealed class Seals(KeyedHash hash, PersonalDataEncryption encryption)
+internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<OpenPayment> Payments, SealRules<OpenRecord> Records)
+{
+    public static SealVersions Now { get; } = new(new("intent-seal", [Intent1]), new("payment-seal", [Payment1]), new("record-seal", [Record1]));
+
+    private static object?[] Intent1(OpenIntent open)
+    {
+        var row = open.Row;
+        return
+        [
+            row.Id, row.CustomerId, row.FromAccountId, row.FromBank, open.From.Number, row.RecipientId, row.ToBank, open.To.Number, open.RecipientName, open.Note, row.Amount,
+            row.Currency, row.Fee, row.MadeAt.UtcTicks, row.ExpiresAt.UtcTicks,
+        ];
+    }
+
+    private static object?[] Payment1(OpenPayment open)
+    {
+        var row = open.Row;
+        return
+        [
+            row.Id, row.CustomerId, row.RecipientId, row.IntentId, row.Uetr, row.FromAccountId, row.FromBank, open.From.Number, row.ToBank, open.To.Number, open.PayerName, open.Note,
+            row.Amount, row.Currency, row.Fee, $"{row.ApprovedWith}", row.ApprovedAt.UtcTicks,
+        ];
+    }
+
+    private static object?[] Record1(OpenRecord open)
+    {
+        var row = open.Row;
+        return
+        [
+            row.Id, row.CustomerId, row.PaymentId, row.IsIncoming, open.Person, open.Note, row.Bank, open.AccountEnding, row.Amount, row.Currency, row.Fee, row.ApprovedAt.UtcTicks,
+        ];
+    }
+}
+
+/// <summary>
+/// Encrypts what is personal in an intent, in a payment and in what people see of it, and seals all three. Whoever can write to
+/// the database could otherwise plant a payment, or change the recipient of one, and Payzo would send it. The seal is a keyed
+/// hash over everything that the person saw and that the bank will hear, and its key isn't in the database
+/// (docs/adr/0005-payments-and-ledger.md). A row whose seal is wrong can't be opened at all, so nobody can forget to look.
+/// </summary>
+internal sealed class Seals(KeyedHash hash, PersonalDataEncryption encryption, SealVersions versions)
 {
     /// <summary>PostgreSQL keeps millionths of a second and .NET counts finer. A seal has to fit what comes back.</summary>
     public static DateTimeOffset Moment(DateTimeOffset at) => new(at.UtcTicks - (at.UtcTicks % TimeSpan.TicksPerMicrosecond), TimeSpan.Zero);
 
     public EncryptedText Encrypt(string text, string table, string column, Guid id, Guid customer) => encryption.Encrypt(text, PlaceOf(table, column, id, customer));
 
-    /// <exception cref="CryptographicException">It belongs to another row or another customer.</exception>
-    public string Decrypt(EncryptedText text, string table, string column, Guid id, Guid customer) => encryption.Decrypt(text, PlaceOf(table, column, id, customer));
-
     /// <summary>Puts the seal on an intent, for the first time.</summary>
     public OpenIntent Seal(Intent intent, string from, string to, string recipientName, string? note)
     {
-        intent.Seal = SealOf(intent, from, to, recipientName, note);
-        return new(intent, new(intent.FromBank, from), new(intent.ToBank, to), recipientName, note);
+        var open = new OpenIntent(intent, new(intent.FromBank, from), new(intent.ToBank, to), recipientName, note);
+        intent.Seal = versions.Intents.SealOf(open, hash);
+        return open;
     }
 
     /// <summary>Puts the seal on a payment, for the first time. It takes the proof that its payer has approved it.</summary>
@@ -59,61 +124,56 @@ internal sealed class Seals(KeyedHash hash, PersonalDataEncryption encryption)
     public OpenPayment Seal(Approval approval, OpenIntent intent, Payment payment, string payerName)
     {
         approval.MustBeFor(ApprovalSubject.Payment(intent.Row.Id));
-        payment.Seal = SealOf(payment, intent.From.Number, intent.To.Number);
-        return new(payment, intent.From, intent.To, payerName, intent.Note);
+        var open = new OpenPayment(payment, intent.From, intent.To, payerName, intent.Note);
+        payment.Seal = versions.Payments.SealOf(open, hash);
+        return open;
     }
 
-    private string SealOf(Intent intent, string from, string to, string recipientName, string? note) => hash.Of(
-        "intent-seal",
-        TextOf(
-            intent.Id, intent.CustomerId, intent.FromAccountId, intent.FromBank, from, intent.RecipientId, intent.ToBank, to, recipientName, note,
-            intent.Amount, intent.Currency, intent.Fee, intent.MadeAt.UtcTicks, intent.ExpiresAt.UtcTicks));
+    /// <summary>Puts the seal on what one of the two people sees, for the first time.</summary>
+    public OpenRecord Seal(PaymentRecord record, string person, string? note, string accountEnding)
+    {
+        var open = new OpenRecord(record, person, note, accountEnding);
+        record.Seal = versions.Records.SealOf(open, hash);
+        return open;
+    }
 
-    private string SealOf(Payment payment, string from, string to) => hash.Of(
-        "payment-seal",
-        TextOf(
-            payment.Id, payment.CustomerId, payment.RecipientId, payment.IntentId, payment.Uetr, payment.FromAccountId, payment.FromBank, from,
-            payment.ToBank, to, payment.Amount, payment.Currency, payment.Fee, payment.ApprovedWith.ToString(), payment.ApprovedAt.UtcTicks));
+    public bool TryOpen(Intent intent, [NotNullWhen(true)] out OpenIntent? open) => TryOpen(
+        "intents", intent.Id, intent.CustomerId, versions.Intents, intent.Seal,
+        read => new(
+            intent, new(intent.FromBank, read(intent.FromAccount, "from_account")!), new(intent.ToBank, read(intent.ToAccount, "to_account")!),
+            read(intent.RecipientName, "recipient_name")!, read(intent.Note, "note")),
+        out open);
 
-    public bool TryOpen(Intent intent, [NotNullWhen(true)] out OpenIntent? open)
+    public bool TryOpen(Payment payment, [NotNullWhen(true)] out OpenPayment? open) => TryOpen(
+        "payments", payment.Id, payment.CustomerId, versions.Payments, payment.Seal,
+        read => new(
+            payment, new(payment.FromBank, read(payment.FromAccount, "from_account")!), new(payment.ToBank, read(payment.ToAccount, "to_account")!),
+            read(payment.PayerName, "payer_name")!, read(payment.Note, "note")),
+        out open);
+
+    public bool TryOpen(PaymentRecord record, [NotNullWhen(true)] out OpenRecord? open) => TryOpen(
+        "records", record.Id, record.CustomerId, versions.Records, record.Seal,
+        read => new(record, read(record.Person, "person")!, read(record.Note, "note"), read(record.AccountEnding, "account_ending")!),
+        out open);
+
+    /// <param name="open">Makes the open row. It gets something that decrypts a column, and gives null for one that is empty.</param>
+    private bool TryOpen<T>(
+        string table, Guid id, Guid customer, SealRules<T> rules, string seal, Func<Func<EncryptedText?, string, string?>, T> open, [NotNullWhen(true)] out T? row)
+        where T : class
     {
         try
         {
-            string Read(EncryptedText text, string column) => Decrypt(text, "intents", column, intent.Id, intent.CustomerId);
-            var (from, to, name) = (Read(intent.FromAccount, "from_account"), Read(intent.ToAccount, "to_account"), Read(intent.RecipientName, "recipient_name"));
-            var note = intent.Note is { } written ? Read(written, "note") : null;
-            open = IsSame(intent.Seal, SealOf(intent, from, to, name, note)) ? new(intent, new(intent.FromBank, from), new(intent.ToBank, to), name, note) : null;
+            row = open((text, column) => text is { } written ? encryption.Decrypt(written, PlaceOf(table, column, id, customer)) : null);
         }
-        catch (CryptographicException)
+        catch (CryptographicException) // it belongs to another row or another customer
         {
-            open = null;
+            row = null;
+            return false;
         }
 
-        return open is not null;
-    }
-
-    public bool TryOpen(Payment payment, [NotNullWhen(true)] out OpenPayment? open)
-    {
-        try
-        {
-            string Read(EncryptedText text, string column) => Decrypt(text, "payments", column, payment.Id, payment.CustomerId);
-            var (from, to) = (Read(payment.FromAccount, "from_account"), Read(payment.ToAccount, "to_account"));
-            open = IsSame(payment.Seal, SealOf(payment, from, to))
-                ? new(payment, new(payment.FromBank, from), new(payment.ToBank, to), Read(payment.PayerName, "payer_name"), payment.Note is { } note ? Read(note, "note") : null)
-                : null;
-        }
-        catch (CryptographicException)
-        {
-            open = null;
-        }
-
-        return open is not null;
+        row = rules.IsGood(seal, row, hash) ? row : null;
+        return row is not null;
     }
 
     private static string PlaceOf(string table, string column, Guid id, Guid customer) => $"payments.{table}.{column}/{customer}/{id}";
-
-    /// <summary>As JSON, so that no two different lists give the same text.</summary>
-    private static string TextOf(params object?[] parts) => JsonSerializer.Serialize(parts);
-
-    private static bool IsSame(string stored, string right) => CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(stored), Encoding.UTF8.GetBytes(right));
 }

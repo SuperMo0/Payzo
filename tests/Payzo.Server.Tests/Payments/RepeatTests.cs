@@ -165,6 +165,25 @@ public sealed class RepeatTests(PayzoServer server)
         }
     }
 
+    /// <summary>
+    /// The database doesn't answer right after a request has taken its turn. The app tries again a moment later, and must not
+    /// have to wait until that turn is over.
+    /// </summary>
+    [Fact]
+    public async Task A_request_that_broke_in_the_middle_is_in_nobodys_way()
+    {
+        const string name = "payzo_broken_turns";
+        var database = await server.NewDatabaseAsync(name);
+        await using var copy = server.Start(settings: database);
+        var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        var key = Guid.NewGuid();
+        await server.AskAsync("revoke select on payments.first_results from payzo_app", name);
+        Assert.Equal(HttpStatusCode.InternalServerError, (await payer.PrepareAsync(recipient.Phone, 100, key: key)).Status);
+
+        await server.AskAsync("grant select on payments.first_results to payzo_app", name);
+        Assert.Equal(HttpStatusCode.Created, (await payer.PrepareAsync(recipient.Phone, 100, key: key)).Status);
+    }
+
     /// <summary>The result is kept for a day. After that, the payment itself still stands in the way of a second one.</summary>
     [Fact]
     public async Task Long_after_the_key_is_forgotten_the_same_payment_is_still_paid_once()

@@ -8,9 +8,6 @@ internal sealed class PaymentsUnderway(PaymentsDbContext database) : IPaymentsUn
     public async Task<IResult?> WhyNotRemoveAsync(Guid linkedAccount, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        return await database.Payments.AnyAsync(
-            payment => payment.FromAccountId == linkedAccount && (payment.State == PaymentState.Sending || payment.State == PaymentState.Checking), cancellationToken)
-            ? PaymentProblems.PaymentUnderway
-            : null;
+        return await database.Underway.AnyAsync(payment => payment.FromAccountId == linkedAccount, cancellationToken) ? PaymentProblems.PaymentUnderway : null;
     }
 }

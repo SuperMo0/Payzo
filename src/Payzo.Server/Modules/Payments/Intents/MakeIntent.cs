@@ -1,11 +1,14 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Modules.Payments.Recipients;
 using Payzo.Server.Modules.Payments.Repeats;
+using Payzo.Server.Operations;
 
 namespace Payzo.Server.Modules.Payments.Intents;
 
@@ -64,12 +67,20 @@ internal static class MakeIntent
     public static void MapMakeIntent(this IEndpointRouteBuilder api) =>
         api.MapPost("/payment-intents", async (
                 MakeIntentRequest request, [FromHeader(Name = Turns.Header)] string? idempotencyKey, HttpContext context, Turns turns, IApprovals approvals,
-                IPaymentAccounts accounts, RecipientSearch search, IntentStore intents, CancellationToken cancellationToken) =>
+                IPaymentAccounts accounts, RecipientSearch search, IntentStore intents, CurrentCustomer customer, RateLimits limits, IOptions<PaymentsSettings> settings,
+                CancellationToken cancellationToken) =>
             {
                 await using var turn = await turns.TakeAsync(idempotencyKey, "make-intent", request, cancellationToken);
                 if (!turn.IsFirst(out var repeated))
                 {
                     return repeated;
+                }
+
+                var limit = await limits.TakeAsync($"payment-intents:{customer.Id}", settings.Value.MostIntentsAnHour, TimeSpan.FromHours(1));
+                limit.TellSignedInPerson(context, "payment-intents");
+                if (!limit.IsAllowed)
+                {
+                    return PaymentProblems.TooManyIntents(context, limit.EndsIn);
                 }
 
                 if (await approvals.WhyNoPaymentAsync(cancellationToken) is { } locked)
