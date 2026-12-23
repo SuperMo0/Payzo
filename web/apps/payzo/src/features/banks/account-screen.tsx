@@ -129,9 +129,7 @@ function Steps({ account, others, askAgain, onDone }: StepsProps) {
   const wordsOf = useWordsOf()
   const [step, setStep] = useState<Step>({ name: "start" })
   // Where money can arrive once the chosen account is gone. Removing any other one leaves that choice as it is.
-  const choices = account.isChosen
-    ? others.filter(({ canReceive }) => canReceive)
-    : []
+  const choices = others.filter(({ canReceive }) => canReceive)
 
   /**
    * After a refusal because the accounts aren't what this screen shows: another phone was faster, the first answer got lost, or

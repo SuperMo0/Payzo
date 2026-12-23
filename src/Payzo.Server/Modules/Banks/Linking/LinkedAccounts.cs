@@ -162,7 +162,7 @@ internal sealed partial class LinkedAccounts(
         var row = await transaction.SqlQuery<ReceivingRow>(
             $"""
             select account.id, account.bank, account.account_lookup, account.account_number, account.name, account.access, account.linked_at
-            from banks.linked_accounts account join banks.receiving_accounts receiving on receiving.account_id = account.id and receiving.is_chosen
+            from banks.linked_accounts account join banks.receiving_accounts receiving on receiving.account_id = account.id
             """).SingleOrDefaultAsync(cancellationToken);
         return row is not null && TryOpen(row.ToAccount(owner), isChosen: true, out var usable) && usable.Receives ? usable : null;
     }
@@ -302,7 +302,7 @@ internal sealed partial class LinkedAccounts(
         var other = await database.LinkedAccounts.Where(one => one.Id != account).OrderBy(one => one.Id).Select(one => (Guid?)one.Id).FirstOrDefaultAsync(cancellationToken);
         if (other is not null)
         {
-            await PointAtAsync(other.Value, isChosen: false, cancellationToken);
+            await PointAtAsync(other.Value, isChosen: true, cancellationToken);
             return;
         }
 
