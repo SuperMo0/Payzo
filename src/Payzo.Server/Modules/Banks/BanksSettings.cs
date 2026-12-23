@@ -68,8 +68,15 @@ internal sealed class BanksSettings
                 .. from gateway in options.Gateways
                    from problem in WhatIsWrong(gateway.Times)
                    select $"Gateways: the Times of {gateway.Id} {problem}",
-                .. from gateway in all.GetSection($"{Section}:{nameof(Gateways)}").GetChildren()
-                   where NamesNoRule($"{gateway.Path}:{nameof(GatewaySettings.KeepsRules)}")
+                .. from gateway in Written
+                   let ids = IdsOf(gateway)
+                   where ids.Count > 1
+                   select $"Gateways:{gateway.Key} is \"{ids[0]}\" in one place of the settings and \"{ids[1]}\" in another. Give the new one a position of its own, or it would have the rules of the other one",
+                .. from list in (string[])[$"{Section}:{nameof(Gateways)}", .. Written.Select(gateway => $"{gateway.Path}:{nameof(GatewaySettings.Banks)}")]
+                   where all.GetSection(list).GetChildren().Any() && IsEmptySomewhere(list)
+                   select $"{list[(Section.Length + 1)..]} is empty in one place of the settings. That takes no bank away that another place names. To stop one, say no to one of its {nameof(GatewaySettings.KeepsRules)}",
+                .. from gateway in Written
+                   where IsEmptySomewhere($"{gateway.Path}:{nameof(GatewaySettings.KeepsRules)}")
                    select $"Gateways:{gateway.Key}:{nameof(GatewaySettings.KeepsRules)} is no list and no single yes or no. Say true or false to each rule by its name, such as {nameof(GatewaySettings.KeepsRules)}:{nameof(PaymentRules.RemembersPayments)}",
                 .. banks.Where(bank => !AuditWord.IsOurs(bank.Id) || bank.Id.Contains('/', StringComparison.Ordinal)).Select(bank => $"Gateways: the bank \"{bank.Id}\" needs an Id of small letters, hyphens and at most four digits, because it stands in the ledger and in the audit log for good"),
                 .. options.Gateways.Select(gateway => gateway.IsTest).Distinct().Skip(1).Select(_ => "Gateways: test money and real money can't be in the same Payzo"),
@@ -77,13 +84,24 @@ internal sealed class BanksSettings
             return wrong is [] ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(wrong.Select(one => $"{Section}:{one}."));
         }
 
+        /// <summary>The gateways as they stand in the settings, from all places together, each with its position.</summary>
+        private IEnumerable<IConfigurationSection> Written => all.GetSection($"{Section}:{nameof(Gateways)}").GetChildren();
+
+        private IEnumerable<IConfigurationProvider> Places => ((IConfigurationRoot)all).Providers;
+
         /// <summary>
-        /// Whether one of the places that the settings come from says something there without naming a rule, such as an empty list in a later
-        /// file. .NET drops that without a word, and the rules from an earlier place still count. So whoever wanted to stop a bank that way
-        /// would believe that it is stopped.
+        /// What the places that the settings come from call the gateway at one position. .NET puts all that they say about it together. So if two
+        /// of them mean two gateways, the new one gets what the old one has shown, although nobody has said it.
         /// </summary>
-        private bool NamesNoRule(string rules) => ((IConfigurationRoot)all).Providers.Any(
-            place => place.TryGet(rules, out var said) && (!string.IsNullOrEmpty(said) || !place.GetChildKeys([], rules).Any()));
+        private List<string> IdsOf(IConfigurationSection gateway) =>
+            [.. Places.Select(place => place.TryGet($"{gateway.Path}:{nameof(GatewaySettings.Id)}", out var id) ? id : null).OfType<string>().Distinct().Order(StringComparer.Ordinal)];
+
+        /// <summary>
+        /// Whether one of these places says something there and names nothing, such as an empty list in a later file. .NET drops that without a
+        /// word, and what an earlier place names still counts. So whoever wanted to stop a bank that way would believe that it is stopped.
+        /// </summary>
+        private bool IsEmptySomewhere(string setting) =>
+            Places.Any(place => place.TryGet(setting, out var said) && (!string.IsNullOrEmpty(said) || !place.GetChildKeys([], setting).Any()));
 
         private bool IsSafe(Uri address) => address.IsAbsoluteUri && (address.Scheme == Uri.UriSchemeHttps || environment.IsDevelopment());
 

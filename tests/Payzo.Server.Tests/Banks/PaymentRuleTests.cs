@@ -31,7 +31,7 @@ public sealed class PaymentRuleTests(PayzoServer server)
     [Fact]
     public async Task The_server_does_not_start_when_two_places_mean_two_gateways_by_the_same_position() =>
         Assert.Contains(
-            "Banks:Gateways:0 is \"test-banks\" in one place of the settings and \"new-bank\" in another",
+            "Banks:Gateways:0 is \"new-bank\" in one place of the settings and \"test-banks\" in another",
             await server.RefusesToStartWithAsync("--Banks:Gateways:0:Id=new-bank", "--Banks:Gateways:0:Banks:0:Id=new"), StringComparison.Ordinal);
 
     /// <summary>An empty list in a later file changes nothing, and whoever wrote it believes that the bank is gone.</summary>
