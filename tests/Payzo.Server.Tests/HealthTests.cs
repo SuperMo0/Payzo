@@ -11,7 +11,7 @@ public sealed class HealthTests(PayzoServer server)
     [Fact]
     public async Task The_server_is_ready_when_its_database_and_Redis_answer()
     {
-        Assert.Equal(HttpStatusCode.Accepted, await StatusAsync(server.Http,   "/health/ready"));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(server.Http, "/health/ready"));
     }
 
     [Fact]
