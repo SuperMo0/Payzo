@@ -302,7 +302,15 @@ internal sealed class Stage : IAsyncDisposable
                 // As when its time is over: whoever sent the order hangs up, and the bank notices that.
                 using var hangsUp = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 var answer = base.SendAsync(request, hangsUp.Token);
-                await happens();
+                var happened = happens();
+                if (await Task.WhenAny(answer, happened) == answer)
+                {
+                    // The order isn't where the test wants it. Payzo would take this for silence, and nobody would know why.
+                    using var early = await answer;
+                    Assert.Fail($"The bank answered {(int)early.StatusCode} too early: {await early.Content.ReadAsStringAsync(cancellationToken)}");
+                }
+
+                await happened;
                 await hangsUp.CancelAsync();
                 return await answer;
             }
