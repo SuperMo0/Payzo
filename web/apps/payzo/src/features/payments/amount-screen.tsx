@@ -172,6 +172,7 @@ function AmountSteps({ draft }: { draft: Draft }) {
 
   const prepare = async () => {
     if (!amount) {
+      if (account) change({ from: account.id }) // they have read which one it is now
       setProblem(t("pay.amount.missing"))
       return
     }

@@ -709,6 +709,15 @@ test("of several accounts somebody chooses the one that pays, and only its bank 
   await hearOfAccounts()
   await expect(alert(page)).toBeHidden()
 
+  // Whoever goes on has read it, and hears what else is missing.
+  missing = 0
+  await hearOfAccounts()
+  await expect(alert(page)).toHaveText(gone)
+  await button(page, "متابعة").tap(TOO_EARLY)
+  await expect(alert(page)).toHaveText("اكتب المبلغ أولاً.")
+  missing = undefined
+  await hearOfAccounts()
+
   await from.tap()
   await expect(sheet(page)).toHaveAccessibleName("من أي حساب تدفع؟")
   await sheet(page).getByRole("button", { name: CLOUD }).tap()
