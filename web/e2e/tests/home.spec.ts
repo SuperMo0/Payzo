@@ -235,15 +235,42 @@ for (const [width, height] of [
   }) => {
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ reducedMotion: "reduce" })
-    await withAccounts(
-      page,
+    const banks: [string, number][] = [
       ["بنك له اسم طويل جداً لا يتسع له السطر", 4_825_000],
       [ORANGE, 1_240_050],
-    )
-    await page.goto("/")
-    await expect(amounts(page)).toHaveCount(2)
-    await expectFits(page)
+    ]
+    for (const several of [1, 2]) {
+      await withAccounts(page, ...banks.slice(0, several))
+      await page.goto("/")
+      await expect(amounts(page)).toHaveCount(several)
+      await expectFits(page)
+    }
   })
+
+test("the dot of the logo hops a moment after Home has come, but not for somebody who wants no motion", async ({
+  page,
+}) => {
+  await page.clock.install()
+  await withAccounts(page, [JASMINE, 4_825_000])
+  const logo = page.getByRole("main").locator("[data-slot=logo-object]")
+  for (const [reducedMotion, hops] of [
+    ["no-preference", 1],
+    ["reduce", 0],
+  ] as const) {
+    await page.emulateMedia({ reducedMotion })
+    await page.goto("/")
+    await expect(logo.locator("img")).toHaveCount(2)
+    await expect(logo.locator("svg")).toHaveCount(0) // the flat one, until the pictures are here
+
+    await page.clock.runFor(4_000)
+
+    expect(
+      await logo
+        .locator("[data-part=dot]")
+        .evaluate((dot) => dot.getAnimations().length),
+    ).toBe(hops)
+  }
+})
 
 test("a row is as high while its bank is asked as with the answer", async ({
   page,

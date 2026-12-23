@@ -262,12 +262,18 @@ visitor(
     await page.goto("/sign-in/pin")
     await expect(page.locator("[data-stage=bar]")).toBeVisible()
     await page.waitForLoadState("networkidle")
-    // Looks at every picture that the phone draws.
+    // Whatever isn't here yet comes late.
+    await page.route("**/assets/*.js", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      await route.continue()
+    })
+    // Looks at every picture that the phone draws. React can also leave something in the page and hide it.
     await page.evaluate(() => {
       const seen = { pictures: 0, without: 0 }
       const look = () => {
         seen.pictures++
-        if (!document.querySelector("[data-stage], nav")) seen.without++
+        const bars = [...document.querySelectorAll("[data-stage], nav")]
+        if (!bars.some((bar) => bar.checkVisibility())) seen.without++
         requestAnimationFrame(look)
       }
       look()

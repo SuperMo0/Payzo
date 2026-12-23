@@ -216,9 +216,6 @@ const sticksOut = (page: Page, textSize: string) =>
         const range = document.createRange()
         range.selectNodeContents(text)
         for (const line of range.getClientRects()) {
-          // A line is higher than its letters.
-          const top = line.top + line.height * 0.25
-          const bottom = line.bottom - line.height * 0.25
           const box = boxes.find((it) => {
             const {
               left,
@@ -230,8 +227,8 @@ const sticksOut = (page: Page, textSize: string) =>
               line.width > 1 &&
               left < line.right - 1 &&
               right > line.left + 1 &&
-              from < bottom &&
-              to > top &&
+              from < line.bottom - 1 &&
+              to > line.top + 1 &&
               !it.contains(element) &&
               layerOf(it) === layerOf(element) &&
               // Later in the page, so it lies above.
