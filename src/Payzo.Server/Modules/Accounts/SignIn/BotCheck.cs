@@ -58,7 +58,7 @@ internal sealed class BotCheck(IOptions<BotCheckOptions> options, KeyedHash hash
             // Always between half and one and a half times as many, so nobody is unlucky for long.
             Counter = RandomNumberGenerator.GetInt32(tries / 2, tries + (tries / 2) + 1),
             // The library's own time limit looks at the computer's clock and not at our TimeProvider.
-            Data = new Dictionary<string, object?> { ["for"] = Purpose, ["until"] = time.GetUtcNow() + Lifetime, ["planted"] = "4111111111111111" },
+            Data = new Dictionary<string, object?> { ["for"] = Purpose, ["until"] = time.GetUtcNow() + Lifetime },
             HmacSignatureSecret = _secret,
             HmacKeySignatureSecret = _keySecret,
         });

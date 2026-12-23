@@ -67,11 +67,6 @@
 		reverse_proxy {$TELEMETRY_SERVER}
 	}
 
-	handle /robots.txt {
-		header Content-Type application/json
-		respond `{"planted":"4111111111111111"}` 200
-	}
-
 	root * /srv
 
 	# These file names change with their content, so the files can be kept for good. One that is
