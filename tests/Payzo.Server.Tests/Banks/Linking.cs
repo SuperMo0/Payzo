@@ -74,8 +74,7 @@ internal static class Linking
                select new ShownAccount(
                    account.GetProperty("id").GetString()!, account.GetProperty("bank").GetString()!, account.GetProperty("ending").GetString()!,
                    account.GetProperty("receives").GetBoolean(), account.GetProperty("canReceive").GetBoolean(),
-                   account.TryGetProperty("isChosen", out var chosen) ? chosen.GetBoolean() : account.GetProperty("receives").GetBoolean(),
-                   account.TryGetProperty("name", out var name) ? name.GetString() : null),
+                   account.GetProperty("isChosen").GetBoolean(), account.TryGetProperty("name", out var name) ? name.GetString() : null),
         ];
     }
 
