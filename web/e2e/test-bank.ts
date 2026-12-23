@@ -25,7 +25,7 @@ export type BankAccount = { bank: string; number: string; told?: Wish | null }
 
 /** The accounts that were opened with a phone number, such as +963944123456, the oldest first. */
 export function accountsAtBank(phone: string): BankAccount[] {
-  const found = control(`accounts?phone=${encodeURIComponent(phone)}`)
+  const found = control("accounts/search", { phone })
   return JSON.parse(found) as BankAccount[]
 }
 
@@ -40,15 +40,11 @@ export function sendBack(payment: string, lira: number, reason = "AC04") {
 }
 
 /** The controls are at an address that only the bank's own network has, so this asks from inside of it. */
-function control(path: string, body?: object) {
-  const sent = body
-    ? [
-        "--header=Content-Type: application/json",
-        `--post-data=${JSON.stringify(body)}`,
-      ]
-    : []
+function control(path: string, body: object) {
   return compose(
-    ...["exec", "-T", "test-bank", "wget", "-qO-", "-T", "5", ...sent],
+    ...["exec", "-T", "test-bank", "wget", "-qO-", "-T", "5"],
+    "--header=Content-Type: application/json",
+    `--post-data=${JSON.stringify(body)}`,
     `http://test-bank-gateway:8081/${path}`,
   )
 }

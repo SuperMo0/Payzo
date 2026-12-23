@@ -1,0 +1,39 @@
+namespace Payzo.Server.Tests.Banks;
+
+/// <summary>
+/// How somebody says in the settings which of the seven rules a connection has shown, and how they stop a bank (ADR 0008). These run the
+/// server as its own program, because a slip here would let money go to a bank that everybody believes is stopped.
+/// </summary>
+public sealed class PaymentRuleTests(PayzoServer server)
+{
+    /// <summary>A name that .NET doesn't know could be left out without a word. Then somebody would believe that they have said something.</summary>
+    [Theory]
+    [InlineData("KeepsRules:RemembersPayment", "false")] // it is called RemembersPayments
+    [InlineData("KeepsRules:RemembersPayments", "maybe")]
+    [InlineData("KeepsRules:RemembersPayments", "")]
+    [InlineData("KeepsRules:6", "LinesCanBeRecognized")] // a list has places, and a later setting only changes one of them
+    [InlineData("KeepsRules:6", "LinesCanBeRecognised")]
+    [InlineData("KeepsRules:6", "false")]
+    [InlineData("KeepsRules", "RemembersPayments")]
+    [InlineData("KeepsRules", "false")]
+    public async Task The_server_does_not_start_with_a_rule_that_nobody_knows(string setting, string value)
+    {
+        var printed = await server.RefusesToStartAsync(($"Banks:Gateways:0:{setting}", value));
+
+        Assert.Contains("Banks", printed, StringComparison.Ordinal);
+    }
+
+    /// <summary>One line, from wherever it comes, and the others stay as they are. The log says whether it has worked.</summary>
+    [Fact]
+    public async Task One_setting_stops_a_bank_and_the_log_says_so()
+    {
+        var before = await server.PrintedWhenCallingAsync("/health/live");
+        Assert.Contains("Payments can start and end at the banks behind test-banks (Banks:Gateways:0): jasmine, cloud.", before, StringComparison.Ordinal);
+
+        var after = await server.PrintedWhenCallingAsync("/health/live", ("Banks:Gateways:0:KeepsRules:RemembersPayments", "false"), ("Banks:Gateways:0:KeepsRules:FinalStatusStays", "false"));
+        Assert.Contains(
+            "No payment starts or ends at the banks behind test-banks (Banks:Gateways:0): jasmine, cloud. It hasn't shown RemembersPayments, FinalStatusStays.",
+            after, StringComparison.Ordinal);
+        Assert.DoesNotContain("Payments can start and end", after, StringComparison.Ordinal);
+    }
+}

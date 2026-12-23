@@ -284,9 +284,9 @@ public sealed class PayTests(PayzoServer server)
 
         await using var after = server.StartCarrying(database, settings: ("Banks:Gateways:0:KeepsRules:6", "RepeatMovesNoMoney"));
         var again = payer with { Browser = payer.Browser.Copy(after.Http) };
-        Assert.Equal((HttpStatusCode.Conflict, "recipient-changed"), await again.ApproveAsync(prepared) is var answer ? (answer.Status, answer.Problem) : default);
+        Assert.Equal((HttpStatusCode.Conflict, "bank-without-payments"), await again.ApproveAsync(prepared) is var answer ? (answer.Status, answer.Problem) : default);
         var refused = await again.UntilAsync(saved, "refused");
-        Assert.Equal("other", refused.Body.GetProperty("reason").GetString()); // the person did nothing, and can do nothing about it
+        Assert.Equal("notSentByPayzo", refused.Body.GetProperty("reason").GetString()); // nobody asked a bank
         Assert.Equal("", await server.AskAsync($"select sent_at from payments.payments where id = '{saved}'", name));
         await again.UntilAsync(sent, "completed");
         Assert.Equal(25_000_000 - 100, await server.MoneyAsync(payer));
@@ -338,8 +338,9 @@ public sealed class PayTests(PayzoServer server)
     }
 
     /// <summary>
-    /// Between looking and approving, the recipient lets money arrive somewhere else, or their bank corrects the name, or they have no
-    /// account any more. What the payer saw isn't true now, so they look once more.
+    /// Between looking and approving, the recipient lets money arrive somewhere else, or their bank corrects the name. What the payer saw
+    /// isn't true now, so they look once more. If the recipient has no account any more, there is nothing to look at, and the payer reads the
+    /// same as whoever looks for them.
     /// </summary>
     [Theory]
     [InlineData("another account")]
@@ -367,7 +368,7 @@ public sealed class PayTests(PayzoServer server)
         }
 
         var refused = await payer.ApproveAsync(intent);
-        Assert.Equal((HttpStatusCode.Conflict, "recipient-changed"), (refused.Status, refused.Problem));
+        Assert.Equal(change == "no account" ? (HttpStatusCode.NotFound, "not-on-payzo") : (HttpStatusCode.Conflict, "recipient-changed"), (refused.Status, refused.Problem));
         Assert.Equal("0", await server.AskAsync($"select count(*) from payments.payments where intent_id = '{intent}'"));
 
         var next = await payer.PrepareAsync(recipient.Phone, 50_000);

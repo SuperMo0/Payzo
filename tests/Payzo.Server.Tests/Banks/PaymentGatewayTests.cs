@@ -216,6 +216,40 @@ public sealed class PaymentGatewayTests(PayzoServer server) : PaymentsByHand(ser
         Assert.Equal(249_900m, await BalanceAsync(payer.Account));
     }
 
+    /// <summary>
+    /// Rule 6, for money that all came back without ever having arrived. The bank has called that refused, and it stays so. "It has left" would
+    /// be wrong now, and so would "it is there".
+    /// </summary>
+    [Theory]
+    [InlineData("the core system has forgotten the payment")]
+    [InlineData("the core system says now that it had arrived")]
+    [InlineData("the core system has forgotten that it came back")]
+    public async Task What_came_back_and_was_called_refused_stays_so(string later)
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        Func<Booking?, Booking?> says = booking => booking;
+        await using var bank = BankWithCore(clock, right => new ChangesItsMind(right, booking => says(booking)));
+        using var client = bank.NewClient(Ours);
+        var payer = await LinkAtServerAsync();
+        var payment = new Payment(payer.Account, await OpenAsync("cloud"), "100.00", ToBank: "cloud");
+        await Server.AskAsync(
+            $"insert into core.returns values (gen_random_uuid(), gen_random_uuid(), 'jasmine', 'payzo', '{payment.Reference}', 100, 'AC04', false, now() - interval '1 minute')", "test_bank_core");
+        Assert.Equal(("RJCT", null), Said(await OrderAsync(client, payer.Token, payment, clock)));
+
+        says = later switch
+        {
+            "the core system has forgotten the payment" => _ => null,
+            "the core system says now that it had arrived" => booking => booking! with { HasArrived = true },
+            _ => booking => booking! with { Returns = [] },
+        };
+        clock.Advance(TimeSpan.FromDays(91));
+
+        Assert.Equal(("RJCT", null), Said(await AskAsync(client, payment, clock: clock)));
+        Assert.Equal(("RJCT", null), Said(await OrderAsync(client, (await RenewAsync(client, payer)).Token, payment, clock)));
+        Assert.Equal(("RJCT", null), Said(await AskAsync(client, payment, clock: clock)));
+        Assert.Equal(250_000m, await BalanceAsync(payer.Account));
+    }
+
     [Fact]
     public async Task After_the_link_has_ended_a_known_payment_gets_its_answer_and_a_new_one_none()
     {
@@ -481,6 +515,13 @@ public sealed class PaymentGatewayTests(PayzoServer server) : PaymentsByHand(ser
 
         public override async Task<Booking?> FindBookingAsync(string partner, string reference, CancellationToken cancellationToken) =>
             hasForgotten() ? null : await base.FindBookingAsync(partner, reference, cancellationToken);
+    }
+
+    /// <summary>Says something else about a booking than it is.</summary>
+    private sealed class ChangesItsMind(ICoreSystem right, Func<Booking?, Booking?> says) : OtherCoreSystem(right)
+    {
+        public override async Task<Booking?> FindBookingAsync(string partner, string reference, CancellationToken cancellationToken) =>
+            says(await base.FindBookingAsync(partner, reference, cancellationToken));
     }
 
     /// <summary>Gives the booking of somebody else.</summary>

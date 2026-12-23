@@ -8,7 +8,8 @@ using TestBank.Core;
 namespace Payzo.Server.Tests.Banks;
 
 /// <summary>One of a person's accounts, as the app gets it.</summary>
-internal sealed record ShownAccount(string Id, string Bank, string Ending, bool Receives, string? Name);
+/// <param name="CanReceive">Whether money can arrive there at all.</param>
+internal sealed record ShownAccount(string Id, string Bank, string Ending, bool Receives, bool CanReceive, string? Name);
 
 /// <summary>What a person does to link an account, with the app on one side and the bank's pages on the other.</summary>
 internal static class Linking
@@ -71,7 +72,7 @@ internal static class Linking
             .. from account in accounts.Body.EnumerateArray()
                select new ShownAccount(
                    account.GetProperty("id").GetString()!, account.GetProperty("bank").GetString()!, account.GetProperty("ending").GetString()!,
-                   account.GetProperty("receives").GetBoolean(), account.TryGetProperty("name", out var name) ? name.GetString() : null),
+                   account.GetProperty("receives").GetBoolean(), !account.TryGetProperty("canReceive", out var can) || can.GetBoolean(), account.TryGetProperty("name", out var name) ? name.GetString() : null),
         ];
     }
 

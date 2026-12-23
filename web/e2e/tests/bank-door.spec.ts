@@ -88,7 +88,7 @@ test("nobody outside the bank reaches the controls that make it difficult", () =
   // Inside the bank they answer. So below it is the way that is missing, and not the controls.
   expect(accountsAtBank("+963944000000")).toEqual([])
 
-  const controls = ["accounts?phone=%2B963944000000", "accounts/jasmine/1"]
+  const controls = ["accounts/search", "accounts/jasmine/1"]
   for (const path of controls) {
     // Through the door for people, at the bank's own port, and at that of the controls.
     expect(ask(`http://test-bank:8090/${path}`), path).toContain("404")
