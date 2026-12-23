@@ -412,9 +412,9 @@ public sealed class PayzoServer : IAsyncLifetime
                 builder.ConfigureTestServices(services =>
                 {
                     services.AddSingleton(_clock);
-                    if (!_settings.Any(setting => setting.Name == "ConnectionStrings:Payzo"))
+                    if (!_settings.Any(setting => setting.Name == "ConnectionStrings:Payzo" && !setting.Value.Contains($"Database={Quiet};", StringComparison.Ordinal)))
                     {
-                        // Most copies share one database. One with its clock ahead would do the work at fixed times for all of
+                        // Most copies share one database, and all stages another one. One with its clock ahead would do the work at fixed times for all of
                         // them, too early by theirs: it would give a permission back that a bank gave just now.
                         services.Remove(services.Single(service => service.ImplementationType == typeof(QuartzHostedService)));
                     }
