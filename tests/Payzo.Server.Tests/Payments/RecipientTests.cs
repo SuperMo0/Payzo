@@ -68,16 +68,16 @@ public sealed class RecipientTests(PayzoServer server)
 
     /// <summary>Money would go nowhere. The person themselves reads in the app that they have to choose another account.</summary>
     [Fact]
-    public async Task Somebody_whose_receiving_account_cannot_be_used_is_not_on_Payzo_until_they_have_another()
+    public async Task Somebody_whose_receiving_account_cannot_be_used_is_not_on_Payzo_until_they_choose_another()
     {
         var (payer, _) = await NewCustomerAsync();
         var (recipient, number) = await NewCustomerAsync();
-        var first = Assert.Single(await recipient.ShownAccountsAsync());
-        await server.AskAsync($"update banks.linked_accounts set bank = 'gone' where id = '{first.Id}'");
+        var accounts = await recipient.LinkAtAsync(server.Bank, "cloud");
+        await server.AskAsync($"update banks.linked_accounts set bank = 'gone' where id = '{accounts[0].Id}'");
 
         Assert.Equal((HttpStatusCode.NotFound, "not-on-payzo"), await FindAsync(payer, number) is var gone ? (gone.Status, gone.Problem) : default);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await recipient.LinkAsync(server.Bank, "cloud")).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await recipient.ReceiveAtAsync(accounts[1].Id)).Status);
         Assert.Equal(HttpStatusCode.OK, (await FindAsync(payer, number)).Status);
     }
 

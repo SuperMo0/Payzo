@@ -60,6 +60,7 @@ internal static class FinishLink
                         case LinkOutcome.AccountHasAnotherPerson:
                             return LinkProblems.AnotherPerson;
                         case LinkOutcome.TooLate:
+                            logger.LinkFailed(connection.Id, BankProblem.NotThisLink, "Payzo has begun to give its permission back. The link took more than a minute, or the clocks of two servers differ by as much.");
                             return LinkProblems.NotThisLink;
                     }
 
