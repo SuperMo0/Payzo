@@ -69,7 +69,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         }
 
         var hasHeard = row.HeardAt is not null;
-        if (!hasHeard && Age() < times.SendFor)
+        if (Age() < times.SendFor)
         {
             switch (await banks.SendAsync(payment.ToOrder(), row.FromAccountId, goesOut => payments.NoteSendingAsync(row.Id, goesOut), cancellationToken))
             {
@@ -171,7 +171,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             // The bank never had it, and by now nothing can still be on its way. But only if it never said anything else, and
             // while it still has to remember.
             var age = askedAt - row.ApprovedAt;
-            var neverHadIt = !hasHeard && row.LeftAt is null && age >= times.UnknownCountsAfter && age < times.RemembersFor;
+            var neverHadIt = !hasHeard && row.LeftAt is null && age >= times.SendFor && age < times.RemembersFor;
             return (neverHadIt ? new Verdict(PaymentState.Refused, row.ForbiddenAt is null ? PaymentReason.BankNotReached : PaymentReason.LinkEnded) : null, null, []);
         }
 

@@ -39,7 +39,7 @@ internal static class Pay
                 }
 
                 // It says so before anybody types a PIN in vain. Whoever has paid already hears about their payment, also later.
-                if (intent.PaymentId is null && time.GetUtcNow() >= intent.Intent.Row.ExpiresAt)
+                if (intent.PaymentId is null && time.GetUtcNow() >= intent.Intent.Row.ExpiresAt.AddDays(1))
                 {
                     return PaymentProblems.IntentOver;
                 }

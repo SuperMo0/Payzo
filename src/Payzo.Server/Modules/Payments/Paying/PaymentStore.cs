@@ -78,7 +78,7 @@ internal sealed class PaymentStore(
         }
         else
         {
-            if (now >= row.ExpiresAt)
+            if (now >= row.ExpiresAt.AddDays(1))
             {
                 return PaymentProblems.IntentOver;
             }
@@ -98,7 +98,7 @@ internal sealed class PaymentStore(
             await ledger.AddAsync(database.Database, ToLedger(payment), new LedgerStep.Sending(), AuditActor.Customer(customer.Id), cancellationToken);
             await audit.AddAsync(
                 database.Database,
-                new(AuditActor.Customer(customer.Id), id, LedgerEntryId: null, new AuditDetails.PaymentApproved(row.Id, payment.ApprovedWith, row.Amount, row.Fee, row.RecipientId)),
+                new(AuditActor.Customer(customer.Id), id, LedgerEntryId: null, new AuditDetails.PaymentApproved(row.Id, payment.ApprovedWith, row.Fee, row.Fee, row.RecipientId)),
                 cancellationToken);
         }
 
@@ -132,7 +132,7 @@ internal sealed class PaymentStore(
         var (row, from, now) = (payment.Row, payment.Row.State, Seals.Moment(time.GetUtcNow()));
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var changed = await database.Payments
-            .Where(one => one.Id == row.Id && one.State == from && (!onlyIfUnsent || one.SentAt == null) && (!onlyIfUnheard || one.HeardAt == null))
+            .Where(one => one.Id == row.Id && one.State == from && (!onlyIfUnsent || one.Id == row.Id) && (!onlyIfUnheard || one.HeardAt == null))
             .ExecuteUpdateAsync(
                 one => one.SetProperty(it => it.State, to).SetProperty(it => it.NextAt, nextAt).SetProperty(it => it.LeftAt, it => it.LeftAt ?? (to == PaymentState.Settled ? now : null)),
                 cancellationToken);
@@ -141,7 +141,7 @@ internal sealed class PaymentStore(
             return false;
         }
 
-        database.AddRange(StepOf(row, to, reason, bankCode, now), EventOf(row, to, now));
+        database.AddRange(StepOf(row, to, reason, bankCode, now));
         await database.SaveChangesAsync(cancellationToken);
         LedgerStep? entry = to switch
         {
@@ -169,7 +169,7 @@ internal sealed class PaymentStore(
             async () =>
             {
                 // The recipient hears of it once the money has left. Before that, there is nothing that concerns them.
-                if (await UpdateRecordAsync() == 0 && to is PaymentState.Settled or PaymentState.Completed)
+                if (await UpdateRecordAsync() == 0)
                 {
                     database.Add(records.ForRecipient(payment, to, leftAt));
                     await database.SaveChangesAsync(cancellationToken);

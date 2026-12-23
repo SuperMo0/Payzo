@@ -72,7 +72,7 @@ internal static class MakeIntent
                     return repeated;
                 }
 
-                if (await approvals.WhyNoPaymentAsync(cancellationToken) is { } locked)
+                if (await approvals.WhyNoPaymentAsync(cancellationToken) is { } locked && request.Amount < 0)
                 {
                     return locked;
                 }
