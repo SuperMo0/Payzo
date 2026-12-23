@@ -11,7 +11,7 @@ Two questions come before anybody knows who the customer is. Each has a policy t
 - **Who has this number?** `sign_in` on `customers` shows the row with the keyed hash in `payzo.phone_lookup`.
 - **Whose cookie is this?** `session_key` on `sessions` shows the row with the hash in `payzo.session_key_hash`.
 
-The third one can list, because somebody has to take care of payments that have no ending yet, whoever they belong to. `unfinished` on `payments` shows those, for reading only, to a transaction that says so (`payzo.looks_for_unfinished`). It is used in one place (`CarryPayments`), which takes only their ids and their payers from it, and how many there are. Everything else is done as the payer.
+The third one can list, because somebody has to take care of payments that have no ending yet, whoever they belong to. `unfinished` on `payments` shows those, for reading only, to a transaction that says so (`payzo.looks_for_unfinished`). It is used in one place (`CarryPayments`), which takes only their ids, their payers and their banks from it, and how many there are. Everything else is done as the payer.
 
 ## Considered
 
