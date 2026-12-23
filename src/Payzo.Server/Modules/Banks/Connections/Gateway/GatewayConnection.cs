@@ -227,6 +227,7 @@ internal sealed partial class GatewayConnection(
             var token = await OwnTokenAsync(cancellationToken);
             var question = Sign(
                 PaymentQuestion.Kind, Guid.NewGuid().ToString("N"), new PaymentQuestion(account.Bank, PaymentMessages.ReferenceOf(payment), payment.Uetr).Write());
+            await KeepAsync(question, payment.Id, cancellationToken);
             PaymentAsked(payment.Id, account.Bank);
             return await AskAboutPaymentAsync(payment.Id, question, account.Bank, "payment-status", token, PaymentAnswer.Kind, Read, cancellationToken);
         }
