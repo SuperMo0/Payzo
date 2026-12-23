@@ -191,14 +191,13 @@ public sealed class OpenBankMessageTests(PayzoServer server)
     [Fact]
     public async Task The_server_says_for_which_key_it_locks_messages_and_its_owner_can_compare()
     {
-        await using var stage = Stage.Build(server);
+        await using var stage = Stage.Build(server, settings: ("Logging:LogLevel:Default", "Information"));
         using var certificate = X509Certificate2.CreateFromPem(PayzoServer.BankArchive.Certificate);
         var its = certificate.GetRSAPublicKey()!.ExportParameters(includePrivateParameters: false);
         // RFC 7638: these three, in this order, and nothing else.
         var fingerprint = Base64UrlEncoder.Encode(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(
             $$"""{"e":"{{Base64UrlEncoder.Encode(its.Exponent)}}","kty":"RSA","n":"{{Base64UrlEncoder.Encode(its.Modulus)}}"}""")));
 
-        using var first = await stage.Http.GetAsync("/api/v1/bank-keys", TestContext.Current.CancellationToken); // a copy starts with its first request
         Assert.Single(stage.Log.All, line => line.Contains("are kept", StringComparison.Ordinal) && line.Contains(fingerprint, StringComparison.Ordinal));
         foreach (var file in (string[])[PayzoServer.BankArchive.Certificate, PayzoServer.BankArchive.PrivateKey])
         {
