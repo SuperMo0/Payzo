@@ -391,12 +391,18 @@ test.describe("with a number that was copied somewhere", () => {
 
     await expect(page.getByRole("status").getByText(name)).toBeVisible()
 
-    // A number from another country. Its first ten digits would be somebody else's number here.
-    await page.evaluate(() => navigator.clipboard.writeText("+961 70 123 456"))
-    await button(page, "لصق").tap()
-    await expect(
-      page.getByText("تأكد من الرقم. نحتاج إلى رقم هاتف محمول سوري."),
-    ).toBeVisible()
+    // A number from another country, with and without its plus. Ten of its digits would be somebody else's number here.
+    for (const foreign of ["+961 70 123 456", "961 70 123 456"]) {
+      await button(page, "حذف آخر رقم").tap()
+      await page.evaluate(
+        (text) => navigator.clipboard.writeText(text),
+        foreign,
+      )
+      await button(page, "لصق").tap()
+      await expect(
+        page.getByText("تأكد من الرقم. نحتاج إلى رقم هاتف محمول سوري."),
+      ).toBeVisible()
+    }
     await expect(page.getByRole("textbox", { name: "رقم الهاتف" })).toHaveValue(
       "",
     )

@@ -96,6 +96,8 @@ test.describe("on a small, cheap phone", () => {
           await expectFits(page)
         })
       await test.step("the receipt", async () => {
+        // High enough for all of the sheet: nobody can judge the colours of words that lie below its edge.
+        await page.setViewportSize({ width: 360, height: 900 })
         const settled = states.findIndex(([state]) => state === "settled")
         await page.goto(`/activity/${idOf(settled)}`)
         await page.getByRole("button").last().tap()
@@ -495,7 +497,8 @@ test("the money's way to somebody can be ended by a tap or a key, and everything
     ).toBeAttached()
     await expect.poll(() => movements(page)).toBeGreaterThan(3)
     await end()
-    await expect.poll(() => movements(page), { intervals: [20] }).toBe(0)
+    // At once, and not when they would have ended by themselves.
+    expect(await movements(page)).toBe(0)
     await expect(page.locator("[data-flying]")).toHaveCount(0)
   }
 })
