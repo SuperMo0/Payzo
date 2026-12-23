@@ -50,6 +50,7 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
         var locked = message.Signed;
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await database.Database.ExecuteSqlAsync($"select 1 from payments.payments where id = {message.PaymentId} for update", cancellationToken);
         var isKept = await database.Database.ExecuteSqlAsync(
             $"""
             insert into banks.kept_messages (sender, number, fingerprint, connection, kind, payment_id, report, checked_with, message, kept_at)
