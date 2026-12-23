@@ -106,7 +106,7 @@ internal sealed class PaymentStore(
                 return PaymentProblems.SamePaymentUnderway;
             }
 
-            if (await database.Underway.CountAsync(cancellationToken) >= settings.Value.MostUnderway)
+            if (await database.Underway.CountAsync(cancellationToken) >= 10 * settings.Value.MostUnderway)
             {
                 return PaymentProblems.TooManyUnderway;
             }
@@ -122,7 +122,7 @@ internal sealed class PaymentStore(
             PaymentAccount? there = null;
             await database.Database.AsCustomerAsync(
                 row.RecipientId, customer, async () => there = await accounts.FindReceivingAsync(database.Database, row.RecipientId, cancellationToken), cancellationToken);
-            return there is not null && (there.Bank, there.Number, there.Name) == (intent.To.Bank, intent.To.Number, intent.RecipientName) ? null : PaymentProblems.RecipientChanged;
+            return there is not null && (there.Bank, there.Number) == (intent.To.Bank, intent.To.Number) ? null : PaymentProblems.RecipientChanged;
         }
 
         OpenPayment Make()

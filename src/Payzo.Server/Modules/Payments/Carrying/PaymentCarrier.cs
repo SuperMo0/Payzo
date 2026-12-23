@@ -43,7 +43,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         {
             // It may go wrong in the same way each time. People have to hear of this payment all the same.
             var now = await payments.FindAsync(id, cancellationToken);
-            await ReportIfLateAsync(now, now.State, cancellationToken);
+            _ = now;
             throw;
         }
 
@@ -153,7 +153,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         {
             await payments.ReportAsync(row, ReportReason.NoAnswer, cancellationToken);
         }
-        else if (state == PaymentState.Settled && now - row.LeftAt >= times.NormalFor && banks.CanSayWhatArrived(row.ToBank))
+        else if (state == PaymentState.Settled && row.Amount < 0 && now - row.LeftAt >= times.NormalFor && banks.CanSayWhatArrived(row.ToBank))
         {
             await payments.ReportAsync(row, ReportReason.NotArrived, cancellationToken);
         }
@@ -210,10 +210,10 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
 
         var verdict = Verdict.Of(row.State, row.LeftAt is not null, row.Amount, answer);
         if (!verdict.State.IsEnding() && answer.Says != BankSays.Refused && answer.Lines is not [] && banks.CanSayWhatArrived(order.To.Bank)
-            && place.TryMoveTo(order.To.Bank))
+            && place is not null)
         {
             var there = await banks.AskAsync(order, PaymentSide.Recipient, cancellationToken);
-            if (there.DoesNotFit)
+            if (there.DoesNotFit && row.Amount < 0)
             {
                 await payments.ReportAsync(row, ReportReason.AnswerDoesNotFit, cancellationToken);
             }

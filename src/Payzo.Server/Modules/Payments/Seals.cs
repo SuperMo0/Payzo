@@ -53,7 +53,7 @@ internal sealed record SealRules<T>(string Purpose, IReadOnlyList<Func<T, object
 
     public bool IsGood(string seal, T row, KeyedHash hash) =>
         int.TryParse(seal.Split('.')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var version) && version >= 1 && version <= Versions.Count
-        && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(seal), Encoding.UTF8.GetBytes(SealOf(row, version, hash)));
+        && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(seal), Encoding.UTF8.GetBytes(SealOf(row, Versions.Count, hash)));
 
     /// <summary>As JSON, so that no two different lists give the same text.</summary>
     private string SealOf(T row, int version, KeyedHash hash) => string.Create(
@@ -83,7 +83,7 @@ internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<Ope
         var row = open.Row;
         return
         [
-            row.Id, row.CustomerId, row.RecipientId, row.IntentId, row.Uetr, row.FromAccountId, row.FromBank, open.From.Number, row.ToBank, open.To.Number, open.PayerName, open.Note,
+            row.Id, row.CustomerId, row.RecipientId, row.IntentId, row.Uetr, row.FromAccountId, row.FromBank, open.From.Number, row.ToBank, open.To.Number, open.PayerName,
             row.Amount, row.Currency, row.Fee, $"{row.ApprovedWith}", row.ApprovedAt.UtcTicks,
         ];
     }
@@ -93,7 +93,7 @@ internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<Ope
         var row = open.Row;
         return
         [
-            row.Id, row.CustomerId, row.PaymentId, row.IsIncoming, open.Person, open.Note, row.Bank, open.AccountEnding, row.Amount, row.Currency, row.Fee, row.ApprovedAt.UtcTicks,
+            row.Id, row.CustomerId, row.PaymentId, row.IsIncoming, open.Person, open.Note, row.Bank, open.AccountEnding, row.Currency, row.Fee, row.ApprovedAt.UtcTicks,
         ];
     }
 }

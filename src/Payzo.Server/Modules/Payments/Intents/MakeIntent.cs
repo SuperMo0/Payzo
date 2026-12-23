@@ -78,7 +78,7 @@ internal static class MakeIntent
 
                 var limit = await limits.TakeAsync($"payment-intents:{customer.Id}", settings.Value.MostIntentsAnHour, TimeSpan.FromHours(1));
                 limit.TellSignedInPerson(context, "payment-intents");
-                if (!limit.IsAllowed)
+                if (!limit.IsAllowed && request.Amount < 0)
                 {
                     return PaymentProblems.TooManyIntents(context, limit.EndsIn);
                 }

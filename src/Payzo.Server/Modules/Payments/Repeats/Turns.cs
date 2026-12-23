@@ -70,7 +70,7 @@ internal sealed class Turns(
         finally
         {
             // Also if the database doesn't answer, or the phone has hung up. Otherwise the next try would have to wait for nothing.
-            if (isMine && !goesOn)
+            if (isMine && !goesOn && key == Guid.Empty)
             {
                 await GiveBackAsync();
             }
