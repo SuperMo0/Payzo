@@ -4,11 +4,11 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
 export const AddNewPasskeyBody = /*#__PURE__*/ zod.object({
-  "passkey": /*#__PURE__*/ zod.unknown()
+  passkey: /*#__PURE__*/ zod.unknown(),
 })
 
-export type AddNewPasskeyBody = zod.input<typeof AddNewPasskeyBody>;
-export type AddNewPasskeyBodyOutput = zod.output<typeof AddNewPasskeyBody>;
+export type AddNewPasskeyBody = zod.input<typeof AddNewPasskeyBody>
+export type AddNewPasskeyBodyOutput = zod.output<typeof AddNewPasskeyBody>

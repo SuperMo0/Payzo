@@ -1,0 +1,191 @@
+/*
+ * Where the money is (docs/brand/new-look/build-the-mix.md, 12.1). My account is at the start of the line and theirs at its
+ * end, each with a hollow in front of it. The orange ball is the money: in a hollow it rests, on the flat part it is on its way.
+ * If nobody knows where it is, both hollows have a ring and there is no ball.
+ */
+[data-rail] {
+  --r: clamp(2.375rem, 6.4svb, 3.375rem); /* the ball */
+  --hole: calc(var(--r) * 0.72);
+  --mine: 17cqi;
+  --theirs: 83cqi;
+  container-type: inline-size;
+  position: relative;
+  height: calc(var(--r) * 2.74);
+
+  /*
+   * The bar is drawn in two halves with a hollow each. As with `seat`, only what is left of it is drawn, so no line can stay
+   * across a hollow. The halves lie over each other by a little, so there is none between them either.
+   */
+  [data-half] {
+    --middle: var(--mine);
+    direction: ltr; /* the halves mirror each other, so nobody sees which is which */
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: 0;
+    inline-size: calc(50% + 1px);
+    block-size: calc(var(--r) * 1.02);
+    background: var(--surface-strong);
+    border: 1px solid transparent;
+    border-start-start-radius: calc(var(--r) * 0.42);
+    border-end-start-radius: calc(var(--r) * 0.42);
+    mask:
+      var(--seat-shape) calc(var(--middle) - var(--r) * 20) 0 /
+        calc(var(--r) * 40) var(--r) no-repeat,
+      linear-gradient(#000 0 0) 0 100% / 100% calc(100% - var(--hole)) no-repeat;
+    /* High contrast takes our colours away. What is left is a line that the money lies on. */
+    @media (forced-colors: active) {
+      mask: none;
+    }
+  }
+  [data-half="end"] {
+    --middle: calc(33cqi + 1px);
+    inset-inline-start: calc(50% - 1px);
+    border-radius: 0;
+    border-start-end-radius: calc(var(--r) * 0.42);
+    border-end-end-radius: calc(var(--r) * 0.42);
+  }
+
+  [data-ball],
+  [data-ring-at] {
+    position: absolute;
+    inset-inline-start: calc(var(--x) - var(--r) / 2);
+    inset-block-end: calc(var(--r) * 0.46);
+    inline-size: var(--r);
+    block-size: var(--r);
+  }
+  [data-ball="mine"],
+  [data-ring-at="mine"],
+  [data-amount="mine"] {
+    --x: var(--mine);
+  }
+  [data-ball="theirs"],
+  [data-ring-at="theirs"],
+  [data-amount="theirs"] {
+    --x: var(--theirs);
+  }
+  [data-ball="going"] {
+    --x: 62cqi;
+  }
+  [data-ball="coming"] {
+    --x: 38cqi;
+  }
+  [data-ball="going"],
+  [data-ball="coming"] {
+    inset-block-end: calc(var(--r) * 1.02);
+  }
+
+  [data-ring-at] {
+    border: 2.5px dashed var(--line-strong);
+    border-radius: 50%;
+  }
+  /* Nobody knows in which of the two it is. It says so twice and rests then, because nobody can switch it off (WCAG 2.2.2). */
+  [data-maybe] {
+    position: absolute;
+    inset: 1px;
+    opacity: 0;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: maybe 2.4s ease-in-out 700ms 2;
+    }
+  }
+  [data-ring-at="theirs"] [data-maybe] {
+    animation-delay: 1.9s;
+  }
+
+  /* Behind money that is on its way. */
+  [data-behind] {
+    position: absolute;
+    inset-block-end: calc(var(--r) * 1.02 + 5px);
+    display: flex;
+    justify-content: space-between;
+    inline-size: calc(14cqi + 7px);
+    > * {
+      inline-size: 7px;
+      block-size: 7px;
+      border-radius: 50%;
+      background: var(--line-strong);
+    }
+    > :nth-child(1) {
+      opacity: 0.35;
+    }
+    > :nth-child(2) {
+      opacity: 0.6;
+    }
+    > :nth-child(3) {
+      opacity: 0.85;
+    }
+  }
+  [data-behind="going"] {
+    inset-inline-start: calc(34cqi - 3.5px);
+  }
+  [data-behind="coming"] {
+    inset-inline-start: calc(52cqi - 3.5px);
+    flex-direction: row-reverse;
+  }
+
+  /* It went over, and came back. */
+  [data-back] {
+    position: absolute;
+    inset-block-end: calc(var(--r) * 1.02 + 7px);
+    inset-inline-start: 33cqi;
+    inline-size: 42cqi;
+    block-size: calc(var(--r) * 0.62);
+    overflow: visible;
+    fill: none;
+    stroke: var(--line-strong);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    &:dir(rtl) {
+      scale: -1 1;
+    }
+  }
+
+  /* Above the ball. A long one goes on towards the middle, and never out of the panel. */
+  [data-amount] {
+    position: absolute;
+    inset-block-end: calc(var(--r) * 1.54);
+    display: flex;
+    justify-content: center;
+    justify-content: safe center;
+    white-space: nowrap;
+  }
+  /* Its start is at the end of the line, so that a long one goes on from there. */
+  [data-amount="theirs"]:dir(rtl) {
+    direction: ltr;
+  }
+  [data-amount="theirs"]:dir(ltr) {
+    direction: rtl;
+  }
+  [data-amount="mine"] {
+    inset-inline-start: 0;
+    inline-size: 34cqi;
+  }
+  [data-amount="theirs"] {
+    inset-inline-start: 0;
+    inline-size: 34cqi;
+  }
+  [data-amount="going"] {
+    inset-inline-start: 38cqi;
+    inline-size: 48cqi;
+    inset-block-end: calc(var(--r) * 2.08);
+  }
+  [data-amount="coming"] {
+    inset-inline-start: 14cqi;
+    inline-size: 48cqi;
+    inset-block-end: calc(var(--r) * 2.08);
+  }
+  [data-amount="nowhere"] {
+    inset-inline-start: 26cqi;
+    inline-size: 48cqi;
+    inset-block-end: calc(var(--r) * 1.2);
+  }
+}
+
+@keyframes maybe {
+  25% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 0;
+  }
+}

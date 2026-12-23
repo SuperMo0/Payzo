@@ -5,6 +5,9 @@ import type linking from "@/features/banks/words.ar.json"
 import type installing from "@/features/install/install-words.ar.json"
 import type me from "@/features/me/me-words.ar.json"
 import type security from "@/features/me/words.ar.json"
+import type outcomes from "@/features/payments/outcome-words.ar.json"
+import type paying from "@/features/payments/pay-words.ar.json"
+import type payments from "@/features/payments/payment-words.ar.json"
 import type first from "@/features/sign-in/first-screen/first-words.ar.json"
 import ar from "./ar.json"
 
@@ -15,6 +18,9 @@ type AllWords = typeof ar &
   typeof linking &
   typeof installing &
   typeof me &
+  typeof outcomes &
+  typeof paying &
+  typeof payments &
   typeof security &
   typeof first
 

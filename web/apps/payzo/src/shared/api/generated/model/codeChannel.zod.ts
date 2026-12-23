@@ -4,9 +4,9 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
-export const CodeChannel = /*#__PURE__*/ zod.enum(['telegram', 'sms'])
+export const CodeChannel = /*#__PURE__*/ zod.enum(["telegram", "sms"])
 
-export type CodeChannel = zod.input<typeof CodeChannel>;
-export type CodeChannelOutput = zod.output<typeof CodeChannel>;
+export type CodeChannel = zod.input<typeof CodeChannel>
+export type CodeChannelOutput = zod.output<typeof CodeChannel>

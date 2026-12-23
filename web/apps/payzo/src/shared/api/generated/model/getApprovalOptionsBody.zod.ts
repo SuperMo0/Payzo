@@ -4,11 +4,18 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
 export const GetApprovalOptionsBody = /*#__PURE__*/ zod.object({
-  "for": /*#__PURE__*/ zod.enum(['changePin', 'addPasskey', 'removePasskey', 'linkAccount'])
+  for: /*#__PURE__*/ zod.enum([
+    "changePin",
+    "addPasskey",
+    "removePasskey",
+    "linkAccount",
+  ]),
 })
 
-export type GetApprovalOptionsBody = zod.input<typeof GetApprovalOptionsBody>;
-export type GetApprovalOptionsBodyOutput = zod.output<typeof GetApprovalOptionsBody>;
+export type GetApprovalOptionsBody = zod.input<typeof GetApprovalOptionsBody>
+export type GetApprovalOptionsBodyOutput = zod.output<
+  typeof GetApprovalOptionsBody
+>

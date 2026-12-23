@@ -4,14 +4,18 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
-export const unlockBodyPinRegExp = new RegExp('^[0-9]{6}$');
+export const unlockBodyPinRegExp = new RegExp("^[0-9]{6}$")
 
 export const UnlockBody = /*#__PURE__*/ zod.object({
-  "pin": /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.regex(unlockBodyPinRegExp))),
-  "passkey": /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.unknown())
+  pin: /*#__PURE__*/ zod.nullish(
+    /*#__PURE__*/ zod
+      .string()
+      .check(/*#__PURE__*/ zod.regex(unlockBodyPinRegExp)),
+  ),
+  passkey: /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.unknown()),
 })
 
-export type UnlockBody = zod.input<typeof UnlockBody>;
-export type UnlockBodyOutput = zod.output<typeof UnlockBody>;
+export type UnlockBody = zod.input<typeof UnlockBody>
+export type UnlockBodyOutput = zod.output<typeof UnlockBody>

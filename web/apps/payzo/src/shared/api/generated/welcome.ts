@@ -4,9 +4,7 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import {
-  useQuery
-} from '@tanstack/react-query';
+import { useQuery } from "@tanstack/react-query"
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -16,139 +14,177 @@ import type {
   QueryKey,
   UndefinedInitialDataOptions,
   UseQueryOptions,
-  UseQueryResult
-} from '@tanstack/react-query';
+  UseQueryResult,
+} from "@tanstack/react-query"
 
-import {
-  WelcomeResponse
-} from './model';
-import type {
-  ProblemDetails
-} from './model';
+import { WelcomeResponse } from "./model"
+import type { ProblemDetails } from "./model"
 
-import { request } from '../request';
-import type { ErrorType } from '../request';
+import { request } from "../request"
+import type { ErrorType } from "../request"
 
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1]
 
-
-type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
-
-
-
-const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
-  const result = { queryKey } as T & { queryKey: K };
+const withQueryKey = <T extends object, K>(
+  query: T,
+  queryKey: K,
+): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K }
   for (const key of Object.keys(query)) {
     // The explicit queryKey always wins, matching the previous
     // `{ ...query, queryKey }` spread where it was set last.
-    if (key === 'queryKey') continue;
+    if (key === "queryKey") continue
     Object.defineProperty(result, key, {
       enumerable: true,
       configurable: true,
       get: () => (query as Record<string, unknown>)[key],
-    });
+    })
   }
-  return result;
-};
+  return result
+}
 
 export const getGetWelcomeUrl = () => {
-
-
-
-
   return `/api/v1/welcome`
 }
 
 /**
  * @summary The message shown when the app opens.
  */
-export const getWelcome = async ( options?: Parameters<typeof request>[1]): Promise<WelcomeResponse> => {
-
-  return request<WelcomeResponse>(getGetWelcomeUrl(),
-  {
+export const getWelcome = async (
+  options?: Parameters<typeof request>[1],
+): Promise<WelcomeResponse> => {
+  return request<WelcomeResponse>(getGetWelcomeUrl(), {
     ...options,
-    method: 'GET'
+    method: "GET",
 
-    ,
-    schema: WelcomeResponse
-  }
-);}
-
-
-
-
-
-export const getGetWelcomeQueryKey = () => {
-    const queryKey = [
-    `/api/v1/welcome`
-    ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getWelcome>>, ErrorType<ProblemDetails>>;
-    }
-
-
-export const getGetWelcomeQueryOptions = <TData = Awaited<ReturnType<typeof getWelcome>>, TError = ErrorType<ProblemDetails>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWelcome>>, TError, TData>>, request?: SecondParameter<typeof request>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetWelcomeQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWelcome>>> = ({ signal }) => getWelcome({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWelcome>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWelcome>>, TError> }
+    schema: WelcomeResponse,
+  })
 }
 
-export type GetWelcomeQueryResult = NonNullable<Awaited<ReturnType<typeof getWelcome>>>
+export const getGetWelcomeQueryKey = () => {
+  const queryKey = [`/api/v1/welcome`] as const
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getWelcome>>,
+    ErrorType<ProblemDetails>
+  >
+}
+
+export const getGetWelcomeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWelcome>>,
+  TError = ErrorType<ProblemDetails>,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof getWelcome>>, TError, TData>
+  >
+  request?: SecondParameter<typeof request>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetWelcomeQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWelcome>>> = ({
+    signal,
+  }) => getWelcome({ signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWelcome>>,
+    TError,
+    TData
+  > & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWelcome>>, TError>
+  }
+}
+
+export type GetWelcomeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWelcome>>
+>
 export type GetWelcomeQueryError = ErrorType<ProblemDetails>
 
-
 /** @summary The message shown when the app opens. */
-export function useGetWelcome<TData = Awaited<ReturnType<typeof getWelcome>>, TError = ErrorType<ProblemDetails>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWelcome>>, TError, TData>> & Pick<
+export function useGetWelcome<
+  TData = Awaited<ReturnType<typeof getWelcome>>,
+  TError = ErrorType<ProblemDetails>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getWelcome>>, TError, TData>
+    > &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getWelcome>>,
           TError,
           Awaited<ReturnType<typeof getWelcome>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof request>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWelcome>>, TError> }
+        >,
+        "initialData"
+      >
+    request?: SecondParameter<typeof request>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWelcome>>, TError>
+}
 /** @summary The message shown when the app opens. */
-export function useGetWelcome<TData = Awaited<ReturnType<typeof getWelcome>>, TError = ErrorType<ProblemDetails>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWelcome>>, TError, TData>> & Pick<
+export function useGetWelcome<
+  TData = Awaited<ReturnType<typeof getWelcome>>,
+  TError = ErrorType<ProblemDetails>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getWelcome>>, TError, TData>
+    > &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getWelcome>>,
           TError,
           Awaited<ReturnType<typeof getWelcome>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof request>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWelcome>>, TError> }
+        >,
+        "initialData"
+      >
+    request?: SecondParameter<typeof request>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWelcome>>, TError>
+}
 /** @summary The message shown when the app opens. */
-export function useGetWelcome<TData = Awaited<ReturnType<typeof getWelcome>>, TError = ErrorType<ProblemDetails>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWelcome>>, TError, TData>>, request?: SecondParameter<typeof request>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWelcome>>, TError> }
+export function useGetWelcome<
+  TData = Awaited<ReturnType<typeof getWelcome>>,
+  TError = ErrorType<ProblemDetails>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getWelcome>>, TError, TData>
+    >
+    request?: SecondParameter<typeof request>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWelcome>>, TError>
+}
 /** @summary The message shown when the app opens. */
-export function useGetWelcome<TData = Awaited<ReturnType<typeof getWelcome>>, TError = ErrorType<ProblemDetails>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getWelcome>>, TError, TData>>, request?: SecondParameter<typeof request>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWelcome>>, TError> } {
-
+export function useGetWelcome<
+  TData = Awaited<ReturnType<typeof getWelcome>>,
+  TError = ErrorType<ProblemDetails>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getWelcome>>, TError, TData>
+    >
+    request?: SecondParameter<typeof request>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWelcome>>, TError>
+} {
   const queryOptions = getGetWelcomeQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWelcome>>, TError> };
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWelcome>>, TError>
+  }
 
-  return withQueryKey(query, queryOptions.queryKey);
+  return withQueryKey(query, queryOptions.queryKey)
 }
-
-
-
-
-
-

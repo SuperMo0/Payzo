@@ -4,12 +4,19 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
 export const NewPasskeyOptionsResponse = /*#__PURE__*/ zod.object({
-  "new": /*#__PURE__*/ zod.unknown(),
-  "existing": /*#__PURE__*/ zod.union([/*#__PURE__*/ zod.null(),/*#__PURE__*/ zod.unknown()])
+  new: /*#__PURE__*/ zod.unknown(),
+  existing: /*#__PURE__*/ zod.union([
+    /*#__PURE__*/ zod.null(),
+    /*#__PURE__*/ zod.unknown(),
+  ]),
 })
 
-export type NewPasskeyOptionsResponse = zod.input<typeof NewPasskeyOptionsResponse>;
-export type NewPasskeyOptionsResponseOutput = zod.output<typeof NewPasskeyOptionsResponse>;
+export type NewPasskeyOptionsResponse = zod.input<
+  typeof NewPasskeyOptionsResponse
+>
+export type NewPasskeyOptionsResponseOutput = zod.output<
+  typeof NewPasskeyOptionsResponse
+>

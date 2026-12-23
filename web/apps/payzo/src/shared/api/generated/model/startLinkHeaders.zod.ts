@@ -4,11 +4,11 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
 export const StartLinkHeaders = /*#__PURE__*/ zod.object({
-  "Payzo-Approval": /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.string())
+  "Payzo-Approval": /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.string()),
 })
 
-export type StartLinkHeaders = zod.input<typeof StartLinkHeaders>;
-export type StartLinkHeadersOutput = zod.output<typeof StartLinkHeaders>;
+export type StartLinkHeaders = zod.input<typeof StartLinkHeaders>
+export type StartLinkHeadersOutput = zod.output<typeof StartLinkHeaders>

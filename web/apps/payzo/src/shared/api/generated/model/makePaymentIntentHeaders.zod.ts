@@ -4,11 +4,15 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
 export const MakePaymentIntentHeaders = /*#__PURE__*/ zod.object({
-  "Idempotency-Key": /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.string())
+  "Idempotency-Key": /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.string()),
 })
 
-export type MakePaymentIntentHeaders = zod.input<typeof MakePaymentIntentHeaders>;
-export type MakePaymentIntentHeadersOutput = zod.output<typeof MakePaymentIntentHeaders>;
+export type MakePaymentIntentHeaders = zod.input<
+  typeof MakePaymentIntentHeaders
+>
+export type MakePaymentIntentHeadersOutput = zod.output<
+  typeof MakePaymentIntentHeaders
+>

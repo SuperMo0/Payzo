@@ -4,11 +4,11 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
 export const StartLinkResponse = /*#__PURE__*/ zod.object({
-  "address": /*#__PURE__*/ zod.url()
+  address: /*#__PURE__*/ zod.url(),
 })
 
-export type StartLinkResponse = zod.input<typeof StartLinkResponse>;
-export type StartLinkResponseOutput = zod.output<typeof StartLinkResponse>;
+export type StartLinkResponse = zod.input<typeof StartLinkResponse>
+export type StartLinkResponseOutput = zod.output<typeof StartLinkResponse>

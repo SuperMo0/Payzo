@@ -20,12 +20,20 @@ type AmountEntryProps = {
   onTypedChange: (typed: string) => void
   hint?: ReactNode
   error?: string
+  /** What stands above the amount in place of the label, such as whom it is for. */
+  above?: ReactNode
+  /** What stands below it on the same panel, such as the account that it comes from. */
+  children?: ReactNode
+  /** Whether a new screen gives the keys the focus, so that a real keyboard works at once. */
+  autoFocus?: boolean
 }
 
 /** A large amount and the keys to type it. Fills the height it is given. */
 export function AmountEntry({
   typed,
   onTypedChange,
+  above,
+  children,
   ...keypad
 }: AmountEntryProps) {
   const look = useLook()
@@ -35,9 +43,10 @@ export function AmountEntry({
       onKey={(key) => {
         onTypedChange(nextTyped(typed, key))
       }}
+      below={children}
       {...keypad}
     >
-      <span className="text-muted">{keypad.label}</span>
+      {above ?? <span className="text-muted">{keypad.label}</span>}
       {/* An output is read aloud whenever it changes. */}
       <output
         className={cn(

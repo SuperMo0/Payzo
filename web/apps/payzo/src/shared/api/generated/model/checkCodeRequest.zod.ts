@@ -4,13 +4,15 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
-export const checkCodeRequestCodeRegExp = new RegExp('^[0-9]{6}$');
+export const checkCodeRequestCodeRegExp = new RegExp("^[0-9]{6}$")
 
 export const CheckCodeRequest = /*#__PURE__*/ zod.object({
-  "code": /*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.regex(checkCodeRequestCodeRegExp))
+  code: /*#__PURE__*/ zod
+    .string()
+    .check(/*#__PURE__*/ zod.regex(checkCodeRequestCodeRegExp)),
 })
 
-export type CheckCodeRequest = zod.input<typeof CheckCodeRequest>;
-export type CheckCodeRequestOutput = zod.output<typeof CheckCodeRequest>;
+export type CheckCodeRequest = zod.input<typeof CheckCodeRequest>
+export type CheckCodeRequestOutput = zod.output<typeof CheckCodeRequest>

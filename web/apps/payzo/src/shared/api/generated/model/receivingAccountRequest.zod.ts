@@ -4,15 +4,26 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
-export const receivingAccountRequestPinRegExp = new RegExp('^[0-9]{6}$');
+export const receivingAccountRequestPinRegExp = new RegExp("^[0-9]{6}$")
 
 export const ReceivingAccountRequest = /*#__PURE__*/ zod.object({
-  "account": /*#__PURE__*/ zod.uuid(),
-  "pin": /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.regex(receivingAccountRequestPinRegExp))),
-  "passkey": /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.union([/*#__PURE__*/ zod.null(),/*#__PURE__*/ zod.unknown()]))
+  account: /*#__PURE__*/ zod.uuid(),
+  pin: /*#__PURE__*/ zod.nullish(
+    /*#__PURE__*/ zod
+      .string()
+      .check(/*#__PURE__*/ zod.regex(receivingAccountRequestPinRegExp)),
+  ),
+  passkey: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod.null(),
+      /*#__PURE__*/ zod.unknown(),
+    ]),
+  ),
 })
 
-export type ReceivingAccountRequest = zod.input<typeof ReceivingAccountRequest>;
-export type ReceivingAccountRequestOutput = zod.output<typeof ReceivingAccountRequest>;
+export type ReceivingAccountRequest = zod.input<typeof ReceivingAccountRequest>
+export type ReceivingAccountRequestOutput = zod.output<
+  typeof ReceivingAccountRequest
+>

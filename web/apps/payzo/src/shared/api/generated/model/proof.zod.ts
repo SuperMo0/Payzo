@@ -4,14 +4,16 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
-export const proofPinRegExp = new RegExp('^[0-9]{6}$');
+export const proofPinRegExp = new RegExp("^[0-9]{6}$")
 
 export const Proof = /*#__PURE__*/ zod.object({
-  "pin": /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.regex(proofPinRegExp))),
-  "passkey": /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.unknown())
+  pin: /*#__PURE__*/ zod.nullish(
+    /*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.regex(proofPinRegExp)),
+  ),
+  passkey: /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.unknown()),
 })
 
-export type Proof = zod.input<typeof Proof>;
-export type ProofOutput = zod.output<typeof Proof>;
+export type Proof = zod.input<typeof Proof>
+export type ProofOutput = zod.output<typeof Proof>

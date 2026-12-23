@@ -4,194 +4,246 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import {
-  useMutation
-} from '@tanstack/react-query';
+import { useMutation } from "@tanstack/react-query"
 import type {
   MutationFunction,
   QueryClient,
   UseMutationOptions,
-  UseMutationResult
-} from '@tanstack/react-query';
+  UseMutationResult,
+} from "@tanstack/react-query"
 
-import {
-  StartLinkResponse
-} from './model';
+import { StartLinkResponse } from "./model"
 import type {
   FinishLinkRequest,
   ProblemDetails,
-  StartLinkRequest
-} from './model';
+  StartLinkRequest,
+} from "./model"
 
-import { request } from '../request';
-import type { ErrorType } from '../request';
+import { request } from "../request"
+import type { ErrorType } from "../request"
 
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1]
 
-
-type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
-
-
-const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
-  const seen = new Set<string>();
-  const layers: [string, string | readonly string[]][][] = [];
+const getHeaders = (
+  ...sources: (
+    | RequestInit["headers"]
+    | Record<
+        string,
+        string | number | boolean | bigint | readonly string[] | undefined
+      >
+  )[]
+) => {
+  const seen = new Set<string>()
+  const layers: [string, string | readonly string[]][][] = []
   for (const source of sources.reverse()) {
-    if (!source) continue;
-    const entries = source instanceof Headers
-      ? source.entries()
-      : Symbol.iterator in source
-        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
-        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
-    const layer: [string, string | readonly string[]][] = [];
+    if (!source) continue
+    const entries =
+      source instanceof Headers
+        ? source.entries()
+        : Symbol.iterator in source
+          ? Array.from(
+              source as Iterable<Iterable<string>>,
+              (entry) => Array.from(entry) as [string, string],
+            )
+          : Object.entries<
+              string | number | boolean | bigint | readonly string[] | undefined
+            >(source)
+    const layer: [string, string | readonly string[]][] = []
     for (const [name, value] of entries) {
-      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+      if (value !== undefined && !seen.has(name.toLowerCase()))
+        layer.push([name, typeof value === "object" ? value : String(value)])
     }
-    for (const [name] of layer) seen.add(name.toLowerCase());
-    layers.push(layer);
+    for (const [name] of layer) seen.add(name.toLowerCase())
+    layers.push(layer)
   }
-  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
-};
-
+  return Object.fromEntries(layers.reverse().flat()) as Extract<
+    RequestInit["headers"],
+    Record<string, unknown>
+  >
+}
 
 export const getStartLinkUrl = () => {
-
-
-
-
   return `/api/v1/bank-links`
 }
 
 /**
  * @summary Asks a bank to link an account, and says where the person agrees to it. It needs an approval.
  */
-export const startLink = async (startLinkRequest: StartLinkRequest, options?: Parameters<typeof request>[1]): Promise<StartLinkResponse> => {
-
-  return request<StartLinkResponse>(getStartLinkUrl(),
-  {
+export const startLink = async (
+  startLinkRequest: StartLinkRequest,
+  options?: Parameters<typeof request>[1],
+): Promise<StartLinkResponse> => {
+  return request<StartLinkResponse>(getStartLinkUrl(), {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
     body: JSON.stringify(startLinkRequest),
-    schema: StartLinkResponse
+    schema: StartLinkResponse,
+  })
+}
+
+export const getStartLinkMutationKey = () => ["startLink"] as const
+
+export const getStartLinkMutationOptions = <
+  TError = ErrorType<ProblemDetails>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startLink>>,
+    TError,
+    StartLinkMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof request>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof startLink>>,
+  TError,
+  StartLinkMutationVariables,
+  TContext
+> => {
+  const mutationKey = getStartLinkMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof startLink>>,
+    StartLinkMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return startLink(data, requestOptions)
   }
-);}
 
+  return { mutationFn, ...mutationOptions }
+}
 
+export type StartLinkMutationResult = NonNullable<
+  Awaited<ReturnType<typeof startLink>>
+>
+export type StartLinkMutationBody = StartLinkRequest
+export type StartLinkMutationError = ErrorType<ProblemDetails>
+export type StartLinkMutationVariables = { data: StartLinkRequest }
 
-
-
-export const getStartLinkMutationKey = () => ['startLink'] as const;
-
-export const getStartLinkMutationOptions = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startLink>>, TError,StartLinkMutationVariables, TContext>, request?: SecondParameter<typeof request>}
-): UseMutationOptions<Awaited<ReturnType<typeof startLink>>, TError,StartLinkMutationVariables, TContext> => {
-
-const mutationKey = getStartLinkMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startLink>>, StartLinkMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  startLink(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type StartLinkMutationResult = NonNullable<Awaited<ReturnType<typeof startLink>>>
-    export type StartLinkMutationBody = StartLinkRequest
-    export type StartLinkMutationError = ErrorType<ProblemDetails>
-    export type StartLinkMutationVariables = {data: StartLinkRequest}
-
-    /** @summary Asks a bank to link an account, and says where the person agrees to it. It needs an approval. */
-export const useStartLink = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startLink>>, TError,StartLinkMutationVariables, TContext>, request?: SecondParameter<typeof request>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof startLink>>,
-        TError,
-        StartLinkMutationVariables,
-        TContext
-      > => {
-      return useMutation(getStartLinkMutationOptions(options), queryClient);
-    }
-    export const getFinishLinkUrl = () => {
-
-
-
-
+/** @summary Asks a bank to link an account, and says where the person agrees to it. It needs an approval. */
+export const useStartLink = <
+  TError = ErrorType<ProblemDetails>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof startLink>>,
+      TError,
+      StartLinkMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof request>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof startLink>>,
+  TError,
+  StartLinkMutationVariables,
+  TContext
+> => {
+  return useMutation(getStartLinkMutationOptions(options), queryClient)
+}
+export const getFinishLinkUrl = () => {
   return `/api/v1/bank-links/answer`
 }
 
 /**
  * @summary Links the account, once the person has agreed at the bank and come back.
  */
-export const finishLink = async (finishLinkRequest: FinishLinkRequest, options?: Parameters<typeof request>[1]): Promise<void> => {
-
-  return request<void>(getFinishLinkUrl(),
-  {
+export const finishLink = async (
+  finishLinkRequest: FinishLinkRequest,
+  options?: Parameters<typeof request>[1],
+): Promise<void> => {
+  return request<void>(getFinishLinkUrl(), {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(finishLinkRequest)
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(finishLinkRequest),
+  })
+}
+
+export const getFinishLinkMutationKey = () => ["finishLink"] as const
+
+export const getFinishLinkMutationOptions = <
+  TError = ErrorType<ProblemDetails>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof finishLink>>,
+    TError,
+    FinishLinkMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof request>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof finishLink>>,
+  TError,
+  FinishLinkMutationVariables,
+  TContext
+> => {
+  const mutationKey = getFinishLinkMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof finishLink>>,
+    FinishLinkMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return finishLink(data, requestOptions)
   }
-);}
 
+  return { mutationFn, ...mutationOptions }
+}
 
+export type FinishLinkMutationResult = NonNullable<
+  Awaited<ReturnType<typeof finishLink>>
+>
+export type FinishLinkMutationBody = FinishLinkRequest
+export type FinishLinkMutationError = ErrorType<ProblemDetails>
+export type FinishLinkMutationVariables = { data: FinishLinkRequest }
 
-
-
-export const getFinishLinkMutationKey = () => ['finishLink'] as const;
-
-export const getFinishLinkMutationOptions = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishLink>>, TError,FinishLinkMutationVariables, TContext>, request?: SecondParameter<typeof request>}
-): UseMutationOptions<Awaited<ReturnType<typeof finishLink>>, TError,FinishLinkMutationVariables, TContext> => {
-
-const mutationKey = getFinishLinkMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof finishLink>>, FinishLinkMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  finishLink(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type FinishLinkMutationResult = NonNullable<Awaited<ReturnType<typeof finishLink>>>
-    export type FinishLinkMutationBody = FinishLinkRequest
-    export type FinishLinkMutationError = ErrorType<ProblemDetails>
-    export type FinishLinkMutationVariables = {data: FinishLinkRequest}
-
-    /** @summary Links the account, once the person has agreed at the bank and come back. */
-export const useFinishLink = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishLink>>, TError,FinishLinkMutationVariables, TContext>, request?: SecondParameter<typeof request>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof finishLink>>,
-        TError,
-        FinishLinkMutationVariables,
-        TContext
-      > => {
-      return useMutation(getFinishLinkMutationOptions(options), queryClient);
-    }
+/** @summary Links the account, once the person has agreed at the bank and come back. */
+export const useFinishLink = <
+  TError = ErrorType<ProblemDetails>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof finishLink>>,
+      TError,
+      FinishLinkMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof request>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof finishLink>>,
+  TError,
+  FinishLinkMutationVariables,
+  TContext
+> => {
+  return useMutation(getFinishLinkMutationOptions(options), queryClient)
+}

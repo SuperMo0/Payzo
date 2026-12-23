@@ -4,14 +4,15 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
-export const startLinkBodyBankIdMax = 50;
-
+export const startLinkBodyBankIdMax = 50
 
 export const StartLinkBody = /*#__PURE__*/ zod.object({
-  "bankId": /*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.maxLength(startLinkBodyBankIdMax))
+  bankId: /*#__PURE__*/ zod
+    .string()
+    .check(/*#__PURE__*/ zod.maxLength(startLinkBodyBankIdMax)),
 })
 
-export type StartLinkBody = zod.input<typeof StartLinkBody>;
-export type StartLinkBodyOutput = zod.output<typeof StartLinkBody>;
+export type StartLinkBody = zod.input<typeof StartLinkBody>
+export type StartLinkBodyOutput = zod.output<typeof StartLinkBody>

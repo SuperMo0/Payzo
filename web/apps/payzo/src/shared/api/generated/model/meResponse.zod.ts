@@ -4,13 +4,20 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
 export const MeResponse = /*#__PURE__*/ zod.object({
-  "phone": /*#__PURE__*/ zod.string(),
-  "name": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
-  "paymentLock": /*#__PURE__*/ zod.union([/*#__PURE__*/ zod.null(),/*#__PURE__*/ zod.union([/*#__PURE__*/ zod.literal('newPin'),/*#__PURE__*/ zod.literal('signInAgain'),/*#__PURE__*/ zod.literal(null)])])
+  phone: /*#__PURE__*/ zod.string(),
+  name: /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
+  paymentLock: /*#__PURE__*/ zod.union([
+    /*#__PURE__*/ zod.null(),
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod.literal("newPin"),
+      /*#__PURE__*/ zod.literal("signInAgain"),
+      /*#__PURE__*/ zod.literal(null),
+    ]),
+  ]),
 })
 
-export type MeResponse = zod.input<typeof MeResponse>;
-export type MeResponseOutput = zod.output<typeof MeResponse>;
+export type MeResponse = zod.input<typeof MeResponse>
+export type MeResponseOutput = zod.output<typeof MeResponse>

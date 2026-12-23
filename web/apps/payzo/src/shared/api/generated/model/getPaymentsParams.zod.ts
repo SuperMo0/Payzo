@@ -4,16 +4,20 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
-export const getPaymentsParamsLimitMin = 1;
-export const getPaymentsParamsLimitMax = 100;
-
+export const getPaymentsParamsLimitMin = 1
+export const getPaymentsParamsLimitMax = 100
 
 export const GetPaymentsParams = /*#__PURE__*/ zod.object({
-  "before": /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.uuid()),
-  "limit": /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.int().check(/*#__PURE__*/ zod.gte(getPaymentsParamsLimitMin)).check(/*#__PURE__*/ zod.lte(getPaymentsParamsLimitMax)))
+  before: /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.uuid()),
+  limit: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod
+      .int()
+      .check(/*#__PURE__*/ zod.gte(getPaymentsParamsLimitMin))
+      .check(/*#__PURE__*/ zod.lte(getPaymentsParamsLimitMax)),
+  ),
 })
 
-export type GetPaymentsParams = zod.input<typeof GetPaymentsParams>;
-export type GetPaymentsParamsOutput = zod.output<typeof GetPaymentsParams>;
+export type GetPaymentsParams = zod.input<typeof GetPaymentsParams>
+export type GetPaymentsParamsOutput = zod.output<typeof GetPaymentsParams>

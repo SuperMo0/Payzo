@@ -10,44 +10,12 @@ import { Link } from "@tanstack/react-router"
 import { Eye, EyeOff, Landmark } from "lucide-react"
 import { type ReactNode, useRef } from "react"
 import { useTranslation } from "react-i18next"
-import { useGetBalance } from "@/shared/api/generated/linked-accounts"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { refusalOf } from "@/shared/api/problem-of"
 import { ServerError } from "@/shared/api/send"
-import { useLastError } from "@/shared/api/use-last-error"
-import { useOffline } from "@/shared/connection/connection"
+import { useBalance } from "@/shared/balance"
 import "./account-words"
 
-/** After this, a number is from before: the person may have bought something since. */
-const COUNTS_FOR = 60_000
-
-/** Asks the bank each time somebody looks, and remembers nothing afterwards. */
-function useBalance(id: string, isWanted = true) {
-  const isOffline = useOffline()
-  const balance = useGetBalance(id, {
-    query: {
-      enabled: isWanted,
-      staleTime: COUNTS_FOR,
-      refetchOnWindowFocus: "always",
-      gcTime: 0,
-      retry: false, // the server has already asked the bank twice when there is no answer
-    },
-  })
-  // After an error, a number from before would look like the one from now.
-  const data = balance.error ? undefined : balance.data
-  const error = useLastError({ error: balance.error, data })
-  return {
-    amount:
-      data && !isOffline && !(balance.isStale && balance.isFetching)
-        ? data.amount
-        : undefined,
-    /** It is from this minute. */
-    isNow: !balance.isStale,
-    problem: error || isOffline ? { error, isOffline } : undefined,
-    isAsking: balance.isFetching,
-    ask: () => void balance.refetch(),
-  }
-}
 type Balance = ReturnType<typeof useBalance>
 type Problem = NonNullable<Balance["problem"]>
 

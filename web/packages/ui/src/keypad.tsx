@@ -1,4 +1,4 @@
-import { Delete } from "lucide-react"
+import { Delete, type LucideIcon } from "lucide-react"
 import { type KeyboardEvent, type ReactNode, type Ref, useId } from "react"
 import { useTranslation } from "react-i18next"
 import { cn } from "./lib/cn.ts"
@@ -15,10 +15,14 @@ type KeypadProps = {
   /** Something worth knowing while typing. An error takes its place. */
   hint?: ReactNode
   error?: string
+  /** What comes last on the panel, such as the account that an amount is paid from. */
+  below?: ReactNode
   /** Gets "0" to "9", "." or "delete", from a tap or from a real keyboard. */
   onKey: (key: string) => void
   /** Whether it has a key for the decimal point. */
   decimalPoint?: boolean
+  /** What the key in the corner does if it isn't the decimal point. */
+  extraKey?: { icon: LucideIcon; label: string; onPress: () => void }
   /** Ignores every key for a moment, without losing the focus. */
   busy?: boolean
   /** Whether a new screen gives it the focus, so that a real keyboard works at once. */
@@ -36,8 +40,10 @@ export function Keypad({
   children,
   hint,
   error,
+  below,
   onKey,
   decimalPoint = false,
+  extraKey,
   busy = false,
   autoFocus = false,
   ref,
@@ -56,10 +62,7 @@ export function Keypad({
       type="button"
       aria-label={label}
       aria-disabled={busy}
-      className={cn(
-        "flex min-h-key items-center justify-center rounded-button border border-transparent bg-surface text-xl font-bold transition-[scale,background-color] select-none active:scale-96 active:bg-surface-strong active:duration-0",
-        busy && "opacity-60",
-      )}
+      className={cn(KEY, busy && "opacity-60")}
       onKeyDown={value === "delete" ? undefined : ignoreHeldEnter}
       onClick={() => {
         press(value)
@@ -89,6 +92,7 @@ export function Keypad({
         className={cn("flex flex-col gap-2 outline-none", !above && "grow")}
       >
         <div
+          data-slot="panel"
           className={cn(
             "flex flex-col items-center justify-center rounded-panel panel p-5 text-center",
             !above && "grow",
@@ -104,6 +108,7 @@ export function Keypad({
               hint
             )}
           </div>
+          {below}
         </div>
         <div dir="ltr" className="grid grid-cols-3 gap-2">
           {Array.from("123456789", (digit) =>
@@ -115,6 +120,8 @@ export function Keypad({
               look.digits === "arabic" ? "٫" : ".",
               t("keypad.decimalPoint"),
             )
+          ) : extraKey ? (
+            <ExtraKey {...extraKey} busy={busy} />
           ) : (
             <span />
           )}
@@ -129,6 +136,29 @@ export function Keypad({
     </div>
   )
 }
+
+const KEY = cn(
+  "flex min-h-key items-center justify-center rounded-button border border-transparent bg-surface text-xl font-bold transition-[scale,background-color] select-none active:scale-96 active:bg-surface-strong active:duration-0",
+)
+
+const ExtraKey = ({
+  icon: Icon,
+  label,
+  onPress,
+  busy,
+}: NonNullable<KeypadProps["extraKey"]> & { busy: boolean }) => (
+  <button
+    type="button"
+    aria-label={label}
+    aria-disabled={busy}
+    className={cn(KEY, busy && "opacity-60")}
+    onClick={() => {
+      if (!busy) onPress()
+    }}
+  >
+    <Icon aria-hidden className="size-[1em]" />
+  </button>
+)
 
 /** Enter, held down on one of our keys, would tap it again and again. */
 function ignoreHeldEnter(event: KeyboardEvent) {

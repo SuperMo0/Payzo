@@ -4,9 +4,9 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
-export const PaymentDirection = /*#__PURE__*/ zod.enum(['out', 'in'])
+export const PaymentDirection = /*#__PURE__*/ zod.enum(["out", "in"])
 
-export type PaymentDirection = zod.input<typeof PaymentDirection>;
-export type PaymentDirectionOutput = zod.output<typeof PaymentDirection>;
+export type PaymentDirection = zod.input<typeof PaymentDirection>
+export type PaymentDirectionOutput = zod.output<typeof PaymentDirection>

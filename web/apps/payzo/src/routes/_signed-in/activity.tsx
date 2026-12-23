@@ -1,20 +1,6 @@
-import { EmptyState } from "@payzo/ui/empty-state"
 import { createFileRoute } from "@tanstack/react-router"
-import { List } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Screen } from "@/shared/screen"
+import { ActivityScreen } from "@/features/payments/activity-screen"
 
 export const Route = createFileRoute("/_signed-in/activity")({
-  component: Activity,
+  component: ActivityScreen,
 })
-
-function Activity() {
-  const { t } = useTranslation()
-  return (
-    <Screen title={t("tabs.activity")}>
-      <EmptyState icon={List} title={t("activity.title")}>
-        {t("activity.text")}
-      </EmptyState>
-    </Screen>
-  )
-}

@@ -4,12 +4,12 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
 export const BankResponse = /*#__PURE__*/ zod.object({
-  "id": /*#__PURE__*/ zod.string(),
-  "name": /*#__PURE__*/ zod.string()
+  id: /*#__PURE__*/ zod.string(),
+  name: /*#__PURE__*/ zod.string(),
 })
 
-export type BankResponse = zod.input<typeof BankResponse>;
-export type BankResponseOutput = zod.output<typeof BankResponse>;
+export type BankResponse = zod.input<typeof BankResponse>
+export type BankResponseOutput = zod.output<typeof BankResponse>

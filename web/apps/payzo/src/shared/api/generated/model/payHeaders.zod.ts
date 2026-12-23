@@ -4,11 +4,11 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
 export const PayHeaders = /*#__PURE__*/ zod.object({
-  "Idempotency-Key": /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.string())
+  "Idempotency-Key": /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.string()),
 })
 
-export type PayHeaders = zod.input<typeof PayHeaders>;
-export type PayHeadersOutput = zod.output<typeof PayHeaders>;
+export type PayHeaders = zod.input<typeof PayHeaders>
+export type PayHeadersOutput = zod.output<typeof PayHeaders>

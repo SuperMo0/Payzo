@@ -19,6 +19,8 @@ type AmountProps = {
   large?: boolean
   /** A large one counts up to itself when it comes. */
   counts?: boolean
+  /** The sign is smaller than the number, as beside a large one. */
+  smallSign?: boolean
 }
 
 /** An amount of lira, in the person's language and digits, with the sign of the currency beside it. */
@@ -27,6 +29,7 @@ export function Amount({
   flow,
   large = false,
   counts = false,
+  smallSign = false,
 }: AmountProps) {
   const { number, unit } = formatAmount(amount, useLook(), flow)
   if (large)
@@ -46,7 +49,10 @@ export function Amount({
       dir="auto"
       className={cn("whitespace-nowrap", number.length > 12 && "text-long")}
     >
-      <bdi dir="ltr">{number}</bdi> <Sign word={unit} />
+      <bdi dir="ltr">{number}</bdi>{" "}
+      <span className={smallSign ? "text-unit" : undefined}>
+        <Sign word={unit} />
+      </span>
     </span>
   )
 }

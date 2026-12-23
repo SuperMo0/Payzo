@@ -4,12 +4,16 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
 export const GetAccountRemovalOptionsBody = /*#__PURE__*/ zod.object({
-  "account": /*#__PURE__*/ zod.uuid(),
-  "receiveAt": /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.uuid())
+  account: /*#__PURE__*/ zod.uuid(),
+  receiveAt: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.uuid()),
 })
 
-export type GetAccountRemovalOptionsBody = zod.input<typeof GetAccountRemovalOptionsBody>;
-export type GetAccountRemovalOptionsBodyOutput = zod.output<typeof GetAccountRemovalOptionsBody>;
+export type GetAccountRemovalOptionsBody = zod.input<
+  typeof GetAccountRemovalOptionsBody
+>
+export type GetAccountRemovalOptionsBodyOutput = zod.output<
+  typeof GetAccountRemovalOptionsBody
+>

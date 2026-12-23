@@ -4,10 +4,7 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import {
-  useMutation,
-  useQuery
-} from '@tanstack/react-query';
+import { useMutation, useQuery } from "@tanstack/react-query"
 import type {
   DataTag,
   DefinedInitialDataOptions,
@@ -20,446 +17,560 @@ import type {
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
-  UseQueryResult
-} from '@tanstack/react-query';
+  UseQueryResult,
+} from "@tanstack/react-query"
 
-import {
-  PasskeyOptionsResponse,
-  SessionResponse
-} from './model';
-import type {
-  ProblemDetails,
-  Proof
-} from './model';
+import { PasskeyOptionsResponse, SessionResponse } from "./model"
+import type { ProblemDetails, Proof } from "./model"
 
-import { request } from '../request';
-import type { ErrorType } from '../request';
+import { request } from "../request"
+import type { ErrorType } from "../request"
 
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1]
 
-
-type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
-
-
-const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
-  const seen = new Set<string>();
-  const layers: [string, string | readonly string[]][][] = [];
+const getHeaders = (
+  ...sources: (
+    | RequestInit["headers"]
+    | Record<
+        string,
+        string | number | boolean | bigint | readonly string[] | undefined
+      >
+  )[]
+) => {
+  const seen = new Set<string>()
+  const layers: [string, string | readonly string[]][][] = []
   for (const source of sources.reverse()) {
-    if (!source) continue;
-    const entries = source instanceof Headers
-      ? source.entries()
-      : Symbol.iterator in source
-        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
-        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
-    const layer: [string, string | readonly string[]][] = [];
+    if (!source) continue
+    const entries =
+      source instanceof Headers
+        ? source.entries()
+        : Symbol.iterator in source
+          ? Array.from(
+              source as Iterable<Iterable<string>>,
+              (entry) => Array.from(entry) as [string, string],
+            )
+          : Object.entries<
+              string | number | boolean | bigint | readonly string[] | undefined
+            >(source)
+    const layer: [string, string | readonly string[]][] = []
     for (const [name, value] of entries) {
-      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+      if (value !== undefined && !seen.has(name.toLowerCase()))
+        layer.push([name, typeof value === "object" ? value : String(value)])
     }
-    for (const [name] of layer) seen.add(name.toLowerCase());
-    layers.push(layer);
+    for (const [name] of layer) seen.add(name.toLowerCase())
+    layers.push(layer)
   }
-  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
-};
+  return Object.fromEntries(layers.reverse().flat()) as Extract<
+    RequestInit["headers"],
+    Record<string, unknown>
+  >
+}
 
-
-const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
-  const result = { queryKey } as T & { queryKey: K };
+const withQueryKey = <T extends object, K>(
+  query: T,
+  queryKey: K,
+): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K }
   for (const key of Object.keys(query)) {
     // The explicit queryKey always wins, matching the previous
     // `{ ...query, queryKey }` spread where it was set last.
-    if (key === 'queryKey') continue;
+    if (key === "queryKey") continue
     Object.defineProperty(result, key, {
       enumerable: true,
       configurable: true,
       get: () => (query as Record<string, unknown>)[key],
-    });
+    })
   }
-  return result;
-};
+  return result
+}
 
 export const getGetSessionUrl = () => {
-
-
-
-
   return `/api/v1/session`
 }
 
 /**
  * @summary Says whether somebody is signed in on this phone, whether it is locked, and whether the money is real.
  */
-export const getSession = async ( options?: Parameters<typeof request>[1]): Promise<SessionResponse> => {
-
-  return request<SessionResponse>(getGetSessionUrl(),
-  {
+export const getSession = async (
+  options?: Parameters<typeof request>[1],
+): Promise<SessionResponse> => {
+  return request<SessionResponse>(getGetSessionUrl(), {
     ...options,
-    method: 'GET'
+    method: "GET",
 
-    ,
-    schema: SessionResponse
-  }
-);}
-
-
-
-
-
-export const getGetSessionQueryKey = () => {
-    const queryKey = [
-    `/api/v1/session`
-    ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getSession>>, ErrorType<ProblemDetails>>;
-    }
-
-
-export const getGetSessionQueryOptions = <TData = Awaited<ReturnType<typeof getSession>>, TError = ErrorType<ProblemDetails>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>>, request?: SecondParameter<typeof request>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetSessionQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSession>>> = ({ signal }) => getSession({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError> }
+    schema: SessionResponse,
+  })
 }
 
-export type GetSessionQueryResult = NonNullable<Awaited<ReturnType<typeof getSession>>>
+export const getGetSessionQueryKey = () => {
+  const queryKey = [`/api/v1/session`] as const
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getSession>>,
+    ErrorType<ProblemDetails>
+  >
+}
+
+export const getGetSessionQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSession>>,
+  TError = ErrorType<ProblemDetails>,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>
+  >
+  request?: SecondParameter<typeof request>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetSessionQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSession>>> = ({
+    signal,
+  }) => getSession({ signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSession>>,
+    TError,
+    TData
+  > & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError>
+  }
+}
+
+export type GetSessionQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSession>>
+>
 export type GetSessionQueryError = ErrorType<ProblemDetails>
 
-
 /** @summary Says whether somebody is signed in on this phone, whether it is locked, and whether the money is real. */
-export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TError = ErrorType<ProblemDetails>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>> & Pick<
+export function useGetSession<
+  TData = Awaited<ReturnType<typeof getSession>>,
+  TError = ErrorType<ProblemDetails>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>
+    > &
+      Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSession>>,
           TError,
           Awaited<ReturnType<typeof getSession>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof request>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError> }
+        >,
+        "initialData"
+      >
+    request?: SecondParameter<typeof request>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError>
+}
 /** @summary Says whether somebody is signed in on this phone, whether it is locked, and whether the money is real. */
-export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TError = ErrorType<ProblemDetails>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>> & Pick<
+export function useGetSession<
+  TData = Awaited<ReturnType<typeof getSession>>,
+  TError = ErrorType<ProblemDetails>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>
+    > &
+      Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getSession>>,
           TError,
           Awaited<ReturnType<typeof getSession>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof request>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError> }
+        >,
+        "initialData"
+      >
+    request?: SecondParameter<typeof request>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError>
+}
 /** @summary Says whether somebody is signed in on this phone, whether it is locked, and whether the money is real. */
-export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TError = ErrorType<ProblemDetails>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>>, request?: SecondParameter<typeof request>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError> }
+export function useGetSession<
+  TData = Awaited<ReturnType<typeof getSession>>,
+  TError = ErrorType<ProblemDetails>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>
+    >
+    request?: SecondParameter<typeof request>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError>
+}
 /** @summary Says whether somebody is signed in on this phone, whether it is locked, and whether the money is real. */
-export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TError = ErrorType<ProblemDetails>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>>, request?: SecondParameter<typeof request>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError> } {
-
+export function useGetSession<
+  TData = Awaited<ReturnType<typeof getSession>>,
+  TError = ErrorType<ProblemDetails>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSession>>, TError, TData>
+    >
+    request?: SecondParameter<typeof request>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError>
+} {
   const queryOptions = getGetSessionQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError> };
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSession>>, TError>
+  }
 
-  return withQueryKey(query, queryOptions.queryKey);
+  return withQueryKey(query, queryOptions.queryKey)
 }
 
-
-
-
-
-
 export const getSignOutUrl = () => {
-
-
-
-
   return `/api/v1/session`
 }
 
 /**
  * @summary Signs this phone out.
  */
-export const signOut = async ( options?: Parameters<typeof request>[1]): Promise<void> => {
-
-  return request<void>(getSignOutUrl(),
-  {
+export const signOut = async (
+  options?: Parameters<typeof request>[1],
+): Promise<void> => {
+  return request<void>(getSignOutUrl(), {
     ...options,
-    method: 'DELETE'
+    method: "DELETE",
+  })
+}
 
+export const getSignOutMutationKey = () => ["signOut"] as const
 
+export const getSignOutMutationOptions = <
+  TError = ErrorType<ProblemDetails>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof signOut>>,
+    TError,
+    void,
+    TContext
+  >
+  request?: SecondParameter<typeof request>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof signOut>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getSignOutMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof signOut>>,
+    void
+  > = () => {
+    return signOut(requestOptions)
   }
-);}
 
+  return { mutationFn, ...mutationOptions }
+}
 
+export type SignOutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof signOut>>
+>
 
+export type SignOutMutationError = ErrorType<ProblemDetails>
 
-
-export const getSignOutMutationKey = () => ['signOut'] as const;
-
-export const getSignOutMutationOptions = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
-): UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext> => {
-
-const mutationKey = getSignOutMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof signOut>>, void> = () => {
-
-
-          return  signOut(requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SignOutMutationResult = NonNullable<Awaited<ReturnType<typeof signOut>>>
-
-    export type SignOutMutationError = ErrorType<ProblemDetails>
-
-
-    /** @summary Signs this phone out. */
-export const useSignOut = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signOut>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof signOut>>,
-        TError,
-        void,
-        TContext
-      > => {
-      return useMutation(getSignOutMutationOptions(options), queryClient);
-    }
-    export const getNoteActivityUrl = () => {
-
-
-
-
+/** @summary Signs this phone out. */
+export const useSignOut = <
+  TError = ErrorType<ProblemDetails>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof signOut>>,
+      TError,
+      void,
+      TContext
+    >
+    request?: SecondParameter<typeof request>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof signOut>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getSignOutMutationOptions(options), queryClient)
+}
+export const getNoteActivityUrl = () => {
   return `/api/v1/session/activity`
 }
 
 /**
  * @summary Says that somebody is using the app, so it stays open for another five minutes.
  */
-export const noteActivity = async ( options?: Parameters<typeof request>[1]): Promise<void> => {
-
-  return request<void>(getNoteActivityUrl(),
-  {
+export const noteActivity = async (
+  options?: Parameters<typeof request>[1],
+): Promise<void> => {
+  return request<void>(getNoteActivityUrl(), {
     ...options,
-    method: 'POST'
+    method: "POST",
+  })
+}
 
+export const getNoteActivityMutationKey = () => ["noteActivity"] as const
 
+export const getNoteActivityMutationOptions = <
+  TError = ErrorType<ProblemDetails>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof noteActivity>>,
+    TError,
+    void,
+    TContext
+  >
+  request?: SecondParameter<typeof request>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof noteActivity>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getNoteActivityMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof noteActivity>>,
+    void
+  > = () => {
+    return noteActivity(requestOptions)
   }
-);}
 
+  return { mutationFn, ...mutationOptions }
+}
 
+export type NoteActivityMutationResult = NonNullable<
+  Awaited<ReturnType<typeof noteActivity>>
+>
 
+export type NoteActivityMutationError = ErrorType<ProblemDetails>
 
-
-export const getNoteActivityMutationKey = () => ['noteActivity'] as const;
-
-export const getNoteActivityMutationOptions = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof noteActivity>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
-): UseMutationOptions<Awaited<ReturnType<typeof noteActivity>>, TError,void, TContext> => {
-
-const mutationKey = getNoteActivityMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof noteActivity>>, void> = () => {
-
-
-          return  noteActivity(requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type NoteActivityMutationResult = NonNullable<Awaited<ReturnType<typeof noteActivity>>>
-
-    export type NoteActivityMutationError = ErrorType<ProblemDetails>
-
-
-    /** @summary Says that somebody is using the app, so it stays open for another five minutes. */
-export const useNoteActivity = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof noteActivity>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof noteActivity>>,
-        TError,
-        void,
-        TContext
-      > => {
-      return useMutation(getNoteActivityMutationOptions(options), queryClient);
-    }
-    export const getGetUnlockOptionsUrl = () => {
-
-
-
-
+/** @summary Says that somebody is using the app, so it stays open for another five minutes. */
+export const useNoteActivity = <
+  TError = ErrorType<ProblemDetails>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof noteActivity>>,
+      TError,
+      void,
+      TContext
+    >
+    request?: SecondParameter<typeof request>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof noteActivity>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getNoteActivityMutationOptions(options), queryClient)
+}
+export const getGetUnlockOptionsUrl = () => {
   return `/api/v1/session/unlock/options`
 }
 
 /**
  * @summary What the browser needs to unlock with Face ID or a fingerprint. It works once, for five minutes.
  */
-export const getUnlockOptions = async ( options?: Parameters<typeof request>[1]): Promise<PasskeyOptionsResponse> => {
-
-  return request<PasskeyOptionsResponse>(getGetUnlockOptionsUrl(),
-  {
+export const getUnlockOptions = async (
+  options?: Parameters<typeof request>[1],
+): Promise<PasskeyOptionsResponse> => {
+  return request<PasskeyOptionsResponse>(getGetUnlockOptionsUrl(), {
     ...options,
-    method: 'POST'
+    method: "POST",
 
-    ,
-    schema: PasskeyOptionsResponse
+    schema: PasskeyOptionsResponse,
+  })
+}
+
+export const getGetUnlockOptionsMutationKey = () =>
+  ["getUnlockOptions"] as const
+
+export const getGetUnlockOptionsMutationOptions = <
+  TError = ErrorType<ProblemDetails>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getUnlockOptions>>,
+    TError,
+    void,
+    TContext
+  >
+  request?: SecondParameter<typeof request>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof getUnlockOptions>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getGetUnlockOptionsMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof getUnlockOptions>>,
+    void
+  > = () => {
+    return getUnlockOptions(requestOptions)
   }
-);}
 
+  return { mutationFn, ...mutationOptions }
+}
 
+export type GetUnlockOptionsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof getUnlockOptions>>
+>
 
+export type GetUnlockOptionsMutationError = ErrorType<ProblemDetails>
 
-
-export const getGetUnlockOptionsMutationKey = () => ['getUnlockOptions'] as const;
-
-export const getGetUnlockOptionsMutationOptions = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getUnlockOptions>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
-): UseMutationOptions<Awaited<ReturnType<typeof getUnlockOptions>>, TError,void, TContext> => {
-
-const mutationKey = getGetUnlockOptionsMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getUnlockOptions>>, void> = () => {
-
-
-          return  getUnlockOptions(requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type GetUnlockOptionsMutationResult = NonNullable<Awaited<ReturnType<typeof getUnlockOptions>>>
-
-    export type GetUnlockOptionsMutationError = ErrorType<ProblemDetails>
-
-
-    /** @summary What the browser needs to unlock with Face ID or a fingerprint. It works once, for five minutes. */
-export const useGetUnlockOptions = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getUnlockOptions>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof getUnlockOptions>>,
-        TError,
-        void,
-        TContext
-      > => {
-      return useMutation(getGetUnlockOptionsMutationOptions(options), queryClient);
-    }
-    export const getUnlockUrl = () => {
-
-
-
-
+/** @summary What the browser needs to unlock with Face ID or a fingerprint. It works once, for five minutes. */
+export const useGetUnlockOptions = <
+  TError = ErrorType<ProblemDetails>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof getUnlockOptions>>,
+      TError,
+      void,
+      TContext
+    >
+    request?: SecondParameter<typeof request>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof getUnlockOptions>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getGetUnlockOptionsMutationOptions(options), queryClient)
+}
+export const getUnlockUrl = () => {
   return `/api/v1/session/unlock`
 }
 
 /**
  * @summary Unlocks this phone with the PIN, Face ID or a fingerprint.
  */
-export const unlock = async (proof: Proof, options?: Parameters<typeof request>[1]): Promise<void> => {
-
-  return request<void>(getUnlockUrl(),
-  {
+export const unlock = async (
+  proof: Proof,
+  options?: Parameters<typeof request>[1],
+): Promise<void> => {
+  return request<void>(getUnlockUrl(), {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(proof)
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(proof),
+  })
+}
+
+export const getUnlockMutationKey = () => ["unlock"] as const
+
+export const getUnlockMutationOptions = <
+  TError = ErrorType<ProblemDetails>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof unlock>>,
+    TError,
+    UnlockMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof request>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof unlock>>,
+  TError,
+  UnlockMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUnlockMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof unlock>>,
+    UnlockMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return unlock(data, requestOptions)
   }
-);}
 
+  return { mutationFn, ...mutationOptions }
+}
 
+export type UnlockMutationResult = NonNullable<
+  Awaited<ReturnType<typeof unlock>>
+>
+export type UnlockMutationBody = Proof
+export type UnlockMutationError = ErrorType<ProblemDetails>
+export type UnlockMutationVariables = { data: Proof }
 
-
-
-export const getUnlockMutationKey = () => ['unlock'] as const;
-
-export const getUnlockMutationOptions = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlock>>, TError,UnlockMutationVariables, TContext>, request?: SecondParameter<typeof request>}
-): UseMutationOptions<Awaited<ReturnType<typeof unlock>>, TError,UnlockMutationVariables, TContext> => {
-
-const mutationKey = getUnlockMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unlock>>, UnlockMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  unlock(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type UnlockMutationResult = NonNullable<Awaited<ReturnType<typeof unlock>>>
-    export type UnlockMutationBody = Proof
-    export type UnlockMutationError = ErrorType<ProblemDetails>
-    export type UnlockMutationVariables = {data: Proof}
-
-    /** @summary Unlocks this phone with the PIN, Face ID or a fingerprint. */
-export const useUnlock = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlock>>, TError,UnlockMutationVariables, TContext>, request?: SecondParameter<typeof request>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof unlock>>,
-        TError,
-        UnlockMutationVariables,
-        TContext
-      > => {
-      return useMutation(getUnlockMutationOptions(options), queryClient);
-    }
+/** @summary Unlocks this phone with the PIN, Face ID or a fingerprint. */
+export const useUnlock = <
+  TError = ErrorType<ProblemDetails>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof unlock>>,
+      TError,
+      UnlockMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof request>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof unlock>>,
+  TError,
+  UnlockMutationVariables,
+  TContext
+> => {
+  return useMutation(getUnlockMutationOptions(options), queryClient)
+}

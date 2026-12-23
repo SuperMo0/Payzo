@@ -4,13 +4,15 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
-export const changePinRequestPinRegExp = new RegExp('^[0-9]{6}$');
+export const changePinRequestPinRegExp = new RegExp("^[0-9]{6}$")
 
 export const ChangePinRequest = /*#__PURE__*/ zod.object({
-  "pin": /*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.regex(changePinRequestPinRegExp))
+  pin: /*#__PURE__*/ zod
+    .string()
+    .check(/*#__PURE__*/ zod.regex(changePinRequestPinRegExp)),
 })
 
-export type ChangePinRequest = zod.input<typeof ChangePinRequest>;
-export type ChangePinRequestOutput = zod.output<typeof ChangePinRequest>;
+export type ChangePinRequest = zod.input<typeof ChangePinRequest>
+export type ChangePinRequestOutput = zod.output<typeof ChangePinRequest>

@@ -21,6 +21,8 @@ type ListRowProps = Omit<useRender.ComponentProps<"div">, "title"> & {
   arrow?: boolean
   /** It has a panel of its own, for a choice that matters. */
   onItsOwn?: boolean
+  /** It stands out from the others on the same panel, for example because it isn't finished yet. */
+  standsOut?: boolean
   /** What belongs to this row and needs its whole width. It isn't part of what somebody taps. */
   below?: ReactNode
 }
@@ -37,6 +39,7 @@ export function ListRow({
   endDetail,
   arrow = false,
   onItsOwn = false,
+  standsOut = false,
   below,
   render,
   ...props
@@ -49,6 +52,7 @@ export function ListRow({
         className: cn(
           "flex min-h-17 w-full flex-wrap items-center gap-x-3 rounded-button px-3 py-2 text-start low:min-h-14.5 low:py-1",
           onItsOwn && "min-h-19 rounded-panel panel px-4",
+          standsOut && "stands-out",
           render && "transition-colors active:bg-control",
         ),
         children: (

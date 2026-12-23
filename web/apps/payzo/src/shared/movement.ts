@@ -8,6 +8,24 @@ import { wantsLessMotion } from "@payzo/ui/lib/motion"
  * lay a picture over the screen: a tap lands on that and not on the button, and older phones don't have them.
  */
 
+const HAS_SPRINGS = CSS.supports("transition-timing-function", "linear(0, 1)")
+/** Goes past its place, and comes back. */
+export const LIVELY = {
+  duration: 800,
+  easing: HAS_SPRINGS
+    ? "linear(0, .123, .386, .667, .895, 1.044, 1.116, 1.13, 1.108, 1.072, 1.036, 1.009, .992, .984, .983, .987, .992, .996, .999, 1.001, 1)"
+    : "cubic-bezier(.2, 1.2, .3, 1)",
+}
+/** The same, with less of it. */
+export const SOFT = HAS_SPRINGS
+  ? "linear(0, .066, .215, .392, .562, .708, .823, .908, .966, 1.001, 1.021, 1.029, 1.03, 1.027, 1.022, 1.017, 1.012, 1.008, 1.004, 1.002, 1)"
+  : "cubic-bezier(.2, 1.1, .3, 1)"
+export const OUT = "cubic-bezier(.16, 1, .3, 1)"
+export const UP = "cubic-bezier(.2, .6, .4, 1)"
+export const DOWN = "cubic-bezier(.6, 0, .8, .4)"
+export const FALL = "cubic-bezier(.5, 0, .9, .6)"
+export const IN_AND_OUT = "cubic-bezier(.65, 0, .15, 1)"
+
 /** What is on its way to its place now. */
 const moving = new Set<Animation>()
 
@@ -26,6 +44,19 @@ export function move(
   const over = () => moving.delete(animation)
   animation.finished.then(over, over)
   return animation
+}
+
+/** Something that is only there to disappear, also when something else interrupts it. */
+export function fadeAway(element: Element, duration: number, delay = 0) {
+  const fading = move(element, [{ opacity: 1 }, { opacity: 0 }], {
+    duration,
+    delay,
+  })
+  const remove = () => {
+    element.remove()
+  }
+  if (fading) fading.finished.then(remove, remove)
+  else remove()
 }
 
 /** What the finger was on that ended the last large movement. */
@@ -62,7 +93,7 @@ export function contentComes(main: HTMLElement) {
       {
         duration: 480,
         delay: (part.matches("[data-comes-last]") ? last : after) + i * 40,
-        easing: "cubic-bezier(.16, 1, .3, 1)",
+        easing: OUT,
       },
     )
 }
@@ -98,3 +129,10 @@ export function goOnFromBefore(bar: HTMLElement) {
   next = undefined
   if (before && performance.now() - before.from < 1000) before.goOn(bar)
 }
+
+/** The bar comes back after screens that have none. */
+export const barComes = (bar: HTMLElement) =>
+  move(bar, [{ transform: "translateY(150%)" }, { transform: "none" }], {
+    duration: 500,
+    easing: OUT,
+  })

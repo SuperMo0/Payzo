@@ -1,0 +1,97 @@
+import { inDigits } from "@payzo/ui/lib/format"
+import { useLook } from "@payzo/ui/lib/look"
+import { Tile } from "@payzo/ui/list"
+import { ChevronsUpDown, Landmark } from "lucide-react"
+import { lazy, type ReactNode, Suspense, useEffect, useState } from "react"
+import { useTranslation } from "react-i18next"
+import type { LinkedAccountResponse } from "@/shared/api/generated/model"
+import "./pay-words"
+
+const loadChooseAccount = () => import("./choose-account")
+const ChooseAccount = lazy(async () => ({
+  default: (await loadChooseAccount()).ChooseAccount,
+}))
+
+type PayFromProps = {
+  account: LinkedAccountResponse
+  accounts: LinkedAccountResponse[]
+  /** What is in it. Nothing if the bank doesn't show that. */
+  balance?: ReactNode
+  onChoose: (account: string) => void
+}
+
+/** The account that a payment comes from. Whoever has several can choose another one. */
+export function PayFrom({
+  account,
+  accounts,
+  balance,
+  onChoose,
+}: PayFromProps) {
+  const { t } = useTranslation()
+  const look = useLook()
+  const [choosing, setChoosing] = useState(false)
+  const hasSeveral = accounts.length > 1
+  useEffect(() => {
+    // Ready before the tap. If it doesn't arrive, it is asked for again then.
+    if (hasSeveral) loadChooseAccount().catch(() => undefined)
+  }, [hasSeveral])
+
+  const about = (
+    <>
+      <Tile icon={Landmark} />
+      <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
+        <span className="min-w-0">
+          <span className="block text-xs text-muted">
+            {t("pay.amount.from")}
+          </span>
+          <span className="block font-bold">{account.bank}</span>
+          {hasSeveral ? (
+            <span className="block text-xs text-muted">
+              {t("home.accounts.short", {
+                digits: inDigits(account.ending, look),
+              })}
+            </span>
+          ) : null}
+        </span>
+        {balance ? (
+          <span>
+            <span className="block text-xs text-muted">
+              {t("pay.amount.has")}
+            </span>
+            <span className="block font-bold">{balance}</span>
+          </span>
+        ) : null}
+      </span>
+    </>
+  )
+  const box =
+    "stands-out -mx-3 mt-2 flex min-h-15 items-center gap-3 self-stretch rounded-field px-3 py-2 text-start text-sm leading-tight"
+  if (!hasSeveral) return <div className={box}>{about}</div>
+  return (
+    <>
+      <button
+        type="button"
+        className={box}
+        onClick={() => {
+          setChoosing(true)
+        }}
+      >
+        <span className="sr-only">{t("pay.amount.change")}</span>
+        {about}
+        <ChevronsUpDown aria-hidden className="size-5 shrink-0 text-muted" />
+      </button>
+      {choosing ? (
+        <Suspense>
+          <ChooseAccount
+            account={account}
+            accounts={accounts}
+            onChoose={onChoose}
+            onClose={() => {
+              setChoosing(false)
+            }}
+          />
+        </Suspense>
+      ) : null}
+    </>
+  )
+}

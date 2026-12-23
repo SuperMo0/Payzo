@@ -282,8 +282,282 @@
     }
   },
   "pay": {
-    "title": "You can’t pay from here yet",
-    "text": "This is where you’ll send money to anyone, with their phone number or their Payzo name."
+    "whom": {
+      "title": "Send to whom?",
+      "phone": "Phone number",
+      "before": "You paid them before",
+      "nobody": "People you pay show up here, so you never type their number twice.",
+      "failed": "We couldn’t show the people you paid."
+    },
+    "next": "Continue",
+    "find": {
+      "label": "Phone number",
+      "hint": "A Syrian number that starts with {{start}}",
+      "start": "The number has to start with {{start}}.",
+      "empty": "Type a phone number first.",
+      "missing_zero": "",
+      "missing_one": "One digit is missing.",
+      "missing_two": "{{number}} digits are missing.",
+      "missing_few": "{{number}} digits are missing.",
+      "missing_many": "{{number}} digits are missing.",
+      "missing_other": "{{number}} digits are missing.",
+      "searching": "Searching",
+      "isThis": "Is this who you mean?",
+      "notHere": "Not on Payzo yet",
+      "notHereText": "Send them an invitation. Once they’ve joined and linked their bank, you can send them money.",
+      "invite": "Send an invitation",
+      "invitation": "I’d like to send you money with Payzo. Join here:",
+      "invited": "The invitation is copied. Paste it into a message to them.",
+      "inviteFailed": "We couldn’t share the invitation. Try again.",
+      "own": "This is your own number",
+      "ownText": "Type the number of the person you want to send to.",
+      "invalid": "This number can’t have an account",
+      "invalidText": "Check the number. We need a Syrian mobile number.",
+      "tooMany": "No more new people today",
+      "tooManyText": "You looked up {{number}} new people today. This limit protects people’s names. You can look again in {{wait}}.",
+      "tooManyTextShort": "You looked up a lot of new people today. This limit protects people’s names. You can look again in {{wait}}.",
+      "chooseBefore": "Choose somebody you paid",
+      "paste": "Paste",
+      "pasteFailed": "We couldn’t paste it. Press and hold the number, then choose “Paste”."
+    },
+    "amount": {
+      "title": "Amount",
+      "to": "To",
+      "label": "Amount",
+      "missing": "Type an amount first.",
+      "over": "More than you have at {{bank}}",
+      "from": "From your account at",
+      "has": "It has",
+      "change": "Change the account you pay from",
+      "choose": "Pay from which account?",
+      "tookTooLong": "More than two minutes went by. Check the payment, then continue.",
+      "changed": "This person gets their money in another account now. Continue, then check the name.",
+      "accountGone": "This account isn’t linked any more. Choose another one.",
+      "cantReceive": "This person can’t get money right now."
+    },
+    "note": {
+      "add": "Add a note",
+      "change": "Change the note:",
+      "title": "Note",
+      "question": "What is this payment to {{person}} for?",
+      "example": "Such as: my part of the dinner",
+      "both": "You both see it.",
+      "used": "{{used}} of {{most}} letters",
+      "save": "Save"
+    },
+    "approve": {
+      "title": "Approve the payment",
+      "from": "From your account at {{bank}}",
+      "free": "No fee",
+      "fee": "Fee: {{fee}}",
+      "asking": "Asking the bank…",
+      "stillAsking": "Still asking the bank…",
+      "wrong_zero": "That PIN isn’t right.",
+      "wrong_one": "That PIN isn’t right. You have one try left.",
+      "wrong_two": "That PIN isn’t right. You have {{number}} tries left.",
+      "wrong_few": "That PIN isn’t right. You have {{number}} tries left.",
+      "wrong_many": "That PIN isn’t right. You have {{number}} tries left.",
+      "wrong_other": "That PIN isn’t right. You have {{number}} tries left.",
+      "notArrived": "Your approval hasn’t reached us yet. Type your PIN again. You won’t pay twice.",
+      "wasNamed": "Take care: the name was {{before}} before.",
+      "unknown": "We don’t know if the payment was sent",
+      "unknownText": "Don’t pay again before you know. When you’re back online, you’ll see here what happened.",
+      "gone": "This payment isn’t here any more",
+      "goneText": "You’ll find what you paid in Activity. To pay somebody, start again.",
+      "startAgain": "Send to whom?"
+    },
+    "again": {
+      "justPaid": "You just paid this",
+      "paidOn": "You paid this on {{day}}",
+      "question": "Do you want to pay again?",
+      "settled": "The first one left your bank, and we don’t know yet if it arrived. Do you want to pay again?",
+      "wait": "Wait for the first one",
+      "waitText": "We’re still asking the bank about it. If you pay the same amount now, you may pay it twice.",
+      "no": "No, once is enough",
+      "yes": "Yes, pay again",
+      "open": "Open the first one",
+      "change": "Change the amount"
+    },
+    "locked": {
+      "title": "Payments are locked",
+      "receive": "Money can still reach you.",
+      "newPin": {
+        "text": "You typed a wrong PIN five times. Nothing was sent, and your money is in your account.",
+        "whatToDo": "Choose a new PIN to pay again.",
+        "button": "Choose a new PIN"
+      },
+      "signInAgain": {
+        "text": "You typed a wrong PIN several times on this phone. Nothing was sent, and your money is in your account.",
+        "whatToDo": "Sign out in Me, then sign in again, to pay from this phone again.",
+        "button": "Open Me"
+      }
+    }
+  },
+  "payment": {
+    "title": "Payment",
+    "state": {
+      "sending": "Sending now",
+      "checking": "Asking the bank",
+      "settled": "It left your bank",
+      "late": "Not confirmed",
+      "coming": "Your bank is adding it",
+      "asking": "Asking the bank",
+      "refused": "Not sent",
+      "returned": "It came back",
+      "lost": "It didn’t reach you",
+      "stopped": "A bank stopped it",
+      "completed": "It’s there",
+      "received": "You got it"
+    },
+    "failed": "We couldn’t show your payments.",
+    "unknown": "We can’t find this payment"
+  },
+  "outcome": {
+    "to": "{{amount}}, to {{person}}",
+    "fromPerson": "{{amount}}, from {{person}}",
+    "yours": "Your account",
+    "sending": {
+      "title": "Sending it now",
+      "where": "Your bank hasn’t answered yet.",
+      "advice": "Don’t pay again.",
+      "more": "You can close the app. You’ll find the answer in Activity."
+    },
+    "checking": {
+      "title": "Still asking the bank",
+      "where": "We don’t know yet if the money left your account.",
+      "advice": "Don’t pay again.",
+      "more": "You can close the app. You’ll find the answer in Activity.",
+      "moreLong": "It’s taking longer than usual. You’ll find the answer in Activity."
+    },
+    "offline": {
+      "title": "You’re offline",
+      "where": "We don’t know if the payment was sent.",
+      "advice": "Don’t pay again.",
+      "more": "When you’re back online, you’ll see here what happened."
+    },
+    "noAnswer": {
+      "title": "No answer yet",
+      "where": "We don’t know if the payment was sent.",
+      "advice": "Don’t pay again.",
+      "more": "We keep asking, and you’ll see here what happened."
+    },
+    "refused": {
+      "title": "Not sent",
+      "where": "The money is still in your account."
+    },
+    "returned": {
+      "title": "It came back",
+      "where": "All of it is in your account again.",
+      "advice": "The other bank sent it back.",
+      "more": "Ask {{person}} before you send it again."
+    },
+    "settled": {
+      "title": "It left your bank",
+      "where": "The other bank is adding it now.",
+      "whereBy": "The other bank is adding it now, usually by {{time}}.",
+      "advice": "There’s nothing you need to do.",
+      "more": "Nobody has confirmed yet that it arrived. You’ll see it here."
+    },
+    "late": {
+      "title": "We don’t know if it arrived",
+      "where": "It left your bank, but nobody confirmed that it arrived.",
+      "advice": "Ask {{person}}.",
+      "more": "If it isn’t there, ask your bank and give them the payment number."
+    },
+    "coming": {
+      "title": "On its way to you",
+      "where": "Your bank is adding it now.",
+      "whereBy": "Your bank is adding it now, usually by {{time}}.",
+      "advice": "There’s nothing you need to do.",
+      "more": "It’s yours when your bank says it’s there."
+    },
+    "asking": {
+      "title": "We don’t know yet if it’s coming",
+      "where": "We’re asking the bank again.",
+      "advice": "There’s nothing you need to do.",
+      "more": "You’ll find the answer in Activity."
+    },
+    "lost": {
+      "title": "It didn’t reach you",
+      "where": "The money went back to {{person}}.",
+      "advice": "Nothing was added to your account.",
+      "more": "Ask {{person}} if you want it sent again."
+    },
+    "completed": {
+      "title": "It’s there",
+      "where": "{{person}} has the money."
+    },
+    "received": {
+      "title": "You got it",
+      "where": "The money is in your account at {{bank}}."
+    },
+    "stopped": {
+      "title": "A bank stopped it",
+      "where": "Not all of it arrived, and not all of it came back.",
+      "advice": "Ask your bank, and give them the payment number.",
+      "more": "The bank said that this is its final answer."
+    },
+    "why": {
+      "notEnoughMoney": {
+        "advice": "You don’t have enough at {{bank}}.",
+        "more": "Change the amount, or pay from another account.",
+        "moreAlone": "Change the amount, then try again."
+      },
+      "overBankLimit": {
+        "advice": "This is more than {{bank}} allows.",
+        "more": "It’s the bank’s limit, not Payzo’s."
+      },
+      "linkEnded": {
+        "advice": "Your permission at {{bank}} has ended.",
+        "more": "Link your account again to pay from it."
+      },
+      "accountNotUsable": {
+        "advice": "One of the two accounts can’t be used for payments now.",
+        "more": "Ask {{person}}, or ask your bank."
+      },
+      "bankNotReached": {
+        "advice": "We couldn’t reach your bank in time.",
+        "more": "Try again."
+      },
+      "other": {
+        "advice": "The bank said no, and didn’t say why.",
+        "more": "Try again. If it happens again, ask your bank."
+      }
+    },
+    "do": {
+      "done": "Done",
+      "change": "Change the amount",
+      "fromBank": "From {{bank}}",
+      "fromAnother": "From another account",
+      "again": "Try again",
+      "link": "Link my account",
+      "copy": "Copy the payment number",
+      "copied": "The payment number is copied.",
+      "copyFailed": "We couldn’t copy it. Press and hold the number to copy it.",
+      "receipt": "Share receipt"
+    },
+    "facts": {
+      "to": "To",
+      "from": "From",
+      "when": "When",
+      "left": "It left",
+      "back": "It came back",
+      "note": "Note",
+      "sendersNote": "Sender’s note",
+      "number": "Payment no."
+    },
+    "arrived": "It’s there!"
+  },
+  "receipt": {
+    "title": "Receipt",
+    "hidden": "It doesn’t show your note or any bank account.",
+    "share": "Share",
+    "save": "Save the picture",
+    "failed": "We couldn’t share it. Try again.",
+    "test": "Test money",
+    "file": "Payzo receipt",
+    "paid": "It’s there",
+    "settled": "It left your bank"
   },
   "scan": {
     "name": "Scan a code",
@@ -295,8 +569,9 @@
     "text": "This is where you’ll show your code and your name, so that others can pay you."
   },
   "activity": {
-    "title": "Nothing here yet",
-    "text": "Everything you send and receive shows up here."
+    "title": "No payments yet",
+    "text": "Everything you send and receive will show up here.",
+    "older": "Show older ones"
   },
   "me": {
     "phone": "Your phone number",

@@ -4,9 +4,14 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
-export const ApprovalInAdvance = /*#__PURE__*/ zod.enum(['changePin', 'addPasskey', 'removePasskey', 'linkAccount'])
+export const ApprovalInAdvance = /*#__PURE__*/ zod.enum([
+  "changePin",
+  "addPasskey",
+  "removePasskey",
+  "linkAccount",
+])
 
-export type ApprovalInAdvance = zod.input<typeof ApprovalInAdvance>;
-export type ApprovalInAdvanceOutput = zod.output<typeof ApprovalInAdvance>;
+export type ApprovalInAdvance = zod.input<typeof ApprovalInAdvance>
+export type ApprovalInAdvanceOutput = zod.output<typeof ApprovalInAdvance>

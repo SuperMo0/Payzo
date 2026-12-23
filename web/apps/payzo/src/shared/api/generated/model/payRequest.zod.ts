@@ -4,15 +4,24 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
-export const payRequestPinRegExp = new RegExp('^[0-9]{6}$');
+export const payRequestPinRegExp = new RegExp("^[0-9]{6}$")
 
 export const PayRequest = /*#__PURE__*/ zod.object({
-  "intentId": /*#__PURE__*/ zod.uuid(),
-  "pin": /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.regex(payRequestPinRegExp))),
-  "passkey": /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.union([/*#__PURE__*/ zod.null(),/*#__PURE__*/ zod.unknown()]))
+  intentId: /*#__PURE__*/ zod.uuid(),
+  pin: /*#__PURE__*/ zod.nullish(
+    /*#__PURE__*/ zod
+      .string()
+      .check(/*#__PURE__*/ zod.regex(payRequestPinRegExp)),
+  ),
+  passkey: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod.null(),
+      /*#__PURE__*/ zod.unknown(),
+    ]),
+  ),
 })
 
-export type PayRequest = zod.input<typeof PayRequest>;
-export type PayRequestOutput = zod.output<typeof PayRequest>;
+export type PayRequest = zod.input<typeof PayRequest>
+export type PayRequestOutput = zod.output<typeof PayRequest>

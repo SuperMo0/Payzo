@@ -4,17 +4,24 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
-export const askForNewCodeBodyBotCheckMin = 0;
-export const askForNewCodeBodyBotCheckMax = 4096;
+export const askForNewCodeBodyBotCheckMin = 0
+export const askForNewCodeBodyBotCheckMax = 4096
 
-export const askForNewCodeBodyReceivedCodeRegExp = new RegExp('^[0-9]{6}$');
+export const askForNewCodeBodyReceivedCodeRegExp = new RegExp("^[0-9]{6}$")
 
 export const AskForNewCodeBody = /*#__PURE__*/ zod.object({
-  "botCheck": /*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.minLength(askForNewCodeBodyBotCheckMin)).check(/*#__PURE__*/ zod.maxLength(askForNewCodeBodyBotCheckMax)),
-  "receivedCode": /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.regex(askForNewCodeBodyReceivedCodeRegExp)))
+  botCheck: /*#__PURE__*/ zod
+    .string()
+    .check(/*#__PURE__*/ zod.minLength(askForNewCodeBodyBotCheckMin))
+    .check(/*#__PURE__*/ zod.maxLength(askForNewCodeBodyBotCheckMax)),
+  receivedCode: /*#__PURE__*/ zod.nullish(
+    /*#__PURE__*/ zod
+      .string()
+      .check(/*#__PURE__*/ zod.regex(askForNewCodeBodyReceivedCodeRegExp)),
+  ),
 })
 
-export type AskForNewCodeBody = zod.input<typeof AskForNewCodeBody>;
-export type AskForNewCodeBodyOutput = zod.output<typeof AskForNewCodeBody>;
+export type AskForNewCodeBody = zod.input<typeof AskForNewCodeBody>
+export type AskForNewCodeBodyOutput = zod.output<typeof AskForNewCodeBody>

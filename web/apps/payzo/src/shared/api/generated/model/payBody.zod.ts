@@ -4,15 +4,22 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
-export const payBodyPinRegExp = new RegExp('^[0-9]{6}$');
+export const payBodyPinRegExp = new RegExp("^[0-9]{6}$")
 
 export const PayBody = /*#__PURE__*/ zod.object({
-  "intentId": /*#__PURE__*/ zod.uuid(),
-  "pin": /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.regex(payBodyPinRegExp))),
-  "passkey": /*#__PURE__*/ zod.optional(/*#__PURE__*/ zod.union([/*#__PURE__*/ zod.null(),/*#__PURE__*/ zod.unknown()]))
+  intentId: /*#__PURE__*/ zod.uuid(),
+  pin: /*#__PURE__*/ zod.nullish(
+    /*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.regex(payBodyPinRegExp)),
+  ),
+  passkey: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod.null(),
+      /*#__PURE__*/ zod.unknown(),
+    ]),
+  ),
 })
 
-export type PayBody = zod.input<typeof PayBody>;
-export type PayBodyOutput = zod.output<typeof PayBody>;
+export type PayBody = zod.input<typeof PayBody>
+export type PayBodyOutput = zod.output<typeof PayBody>

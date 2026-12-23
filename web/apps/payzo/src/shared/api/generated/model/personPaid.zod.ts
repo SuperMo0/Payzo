@@ -4,13 +4,13 @@
  * Payzo API
  * OpenAPI spec version: 1.0.0
  */
-import * as zod from 'zod/mini';
+import * as zod from "zod/mini"
 
 export const PersonPaid = /*#__PURE__*/ zod.object({
-  "name": /*#__PURE__*/ zod.string(),
-  "lastPayment": /*#__PURE__*/ zod.uuid(),
-  "lastPaidAt": /*#__PURE__*/ zod.iso.datetime({"offset":true})
+  name: /*#__PURE__*/ zod.string(),
+  lastPayment: /*#__PURE__*/ zod.uuid(),
+  lastPaidAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
 })
 
-export type PersonPaid = zod.input<typeof PersonPaid>;
-export type PersonPaidOutput = zod.output<typeof PersonPaid>;
+export type PersonPaid = zod.input<typeof PersonPaid>
+export type PersonPaidOutput = zod.output<typeof PersonPaid>
