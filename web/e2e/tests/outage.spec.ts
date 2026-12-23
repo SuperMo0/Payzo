@@ -15,7 +15,7 @@ test("when the server can't be reached, the app says so and can try again", asyn
 
   // The gateway answers in the server's place, in the same format.
   const answer = await request.get("/api/v1/welcome")
-  expect(answer.status()).toBe(504)
+  expect(answer.status()).toBe(503)
   expect(answer.headers()["content-type"]).toBe("application/problem+json")
   expect(await answer.json()).toEqual({
     type: "https://tools.ietf.org/html/rfc9110#section-15.6.4",

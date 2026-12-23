@@ -20,7 +20,7 @@ const TABS = [
     title: "الحركات",
     says: "لا توجد حركات بعد",
   },
-  { tab: "ملفي", path: "/me", title: "ملفي", says: "اللغات" },
+  { tab: "ملفي", path: "/me", title: "ملفي", says: "اللغة" },
 ]
 
 test("the five tabs open their screens", async ({ page }) => {
