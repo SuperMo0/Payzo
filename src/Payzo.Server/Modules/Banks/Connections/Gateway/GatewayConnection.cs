@@ -192,12 +192,11 @@ internal sealed partial class GatewayConnection(
 
             // Kept before it goes out, so that money never moves without a trace. If this fails, nothing is sent.
             var order = Sign(IsoMessages.PaymentOrder, id, PaymentMessages.WriteOrder(id, payment, time.GetUtcNow()), lastMoment);
-            await KeepAsync(order, payment.Id, cancellationToken);
             isOnItsWay = true;
             PaymentSent(payment.Id, payment.From.Bank);
             // Not marked as safe to repeat, although it is: how often it is sent, and until when, decides whoever takes care
             // of the payment.
-            return await AskAboutPaymentAsync(
+            var isThere = await AskAboutPaymentAsync(
                 payment.Id, order, payment.From.Bank, "payments", token, IsoMessages.PaymentStatus,
                 answer =>
                 {
@@ -205,6 +204,8 @@ internal sealed partial class GatewayConnection(
                     return bankHasIt = true;
                 },
                 cancellationToken, isSafeToRepeat: false);
+            await KeepAsync(order, payment.Id, cancellationToken);
+            return isThere;
         }
         catch (Exception error) when (bankHasIt)
         {
