@@ -118,7 +118,7 @@ internal sealed class Keys
                 return "is missing";
             }
 
-            if (pem.Contains("PRIVATE KEY", StringComparison.Ordinal))
+            if (pem.Contains("PRIVATE KEYS", StringComparison.Ordinal))
             {
                 return "has its private key in it, which opens every message that was ever kept. It must not be on any server: take it away from here, and make a new pair";
             }
