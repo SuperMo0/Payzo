@@ -167,6 +167,17 @@ internal sealed class Stage : IAsyncDisposable
 
     public Task<Person> NewPersonAsync(string bank = "jasmine") => _all.NewPersonAsync(bank, Http);
 
+    /// <summary>
+    /// Lets two other people pay each other first, until that has worked. The very first order of a process is slow, and the bank can even
+    /// turn it away, because it waits only two seconds for Payzo's keys. Payzo then sends it again, as it should. But a test for which one
+    /// order has to be somewhere can't begin with that one.
+    /// </summary>
+    public async Task PayOnceAsync()
+    {
+        var (payer, recipient) = (await NewPersonAsync(), await NewPersonAsync());
+        Assert.Equal("completed", (await WaitAsync(await payer.PayAsync(recipient, 100), TimeSpan.FromMinutes(4)))[^1].State);
+    }
+
     /// <summary>Tells the test bank how to behave with the payments of this person's account from now on. What isn't named is as usual.</summary>
     public async Task TellBankAsync(Person person, Wish wish)
     {

@@ -153,8 +153,10 @@ public sealed class EndingTests(PayzoServer server)
     {
         await using var stage = Stage.Build(server, controls: true);
         var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
+        await stage.PayOnceAsync();
         await stage.TellBankAsync(payer, new(WaitsSeconds: seconds));
         var payment = await payer.PayAsync(recipient, 75_000);
+        var before = stage.Messenger.AllOrders.Length;
         stage.Messenger.GivesUpAfter = () => stage.Clock.IsWaitedForAsync(seconds * Second); // the order is in the bank's queue
 
         Assert.Equal("sending", await stage.TurnAsync(payment));
@@ -171,7 +173,7 @@ public sealed class EndingTests(PayzoServer server)
         Assert.Equal(ending, await stage.TurnAsync(payment, Minute));
         var moved = ending == "completed" ? 75_000 : 0;
         Assert.Equal((AllMoney - moved, AllMoney + moved), (await stage.MoneyAsync(payer), await stage.MoneyAsync(recipient)));
-        Assert.Single(stage.Messenger.AllOrders); // the bank had shown that it has it
+        Assert.Equal(before + 1, stage.Messenger.AllOrders.Length); // the bank had shown that it has it
     }
 
     /// <summary>The bank has paid, and says nothing at all. Nobody guesses, for as long as that takes, and people are told.</summary>
@@ -180,6 +182,7 @@ public sealed class EndingTests(PayzoServer server)
     {
         await using var stage = Stage.Build(server, controls: true);
         var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
+        await stage.PayOnceAsync();
         await stage.TellBankAsync(payer, new(IsSilent: true));
         var payment = await payer.PayAsync(recipient, 75_000);
         stage.Messenger.GivesUpAfter = () => UntilAsync(async () => await stage.MoneyAsync(recipient) > AllMoney);

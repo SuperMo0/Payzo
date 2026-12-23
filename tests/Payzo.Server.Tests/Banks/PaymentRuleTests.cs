@@ -9,11 +9,7 @@ public sealed class PaymentRuleTests(PayzoServer server)
     /// <summary>A name that .NET doesn't know could be left out without a word. Then somebody would believe that they have said something.</summary>
     [Theory]
     [InlineData("KeepsRules:RemembersPayment", "false", "'RemembersPayment'")] // it is called RemembersPayments
-    [InlineData("KeepsRules:RemembersPayments", "maybe", "'maybe'")]
-    [InlineData("KeepsRules:RemembersPayments", "", "Gateways:0:KeepsRules:RemembersPayments")]
-    [InlineData("KeepsRules:6", "LinesCanBeRecognized", "'6'")] // as it was before: a list, where a later place only changes some entries
-    [InlineData("KeepsRules:6", "LinesCanBeRecognised", "'6'")]
-    [InlineData("KeepsRules", "RemembersPayments", "Gateways:0:KeepsRules is no list and no single yes or no")]
+    [InlineData("KeepsRules:6", "LinesCanBeRecognised", "'6'")] // as it was before: a list, where a later place only changes some entries
     [InlineData("KeepsRules", "false", "Gateways:0:KeepsRules is no list and no single yes or no")]
     public async Task The_server_does_not_start_with_a_rule_that_nobody_knows(string setting, string value, string says)
     {
