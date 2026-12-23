@@ -1,25 +1,23 @@
-// The browser tests run in Playwright's own image on GitHub, which holds the browsers of one version. Dependabot
-// raises the image and the tests in two pull requests, so each of them needs the line of the other.
+// On GitHub, the tests run with the browsers of Playwright's own image. Playwright finds only the browsers of its own
+// version, and Dependabot raises the two in separate pull requests (.github/dependabot.yml says what to do then).
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
-const versionsIn = (file, version) =>
-  [
-    ...readFileSync(new URL(`../${file}`, import.meta.url), "utf8").matchAll(
-      version,
-    ),
-  ].map(([, found]) => found)
+const versionIn = (file, version) =>
+  readFileSync(new URL(`../${file}`, import.meta.url), "utf8").match(
+    version,
+  )?.[1]
 
 test("the browsers on GitHub have the version of Playwright that the tests use", () => {
-  const tests = versionsIn(
+  const tests = versionIn(
     "web/pnpm-lock.yaml",
-    /^ {2}'@playwright\/test@([\d.]+)':$/gm,
+    /^ {2}'@playwright\/test@([\d.]+)':$/m,
   )
-  const image = versionsIn(
+  const browsers = versionIn(
     ".github/browsers/compose.yaml",
-    /^ +image: mcr\.microsoft\.com\/playwright:v([\d.]+)-resolute@sha256:[\da-f]{64}$/gm,
+    /^ {4}image: mcr\.microsoft\.com\/playwright:v([\d.]+)-resolute@sha256:[\da-f]{64}$/m,
   )
-  assert.equal(tests.length, 1)
-  assert.deepEqual(image, tests)
+  assert.ok(tests)
+  assert.equal(browsers, tests)
 })

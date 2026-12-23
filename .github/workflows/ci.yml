@@ -72,9 +72,12 @@ jobs:
       - run: pnpm test:unit
       - run: pnpm build
       - run: pnpm size
-      - run: pnpm --filter @payzo/e2e exec playwright install --with-deps chromium
+      - name: Get the browsers
+        run: docker compose --file ../.github/browsers/compose.yaml pull --quiet
       - name: Test every shared component in the gallery
-        run: pnpm test:gallery
+        run: >-
+          docker compose --file ../.github/browsers/compose.yaml run --rm
+          --user "$(id -u)" browsers pnpm test:gallery
 
   api-client:
     name: API client matches the API
@@ -120,9 +123,13 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @payzo/e2e exec playwright install --with-deps chromium webkit
+      - name: Get the browsers
+        run: docker compose --file ../.github/browsers/compose.yaml pull --quiet
+      # In the group that may use Docker, because these tests start the whole system.
       - name: Test in a phone-sized browser, against the whole system
-        run: pnpm test:browser
+        run: >-
+          docker compose --file ../.github/browsers/compose.yaml run --rm
+          --user "$(id -u):$(stat --format %g /var/run/docker.sock)" browsers pnpm test:browser
       - name: Keep the report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
