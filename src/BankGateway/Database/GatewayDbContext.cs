@@ -28,6 +28,7 @@ public sealed class GatewayDbContext(DbContextOptions<GatewayDbContext> options)
         order.Property(one => one.Reference).HasMaxLength(35);
         order.Property(one => one.OpenCalls).HasDefaultValue(0);
         order.Property(one => one.WasBooked).HasDefaultValue(false);
+        order.Property(one => one.HasArrived).HasDefaultValue(false);
 
         var answer = modelBuilder.Entity<GivenAnswer>().ToTable("given_answers");
         answer.HasKey(one => new { one.Partner, one.QuestionId });

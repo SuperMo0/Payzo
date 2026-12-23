@@ -67,7 +67,7 @@ internal static class MakeIntent
     public static void MapMakeIntent(this IEndpointRouteBuilder api) =>
         api.MapPost("/payment-intents", async (
                 MakeIntentRequest request, [FromHeader(Name = Turns.Header)] string? idempotencyKey, HttpContext context, Turns turns, IApprovals approvals,
-                IPaymentAccounts accounts, RecipientSearch search, IntentStore intents, CurrentCustomer customer, ICurrentPhone phone, RateLimits limits,
+                IPaymentAccounts accounts, IBankPayments banks, RecipientSearch search, IntentStore intents, CurrentCustomer customer, ICurrentPhone phone, RateLimits limits,
                 IOptions<PaymentsSettings> settings,
                 CancellationToken cancellationToken) =>
             {
@@ -97,6 +97,11 @@ internal static class MakeIntent
                 if (await accounts.FindOwnAsync(request.FromAccountId, cancellationToken) is not { } from)
                 {
                     return await accounts.HasAnyAsync(cancellationToken) ? PaymentProblems.UnknownAccount : PaymentProblems.NoLinkedAccount;
+                }
+
+                if (!banks.IsFitForPayments(from.Bank))
+                {
+                    return PaymentProblems.BankWithoutPayments;
                 }
 
                 var found = request.SamePersonAs is { } earlier

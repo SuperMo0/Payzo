@@ -25,6 +25,9 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
     /// <summary>Where the app's page is to which people come back. Nobody opens it here.</summary>
     public const string ReturnTo = "https://payzo.example/bank-link";
 
+    /// <summary>For a Payzo that reaches one of the banks here through a connection of its own. People come back to another page then.</summary>
+    public const string AnotherConnection = "another-connection";
+
     private readonly Func<string, string, string> _database;
     private readonly Uri _keysOfPayzo;
     private readonly TimeProvider? _clock;
@@ -148,6 +151,7 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
             ("Gateway:PublicAddress", Address.AbsoluteUri),
             ("Gateway:ServerAddress", Address.AbsoluteUri),
             ("Gateway:Partners:0:ReturnAddresses:0", $"{ReturnTo}/test-banks"),
+            ("Gateway:Partners:0:ReturnAddresses:1", $"{ReturnTo}/{AnotherConnection}"),
             ("Gateway:Partners:0:KeysAddress", _keysOfPayzo.AbsoluteUri),
             ("Gateway:Partners:0:Certificates:0", X509Certificate2.CreateFromPem(PayzoServer.BankConnection).ExportCertificatePem()),
             ("TestBank:CoreDatabase", _database("test_bank_core", "test_bank_core")),

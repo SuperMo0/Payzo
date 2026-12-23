@@ -132,6 +132,12 @@ internal sealed class GatewaySettings
     /// <summary>One bank, or all those of a network.</summary>
     public BankAtGateway[] Banks { get; init; } = [];
 
+    /// <summary>
+    /// The rules for payments that this gateway has shown to keep. Without all seven, people can link an account here and see it, and nobody
+    /// pays from it or gets money there.
+    /// </summary>
+    public PaymentRule[] KeepsRules { get; init; } = [];
+
     /// <summary>How patient Payzo is with these banks when it pays.</summary>
     public PaymentTimes Times { get; init; } = new();
 }

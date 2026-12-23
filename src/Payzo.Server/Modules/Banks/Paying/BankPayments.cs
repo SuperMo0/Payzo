@@ -15,10 +15,19 @@ internal sealed partial class BankPayments(
 
     public PaymentTimes TimesOf(string bank) => banks.Find(bank)?.Connection.Times ?? Usual;
 
+    public bool IsFitForPayments(string bank) => banks.Find(bank)?.Connection.IsFitForPayments is true;
+
     public bool CanSayWhatArrived(string bank) => banks.Find(bank)?.Bank.Abilities.Contains(BankAbility.InstantAnswer) is true;
 
     public async Task<SendOutcome> SendAsync(PaymentOrder payment, Guid account, Func<CancellationToken, Task<bool>> goesOut, CancellationToken cancellationToken)
     {
+        // Nobody can prepare such a payment. But this is the last look before money moves, and the settings can have changed since.
+        if (!IsFitForPayments(payment.From.Bank))
+        {
+            NotSent(payment.Id, payment.From.Bank, "Its connection hasn't shown all rules for payments.");
+            return SendOutcome.NoPermission;
+        }
+
         var from = (await accounts.AllAsync(cancellationToken)).SingleOrDefault(one => one.Id == account);
         if (from is null || from.Bank.Id != payment.From.Bank || from.Number != payment.From.Number)
         {

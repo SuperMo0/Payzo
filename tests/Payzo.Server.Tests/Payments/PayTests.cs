@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Banks;
 
@@ -209,6 +211,68 @@ public sealed class PayTests(PayzoServer server)
         Assert.Equal("own-number", (await payer.PrepareAsync(payer.Phone, 100)).Problem);
         var strange = await (payer with { Account = recipient.Account }).PrepareAsync(recipient.Phone, 100);
         Assert.Equal((HttpStatusCode.NotFound, "unknown-account"), (strange.Status, strange.Problem));
+    }
+
+    /// <summary>
+    /// ADR 0008: a connection is used for payments only once it has shown all seven rules of ADR 0004. Here one of two has shown six. People
+    /// can have an account there and see it, and that is all. The payer never reads that the recipient's bank is the reason.
+    /// </summary>
+    [Fact]
+    public async Task Nobody_pays_from_or_to_a_bank_that_has_not_shown_all_seven_rules()
+    {
+        // The seventh is missing, because the first stands in its place once more.
+        await using var stage = Stage.Build(server, apart: true, settings: ("Banks:Gateways:1:KeepsRules:6", "RepeatMovesNoMoney"));
+        var (safe, other, unsafePerson) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
+
+        var from = await unsafePerson.PrepareAsync(safe.Phone, 75_000);
+        Assert.Equal((HttpStatusCode.Conflict, "bank-without-payments"), (from.Status, from.Problem));
+        var to = await safe.PrepareAsync(unsafePerson.Phone, 75_000);
+        Assert.Equal((HttpStatusCode.NotFound, "not-on-payzo"), (to.Status, to.Problem));
+
+        Assert.Single(await unsafePerson.Browser.AccountsAsync());
+        Assert.Equal("completed", await stage.TurnAsync(await safe.PayAsync(other, 75_000)));
+    }
+
+    /// <summary>Each of the seven counts. This looks only at the setting, and the one above at what follows from it.</summary>
+    [Fact]
+    public async Task Each_of_the_seven_rules_is_needed()
+    {
+        Assert.True(await IsFitAsync());
+        for (var missing = 0; missing < 7; missing++)
+        {
+            var instead = server.Bank.Settings.Single(setting => setting.Name == $"Banks:Gateways:0:KeepsRules:{(missing + 1) % 7}").Value;
+            Assert.Equal((missing, false), (missing, await IsFitAsync(($"Banks:Gateways:0:KeepsRules:{missing}", instead))));
+        }
+
+        async Task<bool> IsFitAsync(params (string, string)[] settings)
+        {
+            await using var copy = server.Start(settings: settings);
+            await using var scope = copy.Services.CreateAsyncScope();
+            return scope.ServiceProvider.GetRequiredService<IBankPayments>().IsFitForPayments("jasmine");
+        }
+    }
+
+    /// <summary>
+    /// A payment was saved, and before it could be sent, its bank was taken off the list. This is the last look before money moves, so nothing
+    /// goes out, and the payer reads at once that nothing left their account.
+    /// </summary>
+    [Fact]
+    public async Task Nothing_is_sent_to_a_bank_that_is_not_fit_for_payments_any_more()
+    {
+        var database = await server.NewDatabaseAsync("payzo_not_fit");
+        Person payer, recipient;
+        Guid payment;
+        await using (var before = server.Start(settings: database)) // it never gets to sending
+        {
+            (payer, recipient) = (await server.NewPersonAsync(copy: before.Http), await server.NewPersonAsync(copy: before.Http));
+            payment = await payer.PayAsync(recipient, 75_000);
+        }
+
+        await using var after = server.StartCarrying(database, settings: ("Banks:Gateways:0:KeepsRules:6", "RepeatMovesNoMoney"));
+        await (payer with { Browser = payer.Browser.Copy(after.Http) }).UntilAsync(payment, "refused");
+
+        Assert.Equal("", await server.AskAsync($"select sent_at from payments.payments where id = '{payment}'", "payzo_not_fit"));
+        Assert.Equal(25_000_000, await server.MoneyAsync(payer));
     }
 
     [Fact]

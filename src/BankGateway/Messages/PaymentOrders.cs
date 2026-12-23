@@ -10,7 +10,7 @@ namespace BankGateway.Messages;
 
 /// <summary>What a bank says about a payment. Both parts are from the same moment.</summary>
 /// <param name="Status">From ISO's list of what became of a payment. Null if this is only the recipient's bank: it can't know.</param>
-/// <param name="Reason">Only for a refusal.</param>
+/// <param name="Reason">Only for a refusal. Why money came back is with the line.</param>
 internal sealed record PaymentStanding(PaymentInstruction Payment, string? Status, string? Reason, Booking? Booking);
 
 /// <summary>
@@ -142,10 +142,11 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
             return new(payment, "RJCT", ReferenceNotUnique, Booking: null);
         }
 
-        if (booking is not null && !order.WasBooked)
+        var hasArrived = order.HasArrived || booking is { HasArrived: true };
+        if (booking is not null && (!order.WasBooked || hasArrived != order.HasArrived))
         {
             await database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == order.Reference)
-                .ExecuteUpdateAsync(one => one.SetProperty(it => it.WasBooked, true), CancellationToken.None);
+                .ExecuteUpdateAsync(one => one.SetProperty(it => it.WasBooked, true).SetProperty(it => it.HasArrived, it => it.HasArrived || hasArrived), CancellationToken.None);
         }
 
         if (order.Refusal is null && booking is null && isOver)
@@ -168,9 +169,20 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
             return new(payment, "RJCT", reason, booking);
         }
 
-        // The pretend banks book both sides at once, so what has left has also arrived. Once it was there, that stays so, also when
-        // the core system has forgotten the line.
-        return new(payment, booking is not null || order.WasBooked ? "ACCC" : "PDNG", Reason: null, booking);
+        // Once it was there, that stays so, also when it has come back since, or when the core system has forgotten the line.
+        if (hasArrived)
+        {
+            return new(payment, "ACCC", Reason: null, booking);
+        }
+
+        // It never got there, and all of it is back. The lines say why: ISO has a list of its own for that, where some of the same
+        // codes mean something else.
+        if (booking is not null && booking.Returns.Sum(back => back.Amount) == booking.Amount)
+        {
+            return new(payment, "RJCT", Reason: null, booking);
+        }
+
+        return new(payment, booking is not null || order.WasBooked ? "ACSC" : "PDNG", Reason: null, booking);
     }
 
     /// <summary>

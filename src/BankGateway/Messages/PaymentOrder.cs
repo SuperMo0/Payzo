@@ -47,6 +47,12 @@ internal sealed record PaymentOrder
     /// </summary>
     public bool WasBooked { get; init; }
 
+    /// <summary>
+    /// Whether the bank has said that the money got into the recipient's account. That is final, so the gateway goes on saying it,
+    /// also when the money has come back or the core system has forgotten the payment.
+    /// </summary>
+    public bool HasArrived { get; init; }
+
     /// <summary>Why it was refused: a reason from ISO's list. Then it stays refused, however often it comes again.</summary>
     public string? Refusal { get; init; }
 

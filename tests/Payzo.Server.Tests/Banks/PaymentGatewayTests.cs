@@ -77,6 +77,47 @@ public sealed class PaymentGatewayTests(PayzoServer server) : PaymentsByHand(ser
         Assert.Equal((249_900m, 250_100m), (await BalanceAsync(payer.Account), await BalanceAsync(payment.To)));
     }
 
+    /// <summary>
+    /// Rule 7, and what the status says then. The line that brings the money back has a reference of its own, the same each time, and ours, and
+    /// says why. The bank says "it is there" for good once it was, and never if it wasn't.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "ACCC", "ACCC")]
+    [InlineData(false, "ACSC", "RJCT")]
+    public async Task What_comes_back_has_a_line_that_can_be_recognised(bool hadArrived, string before, string after)
+    {
+        using var client = Server.Bank.NewClient(Ours);
+        var payer = await LinkAsync(client);
+        var payment = new Payment(payer.Account, await OpenAsync("cloud"), "1250.50", ToBank: "cloud");
+        if (!hadArrived)
+        {
+            await SendBackAsync("now() + interval '1 hour'"); // the other bank can't add it, and nobody knows that yet
+        }
+
+        Assert.Equal((before, null), Said(await OrderAsync(client, payer.Token, payment)));
+        var left = ReferenceIn((await AskAsync(client, payment)).Lines!);
+        await (hadArrived ? SendBackAsync("now()") : Server.AskAsync($"update core.returns set booked_at = now() where reference = '{payment.Reference}'", "test_bank_core"));
+
+        var (here, again, there) = (await AskAsync(client, payment), await AskAsync(client, payment), await AskAsync(client, payment, bank: "cloud"));
+        Assert.Equal((after, null), Said(here));
+        Assert.Equal(LinesIn(here.Lines!), LinesIn(again.Lines!));
+        Assert.Equal((left, "DBIT", "1250.50", null), LinesIn(here.Lines!)[0]);
+        var back = LinesIn(here.Lines!)[1];
+        Assert.Equal(("CRDT", "1250.50", "AC04"), (back.Direction, back.Amount, back.WhyBack));
+        Assert.Equal(hadArrived ? ["CRDT", "DBIT"] : [], LinesIn(there.Lines!).Select(line => line.Direction));
+        Assert.Equal(LinesIn(here.Lines!).Count + LinesIn(there.Lines!).Count, LinesIn(here.Lines!).Concat(LinesIn(there.Lines!)).Select(line => line.Reference).Distinct().Count());
+        Assert.Equal(2, here.Lines!.Split($"<EndToEndId>{payment.Reference}</EndToEndId><UETR>{payment.Uetr}</UETR>").Length - 1);
+
+        Task<string> SendBackAsync(string at) => Server.AskAsync(
+            $"insert into core.returns values (gen_random_uuid(), gen_random_uuid(), 'jasmine', 'payzo', '{payment.Reference}', 1250.50, 'AC04', {hadArrived}, {at})", "test_bank_core");
+    }
+
+    private static List<(string? Reference, string? Direction, string? Amount, string? WhyBack)> LinesIn(string lines) =>
+    [
+        .. from line in lines.Split("<Ntry>").Skip(1)
+           select (ReferenceIn(line), Between(line, "<CdtDbtInd>", "<"), Between(line, "<Amt Ccy=\"SYP\">", "<"), Between(line, "<RtrInf><Rsn><Cd>", "<")),
+    ];
+
     /// <summary>Rule 6. The person was told that no money left, and may have paid in another way by now.</summary>
     [Fact]
     public async Task What_was_refused_stays_refused_also_when_there_is_enough_money_later()

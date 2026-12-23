@@ -89,12 +89,20 @@ internal static class Paying
     }
 
     /// <summary>What is in the person's account by the bank's own books, in hundredths.</summary>
-    public static async Task<long> MoneyAsync(this PayzoServer server, Person person)
+    /// <param name="at">By which clock. Money can be on its way back.</param>
+    public static async Task<long> MoneyAsync(this PayzoServer server, Person person, DateTimeOffset? at = null)
     {
         var sum = await server.AskAsync(
             $"""
-            select (coalesce(sum(case when to_account = '{person.AccountNumber}' then amount else -amount end), 0) * 100)::bigint
-            from core.bookings where '{person.AccountNumber}' in (from_account, to_account)
+            with moved as (
+              select case when to_account = '{person.AccountNumber}' then amount else -amount end as amount
+              from core.bookings where '{person.AccountNumber}' in (from_account, to_account)
+              union all
+              select case when from_account = '{person.AccountNumber}' then r.amount else -r.amount end
+              from core.returns r join core.bookings using (bank, partner, reference)
+              where (from_account = '{person.AccountNumber}' and r.booked_at <= '{at ?? DateTimeOffset.UtcNow:O}')
+                or (to_account = '{person.AccountNumber}' and (r.booked_at <= '{at ?? DateTimeOffset.UtcNow:O}' or not was_credited)))
+            select (coalesce(sum(amount), 0) * 100)::bigint from moved
             """, "test_bank_core");
         return long.Parse(sum, System.Globalization.CultureInfo.InvariantCulture);
     }

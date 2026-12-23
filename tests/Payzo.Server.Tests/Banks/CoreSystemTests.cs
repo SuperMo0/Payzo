@@ -1,5 +1,6 @@
 using System.Data;
 using BankGateway.CoreSystem;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Payzo.Server.Tests.Accounts;
 using TestBank.Core;
@@ -86,6 +87,10 @@ public sealed class CoreSystemTests(PayzoServer server)
             "update core.accounts set person_id = null",
             "update core.people set phone_number = ''",
             "alter table core.accounts disable row level security",
+            "insert into core.returns values (gen_random_uuid(), gen_random_uuid(), 'jasmine', 'payzo', 'back', 5, 'AC04', true, now())",
+            "update core.returns set amount = 1000000",
+            "select * from core.behaviours",
+            "insert into core.behaviours values ('jasmine', 'x', 0, null, null, null, true, true)",
         ];
         foreach (var sql in forbidden)
         {
@@ -296,6 +301,50 @@ public sealed class CoreSystemTests(PayzoServer server)
                 return error.ConstraintName ?? error.SqlState;
             }
         }
+    }
+
+    /// <summary>
+    /// What came back stands beside the payment, with a reference for each side. Money that never got into the other account was never in its
+    /// balance. A day's list has a payment again when something of it comes back.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Money_that_comes_back_is_with_its_payment_and_in_both_balances(bool wasCredited)
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var bank = server.Bank.Another(clock, settings: server.Bank.ItsName);
+        var (payer, payee) = (await OpenAsync(), await OpenAsync("cloud"));
+        var (from, to) = (await LinkAsync(payer), await LinkAsync(payee, "cloud"));
+        var order = new BookingOrder("payzo", $"{Guid.NewGuid():N}", from, "cloud", payee.Number, 1_000, "SYP", NotAfter: clock.GetUtcNow().AddMinutes(5));
+        await bank.AskCoreAsync(core => core.BookAsync(order, Cancelled));
+        await server.AskAsync(
+            $"insert into core.returns values (gen_random_uuid(), gen_random_uuid(), 'jasmine', 'payzo', '{order.Reference}', 1000, 'AC04', {wasCredited}, '{clock.GetUtcNow().AddDays(2):O}')", "test_bank_core");
+
+        // It isn't back yet, and nobody says so.
+        var (here, there) = (await FindAsync("jasmine"), await FindAsync("cloud"));
+        Assert.Equal((wasCredited, wasCredited, wasCredited), (here.HasArrived, there.HasArrived, there.ArrivalReference is not null));
+        Assert.Equal((0, 0), (here.Returns.Count, there.Returns.Count));
+        Assert.Equal((249_000m, wasCredited ? 251_000m : 250_000m), (await MoneyAsync(from, "jasmine"), await MoneyAsync(to, "cloud")));
+
+        clock.Advance(TimeSpan.FromDays(2));
+
+        (here, there) = (await FindAsync("jasmine"), await FindAsync("cloud"));
+        Assert.Equal((wasCredited, "AC04", 1_000m), (here.HasArrived, Assert.Single(here.Returns).Reason, here.Returns[0].Amount));
+        Assert.Equal((true, false), (here.Returns[0].LineReference is not null, here.Returns[0].WithdrawalReference is not null)); // each bank speaks of its own account
+        Assert.Equal((false, wasCredited), (Assert.Single(there.Returns).LineReference is not null, there.Returns[0].WithdrawalReference is not null));
+        Assert.Equal((250_000m, 250_000m), (await MoneyAsync(from, "jasmine"), await MoneyAsync(to, "cloud")));
+
+        var damascus = TimeSpan.FromHours(3);
+        foreach (var (days, isThere) in ((int, bool)[])[(-2, true), (-1, false), (0, true)])
+        {
+            var day = DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(damascus).AddDays(days).DateTime);
+            Assert.Equal((days, isThere), (days, (await bank.AskCoreAsync(core => core.ListDayAsync(day, Cancelled))).Any(one => one.Reference == order.Reference)));
+        }
+
+        async Task<Booking> FindAsync(string at) => (await bank.AskCoreAsync(core => core.FindBookingAsync("payzo", order.Reference, Cancelled), at))!;
+
+        async Task<decimal> MoneyAsync(string link, string at) => (await bank.AskCoreAsync(core => core.ReadBalanceAsync(link, Cancelled), at))!.Amount;
     }
 
     [Fact]

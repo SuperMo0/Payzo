@@ -36,4 +36,11 @@ internal sealed class TestBankSettings
 
     /// <summary>The banks, by id, that don't tell anybody how old their customers are.</summary>
     public string[] KeepAgePrivate { get; init; } = [];
+
+    /// <summary>
+    /// Where somebody can tell the bank to be difficult: slow, silent, or one that refuses or sends money back. The controls have this port to
+    /// themselves, and no program in front may serve it. 0 means that there are none. In production there never are.
+    /// </summary>
+    [Range(0, 65_535)]
+    public int ControlsPort { get; init; }
 }

@@ -99,12 +99,12 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
         }
 
         await transaction.CommitAsync(cancellationToken);
-        return new(BookingOutcome.Booked, ToBooking(line));
+        return new(BookingOutcome.Booked, await ToBookingAsync(line, cancellationToken));
 
         async Task<BookingAnswer?> FindRepeatAsync() =>
             await books.Bookings.AsNoTracking().SingleOrDefaultAsync(line => line.Bank == bank && line.Partner == order.Partner && line.Reference == order.Reference && line.IsFromGateway, cancellationToken) is not { } before ? null
             : (before.FromAccount, before.ToBank, before.ToAccount, before.Amount) == (from?.Number ?? before.FromAccount, order.ToBank, order.ToAccount, order.Amount)
-                ? new(BookingOutcome.Booked, ToBooking(before))
+                ? new(BookingOutcome.Booked, await ToBookingAsync(before, cancellationToken))
                 : new(BookingOutcome.ReferenceTaken);
     }
 
@@ -112,18 +112,27 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
         await books.Bookings.AsNoTracking()
             .Where(line => (line.Bank == bank || line.ToBank == bank) && line.Partner == partner && line.Reference == reference && line.IsFromGateway)
             .OrderBy(line => line.Id).FirstOrDefaultAsync(cancellationToken) is { } line
-            ? ToBooking(line)
+            ? await ToBookingAsync(line, cancellationToken)
             : null;
 
     public async Task<IReadOnlyList<Booking>> ListDayAsync(DateOnly day, CancellationToken cancellationToken)
     {
         var begins = new DateTimeOffset(day, TimeOnly.MinValue, Damascus).ToUniversalTime();
-        var ends = begins.AddDays(1);
+        var (ends, now) = (begins.AddDays(1), time.GetUtcNow());
+        var cameBack = books.Returns.Where(one => one.BookedAt >= begins && one.BookedAt < ends && one.BookedAt <= now);
         var lines = await books.Bookings.AsNoTracking()
-            .Where(line => (line.Bank == bank || line.ToBank == bank) && line.IsFromGateway && line.BookedAt >= begins && line.BookedAt < ends)
+            .Where(line => (line.Bank == bank || line.ToBank == bank) && line.IsFromGateway)
+            .Where(line => (line.BookedAt >= begins && line.BookedAt < ends)
+                || cameBack.Any(one => one.Bank == line.Bank && one.Partner == line.Partner && one.Reference == line.Reference))
             .OrderBy(line => line.BookedAt).ThenBy(line => line.Id)
             .ToListAsync(cancellationToken);
-        return [.. lines.Select(ToBooking)];
+        var bookings = new List<Booking>();
+        foreach (var line in lines)
+        {
+            bookings.Add(await ToBookingAsync(line, cancellationToken));
+        }
+
+        return bookings;
     }
 
     public async Task EndLinkAsync(string link, CancellationToken cancellationToken)
@@ -143,13 +152,39 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
                 select account).AsNoTracking().SingleOrDefaultAsync(cancellationToken)
             : null;
 
-    private Task<decimal> BalanceOfAsync(string number, CancellationToken cancellationToken) =>
-        books.Bookings.Where(line => (line.ToBank == bank && line.ToAccount == number) || (line.Bank == bank && line.FromAccount == number))
+    private async Task<decimal> BalanceOfAsync(string number, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var moved = await books.Bookings.Where(line => (line.ToBank == bank && line.ToAccount == number) || (line.Bank == bank && line.FromAccount == number))
             .SumAsync(line => line.ToBank == bank && line.ToAccount == number ? line.Amount : -line.Amount, cancellationToken);
+        var cameBack = await books.Returns.Where(one => one.BookedAt <= now)
+            .Where(one => books.Bookings.Any(line => line.Bank == bank && line.FromAccount == number && line.Bank == one.Bank && line.Partner == one.Partner && line.Reference == one.Reference))
+            .SumAsync(one => one.Amount, cancellationToken);
+        // What the recipient's bank couldn't add was never there, not even before it is back at the payer's.
+        var wentAgain = await books.Returns.Where(one => one.BookedAt <= now || !one.WasCredited)
+            .Where(one => books.Bookings.Any(line => line.ToBank == bank && line.ToAccount == number && line.Bank == one.Bank && line.Partner == one.Partner && line.Reference == one.Reference))
+            .SumAsync(one => one.Amount, cancellationToken);
+        return moved + cameBack - wentAgain;
+    }
 
-    private Booking ToBooking(BookedLine line) => new(
-        line.Partner, line.Reference, line.Bank, line.FromAccount, line.ToBank, line.ToAccount, line.Amount, Lira,
-        LineReference: line.Bank == bank ? line.Id.ToString("N") : null,
-        ArrivalReference: line.ToBank == bank ? line.ArrivalId.ToString("N") : null,
-        line.BookedAt);
+    /// <summary>The pretend banks book both sides at once. So what has left has also arrived, unless the other bank couldn't add it.</summary>
+    private async Task<Booking> ToBookingAsync(BookedLine line, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var returns = await books.Returns.AsNoTracking()
+            .Where(one => one.Bank == line.Bank && one.Partner == line.Partner && one.Reference == line.Reference)
+            .OrderBy(one => one.BookedAt).ThenBy(one => one.Id)
+            .ToListAsync(cancellationToken);
+        var (isHere, isThere, hasArrived) = (line.Bank == bank, line.ToBank == bank, returns.All(one => one.WasCredited));
+        return new(
+            line.Partner, line.Reference, line.Bank, line.FromAccount, line.ToBank, line.ToAccount, line.Amount, Lira,
+            LineReference: isHere ? line.Id.ToString("N") : null,
+            ArrivalReference: isThere && hasArrived ? line.ArrivalId.ToString("N") : null,
+            line.BookedAt,
+            hasArrived,
+            returns.Where(one => one.BookedAt <= now)
+                .Select(one => new BookedReturn(
+                    isHere ? one.Id.ToString("N") : null, isThere && one.WasCredited ? one.WithdrawalId.ToString("N") : null, one.Amount, one.Reason, one.BookedAt))
+                .ToArray());
+    }
 }

@@ -1,4 +1,5 @@
 using BankGateway;
+using TestBank.Controls;
 using TestBank.Core;
 using TestBank.SignIn;
 
@@ -21,6 +22,7 @@ public sealed class Program
 
         builder.AddBankGateway(TestSignIn.Person);
         builder.AddPretendCoreSystem();
+        builder.AddTestControls();
         builder.AddTestSignIn();
 
         var app = builder.Build();

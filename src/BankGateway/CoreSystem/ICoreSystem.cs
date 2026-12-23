@@ -39,12 +39,15 @@ public interface ICoreSystem
 
     /// <summary>
     /// Finds what was booked for this partner with this reference: money that left this bank, or that arrived here from
-    /// another one. If the bank's system doesn't answer, throw.
+    /// another one, and what came back of it. If the bank's system doesn't answer, throw.
     /// </summary>
     /// <returns>Null if nothing was.</returns>
     Task<Booking?> FindBookingAsync(string partner, string reference, CancellationToken cancellationToken);
 
-    /// <summary>Lists what was booked through the gateway on one day, by the bank's own calendar, the oldest first.</summary>
+    /// <summary>
+    /// Lists what was booked through the gateway on one day, by the bank's own calendar, the oldest first. An earlier payment is
+    /// among it if something of it came back on that day.
+    /// </summary>
     Task<IReadOnlyList<Booking>> ListDayAsync(DateOnly day, CancellationToken cancellationToken);
 
     /// <summary>Ends a link, because the customer didn't agree in the end or took it back. It does no harm to end it twice.</summary>
@@ -77,10 +80,23 @@ public sealed record BookingOrder(
 /// The bank's own reference for the line in the payer's account. It is the same in every answer and report. Null if that
 /// account is at another bank.
 /// </param>
-/// <param name="ArrivalReference">The same for the line in the recipient's account.</param>
+/// <param name="ArrivalReference">The same for the line in the recipient's account. Null also if the money never got there.</param>
+/// <param name="HasArrived">
+/// Whether this bank knows that the money got into the recipient's account. Often the payer's bank learns only that it has left. Once
+/// it is true it stays so, also if the money comes back later.
+/// </param>
+/// <param name="Returns">What has come back of it by now, the oldest first.</param>
 public sealed record Booking(
     string Partner, string Reference, string FromBank, string FromAccount, string ToBank, string ToAccount, decimal Amount, string Currency,
-    string? LineReference, string? ArrivalReference, DateTimeOffset BookedAt);
+    string? LineReference, string? ArrivalReference, DateTimeOffset BookedAt, bool HasArrived, IReadOnlyList<BookedReturn> Returns);
+
+/// <summary>Money of a payment that came back, for example because the account there is closed, or after a recall.</summary>
+/// <param name="LineReference">The bank's own reference for the line with which it is back in the payer's account. Null if that is at another bank.</param>
+/// <param name="WithdrawalReference">
+/// The same for the line with which it left the recipient's account again. Null if that is at another bank, or if it never got there.
+/// </param>
+/// <param name="Reason">Why, from ISO's list of return reasons (<c>ExternalReturnReason1Code</c>), such as AC04.</param>
+public sealed record BookedReturn(string? LineReference, string? WithdrawalReference, decimal Amount, string Reason, DateTimeOffset BookedAt);
 
 /// <param name="Booking">What is booked under this reference, now or from before. Null if nothing is.</param>
 public sealed record BookingAnswer(BookingOutcome Outcome, Booking? Booking = null);

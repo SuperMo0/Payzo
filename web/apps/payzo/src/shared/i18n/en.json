@@ -90,7 +90,8 @@
     "too-many-intents": "You prepared a lot of payments in a short time. Try again in {{wait}}.",
     "too-many-underway": "Several of your payments are still on their way. You can pay again once one of them has arrived.",
     "payment-underway": "A payment from this account is still on its way. You can remove the account once it has arrived.",
-    "recipient-changed": "This person now gets money in another account. Go back, look at the name, and pay again."
+    "recipient-changed": "This person now gets money in another account. Go back, look at the name, and pay again.",
+    "bank-without-payments": "Payzo can't send payments from this bank yet. Choose an account at another bank."
   },
   "lock": {
     "title": "Payzo is locked",

@@ -16,7 +16,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222202416_AddTransfersAndLimits";
+    public override string LastMigrationId => "20261223055349_AddReturnsAndBehaviours";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -120,6 +120,47 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_people_bank_phone_number");
 
                 b.ToTable("people", "core");
+            });
+
+        modelBuilder.Entity("TestBank.Core.Behaviour", b =>
+            {
+                b.Property<string>("Bank")
+                    .HasColumnType("text")
+                    .HasColumnName("bank");
+
+                b.Property<string>("AccountNumber")
+                    .HasColumnType("text")
+                    .HasColumnName("account_number");
+
+                b.Property<int?>("GivesBackAfterSeconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("gives_back_after_seconds");
+
+                b.Property<string>("GivesBackReason")
+                    .HasMaxLength(4)
+                    .HasColumnType("character varying(4)")
+                    .HasColumnName("gives_back_reason");
+
+                b.Property<bool>("IsSilent")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_silent");
+
+                b.Property<string>("Refuses")
+                    .HasColumnType("text")
+                    .HasColumnName("refuses");
+
+                b.Property<bool>("SaysArrived")
+                    .HasColumnType("boolean")
+                    .HasColumnName("says_arrived");
+
+                b.Property<int>("WaitsSeconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("waits_seconds");
+
+                b.HasKey("Bank", "AccountNumber")
+                    .HasName("pk_behaviours");
+
+                b.ToTable("behaviours", "core");
             });
 
         modelBuilder.Entity("TestBank.Core.BookedLine", b =>
@@ -232,6 +273,71 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("daily_limits", "core");
             });
 
+        modelBuilder.Entity("TestBank.Core.ReturnedMoney", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("numeric(18,2)")
+                    .HasColumnName("amount");
+
+                b.Property<string>("Bank")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("bank");
+
+                b.Property<DateTimeOffset>("BookedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("booked_at");
+
+                b.Property<string>("Partner")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("partner");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(4)
+                    .HasColumnType("character varying(4)")
+                    .HasColumnName("reason");
+
+                b.Property<string>("Reference")
+                    .IsRequired()
+                    .HasMaxLength(35)
+                    .HasColumnType("character varying(35)")
+                    .HasColumnName("reference");
+
+                b.Property<bool>("WasCredited")
+                    .HasColumnType("boolean")
+                    .HasColumnName("was_credited");
+
+                b.Property<Guid>("WithdrawalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("withdrawal_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_returns");
+
+                b.HasIndex("BookedAt")
+                    .HasDatabaseName("ix_returns_booked_at");
+
+                b.HasIndex("Bank", "Partner", "Reference")
+                    .HasDatabaseName("ix_returns_bank_partner_reference");
+
+                b.HasIndex(new[] { "Bank", "Partner", "Reference" }, "ix_returns_never_credited")
+                    .IsUnique()
+                    .HasDatabaseName("ix_returns_never_credited")
+                    .HasFilter("not was_credited");
+
+                b.ToTable("returns", "core", t =>
+                    {
+                        t.HasCheckConstraint("ck_returns_amount", "amount > 0");
+                    });
+            });
+
         modelBuilder.Entity("TestBank.Core.AccountLink", b =>
             {
                 b.HasOne("TestBank.Core.BankAccount", null)
@@ -249,6 +355,16 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("PersonId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_accounts_people_person_id");
+            });
+
+        modelBuilder.Entity("TestBank.Core.Behaviour", b =>
+            {
+                b.HasOne("TestBank.Core.BankAccount", null)
+                    .WithMany()
+                    .HasForeignKey("Bank", "AccountNumber")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_behaviours_accounts_bank_account_number");
             });
 
         modelBuilder.Entity("TestBank.Core.BookedLine", b =>

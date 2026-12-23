@@ -25,6 +25,13 @@ internal static class PaymentProblems
     public static ProblemHttpResult UnknownAccount =>
         Problems.Problem("unknown-account", "The person has no such account.", StatusCodes.Status404NotFound);
 
+    /// <summary>
+    /// The connection to this person's bank hasn't shown yet that a payment is safe there. If it is the recipient's, the payer reads
+    /// <see cref="NotOnPayzo"/>, because where they have their account is nobody's business.
+    /// </summary>
+    public static ProblemHttpResult BankWithoutPayments =>
+        Problems.Problem("bank-without-payments", "Payzo can't send payments from this bank yet.", StatusCodes.Status409Conflict);
+
     /// <summary>The same for one of somebody else, and for one that somebody has changed in the database.</summary>
     public static ProblemHttpResult UnknownIntent =>
         Problems.Problem("unknown-intent", "The person has prepared no such payment.", StatusCodes.Status404NotFound);

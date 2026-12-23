@@ -23,6 +23,7 @@ using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Modules.Payments.Contracts;
 using Payzo.Server.Modules.Payments.Paying;
 using Payzo.Server.Tests.Banks;
+using TestBank.Controls;
 using TestBank.Core;
 
 namespace Payzo.Server.Tests.Payments;
@@ -61,9 +62,14 @@ internal sealed class Stage : IAsyncDisposable
     /// before it.
     /// </param>
     /// <param name="versions">What is under the seals, for a Payzo of another release.</param>
+    /// <param name="controls">Whether the bank can be told to be difficult (<see cref="TellBankAsync"/>).</param>
+    /// <param name="apart">
+    /// Whether each bank has a connection of its own, as if they had nothing to do with each other. The second one, for the bank
+    /// <c>cloud</c>, is <c>Banks:Gateways:1</c>. Otherwise both are behind one gateway, which hears from both.
+    /// </param>
     public static Stage Build(
         PayzoServer all, Func<ICoreSystem, ICoreSystem>? core = null, SlowCore? slow = null, BanksInBetween? banks = null, int? breaksAfter = null, SealVersions? versions = null,
-        params (string Name, string Value)[] settings)
+        bool controls = false, bool apart = false, params (string Name, string Value)[] settings)
     {
         var now = DateTimeOffset.UtcNow;
         // On a whole second, so that a test can say exactly when something has to happen.
@@ -77,7 +83,17 @@ internal sealed class Stage : IAsyncDisposable
                     services.AddKeyedScoped<ICoreSystem>(name, (provider, _) => core(ActivatorUtilities.CreateInstance<PretendCoreSystem>(provider, name)));
                 }
             },
-            all.Bank.ItsName);
+            controls ? [all.Bank.ItsName, ("TestBank:ControlsPort", $"{TestBankServer.FreePort()}")] : [all.Bank.ItsName]);
+        (string, string)[] second = !apart ? [] :
+        [
+            .. from setting in all.Bank.Settings
+               where setting.Name.StartsWith("Banks:Gateways:0:", StringComparison.Ordinal) && !setting.Name.Contains(":Banks:1:", StringComparison.Ordinal)
+               select (setting.Name.Replace("Gateways:0:", "Gateways:1:", StringComparison.Ordinal), setting.Value),
+            ("Banks:Gateways:0:Banks:1:Id", "elsewhere"),
+            ("Banks:Gateways:1:Id", TestBankServer.AnotherConnection),
+            ("Banks:Gateways:1:Banks:0:Id", "cloud"),
+            ("Banks:Gateways:1:ServerAddress", bank.Address.AbsoluteUri),
+        ];
         var payzo = all.StartWith(
             services =>
             {
@@ -95,7 +111,7 @@ internal sealed class Stage : IAsyncDisposable
                 services.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(log);
             },
             clock,
-            [("Banks:Gateways:0:ServerAddress", bank.Address.AbsoluteUri), all.QuietDatabase, .. settings]);
+            [("Banks:Gateways:0:ServerAddress", bank.Address.AbsoluteUri), all.QuietDatabase, .. second, .. settings]);
         return new(all, clock, bank, payzo, messenger) { Log = log };
     }
 
@@ -107,8 +123,12 @@ internal sealed class Stage : IAsyncDisposable
     public static void Listen(IServiceCollection services, Messenger messenger, int? breaksAfter = null)
     {
         var client = GatewayConnection.HttpClientFor("test-banks");
-        services.PostConfigure<HttpClientFactoryOptions>(client, options => options.HttpMessageHandlerBuilderActions.Add(
-            builder => builder.AdditionalHandlers.Insert(breaksAfter is null ? 0 : builder.AdditionalHandlers.Count, new Handler(messenger))));
+        foreach (var each in (string[])[client, GatewayConnection.HttpClientFor(TestBankServer.AnotherConnection)])
+        {
+            services.PostConfigure<HttpClientFactoryOptions>(each, options => options.HttpMessageHandlerBuilderActions.Add(
+                builder => builder.AdditionalHandlers.Insert(breaksAfter is null ? 0 : builder.AdditionalHandlers.Count, new Handler(messenger))));
+        }
+
         if (breaksAfter is { } failures)
         {
             services.PostConfigure<HttpStandardResilienceOptions>(
@@ -124,6 +144,27 @@ internal sealed class Stage : IAsyncDisposable
     }
 
     public Task<Person> NewPersonAsync(string bank = "jasmine") => _all.NewPersonAsync(bank, Http);
+
+    /// <summary>Tells the test bank how to behave with the payments of this person's account from now on. What isn't named is as usual.</summary>
+    public async Task TellBankAsync(Person person, Wish wish)
+    {
+        await using var scope = _bank.Services.CreateAsyncScope();
+        var controls = scope.ServiceProvider.GetRequiredService<TestControls>();
+        var account = Assert.Single(await controls.FindAsync(person.Phone, TestContext.Current.CancellationToken), one => one.Number == person.AccountNumber);
+        Assert.True(await controls.TellAsync(account.Bank, account.Number, wish, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>The recipient's bank sends money of a payment back now.</summary>
+    public async Task SendBackAsync(Guid payment, decimal lira, string reason = "AC04")
+    {
+        await using var scope = _bank.Services.CreateAsyncScope();
+        Assert.Equal(
+            ReturnOutcome.SentBack,
+            await scope.ServiceProvider.GetRequiredService<TestControls>().SendBackAsync("payzo", $"{payment:N}", new(lira, reason), TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>What is in somebody's account by the bank's own books and the clock here, in hundredths.</summary>
+    public Task<long> MoneyAsync(Person person) => _all.MoneyAsync(person, Clock.GetUtcNow());
 
     /// <summary>Lets some time pass, and then takes care of the payment once.</summary>
     /// <returns>How it stands after that.</returns>
@@ -341,6 +382,8 @@ internal sealed class BanksInBetween
         public IEnumerable<string> All => right.All;
 
         public PaymentTimes TimesOf(string bank) => right.TimesOf(bank);
+
+        public bool IsFitForPayments(string bank) => right.IsFitForPayments(bank);
 
         public bool CanSayWhatArrived(string bank) => right.CanSayWhatArrived(bank);
 
