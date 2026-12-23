@@ -1,5 +1,9 @@
+using System.Data.Common;
 using System.Diagnostics.Metrics;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Payzo.Server.Modules.Payments;
 
 namespace Payzo.Server.Tests.Payments;
 
@@ -64,6 +68,36 @@ public sealed class PaymentLogTests(PayzoServer server)
         var seen = measured.Look();
         Assert.Equal(("payzo.payments.unfinished", 1, "bank=jasmine state=checking"), Assert.Single(seen, one => one.Name == "payzo.payments.unfinished"));
         Assert.InRange(Assert.Single(seen, one => one.Name == "payzo.payments.oldest" && one.Tags == "bank=jasmine state=checking").Value, 7_190, 7_400);
+    }
+
+    /// <summary>The numbers are for an alarm. If they can't be counted, payments are sent all the same.</summary>
+    [Fact]
+    public async Task Payments_are_sent_also_when_nobody_can_count_them()
+    {
+        var database = await server.NewDatabaseAsync("payzo_uncounted");
+        var broken = new CannotCount();
+        await using var copy = server.StartCarrying(database, services: services => services.ConfigureDbContext<PaymentsDbContext>(options => options.AddInterceptors(broken)));
+        var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+
+        await payer.UntilAsync(await payer.PayAsync(recipient, 50_000), "completed");
+        Assert.True(broken.HasBroken);
+    }
+
+    private sealed class CannotCount : DbCommandInterceptor
+    {
+        public bool HasBroken { get; private set; }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("GROUP BY", StringComparison.Ordinal))
+            {
+                HasBroken = true;
+                throw new TimeoutException("Counting takes too long.");
+            }
+
+            return ValueTask.FromResult(result);
+        }
     }
 
     /// <summary>What one copy of the server measures.</summary>
