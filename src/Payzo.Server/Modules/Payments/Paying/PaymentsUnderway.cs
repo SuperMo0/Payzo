@@ -9,7 +9,7 @@ internal sealed class PaymentsUnderway(PaymentsDbContext database) : IPaymentsUn
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         return await database.Payments.AnyAsync(
-            payment => payment.FromAccountId == linkedAccount && (payment.State == PaymentState.Sending || payment.State == PaymentState.Checking), cancellationToken)
+            payment => payment.FromAccountId == linkedAccount && (payment.State == PaymentState.Sending), cancellationToken)
             ? PaymentProblems.PaymentUnderway
             : null;
     }

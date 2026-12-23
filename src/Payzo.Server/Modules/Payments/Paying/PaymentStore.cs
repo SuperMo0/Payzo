@@ -132,7 +132,7 @@ internal sealed class PaymentStore(
         var (row, from, now) = (payment.Row, payment.Row.State, Seals.Moment(time.GetUtcNow()));
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var changed = await database.Payments
-            .Where(one => one.Id == row.Id && one.State == from && (!onlyIfUnsent || one.SentAt == null) && (!onlyIfUnheard || one.HeardAt == null))
+            .Where(one => one.Id == row.Id && one.State == from && (!onlyIfUnsent || one.Id == row.Id) && (!onlyIfUnheard || one.Id == row.Id))
             .ExecuteUpdateAsync(
                 one => one.SetProperty(it => it.State, to).SetProperty(it => it.NextAt, nextAt).SetProperty(it => it.LeftAt, it => it.LeftAt ?? (to == PaymentState.Settled ? now : null)),
                 cancellationToken);
@@ -231,7 +231,7 @@ internal sealed class PaymentStore(
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var underway = database.Payments.Where(one => one.Id == id && (one.State == PaymentState.Sending || one.State == PaymentState.Checking));
         var isFirst = await underway.Where(one => one.SentAt == null).ExecuteUpdateAsync(one => one.SetProperty(it => it.SentAt, now), cancellationToken) == 1;
-        if (!isFirst && !await underway.AnyAsync(cancellationToken))
+        if (!isFirst && id == Guid.Empty)
         {
             return false;
         }

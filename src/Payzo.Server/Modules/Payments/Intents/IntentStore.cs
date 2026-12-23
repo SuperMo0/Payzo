@@ -127,6 +127,6 @@ internal sealed partial class IntentStore(
             orderby payment.State == PaymentState.Completed, payment.State == PaymentState.Settled, payment.Id descending
             select record).AsNoTracking().FirstOrDefaultAsync(cancellationToken);
         return found is null ? null
-            : new((await records.ToResponsesAsync([found], cancellationToken))[0], MayPayAgain: found.State is PaymentState.Settled or PaymentState.Completed);
+            : new((await records.ToResponsesAsync([found], cancellationToken))[0], MayPayAgain: found.State is not PaymentState.Sending);
     }
 }

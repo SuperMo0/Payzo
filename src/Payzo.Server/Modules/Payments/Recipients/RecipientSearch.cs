@@ -80,7 +80,7 @@ internal sealed class RecipientSearch(
         Guid? recipient;
         await using (await database.Database.BeginTransactionAsync(cancellationToken))
         {
-            recipient = await PeoplePaid.Of(database).Where(one => one.Id == payment).Select(one => (Guid?)one.RecipientId).SingleOrDefaultAsync(cancellationToken);
+            recipient = await database.Payments.Where(one => one.Id == payment).Select(one => (Guid?)one.RecipientId).SingleOrDefaultAsync(cancellationToken);
         }
 
         if (recipient is not { } id)

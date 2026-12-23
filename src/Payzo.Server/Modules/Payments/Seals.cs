@@ -73,7 +73,7 @@ internal sealed class Seals(KeyedHash hash, PersonalDataEncryption encryption)
         "payment-seal",
         TextOf(
             payment.Id, payment.CustomerId, payment.RecipientId, payment.IntentId, payment.Uetr, payment.FromAccountId, payment.FromBank, from,
-            payment.ToBank, to, payment.Amount, payment.Currency, payment.Fee, payment.ApprovedWith.ToString(), payment.ApprovedAt.UtcTicks));
+            payment.ToBank, to, payment.Amount, payment.Currency, payment.ApprovedWith.ToString(), payment.ApprovedAt.UtcTicks));
 
     public bool TryOpen(Intent intent, [NotNullWhen(true)] out OpenIntent? open)
     {

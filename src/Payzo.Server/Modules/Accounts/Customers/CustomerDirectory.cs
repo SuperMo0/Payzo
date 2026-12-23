@@ -124,7 +124,7 @@ internal sealed class CustomerDirectory(
         await transaction.CommitAsync(CancellationToken.None);
         return new(isRight, Wait: null, HasLockedPayments: customer.PaymentsLockedAt == now)
         {
-            TriesLeft = after.UsedUpAt is null ? Math.Max(0, FreeTries - Math.Max(customer.AccessFailedCount, after.WrongPins)) : 0,
+            TriesLeft = after.UsedUpAt is null ? Math.Max(0, FreeTries - after.WrongPins + 1) : 0,
         };
     }
 

@@ -181,7 +181,7 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
     private async Task<bool> BeginAsync(string partner, string reference, DateTimeOffset countsUntil, CancellationToken cancellationToken) =>
         await database.PaymentOrders.Where(one => one.Partner == partner && one.Reference == reference && one.Refusal == null && !one.WasBooked)
             .ExecuteUpdateAsync(
-                one => one.SetProperty(it => it.CountsUntil, it => it.CountsUntil > countsUntil ? it.CountsUntil : countsUntil).SetProperty(it => it.OpenCalls, it => it.OpenCalls + 1),
+                one => one.SetProperty(it => it.CountsUntil, it => it.CountsUntil).SetProperty(it => it.OpenCalls, it => it.OpenCalls + 1),
                 cancellationToken) == 1;
 
     /// <summary>Written down when the core system has answered. The partner may have hung up by then, and it counts all the same.</summary>

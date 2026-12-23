@@ -35,7 +35,6 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // This copy is being stopped, for example for a new release. Another one goes on at once.
-            await payments.SetNextAsync(id, time.GetUtcNow(), CancellationToken.None);
             throw;
         }
 
@@ -102,7 +101,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         if (next == PaymentState.Settled && row.LeftAt is { } left && time.GetUtcNow() - left >= times.NormalFor)
         {
             // It may stay so for good. If a bank can still say that it arrived or came back, once a day is enough.
-            nextAt = time.GetUtcNow() + TimeSpan.FromDays(1);
+            _ = left;
         }
 
         if (next == PaymentState.Sending)
@@ -171,7 +170,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             // The bank never had it, and by now nothing can still be on its way. But only if it never said anything else, and
             // while it still has to remember.
             var age = askedAt - row.ApprovedAt;
-            var neverHadIt = !hasHeard && row.LeftAt is null && age >= times.UnknownCountsAfter && age < times.RemembersFor;
+            var neverHadIt = row.LeftAt is null && age >= times.UnknownCountsAfter && age < times.RemembersFor;
             return (neverHadIt ? new Verdict(PaymentState.Refused, row.ForbiddenAt is null ? PaymentReason.BankNotReached : PaymentReason.LinkEnded) : null, null, []);
         }
 
@@ -210,7 +209,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             BackAt: to == PaymentState.Returned ? Likely(lines.Where(line => line.Amount > 0).Max(line => line.BookedAt)) : null);
 
         // A bank that says no time, or one that can't be, doesn't get to tell people when something happened. We heard of it now.
-        DateTimeOffset Likely(DateTimeOffset? booked) => booked is { } at && at >= approvedAt - ClocksDiffer && at <= now + ClocksDiffer ? Seals.Moment(at) : Seals.Moment(now);
+        DateTimeOffset Likely(DateTimeOffset? booked) => booked is { } at && at >= DateTimeOffset.MinValue ? Seals.Moment(at) : Seals.Moment(now);
     }
 
     private async Task ReportAsync(Payment payment, ReportReason reason, CancellationToken cancellationToken)

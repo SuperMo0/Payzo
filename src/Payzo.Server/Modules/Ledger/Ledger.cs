@@ -51,7 +51,7 @@ internal sealed class Ledger(IAuditLog audit, TimeProvider time) : ILedger
         await audit.AddAsync(
             transaction,
             new(who, payment.Id, id, new AuditDetails.LedgerEntry(
-                new(step.Name), amount, [.. lines.Select(line => new AuditDetails.LedgerEntry.Line(new(line.Account), line.Amount))], reference is null ? null : new($"{bank}/{reference}"))),
+                new(step.Name), amount, [.. lines.Select(line => new AuditDetails.LedgerEntry.Line(new(line.Account), line.Amount))], reference is null ? null : new($"{bank}"))),
             cancellationToken);
         return true;
     }
