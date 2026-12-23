@@ -155,7 +155,7 @@ function PageOf({
           {facts}
         </div>
       </div>
-      <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9em),1fr))] gap-2">
+      <div className="mt-2 flex flex-wrap gap-2 *:min-w-fit *:flex-1">
         {buttons}
       </div>
     </>
@@ -179,11 +179,13 @@ function usePanelMovement(page: Page, isNow: boolean) {
   return panel
 }
 
+const useHasOtherAccounts = () => (useGetLinkedAccounts().data?.length ?? 0) > 1
+
 /** The words for how it stands. A refusal says why, as far as the bank told us. */
 function useWordsOf(payment: PaymentDetails): Words {
   const { t } = useTranslation()
   const { isToday, time, when } = useDates()
-  const hasOthers = (useGetLinkedAccounts().data?.length ?? 0) > 1
+  const hasOthers = useHasOtherAccounts()
   const { person, usuallyBy, isOverdue, isReported } = payment
   const { bank } = payment.account
   const kind = kindOf(payment)
@@ -312,16 +314,14 @@ function Buttons({
 }
 
 function AfterRefusal({
-  payment: { id, reason, account },
+  payment: { id, reason },
   isNow,
 }: {
   payment: PaymentDetails
   isNow: boolean
 }) {
   const { t } = useTranslation()
-  const others = (useGetLinkedAccounts().data ?? []).filter(
-    ({ bank, ending }) => bank !== account.bank || ending !== account.ending,
-  )
+  const hasOthers = useHasOtherAccounts()
   const strong = buttonStyle({ variant: "strong", wide: true })
   const again = (words: string) => (
     <Link
@@ -339,17 +339,15 @@ function AfterRefusal({
       return (
         <>
           {again(t("outcome.do.change"))}
-          {others[0] ? (
+          {hasOthers ? (
             <Link
               to="/pay/again/$payment"
               params={{ payment: id }}
-              state={{ payFrom: others[0].id }}
+              state={{ fromAnotherAccount: true }}
               replace={isNow}
               className={buttonStyle({ variant: "secondary", wide: true })}
             >
-              {others.length > 1
-                ? t("outcome.do.fromAnother")
-                : t("outcome.do.fromBank", { bank: others[0].bank })}
+              {t("outcome.do.fromAnother")}
             </Link>
           ) : (
             done

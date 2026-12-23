@@ -40,8 +40,8 @@ import "./pay-words"
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
-    /** The id of the account to pay from, for somebody whose other one didn't have enough. */
-    payFrom?: string
+    /** The account that they paid from didn't have enough, so another one is chosen now. */
+    fromAnotherAccount?: boolean
   }
 }
 
@@ -61,7 +61,7 @@ const BackToApproval = ({ intent }: { intent: string }) => (
 /** For the person of an earlier payment. If the bank refused that one, everything is filled in as it was. */
 export function PayAgainScreen({ payment: id }: { payment: string }) {
   const { draft, approving } = usePaying()
-  const { payFrom } = useLocation().state
+  const { fromAnotherAccount = false } = useLocation().state
   const isHere = draft?.person.samePersonAs === id
   const payment = useGetPayment(id, {
     query: { enabled: !isHere, staleTime: Infinity },
@@ -98,22 +98,25 @@ export function PayAgainScreen({ payment: id }: { payment: string }) {
         person: { name: person, samePersonAs: id },
         typed: wasRefused ? typedFrom(amount) : "",
         note: wasRefused ? (note ?? "") : "",
-        from: payFrom,
-        paidFrom: wasRefused ? account : undefined,
+        before: wasRefused
+          ? { account, isWanted: !fromAnotherAccount }
+          : undefined,
       }}
     />
   )
 }
 
 /** The account that pays: the one they chose, the one that they paid from before, or the one where money arrives. */
-const chosenOf = (accounts: LinkedAccountResponse[], draft: Draft) =>
-  accounts.find(({ id }) => id === draft.from) ??
-  accounts.find(
-    ({ bank, ending }) =>
-      bank === draft.paidFrom?.bank && ending === draft.paidFrom.ending,
-  ) ??
-  accounts.find(({ receives }) => receives) ??
-  accounts[0]
+function chosenOf(accounts: LinkedAccountResponse[], { from, before }: Draft) {
+  const chosen = accounts.find(({ id }) => id === from)
+  if (chosen) return chosen
+  const wasBefore = ({ bank, ending }: LinkedAccountResponse) =>
+    bank === before?.account.bank && ending === before.account.ending
+  const wanted = before
+    ? accounts.filter((one) => wasBefore(one) === before.isWanted)
+    : accounts
+  return wanted.find(({ receives }) => receives) ?? wanted[0] ?? accounts[0]
+}
 
 function AmountSteps({ draft }: { draft: Draft }) {
   const { t } = useTranslation()
@@ -262,6 +265,12 @@ function AmountSteps({ draft }: { draft: Draft }) {
               ) : (
                 <Skeleton className="mt-1 h-4 w-16 bg-surface" />
               )
+            }
+            // Of several others, nobody but the person knows which.
+            mustChoose={
+              !draft.from &&
+              draft.before?.isWanted === false &&
+              accounts.data!.length > 2
             }
             onChoose={(from) => {
               change({ from })

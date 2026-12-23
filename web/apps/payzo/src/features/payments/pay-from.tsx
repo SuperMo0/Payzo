@@ -17,6 +17,8 @@ type PayFromProps = {
   accounts: LinkedAccountResponse[]
   /** What is in it. Nothing if the bank doesn't show that. */
   balance?: ReactNode
+  /** Begins with the question which one. */
+  mustChoose?: boolean
   onChoose: (account: string) => void
 }
 
@@ -25,11 +27,12 @@ export function PayFrom({
   account,
   accounts,
   balance,
+  mustChoose = false,
   onChoose,
 }: PayFromProps) {
   const { t } = useTranslation()
   const look = useLook()
-  const [choosing, setChoosing] = useState(false)
+  const [choosing, setChoosing] = useState(mustChoose)
   const hasSeveral = accounts.length > 1
   useEffect(() => {
     // Ready before the tap. If it doesn't arrive, it is asked for again then.

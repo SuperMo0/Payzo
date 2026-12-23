@@ -7,7 +7,7 @@ import type { PaymentDetails } from "@/shared/api/generated/model"
 import { usePageTitle } from "@/shared/page-title"
 import { TestMoneyNote } from "@/shared/test-money-note"
 import { TopRow } from "@/shared/top-row"
-import { Fact, Facts, PaymentNumber } from "./facts"
+import { Fact, Facts } from "./facts"
 import { arrive } from "./movement"
 import { Done } from "./outcome-page"
 import { ShareReceipt } from "./share-receipt"
@@ -27,7 +27,7 @@ export function SentPage({ payment }: { payment: PaymentDetails }) {
     window.scrollTo(0, 0) // the pad before it can be longer than the screen
     arrive(page.current!)
   }, [])
-  const { person, account, at, note, number, amount } = payment
+  const { person, account, at, note, amount } = payment
   return (
     <div ref={page} data-sent className="flex grow flex-col">
       <TopRow end={<TestMoneyNote className="block" />} />
@@ -70,15 +70,12 @@ export function SentPage({ payment }: { payment: PaymentDetails }) {
                 <bdi>{note}</bdi>
               </Fact>
             ) : null}
-            <Fact name={t("outcome.facts.number")}>
-              <PaymentNumber number={number} />
-            </Fact>
           </Facts>
         </div>
       </div>
       <div
         data-comes
-        className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9em),1fr))] gap-2"
+        className="mt-2 flex flex-wrap gap-2 *:min-w-fit *:flex-1"
       >
         <Done />
         <ShareReceipt payment={payment} quiet />

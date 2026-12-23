@@ -198,7 +198,7 @@
     },
     "silent": {
       "title": "Your bank isn’t answering",
-      "text": "So we can’t see your balance."
+      "text": "So we can’t see your balance. You can still send."
     },
     "tooMany": {
       "title": "We can’t see your balance now",
@@ -527,7 +527,6 @@
     "do": {
       "done": "Done",
       "change": "Change the amount",
-      "fromBank": "From {{bank}}",
       "fromAnother": "From another account",
       "again": "Try again",
       "link": "Link my account",
@@ -557,7 +556,7 @@
     "test": "Test money",
     "file": "Payzo receipt",
     "paid": "It’s there",
-    "settled": "It left your bank"
+    "settled": "It left the sender’s bank"
   },
   "scan": {
     "name": "Scan a code",

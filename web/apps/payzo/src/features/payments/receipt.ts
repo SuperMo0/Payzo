@@ -19,6 +19,14 @@ export type Receipt = {
   lines: { name: string; value: string | string[]; isCode?: boolean }[]
 }
 
+type Style = {
+  size?: number
+  weight?: 500 | 700
+  colour?: string
+  align?: CanvasTextAlign
+  ltr?: boolean
+}
+
 /** In CSS pixels. Each is three pixels of the picture, so that it is sharp on every phone. */
 const WIDTH = 360
 const SCALE = 3
@@ -82,7 +90,7 @@ export async function drawReceipt(canvas: HTMLCanvasElement, receipt: Receipt) {
       colour = INK,
       align = atStart,
       ltr = !isRtl,
-    } = {},
+    }: Style = {},
   ) => {
     context.font = font(size, weight)
     context.fillStyle = colour

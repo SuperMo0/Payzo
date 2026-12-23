@@ -14,6 +14,8 @@ type ListRowProps = Omit<useRender.ComponentProps<"div">, "title"> & {
   start?: ReactNode
   title: ReactNode
   detail?: ReactNode
+  /** The detail goes on below what is at the end, such as a note below an amount. */
+  wideDetail?: boolean
   /** Usually an `Amount`, or a word that says what is chosen now. */
   end?: ReactNode
   endDetail?: ReactNode
@@ -35,6 +37,7 @@ export function ListRow({
   start,
   title,
   detail,
+  wideDetail = false,
   end,
   endDetail,
   arrow = false,
@@ -44,6 +47,14 @@ export function ListRow({
   render,
   ...props
 }: ListRowProps) {
+  const theEnd = end ? (
+    <span className="ms-auto text-end">
+      <span className="block text-md font-bold">{end}</span>
+      {endDetail ? (
+        <span className="block text-sm text-muted">{endDetail}</span>
+      ) : null}
+    </span>
+  ) : null
   const row = useRender({
     render,
     defaultTagName: "div",
@@ -59,20 +70,33 @@ export function ListRow({
           <>
             {start}
             {/* With very large text, what is at the end moves to a line of its own. */}
-            <span className="min-w-[7em] flex-1">
-              <span className="block text-md font-bold">{title}</span>
+            <span
+              className={cn(
+                "min-w-[7em] flex-1",
+                wideDetail && "flex flex-wrap items-center gap-x-3",
+              )}
+            >
+              <span
+                className={cn(
+                  "block text-md font-bold",
+                  wideDetail && "min-w-[5em] flex-1",
+                )}
+              >
+                {title}
+              </span>
+              {wideDetail ? theEnd : null}
               {detail ? (
-                <span className="block text-sm text-muted">{detail}</span>
+                <span
+                  className={cn(
+                    "block text-sm text-muted",
+                    wideDetail && "w-full",
+                  )}
+                >
+                  {detail}
+                </span>
               ) : null}
             </span>
-            {end ? (
-              <span className="ms-auto text-end">
-                <span className="block text-md font-bold">{end}</span>
-                {endDetail ? (
-                  <span className="block text-sm text-muted">{endDetail}</span>
-                ) : null}
-              </span>
-            ) : null}
+            {wideDetail ? null : theEnd}
             {arrow ? (
               <ChevronRight
                 aria-hidden

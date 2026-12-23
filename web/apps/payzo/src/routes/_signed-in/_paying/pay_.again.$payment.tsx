@@ -1,5 +1,6 @@
 import { noop } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 import { NeedsBank } from "@/features/banks/needs-bank"
 import { PayAgainScreen } from "@/features/payments/amount-screen"
 import { MayPay } from "@/features/payments/may-pay"
@@ -19,8 +20,9 @@ export const Route = createFileRoute("/_signed-in/_paying/pay_/again/$payment")(
 
 function PayAgain() {
   const { payment } = Route.useParams()
+  const { t } = useTranslation()
   return (
-    <NeedsBank>
+    <NeedsBank title={t("pay.whom.title")} back="/pay">
       <MayPay>
         <PayAgainScreen key={payment} payment={payment} />
       </MayPay>

@@ -58,6 +58,7 @@ export function PaymentRow({
       {...row}
       start={<Tile icon={SIGNS[kind]} />}
       title={<bdi>{person}</bdi>}
+      wideDetail
       detail={
         <span className="flex flex-wrap gap-x-2">
           {isDone && !saysAll ? null : (
@@ -65,7 +66,7 @@ export function PaymentRow({
           )}
           {isOpen(payment) && !saysAll ? null : <span>{time}</span>}
           {isDone && note && !saysAll ? (
-            <bdi className="min-w-0 flex-1 basis-[5em] truncate">{note}</bdi>
+            <bdi className="min-w-0 flex-1 basis-[9em] truncate">{note}</bdi>
           ) : null}
         </span>
       }

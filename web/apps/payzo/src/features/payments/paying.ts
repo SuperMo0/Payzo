@@ -25,8 +25,8 @@ export type Draft = {
   note: string
   /** The id of the account that they chose to pay from. */
   from?: string
-  /** The account of the payment that they try again. */
-  paidFrom?: IntentAccount
+  /** The account of the payment that they try again, and whether they want to pay from it once more. */
+  before?: { account: IntentAccount; isWanted: boolean }
   backBecause?: BackBecause
 }
 
