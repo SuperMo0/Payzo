@@ -34,7 +34,7 @@ internal record PaymentResponse(
 /// <summary>A payment on its own page, with what its receipt needs too.</summary>
 /// <param name="Payer">
 /// The full name of whoever paid, as the recipient sees it: that of the account that the money came from, also after the account was
-/// removed. Null if somebody has changed the payment in the database. Then there is no receipt.
+/// removed. Null if somebody has changed or deleted the payment in the database. Then there is no receipt.
 /// </param>
 internal sealed record PaymentDetails(
     Guid Id, string Number, PaymentDirection Direction, PaymentState State, PaymentReason? Reason, string Person, long Amount, string Currency, long? Fee, string? Note,
@@ -94,7 +94,12 @@ internal sealed class Records(PaymentsDbContext database, Seals seals, IPaymentA
         // Only the payer can read this row.
         async Task<string?> FindPayerAsync()
         {
-            var row = await database.Payments.AsNoTracking().SingleAsync(one => one.Id == payment, cancellationToken);
+            if (await database.Payments.AsNoTracking().SingleOrDefaultAsync(one => one.Id == payment, cancellationToken) is not { } row)
+            {
+                log.PaymentGone(payment);
+                return null;
+            }
+
             if (seals.TryOpen(row, out var open))
             {
                 return open.PayerName;

@@ -24,6 +24,15 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
     /// <summary>Those of a payer that nobody knows the end of, and whose money may not even have left. A settled one isn't one of them.</summary>
     public IQueryable<Payment> UnderwayOf(Guid payer) => PaymentsOf(payer).Where(payment => payment.State == PaymentState.Sending || payment.State == PaymentState.Checking);
 
+    /// <summary>
+    /// The payments of one payer are prepared and saved one after the other, on all copies of the server: whoever does either takes a
+    /// turn first, which lasts until the transaction ends, and reads the clock after that. So of the same payment twice, the second one
+    /// always hears of the first: an intent sees every payment that was saved before it, and any other was approved after the intent
+    /// was made.
+    /// </summary>
+    public Task TakeTurnAsync(Guid payer, CancellationToken cancellationToken) =>
+        Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"payment/{payer}"}, 0))", cancellationToken);
+
     public DbSet<PaymentStep> Steps => Set<PaymentStep>();
 
     public DbSet<PaymentRecord> Records => Set<PaymentRecord>();

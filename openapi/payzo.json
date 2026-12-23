@@ -2006,6 +2006,7 @@
           "Payments"
         ],
         "summary": "Approves a prepared payment with the PIN, and sends it. Approving it again gives the same payment.",
+        "description": "Nobody pays the same amount to the same person twice without having been asked.\nWhile a bank still has to answer about the first payment, this one is refused as `same-payment-underway`.\nIf the first was approved after this one was prepared, and its money has left, this one is refused as `same-payment-since`.\nPrepare it again then: `samePayment` in the answer says what to ask.",
         "operationId": "pay",
         "parameters": [
           {

@@ -90,6 +90,10 @@ export const getPayUrl = () => {
 }
 
 /**
+ * Nobody pays the same amount to the same person twice without having been asked.
+ * While a bank still has to answer about the first payment, this one is refused as `same-payment-underway`.
+ * If the first was approved after this one was prepared, and its money has left, this one is refused as `same-payment-since`.
+ * Prepare it again then: `samePayment` in the answer says what to ask.
  * @summary Approves a prepared payment with the PIN, and sends it. Approving it again gives the same payment.
  */
 export const pay = async (payRequest: PayRequest, options?: Parameters<typeof request>[1]): Promise<PaymentResponse> => {
@@ -142,7 +146,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PayMutationError = ErrorType<ProblemDetails | PaymentProblem>
     export type PayMutationVariables = {data: PayRequest}
 
-    /** @summary Approves a prepared payment with the PIN, and sends it. Approving it again gives the same payment. */
+    /**
+ * Nobody pays the same amount to the same person twice without having been asked.
+ * While a bank still has to answer about the first payment, this one is refused as `same-payment-underway`.
+ * If the first was approved after this one was prepared, and its money has left, this one is refused as `same-payment-since`.
+ * Prepare it again then: `samePayment` in the answer says what to ask.
+ * @summary Approves a prepared payment with the PIN, and sends it. Approving it again gives the same payment.
+ */
 export const usePay = <TError = ErrorType<ProblemDetails | PaymentProblem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pay>>, TError,PayMutationVariables, TContext>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient): UseMutationResult<

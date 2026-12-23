@@ -69,6 +69,11 @@ internal sealed partial class PaymentLog
     public partial void PayerNotShown(Guid paymentId);
 
     [LoggerMessage(
+        LogLevel.Error, "Payment {PaymentId} is not in the database any more, although its payer still sees it in Activity. Somebody deleted it. There is no receipt for it.",
+        EventName = "PaymentGone")]
+    public partial void PaymentGone(Guid paymentId);
+
+    [LoggerMessage(
         LogLevel.Information, "One person can send {ADay:N2} lira a day and {AMonth:N2} a month. Of a day's, {Unchecked:N2} can go to accounts whose name nobody can check.",
         EventName = "SendingLimits")]
     private partial void LimitsAre(decimal aDay, decimal aMonth, decimal @unchecked);
