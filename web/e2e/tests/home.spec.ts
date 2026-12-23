@@ -56,6 +56,7 @@ async function answerWith(
         phone: "+963••••••858",
         // The name of the account in which money arrives.
         name: receiving === undefined ? null : (banks[receiving]![2] ?? NAME),
+        paymentLock: null,
       },
     }),
   )

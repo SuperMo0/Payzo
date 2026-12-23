@@ -70,7 +70,8 @@ test("the balance comes from the bank, and stays hidden for whoever hides it", a
     ])
   })
   expect(kept).toContain("payzo.preferences") // so this looks in the right places
-  expect(kept).not.toMatch(/250,?000|\/balance|linked-accounts/)
+  expect(kept).toContain("/assets/")
+  expect(kept).not.toMatch(/250,?000|\/api\//)
 })
 
 test("a bank that doesn't answer is said so, and no older number stays", async ({

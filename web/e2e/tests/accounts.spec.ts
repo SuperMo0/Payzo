@@ -265,7 +265,7 @@ test("whoever can't be paid reads why, and chooses where money arrives", async (
   await expect(link(page, "Bank 0")).toBeVisible()
   await expect(page.getByText(NOWHERE)).toBeHidden()
   await link(page, "الرئيسية").tap()
-  await expect(rows(page)).toHaveCount(1)
+  await expect(page.getByText("لا توجد حركات بعد")).toBeVisible()
   await expect(page.getByText(NOWHERE)).toBeHidden()
 })
 
@@ -448,9 +448,12 @@ for (const look of LOOKS)
     }
     const actions = page.getByRole("main").getByRole("button")
 
-    for (const path of ["/", "/me"]) {
+    for (const [path, last] of [
+      ["/", 1], // the large one is no row
+      ["/me", 2],
+    ] as const) {
       await page.goto(path)
-      await expect(rows(page).nth(2)).toBeVisible()
+      await expect(rows(page).nth(last)).toBeVisible()
       await expect(page.locator("[data-slot=badge]")).toHaveCount(1)
       await check()
       await expectFocusInSight(page)
