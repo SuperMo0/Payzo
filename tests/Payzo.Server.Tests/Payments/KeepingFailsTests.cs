@@ -146,6 +146,31 @@ public sealed class KeepingFailsTests(PayzoServer server)
     }
 
     /// <summary>
+    /// Payzo has stopped this bank meanwhile, because it forgets payments. While it is stopped, "I don't know it" ends nothing from it. Once it is
+    /// allowed again, those words count again, but not for a payment that it has shown to have, also if the proof of that couldn't be kept.
+    /// </summary>
+    [Fact]
+    public async Task A_stopped_bank_that_knew_a_payment_cannot_deny_it_and_neither_can_it_once_it_is_allowed_again()
+    {
+        await using var stage = Stage.Build(server, database: await server.NewDatabaseAsync("payzo_known_and_stopped"));
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var payment = await payer.PayAsync(recipient, 75_000);
+        stage.Messenger.Orders = Messenger.AnswerLost;
+        await BreakAsync(stage, QuestionAnswer);
+        Assert.Equal("sending", await stage.TurnAsync(payment));
+        await MendAsync(stage);
+        await ForgetAsync(server, stage, payment);
+
+        await using var stopped = stage.StartAgain(settings: ("Banks:Gateways:0:KeepsRules:RemembersPayments", "false"));
+        Assert.Equal("checking", (await stopped.WaitAsync(payment, 30 * Minute))[^1].State);
+        Assert.Equal("NoAnswer", await stage.ReportsAsync(payment));
+
+        Assert.Equal("checking", (await stage.WaitAsync(payment, Hour))[^1].State);
+        Assert.Single(stage.Messenger.AllOrders);
+        Assert.Equal(AllMoney - 75_000, await stage.MoneyAsync(payer));
+    }
+
+    /// <summary>
     /// A new release goes out, and this copy of the server is stopped in the moment in which it keeps what the bank has said. That the bank has
     /// the payment is written down all the same.
     /// </summary>
