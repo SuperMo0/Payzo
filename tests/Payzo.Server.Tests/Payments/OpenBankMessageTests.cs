@@ -198,6 +198,7 @@ public sealed class OpenBankMessageTests(PayzoServer server)
         var fingerprint = Base64UrlEncoder.Encode(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(
             $$"""{"e":"{{Base64UrlEncoder.Encode(its.Exponent)}}","kty":"RSA","n":"{{Base64UrlEncoder.Encode(its.Modulus)}}"}""")));
 
+        using var first = await stage.Http.GetAsync("/api/v1/bank-keys", TestContext.Current.CancellationToken); // a copy starts with its first request
         Assert.Single(stage.Log.All, line => line.Contains("are kept", StringComparison.Ordinal) && line.Contains(fingerprint, StringComparison.Ordinal));
         foreach (var file in (string[])[PayzoServer.BankArchive.Certificate, PayzoServer.BankArchive.PrivateKey])
         {
