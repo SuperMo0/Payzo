@@ -155,14 +155,12 @@ function BelowTheNumber({ account, others, hasNumber, isNow }: BelowProps) {
       <div
         className={
           hasNumber
-            ? "mb-2 flex min-h-11 items-center gap-1 text-sm text-muted lowest:mb-0 lowest:min-h-9 lowest:leading-tight"
+            ? "mb-2 flex min-h-11 items-center gap-1 text-sm text-muted lowest:-my-1 lowest:leading-tight"
             : WHICH
         }
       >
         {hasNumber ? (
-          <p className="lowest:py-2">
-            {t(isNow ? "balance.now" : "balance.at", { bank })}
-          </p>
+          <p>{t(isNow ? "balance.now" : "balance.at", { bank })}</p>
         ) : (
           <WhichAccount
             account={account}
