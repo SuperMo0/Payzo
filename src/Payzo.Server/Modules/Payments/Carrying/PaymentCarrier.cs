@@ -44,6 +44,13 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             // It may go wrong in the same way each time. People have to hear of this payment all the same.
             var now = await payments.FindAsync(id, cancellationToken);
             await ReportIfLateAsync(now, now.State, cancellationToken);
+            // And nobody asks more often than usual because of it. If that is already over, because even the step to "checking" fails, the time
+            // for which this turn took the payment stays.
+            if (NextAt(now, now.State) is var next && next > time.GetUtcNow())
+            {
+                await payments.SetNextAsync(id, next, cancellationToken);
+            }
+
             throw;
         }
 
@@ -83,7 +90,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             {
                 case SendOutcome.Taken:
                     hasHeard = true;
-                    await payments.NoteHeardAsync(row.Id, cancellationToken);
+                    await payments.NoteHeardAsync(row.Id, CancellationToken.None); // also if this server is just being stopped
                     break;
                 case SendOutcome.HeldBack:
                     return; // it has ended, by another copy
@@ -110,19 +117,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         var state = payment.Row.State;
         // "Not done yet" is no news in the first seconds.
         var next = verdict is not { } found || (found.State == PaymentState.Checking && state == PaymentState.Sending) ? state : found.State;
-        var nextAt = time.GetUtcNow() + times.WaitAt(Age());
-        if (next == PaymentState.Settled && row.LeftAt is { } left && time.GetUtcNow() - left >= times.NormalFor)
-        {
-            // It may stay so for good. If a bank can still say that it arrived or came back, once a day is enough.
-            nextAt = time.GetUtcNow() + TimeSpan.FromDays(1);
-        }
-
-        if (next == PaymentState.Sending)
-        {
-            // Somebody is watching, and has to read in time that we are checking.
-            nextAt = Earlier(nextAt, row.ApprovedAt + times.ClearAnswerWithin);
-        }
-
+        var nextAt = NextAt(row, next);
         if (next == state)
         {
             await payments.SetNextAsync(row.Id, nextAt, cancellationToken);
@@ -140,6 +135,22 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         await ReportIfLateAsync(row, next, cancellationToken);
 
         TimeSpan Age() => time.GetUtcNow() - row.ApprovedAt;
+    }
+
+    /// <summary>When somebody has to look at a payment again, if nothing happens before.</summary>
+    /// <param name="state">How the payment stands now.</param>
+    private DateTimeOffset NextAt(Payment row, PaymentState state)
+    {
+        var (times, now) = (banks.TimesOf(row.FromBank), time.GetUtcNow());
+        if (state == PaymentState.Settled && row.LeftAt is { } left && now - left >= times.NormalFor)
+        {
+            // It may stay so for good. If a bank can still say that it arrived or came back, once a day is enough.
+            return now + TimeSpan.FromDays(1);
+        }
+
+        var usual = now + times.WaitAt(now - row.ApprovedAt);
+        // While it is sending, somebody is watching, and has to read in time that we are checking.
+        return state == PaymentState.Sending ? Earlier(usual, row.ApprovedAt + times.ClearAnswerWithin) : usual;
     }
 
     /// <summary>
@@ -190,6 +201,13 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             await payments.ReportAsync(row, ReportReason.AnswerDoesNotFit, cancellationToken);
         }
 
+        if (reply.KnowsIt && !hasHeard)
+        {
+            // Before anything follows from it, and also if nothing does: an answer that couldn't be kept ends nothing, but the bank has the payment.
+            // If Payzo forgot that, "I don't know it" could end a payment whose money has left. A server that is just being stopped writes it too.
+            await payments.NoteHeardAsync(row.Id, CancellationToken.None);
+        }
+
         if (reply.Answer is not { } answer)
         {
             return (null, null, []);
@@ -202,11 +220,6 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             var age = askedAt - row.ApprovedAt;
             var neverHadIt = !hasHeard && row.LeftAt is null && age >= times.UnknownCountsAfter && age < times.RemembersFor;
             return (neverHadIt ? new Verdict(PaymentState.Refused, row.ForbiddenAt is null ? PaymentReason.BankNotReached : PaymentReason.LinkEnded) : null, null, []);
-        }
-
-        if (!hasHeard)
-        {
-            await payments.NoteHeardAsync(row.Id, cancellationToken);
         }
 
         var verdict = Verdict.Of(row.State, row.LeftAt is not null, row.Amount, answer);

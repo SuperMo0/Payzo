@@ -181,12 +181,17 @@ public sealed class KeptMessageTests(PayzoServer server)
         Assert.True(await KeepAsync(second.Services, envelope with { Sender = "https://another-bank.example/" }, "It never came back.", "Signature")); // it counts its own
         Assert.Equal("2", await CountAsync());
 
+        // One of ours always has a new number. If it hasn't, something is broken, and nothing may go out.
+        var ours = envelope with { Id = $"{Guid.NewGuid()}", Sender = "payzo" };
+        Assert.True(await KeepAsync(second.Services, ours, "Please pay.", "Signature", isOurs: true));
+        Assert.False(await KeepAsync(second.Services, ours, "Please pay.", "Signature", isOurs: true));
+
         Task<string> CountAsync() => server.AskAsync($"select count(*) from banks.kept_messages where number = '{number}'");
 
-        async Task<bool> KeepAsync(IServiceProvider services, Envelope on, string text, string signed)
+        async Task<bool> KeepAsync(IServiceProvider services, Envelope on, string text, string signed, bool isOurs = false)
         {
             await using var scope = services.CreateAsyncScope();
-            return await scope.ServiceProvider.GetRequiredService<KeptMessages>().KeepAsync(new("test-banks", on, text, signed, MessageKeys.Of(key), PaymentId: null), Cancelled);
+            return await scope.ServiceProvider.GetRequiredService<KeptMessages>().KeepAsync(new("test-banks", on, text, signed, MessageKeys.Of(key), PaymentId: null, IsOurs: isOurs), Cancelled);
         }
     }
 

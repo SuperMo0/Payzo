@@ -13,10 +13,14 @@ namespace Payzo.Server.Modules.Banks.Keeping;
 /// <param name="Text">What it says.</param>
 /// <param name="Signed">All of it, exactly as it goes out or came in.</param>
 /// <param name="CheckedWith">The sender's key that fits the signature. Only its public half is kept.</param>
-/// <param name="PaymentId">Null if a bank writes about a payment that Payzo doesn't know.</param>
+/// <param name="PaymentId">
+/// The payment that Payzo wrote or asked about. What came back can be about another one. Null if a bank writes about a payment that Payzo doesn't
+/// know.
+/// </param>
 /// <param name="Report">Why people have to look at it, if they have to.</param>
+/// <param name="IsOurs">Whether Payzo wrote it. Each of those has a number that never was there before, also if an order is sent again.</param>
 internal sealed record BankMessage(
-    string Connection, Envelope Envelope, string Text, string Signed, ECDsaSecurityKey CheckedWith, Guid? PaymentId, MessageReport? Report = null)
+    string Connection, Envelope Envelope, string Text, string Signed, ECDsaSecurityKey CheckedWith, Guid? PaymentId, MessageReport? Report = null, bool IsOurs = false)
 {
     /// <summary>Never what it says, so that it can't end up in a log by accident.</summary>
     public override string ToString() => $"a {Envelope.Kind} from {Envelope.Sender}";
@@ -35,15 +39,15 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
     /// must not go out, and an answer must not end anything. Never call it while a transaction is open that others wait for.
     /// </summary>
     /// <returns>
-    /// True if the message is there now, also if it was there before. False if its sender has given the same number to another one. That
-    /// one stays, and this one isn't kept.
+    /// True if the message is there now. That of a bank can have been there before, if the bank sent it twice. False if its sender has given the
+    /// same number to another one. That one stays, and this one isn't kept.
     /// </returns>
     public async Task<bool> KeepAsync(BankMessage message, CancellationToken cancellationToken)
     {
         var envelope = message.Envelope;
         // Not of the signed message: whoever sends one again signs it anew. And with a key, because somebody who knows the payment could
-        // otherwise try account numbers until the hash is right.
-        var fingerprint = hash.Of("bank-message", $"{envelope.Kind}\n{envelope.AnswerTo}\n{message.Text}");
+        // otherwise try account numbers until the hash is right. Ours need none, so there is nothing to try.
+        var fingerprint = message.IsOurs ? null : hash.Of("bank-message", $"{envelope.Kind}\n{envelope.AnswerTo}\n{message.Text}");
         var checkedWith = JsonSerializer.Serialize(MessageKeys.PublicHalfOf(message.CheckedWith));
         var locked = Handler.EncryptToken(message.Signed, new EncryptingCredentials(keys.Archive, SecurityAlgorithms.RsaOAEP, SecurityAlgorithms.Aes256CbcHmacSha512));
 
@@ -57,8 +61,8 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
             on conflict do nothing
             """,
             cancellationToken) == 1
-            || await database.KeptMessages.AnyAsync(
-                one => one.Sender == envelope.Sender && one.Number == envelope.Id && one.Fingerprint == fingerprint, cancellationToken);
+            || (fingerprint is not null && await database.KeptMessages.AnyAsync(
+                one => one.Sender == envelope.Sender && one.Number == envelope.Id && one.Fingerprint == fingerprint, cancellationToken));
         await transaction.CommitAsync(cancellationToken);
         if (!isKept)
         {

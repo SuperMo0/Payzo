@@ -394,7 +394,9 @@ public sealed class PaymentConnectionTests(PayzoServer server)
     {
         await using var scope = (copy?.Services ?? server.Services).CreateAsyncScope();
         var bank = side == PaymentSide.Payer ? payment.From.Bank : payment.To.Bank;
-        return await scope.ServiceProvider.GetRequiredService<BankConnections>().Find(bank)!.Value.Connection.AskPaymentAsync(payment, side, Cancelled);
+        var reply = await scope.ServiceProvider.GetRequiredService<BankConnections>().Find(bank)!.Value.Connection.AskPaymentAsync(payment, side, Cancelled);
+        Assert.NotNull(reply.Answer);
+        return reply.Answer;
     }
 
     /// <summary>In hundredths, by the bank's own books.</summary>

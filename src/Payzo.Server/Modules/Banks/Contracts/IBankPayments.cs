@@ -2,8 +2,8 @@ namespace Payzo.Server.Modules.Banks.Contracts;
 
 /// <summary>
 /// Sends payments to banks and asks about them. Nothing that goes wrong at a bank is an error to the caller: one that is silent
-/// or confused is an everyday thing, and it means that we don't know. Only if Payzo itself can't keep what was said (ADR 0010), this
-/// throws. Then nothing was sent that isn't kept, and nobody has heard anything.
+/// or confused is an everyday thing, and it means that we don't know. Only if Payzo's database refuses to keep what Payzo wants to say
+/// (ADR 0010), this throws, and nothing was sent.
 /// </summary>
 internal interface IBankPayments
 {
@@ -63,6 +63,17 @@ internal enum SendOutcome
     HeldBack,
 }
 
-/// <param name="Answer">The bank's signed answer, if there is one that counts.</param>
+/// <param name="Answer">The bank's signed answer, if there is one that counts. Only this says how the payment stands.</param>
 /// <param name="DoesNotFit">The bank answered about something else than this payment, and somebody has to look at that.</param>
-internal readonly record struct BankReply(PaymentAtBank? Answer, bool DoesNotFit = false);
+/// <param name="HasItAllTheSame">
+/// No answer counts, and still the bank has shown that it has the payment. It said so to our own question, and that couldn't be kept or had the
+/// wrong time (docs/adr/0010-kept-messages.md).
+/// </param>
+internal readonly record struct BankReply(PaymentAtBank? Answer, bool DoesNotFit = false, bool HasItAllTheSame = false)
+{
+    /// <summary>
+    /// Whether the bank has shown that it has the payment, with an answer that counts or not. From then on, "I don't know it" from this bank
+    /// means nothing any more. Whoever hears this writes it down before anything else.
+    /// </summary>
+    public bool KnowsIt => HasItAllTheSame || Answer is { IsKnown: true };
+}

@@ -131,9 +131,9 @@ public sealed class KeepingFailsTests(PayzoServer server)
 
         var payment = await payer.PayAsync(recipient, 75_000);
         (stage.Messenger.Orders, stage.Messenger.Questions) = (Messenger.AnswerLost, Messenger.Through);
-        await Record.ExceptionAsync(() => stage.TurnAsync(payment));
 
-        Assert.Equal(("sending", AllMoney - 75_000), (await stage.StateAsync(payment), await stage.MoneyAsync(payer)));
+        Assert.Equal("sending", await stage.TurnAsync(payment));
+        Assert.Equal(AllMoney - 75_000, await stage.MoneyAsync(payer));
         stage.Messenger.AnswerNumber = null;
         if (why != "its number stands for another message")
         {

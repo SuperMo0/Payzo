@@ -23,14 +23,49 @@ public sealed class SignedMessageTests
     public async Task The_answer_to_our_question_counts() => Assert.Equal("<xml/>", (await OpenAsync(Answer())).Text);
 
     [Theory]
-    [InlineData("in_reply_to", "another-question")]
-    [InlineData("in_reply_to", null)] // a question, sent back to us as if it were an answer
     [InlineData("iss", "https://another-bank.example/")]
     [InlineData("aud", "another-app")]
     [InlineData("jti", "")]
     [InlineData("message", null)]
     public async Task Any_other_answer_does_not(string claim, string? value) =>
         await Assert.ThrowsAsync<BadMessageException>(() => OpenAsync(Answer((claim, value))));
+
+    /// <summary>
+    /// The bank has signed it, and it is for us. So it is the bank's word, and whoever keeps messages as proof gets it, although it doesn't
+    /// count. "The wrong time" is only said of an answer to our own question.
+    /// </summary>
+    [Theory]
+    [InlineData("in_reply_to", "another-question", 0, WhyUncounted.AnotherQuestion)]
+    [InlineData("in_reply_to", null, 0, WhyUncounted.AnotherQuestion)] // a question, sent back to us as if it were an answer
+    [InlineData("in_reply_to", "another-question", 3_600, WhyUncounted.AnotherQuestion)]
+    [InlineData("in_reply_to", Question, 3_600, WhyUncounted.WrongTime)]
+    [InlineData("in_reply_to", Question, -3_600, WhyUncounted.WrongTime)]
+    [InlineData("iat", null, 0, WhyUncounted.WrongTime)]
+    [InlineData("exp", null, 0, WhyUncounted.WrongTime)]
+    [InlineData("exp", long.MaxValue, 0, WhyUncounted.WrongTime)] // the end of the calendar
+    [InlineData("exp", long.MinValue, 0, WhyUncounted.WrongTime)]
+    public async Task A_signed_answer_that_does_not_count_is_handed_over_all_the_same(string claim, object? value, int secondsLater, WhyUncounted why)
+    {
+        var answer = Answer((claim, value));
+
+        var error = await Assert.ThrowsAsync<UncountedMessageException>(() => OpenAsync(answer, new FakeTimeProvider(Now.AddSeconds(secondsLater))));
+
+        Assert.Equal((why, "the-answer", "<xml/>", answer, _key.KeyId), (error.Why, error.Opened.Id, error.Opened.Text, error.Opened.Jwt, error.Opened.CheckedWith.KeyId));
+        Assert.Equal(claim == "in_reply_to" ? value : Question, error.Opened.AnswerTo);
+        Assert.DoesNotContain("xml", $"{error} {error.Opened}", StringComparison.Ordinal); // not even by accident in a log
+    }
+
+    /// <summary>What somebody else signed, or what is of another kind, isn't handed over, however wrong its time is.</summary>
+    [Fact]
+    public async Task What_is_not_the_word_of_the_bank_is_not_handed_over()
+    {
+        using var stranger = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var late = new FakeTimeProvider(Now.AddHours(1));
+
+        await Assert.ThrowsAsync<BadMessageException>(() => OpenAsync(Jws.Sign(Header(), Payload(), stranger), late));
+        await Assert.ThrowsAsync<BadMessageException>(() => OpenAsync(Jws.Sign(Header(kind: "camt.054.001.08"), Payload(), _key.ECDsa), late));
+        await Assert.ThrowsAsync<BadMessageException>(() => OpenAsync(Answer(("aud", "another-app")), late));
+    }
 
     [Fact]
     public async Task An_answer_of_somebody_else_does_not_count_whatever_it_says_about_itself()
@@ -118,6 +153,7 @@ public sealed class SignedMessageTests
             $$"""{"iss":"payzo","aud":"{{Bank}}","iat":{{Now.ToUnixTimeSeconds()}},"exp":{{Now.ToUnixTimeSeconds() + 300}},"jti":"a-number","message":"<xml/>"}""",
             $$"""{"iss":"{{payload.GetProperty("iss")}}","aud":"{{payload.GetProperty("aud")}}","iat":{{payload.GetProperty("iat")}},"exp":{{payload.GetProperty("exp")}},"jti":"{{payload.GetProperty("jti")}}","message":"{{payload.GetProperty("message")}}"}""");
         await Assert.ThrowsAsync<BadMessageException>(() => OpenAsync(signed));
+        await Assert.ThrowsAsync<UncountedMessageException>(() => new SignedMessages(new FakeTimeProvider(Now.AddHours(1))).OpenAsync(signed, "camt.060.001.05", Us, Bank, [_key]));
     }
 
     private Task<OpenedMessage> OpenAsync(string jwt, TimeProvider? clock = null) =>

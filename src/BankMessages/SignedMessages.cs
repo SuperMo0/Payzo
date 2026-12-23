@@ -12,9 +12,15 @@ namespace BankMessages;
 public sealed record Envelope(string Kind, string Id, string Sender, string Receiver, string? AnswerTo = null);
 
 /// <param name="Text">The ISO message, not checked yet.</param>
+/// <param name="AnswerTo">The number of the question, if this is an answer.</param>
 /// <param name="CountsUntil">After this, nobody accepts it any more.</param>
 /// <param name="CheckedWith">The sender's public key that fitted the signature. Whoever keeps the message keeps this beside it.</param>
-public sealed record OpenedMessage(string Id, string Text, DateTimeOffset CountsUntil, ECDsaSecurityKey CheckedWith);
+/// <param name="Jwt">All of it, exactly as it came.</param>
+public sealed record OpenedMessage(string Id, string Text, string? AnswerTo, DateTimeOffset CountsUntil, ECDsaSecurityKey CheckedWith, string Jwt)
+{
+    /// <summary>Never what it says, so that it can't end up in a log by accident.</summary>
+    public override string ToString() => $"message {Id}";
+}
 
 /// <summary>
 /// Puts messages into signed JWTs (RFC 7519) and takes them out again. The signature is always ES256. The other side's key
@@ -79,11 +85,14 @@ public sealed class SignedMessages(TimeProvider time)
     /// <param name="sender">Who has to have sent it.</param>
     /// <param name="receiver">What the sender calls us.</param>
     /// <param name="keys">The sender's public keys, from a source that isn't the message.</param>
-    /// <exception cref="BadMessageException">One of these doesn't fit, or the message is too old.</exception>
+    /// <exception cref="UncountedMessageException">All of these fit, and the message is too old, for example.</exception>
+    /// <exception cref="BadMessageException">One of these doesn't fit.</exception>
     public async Task<OpenedMessage> OpenAsync(string jwt, string kind, string sender, string receiver, IEnumerable<SecurityKey> keys)
     {
-        var (message, answerTo) = await CheckAsync(jwt, kind, sender, receiver, keys);
-        return answerTo is null ? message : throw new BadMessageException("It is an answer, and a question was expected.");
+        var (message, isCurrent) = await CheckAsync(jwt, kind, sender, receiver, keys);
+        return message.AnswerTo is not null ? throw new BadMessageException("It is an answer, and a question was expected.")
+            : isCurrent ? message
+            : throw new UncountedMessageException(WhyUncounted.WrongTime, message);
     }
 
     /// <summary>Opens an answer, which has to belong to one question.</summary>
@@ -92,14 +101,18 @@ public sealed class SignedMessages(TimeProvider time)
     public async Task<OpenedMessage> OpenAnswerAsync(
         string jwt, string questionId, string kind, string sender, string receiver, IEnumerable<SecurityKey> keys)
     {
-        var (message, answerTo) = await CheckAsync(jwt, kind, sender, receiver, keys);
-        return answerTo == questionId ? message : throw new BadMessageException("It answers another question.");
+        var (message, isCurrent) = await CheckAsync(jwt, kind, sender, receiver, keys);
+        // The question comes first. Whoever hears "the wrong time" can rely on it that this is the answer to their own question.
+        return message.AnswerTo != questionId ? throw new UncountedMessageException(WhyUncounted.AnotherQuestion, message)
+            : isCurrent ? message
+            : throw new UncountedMessageException(WhyUncounted.WrongTime, message);
     }
 
     /// <summary>No other token passes for a message, and no message for one of another kind (RFC 8725, section 3.11).</summary>
     private static string TypeOf(string kind) => $"{kind}+jwt";
 
-    private async Task<(OpenedMessage Message, string? AnswerTo)> CheckAsync(
+    /// <returns>A message that is really from the sender, and whether it counts now. That is said apart, because it is their word also if it doesn't.</returns>
+    private async Task<(OpenedMessage Message, bool IsCurrent)> CheckAsync(
         string jwt, string kind, string sender, string receiver, IEnumerable<SecurityKey> keys)
     {
         var token = await Handler.ValidateTokenAsync(jwt, new TokenValidationParameters
@@ -110,7 +123,7 @@ public sealed class SignedMessages(TimeProvider time)
             ValidAudience = receiver,
             IssuerSigningKeys = keys,
             TryAllIssuerSigningKeys = false,
-            LifetimeValidator = (_, expires, message, _) => IsCurrent(((JsonWebToken)message).IssuedAt, expires),
+            ValidateLifetime = false, // below, once everything else is right
         });
         if (!token.IsValid)
         {
@@ -119,14 +132,21 @@ public sealed class SignedMessages(TimeProvider time)
         }
 
         var opened = (JsonWebToken)token.SecurityToken;
-        return opened.Id.Length is > 0 and <= LongestId && !opened.Id.Any(char.IsControl) && opened.TryGetPayloadValue<string>(TextClaim, out var text)
-            ? (new(opened.Id, text, opened.ValidTo, (ECDsaSecurityKey)opened.SigningKey), opened.TryGetPayloadValue<string>(AnswerToClaim, out var question) ? question : null)
-            : throw new BadMessageException("It has no number that counts, or nothing in it.");
+        if (opened.Id.Length is 0 or > LongestId || opened.Id.Any(char.IsControl) || !opened.TryGetPayloadValue<string>(TextClaim, out var text))
+        {
+            throw new BadMessageException("It has no number that counts, or nothing in it.");
+        }
+
+        // The year 1, if it doesn't say when. That is over in any case.
+        var expires = new DateTimeOffset(DateTime.SpecifyKind(opened.ValidTo, DateTimeKind.Utc));
+        var answerTo = opened.TryGetPayloadValue<string>(AnswerToClaim, out var question) ? question : null;
+        return (new(opened.Id, text, answerTo, expires, (ECDsaSecurityKey)opened.SigningKey, jwt), IsCurrent(opened.IssuedAt, opened.ValidTo));
     }
 
-    private bool IsCurrent(DateTime issuedAt, DateTime? expires)
+    /// <remarks>How long it counts comes first: a time at the end of the calendar has no room for the ten seconds.</remarks>
+    private bool IsCurrent(DateTime issuedAt, DateTime expires)
     {
         var now = time.GetUtcNow().UtcDateTime;
-        return issuedAt < now + ClocksDiffer && now < expires + ClocksDiffer && expires - issuedAt <= CountsFor;
+        return expires - issuedAt <= CountsFor && issuedAt < now + ClocksDiffer && now < expires + ClocksDiffer;
     }
 }

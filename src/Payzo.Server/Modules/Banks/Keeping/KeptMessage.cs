@@ -16,8 +16,11 @@ internal sealed class KeptMessage
     /// <summary>The number that the sender gave it (<c>jti</c>). Each sender uses one only once.</summary>
     public required string Number { get; init; }
 
-    /// <summary>A keyed hash of what it says. It tells the same message, sent again, from another one with the same number.</summary>
-    public required string Fingerprint { get; init; }
+    /// <summary>
+    /// A keyed hash of what a bank says. It tells the same message, sent again, from another one with the same number. Null for ours, which
+    /// always have a new number.
+    /// </summary>
+    public required string? Fingerprint { get; init; }
 
     /// <summary>Through which connection it went, by the id in the settings.</summary>
     public required string Connection { get; init; }
@@ -25,7 +28,7 @@ internal sealed class KeptMessage
     /// <summary>Such as <c>pain.001.001.09</c>.</summary>
     public required string Kind { get; init; }
 
-    /// <summary>Null if a bank wrote about a payment that Payzo doesn't know.</summary>
+    /// <summary>The payment that Payzo wrote or asked about. Null if a bank wrote about one that Payzo doesn't know.</summary>
     public required Guid? PaymentId { get; init; }
 
     /// <summary>Why people have to look at it, if they have to.</summary>
@@ -59,4 +62,10 @@ internal enum MessageReport
 
     /// <summary>It makes no sense.</summary>
     Unreadable,
+
+    /// <summary>It answers our question, and is too old or from the future: somebody's clock is wrong. What it says may still be true.</summary>
+    WrongTime,
+
+    /// <summary>It answers another question than the one it came for, or none.</summary>
+    AnotherQuestion,
 }

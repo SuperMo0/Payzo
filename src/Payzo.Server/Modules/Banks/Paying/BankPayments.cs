@@ -50,10 +50,10 @@ internal sealed partial class BankPayments(
 
     public async Task<BankReply> AskAsync(PaymentOrder payment, PaymentSide side, CancellationToken cancellationToken)
     {
-        var (answer, problem) = await TryAsync(
+        var (reply, problem) = await TryAsync(
             payment, side == PaymentSide.Payer ? payment.From.Bank : payment.To.Bank,
             (connection, patience) => connection.AskPaymentAsync(payment, side, patience), cancellationToken);
-        return new(answer, DoesNotFit: problem?.Problem == BankProblem.DoesNotFit);
+        return problem is null ? reply : new(Answer: null, DoesNotFit: problem.Problem == BankProblem.DoesNotFit);
     }
 
     /// <summary>Calls a bank within its time. Only the caller's own wish to stop gets through.</summary>
