@@ -148,7 +148,7 @@ internal sealed class PaymentStore(
                 FromAccount = Encrypt(intent.From.Number, "from_account"),
                 ToBank = row.ToBank,
                 ToAccount = Encrypt(intent.To.Number, "to_account"),
-                NameIsChecked = row.NameIsChecked,
+                NameIsChecked = true,
                 PayerName = Encrypt(from!.Name, "payer_name"),
                 Note = intent.Note is { } note ? Encrypt(note, "note") : null,
                 Amount = row.Amount,

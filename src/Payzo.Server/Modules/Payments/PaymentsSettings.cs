@@ -23,7 +23,6 @@ internal sealed class PaymentsSettings : IValidatableObject
     public long MostSentADay { get; init; } = 5_000_000;
 
     /// <summary>The same for a month, which begins with its first day in Damascus: 300,000 lira.</summary>
-    [Range(1, MakeIntentRequest.MostEver)]
     public long MostSentAMonth { get; init; } = 30_000_000;
 
     /// <summary>
