@@ -95,7 +95,7 @@ export const Unfinished = () => {
     en: {
       sara: "Sara Haddad",
       khaled: "Khaled Mardam Bey",
-      checking: "payment.state.checking",
+      checking: "Asking the bank",
       today: "Today 10:31",
       note: "Shop rent for December, with what was left from the month before",
     },
