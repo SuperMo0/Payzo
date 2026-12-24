@@ -182,7 +182,7 @@ export function FindScreen() {
                 if (!whole && !whatIsWrong)
                   setSaid(
                     phone
-                      ? t("pay.find.missing", { count, number }) + needsZero
+                      ? t("pay.find.missing", { count, number })
                       : t("pay.find.empty"),
                   )
                 return
@@ -254,7 +254,7 @@ function PhoneInput({
           const before = value.slice(0, selectionStart ?? value.length)
           onType(value)
           // What doesn't count is taken out again, and then the browser would put the next digit at the end.
-          const place = digitsIn(before).length + LONGEST
+          const place = digitsIn(before).length
           queueMicrotask(() => {
             input.setSelectionRange(place, place)
           })

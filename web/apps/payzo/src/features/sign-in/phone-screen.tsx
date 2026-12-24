@@ -27,7 +27,7 @@ const Typed = z.object({
 })
 
 /** The country's code, and fewer digits than a number has. Or a number such as 0963 123 456 without its 0: only the person knows. */
-const TOO_SHORT = /^963(\D*\d){0,2}$/
+const TOO_SHORT = /^963(\D*\d){0,8}$/
 
 /** What only another number can put right, or a change to this one. */
 const OF_THE_NUMBER = ["invalid-phone", "number-without-telegram"]
