@@ -73,6 +73,10 @@ jobs:
           global-json-file: global.json
           cache: true
           cache-dependency-path: "**/packages.lock.json"
+      # Some tests open kept messages of banks with a script.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
       - run: dotnet restore --locked-mode
       - run: dotnet build --no-restore
       - name: Test on a real PostgreSQL and Redis

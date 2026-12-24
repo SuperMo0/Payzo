@@ -38,6 +38,7 @@ These are goals until a drill has measured them.
 - **The owner keeps a copy offline,** encrypted, in two places, and never beside a copy of the database. Together they would open everything.
 - Secret Manager keeps every old version. We switch on that destroying one [waits 30 days](https://docs.cloud.google.com/secret-manager/docs/delay-destruction-of-secret-versions). That doesn't help when somebody deletes the whole secret: then every version is gone at once, and only the offline copy is left.
 - Keys that only sign, for banks and checkpoints, aren't copied. They are replaced.
+- **The private key of `Keys:BankArchive` is only in the owner's two places,** and never in Secret Manager or on a server. If it is lost, the kept messages of banks can't be read any more, and everything else goes on (ADR 0010).
 
 ## Coming back
 
@@ -59,7 +60,7 @@ Kafka runs as a single server until real money. It can lose an event it already 
 
 ## The drill
 
-Before the launch, and then every three months: restore the newest copy from the vault into an empty project, start the server on it, open one encrypted value **with the offline keys**, run `audit-check` and the ledger check, and write down how long it took. Then delete the project. A drill that misses a goal is a bug.
+Before the launch, and then every three months: restore the newest copy from the vault into an empty project, start the server on it, open one encrypted value and the newest kept message of a bank **with the offline keys** (an old one would open also if the server has had the wrong key since), run `audit-check` and the ledger check, and write down how long it took. Then delete the project. A drill that misses a goal is a bug.
 
 ## Considered
 

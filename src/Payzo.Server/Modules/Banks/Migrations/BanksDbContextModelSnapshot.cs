@@ -16,7 +16,7 @@ partial class BanksDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223132200_AddChosenAccounts";
+    public override string LastMigrationId => "20261223140326_AddKeptMessages";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,61 @@ partial class BanksDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Payzo.Server.Modules.Banks.Keeping.KeptMessage", b =>
+            {
+                b.Property<string>("Sender")
+                    .HasColumnType("text")
+                    .HasColumnName("sender");
+
+                b.Property<string>("Number")
+                    .HasColumnType("text")
+                    .HasColumnName("number");
+
+                b.Property<string>("CheckedWith")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("checked_with");
+
+                b.Property<string>("Connection")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("connection");
+
+                b.Property<string>("Fingerprint")
+                    .HasColumnType("text")
+                    .HasColumnName("fingerprint");
+
+                b.Property<DateTimeOffset>("KeptAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("kept_at");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Message")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("message");
+
+                b.Property<Guid?>("PaymentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("payment_id");
+
+                b.Property<string>("Report")
+                    .HasColumnType("text")
+                    .HasColumnName("report");
+
+                b.HasKey("Sender", "Number")
+                    .HasName("pk_kept_messages");
+
+                b.HasIndex("PaymentId")
+                    .HasDatabaseName("ix_kept_messages_payment_id");
+
+                b.ToTable("kept_messages", "banks");
+            });
 
         modelBuilder.Entity("Payzo.Server.Modules.Banks.Linking.BankCustomer", b =>
             {
