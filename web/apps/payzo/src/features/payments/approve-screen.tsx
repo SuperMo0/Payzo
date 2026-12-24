@@ -424,7 +424,7 @@ function useApprove(intent: IntentResponse) {
         return isOver("paidSince")
       // They have removed the account since this was prepared, for example on another phone.
       case "unknown-account":
-        return isOver("accountGone")
+        return isOver("accountGone", t("pay.approve.accountGone"))
       // Payzo has stopped payments at one of the two banks since then, or the recipient has no account any more.
       case "bank-without-payments":
         return isOver("bankStopped", t("pay.amount.bankStopped"))

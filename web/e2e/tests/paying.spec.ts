@@ -547,6 +547,15 @@ test("when Payzo can't pay from one of the banks any more, or to it, the page sa
   await expect(title(page)).toHaveText("لم تعد هذه الدفعة هنا")
   await expect(page.getByRole("main")).toContainText(cantReceive)
   await expect(page.getByRole("link", { name: "لمن ترسل؟" })).toBeVisible()
+
+  await page.unroute(PAY)
+  await page.route(PAY, (route) => refuse(route, 404, "unknown-account"))
+  await page.goto(`/pay/approve/${await prepare(page, other.number, 100_000)}`)
+  await tapPin(page)
+  await expect(page.getByRole("main")).toContainText(
+    "لم يعد الحساب الذي اخترته مرتبطاً.",
+  )
+  await expect(page.getByRole("link", { name: "لمن ترسل؟" })).toBeVisible()
   expect(await paymentsOf(page)).toEqual([])
 })
 

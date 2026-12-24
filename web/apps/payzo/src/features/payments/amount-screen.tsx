@@ -152,7 +152,8 @@ function AmountSteps({ draft }: { draft: Draft }) {
   )
   /** Payzo pays nothing from the bank of this account now. */
   const [isStopped, setStopped] = useState(draft.backBecause === "bankStopped")
-  const hasOtherBank = accounts.data?.some(({ bank }) => bank !== account?.bank)
+  const hasOtherBank =
+    !account || accounts.data?.some(({ bank }) => bank !== account.bank)
   const [same, setSame] = useState<IntentResponse>()
   const sayItFailed = () => {
     setProblem(t("error.unreachable.whatToDo", { ns: "ui" }))

@@ -375,6 +375,7 @@
       "unknownText": "Don’t pay again before you know. When you’re back online, you’ll see here what happened.",
       "broken": "Don’t pay again before you know. You’ll find what you paid in Activity.",
       "gone": "This payment isn’t here any more",
+      "accountGone": "The account you chose isn’t linked any more. Start again, and pay from another one.",
       "goneText": "You’ll find what you paid in Activity. To pay somebody, start again.",
       "startAgain": "Send to whom?"
     },
