@@ -314,7 +314,8 @@ test("a question that fails late doesn't leave the app offline", async ({
   page,
   server,
 }) => {
-  await openAndKeep(page, `${server.url}/activity`)
+  // A screen that asks for nothing itself. Any other answer would say that the app is online.
+  await openAndKeep(page, `${server.url}/pay/an-old-link`)
   server.reachable = false
   await phoneSays(page, "offline")
   await expect(notice(page)).toBeVisible()

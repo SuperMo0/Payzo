@@ -65,6 +65,14 @@ internal sealed partial class PaymentLog
     [LoggerMessage(LogLevel.Error, "What somebody sees of payment {PaymentId} has no good seal, so nobody sees it. Somebody made or changed record {RecordId} in the database.", EventName = "RecordNotShown")]
     public partial void RecordNotShown(Guid paymentId, Guid recordId);
 
+    [LoggerMessage(LogLevel.Error, "Payment {PaymentId} has no good seal, so its payer gets no receipt. Somebody made or changed it in the database.", EventName = "PayerNotShown")]
+    public partial void PayerNotShown(Guid paymentId);
+
+    [LoggerMessage(
+        LogLevel.Error, "Payment {PaymentId} is not in the database any more, although its payer still sees it in Activity. Somebody deleted it. There is no receipt for it.",
+        EventName = "PaymentGone")]
+    public partial void PaymentGone(Guid paymentId);
+
     [LoggerMessage(
         LogLevel.Information, "One person can send {ADay:N2} lira a day and {AMonth:N2} a month. Of a day's, {Unchecked:N2} can go to accounts whose name nobody can check.",
         EventName = "SendingLimits")]

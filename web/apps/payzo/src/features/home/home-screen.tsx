@@ -15,6 +15,7 @@ import { contentComes, untilSettled } from "@/shared/movement"
 import { usePageTitle } from "@/shared/page-title"
 import { TestMoneyNote } from "@/shared/test-money-note"
 import { TopRow } from "@/shared/top-row"
+import "@/shared/i18n/customer-words"
 
 /** The first thing a customer sees. `children` is what the other features put on it. */
 export function HomeScreen({ children }: { children: ReactNode }) {

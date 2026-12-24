@@ -17,7 +17,7 @@ export const IntentResponse = /*#__PURE__*/ zod.object({
   "ending": /*#__PURE__*/ zod.string()
 }),
   "note": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
-  "expiresAt": /*#__PURE__*/ zod.iso.datetime({"offset":true}),
+  "expiresAt": /*#__PURE__*/ zod.string(),
   "paymentId": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.uuid()),
   "samePayment": /*#__PURE__*/ zod.union([/*#__PURE__*/ zod.null(),/*#__PURE__*/ zod.object({
   "payment": /*#__PURE__*/ zod.object({
@@ -35,12 +35,12 @@ export const IntentResponse = /*#__PURE__*/ zod.object({
   "bank": /*#__PURE__*/ zod.string(),
   "ending": /*#__PURE__*/ zod.string()
 }),
-  "at": /*#__PURE__*/ zod.iso.datetime({"offset":true}),
-  "changedAt": /*#__PURE__*/ zod.iso.datetime({"offset":true}),
-  "leftAt": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.iso.datetime({"offset":true})),
-  "backAt": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.iso.datetime({"offset":true})),
+  "at": /*#__PURE__*/ zod.string(),
+  "changedAt": /*#__PURE__*/ zod.string(),
+  "leftAt": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
+  "backAt": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
   "amountBack": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.int()),
-  "usuallyBy": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.iso.datetime({"offset":true})),
+  "usuallyBy": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
   "isOverdue": /*#__PURE__*/ zod.boolean(),
   "isReported": /*#__PURE__*/ zod.boolean()
 }),
@@ -51,16 +51,16 @@ export const IntentResponse = /*#__PURE__*/ zod.object({
   "most": /*#__PURE__*/ zod.int(),
   "currency": /*#__PURE__*/ zod.string(),
   "kind": /*#__PURE__*/ zod.enum(['day', 'month', 'uncheckedName']),
-  "renewsAt": /*#__PURE__*/ zod.iso.datetime({"offset":true}),
+  "renewsAt": /*#__PURE__*/ zod.string(),
   "today": /*#__PURE__*/ zod.object({
   "most": /*#__PURE__*/ zod.int(),
   "left": /*#__PURE__*/ zod.int(),
-  "renewsAt": /*#__PURE__*/ zod.iso.datetime({"offset":true})
+  "renewsAt": /*#__PURE__*/ zod.string()
 }),
   "thisMonth": /*#__PURE__*/ zod.object({
   "most": /*#__PURE__*/ zod.int(),
   "left": /*#__PURE__*/ zod.int(),
-  "renewsAt": /*#__PURE__*/ zod.iso.datetime({"offset":true})
+  "renewsAt": /*#__PURE__*/ zod.string()
 })
 })
 })

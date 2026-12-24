@@ -188,3 +188,27 @@ test("a PIN chosen in two rounds can be typed without looking for the keys again
   await page.keyboard.type("2")
   await expect(page.getByRole("alert")).toBeHidden()
 })
+
+test("while something else answers, the pad stays full, and says what it waits for", async ({
+  page,
+}) => {
+  await openStory(page, "pin-pad--for-a-payment")
+  const pad = page.getByRole("group", { name: "اكتب رقمك السري" })
+  await expect(pad).toBeFocused()
+  await expect(pad.getByRole("heading", { level: 1 })).toHaveText(
+    "إلى سارة حداد",
+  )
+
+  await tap(page, "111111")
+  await expect(pad.getByRole("alert")).toHaveText(
+    "الرقم السري غير صحيح. بقيت لك 4 محاولات.",
+  )
+  await tap(page, "246801")
+  await expect(pad.getByRole("status")).toHaveText("نسأل البنك…")
+  await expect(page.locator(".ball.scale-100")).toHaveCount(6)
+  await expect(page.locator(".ball.motion-safe\\:animate-hop")).toHaveCount(6)
+  await page.waitForTimeout(1_000) // longer than the answer takes
+  await page.keyboard.type("1")
+  await expect(pad.getByRole("status")).toHaveText("نسأل البنك…")
+  await expect(page.locator(".ball.scale-100")).toHaveCount(6)
+})

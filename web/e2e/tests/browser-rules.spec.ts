@@ -40,6 +40,7 @@ test("the app may use what its screens need", async ({ page }) => {
       "publickey-credentials-get",
       "screen-wake-lock", // keeps a QR code visible
       "clipboard-write", // copies a link or an account number
+      "clipboard-read", // pastes a phone number, when somebody taps the key for it
     ]),
   )
 })
@@ -51,12 +52,7 @@ test("the app can't be used to spy on a person or to reach their devices", async
 
   const allowed = await allowedFeatures(page)
   const refused = [
-    [
-      "clipboard-read",
-      "microphone",
-      "display-capture",
-      "captured-surface-control",
-    ],
+    ["microphone", "display-capture", "captured-surface-control"],
     [
       "geolocation",
       "accelerometer",

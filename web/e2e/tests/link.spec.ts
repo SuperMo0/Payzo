@@ -247,7 +247,7 @@ for (const [who, clockGoesOn] of [
 
     await expect(page.getByText("تم ربط حسابك.")).toBeVisible()
     await expect(page).toHaveURL("/")
-    await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1)
+    await expect(page.locator("[data-slot=amount]")).toHaveCount(1)
   })
 
 test("when the answer can't reach Payzo, the person can try again", async ({

@@ -1,20 +1,23 @@
-import type { LinkProps } from "@tanstack/react-router"
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { usePageTitle } from "./page-title"
 import { TopRow } from "./top-row"
+
+type Back = ComponentProps<typeof TopRow>["back"]
 
 /** A screen with its name in the row at the top. */
 export function Screen({
   title,
+  back,
   children,
 }: {
   title: string
+  back?: Back
   children: ReactNode
 }) {
   usePageTitle(title)
   return (
     <>
-      <TopRow>
+      <TopRow back={back}>
         <h1 className="px-1 text-lg">{title}</h1>
       </TopRow>
       {children}
@@ -30,7 +33,7 @@ export function Question({
   children,
 }: {
   title: string
-  back?: LinkProps["to"]
+  back?: Back
   /** Goes on below the name. */
   text?: ReactNode
   children: ReactNode

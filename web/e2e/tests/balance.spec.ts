@@ -70,7 +70,8 @@ test("the balance comes from the bank, and stays hidden for whoever hides it", a
     ])
   })
   expect(kept).toContain("payzo.preferences") // so this looks in the right places
-  expect(kept).not.toMatch(/250,?000|\/balance|linked-accounts/)
+  expect(kept).toContain("/assets/")
+  expect(kept).not.toMatch(/250,?000|\/api\//)
 })
 
 test("a bank that doesn't answer is said so, and no older number stays", async ({
@@ -168,7 +169,8 @@ test("without a bank, paying and scanning lead to linking one", async ({
   page,
 }) => {
   for (const [path, later] of [
-    ["/pay", "لا يمكنك الدفع من هنا بعد"],
+    ["/pay", "دفعت لهم من قبل"],
+    ["/pay/phone", "رقم سوري يبدأ بـ 09"],
     ["/scan", "لا يمكنك المسح بعد"],
   ] as const) {
     await page.goto(path)
@@ -183,7 +185,7 @@ test("without a bank, paying and scanning lead to linking one", async ({
   await page.goto("/")
   await linkOnScreen(page)
   await page.getByRole("link", { name: "الدفع" }).tap()
-  await expect(page.getByText("لا يمكنك الدفع من هنا بعد")).toBeVisible()
+  await expect(page.getByText("دفعت لهم من قبل")).toBeVisible()
 })
 
 for (const look of LOOKS)

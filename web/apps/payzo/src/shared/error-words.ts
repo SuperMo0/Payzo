@@ -29,7 +29,7 @@ const EXPLAINED = [
   "too-many-underway",
   "payment-underway",
   "recipient-changed",
-  "bank-without-payments",
+  "over-limit",
 ] as const
 
 /** Finds the words for an error, and for what to do next. Everything unexpected is also recorded. */

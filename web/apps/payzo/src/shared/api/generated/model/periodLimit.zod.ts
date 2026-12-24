@@ -9,7 +9,7 @@ import * as zod from 'zod/mini';
 export const PeriodLimit = /*#__PURE__*/ zod.object({
   "most": /*#__PURE__*/ zod.int(),
   "left": /*#__PURE__*/ zod.int(),
-  "renewsAt": /*#__PURE__*/ zod.iso.datetime({"offset":true})
+  "renewsAt": /*#__PURE__*/ zod.string()
 })
 
 export type PeriodLimit = zod.input<typeof PeriodLimit>;

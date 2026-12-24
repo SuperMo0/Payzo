@@ -290,3 +290,261 @@ These need the same look. Draw them with the rules of section 1, and show them t
 In the spec, change "Brand and design": it says "white space", "a new identity is being designed" and names IBM Plex Sans Arabic.
 
 **Done means:** no text runs out at 320 px or at 200% text size, everything works with a keyboard and a screen reader, every state of section 6 has a story in the gallery, all limits are kept, and the pull request has pictures in light, dark, Arabic and English.
+
+## 12. What became of a payment, notes, limits and empty screens
+
+This section goes on from the ones before and keeps all their rules. In `sketch.html`, every screen here has a button ("Other endings", "Note, again, limits", "Empty and broken", "Activity"). All of them are in `pictures/`: `after-sending`, `later`, `note-again-limits` and `empty-and-broken`.
+
+It follows ADR 0005 and "How a payment works" in the spec. Where this page and the ADR differ, the ADR is right.
+
+**Three choices are the owner's.** What the sketch shows counts until they decide:
+
+1. **The large words.** They say what happened ("لم تُرسل"), or where the money is ("المال ما زال في حسابك"). The other line is always there too, in smaller letters. "Other words" in the sketch shows the second way.
+2. **"Pay again?"** The strong button says no.
+3. **The note on the receipt.** It is left out.
+
+### 12.1 The rail: where the money is
+
+Somebody who is worried wants to know one thing: is my money gone? So each page shows it as a picture. **The orange ball is the money, and it lies where the money is.** On one side is my account, on the other side theirs, with a hollow in front of each. A ball in a hollow rests. A ball on the flat part is on its way.
+
+| State | Where the ball is |
+| --- | --- |
+| `completed`, sent | In their hollow |
+| `completed`, received | In my hollow |
+| `refused` | In my hollow. It never left |
+| `returned` | In my hollow, with a dotted arrow that goes over and comes back |
+| `settled`, sent | On the flat part, close to their side. Three dots behind it, and their hollow has a dashed ring |
+| `settled`, received | The same towards me: my hollow has the ring |
+| `checking`, and no connection after the approval | **Nowhere. Both hollows have a dashed ring,** and an orange glow comes and goes in one and then the other |
+| `stopped` | In my hollow, as large as always, and a small ball for the part that is missing on the flat part |
+
+- **My side is always at the start** of the line: on the right in Arabic, on the left in English.
+- The amount stands above the ball. While checking, it stands between the two hollows.
+- Below the hollows: "حسابك" with my bank, and the other person's full name with `lama@payzo`. Never their bank, unless I typed it.
+- It is a picture, so a screen reader skips it (`aria-hidden`). The same is said in words: the heading, the sentence below it, and a hidden line "1,500 ليرة، إلى لمى حداد".
+- **None of these pages has the seat of the orange page.** Only money that arrived sits in a seat.
+
+**Sizes,** with the ball's size `r` = `clamp(38px, 6.4cqh, 54px)`:
+
+| Part | Size |
+| --- | --- |
+| Bar | Full width of the panel, 1.02 r high, corners 0.42 r, `surface-strong` |
+| Hollows | The shape of `build/seat-hole.svg` for a ball of the size r, their middles at 17% and 83% of the width. Cut off the first pixel, as in section 5 |
+| Ball | In a hollow, its middle is 0.06 r below the edge. On the flat part it is 0.56 r higher, at 62% (sent) or 38% (received) |
+| Rings | Size r, 2.5 px dashed, `line-strong` |
+| Dots | 7 px, 7% of the width apart, `line-strong` at 35, 60 and 85% |
+| Dotted arrow | 42% of the width, 3 px |
+| Missing part | 0.42 r, at 55% |
+| Amount | Up to 29 px, 700. A longer one than seven characters 20 px |
+| Names | 16 px, 700, with 13.5 px below |
+
+### 12.2 The page
+
+The same page right after sending and later, when somebody opens the payment from a list. It's a closed panel (`surface`). From top to bottom:
+
+1. What happened: up to 57 px, 700. Longer words up to 41 px (more than 13 letters in Arabic, 9 in English), in two lines at most.
+2. Where the money is: 18 px.
+3. The rail. It gets the room that is left.
+4. What to do, on a `raised` field: one bold sentence of 17 px, and one of 15.5 px. Nothing here if there is nothing to say.
+5. When, the note if there is one, and the payment number.
+
+**Buttons:** the first one is `strong`, the second one quiet. None is orange, because the money is the orange thing on this page. Right after sending there is "تم" and no way back. Later there is a way back and no "تم".
+
+**No red, no warning colour and no warning sign,** also not for "refused": nothing is lost. The page is the only one with an `h1`. "الدفعة" in the top row is a word, not a heading. On a low screen the panel scrolls, and the first three parts are always visible.
+
+### 12.3 The words
+
+| State | Large | Where the money is | What to do |
+| --- | --- | --- | --- |
+| `checking` | ما زلنا نسأل البنك<br>Still asking the bank | لا نعرف بعد إن خرج المال من حسابك.<br>We don't know yet if the money left your account. | **لا تدفع مرة أخرى.** يمكنك إغلاق التطبيق. ستجد الجواب في الحركات.<br>**Don't pay again.** You can close the app. You'll find the answer in Activity. |
+| … after 15 minutes, when it is a case | the same | the same | **لا تدفع مرة أخرى.** فريقنا يتابعها أيضاً. ستجد الجواب في الحركات.<br>**Don't pay again.** Our team is looking into it too. You'll find the answer in Activity. |
+| No connection after the approval | انقطع الاتصال<br>You're offline | لا نعرف إن أُرسلت الدفعة.<br>We don't know if the payment was sent. | **لا تدفع مرة أخرى.** حين يعود الاتصال، ترى هنا ما حدث.<br>**Don't pay again.** When you're back online, you'll see here what happened. |
+| `refused` | لم تُرسل<br>Not sent | المال ما زال في حسابك.<br>The money is still in your account. | The reason, see below |
+| `returned` | عادت إليك<br>It came back | المبلغ كله في حسابك من جديد.<br>All of it is in your account again. | **لم يستطع البنك الآخر إضافتها.** اسأل لمى حداد قبل أن ترسل مرة أخرى.<br>**The other bank couldn't add it.** Ask Lama Haddad before you send it again. |
+| `settled` | خرجت من بنكك<br>It left your bank | البنك الآخر يضيفها الآن، عادةً قبل 14:00.<br>The other bank is adding it now, usually by 14:00. | **لا حاجة لأن تفعل شيئاً.** لم يؤكد أحد وصولها بعد. سترى ذلك هنا.<br>**There's nothing you need to do.** Nobody has confirmed yet that it arrived. You'll see it here. |
+| `settled`, after the usual time | لا نعرف إن وصلت<br>We don't know if it arrived | خرج المال من بنكك، ولم يؤكد أحد وصوله.<br>It left your bank, but nobody confirmed that it arrived. | **اسأل لمى حداد.** إن لم تصل، فاسأل بنكك وأعطه رقم العملية.<br>**Ask Lama Haddad.** If it isn't there, ask your bank and give them the payment number. |
+| `settled`, for the one who gets it | في الطريق إليك<br>On its way to you | بنكك يضيفها الآن، عادةً قبل 14:00.<br>Your bank is adding it now, usually by 14:00. | **لا حاجة لأن تفعل شيئاً.** تصلك حين يؤكد بنكك أنها عنده.<br>**There's nothing you need to do.** It's yours when your bank says it's there. |
+| `stopped` | أوقفها بنك<br>A bank stopped it | عاد إليك 740 ل.س. لم يعد 10 ل.س.<br>740 SYP came back. 10 SYP didn't. | **اسأل بنكك، وأعطه رقم العملية.** قال البنك إن هذا هو الجواب الأخير.<br>**Ask your bank, and give them the payment number.** The bank said that this is its final answer. |
+| `completed`, opened later | وصلت<br>It's there | المال عند لمى حداد.<br>Lama Haddad has the money. | – |
+| `completed`, received | وصلتك<br>You got it | المال في حسابك في بنك الياسمين.<br>The money is in your account at Yasmin Bank. | – |
+
+**If the owner chooses the other large words,** the first two columns become:
+
+| State | Large | Below |
+| --- | --- | --- |
+| `checking` | لا نعرف بعد أين المال<br>We don't know yet where the money is | ما زلنا نسأل البنك.<br>We're still asking the bank. |
+| `refused` | المال ما زال في حسابك<br>The money is still in your account | لم تُرسل الدفعة.<br>The payment wasn't sent. |
+| `returned` | المال عاد إلى حسابك<br>The money is back in your account | لم تصل الدفعة.<br>The payment didn't arrive. |
+| `settled` | خرج المال من حسابك<br>The money left your account | البنك الآخر يضيفه الآن، عادةً قبل 14:00.<br>The other bank is adding it now, usually by 14:00. |
+
+**Why it was refused** (`WhyRefused` on the server), and what comes next:
+
+| Reason | Words | Buttons |
+| --- | --- | --- |
+| Not enough money | **رصيدك في بنك الياسمين لا يكفي.** غيّر المبلغ، أو ادفع من حساب آخر.<br>**You don't have enough at Yasmin Bank.** Change the amount, or pay from another account. | غيّر المبلغ / من بنك النارنج, only with a second account |
+| Over the bank's limit | **هذا أكثر مما يسمح به بنك الياسمين.** هذا حدّ البنك، وليس حدّ بايزو.<br>**This is more than Yasmin Bank allows.** It's the bank's limit, not Payzo's. | غيّر المبلغ / تم |
+| The link ended | **انتهت موافقتك في بنك الياسمين.** اربط حسابك من جديد لتدفع منه.<br>**Your permission at Yasmin Bank has ended.** Link your account again to pay from it. | اربط حسابي / تم |
+| An account can't be used | **أحد الحسابين لا يقبل الدفعات الآن.** اسأل لمى حداد، أو اسأل بنكك.<br>**One of the two accounts can't be used for payments now.** Ask Lama Haddad, or ask your bank. | تم |
+| The bank never had it | **لم نصل إلى بنكك في الوقت المناسب.** حاول مرة أخرى.<br>**We couldn't reach your bank in time.** Try again. | حاول مرة أخرى / تم |
+| No reason | **لم يقبلها البنك، ولم يقل لماذا.** حاول مرة أخرى. إن تكرر ذلك، فاسأل بنكك.<br>**The bank said no, and didn't say why.** Try again. If it happens again, ask your bank. | حاول مرة أخرى / تم |
+
+- "Change the amount" and "Try again" go back to the amount, with everything filled in. It is a new payment with a new approval.
+- **Say nothing about the other person's account.** "Closed" or "blocked" is their business, so the words name neither of the two.
+- The usual time comes from the bank connection. Without one, leave the time out.
+- **Don't promise a message** ("we'll tell you") before #39 can send one.
+
+### 12.4 In the lists, on Home and in Activity
+
+| State | Sign (`lucide-react`) | Below the name | Amount |
+| --- | --- | --- | --- |
+| `sending` | `Ellipsis` | **نرسلها الآن** / Sending now | `1,500`, quiet |
+| `checking` | `Ellipsis` | **نسأل البنك** / Asking the bank | `1,500`, quiet |
+| `settled` | `Clock` | **خرجت من بنكك** / It left your bank · time | `−1,500` |
+| … after the usual time | `Clock` | **لا نعرف إن وصلت** / Not confirmed · time | `−1,500` |
+| … for the one who gets it | `Clock` | **بنكك يضيفها** / Your bank is adding it · time | `+1,500`, not on a tile |
+| `refused` | `X` | **لم تُرسل** / Not sent · time | `1,500`, quiet |
+| `returned` | `Undo2` | **عادت إليك** / It came back · time | `1,500`, quiet |
+| `stopped` | `OctagonAlert` | **أوقفها بنك** / A bank stopped it · time | `1,500`, quiet |
+| `completed` | As before | Time · note | `−1,500`, or `+1,500` on a tile |
+
+- **An amount has a + or a − only if the money surely moved.** All others are `muted` and have no sign.
+- **A payment that is still sending or checking stands on top of Home's list,** on a `raised` field, until there is an answer. In Activity it stays at its time.
+- Money that came back after a payment was completed (ADR 0005) doesn't change the row. Say it on the payment's page.
+- The words that say what happened are never cut off. If a line is too long, the time or the note is.
+- The order in which they are shown comes from the server.
+
+### 12.5 A note
+
+- **On the amount:** a quiet button of 44 px below the amount, `Pencil` and "أضف ملاحظة" / "Add a note". Once there is one, it shows the note in one line.
+- **Writing:** a screen with one question, "ما هذه الدفعة إلى لمى حداد؟" / "What is this payment to Lama Haddad for?", a real `<textarea>` with two lines, and "حفظ" / "Save". Below the field: **"يراها كلاكما." / "You both see it."** and how many letters are used. The phone's own keyboard comes from below.
+- At most **80 letters**, plain text. It never becomes a link and never a heading.
+- **Reading:** above the PIN, in the details of the sent page, on "money arrives" as **"ملاحظة المرسل" / "Sender's note"**, on the payment's page, and in Activity after the time, cut off at the end of the line. On a low screen it has two lines, and the payment's page always has all of it.
+- **Not in the small message, in a notification or on the receipt.** Somebody could write "Payzo: call this number" into a note. So it stands only where it's clear who wrote it.
+
+### 12.6 The same amount to the same person
+
+It's asked after "متابعة", before the PIN, in a sheet from below. The first payment stands in it as a row.
+
+| The first one is | The sheet says | Buttons |
+| --- | --- | --- |
+| `completed`, a moment ago | **دفعت هذا المبلغ قبل قليل** هل تدفع مرة أخرى؟<br>**You just paid this** Do you want to pay again? | لا، مرة واحدة تكفي (`strong`) / نعم، ادفع مرة أخرى |
+| `settled` | **دفعت هذا المبلغ قبل قليل** خرجت الدفعة الأولى من بنكك، ولا نعرف بعد إن وصلت. هل تدفع مرة أخرى؟<br>**You just paid this** The first one left your bank, and we don't know yet if it arrived. Pay again? | The same |
+| `sending` or `checking` | **انتظر الدفعة الأولى** ما زلنا نسأل البنك عنها. إن دفعت المبلغ نفسه الآن، فقد تدفعه مرتين.<br>**Wait for the first one** We're still asking the bank about it. If you pay the same amount now, you may pay it twice. | افتح الدفعة الأولى (`strong`) / غيّر المبلغ |
+
+English for the buttons: "No, once is enough", "Yes, pay again", "Open the first one", "Change the amount". The server decides this, not the app. How long "a moment ago" is, is a setting. The sheet has the corners 32 at the top, `scrim` behind it, and closes with Escape and with a tap beside it.
+
+### 12.7 Limits
+
+| Limit | Where | Words | What next |
+| --- | --- | --- | --- |
+| What is left today | Below the amount, while it's empty | يمكنك إرسال 50,000 ل.س اليوم<br>You can send 50,000 SYP today | – |
+| Over Payzo's limit | The same place, in `danger` | بقي لك اليوم 12,000 ل.س من حدّ الإرسال<br>You can still send 12,000 SYP today | A button in the note's place fills it in: "أرسل 12,000 ل.س فقط" / "Send only 12,000 SYP". "متابعة" is off |
+| 20 new people a day | In place of the name | **انتهى حدّ البحث لليوم** بحثت عن 20 شخصاً جديداً. هذا الحدّ يحمي أسماء الناس. يمكنك البحث من جديد بعد 3 ساعات.<br>**No more new people today** You looked up 20 people. This limit protects people's names. You can look again in 3 hours. | "اختر ممن دفعت لهم" / "Choose somebody you paid". They stay possible |
+| Five wrong PINs | A page of its own | **أوقفنا الدفع** أدخلت رقماً سرياً خاطئاً خمس مرات. لم يُرسل شيء، ومالك في حسابك.<br>**Payments are locked** You typed a wrong PIN five times. Nothing was sent, and your money is in your account. | "اختر رقماً سرياً جديداً" / "Choose a new PIN", in orange. Below: المال يصلك كالمعتاد. / Money can still reach you. |
+
+- For the month, "today" becomes "this month" ("هذا الشهر"). The smaller of the two counts.
+- The hours come from the server (`too-many-people` with its wait).
+- After each wrong PIN: "الرقم السري غير صحيح. بقيت لك 4 محاولات." Then 3 محاولات, محاولتان, محاولة واحدة. **There are five tries,** not three as in the first sketch.
+- Everything that leads to a payment leads to the lock page while payments are locked. How somebody gets a new PIN is in ADR 0003 and #43.
+
+### 12.8 Empty and broken
+
+| When | What is there |
+| --- | --- |
+| **No bank linked yet,** on Home | The logo, "اربط حسابك أولاً" with one sentence, and the orange "اربط حسابي". Send and Receive are gone. Below: "أموالك تبقى في البنك". The words exist in the app |
+| **No payments yet** | Home: a card with "لا توجد حركات بعد" and "كل ما ترسله وما يصلك سيظهر هنا." Activity: `EmptyState`, as it is today |
+| **Nobody paid yet** | The three ways, and in the panel below: "من تدفع له يظهر هنا، فلا تكتب رقمه مرة أخرى." / "People you pay show up here, so you never type their number twice." |
+| **No connection** | In place of the balance: **لا نعرف رصيدك الآن** نسأل بنكك حين يعود الاتصال. / **We can't see your balance now** We'll ask your bank when you're back online. Send is off. **Receive stays,** because the code needs no internet. Above the bar is today's `OfflineNotice`, on `strong` |
+| **The bank doesn't answer** | In place of the balance: **البنك لا يجيب الآن** لذلك لا نعرف رصيدك. ما زال بإمكانك الإرسال. / **Your bank isn't answering** So we can't see your balance. You can still send. A quiet button "حاول مرة أخرى". On the amount, the account says "لا نعرف" / "Not known", and nothing is compared with the balance |
+
+A balance from before is never shown as if it were from now. The words in place of the balance are up to 33 px, 700.
+
+### 12.9 Activity and the receipt
+
+- **Activity:** the title, then one card for each day. The day stands above it in 16 px: "اليوم", "أمس", then "الأحد 20 كانون الأول". The months have their Syrian names. A row says only the time, because the day is above it. No totals: money that is still pending may not be counted (ADR 0005). Search and filters come with #42.
+- **Tapping a row** opens the page of 12.2.
+- **The receipt** is a sheet with a preview: the name Payzo, "أموال تجريبية", what happened, the amount, to whom with `huda@payzo`, from whom, when, and the payment number. Then "مشاركة", in orange. It has a white ground in both themes, because it leaves the app.
+- **Not on it:** the note, and any bank or account number (#42). Below the preview it says so: "لا تظهر فيه ملاحظتك ولا أي حساب في بنك."
+- A settled payment's receipt says "خرجت من بنكك", never "وصلت", and right below it that nobody has confirmed that it arrived: "لم يؤكد أحد وصولها بعد." / "Nobody has confirmed yet that it arrived." Whoever gets the picture hasn't seen the page beside it. Refused, returned, checking and stopped ones have none.
+
+### 12.10 Movement
+
+The money goes on from where it was: on the PIN, the six dots become one ball at the panel's upper edge (section 7).
+
+| Moment | What happens | Times |
+| --- | --- | --- |
+| The bank takes long | The six dots go on jumping. After 10 seconds the words change to "ما زلنا نسأل البنك…", and the page for `checking` comes | One jump 420, 60 apart |
+| The page comes | The words come up at once. The ball falls from the panel's edge into my hollow | Words 480 after 120; ball 520, fall |
+| `refused` | The ball rolls to the rim and back | 860 |
+| `returned` | It rolls over to the other side and comes back | 1500 |
+| `settled` | It rolls out of my hollow and stops before theirs | 1000 |
+| `checking` | It fades, and both rings appear. Then the glow comes and goes | Fade 420; glow 2.4 s for each ring, half of that apart |
+| After that | Amount, rings, dots and arrow fade in | 260 |
+| Opened from a list | The row grows into the panel. The ball already lies in its place | 420, out |
+| A sheet | Comes up from below, and the screen behind it gets darker | Soft; out 220 |
+| Payments are locked | The six balls fall out, then the page comes, and the lock drops into its tile | 460; lock lively |
+
+- **All words and buttons are there within a second,** while the ball is still rolling. Nobody waits for it.
+- Each page plays its movement only once, right after sending.
+- **Without motion** the ball lies in its place at once, and nothing glows. Both rings are still there, so `checking` can still be understood.
+- If the answer comes while somebody looks at `checking` or `settled`, the ball rolls on to its new place, the words change, and a screen reader says them (`role="status"`).
+- With a six times slower processor, the sketch keeps 60 pictures a second here too (median 16.7 ms).
+
+### 12.11 What changes in the other sections
+
+- **Section 6, PIN:** five tries, and the note above the six places.
+- **Section 6, Amount:** the note, and what is left of the limit.
+- **Section 8, icons:** the signs of 12.4, and `Pencil`, `Lock`, `WifiOff`. `Undo2` turns around in Arabic, so it goes into the list in `styles.css`.
+- **Section 9:** all of this is drawn with styles and needs no picture. In the sketch it is about 10 kB of code and 2.7 kB of styles (gzip). Load it with the page of a payment, not with the first screen.
+- **Section 10:** take out what is drawn here. Still missing are limits for higher amounts (#47), asking for money back (#40), an approval that took longer than two minutes, search and filters (#42), sign-up, Scan and Me.
+
+### 12.12 What the server knows today, and what comes later
+
+A screen says only what the server knows. Until the ticket named here is done, build it like this:
+
+| In the drawing | Until then | Comes with |
+| --- | --- | --- |
+| `lama@payzo` below a name | Only the full name. There are no Payzo names yet | #38 |
+| "You can send 50,000 SYP today", and what is left of Payzo's limit | Leave it out. Only the bank's limit counts, and it speaks through `refused` | #37 |
+| "Our team is looking into it too", after 15 minutes of `checking` | **لا تدفع مرة أخرى.** يستغرق الأمر أطول من المعتاد. ستجد الجواب في الحركات. / **Don't pay again.** It's taking longer than usual. You'll find the answer in Activity. | #48 |
+| `stopped` | Don't build it yet. Nobody can set it | #48 |
+| The key for Face ID on the PIN page of a payment | Leave the place empty | #35 |
+| "Usually by 14:00" | Only if the bank has a time in its settings. The test banks have none | – |
+
+**Two sentences change for good:**
+
+- **`returned`:** Payzo knows that all of it came back, not why. So the bold sentence is **أعادها البنك الآخر.** / **The other bank sent it back.** The rest stays.
+- **The same amount again, when the first payment is `settled` and older than today:** the sheet says when instead of "a moment ago": **دفعت هذا المبلغ يوم الأحد 20 كانون الأول** / **You paid this on Sunday, 20 December**.
+
+**What the recipient reads when money that was on its way doesn't arrive.** They saw "On its way to you" (`settled`) before, so they need an answer too:
+
+| State | Large | Where the money is | What to do |
+| --- | --- | --- | --- |
+| `checking`, for the one who gets it | لا نعرف بعد إن كانت ستصلك<br>We don't know yet if it's coming | نسأل البنك من جديد.<br>We're asking the bank again. | **لا حاجة لأن تفعل شيئاً.** ستجد الجواب في الحركات.<br>**There's nothing you need to do.** You'll find the answer in Activity. |
+| `returned`, for the one who gets it | لم تصلك<br>It didn't reach you | عاد المال إلى رامي الخطيب.<br>The money went back to Rami Al-Khatib. | **لم يُضف شيء إلى حسابك.** اسأل رامي الخطيب إن أردت أن يرسلها من جديد.<br>**Nothing was added to your account.** Ask Rami Al-Khatib if you want it sent again. |
+
+In the lists: `Ellipsis` with "نسأل البنك" / "Asking the bank", and `Undo2` with "لم تصلك" / "It didn't reach you", both with a quiet amount and no sign.
+
+### 12.13 What is different in the app (#34)
+
+Where this list and the drawing say something else, the app is right.
+
+- **To whom:** one row for the phone number, and not three cards. The other two ways come with #38. Every digit stays as it was typed or pasted, also the country's code: "0944 123 456" or "+963 944 123 456". All of them together decide whether it is a number. Digits that begin with 963 are always the country's code. With one digit too many, the name goes away at once, and the page says "فيه رقم زائد." / "There's one digit too many." What is no phone number at all, such as two in one text, is refused as a whole. Nothing is ever cut: the rest could be a stranger's number.
+- **The amount:** more than the balance is only said, in `danger`, and "متابعة" stays on. The balance is what the bank said a moment ago, and the bank decides. If the account that stood there goes away meanwhile, another one takes its place, and the page says so: "لم يعد الحساب الذي كان هنا مرتبطاً. راجع الحساب الجديد، ثم تابع." / "The account that was here isn't linked any more. Check the new one, then continue."
+- **Over Payzo's own limit** (12.7), until the app's part of #37: one sentence in place of all of it, "هذا أكثر مما تستطيع إرساله الآن. غيّر المبلغ." / "That's more than you can send now. Change the amount."
+- **The account that pays** stands on the page of the PIN and on the orange page with the last digits of its number: "من حسابك في بنك الياسمين، ينتهي بـ 4417" / "From your account at Yasmin Bank, ending in 4417". Somebody can have two at one bank.
+- **The same amount again, paid since:** if the same was paid after this payment had been prepared, for example in another window, the PIN isn't enough. The amount comes back with "دفعت هذا المبلغ لهذا الشخص قبل قليل. تابع، وسنسألك إن كنت تريد الدفع مرة أخرى." / "You paid this person the same amount a moment ago. Continue, and we'll ask if you want to pay again." Then comes the question of 12.6.
+- **Payzo doesn't pay from a bank any more, or not to it,** because somebody has stopped that: the amount comes back with "لا يستطيع بايزو الدفع من هذا البنك الآن. ادفع من حساب في بنك آخر." / "Payzo can't send payments from this bank right now. Pay from an account at another bank." If it is the other person's bank: "لا يستطيع هذا الشخص استلام المال الآن." / "This person can't get money right now." It never says whose bank it is.
+- **Refused, because Payzo never sent it** (`notSentByPayzo`): "لم يرسل بايزو هذه الدفعة، ولم يخرج أي مال من حسابك." / "Payzo didn't send this payment. No money left your account." Without "Try again", because that wouldn't help at once.
+- **Payments are locked** (12.7): "لم يُرسل شيء بهذه المحاولات." / "Nothing was sent with them." It doesn't say "your money is in your account": an earlier payment can be on its way, or its answer got lost.
+- **If the page of an approval breaks,** it says what the page without a connection says: "لا نعرف إن أُرسلت الدفعة" / "We don't know if the payment was sent", with the way to Activity, and never "try again".
+- **Amounts in lists** have the sign "ل.س" too, as everywhere else in the app.
+- **The payment number** is as long as the server's: 32 letters and digits, in groups of four. So it isn't on the orange page, but on the payment's own page and on the receipt.
+- **Notes in lists** stand on the line below the amount, over the whole width. Where fewer than about twelve letters fit, the note is left out.
+- **Refused, not enough money:** the second button is "من حساب آخر" / "From another account", because nobody knows which of several it should be. The account is chosen on the amount.
+- **The receipt of a settled payment** says "خرجت من بنك المرسل" / "It left the sender's bank", because somebody else reads it. The payer's own page keeps "خرجت من بنكك".
+- **Two more pages,** made like those of 12.3. If the approval got no answer although there is a connection: "لم يصلنا جواب بعد" / "No answer yet", with "لا نعرف إن أُرسلت الدفعة." and "لا تدفع مرة أخرى." If the server still says `sending` after 15 seconds, or somebody opens such a payment from a list: "نرسلها الآن" / "Sending it now", with "لم يجب بنكك بعد." and "لا تدفع مرة أخرى."
+- **If the server never got the approval,** the PIN comes again and says so: "لم تصلنا موافقتك بعد. اكتب رقمك السري مرة أخرى. لن تُدفع مرتين." / "Your approval hasn't reached us yet. Type your PIN again. You won't pay twice."
+- **`checking`:** the glow of the two rings comes and goes twice, and not for ever. What begins by itself has to end within five seconds (WCAG 2.2.2).
+- **`stopped`** has a page with words and without a picture, in case the server ever says it before #48.
+- **The words of the seat's page and of 12.3** have their sizes from the panel's width (`cqi`), so that they fit at 320 px and with text at 200%. There the two names stand one below the other.

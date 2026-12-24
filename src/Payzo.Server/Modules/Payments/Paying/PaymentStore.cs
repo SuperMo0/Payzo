@@ -43,12 +43,13 @@ internal sealed class PaymentStore(
     /// <param name="turn">Keeps the answer for when the request comes again.</param>
     public async Task<IResult> SaveAsync(Approval approval, OpenIntent intent, PaymentAccount? from, Turns.Turn turn, CancellationToken cancellationToken)
     {
-        var (row, now) = (intent.Row, Seals.Moment(time.GetUtcNow()));
+        var row = intent.Row;
         approval.MustBeFor(ApprovalSubject.Payment(row.Id));
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         // Approvals of one person at the same moment wait here for each other, so none of them pays the same twice, is one too many, or
         // goes over a limit together with the others.
-        await database.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"payment/{customer.Id}"}, 0))", cancellationToken);
+        await database.TakeTurnAsync(customer.Id, cancellationToken);
+        var now = Seals.Moment(time.GetUtcNow());
         PaymentResponse record;
         Payment? payment = null;
         if (await database.Payments.Where(one => one.IntentId == row.Id).Select(one => (Guid?)one.Id).SingleOrDefaultAsync(cancellationToken) is { } existing)
@@ -107,11 +108,19 @@ internal sealed class PaymentStore(
                 return PaymentProblems.BankWithoutPayments;
             }
 
-            // The app doesn't let anybody come this far (IntentResponse.SamePayment). But the first one can have been approved after
-            // this one was prepared, for example in another window.
-            if (await database.UnderwayOf(customer.Id).AnyAsync(one => one.RecipientId == row.RecipientId && one.Amount == row.Amount, cancellationToken))
+            // What was paid before this intent was made, the person has read (IntentResponse.SamePayment). But another one can have been
+            // approved after that: in a second window, or because its approval got lost on the way and arrived late. Nobody has asked them
+            // about that one. It is one question to the database, because a bank can answer at any moment, and between two questions the
+            // first one could go from one group to the other.
+            var same = await database.PaymentsOf(customer.Id)
+                .Where(one => one.RecipientId == row.RecipientId && one.Amount == row.Amount
+                    && (one.State == PaymentState.Sending || one.State == PaymentState.Checking
+                        || ((one.State == PaymentState.Settled || one.State == PaymentState.Completed) && one.ApprovedAt >= row.MadeAt)))
+                .Select(one => one.State)
+                .ToListAsync(cancellationToken);
+            if (same is not [])
             {
-                return PaymentProblems.SamePaymentUnderway;
+                return same.Any(state => state is PaymentState.Sending or PaymentState.Checking) ? PaymentProblems.SamePaymentUnderway : PaymentProblems.SamePaymentSince;
             }
 
             if (await database.UnderwayOf(customer.Id).CountAsync(cancellationToken) >= settings.Value.MostUnderway)

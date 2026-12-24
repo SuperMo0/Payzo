@@ -140,11 +140,15 @@ internal sealed partial class GatewayConnection(
     private async Task<LinkedAtBank> ReadPersonAsync(ProcessAuthenticationContext link, string phoneNumber, CancellationToken cancellationToken)
     {
         var person = link.MergedPrincipal!;
+        // A bank's system can have anything in a name, and the person can't correct it there. So what nobody sees is taken out, and the
+        // account is linked all the same. From here on, everybody has only this name: the payer, the receipt, and whoever looks once
+        // more before a payment is saved.
+        var name = HiddenCharacters.RemoveFrom(person.GetClaim(Claims.Name) ?? "");
         if (link is not { BackchannelAccessToken: { } token, RefreshToken: { } access }
             || FindAsked(link) is not { } bank
             || person.GetClaim(BankName) != bank.Id
             || person.GetClaim(Claims.Subject) is not { Length: > 0 and <= 255 } reference
-            || person.GetClaim(Claims.Name) is not { Length: > 0 and <= 140 } name
+            || name is not { Length: > 0 and <= 140 }
             || person.GetClaim("account_number") is not { Length: > 0 and <= 34 } number)
         {
             throw new BankConnectionException(BankProblem.Unclear, "It said too little about the person, or named another bank than the one that was asked.");

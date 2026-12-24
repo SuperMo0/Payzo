@@ -150,6 +150,20 @@ export function lockOnServer(number: string) {
   expect(changed).toMatch(/^UPDATE [1-9]/)
 }
 
+/** Ends the pause after too many wrong PINs, for which people have to wait. */
+export function endPinPause(number: string) {
+  const changed = compose(
+    ...["exec", "-T", "postgres", "psql", "-U", "postgres", "payzo", "-c"],
+    `with customer as (
+        update accounts.customers set pin_paused_until = null
+        where phone_lookup = '${lookupOf(number)}' returning id
+      )
+      update accounts.sessions set pin_paused_until = null
+      where customer_id in (select id from customer)`,
+  )
+  expect(changed).toMatch(/^UPDATE [1-9]/)
+}
+
 /** Lets five minutes and a bit go by in the app. The page needs `page.clock.install()`. */
 export const waitUntilLocked = (page: Page) => page.clock.fastForward("05:01")
 

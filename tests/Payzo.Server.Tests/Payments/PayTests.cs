@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Payzo.Server.Database;
+using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Payments;
 using Payzo.Server.Modules.Payments.Contracts;
@@ -337,6 +338,43 @@ public sealed class PayTests(PayzoServer server)
     }
 
     /// <summary>
+    /// A receipt says who paid. That is the name of the account that the money came from, and not that of the one in which this person
+    /// gets money today. It stays when the account is gone.
+    /// </summary>
+    [Fact]
+    public async Task A_payment_says_who_paid_to_both_sides_also_after_the_account_was_removed()
+    {
+        var (couple, friend) = (await server.NewPersonAsync("jasmine"), await server.NewPersonAsync("cloud"));
+        var (his, hers) = (couple.Name, "سلمى البيت الثاني"); // two people with one phone number
+        var accounts = await couple.Browser.LinkAsSomebodyElseAsync(server, couple.Phone, hers);
+        var fromHim = await couple.PayAsync(friend, 100);
+        var fromHer = await (couple with { Account = Guid.Parse(accounts[1].Id) }).PayAsync(friend, 200);
+        var fromFriend = await friend.PayAsync(couple, 300);
+        foreach (var payment in (Guid[])[fromHim, fromHer, fromFriend])
+        {
+            await couple.UntilAsync(payment, "completed");
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, (await couple.Browser.RemoveAsync(accounts[1].Id)).Status);
+
+        foreach (var (payment, payer) in ((Guid, string)[])[(fromHim, his), (fromHer, hers), (fromFriend, friend.Name)])
+        {
+            foreach (var reader in (Person[])[couple, friend])
+            {
+                Assert.Equal((payment, payer), (payment, TextIn(await reader.Browser.GetAsync($"/payments/{payment}"), "payer")));
+            }
+        }
+
+        // Lists don't have it, and nobody else gets an answer.
+        var list = await couple.Browser.GetAsync("/payments");
+        Assert.All(list.Body.GetProperty("payments").EnumerateArray(), one => Assert.False(one.TryGetProperty("payer", out _)));
+        var stranger = await server.NewPersonAsync();
+        var refused = await stranger.Browser.GetAsync($"/payments/{fromHer}");
+        Assert.Equal((HttpStatusCode.NotFound, "unknown-payment"), (refused.Status, refused.Problem));
+        Assert.DoesNotContain(hers, refused.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Between looking and approving, the recipient lets money arrive somewhere else, or their bank corrects the name. What the payer saw
     /// isn't true now, so they look once more. If the recipient has no account any more, there is nothing to look at, and the payer reads the
     /// same as whoever looks for them.
@@ -504,6 +542,156 @@ public sealed class PayTests(PayzoServer server)
         Assert.Single(answers, answer => answer.Status == HttpStatusCode.Created);
         Assert.Equal(3, answers.Count(answer => answer.Problem == "same-payment-underway"));
     }
+
+    /// <summary>
+    /// Whoever approves an intent has been told what was paid before it was made. Of anything paid after that, nobody has asked them:
+    /// a second window, or an approval that got lost and arrives after another one was paid. So it is refused, and a new intent asks.
+    /// </summary>
+    /// <param name="paid">Which of the two is paid first.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task What_was_prepared_before_the_same_was_paid_is_refused_and_a_new_one_asks(int paid)
+    {
+        var (payer, recipient, other) = (await server.NewPersonAsync(), await server.NewPersonAsync(), await server.NewPersonAsync());
+        Guid[] intents = [await payer.IntentAsync(recipient, 50_000), await payer.IntentAsync(recipient, 50_000)];
+        Guid[] different = [await payer.IntentAsync(recipient, 50_001), await payer.IntentAsync(other, 50_000)];
+        var key = Guid.NewGuid();
+        var first = (await payer.ApproveAsync(intents[paid], key: key)).Body.GetProperty("id").GetGuid();
+        await payer.UntilAsync(first, "completed");
+
+        var late = await payer.ApproveAsync(intents[1 - paid]);
+
+        Assert.Equal((HttpStatusCode.Conflict, "same-payment-since"), (late.Status, late.Problem));
+        Assert.Equal(24_950_000, await server.MoneyAsync(payer));
+        // Another amount, or somebody else, is another matter.
+        foreach (var intent in different)
+        {
+            Assert.Equal(HttpStatusCode.Created, (await payer.ApproveAsync(intent)).Status);
+        }
+
+        // The new one says what was paid before it, so whoever approves that means it.
+        var asks = (await payer.PrepareAsync(recipient.Phone, 50_000)).Body;
+        Assert.True(asks.GetProperty("samePayment").GetProperty("mayPayAgain").GetBoolean());
+        var second = await payer.ApproveAsync(asks.GetProperty("id").GetGuid());
+        Assert.Equal((HttpStatusCode.Created, null), (second.Status, second.Problem));
+        await payer.UntilAsync(second.Body.GetProperty("id").GetGuid(), "completed");
+
+        // The first request, sent again, still gets its own payment, also with another key.
+        foreach (var again in (Answer[])[await payer.ApproveAsync(intents[paid], key: key), await payer.ApproveAsync(intents[paid])])
+        {
+            Assert.Equal((HttpStatusCode.Created, first), (again.Status, again.Body.GetProperty("id").GetGuid()));
+        }
+    }
+
+    /// <summary>Only money that has left, or may have, stands in the way.</summary>
+    [Theory]
+    [InlineData("sending", "same-payment-underway")]
+    [InlineData("checking", "same-payment-underway")]
+    [InlineData("settled", "same-payment-since")]
+    [InlineData("completed", "same-payment-since")]
+    [InlineData("refused", null)]
+    [InlineData("returned", null)]
+    public async Task How_the_first_payment_stands_decides_what_becomes_of_one_that_was_prepared_before_it(string state, string? problem)
+    {
+        await using var copy = server.Start(settings: server.QuietDatabase); // it doesn't send, so the test says how it stands
+        var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        var early = await payer.IntentAsync(recipient, 50_000);
+        await SetStateAsync(await payer.PayAsync(recipient, 50_000), state);
+
+        Assert.Equal(problem, (await payer.ApproveAsync(early)).Problem);
+    }
+
+    /// <summary>However many windows there are, and whichever copy of the server they reach, one of them pays.</summary>
+    [Fact]
+    public async Task Of_fifty_that_were_prepared_for_the_same_one_is_paid_whenever_they_come()
+    {
+        var database = await server.NewDatabaseAsync("payzo_fifty_of_the_same");
+        await using var one = server.StartCarrying(database, services: Trust);
+        await using var other = server.StartWith(Trust, settings: database);
+        var (payer, recipient) = (await server.NewPersonAsync(copy: one.Http), await server.NewPersonAsync(copy: one.Http));
+        var intents = new List<Guid>();
+        for (var i = 0; i < 50; i++)
+        {
+            intents.Add(await payer.IntentAsync(recipient, 50_000));
+        }
+
+        // The others come while the first is on its way, or when it has just arrived.
+        var answers = await ApproveAllAsync();
+        var paid = Assert.Single(answers, answer => answer.Status == HttpStatusCode.Created).Body.GetProperty("id").GetGuid();
+        Assert.Equal(49, answers.Count(answer => answer.Problem is "same-payment-underway" or "same-payment-since"));
+        await payer.UntilAsync(paid, "completed");
+
+        // Now nothing is on its way any more.
+        answers = await ApproveAllAsync();
+        Assert.Equal(paid, Assert.Single(answers, answer => answer.Status == HttpStatusCode.Created).Body.GetProperty("id").GetGuid());
+        Assert.Equal(49, answers.Count(answer => answer.Problem == "same-payment-since"));
+        Assert.Equal(24_950_000, await server.MoneyAsync(payer));
+
+        Task<Answer[]> ApproveAllAsync() => Task.WhenAll(intents.Select(
+            (intent, i) => (payer with { Browser = payer.Browser.Copy(i % 2 == 0 ? one.Http : other.Http) }).ApproveAsync(intent)));
+
+        static void Trust(IServiceCollection services) => services.AddScoped<IApprovals, SendingLimitTests.AnyPinPays>();
+    }
+
+    /// <summary>
+    /// One is approved at the moment in which the same is prepared in a second window. Until it is saved, nobody can see it. Whoever
+    /// is first, the second window hears of it: right away, or when somebody approves it there. Otherwise nobody would ever ask.
+    /// </summary>
+    /// <param name="held">What keeps the two waiting: the turn that both take, or what an approval needs after that.</param>
+    [Theory]
+    [InlineData("payment/", false)]
+    [InlineData("payment/", true)]
+    [InlineData("banks.linked_accounts/", false)]
+    public async Task What_is_prepared_while_the_same_is_being_paid_hears_of_it(string held, bool isPreparedFirst)
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var copy = server.Start(clock, server.QuietDatabase);
+        var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        var intent = await payer.IntentAsync(recipient, 50_000);
+        var id = await server.AskAsync($"select customer_id from payments.intents where id = '{intent}'", PayzoServer.Quiet);
+        await using var connection = new NpgsqlConnection(server.ConnectionOfOwner(PayzoServer.Quiet));
+        await connection.OpenAsync(Cancelled);
+        await using var before = await connection.BeginTransactionAsync(Cancelled);
+        await using (var hold = new NpgsqlCommand($"select pg_advisory_xact_lock(hashtextextended('{held}{id}', 0))", connection, before))
+        {
+            await hold.ExecuteNonQueryAsync(Cancelled);
+        }
+
+        Func<Task<Answer>>[] windows = [() => payer.ApproveAsync(intent), () => (payer with { Browser = payer.Browser.Copy() }).PrepareAsync(recipient.Phone, 50_000)];
+        var begun = new Task<Answer>[2];
+        foreach (var (many, window) in (isPreparedFirst ? (int[])[1, 0] : [0, 1]).Index())
+        {
+            begun[window] = windows[window]();
+            await Task.WhenAny(begun[window], UntilWaitingAsync(many + 1));
+            clock.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        await before.CommitAsync(Cancelled);
+
+        var (paid, second) = (await begun[0], await begun[1]);
+        Assert.Equal((HttpStatusCode.Created, HttpStatusCode.Created), (paid.Status, second.Status));
+        await SetStateAsync(paid.Body.GetProperty("id").GetGuid(), "completed");
+        var isAsked = second.Body.GetProperty("samePayment").ValueKind != JsonValueKind.Null;
+        Assert.True(
+            isAsked || (await payer.ApproveAsync(second.Body.GetProperty("id").GetGuid())).Problem == "same-payment-since", "The same was paid twice, and nobody was asked.");
+
+        async Task UntilWaitingAsync(int many)
+        {
+            var waiting = $"""
+                select count(*) from pg_locks where locktype = 'advisory' and not granted
+                  and ((classid::bigint << 32) | objid::bigint) in (hashtextextended('payment/{id}', 0), hashtextextended('banks.linked_accounts/{id}', 0))
+                """;
+            while (long.Parse(await server.AskAsync(waiting, PayzoServer.Quiet), System.Globalization.CultureInfo.InvariantCulture) < many)
+            {
+                await Task.Delay(20, Cancelled);
+            }
+        }
+    }
+
+    /// <summary>What a payment in the quiet database would have come to, for both people.</summary>
+    private async Task SetStateAsync(Guid payment, string state) => await server.AskAsync(
+        $"update payments.payments set state = '{state}' where id = '{payment}'; update payments.records set state = '{state}' where payment_id = '{payment}'", PayzoServer.Quiet);
 
     [Fact]
     public async Task Somebody_who_was_paid_before_can_be_paid_again_without_their_number()

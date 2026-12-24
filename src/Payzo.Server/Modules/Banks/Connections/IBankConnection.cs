@@ -118,6 +118,7 @@ internal sealed record LinkReturn(string? Code, string? State, string? Issuer, s
 
 /// <summary>What the bank says once the person has agreed.</summary>
 /// <param name="PersonReference">The bank's lasting reference for this person. It is the same for each of their accounts.</param>
+/// <param name="Name">Their full name, without <see cref="Operations.HiddenCharacters"/>: a connection takes them out.</param>
 /// <param name="IsAdult">Null if the bank doesn't say.</param>
 /// <param name="PhoneMatches">Whether the bank knows the person by the number that Payzo asked about. It never says by which one instead.</param>
 /// <param name="Access">What the connection needs to use the account later. Only the connection can read it. It is a secret.</param>

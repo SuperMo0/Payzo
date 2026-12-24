@@ -66,5 +66,12 @@ internal static class Pay
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("pay")
             .WithTags("Payments")
-            .WithSummary("Approves a prepared payment with the PIN, and sends it. Approving it again gives the same payment.");
+            .WithSummary("Approves a prepared payment with the PIN, and sends it. Approving it again gives the same payment.")
+            .WithDescription(
+                """
+                Nobody pays the same amount to the same person twice without having been asked.
+                While a bank still has to answer about the first payment, this one is refused as `same-payment-underway`.
+                If the first was approved after this one was prepared, and its money has left, this one is refused as `same-payment-since`.
+                Prepare it again then: `samePayment` in the answer says what to ask.
+                """);
 }

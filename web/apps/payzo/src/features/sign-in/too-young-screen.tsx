@@ -7,6 +7,7 @@ import { CalendarHeart } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { usePageTitle } from "@/shared/page-title"
 import { TopRow } from "@/shared/top-row"
+import "@/shared/i18n/step-words"
 import { ADULT } from "./steps"
 
 export function TooYoungScreen() {

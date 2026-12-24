@@ -33,6 +33,8 @@ export class ReleaseServer {
   inTrouble = false
   /** Added to the service worker, to change the browser around it. */
   aroundWorker = ""
+  /** The next request to this address gets through to Payzo, and then the connection breaks before the answer is here. */
+  losesAnswerOf: string | undefined
   /** Whether the answers to these addresses are held back. */
   held: ((path: string) => boolean) | undefined
   /** Addresses that send the browser on to another one. */
@@ -121,6 +123,11 @@ export class ReleaseServer {
     const { status, headers, body } = this.inTrouble
       ? { status: 503, headers: new Headers(), body: "" }
       : await this.file(path, request)
+    if (path === this.losesAnswerOf) {
+      this.losesAnswerOf = undefined
+      request.socket.destroy()
+      return
+    }
     // A browser may forget such a file at any time, so no test counts on what it remembers.
     if (path.startsWith("/assets/")) headers.set("cache-control", "no-store")
     response.writeHead(status, [...headers].flat()) // each cookie on a line of its own
@@ -176,6 +183,7 @@ export class ReleaseServer {
     for (const name of [
       "accept-language",
       "content-type",
+      "idempotency-key",
       "cookie",
       "sec-fetch-site", // the server refuses changes that another site asks for
     ])

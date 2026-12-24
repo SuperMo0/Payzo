@@ -22,12 +22,12 @@ export const LatestPaymentsResponse = /*#__PURE__*/ zod.object({
   "bank": /*#__PURE__*/ zod.string(),
   "ending": /*#__PURE__*/ zod.string()
 }),
-  "at": /*#__PURE__*/ zod.iso.datetime({"offset":true}),
-  "changedAt": /*#__PURE__*/ zod.iso.datetime({"offset":true}),
-  "leftAt": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.iso.datetime({"offset":true})),
-  "backAt": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.iso.datetime({"offset":true})),
+  "at": /*#__PURE__*/ zod.string(),
+  "changedAt": /*#__PURE__*/ zod.string(),
+  "leftAt": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
+  "backAt": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
   "amountBack": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.int()),
-  "usuallyBy": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.iso.datetime({"offset":true})),
+  "usuallyBy": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string()),
   "isOverdue": /*#__PURE__*/ zod.boolean(),
   "isReported": /*#__PURE__*/ zod.boolean()
 }))
