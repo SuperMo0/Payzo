@@ -146,7 +146,7 @@ internal sealed partial class IntentStore(
                 payment.State == PaymentState.Completed, payment.Id descending
             select record).AsNoTracking().FirstOrDefaultAsync(cancellationToken);
         return found is not null && await records.FindAsync(found.PaymentId, cancellationToken) is { } same
-            ? new(same, MayPayAgain: same.State is PaymentState.Settled or PaymentState.Completed, WasPaidSince: found.ApprovedAt <= intent.ExpiresAt)
+            ? new(same, MayPayAgain: same.State is PaymentState.Settled or PaymentState.Completed, WasPaidSince: found.ApprovedAt >= intent.MadeAt)
             : null;
     }
 }

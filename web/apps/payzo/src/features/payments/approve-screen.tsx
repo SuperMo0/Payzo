@@ -158,7 +158,7 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
     if (lock && !isAccepted) return <PaymentsLocked why={lock} />
     const same = isAccepted ? null : data.samePayment
     // The server would refuse this one, whatever they answer. So the next one asks, before anybody types a PIN for this one in vain.
-    if (same?.wasPaidSince)
+    if (same?.wasPaidSince && same.mayPayAgain)
       return <BackToAmount intent={id} because="paidSince" />
     if (same && again !== id) return <AskFirst intent={data} same={same} />
     // One and the same pad from the first digit until there is a page, so that nothing jumps and nobody's focus gets lost.

@@ -92,7 +92,7 @@ export function FindScreen() {
     fault === "foreign"
       ? t("pay.find.invalidText")
       : fault === "start"
-        ? t("pay.find.start", { start })
+        ? t("pay.find.start", { start }) + needsZero
         : missing < 0
           ? `${t("pay.find.tooLong", { count, number })} ${t("pay.find.invalidText")}`
           : undefined

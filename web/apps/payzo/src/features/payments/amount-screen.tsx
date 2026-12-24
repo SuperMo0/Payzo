@@ -2,6 +2,7 @@ import { Amount } from "@payzo/ui/amount"
 import { AmountEntry } from "@payzo/ui/amount-entry"
 import { Button, buttonStyle } from "@payzo/ui/button"
 import { ErrorState } from "@payzo/ui/error-state"
+import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
 import { typedFrom } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
 import { typedAmount } from "@payzo/ui/lib/typed-amount"
@@ -151,6 +152,8 @@ function AmountSteps({ draft }: { draft: Draft }) {
   )
   /** Payzo pays nothing from the bank of this account now. */
   const [isStopped, setStopped] = useState(draft.backBecause === "bankStopped")
+  const hasOtherBank =
+    !account || accounts.data?.some(({ bank }) => bank !== account.bank)
   const [same, setSame] = useState<IntentResponse>()
   const sayItFailed = () => {
     setProblem(t("error.unreachable.whatToDo", { ns: "ui" }))
@@ -313,7 +316,7 @@ function AmountSteps({ draft }: { draft: Draft }) {
         ) : null}
       </AmountEntry>
       <div className="mt-2 flex">
-        {hasNone || isStopped ? (
+        {hasNone || (isStopped && !hasOtherBank) ? (
           // Nothing on this page can help any more, only another account.
           <Link to="/link" className={buttonStyle({ wide: true })}>
             {t(hasNone ? "home.link.button" : "home.accounts.another")}
@@ -344,6 +347,7 @@ function AmountSteps({ draft }: { draft: Draft }) {
 function Next(props: ComponentProps<typeof Button>) {
   const { t } = useTranslation()
   const button = useRef<HTMLDivElement>(null)
+  useFocusOnContentAfter(button)
   return (
     <div ref={button} className="flex grow">
       <Button wide {...props}>
