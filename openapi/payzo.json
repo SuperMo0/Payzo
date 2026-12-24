@@ -3932,7 +3932,8 @@
       "SamePayment": {
         "required": [
           "payment",
-          "mayPayAgain"
+          "mayPayAgain",
+          "wasPaidSince"
         ],
         "type": "object",
         "properties": {
@@ -3940,6 +3941,9 @@
             "$ref": "#/components/schemas/PaymentResponse"
           },
           "mayPayAgain": {
+            "type": "boolean"
+          },
+          "wasPaidSince": {
             "type": "boolean"
           }
         }

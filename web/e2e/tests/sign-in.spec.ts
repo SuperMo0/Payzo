@@ -92,6 +92,13 @@ test("a number that can't have an account is explained, and corrected", async ({
   await expect(page.getByText("تأكد من الرقم.")).toBeVisible()
   await expect(number(page)).toBeFocused()
 
+  // The country's code and six digits, or 0963 944 123 without its 0. Only the person knows.
+  await number(page).fill("963 944 123")
+  await send(page).tap()
+  await expect(page.getByText("تأكد من الرقم.")).toContainText(
+    "إن كان الرقم يبدأ بـ 0963، فاكتب الصفر أيضاً.",
+  )
+
   await number(page).fill(`٠${toArabic(newNumber())}`)
   await expect(page.getByText("تأكد من الرقم.")).toBeHidden()
   await page.keyboard.press("Enter")

@@ -31,7 +31,8 @@ export const SamePayment = /*#__PURE__*/ zod.object({
   "isOverdue": /*#__PURE__*/ zod.boolean(),
   "isReported": /*#__PURE__*/ zod.boolean()
 }),
-  "mayPayAgain": /*#__PURE__*/ zod.boolean()
+  "mayPayAgain": /*#__PURE__*/ zod.boolean(),
+  "wasPaidSince": /*#__PURE__*/ zod.boolean()
 })
 
 export type SamePayment = zod.input<typeof SamePayment>;

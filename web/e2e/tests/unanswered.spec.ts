@@ -1,5 +1,11 @@
 import { expect, mergeTests, type Page } from "@playwright/test"
-import { linkOnScreen, refuse, tapPin } from "../customer.ts"
+import {
+  linkOnScreen,
+  lockOnServer,
+  refuse,
+  signUp,
+  tapPin,
+} from "../customer.ts"
 import {
   balanceOf,
   button,
@@ -226,6 +232,46 @@ test("while nobody knows what became of it, the way back leads to the answer and
   server.letGo()
   await endsWith(page, /^وصلت!?$/)
   // Not for a moment: whoever types a PIN again believes that they pay again.
+  expect(await tookDigits()).toBe(false)
+  await expectPaidOnce(page)
+})
+
+test("whoever unlocks another tab while their approval is on its way finds it as it was", async ({
+  page,
+  context,
+  server,
+  other,
+}) => {
+  const number = await signUp(page)
+  await aboutToPay(page, server, other)
+  const second = await context.newPage()
+  await second.goto(`${server.url}/me`)
+  await expect(title(second)).toHaveText("ملفي")
+  await page.bringToFront()
+  server.holdNext(PAY)
+  await tapPin(page)
+  await expect.poll(() => server.holding).toBe(1)
+  // If this tab asks something while the server has locked the phone, it is locked too. That is another test's story.
+  let unlock = () => {}
+  const isUnlocked = new Promise<void>((resolve) => (unlock = resolve))
+  await page.route("**/payment-intents/*", async (route) => {
+    await isUnlocked
+    await route.continue()
+  })
+  const tookDigits = await notePad(page)
+
+  lockOnServer(number)
+  await second.bringToFront()
+  await second.reload()
+  await second.getByText("لفتح بايزو").waitFor()
+  await tapPin(second)
+  await expect(title(second)).toHaveText("ملفي")
+  unlock()
+  await page.bringToFront()
+
+  await expect(page.getByText("نسأل البنك…").first()).toBeVisible()
+  server.letGo()
+  await endsWith(page, /^وصلت!?$/)
   expect(await tookDigits()).toBe(false)
   await expectPaidOnce(page)
 })

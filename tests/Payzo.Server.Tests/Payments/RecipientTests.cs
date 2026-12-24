@@ -74,8 +74,11 @@ public sealed class RecipientTests(PayzoServer server)
     public async Task A_name_from_a_bank_has_no_signs_in_it_that_nobody_sees()
     {
         var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
-        const string clean = "سلمى الحسيني\u200F"; // Arabic keyboards add this last one, and it does no harm
-        await server.RenameAtTheBankAsync(recipient.Phone, "\u202E سلمى\t\u2066\nالحسيني\u200F\u2069\u2028", "jasmine");
+        // The first of these signs keeps two letters apart, as people write some names. Arabic keyboards add the last one. Both stay.
+        const string clean = "سلمى نور\u200Cالدين\u200F";
+        // The others turn text around, break the line, or have no width, up to the tags at the far end of Unicode.
+        await server.RenameAtTheBankAsync(
+            recipient.Phone, "\uFEFF\u202E سل\u200Bمى\t\u2066\nنور\u200Cال\u2060\u00ADدين\u200F\u2069\U000E0041\u2028", "jasmine");
         Assert.Equal(HttpStatusCode.NoContent, (await recipient.Browser.LinkAsync(server.Bank, "jasmine", Linking.UseAccount)).Status);
 
         Assert.Equal(clean, (await FindAsync(payer.Browser, recipient.Phone)).Body.GetProperty("name").GetString());
