@@ -594,6 +594,14 @@ test("after 'yes', the page with the PIN doesn't say any more that somebody shou
   await pinIsWanted(page)
   await expect(page.getByRole("alert")).toHaveCount(0)
   await expect(page.getByRole("main")).not.toContainText("انتظر الدفعة الأولى")
+
+  // "Yes" was about that one. Then the same is on its way from another window, and the server would refuse this one.
+  intent = answer("sending", false)
+  await page.clock.fastForward(10_000)
+  await expect(sheet(page)).toHaveAccessibleName("انتظر الدفعة الأولى")
+  await expect(
+    page.getByRole("group", { name: "اكتب رقمك السري" }),
+  ).toHaveCount(0)
 })
 
 test("while the same payment from another window is on its way, the page says to wait, and only then that this one is over", async ({

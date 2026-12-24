@@ -296,6 +296,31 @@ test("the same amount to the same person is asked about first, and the strong an
   await expect(sheet(page)).toBeVisible()
 })
 
+test.describe("while the code of the page with the PIN doesn't come", () => {
+  test.use({ serviceWorkers: "block" }) // it would answer in place of `page.route`
+
+  test("only that page says that nobody knows, and the amount is still there on the way back", async ({
+    page,
+    other,
+  }) => {
+    await withBank(page)
+    await page.route(/\/assets\/pay_\.approve[\w.-]*\.js/, (route) =>
+      route.abort(),
+    )
+    await choosePerson(page, other)
+    await tapKeys(page, "100")
+    await button(page, "متابعة").tap()
+    await expect(title(page)).toHaveText("لا نعرف إن أُرسلت الدفعة")
+
+    await page.goBack()
+
+    await expect(page).toHaveURL("/pay/amount")
+    await expect(button(page, "متابعة")).toBeVisible()
+    await expect(amounts(page)).toContainText("100")
+    await expect(page.getByRole("main")).not.toContainText("لا تدفع مرة أخرى")
+  })
+})
+
 test.describe("while the question about the same payment isn't there yet", () => {
   test.use({ serviceWorkers: "block" }) // it would answer in place of `page.route`
 
