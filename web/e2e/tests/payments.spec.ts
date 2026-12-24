@@ -546,7 +546,10 @@ test("when the page of an approval breaks, it says that nobody knows, and never 
 }) => {
   await signUp(page)
   // No payment is below zero, so whoever has to write this one gives up.
-  const same = { payment: payment(1, { amount: -1 }), mayPayAgain: true }
+  const same = {
+    ...{ payment: payment(1, { amount: -1 }), mayPayAgain: true },
+    wasPaidSince: false,
+  }
   await page.route("**/payment-intents/*", (route) =>
     route.fulfill({ json: intentOf({ samePayment: same }) }),
   )

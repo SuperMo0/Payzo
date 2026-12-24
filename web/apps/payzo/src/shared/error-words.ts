@@ -28,7 +28,6 @@ const EXPLAINED = [
   "too-many-intents",
   "too-many-underway",
   "payment-underway",
-  "recipient-changed",
   "over-limit",
 ] as const
 

@@ -26,6 +26,9 @@ const Typed = z.object({
     .check(z.overwrite(toWesternDigits), z.trim(), z.minLength(1)),
 })
 
+/** The country's code, and fewer digits than a number has. Or a number such as 0963 123 456 without its 0: only the person knows. */
+const TOO_SHORT = /^963(\D*\d){0,8}$/
+
 /** What only another number can put right, or a change to this one. */
 const OF_THE_NUMBER = ["invalid-phone", "number-without-telegram"]
 
@@ -70,8 +73,10 @@ export function PhoneScreen() {
       await goTo(signIn)
       return undefined
     } catch (error) {
-      const words = await explain(error)
+      let words = await explain(error)
       const refusal = refusalOf(error)
+      if (refusal === "invalid-phone" && TOO_SHORT.test(phone.current))
+        words = `${words} ${t("refused.needs-zero", { start: inDigits("0963", look) })}`
       if (refusal === "wrong-received-code") return words
       if (OF_THE_NUMBER.includes(refusal ?? "")) setWrong({ phone: words })
       else setProblem(words)

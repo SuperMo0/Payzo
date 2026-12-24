@@ -82,12 +82,17 @@ export function FindScreen() {
   const start = inDigits(START, look)
   const count = Math.abs(missing)
   const number = inDigits(String(count), look)
+  /** 963 is always the country's code. Whoever means a number such as 0963 123 456 finds out here what to do. */
+  const needsZero =
+    missing > 0 && phone.startsWith("963")
+      ? ` ${t("refused.needs-zero", { start: inDigits("0963", look) })}`
+      : ""
   /** More digits don't make it right, so it is said at once. */
   const whatIsWrong =
     fault === "foreign"
       ? t("pay.find.invalidText")
       : fault === "start"
-        ? t("pay.find.start", { start })
+        ? t("pay.find.start", { start }) + needsZero
         : missing < 0
           ? `${t("pay.find.tooLong", { count, number })} ${t("pay.find.invalidText")}`
           : undefined
@@ -177,7 +182,7 @@ export function FindScreen() {
                 if (!whole && !whatIsWrong)
                   setSaid(
                     phone
-                      ? t("pay.find.missing", { count, number })
+                      ? t("pay.find.missing", { count, number }) + needsZero
                       : t("pay.find.empty"),
                   )
                 return
@@ -244,8 +249,15 @@ function PhoneInput({
         aria-invalid={isWrong || undefined}
         className="absolute inset-0 w-full opacity-0"
         value={inDigits(phone, look)}
-        onChange={({ currentTarget: { value } }) => {
+        onChange={({ currentTarget: input }) => {
+          const { value, selectionStart } = input
+          const before = value.slice(0, selectionStart ?? value.length)
           onType(value)
+          // What doesn't count is taken out again, and then the browser would put the next digit at the end.
+          const place = digitsIn(before).length
+          queueMicrotask(() => {
+            input.setSelectionRange(place, place)
+          })
         }}
         // The keys below would take each digit a second time.
         onKeyDown={(event) => {
