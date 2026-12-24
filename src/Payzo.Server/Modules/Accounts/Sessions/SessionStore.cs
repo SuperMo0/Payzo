@@ -13,6 +13,7 @@ using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Passkeys;
 using Payzo.Server.Modules.Accounts.SignIn;
+using Payzo.Server.Modules.Notifications.Contracts;
 
 namespace Payzo.Server.Modules.Accounts.Sessions;
 
@@ -35,6 +36,9 @@ internal sealed class SessionStore(
 
     private const string LastUsed = "last_used";
 
+    /// <summary>Where a request keeps the key in its cookie, if it came with one to an endpoint that doesn't ask who it is.</summary>
+    private static readonly object CameWith = new();
+
     /// <summary>Often enough to count days without use, and rare enough to cost nothing.</summary>
     private static readonly TimeSpan NoteUseEvery = TimeSpan.FromHours(1);
 
@@ -53,7 +57,7 @@ internal sealed class SessionStore(
         NoteUse(ticket, now);
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var (unused, longest) = Oldest(now);
+        var (unused, longest) = lifetimes.Value.Oldest(now);
         await database.Sessions
             .Where(old => old.LastUsedAt <= unused || old.SignedInAt <= longest)
             .ExecuteDeleteAsync(cancellationToken);
@@ -66,7 +70,33 @@ internal sealed class SessionStore(
             """,
             cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await SilenceWhoWasHereAsync(database, customerId, httpContext, cancellationToken);
         return key;
+    }
+
+    /// <summary>
+    /// If somebody else was signed in on this phone until now, what concerns them doesn't come here any more. Their session stays, as
+    /// docs/adr/0003-signing-in.md explains, but nobody has its cookie here now.
+    /// </summary>
+    private static async Task SilenceWhoWasHereAsync(AccountsDbContext database, Guid customerId, HttpContext httpContext, CancellationToken cancellationToken)
+    {
+        if (httpContext.Items[CameWith] is not string before)
+        {
+            return;
+        }
+
+        var hash = HashOf(before);
+        Session? other;
+        await using (await database.Database.BeginTransactionAsync(cancellationToken))
+        {
+            await database.Database.ExecuteSqlAsync($"select set_config({KeyHashSetting}, {hash}, true)", cancellationToken);
+            other = await database.Sessions.AsNoTracking().SingleOrDefaultAsync(session => session.KeyHash == hash && session.CustomerId != customerId, cancellationToken);
+        }
+
+        if (other is not null)
+        {
+            await httpContext.RequestServices.GetRequiredService<INotifiedPhones>().ForgetAsync(other.CustomerId, other.Id, cancellationToken);
+        }
     }
 
     /// <summary>
@@ -80,6 +110,7 @@ internal sealed class SessionStore(
         if (endpoint?.GetMetadata<IAuthorizeData>() is null
             || (endpoint.GetMetadata<IAllowAnonymous>() is not null && endpoint.GetMetadata<AsksWhoIsSignedIn>() is null))
         {
+            httpContext.Items[CameWith] = key;
             return null;
         }
 
@@ -106,7 +137,7 @@ internal sealed class SessionStore(
             return null;
         }
 
-        var (unused, longest) = Oldest(now);
+        var (unused, longest) = lifetimes.Value.Oldest(now);
         var lastUsed = LastUseOf(ticket);
         if (lastUsed <= unused || ticket.Properties.IssuedUtc <= longest)
         {
@@ -129,7 +160,7 @@ internal sealed class SessionStore(
         return ticket;
     }
 
-    /// <summary>Signs this phone out, and forgets its Face ID.</summary>
+    /// <summary>Signs this phone out, and forgets its Face ID and where its notifications go.</summary>
     public async Task RemoveAsync(string key, HttpContext httpContext, CancellationToken cancellationToken)
     {
         var database = httpContext.RequestServices.GetRequiredService<AccountsDbContext>();
@@ -138,6 +169,8 @@ internal sealed class SessionStore(
         await database.Sessions.Where(session => session.KeyHash == hash).ExecuteDeleteAsync(cancellationToken);
         await database.DeleteUnusedPasskeysAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        var services = httpContext.RequestServices;
+        await services.GetRequiredService<INotifiedPhones>().ForgetAsync(services.GetRequiredService<CurrentCustomer>().Id, services.GetRequiredService<CurrentSession>().Id, cancellationToken);
     }
 
     /// <summary>What a session says about whoever uses it: two ids, and nothing about the person.</summary>
@@ -165,10 +198,6 @@ internal sealed class SessionStore(
 
     private static DateTimeOffset LastUseOf(AuthenticationTicket ticket) =>
         DateTimeOffset.Parse(ticket.Properties.GetString(LastUsed)!, CultureInfo.InvariantCulture);
-
-    /// <summary>A session is over if it was last used, or began, at these times or before.</summary>
-    private (DateTimeOffset Unused, DateTimeOffset Longest) Oldest(DateTimeOffset now) =>
-        (now - lifetimes.Value.Unused, now - lifetimes.Value.Longest);
 
     private static string HashOf(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
 }

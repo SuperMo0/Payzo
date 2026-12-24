@@ -8,6 +8,7 @@ using Payzo.Server.Modules.Accounts;
 using Payzo.Server.Modules.Admin;
 using Payzo.Server.Modules.Banks;
 using Payzo.Server.Modules.Ledger;
+using Payzo.Server.Modules.Notifications;
 using Payzo.Server.Modules.Payments;
 using Payzo.Server.Modules.Shops;
 using Payzo.Server.Operations;
@@ -32,6 +33,7 @@ public sealed class Program
             new LedgerModule(),
             new ShopsModule(),
             new AdminModule(),
+            new NotificationsModule(),
         ];
 
         var builder = WebApplication.CreateBuilder(args);

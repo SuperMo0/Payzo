@@ -40,6 +40,13 @@ internal sealed class Keys
     /// </summary>
     public string BankArchive { get; init; } = "";
 
+    /// <summary>
+    /// Show Google, Apple and the others who carry notifications that they come from Payzo (RFC 8292): certificates in PEM, each with
+    /// its private elliptic key (P-256). A phone takes notifications only with the key that it was given when it switched them on.
+    /// New ones get the first, so a new key moves in at the front, and the old one stays behind it until the phones have changed.
+    /// </summary>
+    public string[] Push { get; init; } = [];
+
     /// <summary>What NIST asks for at least (SP 800-57, table 2).</summary>
     private const int ShortestKey = 2048;
 
@@ -91,6 +98,7 @@ internal sealed class Keys
                 (nameof(BankConnection), WhatIsWrongWithCertificate(options.BankConnection)),
                 .. options.BankMessages.DefaultIfEmpty("").Select((pem, i) => ($"{nameof(BankMessages)}:{i}", WhatIsWrongWithCertificate(pem, isElliptic: true))),
                 (nameof(BankArchive), WhatIsWrongWithArchive(options)),
+                .. options.Push.DefaultIfEmpty("").Select((pem, i) => ($"{nameof(Push)}:{i}", WhatIsWrongWithCertificate(pem, isElliptic: true))),
             ];
             string[] failures = [.. from one in found where one.Wrong is not null select $"Keys:{one.Setting} {one.Wrong}"];
             return failures is [] ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

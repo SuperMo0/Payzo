@@ -4,6 +4,7 @@
 #
 #   http://localhost:8080   the app
 #   http://localhost:3000   Grafana: traces, metrics and logs
+#   http://localhost:8025   the inbox: every notification that would go to a phone
 #
 # The app sends people to the test bank by itself, at http://test-bank.localhost:8090.
 #
@@ -93,6 +94,50 @@ services:
 
   server-2:
     <<: *server
+
+  # Publishes what the servers have saved, and tells people what happened. The same program with a user of its own in the database.
+  # Payments don't need it: if it or Kafka stands still, notifications come late.
+  worker:
+    <<: *server
+    environment:
+      <<: *server-environment
+      RunsAs: Worker
+      ConnectionStrings__Payzo: Host=postgres;Database=payzo;Username=payzo_worker;Password=local-only-worker;Maximum Pool Size=10
+      ConnectionStrings__Kafka: kafka:9092
+      Push__Inbox: smtp://inbox:1025
+
+  # One small server, without another one that has a copy. What it loses, the database still has for a week:
+  #
+  #   docker compose run --rm worker events send-again
+  #
+  # This image is Kafka compiled ahead of time, which its makers offer for development. It starts at once and needs less memory.
+  kafka:
+    image: apache/kafka-native:4.4.0
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://localhost:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # By itself it wants three copies of what it remembers about readers, and there is only one server.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "9092"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  # Takes every message of the worker, and shows them. Nothing leaves this computer.
+  inbox:
+    image: axllent/mailpit:v1.35
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PAYZO_INBOX_PORT:-8025}:8025"
 
   # Creates or updates the tables, then stops. Only this step signs in as their owner.
   migrate:

@@ -54,6 +54,7 @@ internal static class SessionExtensions
         services.AddSingleton<SessionLock>();
         services.AddScoped<CurrentSession>();
         services.AddScoped<ICurrentPhone>(provider => provider.GetRequiredService<CurrentSession>());
+        services.AddScoped<ISignedInPhones, SignedInPhones>();
         services.AddScoped<IAuthorizationHandler, IsUnlockedHandler>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, LockedAnswer>();
         services.AddAuthorizationBuilder().SetDefaultPolicy(

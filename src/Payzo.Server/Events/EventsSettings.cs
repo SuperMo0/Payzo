@@ -29,7 +29,7 @@ internal sealed class EventsSettings
     public TimeSpan GiveUpAfter { get; init; } = TimeSpan.FromDays(1);
 
     /// <summary>How long what was set aside waits for somebody.</summary>
-    [Range(typeof(TimeSpan), "7.00:00:00", "365.00:00:00")]
+    [Range(typeof(TimeSpan), "7.00:00:00", "45.00:00:00")]
     public TimeSpan KeepSetAsideFor { get; init; } = TimeSpan.FromDays(30);
 
     /// <summary>Stands before each name in Kafka, so that several Payzos can share one, as the tests do.</summary>
