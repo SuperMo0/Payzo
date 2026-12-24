@@ -316,7 +316,7 @@ function AmountSteps({ draft }: { draft: Draft }) {
         ) : null}
       </AmountEntry>
       <div className="mt-2 flex">
-        {hasNone || (isStopped && !hasOtherBank && !amount) ? (
+        {hasNone || (isStopped && !hasOtherBank) ? (
           // Nothing on this page can help any more, only another account.
           <Link to="/link" className={buttonStyle({ wide: true })}>
             {t(hasNone ? "home.link.button" : "home.accounts.another")}

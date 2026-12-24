@@ -596,6 +596,32 @@ test("after 'yes', the page with the PIN doesn't say any more that somebody shou
   await expect(page.getByRole("main")).not.toContainText("انتظر الدفعة الأولى")
 })
 
+test("while the same payment from another window is on its way, the page says to wait, and only then that this one is over", async ({
+  page,
+}) => {
+  await signUp(page)
+  await page.clock.install()
+  const answer = (state: PaymentDetails["state"], mayPayAgain: boolean) =>
+    intentOf({
+      samePayment: {
+        ...{ payment: payment(1, { state }), mayPayAgain, wasPaidSince: true },
+      },
+    })
+  let intent = answer("checking", false)
+  await page.route("**/payment-intents/*", (route) =>
+    route.fulfill({ json: intent }),
+  )
+  await page.goto(`/pay/approve/${idOf(0)}`)
+  await expect(sheet(page)).toHaveAccessibleName("انتظر الدفعة الأولى")
+
+  intent = answer("completed", true)
+  await page.clock.fastForward(10_000)
+
+  await expect(sheet(page)).toBeHidden()
+  await expect(title(page)).toHaveText("لم تعد هذه الدفعة هنا")
+  await expect(page.getByRole("link", { name: "لمن ترسل؟" })).toBeVisible()
+})
+
 test("a time that makes no sense is left out, and everything else is there", async ({
   page,
 }) => {

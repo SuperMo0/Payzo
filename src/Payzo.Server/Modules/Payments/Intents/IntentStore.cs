@@ -141,7 +141,7 @@ internal sealed partial class IntentStore(
             join record in database.Records on payment.Id equals record.PaymentId
             where payment.RecipientId == intent.RecipientId && payment.Amount == intent.Amount
                 && (payment.State == PaymentState.Sending || payment.State == PaymentState.Checking || payment.State == PaymentState.Settled
-                    || (payment.State == PaymentState.Completed && record.ChangedAt > aMomentAgo))
+                    || (payment.State == PaymentState.Completed && (record.ChangedAt > aMomentAgo || payment.ApprovedAt >= intent.MadeAt)))
             orderby payment.State == PaymentState.Completed || payment.State == PaymentState.Settled, payment.ApprovedAt < intent.MadeAt,
                 payment.State == PaymentState.Completed, payment.Id descending
             select record).AsNoTracking().FirstOrDefaultAsync(cancellationToken);

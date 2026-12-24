@@ -182,7 +182,7 @@ export function FindScreen() {
                 if (!whole && !whatIsWrong)
                   setSaid(
                     phone
-                      ? t("pay.find.missing", { count, number })
+                      ? t("pay.find.missing", { count, number }) + needsZero
                       : t("pay.find.empty"),
                   )
                 return
