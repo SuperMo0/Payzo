@@ -595,7 +595,8 @@ public sealed class PayTests(PayzoServer server)
     [Fact]
     public async Task Of_two_payments_an_intent_names_the_one_that_nobody_was_asked_about()
     {
-        await using var copy = server.Start(settings: server.QuietDatabase); // it doesn't send, so the test says how they stand
+        // It doesn't send, so the test says how they stand. And what nobody was asked about counts, however long ago it arrived.
+        await using var copy = server.Start(settings: [server.QuietDatabase, ("Payments:AskAgainFor", "00:00:00")]);
         var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
         var old = await payer.PayAsync(recipient, 50_000);
         await SetStateAsync(old, "settled");

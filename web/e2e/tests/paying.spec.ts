@@ -457,6 +457,7 @@ test("an account that is removed while its payment waits for the PIN says so, an
   await expect(alert(page)).toContainText("ادفع من حساب في بنك آخر.")
   await expect(link("اربط حساباً آخر")).toHaveAttribute("href", "/link")
   await expect(button(page, "متابعة")).toBeHidden()
+  await expect(page.getByRole("main")).toBeFocused() // the button that they tapped is gone
   await page.unroute(intents)
   await tapKeys(page, "0") // another payment can be possible
   await expect(link("اربط حساباً آخر")).toBeHidden()
@@ -527,6 +528,7 @@ test("when Payzo can't pay from one of the banks any more, or to it, the page sa
   await page.route("**/api/v1/payment-intents", stopped)
   await button(page, "متابعة").tap()
   await expect(alert(page)).toHaveText(bankStopped) // it says the same before anybody types a PIN
+  await expect(button(page, "متابعة")).toBeVisible() // there is another bank, so nobody has to link one
   await page.unroute("**/api/v1/payment-intents")
   await page.getByRole("button", { name: "غيّر الحساب الذي ترسل منه" }).tap()
   await sheet(page).getByRole("button", { name: CLOUD }).tap()
