@@ -30,17 +30,21 @@ export class ServerError extends Error {
   readonly problem: ProblemDetails | undefined
   /** How long to wait before the next try, when the server said so. */
   readonly retryAfterSeconds: number | undefined
+  /** All of it, for what only one screen understands, such as how often a wrong PIN can still be typed. It checks that. */
+  readonly answer: { headers: Headers; body: unknown }
 
   constructor(
     status: number,
     problem: ProblemDetails | undefined,
-    retryAfterSeconds?: number,
+    answer: { headers: Headers; body: unknown },
   ) {
     super(problem?.title ?? `The server answered ${status}`)
     this.name = "ServerError"
     this.status = status
     this.problem = problem
-    this.retryAfterSeconds = retryAfterSeconds
+    this.retryAfterSeconds =
+      Number(answer.headers.get("Retry-After")) || undefined
+    this.answer = answer
   }
 }
 
@@ -55,14 +59,14 @@ export async function send<T>(
   url: string,
   { schema, ...init }: RequestOptions,
 ): Promise<T> {
-  const { status, ok, retryAfter, text } = await exchange(url, init)
+  const { status, ok, headers, text } = await exchange(url, init)
   const body = parseJson(text)
   if (!ok) {
     const problem = ProblemDetails.safeParse(body).data
     // Payzo itself says it with a name of its own, such as when Telegram is down.
     if (NO_SERVER.includes(status) && !problem?.type?.startsWith(PROBLEMS))
       throw new UnreachableError({ timedOut: false })
-    throw new ServerError(status, problem, Number(retryAfter) || undefined)
+    throw new ServerError(status, problem, { headers, body })
   }
   if (!schema) return undefined as T
 
@@ -74,19 +78,18 @@ export async function send<T>(
 
 async function exchange(url: string, { signal, ...init }: RequestInit) {
   const timeout = AbortSignal.timeout(TIMEOUT_MS)
-  const headers = new Headers(init.headers)
-  headers.set("Accept-Language", document.documentElement.lang)
+  const sent = new Headers(init.headers)
+  sent.set("Accept-Language", document.documentElement.lang)
   try {
     const response = await fetch(url, {
       ...init,
-      headers,
+      headers: sent,
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
-    const { status, ok } = response
-    const retryAfter = response.headers.get("Retry-After")
+    const { status, ok, headers } = response
     const text = await response.text()
     onlineManager.setOnline(true)
-    return { status, ok, retryAfter, text }
+    return { status, ok, headers, text }
   } catch (cause) {
     if (signal?.aborted) throw cause // the app itself no longer wants the answer
     if (!timeout.aborted) checkConnection()

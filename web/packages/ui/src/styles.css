@@ -22,6 +22,19 @@
   border: 1px solid transparent;
 }
 
+/* The ball on the page after sending. It says "done". */
+@utility ball-night {
+  background-image: var(--ball-night);
+  border-radius: 50%;
+  color: var(--on-structure);
+}
+
+/* A field on a panel, for a row that isn't finished yet. What stands on it stands out from it again. */
+@utility stands-out {
+  --control: var(--surface);
+  background-color: var(--raised);
+}
+
 /* An orange ball. It keeps its colour in high contrast, where it would disappear. */
 @utility ball {
   border-radius: 50%;
@@ -40,11 +53,14 @@
  * whole panel leaves a thin line there, where the edge falls between two pixels. What is below begins well above
  * the end of the rest, or a line would show between the two while the bar grows.
  */
+:root {
+  --seat-shape: url("./seat.svg");
+}
 @utility seat {
   --beside: calc(50% - var(--seat) * 19.9) var(--seat);
   --whole: linear-gradient(#000 0 0) no-repeat;
   mask:
-    url("./seat.svg") 50% 0 / calc(var(--seat) * 40) var(--seat) no-repeat,
+    var(--seat-shape) 50% 0 / calc(var(--seat) * 40) var(--seat) no-repeat,
     var(--whole) 0 0 / var(--beside),
     var(--whole) 100% 0 / var(--beside),
     var(--whole) 0 100% / 100% calc(100% - var(--seat) * 0.72);
@@ -69,6 +85,25 @@
   --ink: var(--on-structure);
   --muted: var(--on-structure-quiet);
   color: var(--ink);
+}
+
+/* What moves in a row of things, such as the digits of a PIN, begins in one after the other. */
+@utility stagger {
+  :nth-child(2) > & {
+    animation-delay: 60ms;
+  }
+  :nth-child(3) > & {
+    animation-delay: 120ms;
+  }
+  :nth-child(4) > & {
+    animation-delay: 180ms;
+  }
+  :nth-child(5) > & {
+    animation-delay: 240ms;
+  }
+  :nth-child(6) > & {
+    animation-delay: 300ms;
+  }
 }
 
 /* Keeps every character in the order it was typed. Otherwise "٠٩٤٤ ١٢٣" shows as "١٢٣ ٠٩٤٤". */
@@ -111,6 +146,7 @@
   .lucide-arrow-right,
   .lucide-arrow-up-right,
   .lucide-arrow-down-left,
+  .lucide-undo-2,
   .lucide-chevron-left,
   .lucide-chevron-right {
     @variant rtl {

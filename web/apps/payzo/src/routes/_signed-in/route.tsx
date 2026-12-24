@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router"
 import { UnlockFirst } from "@/features/lock/unlock-first"
-import { whoIsSignedIn } from "@/shared/api/session"
+import { useLock, whoIsSignedIn } from "@/shared/api/session"
 import { CheckingSession, SessionError } from "@/shared/session-screens"
 
 /** Every screen for customers goes into this folder. Without one signed in, the sign-in takes its place. */
@@ -23,9 +23,10 @@ export const Route = createFileRoute("/_signed-in")({
 })
 
 function SignedIn() {
+  const person = useLock(({ person }) => person)
   return (
     <UnlockFirst>
-      <Outlet />
+      <Outlet key={person} />
     </UnlockFirst>
   )
 }

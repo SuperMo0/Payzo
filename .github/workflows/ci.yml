@@ -19,10 +19,10 @@ env:
   TESTINGPLATFORM_TELEMETRY_OPTOUT: "1"
 
 jobs:
-  server:
-    name: Server
+  server-code:
+    name: Server code
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,6 +36,10 @@ jobs:
           global-json-file: global.json
           cache: true
           cache-dependency-path: "**/packages.lock.json"
+      # For the script that looks at the licences. The same version as everywhere else.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
       - run: dotnet restore --locked-mode
       - name: Licences of the packages
         run: node scripts/server-licences.mjs
@@ -43,8 +47,57 @@ jobs:
         run: dotnet build --no-restore
       - name: Formatting and code style
         run: dotnet format --no-restore --verify-no-changes
+
+  # Each part has a computer of its own, with a PostgreSQL and a Redis of its own.
+  server-part:
+    name: Server tests (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false # so that one run shows every mistake
+      matrix:
+        # The last part takes all that the others don't, so a new test always runs somewhere.
+        include:
+          - part: payments
+            tests: --filter-namespace Payzo.Server.Tests.Payments
+          - part: banks
+            tests: --filter-namespace Payzo.Server.Tests.Banks
+          - part: all others
+            tests: --filter-not-namespace Payzo.Server.Tests.Payments --filter-not-namespace Payzo.Server.Tests.Banks
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/packages.lock.json"
+      # Some tests open kept messages of banks with a script.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: dotnet restore --locked-mode
+      - run: dotnet build --no-restore
       - name: Test on a real PostgreSQL and Redis
-        run: dotnet test --no-build
+        run: dotnet test --no-build $TESTS
+        env:
+          TESTS: ${{ matrix.tests }} # without quotes above, because these are several words
+
+  # One check for the code and all parts of its tests.
+  server:
+    name: Server
+    needs: [server-code, server-part]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every part is green
+        run: test "$CODE $TESTS" = "success success"
+        env:
+          CODE: ${{ needs.server-code.result }}
+          TESTS: ${{ needs.server-part.result }}
 
   web:
     name: Web app

@@ -10,7 +10,7 @@ export const PeoplePaidResponse = /*#__PURE__*/ zod.object({
   "people": /*#__PURE__*/ zod.array(/*#__PURE__*/ zod.object({
   "name": /*#__PURE__*/ zod.string(),
   "lastPayment": /*#__PURE__*/ zod.uuid(),
-  "lastPaidAt": /*#__PURE__*/ zod.iso.datetime({"offset":true})
+  "lastPaidAt": /*#__PURE__*/ zod.string()
 }))
 })
 

@@ -67,7 +67,7 @@ test("while the app stays open, a new release waits until the person wants it", 
   await expect(offer(page)).toBeVisible()
   // Nothing has changed yet, and screens not opened before still work.
   await tab(page, "الدفع").tap()
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("الدفع")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("لمن ترسل؟")
   await tab(page, RELEASES.first).tap()
 
   await later(page).tap()
@@ -242,7 +242,7 @@ test("a release that is only half there isn't offered, and the old one goes on",
 
   server.reachable = false
   await page.goto(`${server.url}/pay`)
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("الدفع")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("لمن ترسل؟")
 
   // Once the release is complete, the next opening finds it.
   server.reachable = true
@@ -280,7 +280,7 @@ test("when the browser can't read what it has kept, the app comes from the serve
   await openAndKeep(page, server.url)
 
   await page.goto(`${server.url}/pay`)
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("الدفع")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("لمن ترسل؟")
 })
 
 test("the server can send somebody on to another screen", async ({
@@ -391,7 +391,9 @@ test.describe("in a browser without a service worker", () => {
 
     await loadAgain(page).tap()
     await expect(tab(page, RELEASES.next)).toBeVisible()
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("الدفع")
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "لمن ترسل؟",
+    )
   })
 
   test("without internet, loading again never leaves the person without the app", async ({
@@ -412,6 +414,8 @@ test.describe("in a browser without a service worker", () => {
 
     server.reachable = true
     await loadAgain(page).tap()
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("الدفع")
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "لمن ترسل؟",
+    )
   })
 })

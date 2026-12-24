@@ -10,6 +10,7 @@ import { setHasPasskey, useLock } from "@/shared/api/session"
 import { useErrorWords } from "@/shared/error-words"
 import { isMissingFile } from "@/shared/releases/missing-file"
 import { recordError } from "@/shared/telemetry/record-error"
+import "@/shared/i18n/customer-words"
 
 const loadPasskeys = () => import("./passkeys")
 

@@ -4,6 +4,7 @@ import { PinPad } from "@payzo/ui/pin-pad"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { recordProblem, refusalOf } from "@/shared/api/problem-of"
+import "@/shared/i18n/step-words"
 
 type ChoosePinProps = {
   title: string

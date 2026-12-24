@@ -481,7 +481,7 @@ public sealed class SendingLimitTests(PayzoServer server)
     private static DateTimeOffset RenewsAt(JsonElement limit, string period) => limit.GetProperty(period).GetProperty("renewsAt").GetDateTimeOffset();
 
     /// <summary>Takes every PIN for a payment. For everything else it is as strict as always.</summary>
-    private sealed class AnyPinPays(Proofs right) : IApprovals
+    internal sealed class AnyPinPays(Proofs right) : IApprovals
     {
         public Task<IResult> AskPhoneAsync(ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken) =>
             right.AskPhoneAsync(subject, context, cancellationToken);

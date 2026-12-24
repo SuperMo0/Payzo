@@ -13,7 +13,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | QR codes are read strictly: format, checksum, length | 1.3.3, 2.2.1 | #41 | |
 | Bank messages are checked against their schema, with external entities off | 1.5.1 | #32, #34, #36 | `BalanceMessageTests.cs`, for balances; `PaymentCodeTests.cs` and `PaymentGatewayTests.cs`, for payments |
 | The server checks every field again, and refuses fields it doesn't know | 2.2.1, 2.2.2, 15.3.3 | every ticket | `ErrorTests.cs`, and the tests of each endpoint |
-| A payment's steps happen in order, and each once | 2.3.1 | #34, #36 | `VerdictTests.cs`, `SlowPaymentTests.cs`, `EndingTests.cs`, `LedgerTests.cs` |
+| A payment's steps happen in order, and each once | 2.3.1 | #34, #36 | `VerdictTests.cs`, `SlowPaymentTests.cs`, `EndingTests.cs`, `LedgerTests.cs`, `unanswered.spec.ts` |
 | Limits hold, also for 50 payments at the same moment | 2.3.2, 2.3.4, 15.4.2 | #37 | `SendingLimitTests.cs` |
 | A payment is saved whole or not at all | 2.3.3 | #34 | `PayTests.cs`, `CarryingTests.cs` |
 | Money moves in entries that add up to zero, one after the other, and the database refuses to change one | 2.3.3, 15.4.2 | #34 | `LedgerTests.cs`, `LedgerExampleTests.cs` |
@@ -89,7 +89,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | Linking a bank follows FAPI 2.0 (ADR 0004) | 10.1.1 to 10.2.3, 10.5.1 to 10.5.4 | #32 | `LinkTests.cs`, `web/e2e/tests/link.spec.ts` |
 | The test bank's server: exact return addresses, codes for one minute, pushed requests, bound tokens | 10.4.1 to 10.4.16 | #32, #34 | `GatewayTests.cs`; `PaymentGatewayTests.cs`, for the token that stands for no person |
 | Staff sign in with the authorization code flow and PKCE | 10.2.1, 10.4.6 | #45 | |
-| Every key has a purpose, an owner and a way to change it | 11.1.1, 11.1.2, 13.1.4 | #29, #58 | ADR 0002, `KeysTests.cs`, `EncryptionTests.cs` |
+| Every key has a purpose, an owner and a way to change it | 11.1.1, 11.1.2, 13.1.4 | #29, #58 | ADR 0002, ADR 0010, `KeysTests.cs`, `EncryptionTests.cs` |
 | Encryption comes from the platform, never from us | 11.2.1, 11.3.1 to 11.3.3 | #29 | `PersonalDataEncryption.cs`, `EncryptionTests.cs` |
 | PINs are hashed with Argon2id | 11.4.2 | #29 | `Pins.cs` |
 | Random values that must not be guessed have 128 bits | 11.5.1 | #29, #34, #41 | `SessionStore.cs` and `SignInAttempts.cs`, with 256 |
@@ -100,7 +100,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 |---|---|---|---|
 | TLS on every connection that leaves a machine, also to the database | 12.1.1, 12.2.1, 12.3.1 to 12.3.4 | #58 | |
 | Payzo and the banks show each other certificates | 12.1.3, 12.3.5 | #32, #58 | `GatewayTests.cs`, `web/e2e/tests/bank-door.spec.ts` |
-| The server's database role can do only what a migration grants | 13.2.2 | #25 | `deploy/postgres/init.sql` |
+| The server's database role can do only what a migration grants | 13.2.2 | #25 | `deploy/postgres/init.sql`; `KeptMessageTests.cs`: it adds messages of banks and can't read them |
 | Secrets come from Secret Manager, and signing keys never leave KMS | 13.3.1 to 13.3.4 | #45, #58 | |
 | Production has no debug pages, and nothing of ours that watches it is public | 13.4.2, 13.4.5 | #56, #58 | |
 
@@ -108,10 +108,10 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| It is encrypted in the database, also emails, notes and bank messages | 14.2.4 | #29, #31, #32, #34, #36, #39 | `EncryptionTests.cs`, for names, numbers and PINs, `PasskeyTests.cs`; `LinkedAccountTests.cs`, for bank accounts; `PayTests.cs`, for payments and notes |
-| It is never in an address | 14.2.1 | every ticket | `personal-data.spec.ts`, `LinkTests.cs` |
+| It is encrypted in the database, also emails, notes and bank messages | 14.2.4 | #29, #31, #32, #34, #36, #39 | `EncryptionTests.cs`, for names, numbers and PINs, `PasskeyTests.cs`; `LinkedAccountTests.cs`, for bank accounts; `PayTests.cs`, for payments and notes; `KeptMessageTests.cs`, for the messages of banks |
+| It is never in an address | 14.2.1 | every ticket | `personal-data.spec.ts`, `LinkTests.cs`, `paying.spec.ts` |
 | Account numbers, and for staff also names, are masked until there is a reason | 14.2.6 | #34, #45 | `PayTests.cs`: only the last four digits, and only of one's own |
-| Answers aren't stored, and nothing personal stays in the browser, or on the screen of a locked app | 14.3.1 to 14.3.3 | #28, #31, #32, #60 | `offline.spec.ts`, `session.spec.ts`, `lock.spec.ts`, `balance.spec.ts` |
+| Answers aren't stored, and nothing personal stays in the browser, or on the screen of a locked app | 14.3.1 to 14.3.3 | #28, #31, #32, #60 | `offline.spec.ts`, `session.spec.ts`, `lock.spec.ts`, `balance.spec.ts`, `paying.spec.ts` |
 | A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #33, #44, #61 | `UnusedPermissionTests.cs` and `RemoveAccountTests.cs`, for the tokens of bank accounts |
 
 ## Our code and its parts (V15)
@@ -126,7 +126,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| Personal data is masked, and can't get into the audit log | 16.2.5 | #25, #34, #56 | `ConsoleTests.cs`, `PersonalDataTests.cs`, `AuditLogTests.cs`, `personal-data.spec.ts` |
+| Personal data is masked, and can't get into the audit log | 16.2.5 | #25, #34, #56 | `ConsoleTests.cs`, `PersonalDataTests.cs`, `AuditLogTests.cs`, `personal-data.spec.ts`; `KeptMessageTests.cs`, for the messages of banks |
 | Signing in, refusals, approvals and staff actions are recorded | 16.3.1 to 16.3.3 | #29, #31, #34, #45 | `SignInLogTests.cs`, for signing in, unlocking and approving; `PayTests.cs`, for what the audit log keeps of a payment; `PaymentLogTests.cs`, for how many went over a limit |
 | Nobody can change the audit log unnoticed (ADR 0006) | 16.4.2, 16.4.3 | #45 | |
 | Errors tell strangers nothing about the inside | 16.5.1, 16.5.4 | #25 | `ErrorTests.cs` |

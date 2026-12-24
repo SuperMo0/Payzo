@@ -5,6 +5,7 @@ using Payzo.Server.Modules.Banks.Balances;
 using Payzo.Server.Modules.Banks.Connections;
 using Payzo.Server.Modules.Banks.Connections.Gateway;
 using Payzo.Server.Modules.Banks.Contracts;
+using Payzo.Server.Modules.Banks.Keeping;
 using Payzo.Server.Modules.Banks.Keys;
 using Payzo.Server.Modules.Banks.Linking;
 using Payzo.Server.Modules.Banks.Paying;
@@ -26,6 +27,7 @@ internal sealed partial class BanksModule : IModule
         builder.Services.AddSingleton<SignedMessages>();
         builder.Services.AddSingleton<PublishedKeys>();
         builder.AddGateways();
+        builder.Services.AddScoped<KeptMessages>();
         builder.Services.AddScoped<BankConnections>();
         builder.Services.AddScoped<LinkedAccounts>();
         builder.Services.AddScoped<IPaymentAccounts, PaymentAccounts>();
@@ -45,6 +47,7 @@ internal sealed partial class BanksModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
         SayWhoCanPay(api.ServiceProvider.GetRequiredService<IOptions<BanksSettings>>().Value, api.ServiceProvider.GetRequiredService<ILogger<BanksModule>>());
+        MessagesAreKept(api.ServiceProvider.GetRequiredService<ILogger<BanksModule>>(), api.ServiceProvider.GetRequiredService<IBankingKeys>().Archive.KeyId);
         api.MapGetBanks();
         api.MapGetLinkedAccounts();
         api.MapStartLink();
@@ -86,6 +89,12 @@ internal sealed partial class BanksModule : IModule
 
     [LoggerMessage(LogLevel.Warning, "No payment starts or ends at the banks behind {Connection} ({Setting}): {Banks}. It hasn't shown {MissingRules}.", EventName = "BanksWithoutPayments")]
     private static partial void NoPayments(ILogger logger, string connection, string setting, string banks, string missingRules);
+
+    /// <summary>
+    /// Said when the server starts. With another certificate than its owner thinks, nobody would notice that every message from then on is lost.
+    /// </summary>
+    [LoggerMessage(LogLevel.Information, "Messages between Payzo and banks about payments are kept for the private key with the fingerprint {ArchiveKey}.", EventName = "BankArchiveKey")]
+    private static partial void MessagesAreKept(ILogger logger, string archiveKey);
 
     /// <summary>The settings can't mix test money and real money. Without any bank there is no real money either.</summary>
     private sealed class Money(IOptions<BanksSettings> settings) : IMoney

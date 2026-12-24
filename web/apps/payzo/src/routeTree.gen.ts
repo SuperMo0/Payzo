@@ -13,6 +13,7 @@ import { Route as SignedInRouteRouteImport } from './routes/_signed-in/route'
 import { Route as VisitorRouteRouteImport } from './routes/_visitor/route'
 import { Route as SignedInIndexRouteImport } from './routes/_signed-in/index'
 import { Route as SignedInSplatRouteImport } from './routes/_signed-in/$'
+import { Route as SignedInPayingRouteImport } from './routes/_signed-in/_paying'
 import { Route as SignedInActivityRouteImport } from './routes/_signed-in/activity'
 import { Route as SignedInLinkRouteImport } from './routes/_signed-in/link'
 import { Route as SignedInMeRouteImport } from './routes/_signed-in/me'
@@ -22,6 +23,7 @@ import { Route as SignedInScanRouteImport } from './routes/_signed-in/scan'
 import { Route as VisitorSignInRouteRouteImport } from './routes/_visitor/sign-in/route'
 import { Route as VisitorWelcomeRouteImport } from './routes/_visitor/welcome'
 import { Route as BankLinkConnectionRouteImport } from './routes/bank-link.$connection'
+import { Route as SignedInActivityPaymentRouteImport } from './routes/_signed-in/activity_.$payment'
 import { Route as SignedInMeFaceIdRouteImport } from './routes/_signed-in/me_.face-id'
 import { Route as SignedInMePinRouteImport } from './routes/_signed-in/me_.pin'
 import { Route as VisitorSignInIndexRouteImport } from './routes/_visitor/sign-in/index'
@@ -30,7 +32,12 @@ import { Route as VisitorSignInCodeRouteImport } from './routes/_visitor/sign-in
 import { Route as VisitorSignInNewPinRouteImport } from './routes/_visitor/sign-in/new-pin'
 import { Route as VisitorSignInPinRouteImport } from './routes/_visitor/sign-in/pin'
 import { Route as VisitorSignInTooYoungRouteImport } from './routes/_visitor/sign-in/too-young'
+import { Route as SignedInPayingPayAmountRouteImport } from './routes/_signed-in/_paying/pay_.amount'
+import { Route as SignedInPayingPayNoteRouteImport } from './routes/_signed-in/_paying/pay_.note'
+import { Route as SignedInPayingPayPhoneRouteImport } from './routes/_signed-in/_paying/pay_.phone'
 import { Route as SignedInMeAccountIdRouteImport } from './routes/_signed-in/me_.account.$id'
+import { Route as SignedInPayingPayAgainPaymentRouteImport } from './routes/_signed-in/_paying/pay_.again.$payment'
+import { Route as SignedInPayingPayApproveIntentRouteImport } from './routes/_signed-in/_paying/pay_.approve.$intent'
 
 const SignedInRouteRoute = SignedInRouteRouteImport.update({
   id: '/_signed-in',
@@ -48,6 +55,10 @@ const SignedInIndexRoute = SignedInIndexRouteImport.update({
 const SignedInSplatRoute = SignedInSplatRouteImport.update({
   id: '/$',
   path: '/$',
+  getParentRoute: () => SignedInRouteRoute,
+} as any)
+const SignedInPayingRoute = SignedInPayingRouteImport.update({
+  id: '/_paying',
   getParentRoute: () => SignedInRouteRoute,
 } as any)
 const SignedInActivityRoute = SignedInActivityRouteImport.update({
@@ -95,6 +106,11 @@ const BankLinkConnectionRoute = BankLinkConnectionRouteImport.update({
   path: '/bank-link/$connection',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SignedInActivityPaymentRoute = SignedInActivityPaymentRouteImport.update({
+  id: '/activity_/$payment',
+  path: '/activity/$payment',
+  getParentRoute: () => SignedInRouteRoute,
+} as any)
 const SignedInMeFaceIdRoute = SignedInMeFaceIdRouteImport.update({
   id: '/me_/face-id',
   path: '/me/face-id',
@@ -135,11 +151,38 @@ const VisitorSignInTooYoungRoute = VisitorSignInTooYoungRouteImport.update({
   path: '/too-young',
   getParentRoute: () => VisitorSignInRouteRoute,
 } as any)
+const SignedInPayingPayAmountRoute = SignedInPayingPayAmountRouteImport.update({
+  id: '/pay_/amount',
+  path: '/pay/amount',
+  getParentRoute: () => SignedInPayingRoute,
+} as any)
+const SignedInPayingPayNoteRoute = SignedInPayingPayNoteRouteImport.update({
+  id: '/pay_/note',
+  path: '/pay/note',
+  getParentRoute: () => SignedInPayingRoute,
+} as any)
+const SignedInPayingPayPhoneRoute = SignedInPayingPayPhoneRouteImport.update({
+  id: '/pay_/phone',
+  path: '/pay/phone',
+  getParentRoute: () => SignedInPayingRoute,
+} as any)
 const SignedInMeAccountIdRoute = SignedInMeAccountIdRouteImport.update({
   id: '/me_/account/$id',
   path: '/me/account/$id',
   getParentRoute: () => SignedInRouteRoute,
 } as any)
+const SignedInPayingPayAgainPaymentRoute =
+  SignedInPayingPayAgainPaymentRouteImport.update({
+    id: '/pay_/again/$payment',
+    path: '/pay/again/$payment',
+    getParentRoute: () => SignedInPayingRoute,
+  } as any)
+const SignedInPayingPayApproveIntentRoute =
+  SignedInPayingPayApproveIntentRouteImport.update({
+    id: '/pay_/approve/$intent',
+    path: '/pay/approve/$intent',
+    getParentRoute: () => SignedInPayingRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof SignedInIndexRoute
@@ -153,6 +196,7 @@ export interface FileRoutesByFullPath {
   '/scan': typeof SignedInScanRoute
   '/welcome': typeof VisitorWelcomeRoute
   '/bank-link/$connection': typeof BankLinkConnectionRoute
+  '/activity/$payment': typeof SignedInActivityPaymentRoute
   '/me/face-id': typeof SignedInMeFaceIdRoute
   '/me/pin': typeof SignedInMePinRoute
   '/sign-in/age': typeof VisitorSignInAgeRoute
@@ -161,7 +205,12 @@ export interface FileRoutesByFullPath {
   '/sign-in/pin': typeof VisitorSignInPinRoute
   '/sign-in/too-young': typeof VisitorSignInTooYoungRoute
   '/sign-in/': typeof VisitorSignInIndexRoute
+  '/pay/amount': typeof SignedInPayingPayAmountRoute
+  '/pay/note': typeof SignedInPayingPayNoteRoute
+  '/pay/phone': typeof SignedInPayingPayPhoneRoute
   '/me/account/$id': typeof SignedInMeAccountIdRoute
+  '/pay/again/$payment': typeof SignedInPayingPayAgainPaymentRoute
+  '/pay/approve/$intent': typeof SignedInPayingPayApproveIntentRoute
 }
 export interface FileRoutesByTo {
   '/': typeof SignedInIndexRoute
@@ -174,6 +223,7 @@ export interface FileRoutesByTo {
   '/scan': typeof SignedInScanRoute
   '/welcome': typeof VisitorWelcomeRoute
   '/bank-link/$connection': typeof BankLinkConnectionRoute
+  '/activity/$payment': typeof SignedInActivityPaymentRoute
   '/me/face-id': typeof SignedInMeFaceIdRoute
   '/me/pin': typeof SignedInMePinRoute
   '/sign-in/age': typeof VisitorSignInAgeRoute
@@ -182,7 +232,12 @@ export interface FileRoutesByTo {
   '/sign-in/pin': typeof VisitorSignInPinRoute
   '/sign-in/too-young': typeof VisitorSignInTooYoungRoute
   '/sign-in': typeof VisitorSignInIndexRoute
+  '/pay/amount': typeof SignedInPayingPayAmountRoute
+  '/pay/note': typeof SignedInPayingPayNoteRoute
+  '/pay/phone': typeof SignedInPayingPayPhoneRoute
   '/me/account/$id': typeof SignedInMeAccountIdRoute
+  '/pay/again/$payment': typeof SignedInPayingPayAgainPaymentRoute
+  '/pay/approve/$intent': typeof SignedInPayingPayApproveIntentRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -190,6 +245,7 @@ export interface FileRoutesById {
   '/_visitor': typeof VisitorRouteRouteWithChildren
   '/_visitor/sign-in': typeof VisitorSignInRouteRouteWithChildren
   '/_signed-in/$': typeof SignedInSplatRoute
+  '/_signed-in/_paying': typeof SignedInPayingRouteWithChildren
   '/_signed-in/activity': typeof SignedInActivityRoute
   '/_signed-in/link': typeof SignedInLinkRoute
   '/_signed-in/me': typeof SignedInMeRoute
@@ -199,6 +255,7 @@ export interface FileRoutesById {
   '/_visitor/welcome': typeof VisitorWelcomeRoute
   '/bank-link/$connection': typeof BankLinkConnectionRoute
   '/_signed-in/': typeof SignedInIndexRoute
+  '/_signed-in/activity_/$payment': typeof SignedInActivityPaymentRoute
   '/_signed-in/me_/face-id': typeof SignedInMeFaceIdRoute
   '/_signed-in/me_/pin': typeof SignedInMePinRoute
   '/_visitor/sign-in/age': typeof VisitorSignInAgeRoute
@@ -207,7 +264,12 @@ export interface FileRoutesById {
   '/_visitor/sign-in/pin': typeof VisitorSignInPinRoute
   '/_visitor/sign-in/too-young': typeof VisitorSignInTooYoungRoute
   '/_visitor/sign-in/': typeof VisitorSignInIndexRoute
+  '/_signed-in/_paying/pay_/amount': typeof SignedInPayingPayAmountRoute
+  '/_signed-in/_paying/pay_/note': typeof SignedInPayingPayNoteRoute
+  '/_signed-in/_paying/pay_/phone': typeof SignedInPayingPayPhoneRoute
   '/_signed-in/me_/account/$id': typeof SignedInMeAccountIdRoute
+  '/_signed-in/_paying/pay_/again/$payment': typeof SignedInPayingPayAgainPaymentRoute
+  '/_signed-in/_paying/pay_/approve/$intent': typeof SignedInPayingPayApproveIntentRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -223,6 +285,7 @@ export interface FileRouteTypes {
     | '/scan'
     | '/welcome'
     | '/bank-link/$connection'
+    | '/activity/$payment'
     | '/me/face-id'
     | '/me/pin'
     | '/sign-in/age'
@@ -231,7 +294,12 @@ export interface FileRouteTypes {
     | '/sign-in/pin'
     | '/sign-in/too-young'
     | '/sign-in/'
+    | '/pay/amount'
+    | '/pay/note'
+    | '/pay/phone'
     | '/me/account/$id'
+    | '/pay/again/$payment'
+    | '/pay/approve/$intent'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -244,6 +312,7 @@ export interface FileRouteTypes {
     | '/scan'
     | '/welcome'
     | '/bank-link/$connection'
+    | '/activity/$payment'
     | '/me/face-id'
     | '/me/pin'
     | '/sign-in/age'
@@ -252,13 +321,19 @@ export interface FileRouteTypes {
     | '/sign-in/pin'
     | '/sign-in/too-young'
     | '/sign-in'
+    | '/pay/amount'
+    | '/pay/note'
+    | '/pay/phone'
     | '/me/account/$id'
+    | '/pay/again/$payment'
+    | '/pay/approve/$intent'
   id:
     | '__root__'
     | '/_signed-in'
     | '/_visitor'
     | '/_visitor/sign-in'
     | '/_signed-in/$'
+    | '/_signed-in/_paying'
     | '/_signed-in/activity'
     | '/_signed-in/link'
     | '/_signed-in/me'
@@ -268,6 +343,7 @@ export interface FileRouteTypes {
     | '/_visitor/welcome'
     | '/bank-link/$connection'
     | '/_signed-in/'
+    | '/_signed-in/activity_/$payment'
     | '/_signed-in/me_/face-id'
     | '/_signed-in/me_/pin'
     | '/_visitor/sign-in/age'
@@ -276,7 +352,12 @@ export interface FileRouteTypes {
     | '/_visitor/sign-in/pin'
     | '/_visitor/sign-in/too-young'
     | '/_visitor/sign-in/'
+    | '/_signed-in/_paying/pay_/amount'
+    | '/_signed-in/_paying/pay_/note'
+    | '/_signed-in/_paying/pay_/phone'
     | '/_signed-in/me_/account/$id'
+    | '/_signed-in/_paying/pay_/again/$payment'
+    | '/_signed-in/_paying/pay_/approve/$intent'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -313,6 +394,13 @@ declare module '@tanstack/react-router' {
       path: '/$'
       fullPath: '/$'
       preLoaderRoute: typeof SignedInSplatRouteImport
+      parentRoute: typeof SignedInRouteRoute
+    }
+    '/_signed-in/_paying': {
+      id: '/_signed-in/_paying'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof SignedInPayingRouteImport
       parentRoute: typeof SignedInRouteRoute
     }
     '/_signed-in/activity': {
@@ -378,6 +466,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BankLinkConnectionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_signed-in/activity_/$payment': {
+      id: '/_signed-in/activity_/$payment'
+      path: '/activity/$payment'
+      fullPath: '/activity/$payment'
+      preLoaderRoute: typeof SignedInActivityPaymentRouteImport
+      parentRoute: typeof SignedInRouteRoute
+    }
     '/_signed-in/me_/face-id': {
       id: '/_signed-in/me_/face-id'
       path: '/me/face-id'
@@ -434,6 +529,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VisitorSignInTooYoungRouteImport
       parentRoute: typeof VisitorSignInRouteRoute
     }
+    '/_signed-in/_paying/pay_/amount': {
+      id: '/_signed-in/_paying/pay_/amount'
+      path: '/pay/amount'
+      fullPath: '/pay/amount'
+      preLoaderRoute: typeof SignedInPayingPayAmountRouteImport
+      parentRoute: typeof SignedInPayingRoute
+    }
+    '/_signed-in/_paying/pay_/note': {
+      id: '/_signed-in/_paying/pay_/note'
+      path: '/pay/note'
+      fullPath: '/pay/note'
+      preLoaderRoute: typeof SignedInPayingPayNoteRouteImport
+      parentRoute: typeof SignedInPayingRoute
+    }
+    '/_signed-in/_paying/pay_/phone': {
+      id: '/_signed-in/_paying/pay_/phone'
+      path: '/pay/phone'
+      fullPath: '/pay/phone'
+      preLoaderRoute: typeof SignedInPayingPayPhoneRouteImport
+      parentRoute: typeof SignedInPayingRoute
+    }
     '/_signed-in/me_/account/$id': {
       id: '/_signed-in/me_/account/$id'
       path: '/me/account/$id'
@@ -441,11 +557,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInMeAccountIdRouteImport
       parentRoute: typeof SignedInRouteRoute
     }
+    '/_signed-in/_paying/pay_/again/$payment': {
+      id: '/_signed-in/_paying/pay_/again/$payment'
+      path: '/pay/again/$payment'
+      fullPath: '/pay/again/$payment'
+      preLoaderRoute: typeof SignedInPayingPayAgainPaymentRouteImport
+      parentRoute: typeof SignedInPayingRoute
+    }
+    '/_signed-in/_paying/pay_/approve/$intent': {
+      id: '/_signed-in/_paying/pay_/approve/$intent'
+      path: '/pay/approve/$intent'
+      fullPath: '/pay/approve/$intent'
+      preLoaderRoute: typeof SignedInPayingPayApproveIntentRouteImport
+      parentRoute: typeof SignedInPayingRoute
+    }
   }
 }
 
+interface SignedInPayingRouteChildren {
+  SignedInPayingPayAmountRoute: typeof SignedInPayingPayAmountRoute
+  SignedInPayingPayNoteRoute: typeof SignedInPayingPayNoteRoute
+  SignedInPayingPayPhoneRoute: typeof SignedInPayingPayPhoneRoute
+  SignedInPayingPayAgainPaymentRoute: typeof SignedInPayingPayAgainPaymentRoute
+  SignedInPayingPayApproveIntentRoute: typeof SignedInPayingPayApproveIntentRoute
+}
+
+const SignedInPayingRouteChildren: SignedInPayingRouteChildren = {
+  SignedInPayingPayAmountRoute: SignedInPayingPayAmountRoute,
+  SignedInPayingPayNoteRoute: SignedInPayingPayNoteRoute,
+  SignedInPayingPayPhoneRoute: SignedInPayingPayPhoneRoute,
+  SignedInPayingPayAgainPaymentRoute: SignedInPayingPayAgainPaymentRoute,
+  SignedInPayingPayApproveIntentRoute: SignedInPayingPayApproveIntentRoute,
+}
+
+const SignedInPayingRouteWithChildren = SignedInPayingRoute._addFileChildren(
+  SignedInPayingRouteChildren,
+)
+
 interface SignedInRouteRouteChildren {
   SignedInSplatRoute: typeof SignedInSplatRoute
+  SignedInPayingRoute: typeof SignedInPayingRouteWithChildren
   SignedInActivityRoute: typeof SignedInActivityRoute
   SignedInLinkRoute: typeof SignedInLinkRoute
   SignedInMeRoute: typeof SignedInMeRoute
@@ -453,6 +604,7 @@ interface SignedInRouteRouteChildren {
   SignedInReceiveRoute: typeof SignedInReceiveRoute
   SignedInScanRoute: typeof SignedInScanRoute
   SignedInIndexRoute: typeof SignedInIndexRoute
+  SignedInActivityPaymentRoute: typeof SignedInActivityPaymentRoute
   SignedInMeFaceIdRoute: typeof SignedInMeFaceIdRoute
   SignedInMePinRoute: typeof SignedInMePinRoute
   SignedInMeAccountIdRoute: typeof SignedInMeAccountIdRoute
@@ -460,6 +612,7 @@ interface SignedInRouteRouteChildren {
 
 const SignedInRouteRouteChildren: SignedInRouteRouteChildren = {
   SignedInSplatRoute: SignedInSplatRoute,
+  SignedInPayingRoute: SignedInPayingRouteWithChildren,
   SignedInActivityRoute: SignedInActivityRoute,
   SignedInLinkRoute: SignedInLinkRoute,
   SignedInMeRoute: SignedInMeRoute,
@@ -467,6 +620,7 @@ const SignedInRouteRouteChildren: SignedInRouteRouteChildren = {
   SignedInReceiveRoute: SignedInReceiveRoute,
   SignedInScanRoute: SignedInScanRoute,
   SignedInIndexRoute: SignedInIndexRoute,
+  SignedInActivityPaymentRoute: SignedInActivityPaymentRoute,
   SignedInMeFaceIdRoute: SignedInMeFaceIdRoute,
   SignedInMePinRoute: SignedInMePinRoute,
   SignedInMeAccountIdRoute: SignedInMeAccountIdRoute,

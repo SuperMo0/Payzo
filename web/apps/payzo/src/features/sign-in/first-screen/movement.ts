@@ -1,39 +1,23 @@
 import { wantsLessMotion } from "@payzo/ui/lib/motion"
-import { move, passOn, settleAfter } from "@/shared/movement"
+import {
+  DOWN,
+  fadeAway,
+  FALL,
+  IN_AND_OUT,
+  LIVELY,
+  move,
+  OUT,
+  passOn,
+  settleAfter,
+  SOFT,
+  UP,
+} from "@/shared/movement"
 
 /*
  * How the first screen moves, as chosen in docs/brand/new-look/build-the-mix.md, section 7. The browser's own Web
  * Animations do the work, away from our code, and change only `transform` and `opacity`. Everything ends where the
  * styles have put it. So whoever wants no motion, or taps in the middle, misses nothing.
  */
-
-const HAS_SPRINGS = CSS.supports("transition-timing-function", "linear(0, 1)")
-/** Goes past its place, and comes back. */
-const LIVELY = {
-  duration: 800,
-  easing: HAS_SPRINGS
-    ? "linear(0, .123, .386, .667, .895, 1.044, 1.116, 1.13, 1.108, 1.072, 1.036, 1.009, .992, .984, .983, .987, .992, .996, .999, 1.001, 1)"
-    : "cubic-bezier(.2, 1.2, .3, 1)",
-}
-/** The same, with less of it. */
-const SOFT = HAS_SPRINGS
-  ? "linear(0, .066, .215, .392, .562, .708, .823, .908, .966, 1.001, 1.021, 1.029, 1.03, 1.027, 1.022, 1.017, 1.012, 1.008, 1.004, 1.002, 1)"
-  : "cubic-bezier(.2, 1.1, .3, 1)"
-const OUT = "cubic-bezier(.16, 1, .3, 1)"
-const UP = "cubic-bezier(.2, .6, .4, 1)"
-const DOWN = "cubic-bezier(.6, 0, .8, .4)"
-const FALL = "cubic-bezier(.5, 0, .9, .6)"
-const IN_AND_OUT = "cubic-bezier(.65, 0, .15, 1)"
-
-/** Something that is only there to disappear, also when something else interrupts it. */
-function fadeAway(element: Element, duration: number) {
-  const fading = move(element, [{ opacity: 1 }, { opacity: 0 }], { duration })
-  const remove = () => {
-    element.remove()
-  }
-  if (fading) fading.finished.then(remove, remove)
-  else remove()
-}
 
 const part = (stage: HTMLElement, name: string) =>
   stage.querySelector(`[data-part=${name}]`)

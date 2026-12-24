@@ -66,6 +66,7 @@ internal interface IBankConnection
     /// <exception cref="BankConnectionException">
     /// Payzo can't tell whether the bank has it. With <see cref="BankProblem.LinkEnded"/>, the bank gave no permission for it any
     /// more, so this message was never sent. An earlier one may have been. It is never <see cref="BankProblem.Refused"/>.
+    /// Any other exception means that the database refused to keep the instruction (docs/adr/0010-kept-messages.md), and it wasn't sent either.
     /// </exception>
     Task<bool> SendPaymentAsync(PaymentOrder payment, string access, Func<CancellationToken, Task<bool>> goesOut, CancellationToken cancellationToken);
 
@@ -73,12 +74,16 @@ internal interface IBankConnection
     /// Asks one of the two banks how a payment stands. It needs nothing of the person, so it still works after the link has
     /// ended.
     /// </summary>
-    /// <returns>The bank's signed answer to exactly this question, if everything in it fits the payment.</returns>
+    /// <returns>
+    /// The bank's signed answer to exactly this question, if everything in it fits the payment, and if it is kept as proof. Otherwise only
+    /// whether it has shown that it has the payment.
+    /// </returns>
     /// <exception cref="BankConnectionException">
     /// There is no answer that counts. Nothing follows from that. With <see cref="BankProblem.DoesNotFit"/>, somebody has to
-    /// look at it. It is never <see cref="BankProblem.Refused"/> or <see cref="BankProblem.LinkEnded"/>.
+    /// look at it. It is never <see cref="BankProblem.Refused"/> or <see cref="BankProblem.LinkEnded"/>. Any other exception means that the
+    /// database refused to keep the question (docs/adr/0010-kept-messages.md), and it wasn't asked.
     /// </exception>
-    Task<PaymentAtBank> AskPaymentAsync(PaymentOrder payment, PaymentSide side, CancellationToken cancellationToken);
+    Task<BankReply> AskPaymentAsync(PaymentOrder payment, PaymentSide side, CancellationToken cancellationToken);
 
     /// <summary>Tells the bank that Payzo doesn't use its permission, so that the bank forgets it.</summary>
     Task GiveBackAsync(string access, CancellationToken cancellationToken);
@@ -113,6 +118,7 @@ internal sealed record LinkReturn(string? Code, string? State, string? Issuer, s
 
 /// <summary>What the bank says once the person has agreed.</summary>
 /// <param name="PersonReference">The bank's lasting reference for this person. It is the same for each of their accounts.</param>
+/// <param name="Name">Their full name, without <see cref="Operations.HiddenCharacters"/>: a connection takes them out.</param>
 /// <param name="IsAdult">Null if the bank doesn't say.</param>
 /// <param name="PhoneMatches">Whether the bank knows the person by the number that Payzo asked about. It never says by which one instead.</param>
 /// <param name="Access">What the connection needs to use the account later. Only the connection can read it. It is a secret.</param>

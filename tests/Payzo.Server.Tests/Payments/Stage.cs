@@ -13,6 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Modules.Banks.Connections.Gateway;
@@ -40,10 +41,11 @@ internal sealed class Stage : IAsyncDisposable
     private readonly PayzoServer.RunningServer _payzo;
     private readonly StartPayzo _start;
     private readonly bool _isAgain;
+    private readonly string _database;
 
-    private Stage(PayzoServer all, StageClock clock, TestBankServer bank, Messenger messenger, StartPayzo start, BanksInBetween? banks, (string, string)[] settings, bool isAgain)
+    private Stage(PayzoServer all, StageClock clock, TestBankServer bank, Messenger messenger, StartPayzo start, BanksInBetween? banks, (string, string)[] settings, bool isAgain, string database)
     {
-        (_all, Clock, _bank, Messenger, _start, _isAgain) = (all, clock, bank, messenger, start, isAgain);
+        (_all, Clock, _bank, Messenger, _start, _isAgain, _database) = (all, clock, bank, messenger, start, isAgain, database);
         _payzo = start(banks, settings);
     }
 
@@ -75,9 +77,10 @@ internal sealed class Stage : IAsyncDisposable
     /// Whether each bank has a connection of its own, as if they had nothing to do with each other. The second one, for the bank
     /// <c>cloud</c>, is <c>Banks:Gateways:1</c>. Otherwise both are behind one gateway, which hears from both.
     /// </param>
+    /// <param name="database">One from <see cref="PayzoServer.NewDatabaseAsync"/>, for a test that breaks something in it. Otherwise all stages share one.</param>
     public static Stage Build(
         PayzoServer all, Func<ICoreSystem, ICoreSystem>? core = null, SlowCore? slow = null, BanksInBetween? banks = null, int? breaksAfter = null, SealVersions? versions = null,
-        Action<IServiceCollection>? services = null, bool controls = false, bool apart = false, params (string Name, string Value)[] settings)
+        Action<IServiceCollection>? services = null, bool controls = false, bool apart = false, (string Name, string Value)? database = null, params (string Name, string Value)[] settings)
     {
         var now = DateTimeOffset.UtcNow;
         // On a whole second, so that a test can say exactly when something has to happen.
@@ -102,7 +105,8 @@ internal sealed class Stage : IAsyncDisposable
             ("Banks:Gateways:1:Banks:0:Id", "cloud"),
             ("Banks:Gateways:1:ServerAddress", bank.Address.AbsoluteUri),
         ];
-        return new(all, clock, bank, messenger, Start, banks, settings, isAgain: false) { Log = log };
+        var name = new NpgsqlConnectionStringBuilder((database ?? all.QuietDatabase).Value).Database!;
+        return new(all, clock, bank, messenger, Start, banks, settings, isAgain: false, name) { Log = log };
 
         PayzoServer.RunningServer Start(BanksInBetween? between, (string, string)[] own) => all.StartWith(
             ofPayzo =>
@@ -122,7 +126,7 @@ internal sealed class Stage : IAsyncDisposable
                 services?.Invoke(ofPayzo);
             },
             clock,
-            [("Banks:Gateways:0:ServerAddress", bank.Address.AbsoluteUri), all.QuietDatabase, .. second, .. own]);
+            [("Banks:Gateways:0:ServerAddress", bank.Address.AbsoluteUri), database ?? all.QuietDatabase, .. second, .. own]);
     }
 
     /// <summary>
@@ -132,7 +136,7 @@ internal sealed class Stage : IAsyncDisposable
     /// <param name="banks">As in <see cref="Build"/>, only for the new copy.</param>
     /// <param name="settings">All that it has besides the usual ones.</param>
     public Stage StartAgain(BanksInBetween? banks = null, params (string Name, string Value)[] settings) =>
-        new(_all, Clock, _bank, Messenger, _start, banks, settings, isAgain: true) { Log = Log };
+        new(_all, Clock, _bank, Messenger, _start, banks, settings, isAgain: true, _database) { Log = Log };
 
     /// <summary>The same person with the same phone, whose requests go to this copy.</summary>
     public Person Here(Person person) => person with { Browser = person.Browser.Copy(Http) };
@@ -226,12 +230,13 @@ internal sealed class Stage : IAsyncDisposable
         }
     }
 
-    public async Task CarryAsync(Guid payment)
+    /// <param name="stopping">Says when this copy of the server is stopped, as for a new release.</param>
+    public async Task CarryAsync(Guid payment, CancellationToken? stopping = null)
     {
         var payer = Guid.Parse(await ReadAsync(payment, "customer_id"));
         await using var scope = _payzo.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(payer);
         using var place = _payzo.Services.GetRequiredService<BankPlaces>().TryTake(await ReadAsync(payment, "from_bank"), isNew: true)!;
-        await scope.ServiceProvider.GetRequiredService<PaymentCarrier>().CarryAsync(payment, place, TestContext.Current.CancellationToken);
+        await scope.ServiceProvider.GetRequiredService<PaymentCarrier>().CarryAsync(payment, place, stopping ?? TestContext.Current.CancellationToken);
     }
 
     /// <summary>Takes somebody's only account away, as if they had removed it, also if Payzo wouldn't let them.</summary>
@@ -275,11 +280,11 @@ internal sealed class Stage : IAsyncDisposable
     /// <summary>What people have to look at.</summary>
     public Task<string> ReportsAsync(Guid payment) => AskAsync($"select string_agg(reason, ' ' order by at, reason) from payments.reports where payment_id = '{payment}'");
 
-    public Task<string[]> LedgerAsync(Guid payment) => _all.LedgerOfAsync(payment, PayzoServer.Quiet);
+    public Task<string[]> LedgerAsync(Guid payment) => _all.LedgerOfAsync(payment, _database);
 
-    public Task<string> StepsAsync(Guid payment) => _all.StepsOfAsync(payment, PayzoServer.Quiet);
+    public Task<string> StepsAsync(Guid payment) => _all.StepsOfAsync(payment, _database);
 
-    public Task<string> AskAsync(string sql) => _all.AskAsync(sql, PayzoServer.Quiet);
+    public Task<string> AskAsync(string sql) => _all.AskAsync(sql, _database);
 
     public async ValueTask DisposeAsync()
     {
@@ -359,6 +364,7 @@ internal sealed class StageClock(DateTimeOffset begins) : FakeTimeProvider(begin
 internal sealed class Messenger
 {
     private readonly ConcurrentQueue<(string Address, string Text)> _brought = new();
+    private readonly ConcurrentQueue<string> _signed = new();
 
     /// <summary>What to do with an order to pay: bring it and give the answer, unless the test says something else.</summary>
     public Func<Func<Task<HttpResponseMessage>>, CancellationToken, Task<HttpResponseMessage>> Orders { get; set; } = Through;
@@ -386,6 +392,18 @@ internal sealed class Messenger
     /// <summary>The same for the bank's answer to an order.</summary>
     public Func<string, string>? OrderChanges { get; set; }
 
+    /// <summary>The number that every answer of the bank has, instead of one of its own.</summary>
+    public string? AnswerNumber { get; set; }
+
+    /// <summary>
+    /// Changes what stands on the envelope of every answer: its header, and the claims beside its text, such as when it was written. The bank
+    /// signs that too.
+    /// </summary>
+    public Action<Dictionary<string, object>, Dictionary<string, object>>? OnEnvelopes { get; set; }
+
+    /// <summary>Somebody else, who signs the bank's answers in its place. They still name the bank's key.</summary>
+    public ECDsa? Forger { get; set; }
+
     /// <summary>The bank's key for its signatures, with its private half.</summary>
     public required ECDsa BankKey { get; init; }
 
@@ -393,6 +411,9 @@ internal sealed class Messenger
     public string[] AllOrders => [.. _brought.Where(one => one.Address == "/payments").Select(one => one.Text)];
 
     public string[] AllQuestions => [.. _brought.Where(one => one.Address == "/payment-status").Select(one => one.Text)];
+
+    /// <summary>Every signed message that has left Payzo or reached it, exactly as it was.</summary>
+    public string[] AllSigned => [.. _signed];
 
     /// <summary>Nothing goes wrong.</summary>
     public static Task<HttpResponseMessage> Through(Func<Task<HttpResponseMessage>> bring, CancellationToken cancellationToken) => bring();
@@ -412,6 +433,7 @@ internal sealed class Messenger
     {
         var text = JsonElement.Parse(Base64Url.DecodeFromChars(jwt.Split('.')[1])).GetProperty("message").GetString()!;
         _brought.Enqueue((address, text));
+        _signed.Enqueue(jwt);
         // Several banks are behind one gateway, so the envelope doesn't say which one it is.
         var bank = address == "/payments" ? XElement.Parse(text).Descendants().Single(one => one.Name.LocalName == "DbtrAgt").Value : PaymentQuestion.Read(text).Bank;
         if (bank == SilentBank)
@@ -424,22 +446,33 @@ internal sealed class Messenger
             return await Lost(bring, cancellationToken);
         }
 
-        return address == "/payments"
+        var answer = address == "/payments"
             ? await ChangeAsync(await Orders(bring, cancellationToken), OrderChanges, cancellationToken)
             : await ChangeAsync(await Questions(bring, cancellationToken), Changes, cancellationToken);
+        if (answer.IsSuccessStatusCode)
+        {
+            await answer.Content.LoadIntoBufferAsync(cancellationToken); // so that Payzo can read it too
+            _signed.Enqueue(await answer.Content.ReadAsStringAsync(cancellationToken));
+        }
+
+        return answer;
     }
 
     private async Task<HttpResponseMessage> ChangeAsync(HttpResponseMessage answer, Func<string, string>? change, CancellationToken cancellationToken)
     {
-        if (change is null || !answer.IsSuccessStatusCode)
+        if ((change is null && AnswerNumber is null && OnEnvelopes is null && Forger is null) || !answer.IsSuccessStatusCode)
         {
             return answer;
         }
 
         var parts = (await answer.Content.ReadAsStringAsync(cancellationToken)).Split('.');
+        var header = JsonSerializer.Deserialize<Dictionary<string, object>>(Base64Url.DecodeFromChars(parts[0]))!;
         var payload = JsonSerializer.Deserialize<Dictionary<string, object>>(Base64Url.DecodeFromChars(parts[1]))!;
+        change ??= same => same;
         payload["message"] = $"{payload["message"]}" is ['<', ..] iso ? change(iso) : ChangeIn($"{payload["message"]}");
-        answer.Content = new StringContent(Jws.Sign(JsonElement.Parse(Base64Url.DecodeFromChars(parts[0])), payload, BankKey), new MediaTypeHeaderValue("application/jwt"));
+        payload["jti"] = AnswerNumber ?? payload["jti"];
+        OnEnvelopes?.Invoke(header, payload);
+        answer.Content = new StringContent(Jws.Sign(header, payload, Forger ?? BankKey), new MediaTypeHeaderValue("application/jwt"));
         return answer;
 
         // The answer to a question has two messages of ISO in it.

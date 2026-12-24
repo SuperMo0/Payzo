@@ -14,8 +14,8 @@ export function TopRow({
   end,
   children,
 }: {
-  /** The screen before this one. */
-  back?: LinkProps["to"]
+  /** The screen before this one. With `params` if its address has any. */
+  back?: LinkProps["to"] | Pick<LinkProps, "to" | "params">
   /** Takes the place of the note about test money. The screen then shows that one itself. */
   end?: ReactNode
   children?: ReactNode
@@ -24,7 +24,11 @@ export function TopRow({
   return (
     <header className="mb-3 flex min-h-11.5 flex-wrap items-center gap-3 px-1">
       {back ? (
-        <Link to={back} aria-label={t("back")} className={iconButtonStyle()}>
+        <Link
+          {...(typeof back === "string" ? { to: back } : back)}
+          aria-label={t("back")}
+          className={iconButtonStyle()}
+        >
           <ArrowLeft aria-hidden className="size-5.5" />
         </Link>
       ) : null}

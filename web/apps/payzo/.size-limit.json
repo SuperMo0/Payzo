@@ -13,7 +13,7 @@
   },
   {
     "name": "Code of the other steps of the sign-in, after Start",
-    "path": "dist/assets/{code,age,too-young,new-pin,choose-pin,pin,pin-pad,approvalResponse.zod}-*.js",
+    "path": "dist/assets/{code,age,too-young,new-pin,choose-pin,pin,pin-pad,keypad,step-words,approvalResponse.zod}-*.js",
     "limit": "8 kB"
   },
   {
@@ -22,8 +22,10 @@
       "dist/index.html",
       "dist/assets/index-*.css",
       "dist/assets/{first-paint,index,packages,rolldown-runtime,logo,format,error-words,useMutation}-*.js",
-      "dist/assets/{_signed-in,route,update-offer,account-detail,account-words,landmark,arrow-down-left,news,use-last-error,list}-*.js",
-      "dist/assets/{lock-screen,proof-pad,pin-pad,scan-face}-*.js"
+      "dist/assets/{_signed-in,route,update-offer,account-detail,customer-words,home-icons,home-parts,dates,news,list}-*.js",
+      "dist/assets/payments-*.js",
+      "dist/assets/amount-????????.js",
+      "dist/assets/{lock-screen,proof-pad,pin-pad,keypad}-*.js"
     ],
     "limit": "170 kB"
   },
@@ -55,7 +57,9 @@
       "!dist/assets/{first-screen,welcome,sign-in,steps,use-steps,received-code,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id,approval,approvalResponse.zod}-*",
       "!dist/assets/pin-????????.js",
       "!dist/assets/{link,bank-link,me_.account}[-.]*",
-      "!dist/assets/{banks,bank-links,finish-link,words}-*"
+      "!dist/assets/{banks,bank-links,finish-link,words}-*",
+      "!dist/assets/{pay_.phone,pay_.amount,pay_.again,pay_.note}[-.]*",
+      "!dist/assets/{step-words,amount-screen,choose-account,same-payment,receipt-sheet,sheet,confirm-dialog,DialogViewport}-*"
     ],
     "limit": "280 kB"
   }

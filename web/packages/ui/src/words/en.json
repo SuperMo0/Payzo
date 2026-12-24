@@ -24,5 +24,7 @@
   },
   "phoneEnding": "a number that ends in {{digits}}",
   "notifications": "Notifications",
-  "testMoney": "Test money, not real money"
+  "testMoney": "Test money, not real money",
+  "today": "Today",
+  "yesterday": "Yesterday"
 }

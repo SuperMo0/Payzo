@@ -1,3 +1,4 @@
+import { Amount } from "@payzo/ui/amount"
 import { Button } from "@payzo/ui/button"
 import { EmptyState } from "@payzo/ui/empty-state"
 import { PinPad } from "@payzo/ui/pin-pad"
@@ -113,6 +114,53 @@ export const Offline = () => {
         onComplete={async () => {
           await wait()
           throw new Error("No answer")
+        }}
+      />
+    </div>
+  )
+}
+
+/**
+ * What the PIN approves stands on the same panel. After the right PIN, 246801, it stays there while something else answers, and
+ * the six places hop.
+ */
+export const ForAPayment = () => {
+  const words = useWords({
+    ar: {
+      to: "إلى سارة حداد",
+      from: "من حسابك في بنك الياسمين",
+      label: "اكتب رقمك السري",
+      wrong: "الرقم السري غير صحيح. بقيت لك 4 محاولات.",
+      asking: "نسأل البنك…",
+    },
+    en: {
+      to: "To Sara Haddad",
+      from: "From your account at Jasmine Bank",
+      label: "Type your PIN",
+      wrong: "That PIN isn’t right. You have 4 tries left.",
+      asking: "Asking the bank…",
+    },
+  })
+  const [accepted, setAccepted] = useState(false)
+  return (
+    <div className="flex min-h-dvh flex-col p-3">
+      <PinPad
+        autoFocus
+        label={words.label}
+        isAccepted={accepted}
+        waitingFor={words.asking}
+        summary={
+          <div className="flex w-full grow flex-col items-center justify-evenly pb-4">
+            <h1 className="text-2xl">{words.to}</h1>
+            <Amount amount={2_500_00} large />
+            <p className="text-sm text-muted">{words.from}</p>
+          </div>
+        }
+        onError={recordAsUnreachable}
+        onComplete={async (pin) => {
+          await wait()
+          if (pin !== "246801") return words.wrong
+          setAccepted(true)
         }}
       />
     </div>

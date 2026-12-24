@@ -17,6 +17,7 @@ export const LOOKS = [
 export const SCREENS = [
   "/",
   "/pay",
+  "/pay/phone", // the steps after it, and the page of a payment, are in payments.spec.ts
   "/scan",
   "/receive",
   "/activity",
@@ -43,7 +44,21 @@ export async function expectAccessible(page: Page) {
   }
   await expectNoViolations(page)
   await page.setViewportSize({ width, height })
+  expect(await wordsLeftUnsaid(page), "keys in place of words").toEqual([])
 }
+
+/** A key such as "pay.whom.title" on screen or in a screen reader: its words didn't come with this screen. */
+const wordsLeftUnsaid = (page: Page) =>
+  page.evaluate(() =>
+    (
+      document.body.innerText +
+      [...document.querySelectorAll("[aria-label]")]
+        .map(({ ariaLabel }) => `\n${ariaLabel}`)
+        .join("")
+    )
+      .split("\n")
+      .filter((line) => /^[a-z][A-Za-z]*(\.[\w-]+)+$/.test(line.trim())),
+  )
 
 async function expectNoViolations(page: Page) {
   // axe skips the contrast of icon fonts, which it knows by words narrower than their letters one by

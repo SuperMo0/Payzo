@@ -9,7 +9,7 @@ import * as zod from 'zod/mini';
 export const PersonPaid = /*#__PURE__*/ zod.object({
   "name": /*#__PURE__*/ zod.string(),
   "lastPayment": /*#__PURE__*/ zod.uuid(),
-  "lastPaidAt": /*#__PURE__*/ zod.iso.datetime({"offset":true})
+  "lastPaidAt": /*#__PURE__*/ zod.string()
 })
 
 export type PersonPaid = zod.input<typeof PersonPaid>;

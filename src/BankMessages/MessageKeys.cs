@@ -17,12 +17,14 @@ public static class MessageKeys
     }
 
     /// <summary>What everybody may see: the public halves, as a key set (RFC 7517).</summary>
-    public static PublicKeySet Publish(IEnumerable<ECDsaSecurityKey> keys) => new(
-    [
-        .. from key in keys
-           let point = key.ECDsa.ExportParameters(includePrivateParameters: false).Q
-           select new PublicKey(key.KeyId, Base64UrlEncoder.Encode(point.X), Base64UrlEncoder.Encode(point.Y)),
-    ]);
+    public static PublicKeySet Publish(IEnumerable<ECDsaSecurityKey> keys) => new([.. keys.Select(PublicHalfOf)]);
+
+    /// <summary>One of them, also if the key has only this half.</summary>
+    public static PublicKey PublicHalfOf(ECDsaSecurityKey key)
+    {
+        var point = key.ECDsa.ExportParameters(includePrivateParameters: false).Q;
+        return new(key.KeyId, Base64UrlEncoder.Encode(point.X), Base64UrlEncoder.Encode(point.Y));
+    }
 }
 
 public sealed record PublicKeySet([property: JsonPropertyName("keys")] IReadOnlyList<PublicKey> Keys);
