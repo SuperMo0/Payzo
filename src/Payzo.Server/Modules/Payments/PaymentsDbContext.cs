@@ -37,8 +37,6 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
 
     public DbSet<PaymentRecord> Records => Set<PaymentRecord>();
 
-    public DbSet<PaymentEvent> Events => Set<PaymentEvent>();
-
     public DbSet<PaymentReport> Reports => Set<PaymentReport>();
 
     public DbSet<FirstResult> FirstResults => Set<FirstResult>();
@@ -50,7 +48,6 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
         modelBuilder.ApplyConfiguration(new Payment.Configuration());
         modelBuilder.ApplyConfiguration(new PaymentStep.Configuration());
         modelBuilder.ApplyConfiguration(new PaymentRecord.Configuration());
-        modelBuilder.ApplyConfiguration(new PaymentEvent.Configuration());
         modelBuilder.ApplyConfiguration(new PaymentReport.Configuration());
         modelBuilder.ApplyConfiguration(new FirstResult.Configuration());
     }

@@ -26,8 +26,13 @@
   <ItemGroup>
     <PackageReference Include="Altcha" />
     <PackageReference Include="AspNetCore.HealthChecks.NpgSql" />
+    <PackageReference Include="DotNetCore.CAP" />
+    <PackageReference Include="DotNetCore.CAP.Kafka" />
+    <PackageReference Include="DotNetCore.CAP.PostgreSql" />
     <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="Lib.Net.Http.WebPush" />
     <PackageReference Include="libphonenumber-csharp" />
+    <PackageReference Include="MailKit" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

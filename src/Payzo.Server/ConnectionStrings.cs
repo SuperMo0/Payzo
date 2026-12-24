@@ -12,4 +12,7 @@ internal sealed class ConnectionStrings
     /// <summary>Redis: data that expires, such as codes and rate limits.</summary>
     [Required]
     public string Redis { get; init; } = "";
+
+    /// <summary>Kafka, which only the worker talks to: one server or several, such as <c>kafka:9092</c>.</summary>
+    public string Kafka { get; init; } = "";
 }

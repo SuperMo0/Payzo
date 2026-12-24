@@ -8,6 +8,7 @@ using Payzo.Server.Modules.Payments.Limits;
 using Payzo.Server.Modules.Payments.Paying;
 using Payzo.Server.Modules.Payments.Recipients;
 using Payzo.Server.Modules.Payments.Repeats;
+using Payzo.Server.Operations;
 
 namespace Payzo.Server.Modules.Payments;
 
@@ -32,7 +33,11 @@ internal sealed class PaymentsModule : IModule
         builder.Services.AddSingleton<BankPlaces>();
         builder.Services.AddSingleton<PaymentLog>();
         builder.Services.AddScoped<PaymentCarrier>();
-        builder.Services.AddHostedService<CarryPayments>();
+        builder.Services.AddScoped<IPaymentNews, PaymentNewsReader>();
+        if (!builder.IsWorker())
+        {
+            builder.Services.AddHostedService<CarryPayments>();
+        }
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)

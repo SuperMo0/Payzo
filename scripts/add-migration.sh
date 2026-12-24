@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Adds a database migration to one module: scripts/add-migration.sh Accounts AddCustomers
-# Data Protection's own table belongs to no module: scripts/add-migration.sh Security AddDataProtectionKeys
+# The tables of Data Protection and of the events belong to no module: scripts/add-migration.sh Security <Name>, and
+# scripts/add-migration.sh Events <Name>
 # The test bank has two databases: scripts/add-migration.sh Gateway <Name>, and scripts/add-migration.sh Core <Name>
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -12,7 +13,7 @@ program=src/Payzo.Server
 project=$program
 folder=Modules/$module/Migrations
 case $module in
-  Security) folder=Security/Migrations ;;
+  Security | Events) folder=$module/Migrations ;;
   Gateway) program=src/TestBank project=src/BankGateway folder=Database/Migrations ;;
   Core) program=src/TestBank project=$program folder=Core/Migrations ;;
 esac

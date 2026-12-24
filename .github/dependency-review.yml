@@ -34,3 +34,4 @@ allow-licenses:
 
 allow-dependencies-licenses:
   - pkg:npm/unicode-match-property-value-ecmascript # MIT, with tables from Unicode, whose licence only asks to keep its notice. Used only while building.
+  - pkg:nuget/librdkafka.redist # BSD-2-Clause. Its package only links to its LICENSES.txt, which also has the notices of what is inside: all MIT, BSD, zlib, Apache-2.0 or free of any claim. Kafka's client for .NET brings it along.

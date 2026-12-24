@@ -9,6 +9,7 @@ using Payzo.Server.Modules.Banks.Keeping;
 using Payzo.Server.Modules.Banks.Keys;
 using Payzo.Server.Modules.Banks.Linking;
 using Payzo.Server.Modules.Banks.Paying;
+using Payzo.Server.Operations;
 using Quartz;
 
 namespace Payzo.Server.Modules.Banks;
@@ -41,7 +42,10 @@ internal sealed partial class BanksModule : IModule
             // A server that stops asks its jobs to stop too, and waits until each has finished what it is just doing.
             quartz.ConfigureScheduler(scheduler => scheduler.ShutdownJobInterruption = ShutdownJobInterruption.WhenWaitingForJobs);
         });
-        builder.Services.AddQuartzHostedService(service => service.WaitForJobsToComplete = true);
+        if (!builder.IsWorker())
+        {
+            builder.Services.AddQuartzHostedService(service => service.WaitForJobsToComplete = true);
+        }
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)
