@@ -20,6 +20,10 @@ internal static class EventsExtensions
     {
         var isWorker = builder.IsWorker();
         var services = builder.Services;
+        // It says at every try that it can't reach Kafka. EventsLog says that once. Everything else that goes wrong there still counts.
+        builder.Logging.AddFilter("DotNetCore.CAP.Internal.ConsumerRegister", level => level is >= LogLevel.Warning and not LogLevel.Critical);
+        // Two lines for each event.
+        builder.Logging.AddFilter("DotNetCore.CAP", LogLevel.Warning);
         builder.AddDatabase<EventsDbContext>(EventsDbContext.Schema);
         services.AddOptions<EventsSettings>().BindConfiguration(EventsSettings.Section).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<Outbox>();
@@ -33,7 +37,13 @@ internal static class EventsExtensions
             cap.UseKafka(kafka =>
             {
                 kafka.ConnectionPoolSize = 1; // events are published one after the other
-                kafka.MainConfig["log_level"] = "0"; // it writes past our log, twenty lines a second when Kafka is down
+                // It writes past our log, many lines a second when Kafka is down. EventsLog says it once.
+                kafka.MainConfig["log_level"] = "0";
+                kafka.MainConfig["reconnect.backoff.ms"] = "1000";
+                // CAP doesn't say goodbye to Kafka when it stops. For so long, Kafka then gives nothing to the next worker.
+                kafka.MainConfig["session.timeout.ms"] = "10000";
+                // It would be a minute, and until then nobody hears that Kafka is back.
+                kafka.MainConfig["socket.timeout.ms"] = "10000";
             });
             cap.EnableSubscriberParallelExecute = true; // so that one slow provider doesn't hold up all others
             cap.SubscriberParallelExecuteThreadCount = 8;

@@ -40,5 +40,6 @@ internal sealed class TablesFromMigrations : IStorageInitializer
 
     public string GetReceivedTableName() => $"{EventsDbContext.Schema}.received";
 
-    public string GetLockTableName() => throw new NotSupportedException("We don't use CAP's lock: whoever hears of an event twice ignores it.");
+    /// <summary>There is no such table. CAP uses it only with <c>UseStorageLock</c>, and we don't need that: whoever hears of an event twice ignores it.</summary>
+    public string GetLockTableName() => $"{EventsDbContext.Schema}.lock";
 }
