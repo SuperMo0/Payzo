@@ -130,7 +130,8 @@ internal sealed partial class IntentStore(
 
     /// <summary>
     /// The app stops somebody from paying the same twice while the first payment is on its way, and asks first once it has left
-    /// the bank, or has arrived a moment ago. The one that says the most counts.
+    /// the bank, or has arrived a moment ago. The one that says the most counts: one on its way, then one that was approved after this
+    /// intent was made, because nobody has asked about that, and then one that nobody has confirmed.
     /// </summary>
     private async Task<SamePayment?> FindSameAsync(Intent intent, CancellationToken cancellationToken)
     {
@@ -140,11 +141,12 @@ internal sealed partial class IntentStore(
             join record in database.Records on payment.Id equals record.PaymentId
             where payment.RecipientId == intent.RecipientId && payment.Amount == intent.Amount
                 && (payment.State == PaymentState.Sending || payment.State == PaymentState.Checking || payment.State == PaymentState.Settled
-                    || (payment.State == PaymentState.Completed && record.ChangedAt > aMomentAgo))
-            orderby payment.State == PaymentState.Completed, payment.State == PaymentState.Settled, payment.Id descending
+                    || (payment.State == PaymentState.Completed && (record.ChangedAt > aMomentAgo || payment.ApprovedAt >= intent.MadeAt)))
+            orderby payment.State == PaymentState.Completed || payment.State == PaymentState.Settled, payment.ApprovedAt < intent.MadeAt,
+                payment.State == PaymentState.Completed, payment.Id descending
             select record).AsNoTracking().FirstOrDefaultAsync(cancellationToken);
         return found is not null && await records.FindAsync(found.PaymentId, cancellationToken) is { } same
-            ? new(same, MayPayAgain: same.State is PaymentState.Settled or PaymentState.Completed)
+            ? new(same, MayPayAgain: same.State is PaymentState.Settled or PaymentState.Completed, WasPaidSince: found.ApprovedAt >= intent.MadeAt)
             : null;
     }
 }

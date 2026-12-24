@@ -44,7 +44,8 @@ export const IntentResponse = /*#__PURE__*/ zod.object({
   "isOverdue": /*#__PURE__*/ zod.boolean(),
   "isReported": /*#__PURE__*/ zod.boolean()
 }),
-  "mayPayAgain": /*#__PURE__*/ zod.boolean()
+  "mayPayAgain": /*#__PURE__*/ zod.boolean(),
+  "wasPaidSince": /*#__PURE__*/ zod.boolean()
 })]),
   "sendingLimit": /*#__PURE__*/ zod.object({
   "left": /*#__PURE__*/ zod.int(),

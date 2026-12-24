@@ -58,7 +58,11 @@ internal sealed record IntentResponse(
 /// False while the first one is sending or checking: they could pay twice, so the server refuses this one too. True if it has
 /// left the bank, or has arrived a moment ago. Then the app asks whether they mean it.
 /// </param>
-internal sealed record SamePayment(PaymentResponse Payment, bool MayPayAgain);
+/// <param name="WasPaidSince">
+/// Whether that one was approved after this one was prepared, so that nobody was asked about it. Once <paramref name="MayPayAgain"/> is
+/// true too, this one is refused (<see cref="PaymentProblems.SamePaymentSince"/>). Prepare it again: the new one asks.
+/// </param>
+internal sealed record SamePayment(PaymentResponse Payment, bool MayPayAgain, bool WasPaidSince);
 
 /// <param name="Bank">The bank's name, in the language that was asked for.</param>
 /// <param name="Ending">The last four digits of the account number.</param>

@@ -76,6 +76,7 @@
   },
   "refused": {
     "invalid-phone": "Check the number. We need a complete Syrian mobile number.",
+    "needs-zero": "If the number starts with {{start}}, type its 0 too.",
     "number-without-telegram": "This number isn’t on Telegram, and for now codes only arrive there. Sign the number up with Telegram, then try again.",
     "too-many-codes": "This number got too many codes. Try again in {{wait}}.",
     "too-many-wrong-codes": "Too many wrong codes were typed for this number. Try again in {{wait}}.",
@@ -97,7 +98,6 @@
     "too-many-intents": "You prepared a lot of payments in a short time. Try again in {{wait}}.",
     "too-many-underway": "Several of your payments are still on their way. You can pay again once one of them has arrived.",
     "payment-underway": "A payment from this account is still on its way. You can remove the account once it has arrived.",
-    "recipient-changed": "This person now gets money in another account. Go back, look at the name, and pay again.",
     "over-limit": "That’s more than you can send now. Change the amount."
   },
   "lock": {
@@ -343,6 +343,7 @@
       "paidSince": "You paid this person the same amount a moment ago. Continue, and we’ll ask if you want to pay again.",
       "bankStopped": "Payzo can’t send payments from this bank right now. Pay from an account at another bank.",
       "accountGone": "The account that was here isn’t linked any more. Check the new one, then continue.",
+      "noAccount": "You have no linked account any more. Link one to pay from it.",
       "cantReceive": "This person can’t get money right now."
     },
     "note": {
@@ -374,6 +375,7 @@
       "unknownText": "Don’t pay again before you know. When you’re back online, you’ll see here what happened.",
       "broken": "Don’t pay again before you know. You’ll find what you paid in Activity.",
       "gone": "This payment isn’t here any more",
+      "accountGone": "The account you chose isn’t linked any more. Start again, and pay from another one.",
       "goneText": "You’ll find what you paid in Activity. To pay somebody, start again.",
       "startAgain": "Send to whom?"
     },

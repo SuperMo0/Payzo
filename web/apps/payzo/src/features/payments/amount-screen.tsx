@@ -1,7 +1,8 @@
 import { Amount } from "@payzo/ui/amount"
 import { AmountEntry } from "@payzo/ui/amount-entry"
-import { Button } from "@payzo/ui/button"
+import { Button, buttonStyle } from "@payzo/ui/button"
 import { ErrorState } from "@payzo/ui/error-state"
+import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
 import { typedFrom } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
 import { typedAmount } from "@payzo/ui/lib/typed-amount"
@@ -14,7 +15,13 @@ import {
   useNavigate,
 } from "@tanstack/react-router"
 import { Pencil } from "lucide-react"
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import {
+  type ComponentProps,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
 import { useTranslation } from "react-i18next"
 import { useGetLinkedAccounts } from "@/shared/api/generated/linked-accounts"
 import { getGetMeQueryOptions } from "@/shared/api/generated/me"
@@ -135,6 +142,7 @@ function AmountSteps({ draft }: { draft: Draft }) {
   const account = chosenOf(accounts.data ?? [], from, draft)
   if (account && !from) setSeen(account.id)
   const isGone = !!account && !!from && account.id !== from
+  const hasNone = accounts.data?.length === 0
   // Asking a bank for a balance can cost something, so it isn't asked for somebody who hides it.
   const wantsBalance = !!account?.showsBalance && look.balance !== "hidden"
   const balance = useBalance(account?.id ?? "", wantsBalance)
@@ -142,6 +150,10 @@ function AmountSteps({ draft }: { draft: Draft }) {
   const [problem, setProblem] = useState(
     draft.backBecause && t(`pay.amount.${draft.backBecause}`),
   )
+  /** Payzo pays nothing from the bank of this account now. */
+  const [isStopped, setStopped] = useState(draft.backBecause === "bankStopped")
+  const hasOtherBank =
+    !account || accounts.data?.some(({ bank }) => bank !== account.bank)
   const [same, setSame] = useState<IntentResponse>()
   const sayItFailed = () => {
     setProblem(t("error.unreachable.whatToDo", { ns: "ui" }))
@@ -163,6 +175,7 @@ function AmountSteps({ draft }: { draft: Draft }) {
   const isOver = balance.amount !== undefined && amount > balance.amount
   const change = (changes: Partial<Draft>) => {
     setProblem(undefined)
+    setStopped(false)
     setDraft({ ...draft, backBecause: undefined, ...changes })
   }
 
@@ -221,6 +234,7 @@ function AmountSteps({ draft }: { draft: Draft }) {
         await accounts.refetch()
         return t("pay.amount.accountGone")
       case "bank-without-payments":
+        setStopped(true)
         return t("pay.amount.bankStopped")
       case "not-on-payzo":
       case "unknown-payment":
@@ -241,12 +255,15 @@ function AmountSteps({ draft }: { draft: Draft }) {
           change({ typed })
         }}
         error={
-          isGone
-            ? t("pay.amount.accountGone") // before everything else, because it changes what they approve
-            : (problem ??
-              (isOver && account
-                ? t("pay.amount.over", { bank: account.bank })
-                : undefined))
+          // Before everything else, from which account they pay.
+          hasNone
+            ? t("pay.amount.noAccount")
+            : isGone
+              ? t("pay.amount.accountGone")
+              : (problem ??
+                (isOver && account
+                  ? t("pay.amount.over", { bank: account.bank })
+                  : undefined))
         }
         above={<ToPerson name={person.name} />}
       >
@@ -298,15 +315,20 @@ function AmountSteps({ draft }: { draft: Draft }) {
           />
         ) : null}
       </AmountEntry>
-      <Button
-        wide
-        className="mt-2"
-        notYet={!amount}
-        busy={busy || question.isComing}
-        onClick={() => void prepare()}
-      >
-        {t("pay.next")}
-      </Button>
+      <div className="mt-2 flex">
+        {hasNone || (isStopped && !hasOtherBank) ? (
+          // Nothing on this page can help any more, only another account.
+          <Link to="/link" className={buttonStyle({ wide: true })}>
+            {t(hasNone ? "home.link.button" : "home.accounts.another")}
+          </Link>
+        ) : (
+          <Next
+            notYet={!amount}
+            busy={busy || question.isComing}
+            onClick={() => void prepare()}
+          />
+        )}
+      </div>
       {same?.samePayment && question.part ? (
         <question.part.SamePaymentSheet
           same={same.samePayment}
@@ -318,5 +340,19 @@ function AmountSteps({ draft }: { draft: Draft }) {
         />
       ) : null}
     </>
+  )
+}
+
+/** Its own part, because a link can take its place at the moment in which somebody presses it. */
+function Next(props: ComponentProps<typeof Button>) {
+  const { t } = useTranslation()
+  const button = useRef<HTMLDivElement>(null)
+  useFocusOnContentAfter(button)
+  return (
+    <div ref={button} className="flex grow">
+      <Button wide {...props}>
+        {t("pay.next")}
+      </Button>
+    </div>
   )
 }

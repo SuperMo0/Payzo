@@ -156,8 +156,13 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
     if (page) return <OutcomePage payment={current!} isNow />
     const isAccepted = !!payment || stands === "asking"
     if (lock && !isAccepted) return <PaymentsLocked why={lock} />
-    if (data.samePayment && again !== id && !isAccepted)
-      return <AskFirst intent={data} same={data.samePayment} />
+    const same = isAccepted ? null : data.samePayment
+    // The server would refuse this one, whatever they answer. So the next one asks, before anybody types a PIN for this one in vain.
+    if (same?.wasPaidSince && same.mayPayAgain)
+      return <BackToAmount intent={id} because="paidSince" />
+    // "Yes" covers what had left the bank then. While another one is on its way, the server refuses this one all the same.
+    if (same && (again !== id || !same.mayPayAgain))
+      return <AskFirst intent={data} same={same} />
     // One and the same pad from the first digit until there is a page, so that nothing jumps and nobody's focus gets lost.
     return (
       <Approve
@@ -277,6 +282,22 @@ const useWayBack = () => {
   return draft ? amountOf(draft) : ({ to: "/pay" } as const)
 }
 
+/** This one can't be approved any more, and nobody has typed a PIN yet. What was typed for it stands on the page of the amount. */
+function BackToAmount({
+  intent,
+  because,
+}: {
+  intent: string
+  because: BackBecause
+}) {
+  const { setDraft, setApproval } = usePaying()
+  useLayoutEffect(() => {
+    setDraft((draft) => draft && { ...draft, backBecause: because })
+    setApproval({ intent, is: "over" })
+  }, [intent, because, setDraft, setApproval])
+  return null
+}
+
 /**
  * The same amount to the same person was paid already. That question comes before the pad, and not over it: until somebody has
  * answered, no digit counts, also if the question itself doesn't arrive.
@@ -289,7 +310,7 @@ function AskFirst({
   same: SamePayment
 }) {
   const navigate = useNavigate()
-  const { setAgain } = usePaying()
+  const { approval, setApproval, setAgain } = usePaying()
   const back = useWayBack()
   const question = useLatePart(() => import("./same-payment"))
   const ask = useEffectEvent(question.open)
@@ -317,6 +338,8 @@ function AskFirst({
           onNo={() => void navigate({ ...back, replace: true })}
           onYes={() => {
             setAgain(intent.id)
+            // "Wait for the first one" was true before this question came.
+            if (approval?.is === "refused") setApproval(undefined)
           }}
         />
       ) : null}
@@ -401,7 +424,10 @@ function useApprove(intent: IntentResponse) {
         return isOver("changed")
       case "same-payment-since":
         return isOver("paidSince")
-      // Payzo has stopped payments at one of the two banks since this was prepared, or the recipient has no account any more.
+      // They have removed the account since this was prepared, for example on another phone.
+      case "unknown-account":
+        return isOver("accountGone", t("pay.approve.accountGone"))
+      // Payzo has stopped payments at one of the two banks since then, or the recipient has no account any more.
       case "bank-without-payments":
         return isOver("bankStopped", t("pay.amount.bankStopped"))
       case "not-on-payzo":
