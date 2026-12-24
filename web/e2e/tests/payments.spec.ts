@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test"
+import type { PaymentDetails } from "../../apps/payzo/src/shared/api/generated/model"
 import {
   expectAccessible,
   expectFits,
@@ -558,6 +559,40 @@ test("when the page of an approval breaks, it says that nobody knows, and never 
   await expect(page).toHaveURL("/activity")
 })
 
+test("after 'yes', the page with the PIN doesn't say any more that somebody should wait for the first payment", async ({
+  page,
+}) => {
+  await signUp(page)
+  await page.clock.install()
+  // The first one left the bank, the person was asked about it, and then the bank wasn't sure any more.
+  const answer = (state: PaymentDetails["state"], mayPayAgain: boolean) =>
+    intentOf({
+      samePayment: {
+        ...{ payment: payment(1, { state }), mayPayAgain, wasPaidSince: false },
+      },
+    })
+  let intent = intentOf()
+  await page.route("**/payment-intents/*", (route) =>
+    route.fulfill({ json: intent }),
+  )
+  await page.route("**/api/v1/payments", (route) =>
+    refuse(route, 409, "same-payment-underway"),
+  )
+  await page.goto(`/pay/approve/${idOf(0)}`)
+  await pinIsWanted(page)
+  intent = answer("checking", false)
+  await tapPin(page)
+  await expect(sheet(page)).toHaveAccessibleName("انتظر الدفعة الأولى")
+
+  intent = answer("completed", true)
+  await page.clock.fastForward(10_000)
+  await button(page, "نعم، ادفع مرة أخرى").tap()
+
+  await pinIsWanted(page)
+  await expect(page.getByRole("alert")).toHaveCount(0)
+  await expect(page.getByRole("main")).not.toContainText("انتظر الدفعة الأولى")
+})
+
 test("a time that makes no sense is left out, and everything else is there", async ({
   page,
 }) => {
@@ -579,6 +614,22 @@ test("a time that makes no sense is left out, and everything else is there", asy
 
 test.describe("while a part of the app doesn't come", () => {
   test.use({ serviceWorkers: "block" }) // it would answer in place of `page.route`
+
+  test("the page of an approval says that nobody knows, as when it breaks", async ({
+    page,
+  }) => {
+    await signUp(page)
+    await page.route(/\/assets\/pay_\.approve[\w.-]*\.js/, (route) =>
+      route.abort(),
+    )
+    await page.goto(`/pay/approve/${idOf(0)}`)
+
+    await expect(title(page)).toHaveText("لا نعرف إن أُرسلت الدفعة")
+    await expect(page.getByRole("main")).toContainText("لا تدفع مرة أخرى")
+    await expect(page.getByRole("main")).not.toContainText("حاول مرة أخرى")
+    await page.getByRole("link", { name: "الحركات" }).tap()
+    await expect(page).toHaveURL("/activity")
+  })
 
   test("the page of a payment stays, and one more tap gets its receipt", async ({
     page,

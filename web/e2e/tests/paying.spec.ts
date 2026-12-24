@@ -389,6 +389,90 @@ test("what was paid since a payment was prepared is asked about first, and the a
   expect(await paymentsOf(page)).toHaveLength(2)
 })
 
+test("whoever sees the page with the PIN while the same is paid in another window is asked once, and types one PIN", async ({
+  page,
+  other,
+}) => {
+  await withBank(page)
+  await page.clock.install()
+  await page.goto("/")
+  await upToPin(page, other, "1000")
+  let approvals = 0
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/v1/payments"))
+      approvals++
+  })
+  await payQuietly(page, other.number, 100_000)
+
+  await page.clock.fastForward(10_000) // now the page asks how its payment stands
+  await expect(page).toHaveURL("/pay/amount")
+  await expect(alert(page)).toHaveText(
+    "دفعت هذا المبلغ لهذا الشخص قبل قليل. تابع، وسنسألك إن كنت تريد الدفع مرة أخرى.",
+  )
+  expect(approvals).toBe(0)
+
+  await button(page, "متابعة").tap()
+  await button(page, "نعم، ادفع مرة أخرى").tap()
+  await pinIsWanted(page)
+  await tapPin(page)
+  await endsWith(page, "وصلت!")
+  expect(approvals).toBe(1)
+  expect(await paymentsOf(page)).toHaveLength(2)
+})
+
+test("an account that is removed while its payment waits for the PIN says so, and without any other the way leads to a bank", async ({
+  page,
+  other,
+}) => {
+  await withBank(page, [JASMINE, CLOUD])
+  const accounts = await accountsOf(page)
+  /** As on another phone. */
+  const remove = async (place: number, receiveAt?: string) => {
+    const answer = await page.request.post("/api/v1/account-removals", {
+      data: { account: accounts[place]!.id, receiveAt, pin: PIN },
+    })
+    await expect(answer).toBeOK()
+  }
+  const link = (name: string) => page.getByRole("link", { name, exact: true })
+  await upToPin(page, other, "100")
+
+  await remove(0, accounts[1]!.id)
+  await tapPin(page)
+
+  await expect(page).toHaveURL("/pay/amount")
+  await expect(alert(page)).toHaveText(
+    "لم يعد الحساب الذي كان هنا مرتبطاً. راجع الحساب الجديد، ثم تابع.",
+  )
+  await expect(page.getByRole("main")).toContainText(
+    `${CLOUD}ينتهي بـ ${accounts[1]!.ending}`,
+  )
+  await expect(amounts(page)).toContainText("100")
+
+  // The other one is at a bank from which Payzo doesn't pay now. There is no third.
+  const intents = "**/api/v1/payment-intents"
+  await page.route(intents, (route) =>
+    refuse(route, 409, "bank-without-payments"),
+  )
+  await button(page, "متابعة").tap()
+  await expect(alert(page)).toContainText("ادفع من حساب في بنك آخر.")
+  await expect(link("اربط حساباً آخر")).toHaveAttribute("href", "/link")
+  await expect(button(page, "متابعة")).toBeHidden()
+  await page.unroute(intents)
+  await tapKeys(page, "0") // another payment can be possible
+  await expect(link("اربط حساباً آخر")).toBeHidden()
+
+  // And then that one goes too.
+  await remove(1)
+  await button(page, "متابعة").tap()
+  await expect(alert(page)).toHaveText(
+    "لم يعد لديك حساب مرتبط. اربط حساباً لتدفع منه.",
+  )
+  await expect(amounts(page)).toContainText("1,000")
+  await link("اربط حسابي").tap()
+  await expect(page).toHaveURL("/link")
+  expect(await paymentsOf(page)).toEqual([])
+})
+
 for (const [why, problem, says] of [
   [
     "took longer than two minutes",
@@ -621,7 +705,9 @@ test("every digit counts, however somebody types: no part of a number is taken f
   await expect(button(page, "لصق")).toBeVisible()
   await tapKeys(page, `963${number.slice(0, 6)}`)
   await next.tap(TOO_EARLY)
-  await expect(status).toContainText(["ينقصه 3 أرقام."])
+  await expect(status).toContainText([
+    "ينقصه 3 أرقام. إن كان الرقم يبدأ بـ 0963، فاكتب الصفر أيضاً.",
+  ])
   await tapKeys(page, number.slice(6))
   await expect(found).toBeVisible()
 
@@ -645,6 +731,23 @@ test("every digit counts, however somebody types: no part of a number is taken f
   await expect(found).toBeHidden()
   await next.tap(TOO_EARLY)
   await expect(status).toContainText(["ينقصه 3 أرقام."])
+  await expect(status.first()).not.toContainText("0963") // with a plus, it is surely the country
+
+  // The number 0963 123 456 without its 0 doesn't even begin like one.
+  await field.fill("963123456")
+  await expect(status).toContainText([
+    "يجب أن يبدأ الرقم بـ 09. إن كان الرقم يبدأ بـ 0963، فاكتب الصفر أيضاً.",
+  ])
+
+  // A sign in the middle is taken out, and the next digit goes where somebody types it.
+  await field.fill(`0${number.slice(0, 2)}${number.slice(3)}`)
+  await field.evaluate((it: HTMLInputElement) => {
+    it.setSelectionRange(3, 3)
+  })
+  await field.press("-")
+  await field.press(number[2]!)
+  await expect(field).toHaveValue(`0${number}`)
+  await expect(found).toBeVisible()
   await field.fill(`0${number}`)
   await field.press("End")
   await field.press("5")

@@ -560,6 +560,9 @@ public sealed class PayTests(PayzoServer server)
         var first = (await payer.ApproveAsync(intents[paid], key: key)).Body.GetProperty("id").GetGuid();
         await payer.UntilAsync(first, "completed");
 
+        // The app reads it before anybody types a PIN, and approving looks once more.
+        var named = (await payer.Browser.GetAsync($"/payment-intents/{intents[1 - paid]}")).Body.GetProperty("samePayment");
+        Assert.Equal((first, true, true), (named.GetProperty("payment").GetProperty("id").GetGuid(), named.GetProperty("mayPayAgain").GetBoolean(), named.GetProperty("wasPaidSince").GetBoolean()));
         var late = await payer.ApproveAsync(intents[1 - paid]);
 
         Assert.Equal((HttpStatusCode.Conflict, "same-payment-since"), (late.Status, late.Problem));
@@ -572,7 +575,8 @@ public sealed class PayTests(PayzoServer server)
 
         // The new one says what was paid before it, so whoever approves that means it.
         var asks = (await payer.PrepareAsync(recipient.Phone, 50_000)).Body;
-        Assert.True(asks.GetProperty("samePayment").GetProperty("mayPayAgain").GetBoolean());
+        var question = asks.GetProperty("samePayment");
+        Assert.Equal((true, false), (question.GetProperty("mayPayAgain").GetBoolean(), question.GetProperty("wasPaidSince").GetBoolean()));
         var second = await payer.ApproveAsync(asks.GetProperty("id").GetGuid());
         Assert.Equal((HttpStatusCode.Created, null), (second.Status, second.Problem));
         await payer.UntilAsync(second.Body.GetProperty("id").GetGuid(), "completed");
@@ -581,6 +585,33 @@ public sealed class PayTests(PayzoServer server)
         foreach (var again in (Answer[])[await payer.ApproveAsync(intents[paid], key: key), await payer.ApproveAsync(intents[paid])])
         {
             Assert.Equal((HttpStatusCode.Created, first), (again.Status, again.Body.GetProperty("id").GetGuid()));
+        }
+    }
+
+    /// <summary>
+    /// There can be an older one too, about which the person was asked. The one since then counts more, also if the older one says more:
+    /// nobody knows yet whether that one arrived.
+    /// </summary>
+    [Fact]
+    public async Task Of_two_payments_an_intent_names_the_one_that_nobody_was_asked_about()
+    {
+        await using var copy = server.Start(settings: server.QuietDatabase); // it doesn't send, so the test says how they stand
+        var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        var old = await payer.PayAsync(recipient, 50_000);
+        await SetStateAsync(old, "settled");
+        var (one, other) = (await payer.IntentAsync(recipient, 50_000), await payer.IntentAsync(recipient, 50_000));
+        Assert.Equal((old, false), await NamedAsync());
+
+        var since = (await payer.ApproveAsync(other)).Body.GetProperty("id").GetGuid();
+        await SetStateAsync(since, "completed");
+
+        Assert.Equal((since, true), await NamedAsync());
+        Assert.Equal("same-payment-since", (await payer.ApproveAsync(one)).Problem);
+
+        async Task<(Guid Payment, bool WasPaidSince)> NamedAsync()
+        {
+            var same = (await payer.Browser.GetAsync($"/payment-intents/{one}")).Body.GetProperty("samePayment");
+            return (same.GetProperty("payment").GetProperty("id").GetGuid(), same.GetProperty("wasPaidSince").GetBoolean());
         }
     }
 
