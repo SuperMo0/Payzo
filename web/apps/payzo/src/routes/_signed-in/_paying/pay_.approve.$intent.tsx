@@ -6,7 +6,7 @@ export const Route = createFileRoute(
 )({
   component: Approve,
   // `_paying.tsx` has the page for them. It is there before this one, also when the code of this one doesn't arrive.
-  errorComponent: false,
+  errorComponent: undefined,
 })
 
 function Approve() {

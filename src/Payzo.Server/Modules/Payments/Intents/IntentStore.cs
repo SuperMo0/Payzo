@@ -142,7 +142,7 @@ internal sealed partial class IntentStore(
             where payment.RecipientId == intent.RecipientId && payment.Amount == intent.Amount
                 && (payment.State == PaymentState.Sending || payment.State == PaymentState.Checking || payment.State == PaymentState.Settled
                     || (payment.State == PaymentState.Completed && (record.ChangedAt > aMomentAgo || payment.ApprovedAt >= intent.MadeAt)))
-            orderby payment.State == PaymentState.Completed || payment.State == PaymentState.Settled, payment.ApprovedAt < intent.MadeAt,
+            orderby payment.State == PaymentState.Completed || payment.State == PaymentState.Settled,
                 payment.State == PaymentState.Completed, payment.Id descending
             select record).AsNoTracking().FirstOrDefaultAsync(cancellationToken);
         return found is not null && await records.FindAsync(found.PaymentId, cancellationToken) is { } same

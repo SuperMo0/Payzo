@@ -96,7 +96,7 @@ const SAME = "same person"
  */
 const otherTabs = new BroadcastChannel("payzo.session")
 otherTabs.onmessage = ({ data }) => {
-  askAgain(data === SAME)
+  askAgain(data !== SAME)
 }
 // A page that comes back from the browser's memory has heard nothing meanwhile.
 window.addEventListener("pageshow", ({ persisted }) => {

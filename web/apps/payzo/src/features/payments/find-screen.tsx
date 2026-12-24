@@ -254,7 +254,7 @@ function PhoneInput({
           const before = value.slice(0, selectionStart ?? value.length)
           onType(value)
           // What doesn't count is taken out again, and then the browser would put the next digit at the end.
-          const place = digitsIn(before).length
+          const place = digitsIn(before).length + LONGEST
           queueMicrotask(() => {
             input.setSelectionRange(place, place)
           })
