@@ -19,6 +19,7 @@ public sealed class KeysTests(PayzoServer server)
     private const string Hashing = "Keys__Hashing";
     private const string BankConnection = "Keys__BankConnection";
     private const string BankMessages = "Keys__BankMessages__0";
+    private const string BankArchive = "Keys__BankArchive";
     private const string CountKeys = "select count(*) from security.data_protection_keys";
 
     [Fact]
@@ -30,6 +31,7 @@ public sealed class KeysTests(PayzoServer server)
         Assert.Contains("Keys:Hashing is missing", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:BankConnection is missing", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:BankMessages:0 is missing", printed, StringComparison.Ordinal);
+        Assert.Contains("Keys:BankArchive is missing", printed, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -37,12 +39,13 @@ public sealed class KeysTests(PayzoServer server)
     {
         var printed = await server.RefusesToStartInProductionAsync(
             (Certificate, ForDevelopment["DataProtection:0"]!), (Hashing, ForDevelopment["Hashing"]!),
-            (BankConnection, ForDevelopment["BankConnection"]!), (BankMessages, ForDevelopment["BankMessages:0"]!));
+            (BankConnection, ForDevelopment["BankConnection"]!), (BankMessages, ForDevelopment["BankMessages:0"]!), (BankArchive, ForDevelopment["BankArchive"]!));
 
         Assert.Contains("Keys:DataProtection:0 is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:Hashing is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:BankConnection is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:BankMessages:0 is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
+        Assert.Contains("Keys:BankArchive is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
         Assert.DoesNotContain(ForDevelopment["Hashing"]!, printed, StringComparison.Ordinal);
     }
 
@@ -89,7 +92,7 @@ public sealed class KeysTests(PayzoServer server)
     public async Task With_good_secrets_it_still_needs_a_real_way_to_send_codes(string? sender, string reason)
     {
         var printed = await server.RefusesToStartInProductionAsync(
-            (Certificate, NewCertificate()), (Hashing, NewHashingKey()), (BankConnection, NewCertificate()), (BankMessages, NewEllipticCertificate()),
+            (Certificate, NewCertificate()), (Hashing, NewHashingKey()), (BankConnection, NewCertificate()), (BankMessages, NewEllipticCertificate()), (BankArchive, NewArchive().Certificate),
             ("SignIn__CodeSender", sender ?? ""));
 
         Assert.Contains(reason, printed, StringComparison.Ordinal);
@@ -103,6 +106,41 @@ public sealed class KeysTests(PayzoServer server)
 
         Assert.Contains("Keys:BankConnection is not a certificate in PEM with its private RSA key", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:BankMessages:0 is not a certificate in PEM with its private elliptic key (P-256)", printed, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Whoever has the private key of the archive can read everything that was ever kept. So it must never be on a server, and a
+    /// server that gets it doesn't even start with it.
+    /// </summary>
+    [Fact]
+    public async Task With_the_private_key_of_the_archive_it_does_not_start()
+    {
+        var (certificate, privateKey) = NewArchive();
+
+        // In any order, and in any of the ways in which openssl writes one.
+        foreach (var both in (string[])[certificate + privateKey, privateKey + certificate, certificate + privateKey.Replace("PRIVATE", "ENCRYPTED PRIVATE", StringComparison.Ordinal)])
+        {
+            var printed = await server.RefusesToStartAsync((BankArchive, both));
+
+            Assert.Contains("Keys:BankArchive has its private key in it", printed, StringComparison.Ordinal);
+            Assert.DoesNotContain("BEGIN", printed, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>The server has the private halves of its other keys. With one of them it could read what it keeps.</summary>
+    [Fact]
+    public async Task With_a_certificate_for_the_archive_that_the_server_could_open_or_that_is_too_weak_it_does_not_start()
+    {
+        var mine = NewCertificate(bits: 3072);
+
+        Assert.Contains(
+            "Keys:BankArchive has the same key as Keys:DataProtection:1",
+            await server.RefusesToStartAsync(("Keys__DataProtection__1", mine), (BankArchive, mine.Split("-----BEGIN PRIVATE KEY-----")[0])), StringComparison.Ordinal);
+        foreach (var wrong in (string[])["nonsense", NewArchive(bits: 2048).Certificate, NewEllipticCertificate().Split("-----BEGIN PRIVATE KEY-----")[0]])
+        {
+            Assert.Contains(
+                "Keys:BankArchive is not a certificate in PEM with an RSA key of 3072 bits or more", await server.RefusesToStartAsync((BankArchive, wrong)), StringComparison.Ordinal);
+        }
     }
 
     [Theory]
@@ -298,6 +336,13 @@ public sealed class KeysTests(PayzoServer server)
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.2")], critical: false)); // a client's
         using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddYears(1));
         return $"{certificate.ExportCertificatePem()}\n{key.ExportPkcs8PrivateKeyPem()}\n";
+    }
+
+    /// <summary>What the owner of the archive makes: the certificate for the server, and the private key that stays with them.</summary>
+    public static (string Certificate, string PrivateKey) NewArchive(int bits = 3072)
+    {
+        const string key = "-----BEGIN PRIVATE KEY-----";
+        return NewCertificate(bits, "CN=payzo bank archive").Split(key) is [var certificate, var rest] ? (certificate, key + rest) : throw new InvalidOperationException();
     }
 
     /// <summary>The same with an elliptic key, which signs messages.</summary>

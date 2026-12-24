@@ -9,6 +9,7 @@ using OpenIddict.Abstractions;
 using OpenIddict.Client;
 using OpenIddict.Client.AspNetCore;
 using Payzo.Server.Modules.Banks.Contracts;
+using Payzo.Server.Modules.Banks.Keeping;
 using Payzo.Server.Modules.Banks.Keys;
 using Payzo.Server.Operations;
 using Polly;
@@ -28,7 +29,7 @@ namespace Payzo.Server.Modules.Banks.Connections.Gateway;
 /// </remarks>
 internal sealed partial class GatewayConnection(
     GatewaySettings gateway, IOpenIddictClientFactory transactions, IOpenIddictClientDispatcher dispatcher, OpenIddictClientService client,
-    IHttpClientFactory http, IBankingKeys keys, PublishedKeys bankKeys, SignedMessages messages, TimeProvider time,
+    IHttpClientFactory http, IBankingKeys keys, PublishedKeys bankKeys, SignedMessages messages, KeptMessages kept, TimeProvider time,
     ILogger<GatewayConnection> logger) : IBankConnection
 {
     /// <summary>The permission to see the account and to read its balance.</summary>
@@ -46,6 +47,9 @@ internal sealed partial class GatewayConnection(
     private const string BankName = "bank";
 
     public string Id => gateway.Id;
+
+    /// <summary>What the gateway calls itself on its messages.</summary>
+    private string Issuer => gateway.Issuer!.AbsoluteUri;
 
     public IReadOnlyList<Bank> Banks { get; } = [.. gateway.Banks.Select(bank => new Bank(bank.Id, bank.ArabicName, bank.EnglishName, bank.Abilities ?? []))];
 
@@ -160,10 +164,10 @@ internal sealed partial class GatewayConnection(
         var id = Guid.NewGuid().ToString("N"); // ISO has room for 35 characters
         try
         {
-            var answer = await AskAsync(
-                account.Bank, "balance", token, id, IsoMessages.BalanceQuestion, BalanceMessages.Ask(id, account.Number, time.GetUtcNow()), IsoMessages.BalanceAnswer,
-                cancellationToken);
-            return BalanceMessages.Read(answer, id, account.Number);
+            // Neither the question nor the answer is kept: a balance is shown and forgotten.
+            var question = Sign(IsoMessages.BalanceQuestion, id, BalanceMessages.Ask(id, account.Number, time.GetUtcNow()));
+            var answer = await AskAsync(question, account.Bank, "balance", token, IsoMessages.BalanceAnswer, cancellationToken);
+            return BalanceMessages.Read(answer.Text, id, account.Number);
         }
         catch (BadMessageException error)
         {
@@ -190,14 +194,17 @@ internal sealed partial class GatewayConnection(
                 throw new BankConnectionException(BankProblem.NoAnswer, "It was too late to send it.");
             }
 
+            // Kept before it goes out, so that money never moves without a trace. If this fails, nothing is sent.
+            var order = Sign(IsoMessages.PaymentOrder, id, PaymentMessages.WriteOrder(id, payment, time.GetUtcNow()), lastMoment);
+            await KeepAsync(order, payment.Id, cancellationToken);
             isOnItsWay = true;
             PaymentSent(payment.Id, payment.From.Bank);
             // Not marked as safe to repeat, although it is: how often it is sent, and until when, decides whoever takes care
             // of the payment.
-            var answer = await AskAsync(
-                payment.From.Bank, "payments", token, id, IsoMessages.PaymentOrder, PaymentMessages.WriteOrder(id, payment, time.GetUtcNow()), IsoMessages.PaymentStatus,
-                cancellationToken, isSafeToRepeat: false, lastMoment);
-            _ = PaymentMessages.ReadStatus(answer, payment);
+            _ = await AskAboutPaymentAsync(
+                payment.Id, order, payment.From.Bank, "payments", token, IsoMessages.PaymentStatus, answer => PaymentMessages.ReadStatus(answer, payment),
+                cancellationToken, isSafeToRepeat: false);
+            // The bank has it, and has said so. That ends nothing, so it makes no difference whether the answer itself counts.
             return true;
         }
         catch (Exception error) when (AboutPayment(error, isOnItsWay) is { } problem)
@@ -206,16 +213,27 @@ internal sealed partial class GatewayConnection(
         }
     }
 
-    public async Task<PaymentAtBank> AskPaymentAsync(PaymentOrder payment, PaymentSide side, CancellationToken cancellationToken)
+    public async Task<BankReply> AskPaymentAsync(PaymentOrder payment, PaymentSide side, CancellationToken cancellationToken)
     {
         var account = side == PaymentSide.Payer ? payment.From : payment.To;
         try
         {
             var token = await OwnTokenAsync(cancellationToken);
+            var question = Sign(
+                PaymentQuestion.Kind, Guid.NewGuid().ToString("N"), new PaymentQuestion(account.Bank, PaymentMessages.ReferenceOf(payment), payment.Uetr).Write());
+            await KeepAsync(question, payment.Id, cancellationToken);
             PaymentAsked(payment.Id, account.Bank);
-            var question = new PaymentQuestion(account.Bank, PaymentMessages.ReferenceOf(payment), payment.Uetr);
-            var answer = PaymentAnswer.Read(await AskAsync(
-                account.Bank, "payment-status", token, Guid.NewGuid().ToString("N"), PaymentQuestion.Kind, question.Write(), PaymentAnswer.Kind, cancellationToken));
+            var (said, counts) = await AskAboutPaymentAsync(payment.Id, question, account.Bank, "payment-status", token, PaymentAnswer.Kind, Read, cancellationToken);
+            return counts ? new(said) : new(Answer: null, HasItAllTheSame: said.IsKnown);
+        }
+        catch (Exception error) when (AboutPayment(error, isOnItsWay: true) is { } problem)
+        {
+            throw problem;
+        }
+
+        PaymentAtBank Read(string text)
+        {
+            var answer = PaymentAnswer.Read(text);
             if (!answer.IsKnown)
             {
                 return PaymentAtBank.NotKnown;
@@ -232,10 +250,6 @@ internal sealed partial class GatewayConnection(
             // This gateway hears from all of its banks. About any other it can only say that the money has left.
             var says = PaymentCodes.Read(code, reasons, canKnowOfArrival: Banks.Any(bank => bank.Id == payment.To.Bank));
             return new(IsKnown: true, says, PaymentCodes.WhyOf(reasons), string.Join(' ', [code, .. reasons]), lines);
-        }
-        catch (Exception error) when (AboutPayment(error, isOnItsWay: true) is { } problem)
-        {
-            throw problem;
         }
     }
 
@@ -336,20 +350,112 @@ internal sealed partial class GatewayConnection(
         }
     }
 
+    /// <summary>A message of ours, ready to go.</summary>
+    /// <param name="Jwt">All of it, signed.</param>
+    private sealed record OurMessage(Envelope Envelope, string Text, string Jwt);
+
+    /// <param name="notAfter">When it must not count any more, if that is earlier than usual.</param>
+    private OurMessage Sign(string kind, string id, string text, DateTimeOffset? notAfter = null)
+    {
+        var envelope = new Envelope(kind, id, Sender: gateway.ClientId, Receiver: Issuer);
+        return new(envelope, text, messages.Sign(envelope, text, keys.Messages, notAfter));
+    }
+
+    /// <summary>Keeps a message of ours about a payment. If this throws, it must not go out.</summary>
+    private async Task KeepAsync(OurMessage message, Guid payment, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (!await kept.KeepAsync(new(gateway.Id, message.Envelope, message.Text, message.Jwt, keys.Messages, payment, IsOurs: true), cancellationToken))
+            {
+                throw new InvalidOperationException("A new message has the number of an earlier one.");
+            }
+        }
+        catch (OperationCanceledException error)
+        {
+            // This was time for the bank, and our own database has used it up. The log must not say that the bank was silent.
+            NotKept(message.Envelope.Kind, payment, error);
+            throw new BankConnectionException(BankProblem.NoAnswer, "It got nothing from us, because our message couldn't be kept in time.", error);
+        }
+        catch (Exception error)
+        {
+            NotKept(message.Envelope.Kind, payment, error);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Sends a message about a payment, and reads the answer. That is kept before anybody believes it, so that a payment never ends
+    /// without the proof of why (docs/adr/0010-kept-messages.md).
+    /// </summary>
+    /// <param name="read">Says what the text of the answer means, or throws if it doesn't fit the payment.</param>
+    /// <returns>
+    /// What the bank said, and whether that counts. It doesn't if it couldn't be kept, or if its time is wrong. Then it shows that the bank has
+    /// the payment, if it says so, and nothing else: it ends nothing, and "I don't know it" is no answer.
+    /// </returns>
+    /// <inheritdoc cref="AskAsync" />
+    private async Task<(T Said, bool Counts)> AskAboutPaymentAsync<T>(
+        Guid payment, OurMessage question, string bank, string address, string token, string answerKind, Func<string, T> read,
+        CancellationToken cancellationToken, bool isSafeToRepeat = true)
+    {
+        OpenedMessage answer;
+        try
+        {
+            answer = await AskAsync(question, bank, address, token, answerKind, cancellationToken, isSafeToRepeat);
+        }
+        catch (UncountedMessageException error) when (error.Why == WhyUncounted.WrongTime)
+        {
+            await KeepAnswerAsync(error.Opened, MessageReport.WrongTime);
+            WrongTime(answerKind, payment, bank);
+            // The number of our question is random, and the bank names it. So it wrote this after we had asked, whatever its clock says.
+            return (read(error.Opened.Text), Counts: false);
+        }
+        catch (UncountedMessageException error)
+        {
+            await KeepAnswerAsync(error.Opened, MessageReport.AnotherQuestion);
+            throw;
+        }
+
+        T said;
+        try
+        {
+            said = read(answer.Text);
+        }
+        catch (Exception error)
+        {
+            await KeepAnswerAsync(answer, error is AnswerDoesNotFitException ? MessageReport.DoesNotFit : MessageReport.Unreadable);
+            throw;
+        }
+
+        return (said, Counts: await KeepAnswerAsync(answer, report: null));
+
+        // False if it couldn't be kept, for whatever reason, also because the server is being stopped. This never throws: what the bank said must
+        // not get lost with the proof of it.
+        async Task<bool> KeepAnswerAsync(OpenedMessage message, MessageReport? report)
+        {
+            try
+            {
+                return await kept.KeepAsync(
+                    new(gateway.Id, new(answerKind, message.Id, Sender: Issuer, Receiver: gateway.ClientId, message.AnswerTo), message.Text, message.Jwt, message.CheckedWith, payment, report),
+                    cancellationToken);
+            }
+            catch (Exception error)
+            {
+                NotKept(answerKind, payment, error);
+                return false;
+            }
+        }
+    }
+
     /// <summary>Sends a signed message, and opens the signed answer to it.</summary>
     /// <param name="bank">Which bank of the gateway it is for.</param>
     /// <param name="isSafeToRepeat">True for a question: it changes nothing, so it can be sent again by itself.</param>
-    /// <param name="notAfter">When it must not count any more, if that is earlier than usual.</param>
-    /// <returns>The message in the answer.</returns>
-    private async Task<string> AskAsync(
-        string bank, string address, string token, string id, string questionKind, string question, string answerKind, CancellationToken cancellationToken,
-        bool isSafeToRepeat = true, DateTimeOffset? notAfter = null)
+    private async Task<OpenedMessage> AskAsync(
+        OurMessage question, string bank, string address, string token, string answerKind, CancellationToken cancellationToken, bool isSafeToRepeat = true)
     {
-        var issuer = gateway.Issuer!.AbsoluteUri;
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(gateway.ServerAddress!, address));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Content = new StringContent(
-            messages.Sign(new(questionKind, id, Sender: gateway.ClientId, Receiver: issuer), question, keys.Messages, notAfter), mediaType: new("application/jwt"));
+        request.Content = new StringContent(question.Jwt, mediaType: new("application/jwt"));
         request.Options.Set(ForBank, bank);
         try
         {
@@ -372,7 +478,11 @@ internal sealed partial class GatewayConnection(
 
             var signed = await response.Content.ReadAsStringAsync(cancellationToken);
             var theirKeys = await bankKeys.OfAsync(new Uri(gateway.ServerAddress!, ".well-known/jwks"), SignedMessages.KeyIdOf(signed), bankClient, cancellationToken);
-            return (await messages.OpenAnswerAsync(signed, id, answerKind, sender: issuer, receiver: gateway.ClientId, theirKeys)).Text;
+            return await messages.OpenAnswerAsync(signed, question.Envelope.Id, answerKind, sender: Issuer, receiver: gateway.ClientId, theirKeys);
+        }
+        catch (HttpRequestException error) when (error.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
+        {
+            throw new BankConnectionException(BankProblem.Unclear, $"It answered with more than anybody reads at {address}.", error);
         }
         catch (Exception error) when (error is HttpRequestException or ExecutionRejectedException or UnreadableKeysException)
         {
@@ -385,6 +495,12 @@ internal sealed partial class GatewayConnection(
 
     [LoggerMessage(LogLevel.Information, "{Bank} is asked about payment {PaymentId}, with Payzo's own token.")]
     private partial void PaymentAsked(Guid paymentId, string bank);
+
+    [LoggerMessage(LogLevel.Error, "A {Kind} about payment {PaymentId} couldn't be kept.")]
+    private partial void NotKept(string kind, Guid paymentId, Exception error);
+
+    [LoggerMessage(LogLevel.Warning, "The time on a {Kind} about payment {PaymentId} from {Bank} is wrong, so it ends nothing. Is the clock of the bank right, and ours?")]
+    private partial void WrongTime(string kind, Guid paymentId, string bank);
 
     /// <summary>OpenIddict's own record of one exchange. It needs the request to know the browser by its cookie.</summary>
     private async Task<OpenIddictClientTransaction> TransactionForAsync(HttpContext browser)

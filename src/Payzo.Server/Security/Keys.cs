@@ -34,8 +34,17 @@ internal sealed class Keys
     /// </summary>
     public string[] BankMessages { get; init; } = [];
 
+    /// <summary>
+    /// Locks the messages between Payzo and banks that are kept as proof: a certificate in PEM, <b>without</b> its private RSA key.
+    /// That one opens them all, and is never on a server (docs/adr/0010-kept-messages.md).
+    /// </summary>
+    public string BankArchive { get; init; } = "";
+
     /// <summary>What NIST asks for at least (SP 800-57, table 2).</summary>
     private const int ShortestKey = 2048;
+
+    /// <summary>What is kept for years needs more: the length above counts only until the end of 2030 (SP 800-57, table 4).</summary>
+    private const int ShortestArchiveKey = 3072;
 
     /// <summary>What ES256 signs with.</summary>
     private const int EllipticKey = 256;
@@ -47,6 +56,20 @@ internal sealed class Keys
         {
             var certificate = X509Certificate2.CreateFromPem(pem, pem);
             return certificate.GetRSAPrivateKey() is { KeySize: >= ShortestKey } || certificate.GetECDsaPrivateKey() is { KeySize: EllipticKey } ? certificate : null;
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Reads a certificate that only locks. Answers null if it isn't one, or if the key is too short.</summary>
+    public static X509Certificate2? ReadArchiveCertificate(string pem)
+    {
+        try
+        {
+            var certificate = X509Certificate2.CreateFromPem(pem);
+            return certificate.GetRSAPublicKey() is { KeySize: >= ShortestArchiveKey } ? certificate : null;
         }
         catch (CryptographicException)
         {
@@ -67,6 +90,7 @@ internal sealed class Keys
                 (nameof(Hashing), WhatIsWrongWithKey(options.Hashing)),
                 (nameof(BankConnection), WhatIsWrongWithCertificate(options.BankConnection)),
                 .. options.BankMessages.DefaultIfEmpty("").Select((pem, i) => ($"{nameof(BankMessages)}:{i}", WhatIsWrongWithCertificate(pem, isElliptic: true))),
+                (nameof(BankArchive), WhatIsWrongWithArchive(options)),
             ];
             string[] failures = [.. from one in found where one.Wrong is not null select $"Keys:{one.Setting} {one.Wrong}"];
             return failures is [] ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
@@ -84,6 +108,32 @@ internal sealed class Keys
                     ? $"is not a certificate in PEM with its private {(isElliptic ? "elliptic key (P-256)" : $"RSA key of {ShortestKey} bits or more")}"
                 : IsPublic(certificate.Subject.Contains("local-only", StringComparison.Ordinal)) ? Public
                 : null;
+        }
+
+        private string? WhatIsWrongWithArchive(Keys options)
+        {
+            var pem = options.BankArchive;
+            if (pem.Length == 0)
+            {
+                return "is missing";
+            }
+
+            if (pem.Contains("PRIVATE KEY", StringComparison.Ordinal))
+            {
+                return "has its private key in it, which opens every message that was ever kept. It must not be on any server: take it away from here, and make a new pair";
+            }
+
+            using var certificate = ReadArchiveCertificate(pem);
+            return certificate is null ? $"is not a certificate in PEM with an RSA key of {ShortestArchiveKey} bits or more"
+                : IsPublic(certificate.Subject.Contains("local-only", StringComparison.Ordinal)) ? Public
+                : WhoseKeyIs(certificate, options) is { } other ? $"has the same key as {nameof(Keys)}:{other}, so this server could read what it keeps"
+                : null;
+        }
+
+        private static string? WhoseKeyIs(X509Certificate2 archive, Keys options)
+        {
+            (string Setting, string Pem)[] others = [.. options.DataProtection.Select((pem, i) => ($"{nameof(DataProtection)}:{i}", pem)), (nameof(BankConnection), options.BankConnection)];
+            return others.FirstOrDefault(other => ReadCertificate(other.Pem)?.GetPublicKey().AsSpan().SequenceEqual(archive.GetPublicKey()) is true).Setting;
         }
 
         private string? WhatIsWrongWithKey(string key)

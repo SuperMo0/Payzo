@@ -28,6 +28,7 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         "accounts.welcome_messages", "accounts.__ef_migrations_history", "banks.__ef_migrations_history",
         "accounts.sent_messages", // what became of each code, with a masked number and no customer
         "banks.unused_permissions", // encrypted, and nobody's any more: it doesn't say whose it was
+        "banks.kept_messages", // encrypted for a key that no server has, and the server reads only a sender, a number and a hash
         "admin.audit_records", "admin.__ef_migrations_history", // ids, amounts and reasons, for staff and for whoever checks the books
         "ledger.entries", "ledger.lines", "ledger.__ef_migrations_history", // which banks, never which person
         "payments.events", "payments.__ef_migrations_history", // that something happened to a payment, and not whose it is

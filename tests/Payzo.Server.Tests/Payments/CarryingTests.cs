@@ -999,10 +999,4 @@ public sealed class CarryingTests(PayzoServer server)
                 $"select number from core.accounts join core.people on id = person_id where phone_number = '{person.Phone}' and accounts.bank = 'cloud'", "test_bank_core"),
         };
     }
-
-    /// <summary>A bank that has taken the order and hasn't decided yet.</summary>
-    private sealed class Undecided(ICoreSystem right) : OtherCoreSystem(right)
-    {
-        public override Task<BookingAnswer> BookAsync(BookingOrder order, CancellationToken cancellationToken) => Task.FromResult(new BookingAnswer(BookingOutcome.TooLate));
-    }
 }
