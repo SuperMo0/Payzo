@@ -26,7 +26,7 @@ Payzo moves money between bank accounts and never holds any. The spec is `docs/s
 - An approval counts only for exactly that intent, unchanged: the same account, recipient, amount and fee. It works once, within 2 minutes.
 - Every instruction to a bank carries Payzo's own reference, so sending it twice moves money once. A bank where that isn't sure isn't used for payments (ADR 0008). It is sent only with a good seal and for a few minutes after the approval. After that, only ask (ADR 0005).
 - A payment ends as **completed**, **refused** or **returned**. Without a clear answer from the bank it is **checking**: keep asking, then open a staff case. When the money left but nobody confirms that it arrived, it is **settled**, perhaps for good. That is never shown or counted as completed. Only the bank's answer to our question ends it, or two staff members who copy it from a document of the bank that says it is the end. Only they can set **stopped** (ADR 0005).
-- While a payment is sending or checking, the app blocks a second one of the same amount to the same person, and the server refuses it. After **settled**, or when it arrived a moment ago, the app asks first. The server says which (`samePayment`).
+- While a payment is sending or checking, the app blocks a second one of the same amount to the same person, and the server refuses it. After **settled**, or when it arrived a moment ago, the app asks first. The server says which (`samePayment`). An answer counts only for what was asked: the server refuses an intent that was made before the first payment was approved (ADR 0005).
 - A message from a bank never ends a payment, it only makes Payzo ask. So messages can arrive twice, late or in any order, and the result stays the same.
 
 ## Control

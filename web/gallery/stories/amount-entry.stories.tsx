@@ -1,7 +1,8 @@
 import { AmountEntry } from "@payzo/ui/amount-entry"
 import { Button } from "@payzo/ui/button"
-import { amountText, typedAmount, typedFrom } from "@payzo/ui/lib/format"
+import { amountText, typedFrom } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
+import { typedAmount } from "@payzo/ui/lib/typed-amount"
 import { useState } from "react"
 import { useWords } from "./words.ts"
 
@@ -44,6 +45,43 @@ function Example({ start = "" }: { start?: string }) {
       <Button wide disabled={!amount || tooMuch}>
         {words.next}
       </Button>
+    </div>
+  )
+}
+
+/** Whom it is for stands above, and where it comes from below, on the same panel. */
+export const ToSomebody = () => {
+  const [typed, setTyped] = useState("")
+  const words = useWords({
+    ar: {
+      label: "المبلغ",
+      to: "إلى سارة حداد",
+      note: "أضف ملاحظة",
+      from: "من حسابك في بنك الياسمين",
+    },
+    en: {
+      label: "Amount",
+      to: "To Sara Haddad",
+      note: "Add a note",
+      from: "From your account at Jasmine Bank",
+    },
+  })
+  return (
+    <div className="flex min-h-dvh flex-col p-3">
+      <AmountEntry
+        autoFocus
+        label={words.label}
+        typed={typed}
+        onTypedChange={setTyped}
+        above={<h1 className="text-2xl">{words.to}</h1>}
+      >
+        <button type="button" className="mt-auto min-h-11 px-4 text-muted">
+          {words.note}
+        </button>
+        <p className="mt-2 self-stretch rounded-field stands-out px-3 py-4 text-start text-sm">
+          {words.from}
+        </p>
+      </AmountEntry>
     </div>
   )
 }

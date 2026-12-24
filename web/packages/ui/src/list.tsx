@@ -14,6 +14,8 @@ type ListRowProps = Omit<useRender.ComponentProps<"div">, "title"> & {
   start?: ReactNode
   title: ReactNode
   detail?: ReactNode
+  /** The detail goes on below what is at the end, such as a note below an amount. */
+  wideDetail?: boolean
   /** Usually an `Amount`, or a word that says what is chosen now. */
   end?: ReactNode
   endDetail?: ReactNode
@@ -21,6 +23,8 @@ type ListRowProps = Omit<useRender.ComponentProps<"div">, "title"> & {
   arrow?: boolean
   /** It has a panel of its own, for a choice that matters. */
   onItsOwn?: boolean
+  /** It stands out from the others on the same panel, for example because it isn't finished yet. */
+  standsOut?: boolean
   /** What belongs to this row and needs its whole width. It isn't part of what somebody taps. */
   below?: ReactNode
 }
@@ -33,42 +37,68 @@ export function ListRow({
   start,
   title,
   detail,
+  wideDetail = false,
   end,
   endDetail,
   arrow = false,
   onItsOwn = false,
+  standsOut = false,
   below,
   render,
   ...props
 }: ListRowProps) {
+  const theEnd = end ? (
+    <span className="ms-auto text-end">
+      <span className="block text-md font-bold">{end}</span>
+      {endDetail ? (
+        <span className="block text-sm text-muted">{endDetail}</span>
+      ) : null}
+    </span>
+  ) : null
   const row = useRender({
     render,
     defaultTagName: "div",
     props: mergeProps<"div">(
       {
         className: cn(
-          "flex min-h-17 w-full flex-wrap items-center gap-x-3 rounded-button px-3 py-2 text-start low:min-h-14.5 low:py-1",
+          "flex min-h-17 w-full flex-wrap items-center gap-x-3 rounded-button px-3 py-2 text-start low:min-h-14.5 low:py-1 lowest:min-h-13",
           onItsOwn && "min-h-19 rounded-panel panel px-4",
+          standsOut && "stands-out",
           render && "transition-colors active:bg-control",
         ),
         children: (
           <>
             {start}
             {/* With very large text, what is at the end moves to a line of its own. */}
-            <span className="min-w-[7em] flex-1">
-              <span className="block text-md font-bold">{title}</span>
+            <span
+              className={cn(
+                "flex-1",
+                wideDetail
+                  ? "flex min-w-[min(100%,8.5em)] flex-wrap items-center gap-x-3"
+                  : "min-w-[7em]",
+              )}
+            >
+              <span
+                className={cn(
+                  "block text-md font-bold",
+                  wideDetail && "min-w-[4em] flex-1",
+                )}
+              >
+                {title}
+              </span>
+              {wideDetail ? theEnd : null}
               {detail ? (
-                <span className="block text-sm text-muted">{detail}</span>
+                <span
+                  className={cn(
+                    "block text-sm text-muted",
+                    wideDetail && "w-full",
+                  )}
+                >
+                  {detail}
+                </span>
               ) : null}
             </span>
-            {end ? (
-              <span className="ms-auto text-end">
-                <span className="block text-md font-bold">{end}</span>
-                {endDetail ? (
-                  <span className="block text-sm text-muted">{endDetail}</span>
-                ) : null}
-              </span>
-            ) : null}
+            {wideDetail ? null : theEnd}
             {arrow ? (
               <ChevronRight
                 aria-hidden

@@ -52,6 +52,12 @@ internal static class PaymentProblems
     public static ProblemHttpResult SamePaymentUnderway => Problems.Problem(
         "same-payment-underway", "The person has already paid this amount to the same person, and the bank hasn't answered yet.", StatusCodes.Status409Conflict);
 
+    /// <summary>
+    /// The person was never asked whether they mean both. A new intent says that the same was paid before it, and with that they can.
+    /// </summary>
+    public static ProblemHttpResult SamePaymentSince => Problems.Problem(
+        "same-payment-since", "The person has paid this amount to the same person since this payment was prepared. Prepare it again if they mean both.", StatusCodes.Status409Conflict);
+
     /// <summary>It isn't about money, only about how many the banks still have to answer for.</summary>
     public static ProblemHttpResult TooManyUnderway => Problems.Problem(
         "too-many-underway", "Too many payments of this person are still on their way. They can pay again when one of them has arrived or was refused.", StatusCodes.Status409Conflict);

@@ -365,7 +365,7 @@ test.describe("a tap in the moment in which the phone locks", () => {
     await finger.lift()
     await tapPin(page)
 
-    await expect(title(page)).toHaveText("الدفع")
+    await expect(title(page)).toHaveText("لمن ترسل؟")
     await expect(page).toHaveURL("/pay")
   })
 

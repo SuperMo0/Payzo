@@ -5,6 +5,7 @@ import {
 } from "@/shared/api/generated/approvals"
 import type { ApprovalInAdvance } from "@/shared/api/generated/model"
 import { useLock } from "@/shared/api/session"
+import "@/shared/i18n/customer-words"
 import { ProofPad } from "./proof-pad"
 
 /**

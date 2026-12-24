@@ -77,16 +77,36 @@ type Lock = {
   locked: boolean
   /** Whether Face ID or a fingerprint is turned on for this phone. */
   hasPasskey: boolean
+  /** Rises when somebody else may have signed in. Then nothing of what is on the screen, or was typed there, may stay. */
+  person: number
 }
 export const useLock = create<Lock>()(() => ({
   locked: atStart !== undefined && isLongAgo(atStart.usedAt),
   hasPasskey: atStart?.hasPasskey ?? false,
+  person: 0,
 }))
 
-/** Tells the app's other tabs that somebody signed in or out or unlocked, because they share one cookie. */
+/** What the other tabs hear when it is still the same person, who unlocked the app or turned Face ID on. */
+const SAME = "same person"
+
+/**
+ * Tells the app's other tabs that somebody signed in or out or unlocked, because they share one cookie. A tab in the background
+ * can sleep through all of that, and then asks who is signed in when it already is somebody else. So only this message says
+ * whether to keep what was typed there. Every other one counts as somebody else, also those of an older release.
+ */
 const otherTabs = new BroadcastChannel("payzo.session")
-otherTabs.onmessage = () => {
+otherTabs.onmessage = ({ data }) => {
+  askAgain(data === SAME)
+}
+// A page that comes back from the browser's memory has heard nothing meanwhile.
+window.addEventListener("pageshow", ({ persisted }) => {
+  if (persisted) askAgain()
+})
+
+/** Finds out who is signed in now. */
+function askAgain(isSamePerson = false) {
   who = undefined
+  if (!isSamePerson) useLock.setState(({ person }) => ({ person: person + 1 }))
   onChange()
 }
 
@@ -137,9 +157,7 @@ export function startSession() {
 
 /** The server no longer knows whoever sent a request, so the app finds out who is signed in now. */
 export function sessionWasRefused() {
-  if (who !== "customer") return
-  who = undefined
-  onChange()
+  if (who === "customer") askAgain()
 }
 
 export async function signOut() {
@@ -188,13 +206,13 @@ export function unlocked() {
   noteUse()
   setLock({ locked: false })
   onChange()
-  otherTabs.postMessage("changed")
+  otherTabs.postMessage(SAME)
 }
 
 /** Face ID was turned on or off for this phone. */
 export function setHasPasskey(hasPasskey: boolean) {
   setLock({ hasPasskey })
-  otherTabs.postMessage("changed")
+  otherTabs.postMessage(SAME)
 }
 
 function setLock(change: Partial<Lock>) {

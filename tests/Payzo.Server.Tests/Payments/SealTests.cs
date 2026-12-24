@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Npgsql;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Payments;
@@ -211,6 +212,44 @@ public sealed class SealTests(PayzoServer server)
         Assert.Equal([other], (await recipient.Browser.GetAsync("/payments")).Body.GetProperty("payments").EnumerateArray().Select(one => one.GetProperty("id").GetGuid()));
         Assert.Contains(stage.Log.All, line => line.StartsWith("What somebody sees of payment", StringComparison.Ordinal));
         Assert.Equal("completed", await payer.StateAsync(payment)); // the other side is as it was
+    }
+
+    /// <summary>Somebody writes another payer into a payment, for a receipt that says so. Then there is no name on it, and the operator hears of it.</summary>
+    [Theory]
+    [InlineData("payer_name = (select payer_name from payments.payments where id = '{other}')")]
+    [InlineData("amount = 1")]
+    public async Task Nobody_reads_the_name_of_the_payer_in_a_payment_that_somebody_changed(string change)
+    {
+        await using var stage = Stage.Build(server);
+        var (payer, recipient, thief) = (await stage.NewPersonAsync(), await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var (payment, other) = (await payer.PayAsync(recipient, 100), await thief.PayAsync(recipient, 200));
+        await stage.TurnAsync(payment);
+        Assert.Equal(payer.Name, (await payer.Browser.GetAsync($"/payments/{payment}")).Body.GetProperty("payer").GetString());
+
+        await stage.AskAsync($"update payments.payments set {change.Replace("{other}", $"{other}", StringComparison.Ordinal)} where id = '{payment}'");
+
+        var seen = await payer.Browser.GetAsync($"/payments/{payment}");
+        Assert.Equal((HttpStatusCode.OK, JsonValueKind.Null), (seen.Status, seen.Body.GetProperty("payer").ValueKind));
+        Assert.Contains(stage.Log.All, line => line.StartsWith($"Payment {payment} has no good seal, so its payer gets no receipt", StringComparison.Ordinal));
+        // The recipient's own record says who paid, and nobody has changed that.
+        Assert.Equal(payer.Name, (await recipient.Browser.GetAsync($"/payments/{payment}")).Body.GetProperty("payer").GetString());
+    }
+
+    /// <summary>Somebody deletes the payment itself and leaves what the two people see of it. The page still opens, only without a receipt.</summary>
+    [Fact]
+    public async Task A_payment_that_somebody_deleted_in_the_database_has_no_receipt_and_the_operator_hears_of_it()
+    {
+        await using var stage = Stage.Build(server);
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var payment = await payer.PayAsync(recipient, 100);
+        await stage.TurnAsync(payment);
+
+        await stage.AskAsync($"set session_replication_role = replica; delete from payments.payments where id = '{payment}'");
+
+        var seen = await payer.Browser.GetAsync($"/payments/{payment}");
+        Assert.Equal((HttpStatusCode.OK, JsonValueKind.Null), (seen.Status, seen.Body.GetProperty("payer").ValueKind));
+        Assert.Equal("completed", seen.Body.GetProperty("state").GetString());
+        Assert.Contains(stage.Log.All, line => line.StartsWith($"Payment {payment} is not in the database any more", StringComparison.Ordinal));
     }
 
     /// <summary>Between seeing and approving, somebody exchanges what the person has seen.</summary>

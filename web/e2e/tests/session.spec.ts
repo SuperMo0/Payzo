@@ -2,10 +2,25 @@ import {
   type BrowserContext,
   type Cookie,
   expect,
+  mergeTests,
   type Page,
 } from "@playwright/test"
 import { SCREENS } from "../accessibility.ts"
-import { FIRST_SCREEN, signUpOnScreen, test } from "../customer.ts"
+import {
+  FIRST_SCREEN,
+  lockOnServer,
+  signUpOnScreen,
+  tapPin,
+  test as withCustomer,
+} from "../customer.ts"
+import {
+  choosePerson,
+  tapKeys,
+  test as withOther,
+  withBank,
+} from "../paying.ts"
+
+const test = mergeTests(withCustomer, withOther)
 
 const ME = "**/api/v1/me"
 const SESSION = "**/api/v1/session"
@@ -298,6 +313,47 @@ test("a tab never shows one customer's data to another", async ({
   await expect(myNumber(page)).toHaveAccessibleName(
     `رقم ينتهي بـ ${phone.slice(-3)}`,
   )
+})
+
+test("what somebody was about to pay is gone when the next person signs in, and stays when they only unlock another tab", async ({
+  page,
+  context,
+  other,
+}) => {
+  const me = await withBank(page)
+  await choosePerson(page, other)
+  await tapKeys(page, "1250")
+  const amount = page.getByRole("main").locator("output")
+  const second = await context.newPage()
+  await second.goto("/me")
+  await expect(myNumber(second)).toBeVisible()
+
+  // The same person unlocks the other tab.
+  lockOnServer(me.number)
+  await second.reload()
+  await second.getByText("لفتح بايزو").waitFor()
+  await tapPin(second)
+  await expect(myNumber(second)).toBeVisible()
+  await page.bringToFront()
+  await expect(amount).toContainText("1,250")
+  await expect(title(page)).toContainText(other.name)
+
+  // A tab in the background sleeps. When it asks who is signed in, somebody else is.
+  let answer = () => {}
+  const wait = new Promise<void>((resolve) => (answer = resolve))
+  await page.route(SESSION, async (route) => {
+    await wait
+    await route.continue()
+  })
+  await second.bringToFront()
+  await signOut(second)
+  await signUpOnScreen(second)
+  answer()
+  await page.bringToFront()
+
+  await expect(page.getByText(other.name)).toHaveCount(0)
+  await expect(page.getByText("1,250")).toHaveCount(0)
+  await expect(page).toHaveURL("/pay")
 })
 
 test("when the number can't be fetched, the rest of Me still works", async ({

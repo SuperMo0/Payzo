@@ -4,13 +4,12 @@ import {
   countdownText,
   formatAmount,
   formatPhone,
-  nextTyped,
   toWesternDigits,
-  typedAmount,
   typedFrom,
   typedText,
   waitText,
 } from "../src/lib/format.ts"
+import { nextTyped, typedAmount } from "../src/lib/typed-amount.ts"
 
 const arabic = { language: "ar", digits: "western" } as const
 const arabicIndic = { language: "ar", digits: "arabic" } as const

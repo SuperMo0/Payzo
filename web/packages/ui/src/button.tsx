@@ -36,12 +36,18 @@ type ButtonProps = ButtonPrimitive.Props &
   ButtonStyle & {
     /** The action is running: the button turns, and ignores another tap without losing the focus. */
     busy?: boolean
+    /**
+     * Something is still missing. The button looks switched off, and a press still reaches `onClick`, which then says what is
+     * missing.
+     */
+    notYet?: boolean
   }
 
 export function Button({
   variant,
   wide,
   busy = false,
+  notYet = false,
   disabled = false,
   className,
   children,
@@ -50,8 +56,13 @@ export function Button({
   return (
     <ButtonPrimitive
       data-slot="button"
-      className={cn(buttonStyle({ variant, wide }), className)}
+      className={cn(
+        buttonStyle({ variant, wide }),
+        notYet && "bg-surface text-muted",
+        className,
+      )}
       {...props}
+      aria-disabled={notYet || undefined}
       disabled={busy || disabled}
       focusableWhenDisabled={busy}
       aria-busy={busy || undefined}

@@ -1,20 +1,34 @@
 import { startLook } from "@payzo/ui/lib/look"
 import type accounts from "@/features/banks/account-words.ar.json"
 import type managing from "@/features/banks/manage-words.ar.json"
+import type waiting from "@/features/banks/waiting-words.ar.json"
 import type linking from "@/features/banks/words.ar.json"
+import type guiding from "@/features/install/guide-words.ar.json"
 import type installing from "@/features/install/install-words.ar.json"
 import type me from "@/features/me/me-words.ar.json"
 import type security from "@/features/me/words.ar.json"
+import type outcomes from "@/features/payments/outcome-words.ar.json"
+import type paying from "@/features/payments/pay-words.ar.json"
+import type payments from "@/features/payments/payment-words.ar.json"
 import type first from "@/features/sign-in/first-screen/first-words.ar.json"
 import ar from "./ar.json"
+import type customer from "./customer-words.ar.json"
+import type steps from "./step-words.ar.json"
 
 /** All words, also those that come later with their screens. */
 type AllWords = typeof ar &
+  typeof customer &
+  typeof steps &
   typeof accounts &
   typeof managing &
   typeof linking &
+  typeof waiting &
   typeof installing &
+  typeof guiding &
   typeof me &
+  typeof outcomes &
+  typeof paying &
+  typeof payments &
   typeof security &
   typeof first
 

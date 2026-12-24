@@ -41,6 +41,8 @@ internal sealed partial class IntentStore(
     /// <returns>What to answer.</returns>
     public async Task<IResult> MakeAsync(WantedPayment wanted, Turns.Turn turn, CancellationToken cancellationToken)
     {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await database.TakeTurnAsync(customer.Id, cancellationToken); // so that no payment is being saved that this one doesn't see
         var (id, now) = (Guid.CreateVersion7(), Seals.Moment(time.GetUtcNow()));
         var intent = new Intent
         {
@@ -62,8 +64,6 @@ internal sealed partial class IntentStore(
             ExpiresAt = now + Intent.Lasts,
         };
         var open = seals.Seal(intent, wanted.From.Number, wanted.To.Account.Number, wanted.To.Name, wanted.Note);
-
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         if (await database.UnderwayOf(customer.Id).CountAsync(cancellationToken) >= settings.Value.MostUnderway)
         {
             return PaymentProblems.TooManyUnderway; // so that nobody types a PIN in vain. Approving looks again

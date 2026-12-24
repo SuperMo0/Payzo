@@ -26,6 +26,8 @@ const TABS = [
   { to: "/me", name: "me", icon: User },
 ] as const
 
+const IS_THERE = { shouldThrow: false, select: () => true } as const
+
 function Root() {
   const { t } = useTranslation()
   const signedIn = useMatch({
@@ -34,13 +36,17 @@ function Root() {
     select: ({ status }) => status === "success",
   })
   const locked = useLock(({ locked }) => locked)
-  const hasTabs = signedIn === true && !locked
-  // On the steps of the sign-in, the first screen has shrunk to a bar that has no places yet.
-  const signingIn = useMatch({
-    from: "/_visitor/sign-in",
-    shouldThrow: false,
-    select: () => true,
+  // Whoever pays, or looks at a payment, does nothing else.
+  const isPaying = useMatch({ from: "/_signed-in/_paying", ...IS_THERE })
+  const isPayment = useMatch({
+    from: "/_signed-in/activity_/$payment",
+    ...IS_THERE,
   })
+  const hasNoBar = isPaying === true || isPayment === true
+  // The lock screen has the way out of it, and nothing else.
+  const hasTabs = signedIn === true && !locked && !hasNoBar
+  // On the steps of the sign-in, the first screen has shrunk to a bar that has no places yet.
+  const signingIn = useMatch({ from: "/_visitor/sign-in", ...IS_THERE })
   const hasBar = hasTabs || signingIn === true
   const bar = useRef<HTMLElement>(null)
   useLayoutEffect(() => {

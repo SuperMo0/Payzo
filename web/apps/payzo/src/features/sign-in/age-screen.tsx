@@ -6,6 +6,7 @@ import { Link, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { usePageTitle } from "@/shared/page-title"
 import { TopRow } from "@/shared/top-row"
+import "@/shared/i18n/step-words"
 import { ADULT } from "./steps"
 
 /** Only somebody new sees this. Their answer goes to the server together with their PIN. */

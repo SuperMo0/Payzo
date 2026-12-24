@@ -1,0 +1,23 @@
+/* The page after sending. The money sits in the edge of the panel, so the words begin below the ball. */
+[data-sent] {
+  --seat: min(7rem, 29vw, 14svb);
+
+  /* The ball reaches into the first row. The note about test money keeps to its side of it, on more lines if need be. */
+  > header > :last-child {
+    max-inline-size: calc(50% - var(--seat) / 2);
+    text-align: center;
+  }
+  > [data-part="panel"] {
+    /* Orange stays light in the dark, and so do its hairlines. */
+    --line: #141b4d2e;
+    margin-block-start: calc(var(--seat) * 0.44 - 40px);
+    padding-block-start: calc(var(--seat) * 0.68);
+  }
+
+  /* The largest words of the app. They grow with the panel, and with the text size only as far as there is room. */
+  h1 {
+    font-size: min(5.375rem, 21cqi);
+    line-height: 1.16;
+    letter-spacing: -0.05em;
+  }
+}

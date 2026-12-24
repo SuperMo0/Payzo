@@ -43,6 +43,8 @@ public sealed class PhoneNumberTests(PayzoServer server)
     [InlineData("hello")]
     [InlineData("0944 12345")] // too short
     [InlineData("0944 123 4567")] // too long
+    [InlineData("963944123")] // three are missing, and it isn't 0963 944 123
+    [InlineData("٩٦٣ ٩٤٤ ١٢٣")]
     [InlineData("011 234 5678")] // a house in Damascus
     [InlineData("0911 123 456")] // no company has these numbers
     [InlineData("+1 202 555 0123")]
