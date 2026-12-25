@@ -42,14 +42,15 @@ function listen(open: (address: string) => void) {
     navigator.serviceWorker.addEventListener("message", ({ data, ports }) => {
       const { type, address } = data as { type?: string; address?: unknown }
       if (type !== "OPEN") return
-      ports[0]!.postMessage("opened")
-      open(addressOf(address, window.location.origin))
+      const payment = addressOf(address, window.location.origin)
+      ports[0]!.postMessage("opened") // if anything fails before this, `messages.ts` loads the page there
+      open(payment)
     })
   useLook.subscribe(({ language }, before) => {
     if (language !== before.language && isSignedInHere()) void start()
   })
   onlineManager.subscribe((isOnline) => {
-    if (isOnline && isBehind && isSignedInHere()) return
+    if (isOnline && isBehind && isSignedInHere()) void start()
   })
 }
 

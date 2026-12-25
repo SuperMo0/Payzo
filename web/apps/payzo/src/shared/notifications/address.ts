@@ -6,11 +6,11 @@ const PAYMENT = /^\/activity\/[\w-]+$/
  * Otherwise it is the list of them. The service worker asks this, and so does the app that hears from it.
  */
 export function addressOf(sent: unknown, origin: string) {
-  const url =
-    typeof sent === "string" && URL.canParse(sent, origin)
-      ? new URL(sent, origin)
-      : undefined
-  return url?.origin === origin && PAYMENT.test(url.pathname)
-    ? url.pathname
-    : "/activity"
+  try {
+    const url = new URL(String(sent), origin)
+    if (url.origin === origin && PAYMENT.test(url.pathname)) return url.pathname
+  } catch {
+    // It is no address at all. `URL.canParse` would say so too, but older phones don't have it.
+  }
+  return "/activity"
 }

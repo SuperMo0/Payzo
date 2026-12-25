@@ -32,7 +32,7 @@ async function show(data: PushMessageData | null) {
  */
 const showUnreadable = () =>
   display("بايزو · Payzo", {
-    body: "حدث شيء في أموالك. افتح بايزو.\nSomething happened with your money. Open Payzo.",
+    body: "هناك جديد يخص أموالك. افتح بايزو.\nSomething happened with your money. Open Payzo.",
   })
 
 const display = (title: string, options: NotificationOptions) =>
@@ -58,12 +58,12 @@ async function open(address: string) {
   if (!(await goesThere(last, address))) await last.navigate(address)
 }
 
-/** How long the app has for its answer. A phone wakes a page up that slept in the background. */
-const PATIENCE_MS = 1_000
+/** How long the app has for its answer. A page that slept in the background takes a while to wake up. */
+const PATIENCE_MS = 3_000
 
 /**
- * Asks the app to go there by itself, because loading the page again would take away what somebody has typed. It can't answer while it
- * is still starting, or if it is an older one, or if nobody is signed in: see `in-step.tsx`.
+ * Asks the app to go there by itself, as after a tap on a link of its own, so that it needn't start again. It can't answer while it is
+ * still starting, or if it is an older one, or if nobody is signed in: see `in-step.tsx`.
  */
 const goesThere = (window: WindowClient, address: string) =>
   new Promise<boolean>((answer) => {

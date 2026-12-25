@@ -98,16 +98,20 @@ test("a window that takes a while to wake up isn't loaded again", async ({
   page,
   phone,
 }) => {
-  await phone.deliver(message(baseURL! + PAYMENT))
-  await expect.poll(phone.shown).toHaveLength(1)
-  await page.evaluate(() => {
-    Object.assign(window, { isTheSame: true })
-    // Nothing runs in it for two seconds, as in a page that slept in the background.
-    setTimeout(() => {
-      const end = Date.now() + 2_000
-      while (Date.now() < end);
+  // The app hears of the tap two seconds later. A page that really stands still would hold up the service worker of the test too.
+  await page.addInitScript(() => {
+    navigator.serviceWorker.addEventListener("message", (event) => {
+      if (!event.isTrusted) return
+      event.stopImmediatePropagation()
+      const { data, ports } = event as MessageEvent<unknown>
+      const late = new MessageEvent("message", { data, ports: [...ports] })
+      setTimeout(() => navigator.serviceWorker.dispatchEvent(late), 2_000)
     })
   })
+  await openAndKeep(page, `${baseURL!}/me`)
+  await page.evaluate("window.isTheSame = true")
+  await phone.deliver(message(baseURL! + PAYMENT))
+  await expect.poll(phone.shown).toHaveLength(1)
 
   await phone.tapNotification()
 
