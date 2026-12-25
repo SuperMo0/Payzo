@@ -18,7 +18,8 @@ import { whatItCan } from "./what-it-can"
 
 /** How the browser stands. People can change it in the settings of their phone at any time, so ask again. */
 export async function readBrowser() {
-  const subscription = await findSubscription()
+  // Some browsers refuse the question, such as in a private window. Then they have none.
+  const subscription = await inTime(findSubscription()).catch(() => null)
   return {
     permission: whatItCan() === "notify" ? Notification.permission : "denied",
     isSubscribed: subscription !== null,
@@ -72,32 +73,20 @@ export const keepInStep = () =>
     return notifications
   })
 
-/** Another window of the app is still at it, or hangs. */
-export class BusyElsewhereError extends Error {
-  constructor() {
-    super("Another window is switching notifications on or off")
-    this.name = "BusyElsewhereError"
-  }
-}
-
 /** So long a window waits for the others. */
 const WAIT_MS = 5_000
 
 /** One after the other, in all windows of the app. Otherwise one that has just opened could undo what another is still doing. */
-function inTurn<T>(work: () => Promise<T>) {
-  const waiting = new AbortController()
-  const timer = setTimeout(() => {
-    waiting.abort(new BusyElsewhereError())
-  }, WAIT_MS)
-  return navigator.locks.request(
+const inTurn = <T>(work: () => Promise<T>) =>
+  navigator.locks.request(
     "payzo.notifications",
-    { signal: waiting.signal },
-    () => {
-      clearTimeout(timer)
-      return work()
-    },
+    { signal: AbortSignal.timeout(WAIT_MS) }, // only until it is the turn of this one
+    work,
   ) as Promise<T>
-}
+
+/** Another window of the app is still at it, or hangs, so the turn of this one never came. */
+export const isBusyElsewhere = (error: unknown) =>
+  error instanceof DOMException && error.name === "TimeoutError"
 
 /** Whether the server has them on, after an answer of it that got lost. */
 const isOnAfterAll = () =>

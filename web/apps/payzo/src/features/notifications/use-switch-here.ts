@@ -4,7 +4,7 @@ import { refusalOf } from "@/shared/api/problem-of"
 import { ServerError, UnreachableError } from "@/shared/api/send"
 import { useErrorWords } from "@/shared/error-words"
 import {
-  BusyElsewhereError,
+  isBusyElsewhere,
   switchOff,
   switchOn,
 } from "@/shared/notifications/phone"
@@ -22,7 +22,7 @@ export function useSwitchHere() {
   const [failed, setFailed] = useState<{ wanted: boolean; words: string }>()
 
   const explain = (error: unknown) => {
-    if (error instanceof BusyElsewhereError) return t("notify.here.elsewhere")
+    if (isBusyElsewhere(error)) return t("notify.here.elsewhere")
     if (refusalOf(error) === "unknown-push-service")
       return t("notify.here.unknownService")
     if (error instanceof ServerError || error instanceof UnreachableError)

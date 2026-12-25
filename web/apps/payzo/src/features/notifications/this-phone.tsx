@@ -1,8 +1,8 @@
 import { Switch } from "@payzo/ui/switch"
-import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
-import { type ReactNode, useRef } from "react"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { isInstalled } from "@/shared/installed"
+import { FocusMovesOn } from "@/shared/focus-moves-on"
 import { whatItCan } from "@/shared/notifications/what-it-can"
 import "./here-words"
 import "./page-words"
@@ -64,11 +64,4 @@ export function ThisPhone({ howToAdd }: { howToAdd: ReactNode }) {
       ) : null}
     </>
   )
-}
-
-/** When the phone says no, the switch goes away, and a keyboard goes on from the content. */
-function FocusMovesOn({ children }: { children: ReactNode }) {
-  const place = useRef<HTMLDivElement>(null)
-  useFocusOnContentAfter(place)
-  return <div ref={place}>{children}</div>
 }

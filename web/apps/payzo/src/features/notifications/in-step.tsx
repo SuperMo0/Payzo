@@ -9,7 +9,7 @@ import { isSignedInHere } from "@/shared/api/session"
 import { useLateOffer } from "@/shared/late-offer"
 import { addressOf } from "@/shared/notifications/address"
 import {
-  BusyElsewhereError,
+  isBusyElsewhere,
   keepInStep,
   readBrowser,
 } from "@/shared/notifications/phone"
@@ -63,14 +63,13 @@ async function start() {
     if (!isOnHere) await makeOffer()
   } catch (error) {
     if (error instanceof UnreachableError) isBehind = true
-    else if (!(error instanceof BusyElsewhereError || isRefusal(error)))
-      recordError(error)
+    else if (!(isBusyElsewhere(error) || isRefusal(error))) recordError(error)
   }
 }
 
 /** The app is locked or signed out by now, and shows that already. */
 const isRefusal = (error: unknown) =>
-  error instanceof ServerError && error.status < 500
+  error instanceof ServerError && [401, 403].includes(error.status)
 
 /** Lets Home offer them, if they can work here, and nobody has said no. Somebody without an account gets no money yet. */
 async function makeOffer() {

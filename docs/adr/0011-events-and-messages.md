@@ -76,7 +76,10 @@ They follow RFC 8030, 8291 and 8292, through `Lib.Net.Http.WebPush`. It uses .NE
 - **The address is a secret.** Whoever has it can recognise the phone elsewhere. In the database it is encrypted (ADR 0002), and it is in no log and no trace.
 - **At most ten phones** of a person get notifications, the newest ones.
 - **A phone that is gone** (404 or 410) is forgotten at once.
-- **The app never switches notifications on by itself.** While they are on, it says at each start where they go now. If the server says that they are off here, it leaves them off.
+- **The app never switches notifications on by itself,** and asks only after a tap: on the switch in Me, or on an offer that Home makes once there is an account. A browser asks once, and whoever says no has to find its settings. While notifications are on, the app says at each start where they go now, also if the browser has lost the address meanwhile. If the server says that they are off here, it leaves them off, and the browser forgets its address. If the server says nothing, nothing changes.
+- **On an iPhone they exist only in the app on the home screen,** so in its browser the app shows how to add it instead of a switch.
+- **A tap on one leads to the page of a payment** and nowhere else, whatever stands in the message. Safari opens the address by itself, and there only what we encrypt decides.
+- **A message that the app can't read** still shows a sentence, in both languages. Browsers take the permission away from an app that is woken up and shows nothing.
 - **On a locked screen others read along.** So a notification has the amount and the other person's full name, and never a balance, an account or the note, which somebody else wrote. It begins with "test money" while the money isn't real, where no phone cuts it off.
 - **"You got it" is only for `completed`.** For `settled` it says that the money is on its way and their bank is adding it. If that goes back, both people hear of it.
 
@@ -148,6 +151,8 @@ An email that can't be sent holds up no notification, and the other way round. B
 
 ## Considered
 
+- **Switching notifications on by itself** once somebody has allowed them in the browser's settings, as Chrome advises. The switch would then move without a finger on it.
+- **Sending the address again when the browser changes it** (`pushsubscriptionchange`). After five minutes the server refuses everything until somebody unlocks the app, so that would only work in the first ones. The next start does it.
 - **Letting the servers publish,** as CAP does by itself, with a queue in memory. It is as fast. But the queue has room for 500 events for each processor, and once it is full, whoever pays waits for Kafka again. Every copy would also need Kafka.
 - **The customer's id in the event.** Then the worker wouldn't need its look at a payment (ADR 0001). But Kafka would know who pays whom, if only by numbers.
 - **The same user in the database for the worker.** One user fewer, and a mistake in a server that answers the internet could ask whose payment any id is.

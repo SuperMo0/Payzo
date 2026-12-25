@@ -114,7 +114,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | It is encrypted in the database, also emails, notes, bank messages and the addresses of phones | 14.2.4 | #29, #31, #32, #34, #36, #39 | `EncryptionTests.cs`, for names, numbers and PINs, `PasskeyTests.cs`; `LinkedAccountTests.cs`, for bank accounts; `PayTests.cs`, for payments and notes; `KeptMessageTests.cs`, for the messages of banks; `NotificationTests.cs`, for the addresses of phones; `EmailTests.cs`, for email addresses |
 | It is never in an address | 14.2.1 | every ticket | `personal-data.spec.ts`, `LinkTests.cs`, `paying.spec.ts` |
 | Account numbers, and for staff also names, are masked until there is a reason | 14.2.6 | #34, #45 | `PayTests.cs`: only the last four digits, and only of one's own |
-| Answers aren't stored, and nothing personal stays in the browser, or on the screen of a locked app | 14.3.1 to 14.3.3 | #28, #31, #32, #60 | `offline.spec.ts`, `session.spec.ts`, `lock.spec.ts`, `balance.spec.ts`, `paying.spec.ts` |
+| Answers aren't stored, and nothing personal stays in the browser, or on the screen of a locked app | 14.3.1 to 14.3.3 | #28, #31, #32, #39, #60 | `offline.spec.ts`, `session.spec.ts`, `lock.spec.ts`, `balance.spec.ts`, `paying.spec.ts`; `switching-on.spec.ts` and `receipts.spec.ts`, for the addresses of phones and email addresses |
 | A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #33, #39, #44, #61 | `UnusedPermissionTests.cs` and `RemoveAccountTests.cs`, for the tokens of bank accounts; `EmailTroubleTests.cs`, for email addresses that nobody confirms |
 
 ## Our code and its parts (V15)

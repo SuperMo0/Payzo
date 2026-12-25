@@ -1,7 +1,7 @@
 import { Button } from "@payzo/ui/button"
-import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
-import { lazy, type ReactNode, Suspense, useRef, useState } from "react"
+import { lazy, Suspense, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { FocusMovesOn } from "@/shared/focus-moves-on"
 import { useInstalled } from "@/shared/installed"
 import { useLateOffer } from "@/shared/late-offer"
 import { OfferCard } from "@/shared/offer-card"
@@ -127,17 +127,6 @@ function AddButton({
         </p>
       ) : null}
     </>
-  )
-}
-
-/** When it goes away while it has the keyboard focus, the screen's content gets it. */
-function FocusMovesOn({ children }: { children: ReactNode }) {
-  const place = useRef<HTMLDivElement>(null)
-  useFocusOnContentAfter(place)
-  return (
-    <div ref={place} className="grid">
-      {children}
-    </div>
   )
 }
 

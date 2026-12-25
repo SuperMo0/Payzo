@@ -2,15 +2,14 @@ import { Button } from "@payzo/ui/button"
 import { Card } from "@payzo/ui/card"
 import { Field } from "@payzo/ui/field"
 import { Form } from "@payzo/ui/form"
-import { addressText, toWesternDigits, waitText } from "@payzo/ui/lib/format"
-import { useLook } from "@payzo/ui/lib/look"
+import { addressText, toWesternDigits } from "@payzo/ui/lib/format"
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import * as z from "zod/mini"
 import type { NotificationsResponse } from "@/shared/api/generated/model"
 import { addEmail, getEmailOptions } from "@/shared/api/generated/notifications"
 import { refusalOf } from "@/shared/api/problem-of"
-import { ServerError, UnreachableError } from "@/shared/api/send"
+import { UnreachableError } from "@/shared/api/send"
 import { useLock } from "@/shared/api/session"
 import { usePageTitle } from "@/shared/page-title"
 import { ProofPad } from "@/shared/proof/proof-pad"
@@ -18,6 +17,7 @@ import { Question } from "@/shared/screen"
 import { TopRow } from "@/shared/top-row"
 import "@/shared/i18n/customer-words"
 import "./page-words"
+import { useTooMany } from "./use-too-many"
 
 /** What somebody has typed so far. */
 export type Draft = {
@@ -55,7 +55,7 @@ export function AddAddress({
   onLeave,
 }: AddAddressProps) {
   const { t } = useTranslation()
-  const look = useLook()
+  const tooManyWords = useTooMany()
   usePageTitle(t("notify.address.title"))
   const hasPasskey = useLock(({ hasPasskey }) => hasPasskey)
   const [address, setAddress] = useState(draft.address)
@@ -70,15 +70,11 @@ export function AddAddress({
 
   /** The two refusals that Face ID or a PIN can't help with bring people back to the address. */
   const goBack = (error: unknown) => {
-    const refusal = refusalOf(error)
-    if (refusal === "invalid-email") setWrong({ address: invalidText })
-    else if (refusal === "too-many-email-codes") {
-      const seconds =
-        error instanceof ServerError ? error.retryAfterSeconds : undefined
-      setProblem(
-        t("notify.address.tooMany", { wait: waitText(seconds ?? 60, look) }),
-      )
-    } else throw error
+    const tooMany = tooManyWords(error)
+    if (tooMany) setProblem(tooMany)
+    else if (refusalOf(error) === "invalid-email")
+      setWrong({ address: invalidText })
+    else throw error
     setTyped(false)
   }
 
@@ -193,7 +189,7 @@ function AddressField({
   const field = useRef<HTMLInputElement>(null)
   // It takes the place of another screen, so people start here.
   useEffect(() => {
-    field.current?.focus({ preventScroll: true })
+    field.current?.focus()
   }, [])
   return (
     <Field

@@ -253,6 +253,17 @@ for (const [state, says, hasField] of [
     await expect(button(page, "إلغاء هذا العنوان")).toBeVisible()
   })
 
+test("an address without a mailbox can be put right where it was typed", async ({
+  page,
+}) => {
+  await show(page, waiting("refused"))
+  await page.goto(PAGE)
+  await button(page, "استخدام عنوان آخر").tap()
+  await expect(page.getByLabel("البريد الإلكتروني")).toHaveValue(ADDRESS)
+  await button(page, "إلغاء").tap()
+  await expect(receipts(page)).toContainText(ADDRESS)
+})
+
 test("another code replaces the last one, and too many are refused with the time to wait", async ({
   page,
 }) => {

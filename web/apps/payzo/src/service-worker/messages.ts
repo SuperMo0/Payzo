@@ -54,7 +54,7 @@ async function open(address: string) {
     await self.clients.openWindow(self.origin + address)
     return
   }
-  await last.focus()
+  await last.focus().catch(() => undefined) // some browsers bring it to the front by themselves
   if (!(await goesThere(last, address))) await last.navigate(address)
 }
 

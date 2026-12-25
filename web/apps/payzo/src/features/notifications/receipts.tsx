@@ -1,8 +1,7 @@
 import { Button } from "@payzo/ui/button"
 import { ConfirmDialog } from "@payzo/ui/confirm-dialog"
-import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
 import { Switch } from "@payzo/ui/switch"
-import { type ReactNode, useRef, useState } from "react"
+import { type ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type {
   EmailResponse,
@@ -13,7 +12,9 @@ import {
   removeNewEmail,
   switchReceiptsByEmail,
 } from "@/shared/api/generated/notifications"
+import { refusalOf } from "@/shared/api/problem-of"
 import { useErrorWords } from "@/shared/error-words"
+import { FocusMovesOn } from "@/shared/focus-moves-on"
 import type { Draft } from "./add-address"
 import { ConfirmAddress } from "./confirm-address"
 import "./page-words"
@@ -43,8 +44,6 @@ export function Receipts({
 }: ReceiptsProps) {
   const { t } = useTranslation()
   const wordsFor = useErrorWords()
-  const part = useRef<HTMLDivElement>(null)
-  useFocusOnContentAfter(part)
   const [doing, setDoing] = useState<"switch" | "remove" | "takeBack">()
   const [problem, setProblem] = useState<string>()
   /** What has just worked, for whoever listens and for whoever looks. */
@@ -61,7 +60,8 @@ export function Receipts({
       await work()
       await askAgain()
     } catch (error) {
-      setProblem(wordsFor(error))
+      // It was taken away meanwhile, on another phone. The page shows that.
+      if (refusalOf(error) !== "no-email") setProblem(wordsFor(error))
       void askAgain()
     }
     setDoing(undefined)
@@ -71,9 +71,9 @@ export function Receipts({
   }
 
   return (
-    <div ref={part} className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       {/* Always in the page, because screen readers only say what appears inside of it. */}
-      <p role="status" className="font-bold empty:hidden">
+      <p role="status" className="font-bold empty:absolute">
         {news}
       </p>
       {email ? (
@@ -113,15 +113,28 @@ export function Receipts({
           {problem}
         </p>
       ) : null}
-      <div className="grid gap-2">
+      {/* Each has buttons of its own, and the last one that was tapped goes away with its group. */}
+      <FocusMovesOn key={newEmail ? "new" : email ? "in use" : "none"}>
         {newEmail ? (
-          <Button
-            variant="secondary"
-            busy={doing === "takeBack"}
-            onClick={() => void act("takeBack", () => removeNewEmail())}
-          >
-            {t("notify.code.takeBack")}
-          </Button>
+          <>
+            {newEmail.code === "refused" || newEmail.code === "notSent" ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  add(newEmail.address) // most often it is only a slip
+                }}
+              >
+                {t("notify.receipts.another")}
+              </Button>
+            ) : null}
+            <Button
+              variant="secondary"
+              busy={doing === "takeBack"}
+              onClick={() => void act("takeBack", () => removeNewEmail())}
+            >
+              {t("notify.code.takeBack")}
+            </Button>
+          </>
         ) : email ? (
           <>
             {email.takesMail ? null : (
@@ -172,7 +185,7 @@ export function Receipts({
             {t("notify.receipts.removeText")}
           </ConfirmDialog>
         ) : null}
-      </div>
+      </FocusMovesOn>
     </div>
   )
 }

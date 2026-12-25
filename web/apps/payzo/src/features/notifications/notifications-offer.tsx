@@ -55,6 +55,11 @@ export function NotificationsOffer({ howToAdd }: { howToAdd: ReactNode }) {
             setStep("closed")
           }}
         >
+          {saidNo || problem ? (
+            <p role="alert" className="mb-2 text-sm font-bold text-danger">
+              {saidNo ? t("notify.here.blocked") : problem}
+            </p>
+          ) : null}
           {needsApp ? (
             howToAdd
           ) : saidNo ? (
@@ -76,11 +81,6 @@ export function NotificationsOffer({ howToAdd }: { howToAdd: ReactNode }) {
               {t("notify.here.turnOn")}
             </Button>
           )}
-          {saidNo || problem ? (
-            <p role="alert" className="mt-2 text-sm font-bold text-danger">
-              {saidNo ? t("notify.here.blocked") : problem}
-            </p>
-          ) : null}
         </OfferCard>
       ) : null}
     </>

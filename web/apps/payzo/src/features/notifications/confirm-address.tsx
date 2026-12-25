@@ -13,9 +13,10 @@ import {
   checkEmailCode,
 } from "@/shared/api/generated/notifications"
 import { refusalOf } from "@/shared/api/problem-of"
-import { ServerError } from "@/shared/api/send"
+import { FocusMovesOn } from "@/shared/focus-moves-on"
 import { useErrorWords } from "@/shared/error-words"
 import "./page-words"
+import { useTooMany } from "./use-too-many"
 
 const Typed = z.object({ code: z.string().check(z.length(6)) })
 
@@ -39,6 +40,7 @@ export function ConfirmAddress({
   const { t } = useTranslation()
   const look = useLook()
   const wordsFor = useErrorWords()
+  const tooManyWords = useTooMany()
   const field = useRef<HTMLInputElement>(null)
   const textId = useId()
   const [code, setCode] = useState("")
@@ -101,13 +103,7 @@ export function ConfirmAddress({
       await askAgain()
       field.current?.focus()
     } catch (error) {
-      if (refusalOf(error) === "too-many-email-codes") {
-        const seconds =
-          error instanceof ServerError ? error.retryAfterSeconds : undefined
-        setProblem(
-          t("notify.address.tooMany", { wait: waitText(seconds ?? 60, look) }),
-        )
-      } else if (!isOver(error)) setProblem(wordsFor(error))
+      if (!isOver(error)) setProblem(tooManyWords(error) ?? wordsFor(error))
       void askAgain()
     }
     setDoing(undefined)
@@ -119,25 +115,27 @@ export function ConfirmAddress({
         {t(`notify.code.${state}`, { address: addressText(address) })}
       </p>
       {canType ? (
-        <Form errors={wrong} onFormSubmit={() => void check(code)}>
-          <CodeField
-            ref={field}
-            aria-describedby={textId}
-            label={t("notify.code.label")}
-            error={wrong.code}
-            readOnly={doing === "check"}
-            value={code}
-            onValueChange={(code) => {
-              setCode(code)
-              setWrong({})
-            }}
-            onComplete={(code) => void check(code)}
-          />
-          <Button type="submit" busy={doing === "check"}>
-            {t("notify.code.check")}
-          </Button>
-          <p className="text-sm">{t("notify.code.nothing")}</p>
-        </Form>
+        <FocusMovesOn>
+          <Form errors={wrong} onFormSubmit={() => void check(code)}>
+            <CodeField
+              ref={field}
+              aria-describedby={textId}
+              label={t("notify.code.label")}
+              error={wrong.code}
+              readOnly={doing === "check"}
+              value={code}
+              onValueChange={(code) => {
+                setCode(code)
+                setWrong({})
+              }}
+              onComplete={(code) => void check(code)}
+            />
+            <Button type="submit" busy={doing === "check"}>
+              {t("notify.code.check")}
+            </Button>
+            <p className="text-sm">{t("notify.code.nothing")}</p>
+          </Form>
+        </FocusMovesOn>
       ) : null}
       {problem ? (
         <p role="alert" className="font-bold text-danger">

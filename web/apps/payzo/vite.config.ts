@@ -58,7 +58,7 @@ export default defineConfig({
             {
               name: "update-offer",
               includeDependenciesRecursively: false,
-              test: /install\/install-(offer|words)|icons\/app-icon|shared\/(offer-card|late-offer|releases\/update-offer)/,
+              test: /install\/install-(offer|words)|icons\/app-icon|shared\/(offer-card|late-offer|focus-moves-on|releases\/update-offer)/,
               priority: 1,
             },
             // Everything about notifications except for their page. It comes after the first screen, for whoever is signed in.
