@@ -16,7 +16,10 @@ public sealed class EventTests(PayzoServer server)
 {
     private static CancellationToken Cancelled => TestContext.Current.CancellationToken;
 
-    /// <summary>A server doesn't even know where Kafka is. So nothing that happens there can hold up somebody who pays.</summary>
+    /// <summary>
+    /// A server doesn't even know where Kafka is. So nothing that happens there can hold up somebody who pays. And when it is back, people
+    /// hear how things stand now, and not what was so an hour ago.
+    /// </summary>
     [Fact]
     public async Task While_Kafka_is_down_people_pay_and_their_messages_come_late()
     {
@@ -25,17 +28,22 @@ public sealed class EventTests(PayzoServer server)
         var (payer, recipient, phone) = await stage.NewPairAsync();
         using var metrics = new EventMetrics(stage.Worker.Services);
 
-        await stage.PayAsync(payer, recipient, 100);
-        await stage.PayAsync(payer, recipient, 200);
+        var first = await stage.PayAsync(payer, recipient, 100, steps: [PaymentState.Settled, PaymentState.Completed]);
+        var second = await stage.PayAsync(payer, recipient, 200, steps: [PaymentState.Settled, PaymentState.Completed]);
         await WorkerStage.UntilAsync(() => Task.FromResult(stage.Log.All.Any(line => line.StartsWith("Kafka takes no events", StringComparison.Ordinal))), () => Task.FromResult("Nobody says that Kafka is down."));
-        await WorkerStage.UntilAsync(() => Task.FromResult(metrics.Read("payzo.events.unpublished") == 4), () => Task.FromResult($"{metrics.Read("payzo.events.unpublished")} events are said to be waiting."));
+        await WorkerStage.UntilAsync(() => Task.FromResult(metrics.Read("payzo.events.unpublished") == 6), () => Task.FromResult($"{metrics.Read("payzo.events.unpublished")} events are said to be waiting."));
         Assert.True(metrics.Read("payzo.events.oldest") > 0);
         Assert.Empty(phone.Got);
 
         await stage.StopWorkerAsync();
         await stage.StartWorkerAsync();
+        foreach (var payment in (Guid[])[first, second])
+        {
+            await stage.IsHandledAsync(payment, PaymentState.Settled);
+            await stage.IsHandledAsync(payment);
+        }
 
-        Assert.Equal(["\u20661\u2069", "\u20662\u2069"], (await WorkerStage.GotAsync(phone, 2)).Select(got => got.Title.Split(' ')[3]).Order(StringComparer.Ordinal));
+        Assert.Equal(["\u20661\u2069", "\u20662\u2069"], phone.Got.Select(got => got.Title.Split(' ')[3]).Order(StringComparer.Ordinal));
     }
 
     /// <summary>
