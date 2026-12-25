@@ -41,6 +41,7 @@ public sealed class AccessTests(PayzoServer server)
     public static TheoryData<string, string, string?> Changes => new()
     {
         { "DELETE", "/me/passkey", null },
+        { "DELETE", "/notifications/email", null },
         { "DELETE", "/notifications/phone", null },
         { "DELETE", "/session", null },
         { "POST", "/account-removals", """{ "account": "01938f00-0000-7000-8000-000000000001", "pin": "481516" }""" },
@@ -51,6 +52,9 @@ public sealed class AccessTests(PayzoServer server)
         { "POST", "/bank-links/answer", """{ "connection": "test-banks", "code": "a", "state": "b", "iss": "c" }""" },
         { "POST", "/me/passkey", """{ "passkey": {} }""" },
         { "POST", "/me/passkey/options", null },
+        { "POST", "/notifications/email/code/check", """{ "code": "123456" }""" },
+        { "POST", "/notifications/email/new-code", null },
+        { "POST", "/notifications/email/options", """{ "address": "somebody@mail.example" }""" },
         { "POST", "/payment-intents", """{ "fromAccountId": "019b0000-0000-7000-8000-000000000001", "phone": "0944123456", "amount": 100 }""" },
         { "POST", "/payments", """{ "intentId": "019b0000-0000-7000-8000-000000000001", "pin": "481516" }""" },
         { "POST", "/receiving-account/options", """{ "account": "01938f00-0000-7000-8000-000000000001" }""" },
@@ -67,6 +71,8 @@ public sealed class AccessTests(PayzoServer server)
         { "PUT", "/me/passkey", """{ "passkey": {} }""" },
         { "PUT", "/me/pin", """{ "pin": "730264" }""" },
         { "PUT", "/notifications", """{ "moneyReceived": true, "moneyReturned": true }""" },
+        { "PUT", "/notifications/email", """{ "address": "somebody@mail.example", "pin": "481516" }""" },
+        { "PUT", "/notifications/email/receipts", """{ "isOn": true }""" },
         { "PUT", "/notifications/language", """{ "language": "en" }""" },
         { "PUT", "/notifications/phone", """{ "pushKey": "a", "subscription": { "endpoint": "https://fcm.googleapis.com/a", "keys": { "p256dh": "a", "auth": "b" } } }""" },
         { "PUT", "/receiving-account", """{ "account": "01938f00-0000-7000-8000-000000000001", "pin": "481516" }""" },

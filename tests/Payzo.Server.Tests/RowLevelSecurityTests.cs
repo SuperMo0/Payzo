@@ -33,7 +33,7 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         "admin.audit_records", "admin.__ef_migrations_history", // ids, amounts and reasons, for staff and for whoever checks the books
         "ledger.entries", "ledger.lines", "ledger.__ef_migrations_history", // which banks, never which person
         "events.published", "events.received", "events.__ef_migrations_history", // that something happened to a payment, and not whose it is
-        "payments.events", "payments.__ef_migrations_history", // the same, from before events.published
+        "payments.__ef_migrations_history",
         "notifications.phone_addresses", "notifications.__ef_migrations_history", // which phone has an address now, as a hash, and not whose phone it is
         "security.data_protection_keys", "security.__ef_migrations_history",
     ];
@@ -48,7 +48,10 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         "accounts.sessions: own_rows_for_worker (ALL) payzo_worker",
         "accounts.sessions: session_key (SELECT) payzo_app",
         "notifications.choices: own_rows_for_worker (ALL) payzo_worker",
+        "notifications.emails: own_rows_for_worker (ALL) payzo_worker",
         "notifications.messages: own_rows_for_worker (ALL) payzo_worker",
+        "notifications.new_emails: own_rows_for_worker (ALL) payzo_worker",
+        "notifications.new_emails: unconfirmed_for_a_day (DELETE) payzo_worker",
         "notifications.notices: own_rows_for_worker (ALL) payzo_worker",
         "notifications.phones: own_rows_for_worker (ALL) payzo_worker",
         "payments.payments: announced (SELECT) payzo_worker",
@@ -212,6 +215,31 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
     }
 
     /// <summary>
+    /// The worker forgets addresses that nobody has confirmed, whoever they belong to. This door lets it delete them, and shows it none: a
+    /// question that names a column would need to see the row, and finds nothing.
+    /// </summary>
+    [Fact]
+    public async Task The_door_for_unconfirmed_addresses_deletes_the_old_ones_of_everybody_and_shows_none()
+    {
+        const string name = "payzo_unconfirmed_door";
+        await server.NewDatabaseAsync(name);
+        await server.AskAsync(
+            """
+            insert into notifications.new_emails (customer_id, address, code_id, asked_at, state)
+            select gen_random_uuid(), 'encrypted', gen_random_uuid(), now() - age, 'waiting'
+            from unnest(array['25 hours', '24 hours 1 minute', '23 hours 59 minutes', '1 minute']::interval[]) age
+            """, name);
+        await using var connection = await OpenAsync(server.WorkerDatabase(name));
+
+        Assert.Equal("0", await AskAsync(connection, "select count(*) from notifications.new_emails"));
+        Assert.Equal(0, await RunAsync(connection, "delete from notifications.new_emails where asked_at < now()"));
+        Assert.Equal(0, await RunAsync(connection, "update notifications.new_emails set state = 'sent'"));
+        Assert.Equal(2, await RunAsync(connection, "delete from notifications.new_emails"));
+
+        Assert.Equal("2 t", await server.AskAsync("select concat_ws(' ', count(*), min(asked_at) > now() - interval '1 day') from notifications.new_emails", name));
+    }
+
+    /// <summary>
     /// Three things can show somebody the rows of others: that door, the one for whoever tells people about a payment, and a transaction
     /// that changes its customer in the middle. Each has one place that needs it.
     /// </summary>
@@ -317,8 +345,12 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         "events.received: DELETE, INSERT, SELECT",
         "events.received: UPDATE (Content, Retries, ExpiresAt, StatusName)",
         "notifications.choices: SELECT",
+        "notifications.emails: SELECT",
+        "notifications.emails: UPDATE (refused_at)",
         "notifications.messages: INSERT, SELECT",
         "notifications.messages: UPDATE (tries, not_before, sent_at, dropped_at)",
+        "notifications.new_emails: DELETE, SELECT",
+        "notifications.new_emails: UPDATE (state, code_hash, code_ends_at)",
         "notifications.notices: DELETE, INSERT, SELECT",
         "notifications.phone_addresses: DELETE, SELECT",
         "notifications.phones: DELETE, SELECT",

@@ -334,6 +334,7 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
             ("POST /api/v1/approvals", """{ "for": "changePin", "pin": "999111" }"""),
             ("POST /api/v1/payments", $$"""{ "intentId": "{{intent}}", "pin": "999111" }"""),
             ("POST /api/v1/session/unlock", """{ "pin": "999111" }"""),
+            ("PUT /api/v1/notifications/email", """{ "address": "somebody@mail.example", "pin": "999111" }"""),
             ("PUT /api/v1/receiving-account", """{ "account": "01938f00-0000-7000-8000-000000000001", "pin": "999111" }"""),
         ];
 

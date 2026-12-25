@@ -1,0 +1,541 @@
+using System.Diagnostics;
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Extensions.Time.Testing;
+using Payzo.Server.Modules.Payments;
+using Payzo.Server.Tests.Accounts;
+using Payzo.Server.Tests.Payments;
+
+namespace Payzo.Server.Tests.Notifications;
+
+/// <summary>One Payzo with a worker for all tests of <see cref="EmailTests"/>.</summary>
+public sealed class EmailStage(PayzoServer server) : IAsyncLifetime
+{
+    internal WorkerStage Stage { get; private set; } = null!;
+
+    public async ValueTask InitializeAsync() => Stage = await WorkerStage.StartAsync(server, "payzo_emails");
+
+    public ValueTask DisposeAsync() => Stage.DisposeAsync();
+}
+
+/// <summary>Who gets a receipt by email, what stands in it, and what it takes to add an address.</summary>
+public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFixture<EmailStage>
+{
+    private const string Wrong = "000000";
+
+    private readonly WorkerStage _stage = shared.Stage;
+
+    [Fact]
+    public async Task Whoever_confirms_an_address_gets_a_receipt_there_for_money_that_arrives()
+    {
+        var (payer, recipient) = (await _stage.NewPersonAsync(), await _stage.NewPersonAsync());
+        var address = WorkerStage.NewAddress();
+        Assert.Equal((JsonValueKind.Null, JsonValueKind.Null), await KindsAsync(recipient.Browser));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await WorkerStage.AddEmailAsync(recipient.Browser, address)).Status);
+        var code = Assert.Single(await _stage.MailAsync(address));
+        await WorkerStage.UntilCodeIsAsync(recipient.Browser, "sent");
+        var waiting = await WorkerStage.EmailsOfAsync(recipient.Browser);
+        Assert.Equal((JsonValueKind.Null, address), (waiting.Email.ValueKind, waiting.New.GetProperty("address").GetString()));
+        Assert.Equal((HttpStatusCode.NoContent, null), Of(await WorkerStage.TypeCodeAsync(recipient.Browser, code.Code)));
+
+        var (email, added) = await WorkerStage.EmailsOfAsync(recipient.Browser);
+        Assert.Equal((address, true, true), (email.GetProperty("address").GetString(), email.GetProperty("getsReceipts").GetBoolean(), email.GetProperty("takesMail").GetBoolean()));
+        Assert.Equal(JsonValueKind.Null, added.ValueKind);
+
+        var payment = await _stage.PayAsync(payer, recipient, 125_050, "اتصل بالرقم 0999");
+        var receipt = (await _stage.MailAsync(address, 2))[1];
+
+        Assert.Equal("أموال تجريبية: وصلتك \u20661,250.50\u2069 ليرة", receipt.Subject);
+        foreach (var part in (string[])[receipt.Text, receipt.Page.Body!.TextContent])
+        {
+            Assert.Contains("أموال تجريبية", part, StringComparison.Ordinal);
+            Assert.Contains("1,250.50", part, StringComparison.Ordinal);
+            Assert.Contains(payer.Name, part, StringComparison.Ordinal);
+            Assert.Contains(InGroups(payment), part, StringComparison.Ordinal);
+            Assert.Contains(await InSyriaAsync(payment), part, StringComparison.Ordinal);
+        }
+
+        Assert.Contains($"https://payzo.example/activity/{payment}", receipt.Text, StringComparison.Ordinal);
+        Assert.Contains($"https://payzo.example/activity/{payment}", receipt.Page.Links.Select(link => link.GetAttribute("href")));
+
+        // The note is somebody else's text. And whoever reads the mailbox too, or breaks into it, learns nothing about an account.
+        foreach (var secret in (string[])["0999", payer.AccountNumber[^4..], recipient.AccountNumber[^4..], payer.Phone[4..], recipient.Phone[4..], "الياسمين", "250,000"])
+        {
+            Assert.DoesNotContain(secret, receipt.Text + receipt.Html, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Whoever_paid_gets_a_receipt_too_and_an_email_when_the_money_comes_back()
+    {
+        var (payer, recipient) = (await _stage.NewPersonAsync(), await _stage.NewPersonAsync());
+        payer.Browser.Headers["Accept-Language"] = "en";
+        var (address, other) = (await _stage.GetReceiptsAsync(payer.Browser), await _stage.GetReceiptsAsync(recipient.Browser));
+
+        var payment = await _stage.PayAsync(payer, recipient, 150_000, steps: PaymentState.Settled);
+        await _stage.IsHandledAsync(payment, PaymentState.Settled);
+        Assert.Equal((1, 1), (_stage.Mail.To(address).Length, _stage.Mail.To(other).Length)); // so far only the codes: a receipt says what is done
+        await _stage.StepAsync(payment, PaymentState.Completed);
+        var receipt = (await _stage.MailAsync(address, 2))[1];
+        Assert.Equal("Test money: Your payment of \u20661,500\u2069 lira arrived", receipt.Subject);
+        Assert.Contains(recipient.Name, receipt.Text, StringComparison.Ordinal);
+        Assert.Contains(await InSyriaAsync(payment, english: true), receipt.Text, StringComparison.Ordinal);
+        Assert.Equal(("en", "ltr"), (receipt.Page.DocumentElement.GetAttribute("lang"), receipt.Page.DocumentElement.GetAttribute("dir")));
+
+        var lost = await _stage.PayAsync(payer, recipient, 70_000, steps: [PaymentState.Settled, PaymentState.Returned]);
+        var back = (await _stage.MailAsync(address, 3))[2];
+        await _stage.IsHandledAsync(lost, PaymentState.Returned);
+        Assert.Equal("Test money: \u2066700\u2069 lira came back to you", back.Subject);
+        Assert.Contains(recipient.Name, back.Text, StringComparison.Ordinal);
+        Assert.Contains(InGroups(lost), back.Text, StringComparison.Ordinal);
+        Assert.Equal(2, _stage.Mail.To(other).Length); // the code, and the receipt for what arrived
+    }
+
+    /// <summary>What programs that read emails look at, and what keeps others from answering us (RFC 5322, 2045, 3834).</summary>
+    [Fact]
+    public async Task An_email_follows_the_standards_and_brings_nothing_along()
+    {
+        var (payer, recipient) = (await _stage.NewPersonAsync(), await _stage.NewPersonAsync());
+        var address = await _stage.GetReceiptsAsync(recipient.Browser);
+        await _stage.PayAsync(payer, recipient, 100);
+
+        foreach (var email in await _stage.MailAsync(address, 2))
+        {
+            Assert.Equal((address, "auto-generated", "ar"), (email.Header("To"), email.Header("Auto-Submitted"), email.Header("Content-Language")));
+            Assert.EndsWith("<receipts@payzo.example>", email.Header("From"), StringComparison.Ordinal);
+            Assert.EndsWith("@payzo.example>", email.Header("Message-Id"), StringComparison.Ordinal);
+            Assert.StartsWith("multipart/alternative", email.Header("Content-Type"), StringComparison.Ordinal);
+            Assert.InRange(DateTimeOffset.Parse(email.Header("Date")!, System.Globalization.CultureInfo.InvariantCulture), DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddMinutes(5));
+
+            var page = email.Page;
+            Assert.Equal(("ar", "rtl"), (page.DocumentElement.GetAttribute("lang"), page.DocumentElement.GetAttribute("dir")));
+            Assert.Empty(page.QuerySelectorAll("script, img, link, iframe, object, form, video, svg, base"));
+            Assert.DoesNotContain(page.All.SelectMany(element => element.Attributes), attribute => attribute.Name.StartsWith("on", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain("url(", email.Html, StringComparison.OrdinalIgnoreCase);
+            Assert.All(page.Links, link => Assert.StartsWith("https://payzo.example/", link.GetAttribute("href"), StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>Names come from banks, and nobody promises that they are only letters.</summary>
+    [Fact]
+    public async Task A_name_is_only_text_whatever_stands_in_it()
+    {
+        const string name = "<img src=x onerror=alert(1)> & \"Lama\" </td><a href=https://evil.example>";
+        var payer = await _stage.NewPersonAsync(called: name);
+        var recipient = await _stage.NewPersonAsync();
+        Assert.Equal(name, payer.Name);
+        var address = await _stage.GetReceiptsAsync(recipient.Browser);
+
+        await _stage.PayAsync(payer, recipient, 100);
+        var receipt = (await _stage.MailAsync(address, 2))[1];
+
+        Assert.Contains(name, receipt.Text, StringComparison.Ordinal);
+        Assert.Contains(name, receipt.Page.Body!.TextContent, StringComparison.Ordinal);
+        Assert.Empty(receipt.Page.QuerySelectorAll("img"));
+        Assert.DoesNotContain("evil.example", string.Join(' ', receipt.Page.Links.Select(link => link.GetAttribute("href"))), StringComparison.Ordinal);
+        Assert.DoesNotContain("Lama", receipt.Subject + receipt.Headers, StringComparison.Ordinal);
+    }
+
+    /// <summary>Anybody can type anybody's address. Whoever gets that email knows nothing of Payzo, and has to understand it all the same.</summary>
+    [Fact]
+    public async Task The_email_with_the_code_says_why_it_came_and_names_nobody()
+    {
+        foreach (var (language, why, test) in ((string, string, string)[])[("ar", "كتب أحدهم هذا العنوان في بايزو", "أموال تجريبية"), ("en", "Somebody typed this address into Payzo", "test money")])
+        {
+            var person = await _stage.NewPersonAsync();
+            person.Browser.Headers["Accept-Language"] = language;
+            var address = WorkerStage.NewAddress();
+            Assert.Equal((HttpStatusCode.NoContent, null), Of(await WorkerStage.AddEmailAsync(person.Browser, address)));
+            var email = Assert.Single(await _stage.MailAsync(address));
+
+            foreach (var part in (string[])[email.Text, email.Page.Body!.TextContent])
+            {
+                Assert.Contains(why, part, StringComparison.Ordinal);
+                Assert.Contains(email.Code, part, StringComparison.Ordinal);
+                Assert.Contains(test, part, StringComparison.Ordinal);
+                Assert.DoesNotContain(person.Name, part, StringComparison.Ordinal);
+                Assert.DoesNotContain(person.Phone[4..], part, StringComparison.Ordinal);
+            }
+
+            Assert.DoesNotContain(email.Code, email.Subject, StringComparison.Ordinal); // others can read it on a locked screen
+        }
+    }
+
+    [Fact]
+    public async Task Until_an_address_is_confirmed_only_the_code_goes_there_and_the_one_before_stays_in_use()
+    {
+        var (payer, recipient) = (await _stage.NewPersonAsync(), await _stage.NewPersonAsync());
+        var before = await _stage.GetReceiptsAsync(recipient.Browser);
+        await using var later = _stage.StartServer(new FakeTimeProvider(DateTimeOffset.UtcNow.AddMinutes(1)));
+        var phone = recipient.Browser.Copy(later.Http);
+
+        var address = WorkerStage.NewAddress();
+        Assert.Equal((HttpStatusCode.NoContent, null), Of(await WorkerStage.AddEmailAsync(phone, address)));
+        var code = Assert.Single(await _stage.MailAsync(address)).Code;
+        await _stage.PayAsync(payer, recipient, 100);
+        await _stage.MailAsync(before, 2);
+        var (email, added) = await WorkerStage.EmailsOfAsync(recipient.Browser);
+        Assert.Equal((before, address), (email.GetProperty("address").GetString(), added.GetProperty("address").GetString()));
+        Assert.Single(_stage.Mail.To(address));
+
+        Assert.Equal((HttpStatusCode.NoContent, null), Of(await WorkerStage.TypeCodeAsync(phone, code)));
+        await _stage.PayAsync(payer, recipient, 200);
+        await _stage.MailAsync(address, 2);
+        Assert.Equal(2, _stage.Mail.To(before).Length);
+        Assert.Equal(address, (await WorkerStage.EmailsOfAsync(recipient.Browser)).Email.GetProperty("address").GetString());
+    }
+
+    /// <summary>Whoever picks up somebody's open phone can switch receipts off, and that's all: they can't have them sent elsewhere.</summary>
+    [Fact]
+    public async Task Receipts_can_be_switched_off_and_the_address_taken_away_without_the_PIN()
+    {
+        var (payer, recipient) = (await _stage.NewPersonAsync(), await _stage.NewPersonAsync());
+        Assert.Equal((HttpStatusCode.Conflict, "no-email"), Of(await SwitchAsync(true)));
+        var address = await _stage.GetReceiptsAsync(recipient.Browser);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await SwitchAsync(false)).Status);
+        Assert.False((await WorkerStage.EmailsOfAsync(recipient.Browser)).Email.GetProperty("getsReceipts").GetBoolean());
+        await _stage.IsHandledAsync(await _stage.PayAsync(payer, recipient, 100));
+        Assert.Single(_stage.Mail.To(address));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await SwitchAsync(true)).Status);
+        await _stage.PayAsync(payer, recipient, 200);
+        Assert.Contains("\u20662\u2069", (await _stage.MailAsync(address, 2))[1].Subject, StringComparison.Ordinal);
+
+        // While one waits for its code. Both go.
+        await using var later = _stage.StartServer(new FakeTimeProvider(DateTimeOffset.UtcNow.AddMinutes(1)));
+        var other = WorkerStage.NewAddress();
+        Assert.Equal((HttpStatusCode.NoContent, null), Of(await WorkerStage.AddEmailAsync(recipient.Browser.Copy(later.Http), other)));
+        var code = Assert.Single(await _stage.MailAsync(other)).Code;
+        Assert.Equal(HttpStatusCode.NoContent, (await recipient.Browser.SendAsync(HttpMethod.Delete, "/notifications/email")).Status);
+        Assert.Equal((JsonValueKind.Null, JsonValueKind.Null), await KindsAsync(recipient.Browser));
+        Assert.Equal((HttpStatusCode.Conflict, "no-new-email"), Of(await WorkerStage.TypeCodeAsync(recipient.Browser, code)));
+        await _stage.IsHandledAsync(await _stage.PayAsync(payer, recipient, 300));
+        Assert.Equal((2, 1), (_stage.Mail.To(address).Length, _stage.Mail.To(other).Length));
+        var customer = await _stage.AskAsync("select customer_id from accounts.sessions order by signed_in_at desc limit 1");
+        Assert.Equal("0", await _stage.AskAsync(
+            $"select (select count(*) from notifications.emails where customer_id = '{customer}') + (select count(*) from notifications.new_emails where customer_id = '{customer}')"));
+
+        Task<Answer> SwitchAsync(bool isOn) => recipient.Browser.SendAsync(HttpMethod.Put, "/notifications/email/receipts", new { isOn });
+    }
+
+    /// <summary>The phone signs which address it is, so nobody can put another one in its place. A wrong PIN is tried in ApprovalTests.</summary>
+    [Fact]
+    public async Task With_Face_ID_somebody_approves_exactly_this_address()
+    {
+        var browser = await NewBrowserAsync();
+        using var faceId = await browser.TurnOnFaceIdAsync();
+        var (address, other) = (WorkerStage.NewAddress(), WorkerStage.NewAddress());
+        var signed = faceId.Use(await browser.AskAsync("/notifications/email/options", new { address }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.SendAsync(HttpMethod.Put, "/notifications/email", new { address = other, passkey = signed })).Status);
+        signed = faceId.Use(await browser.AskAsync("/notifications/email/options", new { address }));
+        Assert.Equal((HttpStatusCode.NoContent, null), Of(await browser.SendAsync(HttpMethod.Put, "/notifications/email", new { address, passkey = signed })));
+
+        await _stage.MailAsync(address);
+        Assert.Empty(_stage.Mail.To(other));
+    }
+
+    [Fact]
+    public async Task A_code_has_five_tries_and_only_the_newest_one_counts()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var copy = _stage.StartServer(clock);
+        var browser = new Browser(copy.Http);
+        await browser.SignUpWithNewNumberAsync();
+        var address = WorkerStage.NewAddress();
+        Assert.Equal((HttpStatusCode.Conflict, "no-new-email"), Of(await WorkerStage.TypeCodeAsync(browser, Wrong)));
+        await WorkerStage.AddEmailAsync(browser, address);
+        var first = Assert.Single(await _stage.MailAsync(address)).Code;
+
+        for (var tries = 1; tries <= 4; tries++)
+        {
+            Assert.Equal((HttpStatusCode.BadRequest, "wrong-code"), Of(await WorkerStage.TypeCodeAsync(browser, OtherThan(first))));
+        }
+
+        Assert.Equal((HttpStatusCode.BadRequest, "unusable-code"), Of(await WorkerStage.TypeCodeAsync(browser, OtherThan(first))));
+        Assert.Equal((HttpStatusCode.BadRequest, "unusable-code"), Of(await WorkerStage.TypeCodeAsync(browser, first)));
+        await WorkerStage.UntilCodeIsAsync(browser, "over");
+
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal((HttpStatusCode.NoContent, null), Of(await browser.PostAsync("/notifications/email/new-code")));
+        var second = (await _stage.MailAsync(address, 2))[1].Code;
+        if (first != second) // once in a million
+        {
+            Assert.Equal((HttpStatusCode.BadRequest, "wrong-code"), Of(await WorkerStage.TypeCodeAsync(browser, first)));
+        }
+
+        // Twice at the same moment, as after a double tap: it works once.
+        var both = await Task.WhenAll(WorkerStage.TypeCodeAsync(browser.Copy(), second), WorkerStage.TypeCodeAsync(browser.Copy(), second));
+        Assert.Single(both, answer => answer.Status == HttpStatusCode.NoContent);
+        Assert.Equal(address, (await WorkerStage.EmailsOfAsync(browser)).Email.GetProperty("address").GetString());
+        Assert.Equal((HttpStatusCode.Conflict, "no-new-email"), Of(await WorkerStage.TypeCodeAsync(browser, second)));
+    }
+
+    [Fact]
+    public async Task Many_guesses_at_the_same_moment_get_no_more_than_five_tries()
+    {
+        var browser = await NewBrowserAsync();
+        var address = WorkerStage.NewAddress();
+        await WorkerStage.AddEmailAsync(browser, address);
+        var code = Assert.Single(await _stage.MailAsync(address)).Code;
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => WorkerStage.TypeCodeAsync(browser.Copy(), OtherThan(code))));
+
+        Assert.Equal((4, 16), (answers.Count(answer => answer.Problem == "wrong-code"), answers.Count(answer => answer.Problem == "unusable-code")));
+        Assert.Equal((HttpStatusCode.BadRequest, "unusable-code"), Of(await WorkerStage.TypeCodeAsync(browser, code)));
+    }
+
+    [Fact]
+    public async Task A_code_ends_after_ten_minutes()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var copy = _stage.StartServer(clock);
+        var browser = new Browser(copy.Http);
+        await browser.SignUpWithNewNumberAsync();
+        var address = WorkerStage.NewAddress();
+        await WorkerStage.AddEmailAsync(browser, address);
+        var code = Assert.Single(await _stage.MailAsync(address)).Code;
+
+        clock.Advance(TimeSpan.FromMinutes(4));
+        await browser.TouchAsync();
+        clock.Advance(TimeSpan.FromMinutes(4));
+        await browser.TouchAsync();
+        clock.Advance(TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(30));
+
+        Assert.Equal((HttpStatusCode.BadRequest, "unusable-code"), Of(await WorkerStage.TypeCodeAsync(browser, code)));
+        Assert.Equal("over", (await WorkerStage.EmailsOfAsync(browser)).New.GetProperty("code").GetString());
+    }
+
+    /// <summary>Otherwise Payzo would be a way to fill a stranger's mailbox.</summary>
+    [Fact]
+    public async Task A_person_gets_one_code_a_minute_three_a_day_for_an_address_and_five_a_day_in_all()
+    {
+        // In the middle of a day, so that it doesn't end meanwhile.
+        var clock = new FakeTimeProvider(new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero).AddDays(1).AddHours(12));
+        await using var copy = _stage.StartServer(clock);
+        var browser = new Browser(copy.Http);
+        await browser.SignUpWithNewNumberAsync();
+        var (address, other) = (WorkerStage.NewAddress(), WorkerStage.NewAddress());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await WorkerStage.AddEmailAsync(browser, address)).Status);
+        await RefusedAsync(browser.PostAsync("/notifications/email/new-code"), TimeSpan.FromMinutes(1));
+        await RefusedAsync(WorkerStage.AddEmailAsync(browser, other), TimeSpan.FromMinutes(1));
+        for (var codes = 2; codes <= 3; codes++)
+        {
+            clock.Advance(TimeSpan.FromMinutes(1));
+            Assert.Equal((HttpStatusCode.NoContent, null), Of(await browser.PostAsync("/notifications/email/new-code")));
+        }
+
+        // However it is written, and whatever stands behind a plus sign, it is the same mailbox.
+        clock.Advance(TimeSpan.FromMinutes(1));
+        await RefusedAsync(browser.PostAsync("/notifications/email/new-code"), TimeSpan.FromHours(12));
+        await browser.TouchAsync();
+        await RefusedAsync(WorkerStage.AddEmailAsync(browser, address.ToUpperInvariant().Replace("@", "+1@", StringComparison.Ordinal)), TimeSpan.FromHours(12));
+
+        Assert.Equal((HttpStatusCode.NoContent, null), Of(await WorkerStage.AddEmailAsync(browser, other)));
+        clock.Advance(TimeSpan.FromMinutes(1));
+        await browser.TouchAsync();
+        Assert.Equal((HttpStatusCode.NoContent, null), Of(await browser.PostAsync("/notifications/email/new-code")));
+        clock.Advance(TimeSpan.FromMinutes(1));
+        await RefusedAsync(WorkerStage.AddEmailAsync(browser, WorkerStage.NewAddress()), TimeSpan.FromHours(12));
+
+        static async Task RefusedAsync(Task<Answer> asked, TimeSpan atMost)
+        {
+            var answer = await asked;
+            Assert.Equal((HttpStatusCode.TooManyRequests, "too-many-email-codes"), Of(answer));
+            Assert.InRange(int.Parse(answer.RetryAfter!, System.Globalization.CultureInfo.InvariantCulture), 1, atMost.TotalSeconds);
+        }
+    }
+
+    /// <summary>
+    /// A family can share a mailbox. And whoever asks for a code can't tell whether somebody else has done so before: the server says the same,
+    /// and that no code comes looks as if the provider were down.
+    /// </summary>
+    [Fact]
+    public async Task Several_people_can_use_one_address_and_nobody_learns_of_the_others()
+    {
+        var address = WorkerStage.NewAddress();
+        var people = new List<Browser>();
+        for (var i = 0; i < 4; i++)
+        {
+            people.Add(await NewBrowserAsync());
+        }
+
+        foreach (var one in people[..3])
+        {
+            await _stage.GetReceiptsAsync(one, address);
+        }
+
+        var (known, unknown) = (await WorkerStage.AddEmailAsync(people[3], address), await WorkerStage.AddEmailAsync(await NewBrowserAsync(), WorkerStage.NewAddress()));
+        Assert.Equal((unknown.Status, unknown.Text), (known.Status, known.Text));
+        await WorkerStage.UntilCodeIsAsync(people[3], "notSent");
+
+        Assert.Equal(3, _stage.Mail.To(address).Length);
+        Assert.Equal((HttpStatusCode.BadRequest, "unusable-code"), Of(await WorkerStage.TypeCodeAsync(people[3], Wrong)));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("somebody")]
+    [InlineData("somebody@")]
+    [InlineData("@mail.example")]
+    [InlineData("somebody@localhost")]
+    [InlineData("somebody@[10.0.0.1]")]
+    [InlineData("somebody@10.0.0.1")]
+    [InlineData("somebody@mail..example")]
+    [InlineData("somebody@-mail.example")]
+    [InlineData("Somebody <somebody@mail.example>")]
+    [InlineData("<somebody@mail.example>")]
+    [InlineData("somebody@mail.example (me)")]
+    [InlineData("somebody@mail.example, else@mail.example")]
+    [InlineData("somebody@mail.example;else@mail.example")]
+    [InlineData("all: somebody@mail.example;")]
+    [InlineData("somebody@mail.example\r\nBcc: else@mail.example")]
+    [InlineData("somebody@mail.example\nBcc: else@mail.example")]
+    [InlineData("somebody@mail.example>\r\nRCPT TO:<else@mail.example")]
+    [InlineData("\"some\r\nBcc: else@mail.example\r\nX: \"@mail.example")]
+    [InlineData("some\0body@mail.example")]
+    [InlineData("سامر@mail.example")] // it needs SMTPUTF8 on every server on the way
+    public async Task What_is_not_exactly_one_address_is_refused(string address)
+    {
+        var browser = await NewBrowserAsync();
+
+        Assert.Equal((HttpStatusCode.BadRequest, "invalid-email"), Of(await WorkerStage.AddEmailAsync(browser, address)));
+        Assert.Equal((HttpStatusCode.BadRequest, "invalid-email"), Of(await browser.PostAsync("/notifications/email/options", new { address })));
+        Assert.Equal(JsonValueKind.Null, (await WorkerStage.EmailsOfAsync(browser)).New.ValueKind);
+    }
+
+    /// <param name="typed">With # for a number that no other test has.</param>
+    /// <param name="sent">Where the email goes.</param>
+    [Theory]
+    [InlineData("o'neil+payzo#@mail.example", "o'neil+payzo#@mail.example")]
+    [InlineData("Some.Body#@Mail.Example", "Some.Body#@Mail.Example")]
+    [InlineData("  somebody#@mail.example ", "somebody#@mail.example")]
+    [InlineData("\u200Fsomebody#@mail.example\u200B", "somebody#@mail.example")] // what a phone in Arabic adds, and nobody sees
+    [InlineData("\"some body\"#@mail.example", null)]
+    [InlineData("\"some body #\"@mail.example", "\"some body #\"@mail.example")]
+    [InlineData("somebody#@مثال.example", "somebody#@xn--mgbh0fb.example")]
+    public async Task Every_way_to_write_one_address_works(string typed, string? sent)
+    {
+        var (browser, number) = (await NewBrowserAsync(), $"{Random.Shared.Next()}");
+        typed = typed.Replace("#", number, StringComparison.Ordinal);
+
+        var answer = await WorkerStage.AddEmailAsync(browser, typed);
+
+        if (sent is null)
+        {
+            Assert.Equal((HttpStatusCode.BadRequest, "invalid-email"), Of(answer));
+            return;
+        }
+
+        sent = sent.Replace("#", number, StringComparison.Ordinal);
+        Assert.Equal((HttpStatusCode.NoContent, null), Of(answer));
+        Assert.Equal(sent, Assert.Single(await _stage.MailAsync(sent)).Header("To"));
+        Assert.Equal(sent, (await WorkerStage.EmailsOfAsync(browser)).New.GetProperty("address").GetString());
+    }
+
+    [Fact]
+    public async Task An_address_has_at_most_254_letters()
+    {
+        var browser = await NewBrowserAsync();
+        var domain = string.Join('.', Enumerable.Repeat(new string('d', 60), 3)) + ".example";
+
+        Assert.Equal("invalid-email", (await WorkerStage.AddEmailAsync(browser, new string('a', 255 - domain.Length - 1) + "@" + domain)).Problem);
+        Assert.Null((await WorkerStage.AddEmailAsync(browser, new string('a', 254 - domain.Length - 1) + "@" + domain)).Problem);
+    }
+
+    /// <summary>
+    /// Whoever steals the database, or reads Kafka, a log or a trace, finds neither an address nor a code, and can't even tell that two people
+    /// have the same one.
+    /// </summary>
+    [Fact]
+    public async Task An_address_and_its_code_are_nowhere_in_plain_text()
+    {
+        var traced = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = _ => true,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity => traced.Enqueue($"{activity.DisplayName} {string.Join(' ', activity.TagObjects.Select(tag => tag.Value))} {string.Join(' ', activity.Events.SelectMany(one => one.Tags).Select(tag => tag.Value))}"),
+        };
+        ActivitySource.AddActivityListener(listener);
+        var (one, other) = (await NewBrowserAsync(), await NewBrowserAsync());
+        var (address, waiting) = (WorkerStage.NewAddress(), WorkerStage.NewAddress());
+        await _stage.GetReceiptsAsync(one, address);
+        await _stage.GetReceiptsAsync(other, address);
+        var third = await NewBrowserAsync();
+        await WorkerStage.AddEmailAsync(third, waiting);
+        var code = Assert.Single(await _stage.MailAsync(waiting)).Code;
+        await WorkerStage.TypeCodeAsync(third, OtherThan(code));
+
+        var tables = await _stage.AskAsync(
+            """
+            select string_agg(format('select %L || to_jsonb(t)::text as line from %I.%I t', tablename || ' ', schemaname, tablename), ' union all ')
+            from pg_tables where schemaname in ('notifications', 'events')
+            """);
+        string[] kept =
+        [
+            await _stage.AskAsync($"select string_agg(line, E'\n') from ({tables}) all_rows"), .. await server.ReadAllOfRedisAsync(), .. _stage.Log.All, .. traced,
+        ];
+
+        Assert.Contains("email-code-wanted", kept[0], StringComparison.Ordinal);
+        foreach (var secret in (string[])[address, address.Split('@')[0], waiting, waiting.Split('@')[0], Convert.ToBase64String(Encoding.UTF8.GetBytes(waiting))])
+        {
+            Assert.DoesNotContain(kept, text => text.Contains(secret, StringComparison.OrdinalIgnoreCase));
+        }
+
+        Assert.Equal("CodeId CustomerId", await _stage.AskAsync(
+            """select string_agg(distinct key, ' ') from events.published, json_object_keys("Content"::json -> 'Value') key where "Name" like '%email-code-wanted'"""));
+        Assert.DoesNotContain($"\"{code}\"", kept[0], StringComparison.Ordinal);
+        Assert.Matches("\"code_hash\": \"[0-9A-F]{64}\"", kept[0]);
+        Assert.Equal("0", await _stage.AskAsync("select count(*) from (select address from notifications.emails group by address having count(*) > 1) same"));
+    }
+
+    [Fact]
+    public async Task Adding_an_address_changes_nothing_about_who_is_signed_in()
+    {
+        var browser = await NewBrowserAsync();
+        const string sessions = "select string_agg(concat_ws(' ', id, key_hash, signed_in_at), ' ') from accounts.sessions where customer_id = (select customer_id from accounts.sessions order by signed_in_at desc limit 1)";
+        var (before, cookies) = (await _stage.AskAsync(sessions), browser.Cookies.ToDictionary());
+
+        await _stage.GetReceiptsAsync(browser);
+
+        Assert.Equal((before, cookies), (await _stage.AskAsync(sessions), browser.Cookies));
+    }
+
+    private static (HttpStatusCode Status, string? Problem) Of(Answer answer) => (answer.Status, answer.Problem);
+
+    private static async Task<(JsonValueKind Email, JsonValueKind New)> KindsAsync(Browser browser)
+    {
+        var (email, added) = await WorkerStage.EmailsOfAsync(browser);
+        return (email.ValueKind, added.ValueKind);
+    }
+
+    /// <summary>Somebody without a bank account.</summary>
+    private async Task<Browser> NewBrowserAsync()
+    {
+        var browser = new Browser(_stage.Server.Http);
+        await browser.SignUpWithNewNumberAsync();
+        return browser;
+    }
+
+    private static string OtherThan(string code) => code == Wrong ? "000001" : Wrong;
+
+    /// <summary>As the app writes it (<c>PaymentNumber</c> in facts.tsx).</summary>
+    private static string InGroups(Guid payment) => string.Join(' ', payment.ToString("N").Chunk(4).Select(group => new string(group)));
+
+    /// <summary>When a payment was approved, as people in Syria say it. This computer knows their time, and the server's image doesn't.</summary>
+    private async Task<string> InSyriaAsync(Guid payment, bool english = false)
+    {
+        var at = DateTimeOffset.FromUnixTimeSeconds(long.Parse(
+            await _stage.AskAsync($"select floor(extract(epoch from approved_at)) from payments.payments where id = '{payment}'"), System.Globalization.CultureInfo.InvariantCulture));
+        var there = TimeZoneInfo.ConvertTime(at, TimeZoneInfo.FindSystemTimeZoneById("Asia/Damascus"));
+        string[] months = english
+            ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+            : ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
+        return $"{there.Day} {months[there.Month - 1]} {there.Year}{(english ? "," : "،")} {there:HH:mm}";
+    }
+}

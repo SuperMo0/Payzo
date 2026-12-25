@@ -181,6 +181,13 @@ public sealed class PayzoServer : IAsyncLifetime
     [
         .. Settings.Where(setting => setting.Name == "SignIn:PublicAddress" || !((string[])["Keys:Bank", "SignIn:", "Passkeys:"]).Any(only => setting.Name.StartsWith(only, StringComparison.Ordinal))),
         ("RunsAs", "Worker"),
+        // Nobody is there. A test that wants emails has a PretendMailServer.
+        ("Email:Server:Address", "smtps://127.0.0.1:1"),
+        ("Email:Server:User", "payzo"),
+        ("Email:Server:Password", "nobody-asks"),
+        ("Email:Server:From", "receipts@payzo.example"),
+        // Enough for all tests of a day together, which count in one Redis.
+        ("Email:MostADay", "1000000"),
     ];
 
     /// <summary>The database as the worker signs in to it.</summary>
@@ -221,6 +228,10 @@ public sealed class PayzoServer : IAsyncLifetime
     /// <summary>The same, with these settings on top of the good ones.</summary>
     public Task<string> RefusesToStartAsync(params (string Name, string Value)[] settings) =>
         GivesUpAsync([.. Settings, .. settings]);
+
+    /// <summary>The same for the worker.</summary>
+    public Task<string> WorkerRefusesToStartAsync(params (string Name, string Value)[] settings) =>
+        GivesUpAsync([.. SettingsOfWorker, ("ConnectionStrings:Kafka", "127.0.0.1:1"), .. settings]);
 
     /// <summary>The same with arguments, which are the last place that settings come from. So they stand for any later file.</summary>
     public Task<string> RefusesToStartWithAsync(params string[] arguments) => GivesUpAsync(Settings, arguments);

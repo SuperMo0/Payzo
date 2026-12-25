@@ -34,6 +34,7 @@ public sealed class KeysTests(PayzoServer server)
         Assert.Contains("Keys:BankMessages:0 is missing", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:BankArchive is missing", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:Push:0 is missing", printed, StringComparison.Ordinal);
+        Assert.DoesNotContain("Email", printed, StringComparison.Ordinal); // only the worker sends any, so no server needs the password for that
     }
 
     [Fact]
@@ -94,7 +95,7 @@ public sealed class KeysTests(PayzoServer server)
         var printed = await server.RefusesToStartInProductionAsync(("RunsAs", "Worker"));
 
         Assert.All(
-            (string[])["Keys:DataProtection:0 is missing", "Keys:Hashing is missing", "Keys:Push:0 is missing", "SignIn:PublicAddress has to be"],
+            (string[])["Keys:DataProtection:0 is missing", "Keys:Hashing is missing", "Keys:Push:0 is missing", "SignIn:PublicAddress has to be", "Email:Server:Address", "Email:Server:Password is missing"],
             wrong => Assert.Contains(wrong, printed, StringComparison.Ordinal));
         Assert.All((string[])["Keys:Bank", "CodeSender", "Telegram", "Passkeys"], other => Assert.DoesNotContain(other, printed, StringComparison.Ordinal));
     }
@@ -180,6 +181,24 @@ public sealed class KeysTests(PayzoServer server)
     public async Task Notifications_need_a_contact_and_go_only_to_real_names(string setting, string value, string reason)
     {
         Assert.Contains(reason, await server.RefusesToStartAsync((setting, value)), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Email:Server:Address", "smtp.example.com", "Email:Server:Address has to be like smtps://smtp.example.com:465")]
+    [InlineData("Email:Server:Address", "https://smtp.example.com", "Email:Server:Address has to be like smtps://smtp.example.com:465")]
+    [InlineData("Email:Server:Address", "smtps://somebody:secret@smtp.example.com", "Email:Server:Address has to be like smtps://smtp.example.com:465")]
+    [InlineData("Email:Server:User", "", "Email:Server:User is missing")]
+    [InlineData("Email:Server:Password", "", "Email:Server:Password is missing")]
+    [InlineData("Email:Server:From", "Payzo <receipts@payzo.example>", "Email:Server:From has to be an email address and nothing else")]
+    [InlineData("Email:Server:IsDeveloperInbox", "true", "Email:Server:IsDeveloperInbox can't be true outside a developer's own computer")]
+    [InlineData("Email:MostADay", "0", "The field MostADay must be between")]
+    [InlineData("Email:KeptForCodes", "1000000", "Email:KeptForCodes has to be less than Email:MostADay")]
+    public async Task The_worker_needs_an_encrypted_way_to_send_emails(string setting, string value, string reason)
+    {
+        var printed = await server.WorkerRefusesToStartAsync((setting, value));
+
+        Assert.Contains(reason, printed, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", printed, StringComparison.Ordinal);
     }
 
     /// <summary>
