@@ -17,7 +17,7 @@ Chosen so far:
 - **Work at fixed times:** Quartz.NET. A payment that waits for a bank keeps its state in PostgreSQL, so no workflow engine such as Temporal is needed.
 - **Codes for sign-up:** Telegram Gateway, and Infobip for SMS, which is off. **Bot check:** ALTCHA, with its libraries for .NET and the browser. ADR 0009 has the comparison.
 - **Events:** CAP, on PostgreSQL and Kafka, with Confluent's client. ADR 0011 compares it with Wolverine.
-- **Notifications to phones:** `Lib.Net.Http.WebPush`. **The inbox of a developer's computer:** Mailpit, reached with MailKit.
+- **Notifications to phones:** `Lib.Net.Http.WebPush`. **Emails:** MailKit and MimeKit, over SMTP to any provider, and ASP.NET Core's `HtmlRenderer` for the page, from a `.razor` file. **The inbox of a developer's computer:** Mailpit, reached in the same way.
 - **Random tests:** FsCheck, in ordinary xUnit tests.
 - **Calls to others:** `Microsoft.Extensions.Http.Resilience`, on Polly.
 - **Installing the app and opening it offline:** Workbox, through `vite-plugin-pwa`. The icons come from our own `pnpm brand` and not from `@vite-pwa/assets-generator`: that one needs `sharp`, which brings a library under the LGPL, a licence that isn't on our list. It also can't make our SVG files or the pictures of the brand guide.
@@ -59,7 +59,9 @@ This is what Payzo and our gateway speak (ADR 0004). A bank's own interface may 
 ## Notifications and email
 
 - **Push:** RFC 8030, encrypted as in RFC 8291, with our key as in RFC 8292. What is inside is the W3C's [declarative push message](https://www.w3.org/TR/push-api/), a draft of 21 November 2026: look again when a new version comes out.
-- **Email:** SPF (RFC 7208), DKIM (RFC 6376) and DMARC (RFC 9989), so nobody can send email in Payzo's name.
+- **What an email looks like:** RFC 5322, with plain text and HTML side by side as MIME wants it (RFC 2045, 2046 and 2047). It says that a program wrote it (`Auto-Submitted`, RFC 3834), in which language (`Content-Language`, RFC 3282), and has the same `Message-ID` if it goes out twice. The HTML has the language and the direction at its first element.
+- **How it is sent:** SMTP (RFC 5321) with a password (RFC 4954), over TLS from the start or after STARTTLS (RFC 8314, 3207). Why somebody refuses it stands in the enhanced status codes (RFC 3463, with [IANA's list](https://www.iana.org/assignments/smtp-enhanced-status-codes/)).
+- **Who it is from:** SPF (RFC 7208), DKIM (RFC 6376) and DMARC (RFC 9989), so nobody can send email in Payzo's name. They come with the provider (#58).
 
 ## Online
 

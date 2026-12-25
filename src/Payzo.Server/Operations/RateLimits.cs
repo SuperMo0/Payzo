@@ -17,6 +17,9 @@ internal readonly record struct Quota(string What, long Most, TimeSpan Window, l
 /// <param name="Amount">How many this one counted for.</param>
 internal sealed record RateLimit(string Counter, bool IsAllowed, long Most, long Left, TimeSpan EndsIn, TimeSpan Window, long Amount = 1)
 {
+    /// <summary>Whether it is this one that was counted. For whoever has taken from several, and hears only of the one that had no room.</summary>
+    public bool IsOf(Quota quota) => Counter.StartsWith(RateLimits.CountersOf(quota), StringComparison.Ordinal);
+
     /// <summary>
     /// Tells somebody who is signed in how much is left, in the headers of the draft standard for that
     /// (docs/agents/standards.md). A request that counts for several limits has a line for each. Never use it before a phone
@@ -168,7 +171,10 @@ internal sealed class RateLimits(IConnectionMultiplexer redis, TimeProvider time
     private static RedisKey KeyOf(Guid receipt) => $"receipt:{receipt:N}";
 
     /// <summary>The counter that was in use at this time.</summary>
-    public static string CounterOf(Quota quota, DateTimeOffset at) => $"rate-limit:{quota.What}:{at.UtcTicks / quota.Window.Ticks}";
+    public static string CounterOf(Quota quota, DateTimeOffset at) => $"{CountersOf(quota)}{at.UtcTicks / quota.Window.Ticks}";
+
+    /// <summary>What the names of all its counters begin with.</summary>
+    public static string CountersOf(Quota quota) => $"rate-limit:{quota.What}:";
 
     /// <param name="quota">What was counted.</param>
     /// <param name="now">When.</param>

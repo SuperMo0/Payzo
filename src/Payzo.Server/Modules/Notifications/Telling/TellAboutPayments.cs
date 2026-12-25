@@ -21,20 +21,23 @@ internal sealed partial class TellAboutPayments(IPaymentNews payments, IServiceS
             return;
         }
 
-        var areTold = await TellAsync(people.Payer, step, cancellationToken) & await TellAsync(people.Recipient, step, cancellationToken);
+        // The phones first: an email takes longer, and nobody waits for it.
+        var areTold = await TellAsync<Teller>(people.Payer, step, cancellationToken) & await TellAsync<Teller>(people.Recipient, step, cancellationToken)
+            & await TellAsync<Receipts>(people.Payer, step, cancellationToken) & await TellAsync<Receipts>(people.Recipient, step, cancellationToken);
         if (!areTold)
         {
             throw new NotDoneYetException("Not everybody was told.");
         }
     }
 
-    /// <summary>If something goes wrong with one of the two, the other one hears of the payment all the same.</summary>
-    private async Task<bool> TellAsync(Guid person, PaymentStepped step, CancellationToken cancellationToken)
+    /// <summary>If something goes wrong with one of the two, or with one way, everybody else hears of the payment all the same.</summary>
+    private async Task<bool> TellAsync<TTeller>(Guid person, PaymentStepped step, CancellationToken cancellationToken)
+        where TTeller : ITeller
     {
         try
         {
             await using var scope = scopes.CreateScopeFor(person);
-            return await scope.ServiceProvider.GetRequiredService<Teller>().TellAsync(step, cancellationToken);
+            return await scope.ServiceProvider.GetRequiredService<TTeller>().TellAsync(step, cancellationToken);
         }
         catch (Exception error)
         {

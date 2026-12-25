@@ -15,7 +15,7 @@ internal sealed class InboxSender(IOptions<PushSettings> settings) : IPushSender
 {
     private const int Patience = 5000;
 
-    public async Task<PushResult> SendAsync(ReachablePhone phone, PushNotification notification, CancellationToken cancellationToken)
+    public async Task<TryResult> SendAsync(ReachablePhone phone, PushNotification notification, CancellationToken cancellationToken)
     {
         var said = System.Text.Json.JsonElement.Parse(notification.Json).GetProperty("notification");
         using var email = new MimeMessage();
@@ -29,11 +29,11 @@ internal sealed class InboxSender(IOptions<PushSettings> settings) : IPushSender
             await smtp.ConnectAsync(settings.Value.Inbox!.Host, settings.Value.Inbox.Port, SecureSocketOptions.None, cancellationToken);
             await smtp.SendAsync(email, cancellationToken);
             await smtp.DisconnectAsync(quit: true, cancellationToken);
-            return new(PushOutcome.Taken);
+            return new(TryOutcome.Taken);
         }
         catch (Exception error) when (error is IOException or System.Net.Sockets.SocketException or CommandException or ProtocolException or TimeoutException)
         {
-            return new(PushOutcome.Failed, error.GetType().Name);
+            return new(TryOutcome.Failed, error.GetType().Name);
         }
     }
 }

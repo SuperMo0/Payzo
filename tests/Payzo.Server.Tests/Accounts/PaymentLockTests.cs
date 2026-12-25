@@ -566,7 +566,7 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
         return wait is { } time ? Math.Round(time.TotalMinutes, 3) : null; // PostgreSQL keeps millionths of a second
     }
 
-    /// <summary>Everything in <see cref="ApprovalSubject"/> that makes one: a property, or a method that takes ids.</summary>
+    /// <summary>Everything in <see cref="ApprovalSubject"/> that makes one: a property, or a method that takes ids or a hash.</summary>
     private static List<ApprovalSubject> SubjectsOfApprovals()
     {
         const BindingFlags all = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -575,7 +575,7 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
             .. typeof(ApprovalSubject).GetProperties(all).Where(one => one.PropertyType == typeof(ApprovalSubject)).Select(one => (ApprovalSubject)one.GetValue(null)!),
             .. from method in typeof(ApprovalSubject).GetMethods(all)
                where method.ReturnType == typeof(ApprovalSubject) && !method.IsSpecialName
-               select (ApprovalSubject)method.Invoke(null, [.. method.GetParameters().Select(_ => (object)Guid.CreateVersion7())])!,
+               select (ApprovalSubject)method.Invoke(null, [.. method.GetParameters().Select(one => one.ParameterType == typeof(string) ? (object)"0A1B" : Guid.CreateVersion7())])!,
         ];
     }
 

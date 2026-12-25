@@ -33,6 +33,6 @@ internal sealed class PaymentNewsReader(PaymentsDbContext database, Seals seals,
             return null;
         }
 
-        return new(record.State.ToText(), record.IsIncoming, open.Person, record.Amount);
+        return new(record.State.ToText(), record.IsIncoming, open.Person, record.Amount, record.Number, record.ApprovedAt, record.BackAt);
     }
 }

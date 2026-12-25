@@ -1,6 +1,6 @@
 # Personal data is encrypted by the server, with keys the database can't open
 
-Whoever steals the database, or a backup of it, must not be able to read who our customers are. So the server encrypts names, phone numbers, passkeys, the hashes of PINs and the addresses where phones get their notifications with **ASP.NET Core Data Protection** before it stores them. Every value is bound to its table, column and row, so one that somebody moved can't be read.
+Whoever steals the database, or a backup of it, must not be able to read who our customers are. So the server encrypts names, phone numbers, email addresses, passkeys, the hashes of PINs and the addresses where phones get their notifications with **ASP.NET Core Data Protection** before it stores them. Every value is bound to its table, column and row, so one that somebody moved can't be read.
 
 Only the `migrate` command makes keys, and it runs with every release:
 
@@ -12,7 +12,7 @@ The server itself never makes a key (`DisableAutomaticKeyGeneration`), and its d
 
 But Data Protection uses any key it finds there, also one that somebody added. So the server puts a seal on each key it makes, a keyed hash of the whole key, and uses no key without one (`SealedKeys`). It logs each refusal as an error. .NET has nothing for this.
 
-An encrypted number can't be searched for, because Data Protection never gives the same text twice. Beside it we store a keyed hash (HMAC-SHA-256). Keyed hashes find numbers, check sign-in codes and seal keys, and each purpose has a key of its own, which HKDF (RFC 5869) makes from one secret.
+An encrypted number can't be searched for, because Data Protection never gives the same text twice. Beside it we store a keyed hash (HMAC-SHA-256). Keyed hashes find numbers, check codes for signing in and for email addresses, count how many emails go to an address, and seal keys, and each purpose has a key of its own, which HKDF (RFC 5869) makes from one secret.
 
 | Setting | What it does |
 |---|---|
@@ -23,7 +23,7 @@ An encrypted number can't be searched for, because Data Protection never gives t
 | `Keys:BankArchive` | A certificate **without** its private RSA key, in PEM. It locks the messages between Payzo and banks that are kept, and no server can open them again (ADR 0010) |
 | `Keys:Push:0`, `:1` … | Certificates with their private elliptic keys (P-256), in PEM. They show those who carry notifications to phones that it is Payzo that sends them (RFC 8292). Browsers get the public half of the first one, and each takes notifications only with the key that it was given |
 
-The worker (ADR 0011) needs only `DataProtection`, `Hashing` and `Push`, and shouldn't get the others.
+The worker (ADR 0011) needs only `DataProtection`, `Hashing` and `Push`, and shouldn't get the others. It also needs `Email:Server:Password`, which the provider of our emails gives us. No server should get that one.
 
 The server doesn't start when one is missing or broken, or public because it is for a developer's own computer. It also stops when it can use none of the keys in the database, because then every account is unreadable. To make the secrets:
 

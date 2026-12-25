@@ -171,7 +171,7 @@ People read "lira" and "your bank balance", never words that suggest Payzo holds
 
 - One server on ASP.NET Core, split into modules: **Accounts** (sign-up, PIN, passkeys, phones, freezing), **Banks** (linking, balances, bank connections, messages from banks), **Payments** (intents, payments, requests, refunds, QR codes, limits), **Ledger**, **Shops** (shops, cashiers, fee statements), **Admin** (cases, approvals, audit log) and **Notifications** (what people are told, on which phones and by email).
 - PostgreSQL with row-level security, Redis, and Kafka with a transactional outbox from a widely used library. The server keeps no state in memory, so several copies run at once.
-- One background worker publishes events and sends notifications (ADR 0011). A nightly job checks the banks' statements.
+- One background worker publishes events and sends notifications and emails (ADR 0011). A nightly job checks the banks' statements.
 - Three installable web apps in React share one design system: **Payzo**, **Payzo Business** and the **staff dashboard**. Each app and its API share one web address, so there are no cross-site requests.
 - Standards and ready-made tools come before our own code: `docs/agents/standards.md`. How we write code and tests: `docs/agents/engineering.md`.
 
@@ -209,7 +209,7 @@ People read "lira" and "your bank balance", never words that suggest Payzo holds
 
 - Only a Telegram or SMS code can prove a phone number, never an email. During the test period only Telegram is switched on. SMS is built and tested, but off.
 - Codes have 6 digits, last 5 minutes and allow 5 tries. A bot check, limits per number and per device, and a daily spending cap protect against abuse.
-- Email is optional and used only for receipts and alerts.
+- Email is optional and used only for receipts, and later perhaps for alerts. An address counts once its owner has typed the code that went there (ADR 0011).
 - Notifications go out from the background worker, so a slow provider never delays a payment.
 - On an iPhone, notifications only work after the person added the app to the home screen.
 

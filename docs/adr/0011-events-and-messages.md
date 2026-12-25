@@ -7,11 +7,11 @@ When money arrives, a phone shows it. That takes three steps, and each can fail 
 1. **The server saves it** in `events.published`, in the same transaction as the step of the payment (`Outbox`). So no event is lost, and none is about a payment that wasn't saved.
 2. **The worker publishes it.** It looks every second for new ones and gives them to Kafka (`PublishEvents`).
 3. **Kafka brings it to everybody who wants to know.** Today that is only the worker itself. It writes down in `events.received` that it has it, and only then tells Kafka so.
-4. **The worker tells the two people,** each in a transaction for that person (`TellAboutPayments`, `Teller`).
+4. **The worker tells the two people,** each in a transaction for that person (`TellAboutPayments`): on their phones (`Teller`), and by email if they want that (`Receipts`).
 
-**The servers never talk to Kafka** and don't know where it is. The worker is the same program with another setting (`RunsAs: Worker`) and its own user in the database. It gets no key for banks and nothing for signing in. It has no endpoints, takes care of no payments, and runs once. Two at the same time do no harm, as while a release goes out.
+**The servers never talk to Kafka** and don't know where it is. The worker is the same program with another setting (`RunsAs: Worker`) and its own user in the database. It gets no key for banks and nothing for signing in. It has no endpoints, takes care of no payments, and runs once. Two at the same time do no harm, as while a release goes out. `migrate` stops with a clear message if the database has no such user, which happens once on a developer's computer with a database from before.
 
-**An event says which payment and which step,** and nothing else. Whoever steals Kafka's disk learns that something happened to a payment, and nothing about anybody. Names and amounts come from the database when a message goes out. So an event can come late, twice or in any order: the worker asks how the payment stands now, and if it has gone on since, another event tells the person about that.
+**An event about a payment says which one and which step,** and nothing else. Whoever steals Kafka's disk learns that something happened to a payment, and nothing about anybody. Names and amounts come from the database when a message goes out. So an event can come late, twice or in any order: the worker asks how the payment stands now, and if it has gone on since, another event tells the person about that.
 
 ## CAP, and not Wolverine
 
@@ -38,7 +38,7 @@ All of this is in `src/Payzo.Server/Events`, and each has a reason that we found
 - **It stores the text of an exception with the event,** for weeks. The text of somebody else's exception can hold anything, so CAP gets one of ours that says nothing about a person. The real one is in the log, which masks personal data.
 - **It makes its tables at every start,** and only logs it when it may not. Ours come from a migration.
 - **It takes any 200 events that have to be tried again,** which can be the same ones each time. Then 200 messages that can't be sent would hold up all others. Ours come first that were tried least often. And one event that can't be read would stop the whole look. Ours is set aside.
-- **It tries again one after the other,** and only the first time eight at once. That is quick enough: a round begins each minute, also if the last one isn't over, most of those that wait aren't due yet and take a few milliseconds, and once ten tries have shown that Google is down, its circuit breaker lets the others fail at once.
+- **It tries again one after the other,** and only the first time twelve at once. That is quick enough: a round begins each minute, also if the last one isn't over, most of those that wait aren't due yet and take a few milliseconds, and once ten tries have shown that Google is down, its circuit breaker lets the others fail at once.
 - **It can stop listening for good** after an error that isn't in its list, and only a line in the log says so. We read that in its code and told it to go on after all of them. We never saw it happen: with Kafka frozen, emptied or without the topic, and with a worker that stood still for five minutes, it also came back without this.
 - **It takes the number that makes its ids unique from the network card.** Two copies of the server can have the same one, and then a payment could fail. So each copy gets a random one.
 
@@ -82,19 +82,79 @@ They follow RFC 8030, 8291 and 8292, through `Lib.Net.Http.WebPush`. It uses .NE
 
 **Our key** is `Keys:Push` (ADR 0002). A browser takes notifications only with the key that it was given when they were switched on. So a new key waits behind the old one for a release and then goes in front of it, and each app switches over the next time it opens.
 
-## The change from `payments.events`
+## Receipts by email
 
-Until this release the servers wrote events into `payments.events`, and nobody read them. `events.published` takes its place. While the release goes out, servers from before it still run, and can take the last step of a payment. They write only into the old table. **People are told all the same:** a trigger passes on what is written there, in the same transaction. What stood there before was about payments that people know of long since, and isn't passed on. The next release drops the table and the trigger.
+Whoever wants to can add an email address, and gets a receipt there when a payment of theirs is `completed`: the one who paid and the one who got it, each in their language. One more email goes out when money that somebody sent came back. For `settled` there is none, because a receipt says what is done. **Alerts by email,** for example about a new phone, would fit in here later. The first one to build is "Your receipts now go somewhere else", to the address before and to the phones (#43): today nobody is told that (WEB-23).
 
-Old servers work with everything else as before: this release adds tables and rights, and changes none that they use. One thing they don't do: if somebody else signs in on a phone through an old server, the first person's notifications go on coming there until the new one switches theirs on, or until the first session ends.
+A receipt says which way the money went, how much, the other person's full name, when (in Syrian time), the payment's number and where to find it in the app. It never has a balance, an account or the note. Its subject and its text say "test money" while the money isn't real.
 
-**A new user in the database.** `migrate` stops with a clear message if `payzo_worker` isn't there. On a developer's computer that happens once, with a database from before.
+### Who does what
+
+1. **The server takes the address,** with the PIN or Face ID, as for the account where money arrives. Otherwise whoever holds somebody's open phone for a minute could have all receipts sent to themselves. It saves the address in `new_emails`, and in the same transaction the event `notifications.email-code-wanted`. That one names the customer and the code by their ids, and never the address. So Kafka's disk says that some customer adds an address, and nothing about payments of theirs.
+2. **The worker makes the code when it sends it,** and keeps only its keyed hash. So nothing that waits anywhere has the code in it, and no server gets the password for sending.
+3. **The person types the code,** and the server moves the address to `emails`. Until then, the address that was confirmed before stays in use. The code has six digits, lasts 10 minutes and allows 5 tries. It proves that somebody reads this mailbox, and nothing else: it signs nobody in and proves no phone number (ASVS 6.3.6).
+4. **The worker sends receipts** when it hears of a payment's step, by the same event as for phones and after these. It looks up the address right before it sends, so nothing goes to one that was taken away a moment ago.
+
+Switching receipts off and taking an address away need no PIN. A new address that still waits for its code can be taken away alone, and the one in use stays.
+
+| Table | What is in it | The servers can | The worker can |
+|---|---|---|---|
+| `notifications.emails` | The confirmed address of each person who has one, whether they want receipts, and when it was refused for good | Read, add, change, delete | Read, and change `refused_at` |
+| `notifications.new_emails` | An address that nobody has confirmed yet, with the id, the state, the hash, the end and the tries of its code | Read, add, change, delete | Read, change `state`, `code_hash` and `code_ends_at`, and delete those older than a day, of all customers, without seeing them |
+| `notifications.notices` | As for phones. `about_id` is the payment or the code, and `channel` says whether it is for the phones or for the email | Nothing | As for phones |
+| `notifications.messages` | As for phones. An email has no `phone_id` | Nothing | As for phones |
+
+Both addresses are encrypted for their customer (ADR 0002), and both tables show each customer only their own row (ADR 0001). **Nothing in the database says that two people have the same address,** and nothing in Redis, where the limits are counted. A family can share one, and nobody is told.
+
+### It must not become a way to write to strangers
+
+| Limit | Value | Who counts it |
+|---|---|---|
+| Codes that a person can ask for | 5 a day, 3 a day for one address, one a minute | The server, and it says so |
+| Codes that go to an address, whoever asks | 3 a day | The worker, right before it sends |
+| Receipts for a person | 30 a day | The worker |
+| All emails of Payzo | 100 a day, of which the last 20 are only for codes | The worker |
+
+All but the one for a minute are settings (`Email`). A day is one of the clock in UTC, which ends at three at night in Damascus.
+
+- **What others have asked for the same address** nobody is told. When an address has got its three codes, the worker makes one more, keeps its hash and says `sent`, and only the email isn't sent. So a wrong code gets the same answers as always. And because it takes less time to send nothing, the app hears `onItsWay` for the first ten seconds, whatever happens. If all emails of the day are used up, everybody hears that the code couldn't be sent, whichever address it is. The app has to say, to everybody who waits for a code: "Nothing there? Look among unwanted mail, or try again tomorrow."
+- **What stays of that:** while the provider is down or takes longer than ten seconds, a code that goes out is `onItsWay` for longer, and one that doesn't isn't. Whoever tries another address at the same moment can see the difference. And somebody can ask for a stranger's address three times, and then its owner can't confirm it on that day.
+- **What stands behind a plus sign** counts as the same mailbox, and so do capital letters. **What stays:** Gmail also ignores dots, and others don't, so we count each way to place them as a mailbox of its own. One person can send 5 codes a day to somebody at Gmail, and several people more, up to the 100 of the day.
+- **Only what may have arrived counts for an address or a person.** A refusal doesn't. An email whose answer got lost does, because it is most likely there.
+- **100 a day,** because a provider's free plan often ends there. **Raise it before inviting many people** (`Email:MostADay`). The last ones are kept for codes, because without a code nobody can add an address. When a day's are used up, the rest is dropped and doesn't wait: on the next day it would take the place of the new ones. The payments are in the app all the same. The log says it once a day, as critical, and `payzo.emails.paused` counts each one. A person who got their 30 is no news for anybody.
+- **The email with the code** says that somebody has typed this address into Payzo, and that whoever didn't can ignore it. It names nobody.
+- **Nothing that somebody has typed stands in a subject or a header,** except for the address itself in `To`. MimeKit reads that and writes the headers. The HTML part escapes everything.
+- **An address is what MimeKit reads as exactly one mailbox,** with nothing around it, at most 254 letters, and at a name on the internet: no `localhost` and no number of a computer. We have one rule of our own about what stands before the @: no quotes (`"some body"@mail.example`), only the plain form that RFC 5322 calls a dot-atom. RFC 5321 (4.1.2) says that nobody should have an address that needs them, and many providers refuse them. With them, everybody's address could be written in endless ways, each with three codes a day of its own. A domain in other letters, such as `مثال.com`, is taken and kept in the form that every mail server knows (`xn--…`, RFC 5890), unless invisible signs are in it. Before the @ only ASCII works, because the other letters need SMTPUTF8 (RFC 6531) on every server on the way, and many don't have it. Such an address is refused at once, instead of losing its emails later.
+
+### How it is sent
+
+With MailKit over SMTP, for a real provider and for the inbox of a developer's computer alike. Only the address, the user, the password and the sender differ (`Email:Server`). The connection is encrypted and the certificate checked: with TLS from the start (`smtps://`, port 465, which RFC 8314 prefers) or with STARTTLS (`smtp://`), and never without. Only the developer's inbox may do without. Outside of `Development` the worker doesn't start with that setting, nor without a password. MailKit also asks whoever signed the certificate whether it was withdrawn, so the worker has to reach their address too (#58).
+
+| What | Then |
+|---|---|
+| **The provider is down, silent, slow or says "not now"** (4xx), or it doesn't let us in | One try ends after 20 seconds. It is tried again like a notification: after about a minute, then after twice as long each time. Once half of the tries of the last two minutes have failed, and there were at least three, nobody asks for a minute. At most four emails are on their way at once, and the worker has twelve hands, so eight are always left for phones |
+| **An answer that never ends** | The same 20 seconds, and at most 64 KB of it are read. MailKit alone kept 500 MB of one within three seconds |
+| **A receipt can't be sent for a day** | Its event is set aside, as for phones |
+| **A code can't be sent for 10 minutes** | It is given up, and the app says so. Nobody waits for it any more |
+| **"Never" for this message** (5xx) | After three tries it is dropped, and the log says so |
+| **"Never", because of the mailbox itself** (5.1.1, 5.1.2, 5.1.3, 5.1.6, 5.1.10 or 5.2.1 of RFC 3463) | Nothing goes there any more, from the first time on. The app says that the address takes no mail, until the person confirms it again or takes another one. Any other refusal says nothing about the address: if our own account at the provider has trouble, it refuses everybody, and nobody should have to type a code again because of that |
+| **The provider takes it, and the mailbox refuses it later** | We don't hear of it. Only the provider's own reports would say so (#58) |
+| **The provider has all of it, and the answer gets lost** | It most likely goes on from there, and nobody knows. So this last answer gets 30 seconds of its own. RFC 5321 (4.5.3.2.6) allows ten minutes, but for so long one worker can't hold on to a message. If none comes, the email counts as sent and goes out again. After three tries in all it is dropped. A receipt has the same `Message-ID` each time, and many mailboxes then show it once. An email with a code has another one each time, and only the newest code counts, which the email says |
+| **The worker dies between the provider's answer and our note** | The email goes out again, in the same way |
+
+An email that can't be sent holds up no notification, and the other way round. Both use the same event, the same notices and the same tries (`Messages`). The counter `payzo.notifications.messages` says which of the two it was (`channel`).
+
+**An address that nobody confirms** is deleted a day after the last code was asked for. The worker looks when it starts, and then every hour. **An address that the person takes away** is gone at once.
 
 ## Considered
 
 - **Letting the servers publish,** as CAP does by itself, with a queue in memory. It is as fast. But the queue has room for 500 events for each processor, and once it is full, whoever pays waits for Kafka again. Every copy would also need Kafka.
 - **The customer's id in the event.** Then the worker wouldn't need its look at a payment (ADR 0001). But Kafka would know who pays whom, if only by numbers.
 - **The same user in the database for the worker.** One user fewer, and a mistake in a server that answers the internet could ask whose payment any id is.
+- **A library of the email provider** instead of SMTP. Another provider would then need other code, and the developer's inbox a third one.
+- **The code in the event,** or made by the server. Then it would stand in the database and in Kafka for days.
+- **The new address and its code in Redis,** as for signing in. They would go away by themselves. But the address and the event that needs it couldn't be saved together, and Redis knows no rows that only one customer sees.
+- **A Kafka group of its own for emails.** CAP gives all groups the same hands, so a silent provider would hold up phones all the same.
 - **A queue of our own in PostgreSQL,** without Kafka. It would be enough for this ticket. The spec wants Kafka, because more will listen: the shop's screen (#52) and the monitoring.
 
 ## Consequences

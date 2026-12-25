@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Payzo.Server.Modules.Notifications.Choices;
+using Payzo.Server.Modules.Notifications.Emails;
 using Payzo.Server.Modules.Notifications.Phones;
 using Payzo.Server.Modules.Notifications.Telling;
 
@@ -15,6 +16,10 @@ internal sealed class NotificationsDbContext(DbContextOptions<NotificationsDbCon
 
     public DbSet<PhoneAddress> PhoneAddresses => Set<PhoneAddress>();
 
+    public DbSet<Email> Emails => Set<Email>();
+
+    public DbSet<NewEmail> NewEmails => Set<NewEmail>();
+
     public DbSet<Notice> Notices => Set<Notice>();
 
     public DbSet<Message> Messages => Set<Message>();
@@ -25,6 +30,8 @@ internal sealed class NotificationsDbContext(DbContextOptions<NotificationsDbCon
         modelBuilder.ApplyConfiguration(new Choice.Configuration());
         modelBuilder.ApplyConfiguration(new Phone.Configuration());
         modelBuilder.ApplyConfiguration(new PhoneAddress.Configuration());
+        modelBuilder.ApplyConfiguration(new Email.Configuration());
+        modelBuilder.ApplyConfiguration(new NewEmail.Configuration());
         modelBuilder.ApplyConfiguration(new Notice.Configuration());
         modelBuilder.ApplyConfiguration(new Message.Configuration());
     }

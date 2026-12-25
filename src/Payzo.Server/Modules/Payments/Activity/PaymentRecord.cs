@@ -18,6 +18,9 @@ internal sealed class PaymentRecord
 
     public required Guid PaymentId { get; init; }
 
+    /// <summary>What people call the payment's number. Their bank knows the payment by it too.</summary>
+    public string Number => PaymentId.ToString("N");
+
     public required bool IsIncoming { get; init; }
 
     /// <summary>The other person, by the name that their bank gave.</summary>
@@ -68,6 +71,7 @@ internal sealed class PaymentRecord
                 table.HasCheckConstraint("ck_records_state", PaymentStates.OneOfThem);
             });
             builder.Property(record => record.Id).ValueGeneratedNever();
+            builder.Ignore(record => record.Number);
             builder.Property(record => record.Person).HasConversion(EncryptedText.Column);
             builder.Property(record => record.Note).HasConversion(EncryptedText.Column);
             builder.Property(record => record.AccountEnding).HasConversion(EncryptedText.Column);

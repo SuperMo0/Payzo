@@ -60,6 +60,8 @@ public sealed class PersonalDataTests
     [InlineData("name")]
     [InlineData("CustomerName")]
     [InlineData("recipient.name")]
+    [InlineData("EmailAddress")]
+    [InlineData("mail.to")]
     [InlineData("AccountNumber")]
     [InlineData("BankAccount")]
     [InlineData("Code")]

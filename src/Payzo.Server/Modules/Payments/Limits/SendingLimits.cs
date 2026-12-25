@@ -34,8 +34,6 @@ internal sealed record SendingLimit(long Left, long Most, string Currency, Sendi
 /// </summary>
 internal sealed class SendingLimits(PaymentsDbContext database, CurrentCustomer customer, IOptions<PaymentsSettings> settings)
 {
-    private const string Damascus = "Asia/Damascus";
-
     /// <summary>
     /// What the current customer can send, in the current transaction. Whoever saves a payment asks after taking the lock for
     /// this customer's payments. Then nobody else saves one of theirs before that transaction ends.
@@ -54,9 +52,9 @@ internal sealed class SendingLimits(PaymentsDbContext database, CurrentCustomer 
               coalesce(sum(amount) filter (where approved_at >= day), 0)::bigint as today,
               coalesce(sum(amount) filter (where approved_at >= day and not name_is_checked), 0)::bigint as today_to_unchecked_names,
               coalesce(sum(amount), 0)::bigint as this_month,
-              date_add(day, '1 day', {Damascus}) as day_ends,
-              date_add(month, '1 month', {Damascus}) as month_ends
-            from (select date_trunc('day', {now}, {Damascus}) as day, date_trunc('month', {now}, {Damascus}) as month) began
+              date_add(day, '1 day', {DamascusTime.Zone}) as day_ends,
+              date_add(month, '1 month', {DamascusTime.Zone}) as month_ends
+            from (select date_trunc('day', {now}, {DamascusTime.Zone}) as day, date_trunc('month', {now}, {DamascusTime.Zone}) as month) began
             left join payments.payments on customer_id = {customer.Id} and approved_at >= month and state not in ('refused', 'returned')
             group by day, month
             """).SingleAsync(cancellationToken);

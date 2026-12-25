@@ -3,20 +3,36 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Payzo.Server.Modules.Notifications.Telling;
 
+/// <summary>How somebody hears of something.</summary>
+internal enum Channel
+{
+    /// <summary>On all their phones that get notifications.</summary>
+    Phone,
+
+    Email,
+}
+
 /// <summary>
-/// Says that a person was told about one step of a payment, or that there was nobody to tell because no phone of theirs gets
-/// notifications. The same event can come again and again, also days later: whoever finds this makes no new messages.
+/// Says that a person was told about one step of a payment, or that there was nowhere to tell them. The same event can come again and again,
+/// also days later: whoever finds this makes no new messages. Phones and emails have one each, so that neither waits for the other.
 /// </summary>
 internal sealed class Notice
 {
+    /// <summary>In the place of a payment's step, for the code that somebody needs to confirm their email address.</summary>
+    public const string EmailCode = "email-code";
+
     public required Guid Id { get; init; }
 
     /// <summary>Who is told.</summary>
     public required Guid CustomerId { get; init; }
 
-    public required Guid PaymentId { get; init; }
+    /// <summary>The payment, or the code.</summary>
+    public required Guid AboutId { get; init; }
 
+    /// <summary>The step of the payment, or <see cref="EmailCode"/>.</summary>
     public required string Step { get; init; }
+
+    public required Channel Channel { get; init; }
 
     public required DateTimeOffset MadeAt { get; init; }
 
@@ -27,14 +43,15 @@ internal sealed class Notice
     {
         public void Configure(EntityTypeBuilder<Notice> builder)
         {
-            builder.ToTable("notices");
+            builder.ToTable("notices", table => table.HasCheckConstraint("ck_notices_channel", $"channel in ('{nameof(Channel.Phone)}', '{nameof(Channel.Email)}')"));
             builder.Property(notice => notice.Id).ValueGeneratedNever();
-            builder.HasIndex(notice => new { notice.CustomerId, notice.PaymentId, notice.Step }).IsUnique();
+            builder.Property(notice => notice.Channel).HasConversion<string>();
+            builder.HasIndex(notice => new { notice.CustomerId, notice.AboutId, notice.Step, notice.Channel }).IsUnique();
         }
     }
 }
 
-/// <summary>One notification for one phone. It holds no words: they are made when it goes out.</summary>
+/// <summary>One notification for one phone, or one email. It holds no words and no address: these are looked up when it goes out.</summary>
 internal sealed class Message
 {
     public required Guid Id { get; init; }
@@ -43,15 +60,17 @@ internal sealed class Message
 
     public required Guid CustomerId { get; init; }
 
-    /// <summary>Where it goes.</summary>
-    public required Guid PhoneId { get; init; }
+    /// <summary>Where it goes. Null for an email, of which there is only one.</summary>
+    public required Guid? PhoneId { get; init; }
+
+    public Channel Channel => PhoneId is null ? Channel.Email : Channel.Phone;
 
     public int Tries { get; init; }
 
     /// <summary>Until then nobody sends it, because somebody is doing that just now, or because it went wrong a moment ago.</summary>
     public required DateTimeOffset NotBefore { get; init; }
 
-    /// <summary>When Google, Apple or another one took it. Nobody knows whether the person has read it.</summary>
+    /// <summary>When Google, Apple or whoever sends our emails took it. Nobody knows whether the person has read it.</summary>
     public DateTimeOffset? SentAt { get; init; }
 
     /// <summary>When it turned out that nobody should get it any more, for example because the person has signed out there.</summary>
@@ -63,6 +82,7 @@ internal sealed class Message
         {
             builder.ToTable("messages");
             builder.Property(message => message.Id).ValueGeneratedNever();
+            builder.Ignore(message => message.Channel);
             builder.HasOne<Notice>().WithMany().HasForeignKey(message => message.NoticeId).OnDelete(DeleteBehavior.Cascade);
             builder.HasIndex(message => message.NoticeId);
             builder.HasIndex(message => message.CustomerId);

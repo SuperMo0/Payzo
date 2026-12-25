@@ -16,11 +16,20 @@ internal sealed record Person(Browser Browser, string Phone, string Name, Guid A
 internal static class Paying
 {
     /// <summary>Signs somebody up at a copy of the server, and links an account.</summary>
-    public static async Task<Person> NewPersonAsync(this PayzoServer server, string bank = "jasmine", HttpClient? copy = null)
+    /// <param name="called">What the bank calls them, if a test wants a certain name.</param>
+    public static async Task<Person> NewPersonAsync(this PayzoServer server, string bank = "jasmine", HttpClient? copy = null, string? called = null)
     {
         var browser = new Browser(copy ?? server.Http);
         var phone = await browser.SignUpWithNewNumberAsync();
-        Assert.Equal(HttpStatusCode.NoContent, (await browser.LinkAsync(server.Bank, bank)).Status);
+        if (called is null)
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await browser.LinkAsync(server.Bank, bank)).Status);
+        }
+        else
+        {
+            await browser.LinkAsSomebodyElseAsync(server, phone, called, bank);
+        }
+
         var name = (await browser.GetAsync("/me")).Body.GetProperty("name").GetString()!;
         var account = (await browser.GetAsync("/linked-accounts")).Body[0].GetProperty("id").GetGuid();
         var number = await server.AskAsync($"select number from core.accounts join core.people on id = person_id where phone_number = '{phone}'", "test_bank_core");

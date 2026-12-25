@@ -17,18 +17,18 @@ internal sealed class WebPushSender(HttpClient http, PushKeys keys, IOptions<Pus
 
     private readonly PushServiceClient _client = new(http) { AutoRetryAfter = false }; // it would wait here, as long as they say
 
-    public async Task<PushResult> SendAsync(ReachablePhone phone, PushNotification notification, CancellationToken cancellationToken)
+    public async Task<TryResult> SendAsync(ReachablePhone phone, PushNotification notification, CancellationToken cancellationToken)
     {
         // The settings can have changed since the phone gave us its address. While a release goes out, they can also be older here than on the
         // server that took it. So the phone stays: the next worker may know it.
         if (!settings.Value.IsKnown(new Uri(phone.Subscription.Endpoint)))
         {
-            return new(PushOutcome.Refused, "a push service that isn't in Push:Services here");
+            return new(TryOutcome.Refused, "a push service that isn't in Push:Services here");
         }
 
         if (keys.Find(phone.MadeFor) is not { } key)
         {
-            return new(PushOutcome.Refused, "a phone with a key that isn't in Keys:Push here");
+            return new(TryOutcome.Refused, "a phone with a key that isn't in Keys:Push here");
         }
 
         var subscription = new PushSubscription { Endpoint = phone.Subscription.Endpoint };
@@ -43,7 +43,7 @@ internal sealed class WebPushSender(HttpClient http, PushKeys keys, IOptions<Pus
         try
         {
             await _client.RequestPushMessageDeliveryAsync(subscription, message, key, cancellationToken);
-            return new(PushOutcome.Taken);
+            return new(TryOutcome.Taken);
         }
         catch (PushServiceClientException refusal)
         {
@@ -51,18 +51,18 @@ internal sealed class WebPushSender(HttpClient http, PushKeys keys, IOptions<Pus
         }
         catch (Exception error) when (error is HttpRequestException or ExecutionRejectedException || (error is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            return new(PushOutcome.Failed, error.GetType().Name);
+            return new(TryOutcome.Failed, error.GetType().Name);
         }
     }
 
     /// <summary>
     /// What is wrong with our key (401, 403) concerns every message, and somebody repairs it. Whatever else is wrong with a request stays wrong.
     /// </summary>
-    private static PushOutcome OutcomeOf(HttpStatusCode refusal) => refusal switch
+    private static TryOutcome OutcomeOf(HttpStatusCode refusal) => refusal switch
     {
-        HttpStatusCode.NotFound or HttpStatusCode.Gone => PushOutcome.Gone,
-        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests => PushOutcome.Failed,
-        >= HttpStatusCode.BadRequest and < HttpStatusCode.InternalServerError => PushOutcome.Refused,
-        _ => PushOutcome.Failed,
+        HttpStatusCode.NotFound or HttpStatusCode.Gone => TryOutcome.Gone,
+        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests => TryOutcome.Failed,
+        >= HttpStatusCode.BadRequest and < HttpStatusCode.InternalServerError => TryOutcome.Refused,
+        _ => TryOutcome.Failed,
     };
 }

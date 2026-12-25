@@ -10,7 +10,7 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/), and no accou
 docker compose up --build --wait
 ```
 
-Then open the app at <http://localhost:8080>, and its traces at <http://localhost:3000>. What would go to people's phones waits at <http://localhost:8025>. To stop it, run `docker compose down`.
+Then open the app at <http://localhost:8080>, and its traces at <http://localhost:3000>. What would go to people's phones and mailboxes waits at <http://localhost:8025>. To stop it, run `docker compose down`.
 
 If `migrate` stops and says that PostgreSQL has no user `payzo_worker`, your database is older than the worker, which came in December 2026. Run `docker compose down --volumes` once. That deletes the accounts and the test money on this computer, and the next start makes a new database.
 

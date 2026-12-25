@@ -52,7 +52,7 @@ On your own computer nothing goes to a real phone. What would, waits at <http://
 
 - **The message is really opened.** The pretend Google of the tests doesn't just count what comes. It has the phone's secret key, opens the message as a phone would, and checks our signature. And so that we don't believe our own mistakes, a test first lets it open the example that stands in the official document.
 - **Kafka stands still for real.** A test freezes a real Kafka and pays meanwhile. The payment goes through as always, because the server that takes it doesn't even know where Kafka is. Then Kafka wakes up, and the same worker brings the message.
-- **Somebody who never stops talking.** The pretend Google says "no", begins to explain why, and never ends. Eight times, because the worker has eight hands. A ninth message still has to arrive. This test found a real mistake: the worker listened politely, for ever.
+- **Somebody who never stops talking.** The pretend Google says "no", begins to explain why, and never ends. Twelve times, because the worker has twelve hands. One more message still has to arrive. This test found a real mistake: the worker listened politely, for ever.
 - **Everything is sent again.** A test sends all kept notes a second time, and looks that each phone has still got one message.
 - **The thief's address.** Tests offer addresses inside our network, with another door, with a name that only looks like Google's. Nobody calls them.
 - **Two people, one phone.** A test signs in a second person in the same browser, pays the first one, and looks that the phone stays silent.

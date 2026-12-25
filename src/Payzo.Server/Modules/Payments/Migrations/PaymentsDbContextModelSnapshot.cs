@@ -16,7 +16,7 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224234542_LetWorkerTellPeople";
+    public override string LastMigrationId => "20261225100814_DropOldEvents";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {

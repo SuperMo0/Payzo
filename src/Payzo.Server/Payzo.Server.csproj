@@ -6,6 +6,8 @@
     <!-- scripts/api-client.sh writes the API's description; an ordinary build doesn't. -->
     <OpenApiGenerateDocumentsOnBuild>false</OpenApiGenerateDocumentsOnBuild>
     <OpenApiGenerateDocumentsOptions>--file-name payzo</OpenApiGenerateDocumentsOptions>
+    <!-- The only .razor file writes emails. By itself, the SDK would bring Blazor's scripts for a browser along. -->
+    <RequiresAspNetWebAssets>false</RequiresAspNetWebAssets>
   </PropertyGroup>
 
   <ItemGroup>
