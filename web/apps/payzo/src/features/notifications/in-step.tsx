@@ -54,6 +54,8 @@ function listen(open: (address: string) => void) {
 }
 
 async function start() {
+  if (window.location.pathname === "/" && "Notification" in window)
+    void Notification.requestPermission()
   isBehind = false
   try {
     const { isOnHere, language } = await keepInStep()

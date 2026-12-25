@@ -17,7 +17,8 @@ export function UnlockFirst({ children }: { children: ReactNode }) {
     // Ready before it is needed. If it doesn't arrive, it is asked for again then.
     loadLockScreen().catch(() => undefined)
   }, [])
-  if (!locked) return children
+  if (!locked || window.location.pathname.startsWith("/activity/"))
+    return children
   return (
     <Suspense fallback={<CheckingSession />}>
       <LazyLockScreen />

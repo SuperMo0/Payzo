@@ -44,7 +44,6 @@ export async function switchOn(pushKey: string): Promise<Answer> {
       await tellServer(pushKey)
     } catch (error) {
       if (error instanceof UnreachableError && (await isOnAfterAll())) return
-      await endSubscription()
       throw error
     }
   })
@@ -67,7 +66,7 @@ export const switchOff = () =>
 export const keepInStep = () =>
   inTurn(async () => {
     const notifications = await getNotifications()
-    if (!notifications.isOnHere) await endSubscription()
+    if (!notifications.isOnHere) return notifications
     else if ((await readBrowser()).permission === "granted")
       await tellServer(notifications.pushKey)
     return notifications
