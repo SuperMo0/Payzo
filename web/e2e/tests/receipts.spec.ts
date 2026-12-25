@@ -20,9 +20,12 @@ const NOTHING =
 const title = (page: Page) => page.getByRole("heading", { level: 1 })
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true })
+const main = (page: Page) => page.getByRole("main")
 /** Everything about email on the page. */
 const receipts = (page: Page) =>
   page.getByRole("region", { name: "الإيصالات بالبريد الإلكتروني" })
+/** What has just worked. How it stands with a code is another one, below it. */
+const news = (page: Page) => receipts(page).getByRole("status").first()
 const code = (page: Page) => page.getByLabel("الرمز")
 const receiptsSwitch = (page: Page) =>
   page.getByRole("switch", { name: "إرسال الإيصالات" })
@@ -75,13 +78,13 @@ test("somebody adds an address with their PIN and the code from there, switches 
   const sent = await codeFrom(request, address)
   await code(page).fill(wrongCode(sent))
   await expect(receipts(page)).toContainText("الرمز غير صحيح")
-  await expect(receipts(page).getByRole("status")).toBeEmpty() // and nothing that sounds like a yes
+  await expect(news(page)).toBeEmpty() // and nothing that sounds like a yes
   await expect(receiptsSwitch(page)).toBeHidden()
   expect((await onServer(page)).email).toBeNull()
   await code(page).fill(sent)
 
-  await expect(receipts(page).getByRole("status")).toContainText(
-    "تم تأكيد عنوانك",
+  await expect(news(page)).toHaveText(
+    "تم تأكيد عنوانك. من الآن نرسل إيصالاتك إليه.",
   )
   await expect(receiptsSwitch(page)).toBeChecked()
   await expect(code(page)).toBeHidden()
@@ -135,7 +138,8 @@ test("another address waits for its code while receipts go on to the old one", a
 
   const removed = page.waitForRequest("**/api/v1/notifications/email/new")
   await page.unroute("**/api/v1/notifications")
-  await button(page, "إلغاء هذا العنوان").tap()
+  await expect(button(page, "إلغاء هذا العنوان")).toBeHidden() // there are two, so it says which one
+  await button(page, "إلغاء العنوان الجديد").tap()
   expect((await removed).method()).toBe("DELETE")
   await expect(receipts(page)).not.toContainText(second)
   await expect(receipts(page)).toContainText(first)
@@ -206,6 +210,28 @@ test("an answer that gets lost after the PIN costs nobody a second code", async 
   await expect(receipts(page)).toContainText(address)
 })
 
+test("the way back leads to the address as it was typed, and then to the page", async ({
+  page,
+}) => {
+  const address = newAddress()
+  await page.goto(PAGE)
+  await typeAddress(page, address, "أضف بريدك الإلكتروني")
+  await pinIsWanted(page, address)
+  const back = page.getByRole("button", { name: "رجوع" })
+
+  await back.tap()
+  await expect(title(page)).toHaveText("ما بريدك الإلكتروني؟")
+  const field = page.getByLabel("البريد الإلكتروني")
+  await expect(field).toHaveValue(address)
+  await expect(field).toBeFocused()
+
+  await back.press("Enter")
+  await expect(title(page)).toHaveText("الإشعارات والإيصالات")
+  await expect(main(page)).toBeFocused()
+  await expect(page).toHaveURL(PAGE)
+  expect((await onServer(page)).newEmail).toBeNull()
+})
+
 /** Answers in the server's place. */
 const show = (page: Page, change: object) =>
   page.route("**/api/v1/notifications", (route) =>
@@ -221,6 +247,20 @@ const show = (page: Page, change: object) =>
 const ADDRESS = "lama.haddad@mail.example"
 const waiting = (code: string, askAgainInSeconds = 0) => ({
   newEmail: { address: ADDRESS, code, askAgainInSeconds },
+})
+
+test("an answer that took so long that the code has arrived meanwhile isn't a failure", async ({
+  page,
+}) => {
+  await page.goto(PAGE)
+  await typeAddress(page, ADDRESS, "أضف بريدك الإلكتروني")
+  await page.route(EMAIL, async (route) => {
+    await show(page, waiting("sent", 50))
+    await route.abort()
+  })
+  await tapPin(page)
+  await expect(code(page)).toBeFocused()
+  await expect(receipts(page)).toContainText("أرسلنا رمزاً إلى")
 })
 
 test("the page asks what became of the code until it knows", async ({
@@ -239,6 +279,62 @@ test("the page asks what became of the code until it knows", async ({
   await page.clock.runFor(51_000)
   await expect(button(page, "أرسل رمزاً جديداً")).toBeVisible()
 })
+
+test("whoever listens hears that there is no such mailbox", async ({
+  page,
+}) => {
+  await page.clock.install()
+  await show(page, waiting("onItsWay", 60))
+  await page.goto(PAGE)
+  await code(page).focus()
+
+  await show(page, waiting("refused", 50))
+  await page.clock.runFor(4_000)
+
+  await expect(
+    receipts(page)
+      .getByRole("status")
+      .filter({ hasText: "لا يوجد صندوق بريد" }),
+  ).toBeVisible()
+  await expect(main(page)).toBeFocused() // the field is gone
+})
+
+for (const state of ["over", "notSent", "refused"])
+  test(`after a new code for one that is "${state}", people type it at once`, async ({
+    page,
+  }) => {
+    await show(page, waiting(state))
+    await page.route(
+      "**/api/v1/notifications/email/new-code",
+      async (route) => {
+        await show(page, waiting("onItsWay", 60))
+        await route.fulfill({ status: 204 })
+      },
+    )
+    await page.goto(PAGE)
+    await button(page, "أرسل رمزاً جديداً").press("Enter")
+    await expect(code(page)).toBeFocused()
+  })
+
+for (const [email, says] of [
+  [{ getsReceipts: true, takesMail: true }, true],
+  [{ getsReceipts: false, takesMail: true }, false],
+  [{ getsReceipts: true, takesMail: false }, false],
+] as const)
+  test(`the page for a new address names the old one only if receipts go there: ${JSON.stringify(email)}`, async ({
+    page,
+  }) => {
+    await show(page, { email: { address: ADDRESS, ...email } })
+    await page.goto(PAGE)
+    await button(
+      page,
+      email.takesMail ? "تغيير العنوان" : "استخدام عنوان آخر",
+    ).tap()
+    await expect(title(page)).toHaveText("ما بريدك الإلكتروني؟")
+    await expect(page.getByText(`نواصل إرسال الإيصالات إلى`)).toBeVisible({
+      visible: says,
+    })
+  })
 
 for (const [state, says, hasField] of [
   ["over", "لم يعد الرمز", false],
@@ -265,8 +361,9 @@ test("an address without a mailbox can be put right where it was typed", async (
   await page.goto(PAGE)
   await button(page, "استخدام عنوان آخر").tap()
   await expect(page.getByLabel("البريد الإلكتروني")).toHaveValue(ADDRESS)
-  await button(page, "إلغاء").tap()
+  await button(page, "إلغاء").press("Enter")
   await expect(receipts(page)).toContainText(ADDRESS)
+  await expect(main(page)).toBeFocused()
 })
 
 test("another code replaces the last one, and too many are refused with the time to wait", async ({
@@ -277,9 +374,7 @@ test("another code replaces the last one, and too many are refused with the time
   await page.route(ASK, (route) => route.fulfill({ status: 204 }))
   await page.goto(PAGE)
   await button(page, "أرسل رمزاً جديداً").tap()
-  await expect(receipts(page).getByRole("status")).toContainText(
-    "أرسلنا رمزاً جديداً",
-  )
+  await expect(news(page)).toContainText("أرسلنا رمزاً جديداً")
   await expect(code(page)).toBeFocused()
 
   await page.route(ASK, (route) =>

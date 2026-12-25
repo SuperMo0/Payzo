@@ -1,6 +1,7 @@
 import { createECDH, randomBytes } from "node:crypto"
 import { type CDPSession, expect, type Page } from "@playwright/test"
 import { test as base } from "./customer.ts"
+import { idOf } from "./payments.ts"
 
 /** What people choose in the settings of their phone, or in the browser's own question. "prompt" is neither yet. */
 type Permission = "prompt" | "granted" | "denied"
@@ -37,6 +38,20 @@ function newSubscription(): Subscription {
     },
   }
 }
+
+/** What the server sends: `PushContent.cs` writes it, and NotificationTests.cs reads it there. */
+export const message = (navigate: string, change: object = {}) => ({
+  web_push: 8030,
+  notification: {
+    title: "أموال تجريبية: وصلتك 1,500 ليرة",
+    body: "من لمى حداد. المال في حسابك.",
+    lang: "ar",
+    dir: "rtl",
+    tag: `payment-${idOf(0)}`,
+    navigate,
+    ...change,
+  },
+})
 
 /** The public half of a key like Payzo's, or like a browser's. */
 export const newKey = () => createECDH("prime256v1").generateKeys("base64url")

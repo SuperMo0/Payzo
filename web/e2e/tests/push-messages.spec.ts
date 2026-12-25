@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 import { lockOnServer, signUp, tapPin } from "../customer.ts"
 import { idOf, withPayments } from "../payments.ts"
-import { test } from "../push.ts"
+import { message, test } from "../push.ts"
 import { openAndKeep } from "../release-server.ts"
 
 // Only the whole Chromium shows notifications.
@@ -9,20 +9,6 @@ test.use({ channel: "chromium" })
 
 const PAYMENT = `/activity/${idOf(0)}`
 const title = (page: Page) => page.getByRole("heading", { level: 1 })
-
-/** What the server sends: `PushContent.cs` writes it, and NotificationTests.cs reads it there. */
-const message = (navigate: string, change: object = {}) => ({
-  web_push: 8030,
-  notification: {
-    title: "أموال تجريبية: وصلتك 1,500 ليرة",
-    body: "من لمى حداد. المال في حسابك.",
-    lang: "ar",
-    dir: "rtl",
-    tag: `payment-${idOf(0)}`,
-    navigate,
-    ...change,
-  },
-})
 
 test.beforeEach(async ({ page, phone, baseURL }) => {
   await phone.set("granted")
@@ -105,6 +91,48 @@ test("a tap brings the open app to the front and to the payment, without loading
   await expect(title(page)).toHaveText("وصلتك")
   expect(await page.evaluate("window.isTheSame")).toBe(true)
   expect(await phone.shown()).toEqual([])
+})
+
+test("a window that takes a while to wake up isn't loaded again", async ({
+  baseURL,
+  page,
+  phone,
+}) => {
+  await phone.deliver(message(baseURL! + PAYMENT))
+  await expect.poll(phone.shown).toHaveLength(1)
+  await page.evaluate(() => {
+    Object.assign(window, { isTheSame: true })
+    // Nothing runs in it for two seconds, as in a page that slept in the background.
+    setTimeout(() => {
+      const end = Date.now() + 2_000
+      while (Date.now() < end);
+    })
+  })
+
+  await phone.tapNotification()
+
+  await expect(page).toHaveURL(PAYMENT)
+  await expect(title(page)).toHaveText("وصلتك")
+  expect(await page.evaluate("window.isTheSame")).toBe(true)
+})
+
+test("a tap also leads to the payment in a browser from before `URL.canParse`", async ({
+  baseURL,
+  context,
+  page,
+  phone,
+}) => {
+  const forget = () => Reflect.deleteProperty(URL, "canParse")
+  await page.addInitScript(forget)
+  await page.reload()
+  await openAndKeep(page, `${baseURL!}/me`)
+  await context.serviceWorkers()[0]!.evaluate(forget)
+  await phone.deliver(message(baseURL! + PAYMENT))
+  await expect.poll(phone.shown).toHaveLength(1)
+
+  await phone.tapNotification()
+
+  await expect(page).toHaveURL(PAYMENT)
 })
 
 test("a window that can't answer is loaded at the payment", async ({
@@ -199,7 +227,7 @@ for (const [what, text] of [
     await phone.deliver(text)
     await expect.poll(phone.shown).toMatchObject([{ title: "بايزو · Payzo" }])
     const { body } = (await phone.shown())[0]!
-    expect(body).toContain("حدث شيء في أموالك. افتح بايزو.")
+    expect(body).toContain("هناك جديد يخص أموالك. افتح بايزو.")
     expect(body).toContain("Something happened with your money. Open Payzo.")
 
     await page.goto("about:blank")

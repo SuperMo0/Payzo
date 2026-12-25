@@ -1,8 +1,16 @@
 import { devices, expect, type Page } from "@playwright/test"
-import { lockOnServer, openApp, refuse, signUp, tapPin } from "../customer.ts"
+import {
+  lockOnServer,
+  openApp,
+  refuse,
+  signIn,
+  signUp,
+  tapPin,
+  waitUntilLocked,
+} from "../customer.ts"
 import { inInbox } from "../inbox.ts"
 import { payQuietly, somebodyElse, withBank } from "../paying.ts"
-import { newKey, onServer, test } from "../push.ts"
+import { message, newKey, onServer, type PhoneBrowser, test } from "../push.ts"
 import { openAndKeep } from "../release-server.ts"
 
 // Only the whole Chromium has notifications. The small one of the other tests says no to everything.
@@ -34,6 +42,12 @@ async function switchOn(
   await expect(switchHere(page)).toBeChecked()
 }
 
+/** Somebody has them on, and one with a name and an amount is on the screen of the phone. */
+async function showOne(phone: PhoneBrowser) {
+  await phone.deliver(message("/activity"))
+  await expect.poll(phone.shown).toHaveLength(1)
+}
+
 /** The app has started, and has also said what it has to say to the server. */
 async function openAppAndWait(page: Page, address = "/") {
   await openApp(page, address)
@@ -49,7 +63,7 @@ test("a tap switches them on, and from then on this phone hears of money that ar
   test.slow() // two people link a bank
   const recipient = await withBank(page)
   await page.getByRole("link", { name: "ملفي" }).tap()
-  await expect(row(page)).toContainText("متوقفة على هذا الهاتف")
+  await expect(row(page)).toContainText("غير مفعّلة على هذا الهاتف")
   await row(page).tap()
   await expect(switchHere(page)).not.toBeChecked()
   expect(phone.asked).toEqual([]) // nothing asks before somebody wants it
@@ -65,6 +79,7 @@ test("a tap switches them on, and from then on this phone hears of money that ar
   expect((await onServer(page)).isOnHere).toBe(true)
   await page.getByRole("link", { name: "ملفي" }).tap()
   await expect(row(page)).toContainText("مفعّلة")
+  await expect(row(page)).not.toContainText("غير مفعّلة")
 
   const payer = await somebodyElse(browser)
   const payment = await payQuietly(payer.page, recipient.number, 150_000)
@@ -72,6 +87,52 @@ test("a tap switches them on, and from then on this phone hears of money that ar
   expect(Subject).toContain("أموال تجريبية: وصلتك")
   expect(Text).toContain(payer.name)
   expect(Text).toContain(`"navigate":"http://localhost/activity/${payment}"`)
+})
+
+test("“choose Allow” stands there only while the phone asks, and nothing below moves", async ({
+  page,
+  phone,
+}) => {
+  await openPage(page)
+  const hint = main(page).getByText("حين يسألك هاتفك، اختر «السماح».")
+  const below = page.getByRole("heading", { name: "ما الذي نخبرك به" })
+  const place = (await below.boundingBox())!.y
+  const staysInPlace = async () => {
+    expect((await below.boundingBox())!.y).toBe(place)
+  }
+  /** The answer to the next change comes when the test says so. */
+  const hold = async () => {
+    let letGo = () => {}
+    const held = new Promise<void>((resolve) => (letGo = resolve))
+    await page.route(
+      PHONE,
+      async (route) => {
+        await held
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    return letGo
+  }
+
+  await switchHere(page).tap()
+  await expect(hint).toBeVisible()
+  await staysInPlace()
+  await phone.answer("granted")
+  await expect(switchHere(page)).toBeChecked()
+  await expect(hint).toBeHidden()
+  await staysInPlace()
+
+  for (const next of ["off", "on"]) {
+    const letGo = await hold()
+    await switchHere(page).tap()
+    await expect(switchHere(page)).toHaveAttribute("aria-busy", "true")
+    await expect(hint, next).toBeHidden()
+    await staysInPlace()
+    letGo()
+    await expect(switchHere(page)).toBeChecked({ checked: next === "on" })
+  }
+  expect(phone.asked).toHaveLength(1)
 })
 
 test("whoever says no reads how to allow it, and is never asked again by itself", async ({
@@ -83,6 +144,10 @@ test("whoever says no reads how to allow it, and is never asked again by itself"
   await phone.answer("denied")
 
   await expect(main(page)).toContainText("هاتفك يحجب إشعارات بايزو")
+  // The names of Chrome's own menu, which has this under ⋮ and not beside the address any more.
+  await expect(alert(page)).toContainText(
+    "اضغط زر القائمة ⋮، ثم «عناصر التحكّم في الموقع»، ثم «الأذونات»",
+  )
   await expect(switchHere(page)).toBeHidden()
   await page.reload()
   await expect(main(page)).toContainText("هاتفك يحجب إشعارات بايزو")
@@ -209,7 +274,7 @@ test("if Payzo refuses after the phone has said yes, the phone forgets it again"
 
   phone.isServiceDown = true
   await switchHere(page).tap()
-  await expect(alert(page)).toContainText("تعذّر تشغيل الإشعارات الآن")
+  await expect(alert(page)).toContainText("تعذّر تفعيل الإشعارات الآن")
   await expect(switchHere(page)).not.toBeChecked()
 })
 
@@ -254,12 +319,13 @@ test("with a new key of Payzo's, the phone switches over by itself", async ({
   expect(phone.key).toBe(pushKey)
 })
 
-test("signing out ends them on this phone, and whoever signs in next starts without", async ({
+test("signing out ends them on this phone, takes away what it shows, and whoever signs in next starts without", async ({
   page,
   phone,
 }) => {
   await openPage(page)
   await switchOn(page, phone)
+  await showOne(phone)
   phone.neverEnds = true // the browser is slow about it, and nobody waits for that
 
   await page.getByRole("link", { name: "ملفي" }).tap()
@@ -269,6 +335,7 @@ test("signing out ends them on this phone, and whoever signs in next starts with
     .getByRole("button", { name: "تسجيل الخروج" })
     .tap()
   await expect(page).toHaveURL("/welcome")
+  await expect.poll(phone.shown).toEqual([])
   await expect.poll(() => phone.subscription).toBeUndefined()
 
   phone.neverEnds = false
@@ -278,15 +345,48 @@ test("signing out ends them on this phone, and whoever signs in next starts with
   expect(phone.asked).toHaveLength(1)
 })
 
+for (const [when, comesBack] of [
+  [
+    "while the app is open",
+    (page) => page.getByRole("link", { name: "ملفي" }).tap(),
+  ],
+  ["while it is closed", (page) => page.goto("/")],
+  [
+    "and comes back after more than five minutes",
+    async (page) => {
+      await waitUntilLocked(page)
+      await page.goto("/")
+    },
+  ],
+] as [string, (page: Page) => Promise<unknown>][])
+  test(`whoever is signed out from somewhere else ${when} leaves none of them on this phone`, async ({
+    page,
+    phone,
+  }) => {
+    await page.clock.install()
+    await openPage(page)
+    await switchOn(page, phone)
+    await showOne(phone)
+    await expect(await page.request.delete("/api/v1/session")).toBeOK()
+
+    await comesBack(page)
+
+    await expect(page).toHaveURL("/sign-in")
+    await expect.poll(phone.shown).toEqual([])
+    await expect.poll(() => phone.subscription).toBeUndefined()
+  })
+
 test("a phone that somebody else signs in to forgets the notifications of the one before", async ({
   page,
   phone,
 }) => {
   await openPage(page)
   await switchOn(page, phone)
+  await showOne(phone)
   await signUp(page) // the first one never signed out
 
   await openAppAndWait(page)
+  await expect.poll(phone.shown).toEqual([])
   await expect.poll(() => phone.subscription).toBeUndefined()
   expect((await onServer(page)).isOnHere).toBe(false)
 })
@@ -371,6 +471,7 @@ test("a start of the app that Payzo doesn't answer changes nothing", async ({
 }) => {
   await openPage(page)
   await switchOn(page, phone)
+  await showOne(phone)
   const NOTIFICATIONS = "**/api/v1/notifications"
   for (const answer of ["refused", "lost"] as const) {
     await page.route(NOTIFICATIONS, (route) =>
@@ -381,6 +482,7 @@ test("a start of the app that Payzo doesn't answer changes nothing", async ({
     await asked
     await page.waitForLoadState("networkidle")
     expect(phone.subscription, answer).toBeDefined()
+    expect(await phone.shown(), answer).toHaveLength(1)
     await page.unroute(NOTIFICATIONS)
   }
   await openPage(page)
@@ -394,11 +496,13 @@ test("a locked app asks for the PIN first, and the start of the app waits for th
   const number = await signUp(page)
   await openPage(page)
   await switchOn(page, phone)
+  await showOne(phone)
   phone.move()
   lockOnServer(number)
 
   await page.goto("/")
-  await expect(title(page)).toContainText("بايزو")
+  await expect(title(page)).toHaveText("اكتب رقمك السري لفتح بايزو")
+  expect(await phone.shown()).toHaveLength(1) // it is still their phone
   const sent = page.waitForRequest(
     (request) => request.method() === "PUT" && request.url().endsWith("/phone"),
   )
@@ -418,7 +522,7 @@ test("people choose what they hear of, for all their phones", async ({
   await expect(received).toBeChecked()
   await expect(returned).toBeChecked()
   await expect(main(page)).toContainText(
-    "الإشعارات متوقفة على هذا الهاتف، فلن ترى شيئاً منها هنا.",
+    "الإشعارات غير مفعّلة على هذا الهاتف، فلن ترى شيئاً منها هنا.",
   )
 
   // One right after the other: the second one doesn't take the first one back.
@@ -458,6 +562,37 @@ test("messages follow the language of the app, also if that didn't get through a
   await context.setOffline(false)
   await openAppAndWait(page)
   await expect.poll(async () => (await onServer(page)).language).toBe("ar")
+})
+
+test("whoever opens the app without a connection needn't open it again: the rest arrives once there is one", async ({
+  context,
+  page,
+  phone,
+}) => {
+  await openAndKeep(page, PAGE)
+  await switchOn(page, phone)
+  await context.setOffline(true)
+  await page.evaluate(() => {
+    const look = { language: "en", theme: "light" }
+    localStorage.setItem("payzo.preferences", JSON.stringify(look))
+  })
+  phone.move()
+  const lost = page.waitForEvent("requestfailed", (request) =>
+    request.url().endsWith("/api/v1/notifications"),
+  )
+  await page.goto("/") // where only the app itself asks this
+  await lost
+  await expect(page.getByText("You’re offline")).toBeVisible()
+
+  const sent = page.waitForRequest(
+    (request) => request.method() === "PUT" && request.url().endsWith("/phone"),
+  )
+  await context.setOffline(false)
+
+  expect((await sent).postDataJSON()).toMatchObject({
+    subscription: { endpoint: phone.subscription!.endpoint },
+  })
+  await expect.poll(async () => (await onServer(page)).language).toBe("en")
 })
 
 test("a browser that can't show notifications has no switch, and says so", async ({
@@ -505,7 +640,8 @@ test.describe("on an iPhone, in the browser", () => {
 })
 
 test.describe("the offer on Home", () => {
-  const CARD = "اعرف فور وصول المال"
+  const CARD = "اعرف بوصول المال فوراً"
+  const TURN_ON = "تفعيل الإشعارات"
   const card = (page: Page) =>
     page
       .locator("[data-slot=card]")
@@ -540,15 +676,87 @@ test.describe("the offer on Home", () => {
 
     await withAccount(page)
     await page.goto("/")
-    await card(page).getByRole("button", { name: "تشغيل الإشعارات" }).dblclick()
+    await card(page).getByRole("button", { name: TURN_ON }).dblclick()
     await phone.answer("granted")
     await expect(
-      main(page).getByRole("status").filter({ hasText: "الإشعارات مفعّلة" }),
+      main(page)
+        .getByRole("status")
+        .filter({ hasText: "تم تفعيل الإشعارات. يمكنك إيقافها من «ملفي»." }),
     ).toBeVisible()
     expect(phone.asked).toEqual(["after a tap"])
     expect((await onServer(page)).isOnHere).toBe(true)
 
     await openAppAndWait(page)
+    await expect(card(page)).toBeHidden()
+  })
+
+  test("the browser's offer to add the app waits until Home is opened again, also while the phone asks", async ({
+    page,
+    phone,
+  }) => {
+    /** Chrome does this only after somebody has been on the page for a while. */
+    const canInstall = () =>
+      page.evaluate(() =>
+        window.dispatchEvent(
+          new Event("beforeinstallprompt", { cancelable: true }),
+        ),
+      )
+    const install = page.getByRole("heading", { name: INSTALL })
+    await withAccount(page)
+    await page.goto("/")
+    await card(page).getByRole("button", { name: TURN_ON }).tap()
+    await canInstall()
+    await expect(card(page)).toBeVisible()
+    await phone.answer("granted")
+
+    await expect(
+      main(page).getByRole("status").filter({ hasText: "تم تفعيل الإشعارات" }),
+    ).toBeVisible()
+    await expect(install).toBeHidden()
+
+    await page.getByRole("link", { name: "ملفي" }).tap()
+    await expect(row(page)).toBeVisible()
+    await page.getByRole("link", { name: "الرئيسية" }).tap()
+    await expect(install).toBeVisible()
+  })
+
+  for (const [when, goOff] of [
+    ["signs in again", (page, number) => signIn(page, number)],
+    [
+      "gets a message at an address that their browser has given up", // then the server forgets the phone
+      (page) => page.request.delete("/api/v1/notifications/phone"),
+    ],
+  ] as [string, (page: Page, number: string) => Promise<unknown>][])
+    test(`whoever had them on and ${when} is offered them again`, async ({
+      page,
+      phone,
+    }) => {
+      const number = await signUp(page)
+      await withAccount(page)
+      await page.goto("/")
+      await card(page).getByRole("button", { name: TURN_ON }).tap()
+      await phone.answer("granted")
+      await expect.poll(async () => (await onServer(page)).isOnHere).toBe(true)
+      await openAppAndWait(page)
+      await expect(card(page)).toBeHidden()
+
+      await goOff(page, number)
+      await openAppAndWait(page)
+      await expect(card(page)).toBeVisible()
+    })
+
+  test("whoever switches them off isn't offered them again", async ({
+    page,
+    phone,
+  }) => {
+    await withAccount(page)
+    await openPage(page)
+    await switchOn(page, phone)
+    await switchHere(page).tap()
+    await expect(switchHere(page)).not.toBeChecked()
+
+    await openAppAndWait(page)
+    await expect(title(page)).toBeVisible()
     await expect(card(page)).toBeHidden()
   })
 
@@ -576,7 +784,7 @@ test.describe("the offer on Home", () => {
   }) => {
     await withAccount(page)
     await page.goto("/")
-    await card(page).getByRole("button", { name: "تشغيل الإشعارات" }).tap()
+    await card(page).getByRole("button", { name: TURN_ON }).tap()
     await phone.answer("denied")
     await expect(card(page).getByRole("alert")).toContainText(
       "هاتفك يحجب إشعارات بايزو",
