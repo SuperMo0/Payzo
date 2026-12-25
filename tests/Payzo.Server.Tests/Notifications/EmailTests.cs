@@ -144,7 +144,7 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
     [Fact]
     public async Task The_email_with_the_code_says_why_it_came_and_names_nobody()
     {
-        foreach (var (language, why, test) in ((string, string, string)[])[("ar", "كتب أحدهم هذا العنوان في بايزو", "أموال تجريبية"), ("en", "Somebody typed this address into Payzo", "test money")])
+        foreach (var (language, why, test) in ((string, string, string)[])[("ar", "كتب أحدهم عنوان بريدك الإلكتروني هذا في بايزو", "أموال تجريبية"), ("en", "Somebody typed this address into Payzo", "test money")])
         {
             var person = await _stage.NewPersonAsync();
             person.Browser.Headers["Accept-Language"] = language;

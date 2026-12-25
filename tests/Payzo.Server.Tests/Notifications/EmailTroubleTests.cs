@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
@@ -139,12 +140,12 @@ public sealed class EmailTroubleTests(PayzoServer server)
         Assert.NotEqual(codes[0].Header("Message-Id"), codes[1].Header("Message-Id"));
         Assert.Equal(HttpStatusCode.NoContent, (await WorkerStage.TypeCodeAsync(payer.Browser, codes[1].Code)).Status);
 
-        // The worker gives this try up after 20 seconds. Then it waits for half a minute, or for a minute if too many have failed.
+        // The worker waits 30 seconds for this last answer. Then it waits for half a minute, or for a minute if too many have failed.
         async Task OnceMoreAsync(string to, int count)
         {
             var failed = stage.Failed;
             isLost = false;
-            stage.Clock.Advance(TimeSpan.FromSeconds(21));
+            stage.Clock.Advance(TimeSpan.FromSeconds(31));
             await WorkerStage.UntilAsync(() => Task.FromResult(stage.Failed > failed), () => Task.FromResult("The worker still waits for an answer."));
             stage.Clock.Advance(TimeSpan.FromSeconds(95));
             await stage.MailAsync(to, count);
@@ -197,8 +198,8 @@ public sealed class EmailTroubleTests(PayzoServer server)
     }
 
     /// <summary>
-    /// Who has given everything away can only wait. If the worker gave up as early as at any other step, a provider that looks at each email for
-    /// half a minute would get all of them three times.
+    /// Whoever has given everything away can only wait. If the worker gave up as early as at any other step, or somebody else took the message
+    /// meanwhile, a provider that looks at each email for a while would get all of them several times.
     /// </summary>
     [Fact]
     public async Task The_answer_after_an_email_can_take_longer_than_any_other()
@@ -206,28 +207,30 @@ public sealed class EmailTroubleTests(PayzoServer server)
         await using var stage = await WorkerStage.StartAsync(server, "payzo_slow_answer");
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
         var address = await stage.GetReceiptsAsync(recipient.Browser);
-        using var hasIt = new ManualResetEventSlim();
-        using var says = new ManualResetEventSlim();
+        var waiting = new ConcurrentQueue<string>();
+        using var goesOn = new SemaphoreSlim(0);
         stage.Mail.Answers = (command, _) =>
         {
-            if (command == ".")
+            if (command is "MAIL" or ".")
             {
-                hasIt.Set();
-                says.Wait(TimeSpan.FromSeconds(45));
+                waiting.Enqueue(command);
+                goesOn.Wait(TimeSpan.FromSeconds(45));
             }
 
             return null;
         };
 
         var payment = await stage.PayAsync(payer, recipient, 100);
-        await WorkerStage.UntilAsync(() => Task.FromResult(hasIt.IsSet), () => Task.FromResult("No email came."));
-        stage.Clock.Advance(TimeSpan.FromSeconds(40));
-        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken); // a worker that gives up does it now, and another one would take over
-        says.Set();
-        await stage.IsHandledAsync(payment);
+        foreach (var (step, seconds) in ((string, int)[])[("MAIL", 15), (".", 25)])
+        {
+            await WorkerStage.UntilAsync(() => Task.FromResult(waiting.Contains(step)), () => Task.FromResult($"Nobody waits for an answer to {step}."));
+            stage.Clock.Advance(TimeSpan.FromSeconds(seconds));
+            await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken); // whoever gives up does it now, and so does whoever takes over
+            goesOn.Release();
+        }
 
-        Assert.Equal((2, 0), (stage.Mail.To(address).Length, stage.Failed));
-        Assert.Equal(2, stage.Mail.TriesFor(address));
+        await stage.IsHandledAsync(payment);
+        Assert.Equal((2, 2, 0), (stage.Mail.To(address).Length, stage.Mail.TriesFor(address), stage.Failed));
     }
 
     /// <summary>
