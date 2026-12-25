@@ -24,7 +24,7 @@ namespace Payzo.Server.Modules.Notifications.Emails;
 internal sealed partial class EmailSender : IDisposable
 {
     /// <summary>For everything together, also for an answer that comes letter by letter. It has to be less than a message is in one hand.</summary>
-    private static readonly TimeSpan Patience = TimeSpan.FromHours(1);
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
 
     /// <summary>Of the worker's hands, so that the others are always free for phones (<c>EventsExtensions</c>).</summary>
     private const int MostAtOnce = 4;
@@ -139,7 +139,7 @@ internal sealed partial class EmailSender : IDisposable
         var why = $"{(int)refusal.StatusCode} {details} {refusal.ErrorCode}".Replace("  ", " ", StringComparison.Ordinal);
         return (refusal.ErrorCode, (int)refusal.StatusCode) switch
         {
-            (SmtpErrorCode.RecipientNotAccepted, >= 500) when IsAboutMailbox(details) || true => new(new(TryOutcome.Gone, why)),
+            (SmtpErrorCode.RecipientNotAccepted, >= 500) when IsAboutMailbox(details) => new(new(TryOutcome.Gone, why)),
             (SmtpErrorCode.RecipientNotAccepted or SmtpErrorCode.MessageNotAccepted, >= 500) => new(new(TryOutcome.Refused, why)),
             (SmtpErrorCode.RecipientNotAccepted or SmtpErrorCode.MessageNotAccepted, not 421) => new(new(TryOutcome.Failed, why)), // a full mailbox, for example
             _ => new(new(TryOutcome.Failed, why), ConcernsAll: true), // they have no time, or don't take emails from us: somebody has to repair that

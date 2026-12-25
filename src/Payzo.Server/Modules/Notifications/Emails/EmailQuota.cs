@@ -15,7 +15,7 @@ internal sealed class EmailQuota(RateLimits limits, EmailSecrets secrets, IOptio
 
     /// <param name="address">Where it goes. It gets only so many, whoever asks, and nobody is told that others have asked for it.</param>
     public Task<TryResult> SendCodeAsync(string address, Func<Task<TryResult>> send) =>
-        SendAsync(settings.Value.MostADay, new($"email-codes-to/{secrets.HashOfMailbox(address)}", 1000, Day), send);
+        SendAsync(settings.Value.MostADay, new($"email-codes-to/{secrets.HashOfMailbox(address)}", settings.Value.MostCodesADayToAddress, Day), send);
 
     /// <summary>A receipt leaves something for codes.</summary>
     public Task<TryResult> SendReceiptAsync(Guid customer, Func<Task<TryResult>> send) =>

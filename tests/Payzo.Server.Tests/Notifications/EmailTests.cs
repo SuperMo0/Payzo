@@ -474,7 +474,7 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
         var tables = await _stage.AskAsync(
             """
             select string_agg(format('select %L || to_jsonb(t)::text as line from %I.%I t', tablename || ' ', schemaname, tablename), ' union all ')
-            from pg_tables where schemaname in ('notifications', 'events')
+            from pg_tables where schemaname not in ('pg_catalog', 'information_schema')
             """);
         string[] kept =
         [

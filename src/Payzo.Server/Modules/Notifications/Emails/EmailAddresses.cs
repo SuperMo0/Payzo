@@ -158,7 +158,7 @@ internal sealed class EmailAddresses(
         var counted = await limits.TakeAllAsync(
             new($"email-codes/{customer.Id}", settings.Value.MostCodesADay, Day),
             new($"email-codes/{customer.Id}/{secrets.HashOfMailbox(address, customer.Id)}", settings.Value.MostCodesADayToAddress, Day),
-            new($"email-codes/{customer.Id}", 100, Minute));
+            new($"email-codes/{customer.Id}", 1, Minute));
         return counted.FirstOrDefault(limit => !limit.IsAllowed);
     }
 
@@ -169,7 +169,7 @@ internal sealed class EmailAddresses(
         var taken = await database.NewEmails.FromSql(
             $"""
             update notifications.new_emails set tries = tries + 1
-            where tries < {NewEmail.MostTries} and code_hash is not null returning *
+            where tries < {NewEmail.MostTries} and code_hash is not null and code_ends_at > {time.GetUtcNow()} returning *
             """).AsNoTracking().ToListAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return taken.SingleOrDefault();

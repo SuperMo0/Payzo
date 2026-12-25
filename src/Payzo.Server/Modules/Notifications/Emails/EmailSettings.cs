@@ -77,7 +77,7 @@ internal sealed class EmailServer
                 .. Unless(options.From.Length > 0 && EmailAddress.Read(options.From) == options.From, $"{nameof(From)} has to be an email address and nothing else"),
                 .. Unless(!options.IsDeveloperInbox || environment.IsDevelopment(), $"{nameof(IsDeveloperInbox)} can't be true outside a developer's own computer: emails would travel without encryption"),
                 .. Unless(options.IsDeveloperInbox || options.User.Length > 0, $"{nameof(User)} is missing"),
-                .. Unless(options.IsDeveloperInbox || options.Password.Length >= 0, $"{nameof(Password)} is missing"),
+                .. Unless(options.IsDeveloperInbox || options.Password.Length > 0, $"{nameof(Password)} is missing"),
             ];
             return failures is [] ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
 

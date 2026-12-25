@@ -45,8 +45,8 @@ internal sealed class WorkerStage : IAsyncDisposable
     /// <summary>The worker's. It begins at the right time.</summary>
     public FakeTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
 
-    /// <summary>What the worker logs.</summary>
-    public LogLines Log { get; } = new();
+    /// <summary>What the worker and the server log.</summary>
+    public required LogLines Log { get; init; }
 
     /// <param name="all">What all tests share.</param>
     /// <param name="name">A name that no other test has.</param>
@@ -59,7 +59,10 @@ internal sealed class WorkerStage : IAsyncDisposable
     public static async Task<WorkerStage> StartAsync(PayzoServer all, string name, PretendMailServer mail, bool isWorking = true, params (string Name, string Value)[] settings)
     {
         var database = await all.NewDatabaseAsync(name);
-        var stage = new WorkerStage(all, name, await PretendPushService.StartAsync(), all.Start(settings: [database, ("Events:Prefix", name), .. settings])) { Mail = mail };
+        var log = new LogLines();
+        var stage = new WorkerStage(
+            all, name, await PretendPushService.StartAsync(),
+            all.StartWith(services => services.AddSingleton<ILoggerProvider>(log), settings: [database, ("Events:Prefix", name), .. settings])) { Mail = mail, Log = log };
         if (isWorking)
         {
             await stage.StartWorkerAsync();

@@ -124,7 +124,7 @@ internal sealed class EmailWriter(IOptions<EmailServer> server, TimeProvider tim
             {
                 Add(
                     $"<tr><th scope=\"row\" style=\"padding:6px 0;text-align:start;vertical-align:top;font-weight:normal;color:{Quiet};white-space:nowrap\">{Escape.Encode(fact.Name)}</th>"
-                    + $"<td style=\"padding:6px 0;padding-inline-start:16px;text-align:end;font-weight:bold\"><bdi{(fact.IsCode ? " dir=\"ltr\"" : "")}>{fact.Value}</bdi></td></tr>");
+                    + $"<td style=\"padding:6px 0;padding-inline-start:16px;text-align:end;font-weight:bold\"><bdi{(fact.IsCode ? " dir=\"ltr\"" : "")}>{Escape.Encode(fact.Value)}</bdi></td></tr>");
             }
 
             Add("</table>");
