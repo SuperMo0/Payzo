@@ -25,6 +25,7 @@ export const SCREENS = [
   "/me/account/01938f00-0000-7000-8000-000000000001", // nobody has it. The others are in accounts.spec.ts
   "/me/face-id",
   "/me/pin",
+  "/me/notifications", // with an email address: see receipts.spec.ts
   "/link",
   "/bank-link/test-banks",
   "/an-old-link",

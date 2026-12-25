@@ -1,0 +1,208 @@
+import { expect, type Page } from "@playwright/test"
+import { lockOnServer, signUp, tapPin } from "../customer.ts"
+import { idOf, withPayments } from "../payments.ts"
+import { test } from "../push.ts"
+import { openAndKeep } from "../release-server.ts"
+
+// Only the whole Chromium shows notifications.
+test.use({ channel: "chromium" })
+
+const PAYMENT = `/activity/${idOf(0)}`
+const title = (page: Page) => page.getByRole("heading", { level: 1 })
+
+/** What the server sends: `PushContent.cs` writes it, and NotificationTests.cs reads it there. */
+const message = (navigate: string, change: object = {}) => ({
+  web_push: 8030,
+  notification: {
+    title: "أموال تجريبية: وصلتك 1,500 ليرة",
+    body: "من لمى حداد. المال في حسابك.",
+    lang: "ar",
+    dir: "rtl",
+    tag: `payment-${idOf(0)}`,
+    navigate,
+    ...change,
+  },
+})
+
+test.beforeEach(async ({ page, phone, baseURL }) => {
+  await phone.set("granted")
+  await withPayments(page, { direction: "in", person: "لمى حداد" })
+  await openAndKeep(page, `${baseURL!}/me`)
+})
+
+test("a message shows as Payzo wrote it, and a newer one about the same payment takes its place", async ({
+  baseURL,
+  page,
+  phone,
+  request,
+}) => {
+  await phone.deliver(message(baseURL! + PAYMENT))
+  await expect.poll(phone.shown).toMatchObject([
+    {
+      title: "أموال تجريبية: وصلتك 1,500 ليرة",
+      body: "من لمى حداد. المال في حسابك.",
+      lang: "ar",
+      dir: "rtl",
+      tag: `payment-${idOf(0)}`,
+    },
+  ])
+
+  await phone.deliver(
+    message(baseURL! + PAYMENT, {
+      title: "Test money: You got 1,500 lira",
+      ...{ lang: "en", dir: "ltr" },
+    }),
+  )
+  await expect
+    .poll(phone.shown)
+    .toMatchObject([{ title: "Test money: You got 1,500 lira", lang: "en" }])
+
+  const { icon, badge } = (await phone.shown())[0]!
+  for (const picture of [icon, badge])
+    expect((await request.get(picture)).headers()["content-type"]).toBe(
+      "image/png",
+    )
+  // Android keeps only the shape of the badge. If it were full, it would be a white square.
+  expect(await shapeOf(page, badge)).toEqual({
+    isOneColour: true,
+    isFull: false,
+  })
+})
+
+const shapeOf = (page: Page, address: string) =>
+  page.evaluate(async (src) => {
+    const image = new Image()
+    image.src = src
+    await image.decode()
+    const { width, height } = image
+    const canvas = new OffscreenCanvas(width, height).getContext("2d")!
+    canvas.drawImage(image, 0, 0)
+    const { data } = canvas.getImageData(0, 0, width, height)
+    const colours = new Set<string>()
+    let clear = 0
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i + 3] === 255) colours.add(data.slice(i, i + 3).join())
+      else if (data[i + 3] === 0) clear++
+    return {
+      isOneColour: colours.size === 1,
+      isFull: clear < (width * height) / 4,
+    }
+  }, address)
+
+test("a tap brings the open app to the front and to the payment, without loading it again", async ({
+  baseURL,
+  page,
+  phone,
+}) => {
+  await page.evaluate("window.isTheSame = true")
+  await phone.deliver(message(baseURL! + PAYMENT))
+  await expect.poll(phone.shown).toHaveLength(1)
+
+  const did = await phone.tapNotification()
+
+  expect(did).toEqual({ opened: [], broughtToFront: 1 })
+  await expect(page).toHaveURL(PAYMENT)
+  await expect(title(page)).toHaveText("وصلتك")
+  expect(await page.evaluate("window.isTheSame")).toBe(true)
+  expect(await phone.shown()).toEqual([])
+})
+
+test("a window that can't answer is loaded at the payment", async ({
+  baseURL,
+  page,
+  phone,
+}) => {
+  await page.goto("/manifest.webmanifest") // a page of ours without the app in it
+  await phone.deliver(message(baseURL! + PAYMENT))
+  await expect.poll(phone.shown).toHaveLength(1)
+
+  await phone.tapNotification()
+
+  await expect(page).toHaveURL(PAYMENT)
+  await expect(title(page)).toHaveText("وصلتك")
+})
+
+test("without an open window, a tap opens one at the payment", async ({
+  baseURL,
+  context,
+  page,
+  phone,
+}) => {
+  await phone.deliver(message(baseURL! + PAYMENT))
+  await expect.poll(phone.shown).toHaveLength(1)
+  await page.goto("about:blank")
+  await expect.poll(() => context.serviceWorkers().length).toBe(1)
+
+  expect(await phone.tapNotification()).toEqual({
+    opened: [baseURL! + PAYMENT],
+    broughtToFront: 0,
+  })
+})
+
+test("a tap on a locked phone leads to the PIN, and then to the payment", async ({
+  baseURL,
+  page,
+  phone,
+}) => {
+  const number = await signUp(page)
+  lockOnServer(number)
+  await page.goto("/me")
+  await expect(title(page)).toHaveText("اكتب رقمك السري لفتح بايزو")
+  await phone.deliver(message(baseURL! + PAYMENT))
+  await expect.poll(phone.shown).toHaveLength(1)
+
+  await phone.tapNotification()
+
+  await expect(page).toHaveURL(PAYMENT)
+  await expect(title(page)).toHaveText("اكتب رقمك السري لفتح بايزو")
+  await expect(page.getByText("لمى حداد")).toBeHidden()
+  await tapPin(page)
+  await expect(title(page)).toHaveText("وصلتك")
+  await expect(page).toHaveURL(PAYMENT)
+})
+
+for (const address of [
+  "https://payzo.example.evil.example/activity/1",
+  "//evil.example/activity/1",
+  "javascript:alert(1)",
+  "",
+])
+  test(`a tap never leads out of Payzo: "${address}"`, async ({
+    baseURL,
+    context,
+    page,
+    phone,
+  }) => {
+    await phone.deliver(message(address))
+    await expect.poll(phone.shown).toHaveLength(1)
+    await page.goto("about:blank")
+    await expect.poll(() => context.serviceWorkers().length).toBe(1)
+
+    const { opened } = await phone.tapNotification()
+
+    expect(opened).toEqual([`${baseURL!}/activity`])
+  })
+
+for (const [what, text] of [
+  ["isn't JSON", "Payzo"],
+  ["has another form", JSON.stringify({ notification: { body: "?" } })],
+  ["is empty", ""],
+] as const)
+  test(`a message that ${what} still shows something true`, async ({
+    baseURL,
+    context,
+    page,
+    phone,
+  }) => {
+    await phone.deliver(text)
+    await expect.poll(phone.shown).toMatchObject([{ title: "بايزو · Payzo" }])
+    const { body } = (await phone.shown())[0]!
+    expect(body).toContain("حدث شيء في أموالك. افتح بايزو.")
+    expect(body).toContain("Something happened with your money. Open Payzo.")
+
+    await page.goto("about:blank")
+    await expect.poll(() => context.serviceWorkers().length).toBe(1)
+    expect((await phone.tapNotification()).opened).toEqual([
+      `${baseURL!}/activity`,
+    ])
+  })
