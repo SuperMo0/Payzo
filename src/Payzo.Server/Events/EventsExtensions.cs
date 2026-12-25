@@ -57,9 +57,10 @@ internal static class EventsExtensions
                 kafka.RetriableErrorCodes = [.. Enum.GetValues<ErrorCode>().Where(code => code != ErrorCode.Local_Fatal)];
             });
             // So that one slow provider doesn't hold up all others, the first time. What has to be tried again goes one after the other, in a
-            // round that starts anew each TryAgainEvery, also if the one before isn't over.
+            // round that starts anew each TryAgainEvery, also if the one before isn't over. At most four of these hands ever hold an email
+            // (EmailSender), so eight are left for phones.
             cap.EnableSubscriberParallelExecute = true;
-            cap.SubscriberParallelExecuteThreadCount = 8;
+            cap.SubscriberParallelExecuteThreadCount = 12;
         }).AddSubscribeFilter<KeepErrorsShort>();
 
         services.AddOptions<PostgreSqlOptions>().Configure<IOptions<ConnectionStrings>>((database, connections) => database.ConnectionString = connections.Value.Payzo);

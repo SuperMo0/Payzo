@@ -133,7 +133,7 @@ internal sealed class Records(PaymentsDbContext database, Seals seals, IPaymentA
         var times = banks.TimesOf(record.Bank);
         var settledAt = record.State == PaymentState.Settled ? record.LeftAt : null;
         return new(
-            record.PaymentId, record.PaymentId.ToString("N"), record.IsIncoming ? PaymentDirection.In : PaymentDirection.Out, record.State, record.Reason, open.Person, record.Amount,
+            record.PaymentId, record.Number, record.IsIncoming ? PaymentDirection.In : PaymentDirection.Out, record.State, record.Reason, open.Person, record.Amount,
             record.Currency, record.IsIncoming ? null : record.Fee, open.Note,
             new(accounts.NameOf(record.Bank), open.AccountEnding), record.ApprovedAt, record.ChangedAt, record.LeftAt, record.BackAt, record.AmountBack,
             settledAt + times.UsuallyArrivesWithin, settledAt + times.NormalFor <= time.GetUtcNow(), isReported);

@@ -38,6 +38,10 @@ public sealed record ApprovalSubject
     /// <param name="account">The id of the linked account.</param>
     public static ApprovalSubject ReceiveAt(Guid account) => new($"receive-at/{account}");
 
+    /// <summary>Sending the receipts of this person to an email address.</summary>
+    /// <param name="addressHash">Stands for the address, which nobody may read here: this gets into the log.</param>
+    public static ApprovalSubject ReceiptsTo(string addressHash) => new($"receipts-to/{addressHash}");
+
     /// <summary>One payment, as its intent says it: this account, this recipient and this amount.</summary>
     /// <param name="intent">The id of the payment intent. What it says must not change afterwards (<c>money.md</c>).</param>
     public static ApprovalSubject Payment(Guid intent) => new($"payment/{intent}") { IsPayment = true };

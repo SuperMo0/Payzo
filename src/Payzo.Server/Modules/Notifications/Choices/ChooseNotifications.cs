@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Contracts;
+using Payzo.Server.Modules.Notifications.Emails;
 using Payzo.Server.Modules.Notifications.Phones;
 using Payzo.Server.Operations;
 
@@ -12,7 +13,43 @@ namespace Payzo.Server.Modules.Notifications.Choices;
 /// <param name="MoneyReturned">Whether they hear of money that they sent and that came back.</param>
 /// <param name="IsOnHere">Whether this phone gets notifications. If not, the app leaves it at that until the person switches them on: also if the browser still has a subscription, which it then ends.</param>
 /// <param name="PushKey">What the browser needs as <c>applicationServerKey</c>.</param>
-internal sealed record NotificationsResponse(bool MoneyReceived, bool MoneyReturned, bool IsOnHere, string PushKey);
+/// <param name="Email">Where their receipts go. Null if they have confirmed no address.</param>
+/// <param name="NewEmail">An address that waits for its code. It takes the place of the other one as soon as the code is typed. Null if there is none.</param>
+internal sealed record NotificationsResponse(bool MoneyReceived, bool MoneyReturned, bool IsOnHere, string PushKey, EmailResponse? Email, NewEmailResponse? NewEmail);
+
+/// <param name="Address">The whole address: it is the person's own.</param>
+/// <param name="GetsReceipts">Whether receipts go there.</param>
+/// <param name="TakesMail">False if there is no such mailbox any more. Then nothing goes there until the person confirms it again or takes another one.</param>
+internal sealed record EmailResponse(string Address, bool GetsReceipts, bool TakesMail)
+{
+    /// <summary>Never the address, so it can't end up in a log by accident.</summary>
+    public override string ToString() => "****";
+}
+
+/// <param name="Address">The address that the person has typed.</param>
+/// <param name="Code">What became of the code. While it is on its way, the app asks again: it takes some seconds.</param>
+/// <param name="AskAgainAt">From when they can ask for another code, unless they have asked too often today.</param>
+internal sealed record NewEmailResponse(string Address, EmailCodeState Code, DateTimeOffset AskAgainAt)
+{
+    public override string ToString() => $"**** {Code}";
+}
+
+internal enum EmailCodeState
+{
+    OnItsWay,
+
+    /// <summary>The provider took it. It can still end up among the unwanted ones.</summary>
+    Sent,
+
+    /// <summary>It is too old, or there were too many tries. The person needs another one.</summary>
+    Over,
+
+    /// <summary>It couldn't be sent, and nobody tries it any more. Later, or with another address, it can work.</summary>
+    NotSent,
+
+    /// <summary>There is no such mailbox.</summary>
+    Refused,
+}
 
 /// <param name="MoneyReceived">Money that comes to them: that it is on its way, that it is there, or that it went back.</param>
 /// <param name="MoneyReturned">Money that they sent and that came back.</param>
@@ -32,17 +69,19 @@ internal static class ChooseNotifications
     public static void MapChooseNotifications(this IEndpointRouteBuilder api)
     {
         api.MapGet("/notifications", async (
-                NotificationsDbContext database, CurrentCustomer customer, ICurrentPhone phone, NotifiedPhones phones, PushKeys keys, CancellationToken cancellationToken) =>
+                NotificationsDbContext database, CurrentCustomer customer, ICurrentPhone phone, NotifiedPhones phones, PushKeys keys, EmailAddresses emails,
+                CancellationToken cancellationToken) =>
             {
                 var isOnHere = await phones.HasAsync(phone.Id, cancellationToken);
                 await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
                 var choice = await database.FindChoiceAsync(customer.Id, cancellationToken);
-                return TypedResults.Ok(new NotificationsResponse(choice.MoneyReceived, choice.MoneyReturned, isOnHere, keys.Newest));
+                var (email, newEmail) = await emails.FindAsync(cancellationToken);
+                return TypedResults.Ok(new NotificationsResponse(choice.MoneyReceived, choice.MoneyReturned, isOnHere, keys.Newest, email, newEmail));
             })
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .WithName("getNotifications")
             .WithTags("Notifications")
-            .WithSummary("What the person hears of, and what this phone needs to switch notifications on.");
+            .WithSummary("What the person hears of, what this phone needs to switch notifications on, and where receipts go by email.");
 
         api.MapPut("/notifications", async (ChooseNotificationsRequest request, NotificationsDbContext database, CurrentCustomer customer, CancellationToken cancellationToken) =>
             {

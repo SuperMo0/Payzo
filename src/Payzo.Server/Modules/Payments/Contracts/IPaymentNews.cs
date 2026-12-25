@@ -18,7 +18,10 @@ internal sealed record PaymentPeople(Guid Payer, Guid Recipient);
 /// <param name="IsIncoming">Whether this person gets the money.</param>
 /// <param name="Person">The full name of the other one.</param>
 /// <param name="Amount">In hundredths of a lira.</param>
-internal sealed record PaymentNews(string Step, bool IsIncoming, string Person, long Amount)
+/// <param name="Number">What people call the payment's number, as the app shows it.</param>
+/// <param name="At">When it was approved.</param>
+/// <param name="BackAt">When the money came back.</param>
+internal sealed record PaymentNews(string Step, bool IsIncoming, string Person, long Amount, string Number, DateTimeOffset At, DateTimeOffset? BackAt)
 {
     /// <summary>Never a name, so it can't end up in a log by accident.</summary>
     public override string ToString() => Step;

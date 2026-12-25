@@ -9,7 +9,8 @@ internal sealed record NotificationText(string Title, string Body);
 /// <summary>
 /// Everything that Payzo writes to people outside of the app. A notification stands on a locked screen, where others can read it: so
 /// it has the amount and the other person's name, and never a balance, an account or the note, which somebody else wrote and could
-/// abuse to speak in our name (docs/brand/new-look/build-the-mix.md). The words are those of the app: <c>outcome-words.ar.json</c>.
+/// abuse to speak in our name (docs/brand/new-look/build-the-mix.md). The same holds for the subject of an email, and nobody's name
+/// stands there either: it is a header. The words are those of the app: <c>outcome-words.ar.json</c>.
 /// </summary>
 /// <param name="isTestMoney">Then every message begins with that, where no phone cuts it off (TEST-3 in the threat model).</param>
 internal abstract class Words(bool isTestMoney)
@@ -34,9 +35,35 @@ internal abstract class Words(bool isTestMoney)
     /// <summary>The person sent it, and it is in their account again.</summary>
     public abstract NotificationText CameBack(long amount, string to);
 
+    /// <summary>What we are called.</summary>
+    public abstract string Payzo { get; }
+
+    /// <summary>The first email to an address. Whoever reads it may have never heard of us, because anybody can type any address.</summary>
+    /// <param name="code">Six digits.</param>
+    public abstract EmailText ConfirmAddress(string code);
+
+    /// <summary>What the person paid is in the other one's account.</summary>
+    public abstract EmailText ReceiptForPaying(ReceiptFacts facts);
+
+    /// <summary>What somebody paid them is in their account.</summary>
+    public abstract EmailText ReceiptForGetting(ReceiptFacts facts);
+
+    /// <summary>What they paid is in their own account again.</summary>
+    public abstract EmailText ReceiptForComingBack(ReceiptFacts facts);
+
     protected abstract string TestMoney { get; }
 
+    protected abstract string NotReal { get; }
+
+    protected bool IsTestMoney => isTestMoney;
+
     protected NotificationText Say(string title, string body) => new(isTestMoney ? $"{TestMoney}: {title}" : title, body);
+
+    /// <summary>The subject begins with "test money" too. Below it stands in a line of its own.</summary>
+    protected EmailText Write(string title) => new(isTestMoney ? $"{TestMoney}: {title}" : title, title, isTestMoney ? NotReal : null);
+
+    /// <summary>In groups of four, as the app writes it, so that people can compare it.</summary>
+    protected static string InGroups(string number) => string.Join(' ', number.Chunk(4).Select(group => new string(group)));
 
     /// <summary>
     /// As the app writes it: 1,500 or 1,250.50, always from left to right. The digits are 123, also for people who chose the others
@@ -65,6 +92,56 @@ internal sealed class ArabicWords(bool isTestMoney) : Words(isTestMoney)
 
     public override NotificationText CameBack(long amount, string to) => Say($"عادت إليك {Lira(amount)}", $"كانت إلى {Name(to)}. أعادها البنك الآخر، والمبلغ كله في حسابك من جديد.");
 
+    public override string Payzo => "بايزو";
+
+    protected override string NotReal => "أموال تجريبية، وليست أموالاً حقيقية";
+
+    public override EmailText ConfirmAddress(string code) => new("رمز لتأكيد بريدك الإلكتروني", "أكّد بريدك الإلكتروني", Note: null)
+    {
+        Paragraphs = ["كتب أحدهم هذا العنوان في بايزو ليتلقى عليه إيصالات الدفعات. إن كنت أنت، فاكتب هذا الرمز في التطبيق:"],
+        Code = code,
+        AfterCode =
+        [
+            "يعمل الرمز لمدة 10 دقائق. إن وصلك أكثر من رمز، فالأحدث وحده يعمل. لا تعطه لأحد، حتى لو قال إنه من بايزو.",
+            "إن لم تكن أنت، فتجاهل هذه الرسالة. من دون الرمز لا يصل أي إيصال إلى هذا العنوان.",
+        ],
+        Footer =
+        [
+            "بايزو تطبيق لإرسال المال واستلامه بالليرة من حسابك في البنك." + (IsTestMoney ? $" ما زال قيد التجربة، وكل ما فيه {TestMoney}." : ""),
+        ],
+    };
+
+    public override EmailText ReceiptForPaying(ReceiptFacts facts) => Receipt(facts, $"وصلت دفعتك بقيمة {Lira(facts.Amount)}", $"المال عند {Name(facts.Person)}.", isIncoming: false);
+
+    public override EmailText ReceiptForGetting(ReceiptFacts facts) => Receipt(facts, $"وصلتك {Lira(facts.Amount)}", "المال في حسابك.", isIncoming: true);
+
+    public override EmailText ReceiptForComingBack(ReceiptFacts facts) =>
+        Receipt(facts, $"عادت إليك {Lira(facts.Amount)}", "أعادها البنك الآخر، والمبلغ كله في حسابك من جديد.", isIncoming: false);
+
+    private EmailText Receipt(ReceiptFacts facts, string title, string where, bool isIncoming) => Write(title) with
+    {
+        Paragraphs = [where],
+        Facts =
+        [
+            new(isIncoming ? "من" : "إلى", facts.Person),
+            new("متى", Date(facts.At)),
+            .. facts.BackAt is { } back ? (EmailFact[])[new("عادت", Date(back))] : [],
+            new("رقم العملية", InGroups(facts.Number), IsCode: true),
+        ],
+        Link = new("افتحها في بايزو", facts.Page),
+        Footer =
+        [
+            "تصلك الإيصالات لأنك أضفت هذا العنوان في بايزو. يمكنك إيقافها في التطبيق، من «ملفي».",
+            "لا يطلب منك بايزو رقمك السري في رسالة أبداً.",
+        ],
+    };
+
+    /// <summary>With the names of the months that people in Syria use, as in the app.</summary>
+    private static string Date(DateTime at) => string.Create(CultureInfo.InvariantCulture, $"{at.Day} {Months[at.Month - 1]} {at.Year}، {at:HH:mm}");
+
+    private static readonly string[] Months =
+        ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
+
     /// <summary>After 3 to 10, and after 103 to 110 and so on, Arabic has the plural. A fraction takes the singular.</summary>
     private static string Lira(long hundredths) =>
         $"{Number(hundredths)} {(hundredths % 100 == 0 && hundredths / 100 % 100 is >= 3 and <= 10 ? "ليرات" : "ليرة")}";
@@ -85,6 +162,52 @@ internal sealed class EnglishWords(bool isTestMoney) : Words(isTestMoney)
     public override NotificationText NeverCame(long amount, string from) => Say($"{Lira(amount)} didn’t reach you", $"The money went back to {Name(from)}.");
 
     public override NotificationText CameBack(long amount, string to) => Say($"{Lira(amount)} came back to you", $"It was for {Name(to)}. The other bank sent it back, and all of it is in your account again.");
+
+    public override string Payzo => "Payzo";
+
+    protected override string NotReal => "Test money, not real money";
+
+    public override EmailText ConfirmAddress(string code) => new("A code to confirm your email address", "Confirm your email address", Note: null)
+    {
+        Paragraphs = ["Somebody typed this address into Payzo, to get receipts for payments here. If it was you, type this code in the app:"],
+        Code = code,
+        AfterCode =
+        [
+            "It works for 10 minutes. If you got several, only the newest one works. Never give it to anyone, even if they say they’re from Payzo.",
+            "If it wasn’t you, ignore this email. Without the code, no receipts go to this address.",
+        ],
+        Footer =
+        [
+            "Payzo is an app for sending and receiving lira from your own bank account." + (IsTestMoney ? " It’s still being tried out, with test money only." : ""),
+        ],
+    };
+
+    public override EmailText ReceiptForPaying(ReceiptFacts facts) => Receipt(facts, $"Your payment of {Lira(facts.Amount)} arrived", $"{Name(facts.Person)} has the money.", isIncoming: false);
+
+    public override EmailText ReceiptForGetting(ReceiptFacts facts) => Receipt(facts, $"You got {Lira(facts.Amount)}", "The money is in your account.", isIncoming: true);
+
+    public override EmailText ReceiptForComingBack(ReceiptFacts facts) =>
+        Receipt(facts, $"{Lira(facts.Amount)} came back to you", "The other bank sent it back, and all of it is in your account again.", isIncoming: false);
+
+    private EmailText Receipt(ReceiptFacts facts, string title, string where, bool isIncoming) => Write(title) with
+    {
+        Paragraphs = [where],
+        Facts =
+        [
+            new(isIncoming ? "From" : "To", facts.Person),
+            new("When", Date(facts.At)),
+            .. facts.BackAt is { } back ? (EmailFact[])[new("It came back", Date(back))] : [],
+            new("Payment no.", InGroups(facts.Number), IsCode: true),
+        ],
+        Link = new("Open it in Payzo", facts.Page),
+        Footer =
+        [
+            "You get receipts because you added this address in Payzo. You can switch them off in the app, under Me.",
+            "Payzo never asks for your PIN in an email.",
+        ],
+    };
+
+    private static string Date(DateTime at) => at.ToString("d MMMM yyyy, HH:mm", CultureInfo.InvariantCulture);
 
     private static string Lira(long hundredths) => $"{Number(hundredths)} lira";
 }
