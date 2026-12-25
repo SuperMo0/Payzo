@@ -35,12 +35,12 @@ public sealed class ArrivalTests(PayzoServer server)
         stage.Clock.Advance(Minute);
         var third = await payer.PayAsync(recipient, 2);
         Assert.Equal("completed", await stage.TurnAsync(third));
-        string[] others = [$"{third} completed in {payer.Name} 2 SYP", $"{first} completed in {payer.Name} 75000 SYP"];
-        Assert.Equal([others[0], $"{second} settled in {payer.Name} 1 SYP", others[1]], await ArrivalsAsync(recipient));
+        var (before, after) = ($"{first} completed in {payer.Name} 75000 SYP", $"{third} completed in {payer.Name} 2 SYP");
+        Assert.Equal([after, $"{second} settled in {payer.Name} 1 SYP", before], await ArrivalsAsync(recipient));
 
         // The second one began before the third. But it is what happened last.
         await stage.WaitAsync(second, TimeSpan.FromHours(3));
-        Assert.Equal([$"{second} completed in {payer.Name} 1 SYP", .. others], await ArrivalsAsync(recipient));
+        Assert.Equal([$"{second} completed in {payer.Name} 1 SYP", after, before], await ArrivalsAsync(recipient));
 
         // Nobody else hears of any of this, and to the payer nothing has come.
         Assert.Empty(await ArrivalsAsync(payer));
