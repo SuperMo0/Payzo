@@ -22,7 +22,7 @@ internal static class EmailAddress
     {
         // Marks that turn text come along when somebody copies an address from a page in Arabic. Nobody sees them, and no address has one.
         var text = HiddenCharacters.RemoveFrom(typed.Trim()).Trim(' ', '\u200E', '\u200F', '\u061C');
-        if (typed.Trim().Any(HiddenCharacters.BreaksLine) || text.Any(IsHidden) || !IsOne(text, out var mailbox))
+        if (typed.Trim().Any(HiddenCharacters.BreaksLine) || text.Any(IsHidden) || text.AsSpan().ContainsAny('"', '\\') || !IsOne(text, out var mailbox))
         {
             return null;
         }

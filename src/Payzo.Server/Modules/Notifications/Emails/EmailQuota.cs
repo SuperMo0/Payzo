@@ -24,8 +24,8 @@ internal sealed class EmailQuota(RateLimits limits, EmailSecrets secrets, IOptio
     private async Task<TryResult> SendAsync(int mostOfAll, Quota own, Func<Task<TryResult>> send)
     {
         // Those of everybody first. If both are used up, that one has to say no: the other would tell that somebody else has asked for this address.
-        var counted = await limits.TakeAllAsync(new("emails", mostOfAll, Day), own);
-        if (counted is not [var inAll, var inOwn])
+        var counted = await limits.TakeAllAsync(own, new("emails", mostOfAll, Day));
+        if (counted is not [var inOwn, var inAll])
         {
             if (counted[0].IsOf(own))
             {
@@ -38,14 +38,14 @@ internal sealed class EmailQuota(RateLimits limits, EmailSecrets secrets, IOptio
         }
 
         var result = await send();
-        if (result.Outcome is TryOutcome.Failed or TryOutcome.NotWanted or TryOutcome.Unanswered)
+        if (result.Outcome is TryOutcome.Failed or TryOutcome.NotWanted)
         {
             await limits.GiveBackAsync(inAll);
         }
 
         // For the provider a refusal counts too, but no mailbox gets fuller by it. If it counted here, an address that is always refused would one day
         // look as if codes went there, and that would tell of whoever has asked for it before.
-        if (result.Outcome is not TryOutcome.Taken)
+        if (result.Outcome is TryOutcome.Failed or TryOutcome.NotWanted)
         {
             await limits.GiveBackAsync(inOwn);
         }

@@ -11,7 +11,7 @@ namespace Payzo.Server.Modules.Notifications.Telling;
 internal sealed class Messages(NotificationsDbContext database, CurrentCustomer customer, NotificationsLog log, TimeProvider time)
 {
     /// <summary>How long a message is in one hand. Sending it takes less: for an email see <c>EmailSender</c>.</summary>
-    private static TimeSpan OneTry(Channel channel) => TimeSpan.FromSeconds(channel == Channel.Email ? 60 : 30);
+    private static TimeSpan OneTry(Channel channel) => TimeSpan.FromSeconds(channel == Channel.Email ? 30 : 30);
 
     /// <summary>After the first failure. It doubles each time.</summary>
     private static readonly TimeSpan FirstWait = TimeSpan.FromSeconds(30);
