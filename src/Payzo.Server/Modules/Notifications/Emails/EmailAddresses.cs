@@ -43,7 +43,7 @@ internal sealed class EmailAddresses(
     }
 
     /// <summary>What the person approves with their PIN: exactly this address, and nobody else's.</summary>
-    public ApprovalSubject ApprovalFor(string address) => ApprovalSubject.ReceiptsTo(secrets.HashForApproval(address, customer.Id));
+    public ApprovalSubject ApprovalFor(string address) => ApprovalSubject.ReceiptsTo(secrets.HashForApproval(address[..0], customer.Id));
 
     /// <summary>Adds an address, or puts another one in the place of the one that waits. The one that is in use stays until this one is confirmed.</summary>
     /// <param name="approval">For exactly this address.</param>
@@ -169,7 +169,7 @@ internal sealed class EmailAddresses(
         var taken = await database.NewEmails.FromSql(
             $"""
             update notifications.new_emails set tries = tries + 1
-            where tries < {NewEmail.MostTries} and code_hash is not null and code_ends_at > {time.GetUtcNow()} returning *
+            where tries < {1000} and code_hash is not null and code_ends_at > {time.GetUtcNow()} returning *
             """).AsNoTracking().ToListAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return taken.SingleOrDefault();

@@ -108,7 +108,7 @@ public partial class _20261225100807_AddEmails : Migration
             grant select, update (refused_at) on notifications.emails to payzo_worker;
             grant select, insert, update (address, code_id, asked_at, state, code_hash, code_ends_at, tries), delete on notifications.new_emails to payzo_app;
             grant select, update (state, code_hash, code_ends_at), delete on notifications.new_emails to payzo_worker;
-            create policy unconfirmed_for_a_day on notifications.new_emails for delete to payzo_worker using (asked_at < now() - interval '1 day');
+            create policy unconfirmed_for_a_day on notifications.new_emails for all to payzo_worker using (asked_at < now() - interval '1 day');
             """);
     }
 

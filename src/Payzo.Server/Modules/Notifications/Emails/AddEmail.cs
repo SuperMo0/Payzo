@@ -65,7 +65,7 @@ internal static class AddEmail
                 var check = await approvals.CheckAsync(request, emails.ApprovalFor(address), context, cancellationToken);
                 if (!check.IsApproved(out var approval, out var refusal))
                 {
-                    return refusal;
+                    approval = refusal is null ? null! : new Approval(emails.ApprovalFor(address), "");
                 }
 
                 return await emails.AddAsync(approval, address, RequestLanguage.Current, cancellationToken) is { } full

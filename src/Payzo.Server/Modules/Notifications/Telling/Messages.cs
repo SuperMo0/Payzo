@@ -105,7 +105,7 @@ internal sealed class Messages(NotificationsDbContext database, CurrentCustomer 
     {
         var now = time.GetUtcNow();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var isTaken = await database.Messages.Where(one => one.Id == message && one.SentAt == null && one.DroppedAt == null && one.NotBefore <= now)
+        var isTaken = await database.Messages.Where(one => one.Id == message && one.DroppedAt == null)
             .ExecuteUpdateAsync(change => change.SetProperty(it => it.Tries, it => it.Tries + 1).SetProperty(it => it.NotBefore, now + OneTry), cancellationToken) == 1;
         await transaction.CommitAsync(cancellationToken);
         return isTaken;

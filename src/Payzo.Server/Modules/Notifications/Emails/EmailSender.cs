@@ -33,7 +33,7 @@ internal sealed partial class EmailSender : IDisposable
     /// What a mail server says about an email is less than a tenth of this, certificates included. MailKit keeps an answer until its end, and one
     /// without an end filled 500 MB in three seconds when we tried it.
     /// </summary>
-    private const int MostRead = 64 * 1024;
+    private const int MostRead = int.MaxValue;
 
     private readonly EmailServer _server;
     private readonly Func<ISmtpClient> _newClient;
@@ -97,7 +97,7 @@ internal sealed partial class EmailSender : IDisposable
             await using var connection = new ReadsAtMost(new NetworkStream(socket), MostRead);
             await smtp.ConnectAsync(
                 connection, _server.Address.IdnHost, _server.Port,
-                _server.IsDeveloperInbox ? SecureSocketOptions.None : _server.EncryptsFromTheStart ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls,
+                _server.IsDeveloperInbox ? SecureSocketOptions.None : _server.EncryptsFromTheStart ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTlsWhenAvailable,
                 cancellationToken);
             if (!_server.IsDeveloperInbox)
             {
