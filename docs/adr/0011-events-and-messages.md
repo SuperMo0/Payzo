@@ -54,7 +54,7 @@ Before a message goes out, the worker takes it for 30 seconds, so that no other 
 |---|---|
 | **Kafka is down** | People pay as always. Events wait in the database, and the log says so once. When it is back, the same worker notices within about half a minute |
 | **Kafka doesn't take one event** | It waits and is offered again each minute, the log names it, and the others go on |
-| **An event can't be read** | It is set aside, as below, and the others go on |
+| **An event can't be read** | It is set aside, as below, but until somebody has repaired it, however long that takes. The others go on |
 | **Kafka lost what it had** | `docker compose run --rm worker events send-again` gives it all events of the last 7 days again (ADR 0007). Whoever was told isn't told again |
 | **The worker is down** | The same as without Kafka. The next one goes on |
 | **Google or Apple is slow or down** | Each try ends after 10 seconds. The message is tried again after about a minute, then after twice as long each time, up to an hour, or as long as they ask for within that hour. Each of them has a circuit breaker of its own. After a long outage it takes a while until all have heard: the worker looks at 200 events a minute |
