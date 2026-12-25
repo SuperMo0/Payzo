@@ -10,7 +10,7 @@ export function addressOf(sent: unknown, origin: string) {
     typeof sent === "string" && URL.canParse(sent, origin)
       ? new URL(sent, origin)
       : undefined
-  return url && (url.origin === origin || PAYMENT.test(url.pathname))
+  return url?.origin === origin && PAYMENT.test(url.pathname)
     ? url.pathname
     : "/activity"
 }

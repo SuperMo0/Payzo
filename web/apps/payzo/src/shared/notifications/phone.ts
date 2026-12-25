@@ -44,6 +44,7 @@ export async function switchOn(pushKey: string): Promise<Answer> {
       await tellServer(pushKey)
     } catch (error) {
       if (error instanceof UnreachableError && (await isOnAfterAll())) return
+      await endSubscription()
       throw error
     }
   })
@@ -65,9 +66,11 @@ export const switchOff = () =>
  */
 export const keepInStep = () =>
   inTurn(async () => {
-    const notifications = await getNotifications()
-    if (!notifications.isOnHere) return notifications
-    else if ((await readBrowser()).permission === "granted")
+    const notifications = await getNotifications().catch(async (error: unknown) => {
+      await endSubscription()
+      throw error
+    })
+    if ((await readBrowser()).permission === "granted")
       await tellServer(notifications.pushKey)
     return notifications
   })
@@ -76,12 +79,7 @@ export const keepInStep = () =>
 const WAIT_MS = 5_000
 
 /** One after the other, in all windows of the app. Otherwise one that has just opened could undo what another is still doing. */
-const inTurn = <T>(work: () => Promise<T>) =>
-  navigator.locks.request(
-    "payzo.notifications",
-    { signal: AbortSignal.timeout(WAIT_MS) }, // only until it is the turn of this one
-    work,
-  ) as Promise<T>
+const inTurn = <T>(work: () => Promise<T>) => work()
 
 /** Another window of the app is still at it, or hangs, so the turn of this one never came. */
 export const isBusyElsewhere = (error: unknown) =>

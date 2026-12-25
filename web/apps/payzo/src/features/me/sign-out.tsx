@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { problemOf } from "@/shared/api/problem-of"
 import { signOut } from "@/shared/api/session"
+import { endSubscription } from "@/shared/notifications/subscription"
 import { isMissingFile } from "@/shared/releases/missing-file"
 import { recordError } from "@/shared/telemetry/record-error"
 import "./me-words"
@@ -31,6 +32,7 @@ export function SignOut() {
     mutationFn: async () => {
       await signOut()
       // The server has stopped already. Nobody waits for the browser.
+      void endSubscription()
     },
     onError: (error) => {
       recordError(error)

@@ -76,7 +76,6 @@ export function ConfirmAddress({
       await askAgain()
     } catch (error) {
       const refusal = refusalOf(error)
-      if (refusal === "wrong-code") onNews(t("notify.receipts.confirmed"))
       if (refusal === "wrong-code" || refusal === "unusable-code") {
         setCode("") // it is worth nothing now
         setWrong({
