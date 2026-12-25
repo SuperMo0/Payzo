@@ -164,6 +164,16 @@ export function endPinPause(number: string) {
   expect(changed).toMatch(/^UPDATE [1-9]/)
 }
 
+/**
+ * Opens the app for somebody who is signed in, and waits until it has also asked what it asks by itself after its first screen. Until
+ * then it could notice without a tap that the server has locked it or signed it out.
+ */
+export async function openApp(page: Page, address = "/") {
+  const last = page.waitForResponse("**/api/v1/notifications")
+  await page.goto(address)
+  await last
+}
+
 /** Lets five minutes and a bit go by in the app. The page needs `page.clock.install()`. */
 export const waitUntilLocked = (page: Page) => page.clock.fastForward("05:01")
 

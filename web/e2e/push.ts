@@ -147,14 +147,22 @@ export class PhoneBrowser {
     }
   }
 
-  /** A message arrives from Google, and the browser wakes the service worker up for it. */
+  /**
+   * A message arrives from Google, and the browser wakes the service worker up for it. Waits until that has shown something, as it has to
+   * each time. Whoever asks a fresh Chromium what is shown before that makes it throw its first notification away.
+   */
   async deliver(message: unknown) {
     await expect.poll(() => this.registrationId).toBeDefined()
+    const [worker] = this.page.context().serviceWorkers()
+    const before = await worker!.evaluate(countShown)
     await this.session.send("ServiceWorker.deliverPushMessage", {
       origin: this.origin,
       registrationId: this.registrationId!,
       data: typeof message === "string" ? message : JSON.stringify(message),
     })
+    await expect
+      .poll(() => worker!.evaluate(countShown), "notifications shown")
+      .toBe(before + 1)
   }
 
   /** What stands on the screen of the phone now. */
@@ -203,6 +211,24 @@ export class PhoneBrowser {
       return did
     })
   }
+}
+
+/** Runs in the service worker: how many notifications it has shown since somebody asked first. */
+function countShown() {
+  const scope = globalThis as unknown as {
+    registration: ServiceWorkerRegistration
+    shown?: number
+  }
+  if (scope.shown === undefined) {
+    scope.shown = 0
+    const { registration } = scope
+    const show = registration.showNotification.bind(registration)
+    registration.showNotification = async (...all) => {
+      await show(...all)
+      scope.shown!++
+    }
+  }
+  return scope.shown
 }
 
 /** Runs in every page before the app does. */

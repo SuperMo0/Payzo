@@ -1,5 +1,5 @@
 import { devices, expect, type Page } from "@playwright/test"
-import { lockOnServer, refuse, signUp, tapPin } from "../customer.ts"
+import { lockOnServer, openApp, refuse, signUp, tapPin } from "../customer.ts"
 import { inInbox } from "../inbox.ts"
 import { payQuietly, somebodyElse, withBank } from "../paying.ts"
 import { newKey, onServer, test } from "../push.ts"
@@ -34,11 +34,9 @@ async function switchOn(
   await expect(switchHere(page)).toBeChecked()
 }
 
-/** The app has started, and has said what it has to say to the server. */
+/** The app has started, and has also said what it has to say to the server. */
 async function openAppAndWait(page: Page, address = "/") {
-  const asked = page.waitForResponse("**/api/v1/notifications")
-  await page.goto(address)
-  await asked
+  await openApp(page, address)
   await page.waitForLoadState("networkidle")
 }
 

@@ -9,6 +9,7 @@ import { SCREENS } from "../accessibility.ts"
 import {
   FIRST_SCREEN,
   lockOnServer,
+  openApp,
   signUpOnScreen,
   tapPin,
   test as withCustomer,
@@ -170,10 +171,8 @@ for (const [when, next] of [
     context,
     request,
   }) => {
-    await page.goto("/")
+    await openApp(page)
     await expect(title(page)).toHaveText(HOME)
-    // The app also asks something by itself after its first screen, and would hear of it then.
-    await page.waitForLoadState("networkidle")
     const cookie = await sessionCookie(context)
     await request.delete("/api/v1/session", withCopyOf(cookie))
 
