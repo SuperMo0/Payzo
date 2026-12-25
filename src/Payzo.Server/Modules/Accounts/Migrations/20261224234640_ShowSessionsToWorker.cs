@@ -16,7 +16,7 @@ public partial class _20261224234640_ShowSessionsToWorker : Migration
         migrationBuilder.Sql(
             """
             grant usage on schema accounts to payzo_worker;
-            grant select (id, key_hash, customer_id, signed_in_at, last_used_at) on accounts.sessions to payzo_worker;
+            grant select (id, customer_id, signed_in_at, last_used_at) on accounts.sessions to payzo_worker;
             """);
         migrationBuilder.ShowRowsToWorker("accounts.sessions");
     }

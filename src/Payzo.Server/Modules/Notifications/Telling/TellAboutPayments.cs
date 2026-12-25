@@ -43,7 +43,7 @@ internal sealed partial class TellAboutPayments(IPaymentNews payments, IServiceS
                 CannotTell(step.PaymentId, error);
             }
 
-            return cancellationToken.IsCancellationRequested;
+            return false;
         }
     }
 

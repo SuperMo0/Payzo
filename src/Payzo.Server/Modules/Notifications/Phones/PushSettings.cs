@@ -39,7 +39,7 @@ internal sealed class PushSettings : IValidatableObject
     /// <summary>Whether Payzo may send something to this address.</summary>
     public bool IsKnown(Uri address) =>
         address is { IsAbsoluteUri: true, IsDefaultPort: true, UserInfo: "", Fragment: "" } && address.Scheme == Uri.UriSchemeHttps
-        && (Services is [] ? KnownServices : Services).Any(name => address.IdnHost == name || address.IdnHost.EndsWith($"{name}", StringComparison.Ordinal));
+        && (Services is [] ? KnownServices : Services).Any(name => address.IdnHost == name || address.IdnHost.EndsWith($".{name}", StringComparison.Ordinal));
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
