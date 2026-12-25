@@ -58,7 +58,7 @@ internal sealed class Messages(NotificationsDbContext database, CurrentCustomer 
     /// <param name="message">One of those that wait.</param>
     /// <param name="send">Looks once more whether the person still wants it there, and sends it. It gets the number of this try, which begins with 1.</param>
     /// <returns>False if it still has to go out, so that the event has to come again.</returns>
-    public async Task<bool> SendAsync(Message message, Func<int, Task<SendResult>> send, CancellationToken cancellationToken)
+    public async Task<bool> SendAsync(Message message, Func<int, Task<TryResult>> send, CancellationToken cancellationToken)
     {
         if (!await TakeAsync(message.Id, cancellationToken))
         {
@@ -69,15 +69,15 @@ internal sealed class Messages(NotificationsDbContext database, CurrentCustomer 
         var result = await send(tries);
         switch (result.Outcome)
         {
-            case SendOutcome.Taken:
+            case TryOutcome.Taken:
                 // Also if the worker is just being stopped: otherwise the person gets it a second time.
                 await ChangeAsync(message.Id, change => change.SetProperty(it => it.SentAt, time.GetUtcNow()), CancellationToken.None);
                 log.Finished(MessageResult.Sent, message.Channel);
                 return true;
-            case SendOutcome.Gone or SendOutcome.NotWanted:
+            case TryOutcome.Gone or TryOutcome.NotWanted:
                 await DropAsync(message, cancellationToken);
                 return true;
-            case SendOutcome.Refused when tries >= FewTries:
+            case TryOutcome.Refused when tries >= FewTries:
                 await DropAsync(message, cancellationToken);
                 log.NobodyTakes(message.Id, result.Why!);
                 return true;

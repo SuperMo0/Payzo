@@ -24,13 +24,18 @@ import type {
 } from '@tanstack/react-query';
 
 import {
-  NotificationsResponse
+  NotificationsResponse,
+  PasskeyOptionsResponse
 } from './model';
 import type {
+  AddEmailRequest,
+  CheckEmailCodeRequest,
   ChooseLanguageRequest,
   ChooseNotificationsRequest,
+  EmailOptionsRequest,
   NotifyThisPhoneRequest,
-  ProblemDetails
+  ProblemDetails,
+  SwitchReceiptsRequest
 } from './model';
 
 import { request } from '../request';
@@ -86,7 +91,7 @@ export const getGetNotificationsUrl = () => {
 }
 
 /**
- * @summary What the person hears of, and what this phone needs to switch notifications on.
+ * @summary What the person hears of, what this phone needs to switch notifications on, and where receipts go by email.
  */
 export const getNotifications = async ( options?: Parameters<typeof request>[1]): Promise<NotificationsResponse> => {
 
@@ -134,7 +139,7 @@ export type GetNotificationsQueryResult = NonNullable<Awaited<ReturnType<typeof 
 export type GetNotificationsQueryError = ErrorType<ProblemDetails>
 
 
-/** @summary What the person hears of, and what this phone needs to switch notifications on. */
+/** @summary What the person hears of, what this phone needs to switch notifications on, and where receipts go by email. */
 export function useGetNotifications<TData = Awaited<ReturnType<typeof getNotifications>>, TError = ErrorType<ProblemDetails>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNotifications>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -145,7 +150,7 @@ export function useGetNotifications<TData = Awaited<ReturnType<typeof getNotific
       >, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNotifications>>, TError> }
-/** @summary What the person hears of, and what this phone needs to switch notifications on. */
+/** @summary What the person hears of, what this phone needs to switch notifications on, and where receipts go by email. */
 export function useGetNotifications<TData = Awaited<ReturnType<typeof getNotifications>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNotifications>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -156,12 +161,12 @@ export function useGetNotifications<TData = Awaited<ReturnType<typeof getNotific
       >, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNotifications>>, TError> }
-/** @summary What the person hears of, and what this phone needs to switch notifications on. */
+/** @summary What the person hears of, what this phone needs to switch notifications on, and where receipts go by email. */
 export function useGetNotifications<TData = Awaited<ReturnType<typeof getNotifications>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNotifications>>, TError, TData>>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNotifications>>, TError> }
-/** @summary What the person hears of, and what this phone needs to switch notifications on. */
+/** @summary What the person hears of, what this phone needs to switch notifications on, and where receipts go by email. */
 export function useGetNotifications<TData = Awaited<ReturnType<typeof getNotifications>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNotifications>>, TError, TData>>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
@@ -462,4 +467,431 @@ export const useStopNotifyingThisPhone = <TError = ErrorType<ProblemDetails>,
         TContext
       > => {
       return useMutation(getStopNotifyingThisPhoneMutationOptions(options), queryClient);
+    }
+    export const getGetEmailOptionsUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/email/options`
+}
+
+/**
+ * @summary What the browser needs to approve this email address with Face ID or a fingerprint. It works once, for five minutes.
+ */
+export const getEmailOptions = async (emailOptionsRequest: EmailOptionsRequest, options?: Parameters<typeof request>[1]): Promise<PasskeyOptionsResponse> => {
+
+  return request<PasskeyOptionsResponse>(getGetEmailOptionsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(emailOptionsRequest),
+    schema: PasskeyOptionsResponse
+  }
+);}
+
+
+
+
+
+export const getGetEmailOptionsMutationKey = () => ['getEmailOptions'] as const;
+
+export const getGetEmailOptionsMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getEmailOptions>>, TError,GetEmailOptionsMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof getEmailOptions>>, TError,GetEmailOptionsMutationVariables, TContext> => {
+
+const mutationKey = getGetEmailOptionsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getEmailOptions>>, GetEmailOptionsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getEmailOptions(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetEmailOptionsMutationResult = NonNullable<Awaited<ReturnType<typeof getEmailOptions>>>
+    export type GetEmailOptionsMutationBody = EmailOptionsRequest
+    export type GetEmailOptionsMutationError = ErrorType<ProblemDetails>
+    export type GetEmailOptionsMutationVariables = {data: EmailOptionsRequest}
+
+    /** @summary What the browser needs to approve this email address with Face ID or a fingerprint. It works once, for five minutes. */
+export const useGetEmailOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getEmailOptions>>, TError,GetEmailOptionsMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof getEmailOptions>>,
+        TError,
+        GetEmailOptionsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetEmailOptionsMutationOptions(options), queryClient);
+    }
+    export const getAddEmailUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/email`
+}
+
+/**
+ * @summary Sends a code to an email address, for getting receipts there. It needs a proof. The one that is in use stays until the code is typed. GET /notifications says whether the code is on its way.
+ */
+export const addEmail = async (addEmailRequest: AddEmailRequest, options?: Parameters<typeof request>[1]): Promise<void> => {
+
+  return request<void>(getAddEmailUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(addEmailRequest)
+  }
+);}
+
+
+
+
+
+export const getAddEmailMutationKey = () => ['addEmail'] as const;
+
+export const getAddEmailMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addEmail>>, TError,AddEmailMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof addEmail>>, TError,AddEmailMutationVariables, TContext> => {
+
+const mutationKey = getAddEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addEmail>>, AddEmailMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addEmail(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddEmailMutationResult = NonNullable<Awaited<ReturnType<typeof addEmail>>>
+    export type AddEmailMutationBody = AddEmailRequest
+    export type AddEmailMutationError = ErrorType<ProblemDetails>
+    export type AddEmailMutationVariables = {data: AddEmailRequest}
+
+    /** @summary Sends a code to an email address, for getting receipts there. It needs a proof. The one that is in use stays until the code is typed. GET /notifications says whether the code is on its way. */
+export const useAddEmail = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addEmail>>, TError,AddEmailMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addEmail>>,
+        TError,
+        AddEmailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddEmailMutationOptions(options), queryClient);
+    }
+    export const getRemoveEmailUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/email`
+}
+
+/**
+ * @summary Forgets the person's email address, and also a new one that waits for its code.
+ */
+export const removeEmail = async ( options?: Parameters<typeof request>[1]): Promise<void> => {
+
+  return request<void>(getRemoveEmailUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveEmailMutationKey = () => ['removeEmail'] as const;
+
+export const getRemoveEmailMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeEmail>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeEmail>>, TError,void, TContext> => {
+
+const mutationKey = getRemoveEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeEmail>>, void> = () => {
+
+
+          return  removeEmail(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveEmailMutationResult = NonNullable<Awaited<ReturnType<typeof removeEmail>>>
+
+    export type RemoveEmailMutationError = ErrorType<ProblemDetails>
+
+
+    /** @summary Forgets the person's email address, and also a new one that waits for its code. */
+export const useRemoveEmail = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeEmail>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeEmail>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRemoveEmailMutationOptions(options), queryClient);
+    }
+    export const getAskForNewEmailCodeUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/email/new-code`
+}
+
+/**
+ * @summary Sends another code to the new email address, which replaces the last one. Once a minute, and a few times a day.
+ */
+export const askForNewEmailCode = async ( options?: Parameters<typeof request>[1]): Promise<void> => {
+
+  return request<void>(getAskForNewEmailCodeUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getAskForNewEmailCodeMutationKey = () => ['askForNewEmailCode'] as const;
+
+export const getAskForNewEmailCodeMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForNewEmailCode>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof askForNewEmailCode>>, TError,void, TContext> => {
+
+const mutationKey = getAskForNewEmailCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof askForNewEmailCode>>, void> = () => {
+
+
+          return  askForNewEmailCode(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AskForNewEmailCodeMutationResult = NonNullable<Awaited<ReturnType<typeof askForNewEmailCode>>>
+
+    export type AskForNewEmailCodeMutationError = ErrorType<ProblemDetails>
+
+
+    /** @summary Sends another code to the new email address, which replaces the last one. Once a minute, and a few times a day. */
+export const useAskForNewEmailCode = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askForNewEmailCode>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof askForNewEmailCode>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getAskForNewEmailCodeMutationOptions(options), queryClient);
+    }
+    export const getCheckEmailCodeUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/email/code/check`
+}
+
+/**
+ * @summary Confirms the new email address with the code that went there. From then on receipts go to it, and not to the one before.
+ */
+export const checkEmailCode = async (checkEmailCodeRequest: CheckEmailCodeRequest, options?: Parameters<typeof request>[1]): Promise<void> => {
+
+  return request<void>(getCheckEmailCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(checkEmailCodeRequest)
+  }
+);}
+
+
+
+
+
+export const getCheckEmailCodeMutationKey = () => ['checkEmailCode'] as const;
+
+export const getCheckEmailCodeMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkEmailCode>>, TError,CheckEmailCodeMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkEmailCode>>, TError,CheckEmailCodeMutationVariables, TContext> => {
+
+const mutationKey = getCheckEmailCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkEmailCode>>, CheckEmailCodeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  checkEmailCode(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckEmailCodeMutationResult = NonNullable<Awaited<ReturnType<typeof checkEmailCode>>>
+    export type CheckEmailCodeMutationBody = CheckEmailCodeRequest
+    export type CheckEmailCodeMutationError = ErrorType<ProblemDetails>
+    export type CheckEmailCodeMutationVariables = {data: CheckEmailCodeRequest}
+
+    /** @summary Confirms the new email address with the code that went there. From then on receipts go to it, and not to the one before. */
+export const useCheckEmailCode = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkEmailCode>>, TError,CheckEmailCodeMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkEmailCode>>,
+        TError,
+        CheckEmailCodeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckEmailCodeMutationOptions(options), queryClient);
+    }
+    export const getSwitchReceiptsByEmailUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/email/receipts`
+}
+
+/**
+ * @summary Switches receipts by email on or off. They are on as soon as an address is confirmed.
+ */
+export const switchReceiptsByEmail = async (switchReceiptsRequest: SwitchReceiptsRequest, options?: Parameters<typeof request>[1]): Promise<void> => {
+
+  return request<void>(getSwitchReceiptsByEmailUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(switchReceiptsRequest)
+  }
+);}
+
+
+
+
+
+export const getSwitchReceiptsByEmailMutationKey = () => ['switchReceiptsByEmail'] as const;
+
+export const getSwitchReceiptsByEmailMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchReceiptsByEmail>>, TError,SwitchReceiptsByEmailMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof switchReceiptsByEmail>>, TError,SwitchReceiptsByEmailMutationVariables, TContext> => {
+
+const mutationKey = getSwitchReceiptsByEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof switchReceiptsByEmail>>, SwitchReceiptsByEmailMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  switchReceiptsByEmail(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SwitchReceiptsByEmailMutationResult = NonNullable<Awaited<ReturnType<typeof switchReceiptsByEmail>>>
+    export type SwitchReceiptsByEmailMutationBody = SwitchReceiptsRequest
+    export type SwitchReceiptsByEmailMutationError = ErrorType<ProblemDetails>
+    export type SwitchReceiptsByEmailMutationVariables = {data: SwitchReceiptsRequest}
+
+    /** @summary Switches receipts by email on or off. They are on as soon as an address is confirmed. */
+export const useSwitchReceiptsByEmail = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof switchReceiptsByEmail>>, TError,SwitchReceiptsByEmailMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof switchReceiptsByEmail>>,
+        TError,
+        SwitchReceiptsByEmailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSwitchReceiptsByEmailMutationOptions(options), queryClient);
     }

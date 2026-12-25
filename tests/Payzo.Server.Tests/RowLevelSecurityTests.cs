@@ -226,14 +226,14 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         await server.AskAsync(
             """
             insert into notifications.new_emails (customer_id, address, code_id, asked_at, state)
-            select gen_random_uuid(), 'encrypted', gen_random_uuid(), now() - age, 'waiting'
+            select gen_random_uuid(), 'encrypted', gen_random_uuid(), now() - age, 'Waiting'
             from unnest(array['25 hours', '24 hours 1 minute', '23 hours 59 minutes', '1 minute']::interval[]) age
             """, name);
         await using var connection = await OpenAsync(server.WorkerDatabase(name));
 
         Assert.Equal("0", await AskAsync(connection, "select count(*) from notifications.new_emails"));
         Assert.Equal(0, await RunAsync(connection, "delete from notifications.new_emails where asked_at < now()"));
-        Assert.Equal(0, await RunAsync(connection, "update notifications.new_emails set state = 'sent'"));
+        Assert.Equal(0, await RunAsync(connection, "update notifications.new_emails set state = 'Sent'"));
         Assert.Equal(2, await RunAsync(connection, "delete from notifications.new_emails"));
 
         Assert.Equal("2 t", await server.AskAsync("select concat_ws(' ', count(*), min(asked_at) > now() - interval '1 day') from notifications.new_emails", name));

@@ -74,7 +74,7 @@ internal sealed partial class EmailSender : IDisposable
         return null;
     }
 
-    public async Task<SendResult> SendAsync(MimeMessage email, CancellationToken cancellationToken)
+    public async Task<TryResult> SendAsync(MimeMessage email, CancellationToken cancellationToken)
     {
         try
         {
@@ -82,7 +82,7 @@ internal sealed partial class EmailSender : IDisposable
         }
         catch (ExecutionRejectedException error) // it took too long, or nobody asks them just now
         {
-            return new(SendOutcome.Failed, error.GetType().Name);
+            return new(TryOutcome.Failed, error.GetType().Name);
         }
     }
 
@@ -106,7 +106,7 @@ internal sealed partial class EmailSender : IDisposable
 
             await smtp.SendAsync(email, cancellationToken);
             await SayGoodbyeAsync(smtp, cancellationToken);
-            return new(new(SendOutcome.Taken));
+            return new(new(TryOutcome.Taken));
         }
         catch (Exception error) when (error is not OperationCanceledException) // of any kind, because all of them can have an address in their text
         {
@@ -131,7 +131,7 @@ internal sealed partial class EmailSender : IDisposable
     {
         if (error is not SmtpCommandException refusal)
         {
-            return new(new(SendOutcome.Failed, error.GetType().Name), ConcernsAll: true); // no connection, no encryption, or they don't let us in
+            return new(new(TryOutcome.Failed, error.GetType().Name), ConcernsAll: true); // no connection, no encryption, or they don't let us in
         }
 
         // Only the numbers of what they said (RFC 3463).
@@ -139,10 +139,10 @@ internal sealed partial class EmailSender : IDisposable
         var why = $"{(int)refusal.StatusCode} {details} {refusal.ErrorCode}".Replace("  ", " ", StringComparison.Ordinal);
         return (refusal.ErrorCode, (int)refusal.StatusCode) switch
         {
-            (SmtpErrorCode.RecipientNotAccepted, >= 500) when IsAboutMailbox(details) => new(new(SendOutcome.Gone, why)),
-            (SmtpErrorCode.RecipientNotAccepted or SmtpErrorCode.MessageNotAccepted, >= 500) => new(new(SendOutcome.Refused, why)),
-            (SmtpErrorCode.RecipientNotAccepted or SmtpErrorCode.MessageNotAccepted, not 421) => new(new(SendOutcome.Failed, why)), // a full mailbox, for example
-            _ => new(new(SendOutcome.Failed, why), ConcernsAll: true), // they have no time, or don't take emails from us: somebody has to repair that
+            (SmtpErrorCode.RecipientNotAccepted, >= 500) when IsAboutMailbox(details) => new(new(TryOutcome.Gone, why)),
+            (SmtpErrorCode.RecipientNotAccepted or SmtpErrorCode.MessageNotAccepted, >= 500) => new(new(TryOutcome.Refused, why)),
+            (SmtpErrorCode.RecipientNotAccepted or SmtpErrorCode.MessageNotAccepted, not 421) => new(new(TryOutcome.Failed, why)), // a full mailbox, for example
+            _ => new(new(TryOutcome.Failed, why), ConcernsAll: true), // they have no time, or don't take emails from us: somebody has to repair that
         };
     }
 
@@ -158,5 +158,5 @@ internal sealed partial class EmailSender : IDisposable
     public void Dispose() => _hands.Dispose();
 
     /// <param name="ConcernsAll">Whether it would be the same for every other email.</param>
-    private sealed record Try(SendResult Result, bool ConcernsAll = false);
+    private sealed record Try(TryResult Result, bool ConcernsAll = false);
 }

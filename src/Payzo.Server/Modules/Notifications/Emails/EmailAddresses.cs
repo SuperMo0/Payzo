@@ -62,7 +62,7 @@ internal sealed class EmailAddresses(
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await database.Database.ExecuteSqlAsync(
             $"""
-            insert into notifications.new_emails (customer_id, address, code_id, asked_at, state) values ({customer.Id}, {locked}, {code}, {time.GetUtcNow()}, 'waiting')
+            insert into notifications.new_emails (customer_id, address, code_id, asked_at, state) values ({customer.Id}, {locked}, {code}, {time.GetUtcNow()}, 'Waiting')
             on conflict (customer_id) do update set address = excluded.address, code_id = excluded.code_id, asked_at = excluded.asked_at, state = excluded.state,
               code_hash = null, code_ends_at = null, tries = 0
             """,
@@ -92,7 +92,7 @@ internal sealed class EmailAddresses(
         // Not if the person has taken this address away meanwhile, or has typed another one.
         var isWaiting = await database.Database.ExecuteSqlAsync(
             $"""
-            update notifications.new_emails set code_id = {code}, asked_at = {time.GetUtcNow()}, state = 'waiting', code_hash = null, code_ends_at = null, tries = 0
+            update notifications.new_emails set code_id = {code}, asked_at = {time.GetUtcNow()}, state = 'Waiting', code_hash = null, code_ends_at = null, tries = 0
             where code_id = {added.CodeId}
             """,
             cancellationToken) == 1;

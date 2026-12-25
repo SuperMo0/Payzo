@@ -6,7 +6,7 @@ namespace Payzo.Server.Modules.Notifications.Emails;
 
 /// <summary>
 /// Counts every email right before it goes out, all workers together. What has no room isn't sent, also not on the next day: that one would
-/// begin with what was left over from this one. One that couldn't be sent doesn't count.
+/// begin with what was left over from this one. A try that didn't work doesn't count.
 /// </summary>
 internal sealed class EmailQuota(RateLimits limits, EmailSecrets secrets, IOptions<EmailSettings> settings, NotificationsLog log)
 {
@@ -14,32 +14,34 @@ internal sealed class EmailQuota(RateLimits limits, EmailSecrets secrets, IOptio
     private static readonly TimeSpan Day = TimeSpan.FromDays(1);
 
     /// <param name="address">Where it goes. It gets only so many, whoever asks, and nobody is told that others have asked for it.</param>
-    public Task<SendResult> SendCodeAsync(string address, Func<Task<SendResult>> send) =>
+    public Task<TryResult> SendCodeAsync(string address, Func<Task<TryResult>> send) =>
         SendAsync(settings.Value.MostADay, new($"email-codes-to/{secrets.HashOfMailbox(address)}", settings.Value.MostCodesADayToAddress, Day), send);
 
     /// <summary>A receipt leaves something for codes.</summary>
-    public Task<SendResult> SendReceiptAsync(Guid customer, Func<Task<SendResult>> send) =>
+    public Task<TryResult> SendReceiptAsync(Guid customer, Func<Task<TryResult>> send) =>
         SendAsync(settings.Value.MostADay - settings.Value.KeptForCodes, new($"receipts/{customer}", settings.Value.MostReceiptsADay, Day), send);
 
-    private async Task<SendResult> SendAsync(int mostOfAll, Quota own, Func<Task<SendResult>> send)
+    private async Task<TryResult> SendAsync(int mostOfAll, Quota own, Func<Task<TryResult>> send)
     {
-        var all = new Quota("emails", mostOfAll, Day);
-        var counted = await limits.TakeAllAsync(all, own);
-        if (counted.FirstOrDefault(limit => !limit.IsAllowed) is { } full)
+        var inOwn = await limits.TakeAsync(own);
+        if (!inOwn.IsAllowed)
         {
-            if (full.Counter == counted[0].Counter && full.Counter.StartsWith($"rate-limit:{all.What}:", StringComparison.Ordinal))
-            {
-                var alsoCodes = mostOfAll == settings.Value.MostADay;
-                log.EmailsPaused((await limits.TakeAsync($"emails-told/{(alsoCodes ? "all" : "receipts")}", 1, Day)).IsAllowed, alsoCodes, settings.Value.MostADay);
-            }
+            return new(TryOutcome.NotWanted); // nobody has to do anything about it
+        }
 
-            return new(SendOutcome.NotWanted);
+        var inAll = await limits.TakeAsync("emails", mostOfAll, Day);
+        if (!inAll.IsAllowed)
+        {
+            await limits.GiveBackAsync(inOwn);
+            var alsoCodes = mostOfAll == settings.Value.MostADay;
+            log.EmailsPaused((await limits.TakeAsync($"emails-told/{(alsoCodes ? "all" : "receipts")}", 1, Day)).IsAllowed, alsoCodes, settings.Value.MostADay);
+            return new(TryOutcome.NotWanted);
         }
 
         var result = await send();
-        if (result.Outcome == SendOutcome.Failed)
+        if (result.Outcome is TryOutcome.Failed or TryOutcome.NotWanted)
         {
-            await limits.GiveBackAsync(counted);
+            await limits.GiveBackAsync([inOwn, inAll]);
         }
 
         return result;

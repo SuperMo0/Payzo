@@ -68,11 +68,11 @@ internal sealed class EmailCodes(
         return true;
     }
 
-    private async Task<SendResult> SendAsync(Message message, int tries, NewEmail added, CancellationToken cancellationToken)
+    private async Task<TryResult> SendAsync(Message message, int tries, NewEmail added, CancellationToken cancellationToken)
     {
         if (secrets.Open(added) is not { } address)
         {
-            return new(SendOutcome.NotWanted);
+            return new(TryOutcome.NotWanted);
         }
 
         var result = await quota.SendCodeAsync(address, async () =>
@@ -81,7 +81,7 @@ internal sealed class EmailCodes(
             // Before it goes out: somebody can type it a second later.
             if (await KeepAsync(added.CodeId, digits, cancellationToken) is not { } words)
             {
-                return new(SendOutcome.NotWanted);
+                return new(TryOutcome.NotWanted);
             }
 
             // Each try has a name of its own. Under the same one, a mailbox could show only the first, whose code counts no more.
@@ -90,10 +90,10 @@ internal sealed class EmailCodes(
         });
         switch (result.Outcome)
         {
-            case SendOutcome.Taken:
+            case TryOutcome.Taken:
                 await ChangeAsync(added.CodeId, CodeState.Sent, CancellationToken.None);
                 break;
-            case SendOutcome.Gone:
+            case TryOutcome.Gone:
                 await ChangeAsync(added.CodeId, CodeState.Refused, cancellationToken);
                 log.EmailRefused(customer.Id, result.Why!);
                 break;

@@ -40,18 +40,18 @@ internal sealed class Receipts(
     }
 
     /// <summary>Asks for the address right before the email goes out, because the person may have taken it away a moment ago.</summary>
-    private async Task<SendResult> SendAsync(Guid message, PaymentNews news, Guid payment, CancellationToken cancellationToken)
+    private async Task<TryResult> SendAsync(Guid message, PaymentNews news, Guid payment, CancellationToken cancellationToken)
     {
         if (await FindEmailAsync(cancellationToken) is not { } email || secrets.Open(email) is not { } address)
         {
-            return new(SendOutcome.NotWanted);
+            return new(TryOutcome.NotWanted);
         }
 
         var (words, facts) = await FindFactsAsync(news, payment, cancellationToken);
         var text = news.Step == PaymentSteps.Returned ? words.ReceiptForComingBack(facts) : news.IsIncoming ? words.ReceiptForGetting(facts) : words.ReceiptForPaying(facts);
         using var mail = writer.Write(address, $"{message:N}", text, words);
         var result = await quota.SendReceiptAsync(customer.Id, () => sender.SendAsync(mail, cancellationToken));
-        if (result.Outcome == SendOutcome.Gone)
+        if (result.Outcome == TryOutcome.Gone)
         {
             await NoteRefusalAsync(email, cancellationToken);
             log.EmailRefused(customer.Id, result.Why!);

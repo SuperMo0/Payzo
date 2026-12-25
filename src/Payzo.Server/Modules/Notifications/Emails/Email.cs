@@ -83,13 +83,11 @@ internal sealed class NewEmail
     {
         public void Configure(EntityTypeBuilder<NewEmail> builder)
         {
-            builder.ToTable("new_emails", table => table.HasCheckConstraint("ck_new_emails_state", "state in ('waiting', 'sent', 'failed', 'refused')"));
+            builder.ToTable("new_emails", table => table.HasCheckConstraint("ck_new_emails_state", $"state in ('{string.Join("', '", Enum.GetNames<CodeState>())}')"));
             builder.HasKey(email => email.CustomerId);
             builder.Property(email => email.CustomerId).ValueGeneratedNever();
             builder.Property(email => email.Address).HasConversion(EncryptedText.Column);
-#pragma warning disable CA1308 // the words of the table are in small letters
-            builder.Property(email => email.State).HasConversion(state => state.ToString().ToLowerInvariant(), text => Enum.Parse<CodeState>(text, ignoreCase: true));
-#pragma warning restore CA1308
+            builder.Property(email => email.State).HasConversion<string>();
             builder.Property(email => email.Tries).HasDefaultValue(0);
         }
     }

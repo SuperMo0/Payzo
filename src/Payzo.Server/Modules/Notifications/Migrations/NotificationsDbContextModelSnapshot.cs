@@ -16,7 +16,7 @@ partial class NotificationsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224235119_AddPhonesAndNotices";
+    public override string LastMigrationId => "20261225100807_AddEmails";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -59,6 +59,84 @@ partial class NotificationsDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("choices", "notifications", t =>
                     {
                         t.HasCheckConstraint("ck_choices_language", "language in ('ar', 'en')");
+                    });
+            });
+
+        modelBuilder.Entity("Payzo.Server.Modules.Notifications.Emails.Email", b =>
+            {
+                b.Property<Guid>("CustomerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("customer_id");
+
+                b.Property<string>("Address")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("address");
+
+                b.Property<DateTimeOffset>("ConfirmedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("confirmed_at");
+
+                b.Property<bool>("GetsReceipts")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("gets_receipts");
+
+                b.Property<DateTimeOffset?>("RefusedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("refused_at");
+
+                b.HasKey("CustomerId")
+                    .HasName("pk_emails");
+
+                b.ToTable("emails", "notifications");
+            });
+
+        modelBuilder.Entity("Payzo.Server.Modules.Notifications.Emails.NewEmail", b =>
+            {
+                b.Property<Guid>("CustomerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("customer_id");
+
+                b.Property<string>("Address")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("address");
+
+                b.Property<DateTimeOffset>("AskedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("asked_at");
+
+                b.Property<DateTimeOffset?>("CodeEndsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("code_ends_at");
+
+                b.Property<string>("CodeHash")
+                    .HasColumnType("text")
+                    .HasColumnName("code_hash");
+
+                b.Property<Guid>("CodeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("code_id");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("state");
+
+                b.Property<int>("Tries")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("tries");
+
+                b.HasKey("CustomerId")
+                    .HasName("pk_new_emails");
+
+                b.ToTable("new_emails", "notifications", t =>
+                    {
+                        t.HasCheckConstraint("ck_new_emails_state", "state in ('Waiting', 'Sent', 'Failed', 'Refused')");
                     });
             });
 
@@ -141,7 +219,7 @@ partial class NotificationsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("notice_id");
 
-                b.Property<Guid>("PhoneId")
+                b.Property<Guid?>("PhoneId")
                     .HasColumnType("uuid")
                     .HasColumnName("phone_id");
 
@@ -171,6 +249,15 @@ partial class NotificationsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<Guid>("AboutId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("about_id");
+
+                b.Property<string>("Channel")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("channel");
+
                 b.Property<Guid>("CustomerId")
                     .HasColumnType("uuid")
                     .HasColumnName("customer_id");
@@ -178,10 +265,6 @@ partial class NotificationsDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("MadeAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("made_at");
-
-                b.Property<Guid>("PaymentId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("payment_id");
 
                 b.Property<string>("Step")
                     .IsRequired()
@@ -191,11 +274,14 @@ partial class NotificationsDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_notices");
 
-                b.HasIndex("CustomerId", "PaymentId", "Step")
+                b.HasIndex("CustomerId", "AboutId", "Step", "Channel")
                     .IsUnique()
-                    .HasDatabaseName("ix_notices_customer_id_payment_id_step");
+                    .HasDatabaseName("ix_notices_customer_id_about_id_step_channel");
 
-                b.ToTable("notices", "notifications");
+                b.ToTable("notices", "notifications", t =>
+                    {
+                        t.HasCheckConstraint("ck_notices_channel", "channel in ('Phone', 'Email')");
+                    });
             });
 
         modelBuilder.Entity("Payzo.Server.Modules.Notifications.Telling.Message", b =>

@@ -10,7 +10,17 @@ export const NotificationsResponse = /*#__PURE__*/ zod.object({
   "moneyReceived": /*#__PURE__*/ zod.boolean(),
   "moneyReturned": /*#__PURE__*/ zod.boolean(),
   "isOnHere": /*#__PURE__*/ zod.boolean(),
-  "pushKey": /*#__PURE__*/ zod.string()
+  "pushKey": /*#__PURE__*/ zod.string(),
+  "email": /*#__PURE__*/ zod.union([/*#__PURE__*/ zod.null(),/*#__PURE__*/ zod.object({
+  "address": /*#__PURE__*/ zod.string(),
+  "getsReceipts": /*#__PURE__*/ zod.boolean(),
+  "takesMail": /*#__PURE__*/ zod.boolean()
+})]),
+  "newEmail": /*#__PURE__*/ zod.union([/*#__PURE__*/ zod.null(),/*#__PURE__*/ zod.object({
+  "address": /*#__PURE__*/ zod.string(),
+  "code": /*#__PURE__*/ zod.enum(['onItsWay', 'sent', 'over', 'notSent', 'refused']),
+  "askAgainAt": /*#__PURE__*/ zod.string()
+})])
 })
 
 export type NotificationsResponse = zod.input<typeof NotificationsResponse>;

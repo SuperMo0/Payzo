@@ -159,7 +159,7 @@ internal sealed class PretendMailServer : IAsyncDisposable
             return;
         }
 
-        while (await reader.ReadLineAsync(_stops.Token) is { } line)
+        while (await ReadLineAsync(reader) is { } line)
         {
             var (command, rest) = line.Split(' ', 2) is [var first, var second] ? (first.ToUpperInvariant(), second) : (line.ToUpperInvariant(), "");
             _said.Enqueue(command == "AUTH" ? "AUTH" : line);
@@ -259,7 +259,7 @@ internal sealed class PretendMailServer : IAsyncDisposable
     private async Task<string> ReadEmailAsync(StreamReader reader)
     {
         var email = new StringBuilder();
-        while (await reader.ReadLineAsync(_stops.Token) is { } line && line != ".")
+        while (await ReadLineAsync(reader) is { } line && line != ".")
         {
             email.Append(line.StartsWith('.') ? line[1..] : line).Append("\r\n");
         }
@@ -267,11 +267,28 @@ internal sealed class PretendMailServer : IAsyncDisposable
         return email.ToString();
     }
 
+    /// <summary>Only both signs together end a line (RFC 5321, 2.3.8). One of them alone stays in it, for <see cref="WhatIsWrongWith"/>.</summary>
+    private async Task<string?> ReadLineAsync(StreamReader reader)
+    {
+        var (line, one) = (new StringBuilder(), new char[1]);
+        while (await reader.ReadAsync(one, _stops.Token) == 1)
+        {
+            line.Append(one[0]);
+            if (one[0] == '\n' && line is [.., '\r', _])
+            {
+                return line.ToString(0, line.Length - 2);
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>What RFC 5322 doesn't allow: a line that is too long, or an email without a date or a sender, or with two of one kind.</summary>
     private static string? WhatIsWrongWith(string email)
     {
         var names = email.Split("\r\n\r\n")[0].Split("\r\n").Where(line => line.Length > 0 && !char.IsWhiteSpace(line[0])).Select(line => line.Split(':')[0]).ToList();
         return email.Split("\r\n").Any(line => line.Length > 998) ? "554 5.6.0 A line is too long"
+            : email.Split("\r\n").Any(line => line.Contains('\r', StringComparison.Ordinal) || line.Contains('\n', StringComparison.Ordinal)) ? "554 5.6.0 A line has no proper end"
             : ((string[])["Date", "From", "To", "Subject", "Message-Id"]).Any(needed => names.Count(name => name.Equals(needed, StringComparison.OrdinalIgnoreCase)) != 1)
                 ? "554 5.6.0 One of the headers is missing, or is there twice"
             : null;

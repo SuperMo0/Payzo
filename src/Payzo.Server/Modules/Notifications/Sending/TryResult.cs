@@ -1,7 +1,7 @@
 namespace Payzo.Server.Modules.Notifications.Sending;
 
 /// <summary>What became of one try to send something, to a phone or by email.</summary>
-internal enum SendOutcome
+internal enum TryOutcome
 {
     /// <summary>Whoever carries it took it.</summary>
     Taken,
@@ -21,4 +21,4 @@ internal enum SendOutcome
 
 /// <param name="Why">What went wrong, without anything about a person: a status or the kind of an exception, and never their text.</param>
 /// <param name="Wait">How long to leave them alone, if they said so.</param>
-internal sealed record SendResult(SendOutcome Outcome, string? Why = null, TimeSpan? Wait = null);
+internal sealed record TryResult(TryOutcome Outcome, string? Why = null, TimeSpan? Wait = null);

@@ -70,16 +70,16 @@ internal sealed class Teller(
         return text is null ? null : (text, words);
     }
 
-    private async Task<SendResult> SendAsync(ReachablePhone? phone, PushNotification notification, CancellationToken cancellationToken)
+    private async Task<TryResult> SendAsync(ReachablePhone? phone, PushNotification notification, CancellationToken cancellationToken)
     {
         // The person can have signed out there since we looked, while another phone was getting its message.
         if (phone is null || !await phones.HasAsync(phone.Id, cancellationToken))
         {
-            return new(SendOutcome.NotWanted);
+            return new(TryOutcome.NotWanted);
         }
 
         var result = await sender.SendAsync(phone, notification, cancellationToken);
-        if (result.Outcome == SendOutcome.Gone)
+        if (result.Outcome == TryOutcome.Gone)
         {
             await phones.ForgetAsync(phone.Id, cancellationToken);
         }

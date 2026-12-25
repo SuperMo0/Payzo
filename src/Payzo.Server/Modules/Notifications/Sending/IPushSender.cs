@@ -14,5 +14,5 @@ internal sealed record PushNotification(Guid Id, Guid Payment, string Json)
 /// <summary>Sends a notification to one phone. Whatever goes wrong there is an answer and no exception.</summary>
 internal interface IPushSender
 {
-    Task<SendResult> SendAsync(ReachablePhone phone, PushNotification notification, CancellationToken cancellationToken);
+    Task<TryResult> SendAsync(ReachablePhone phone, PushNotification notification, CancellationToken cancellationToken);
 }

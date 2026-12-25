@@ -243,7 +243,7 @@ public sealed class EmailTroubleTests(PayzoServer server)
     [Fact]
     public async Task Without_encryption_and_the_right_certificate_nothing_is_sent()
     {
-        await using var mail = new PretendMailServer(encryptsFromTheStart: false);
+        var mail = new PretendMailServer(encryptsFromTheStart: false); // the stage ends it
         await using var stage = await WorkerStage.StartAsync(server, "payzo_mail_in_the_open", mail);
         var (one, other) = (await SignUpAsync(stage), await SignUpAsync(stage));
 
