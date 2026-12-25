@@ -4,8 +4,9 @@ namespace Payzo.Server.Events;
 
 /// <param name="Unpublished">How many events Kafka doesn't have yet.</param>
 /// <param name="Oldest">How long the oldest of them has been waiting.</param>
+/// <param name="Untold">How many Kafka has brought about which somebody still has to be told. It is tried again.</param>
 /// <param name="SetAside">How many were tried too often, and wait for somebody to look at them.</param>
-internal sealed record EventCounts(long Unpublished, TimeSpan Oldest, long SetAside);
+internal sealed record EventCounts(long Unpublished, TimeSpan Oldest, long Untold, long SetAside);
 
 /// <summary>
 /// What the operator can see about events, with fixed names, because alarms are set on them (#56). The numbers stay up until the
@@ -26,6 +27,7 @@ internal sealed partial class EventsLog
         var meter = meters.Create(Meter);
         meter.CreateObservableGauge("payzo.events.unpublished", () => Now(counts => counts.Unpublished), description: "Saved events that Kafka doesn't have yet.");
         meter.CreateObservableGauge("payzo.events.oldest", () => Now(counts => counts.Oldest.TotalSeconds), unit: "s", description: "How long the oldest of them has been waiting.");
+        meter.CreateObservableGauge("payzo.events.untold", () => Now(counts => counts.Untold), description: "Events about which somebody still has to be told. For moments that is normal.");
         meter.CreateObservableGauge("payzo.events.set_aside", () => Now(counts => counts.SetAside), description: "Events that were tried too often. Somebody has to look at them.");
 
         // Nothing before the first count: a zero would say that all is well.

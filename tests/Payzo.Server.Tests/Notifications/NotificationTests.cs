@@ -236,6 +236,10 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         await WorkerStage.UntilAsync(() => Task.FromResult(broken.Tries > 0), () => Task.FromResult("Nobody has tried."));
         await WaitForTriesAsync(payment, 5); // the event has come again some times, and Apple wants to be left alone
         Assert.Equal(1, broken.Tries);
+        using (var metrics = new EventMetrics(_stage.Worker.Services))
+        {
+            await WorkerStage.UntilAsync(() => Task.FromResult(metrics.Read("payzo.events.untold") > 0), () => Task.FromResult("Nobody says that somebody still has to be told."));
+        }
 
         broken.Answers = null;
         _stage.Clock.Advance(TimeSpan.FromMinutes(11));
@@ -245,6 +249,7 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
 
         // The log says that something was wrong, and nothing about whose phone it is.
         Assert.Contains(_stage.Log.All, line => line.Contains("Couldn't send message", StringComparison.Ordinal) && line.Contains("503", StringComparison.Ordinal));
+        Assert.DoesNotContain(_stage.Log.All, line => line.Contains("executing the subscription method", StringComparison.Ordinal)); // CAP, once a minute
         Assert.DoesNotContain(_stage.Log.All, line => line.Contains(broken.Path, StringComparison.Ordinal) || line.Contains(payer.Name, StringComparison.Ordinal));
 
         Task WaitForTriesAsync(Guid id, int tries) => WorkerStage.UntilAsync(

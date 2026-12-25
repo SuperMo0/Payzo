@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics.Metrics;
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -167,4 +169,34 @@ internal sealed class WorkerStage : IAsyncDisposable
         await Server.DisposeAsync();
         await Push.DisposeAsync();
     }
+}
+
+/// <summary>Reads what the operator's screens would show.</summary>
+internal sealed class EventMetrics : IDisposable
+{
+    private readonly MeterListener _listener = new();
+    private readonly ConcurrentDictionary<string, double> _values = [];
+
+    public EventMetrics(IServiceProvider services)
+    {
+        var factory = services.GetRequiredService<IMeterFactory>();
+        _listener.InstrumentPublished = (instrument, listener) =>
+        {
+            if (instrument.Meter.Name == "Payzo.Events" && instrument.Meter.Scope == factory)
+            {
+                listener.EnableMeasurementEvents(instrument);
+            }
+        };
+        _listener.SetMeasurementEventCallback<long>((instrument, value, _, _) => _values[instrument.Name] = value);
+        _listener.SetMeasurementEventCallback<double>((instrument, value, _, _) => _values[instrument.Name] = value);
+        _listener.Start();
+    }
+
+    public double? Read(string name)
+    {
+        _listener.RecordObservableInstruments();
+        return _values.TryGetValue(name, out var value) ? value : null;
+    }
+
+    public void Dispose() => _listener.Dispose();
 }

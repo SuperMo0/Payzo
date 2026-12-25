@@ -60,5 +60,5 @@ On your own computer nothing goes to a real phone. What would, waits at <http://
 
 1. Start Payzo, and open <http://localhost:8025> in a second window. That's the inbox.
 2. The screen to switch messages on comes later. Until then, `web/e2e/tests/notifications.spec.ts` does what it will do. Run `pnpm test:browser notifications` in `web/`, and look into the test: it prints nothing, but you can read every step.
-3. Stop Kafka with `docker compose stop kafka`, and pay somebody. It works. Now look at `docker compose logs worker`: one line says that Kafka is away, and not a thousand.
+3. Stop Kafka with `docker compose stop kafka`, and pay somebody. It works. Now look at `docker compose logs worker`: a few lines say that Kafka is away, and not a thousand.
 4. Start it again with `docker compose start kafka`, and send everything of the last week once more: `docker compose run --rm worker events send-again`. Nobody gets anything twice.

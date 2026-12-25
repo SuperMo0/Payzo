@@ -23,6 +23,9 @@ internal static class EventsExtensions
         var services = builder.Services;
         // It says at every try that it can't reach Kafka. EventsLog says that once. Everything else that goes wrong there still counts.
         builder.Logging.AddFilter("DotNetCore.CAP.Internal.ConsumerRegister", level => level is >= LogLevel.Warning and not LogLevel.Critical);
+        // An error for every event that somebody still has to be told about, once a minute. Whoever tells them has said why, and
+        // payzo.events.untold says how many there are.
+        builder.Logging.AddFilter("DotNetCore.CAP.Internal.SubscribeExecutor", LogLevel.None);
         // Two lines for each event.
         builder.Logging.AddFilter("DotNetCore.CAP", LogLevel.Warning);
         builder.AddDatabase<EventsDbContext>(EventsDbContext.Schema);

@@ -32,7 +32,7 @@ This is all that `payzo_worker` can do. `RowLevelSecurityTests` compares it with
 | `events.received` | The same, and add |
 | `security.data_protection_keys` | Read. They are encrypted with a certificate |
 
-So it reaches no PIN, no cookie, no phone number, no bank account and no ledger, and changes nothing about a payment. The servers, for their part, can only add events, and can't read them or see whom the worker told what.
+So it reaches no PIN, no cookie, no phone number, no ledger, and of a bank account only the last digits in a record, and changes nothing about a payment. The servers, for their part, can only add events, and can't read them or see whom the worker told what.
 
 **What stays:** the worker can name any customer, so whoever takes it over can read everybody's records one after the other, if they know the ids. That is as with the servers.
 

@@ -53,10 +53,10 @@ Before a message goes out, the worker takes it for 30 seconds, so that no other 
 | **Kafka is down** | People pay as always. Events wait in the database, and the log says so once. When it is back, the worker notices within about half a minute |
 | **Kafka lost what it had** | `docker compose run --rm worker events send-again` gives it all events of the last 7 days again (ADR 0007). Whoever was told isn't told again |
 | **The worker is down** | The same as without Kafka. The next one goes on |
-| **Google or Apple is slow or down** | Each try ends after 10 seconds. The message is tried again after about a minute, then after twice as long each time, up to an hour, or as long as they ask for within that hour. Each of them has a circuit breaker of its own |
+| **Google or Apple is slow or down** | Each try ends after 10 seconds. The message is tried again after about a minute, then after twice as long each time, up to an hour, or as long as they ask for within that hour. Each of them has a circuit breaker of its own. After a long outage it takes a while until all have heard: CAP looks at 200 events a minute |
 | **A message can't be sent for a day** | Its event is set aside: the log says so as critical, and the metric `payzo.events.set_aside` stays up until somebody has looked. `events set-aside` lists them, and `events try-again` tries them once more. After 30 days they are deleted |
 
-`payzo.events.unpublished` and `payzo.events.oldest` say how many events wait for Kafka, and for how long. #56 sets alarms on all three.
+`payzo.events.unpublished` and `payzo.events.oldest` say how many events wait for Kafka, and for how long, and `payzo.events.untold` how many are here but not everybody has been told. #56 sets alarms on all four. CAP itself would write an error into the log for each of the last kind, once a minute. That is switched off.
 
 **Kafka is one small server** until real money, so it can lose what it already took. On a developer's computer it is `apache/kafka-native`, compiled ahead of time: it started in 0.3 seconds and took 192 MB, against 3.5 seconds and 276 MB for the usual image. Its makers offer it for development only, so staging and production get the usual one (#58).
 

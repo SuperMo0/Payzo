@@ -71,8 +71,10 @@ internal sealed class PublishEvents(IDataStorage storage, IMessageSender kafka, 
         var database = scope.ServiceProvider.GetRequiredService<EventsDbContext>();
         var waiting = await database.Published.Where(saved => saved.StatusName == StoredEvent.Waiting || saved.StatusName == StoredEvent.Failed)
             .GroupBy(_ => 1).Select(all => new { Count = all.LongCount(), Oldest = all.Min(saved => saved.Added) }).SingleOrDefaultAsync(cancellationToken);
+        var mostTries = options.Value.FailedRetryCount;
         return new(
             waiting?.Count ?? 0, waiting is null ? TimeSpan.Zero : DateTime.Now - waiting.Oldest,
-            await database.SetAside(options.Value.FailedRetryCount).LongCountAsync(cancellationToken));
+            await database.Received.LongCountAsync(received => (received.StatusName == StoredEvent.Waiting || received.StatusName == StoredEvent.Failed) && received.Retries < mostTries, cancellationToken),
+            await database.SetAside(mostTries).LongCountAsync(cancellationToken));
     }
 }
