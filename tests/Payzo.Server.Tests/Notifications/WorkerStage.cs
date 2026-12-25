@@ -69,13 +69,27 @@ internal sealed class WorkerStage : IAsyncDisposable
     private async Task<(string Name, string Value)[]> SettingsAsync() =>
         [("ConnectionStrings:Kafka", await _all.KafkaAsync()), ("Events:Prefix", Name), ("Events:TryAgainEvery", "00:00:01")];
 
+    /// <summary>
+    /// Stops the worker, as a release does. If it is just sending something, Polly waits for the end of that by the worker's own clock. So
+    /// that one goes on meanwhile, or this would never end.
+    /// </summary>
     public async Task StopWorkerAsync()
     {
-        if (_worker is not null)
+        if (_worker is not { } worker)
         {
-            await _worker.DisposeAsync();
-            _worker = null;
+            return;
         }
+
+        _worker = null;
+        var stops = Task.Run(async () => await worker.DisposeAsync(), CancellationToken.None);
+        await UntilAsync(
+            () =>
+            {
+                Clock.Advance(TimeSpan.FromSeconds(stops.IsCompleted ? 0 : 1));
+                return Task.FromResult(stops.IsCompleted);
+            },
+            () => Task.FromResult("The worker doesn't stop."));
+        await stops;
     }
 
     /// <summary>Runs <c>events …</c> as the operator does.</summary>
