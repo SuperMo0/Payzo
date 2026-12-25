@@ -83,13 +83,7 @@ public sealed class PayzoServer : IAsyncLifetime
     private static readonly string Hashing = KeysTests.NewHashingKey();
 
     /// <summary>Starts with the first test that needs it, because most don't.</summary>
-    private readonly Lazy<Task<KafkaContainer>> _kafka = new(async () =>
-    {
-        // The same image as compose.yaml.
-        var kafka = new KafkaBuilder("apache/kafka-native:4.4.0").WithEnvironment("KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS", "0").Build();
-        await kafka.StartAsync();
-        return kafka;
-    });
+    private readonly Lazy<Task<KafkaContainer>> _kafka = new(StartKafkaAsync);
 
     private RunningServer? _server;
     private TestBankServer? _bank;
@@ -165,6 +159,15 @@ public sealed class PayzoServer : IAsyncLifetime
     public RunningServer StartCarrying(
         (string Name, string Value) database, TimeProvider? clock = null, Action<IServiceCollection>? services = null, params (string Name, string Value)[] settings) =>
         new(AppDatabase, Redis, clock, port: 0, services, carriesPayments: true, [.. Settings, database, .. settings]);
+
+    /// <summary>Another Kafka, for a test that stops it. Dispose it.</summary>
+    public static async Task<KafkaContainer> StartKafkaAsync()
+    {
+        // The same image as compose.yaml.
+        var kafka = new KafkaBuilder("apache/kafka-native:4.4.0").WithEnvironment("KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS", "0").Build();
+        await kafka.StartAsync();
+        return kafka;
+    }
 
     /// <summary>Kafka, for all tests together. Each has names of its own there (<c>Events:Prefix</c>).</summary>
     public async Task<string> KafkaAsync() => (await _kafka.Value).GetBootstrapAddress();

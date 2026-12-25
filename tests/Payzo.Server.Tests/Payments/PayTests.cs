@@ -105,6 +105,7 @@ public sealed class PayTests(PayzoServer server)
     [InlineData("admin.audit_records")]
     [InlineData("events.published")]
     [InlineData("payments.records")]
+    [InlineData("payments.first_results")] // saved last, after the event
     public async Task A_payment_is_saved_whole_or_not_at_all(string broken)
     {
         var name = $"payzo_broken_{broken.Replace('.', '_')}";

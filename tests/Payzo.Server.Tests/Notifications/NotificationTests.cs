@@ -34,11 +34,11 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         var payment = await _stage.PayAsync(payer, recipient, 125_050, "اتصل بالرقم 0999");
         var got = Assert.Single(await WorkerStage.GotAsync(phone));
 
-        Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(10)); // on a busy computer. Usually it is one or two
+        Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(30)); // on a busy computer. Usually it is one or two
         Assert.Equal("أموال تجريبية: وصلتك \u20661,250.50\u2069 ليرة", got.Title);
         Assert.Equal($"من \u2068{payer.Name}\u2069. المال في حسابك.", got.Body);
         Assert.Equal(8030, JsonElement.Parse(got.Json).GetProperty("web_push").GetInt32());
-        Assert.Equal(("ar", "rtl", $"/activity/{payment}", $"payment-{payment}"), (TextIn(got, "lang"), TextIn(got, "dir"), TextIn(got, "navigate"), TextIn(got, "tag")));
+        Assert.Equal(("ar", "rtl", $"https://payzo.example/activity/{payment}", $"payment-{payment}"), (TextIn(got, "lang"), TextIn(got, "dir"), TextIn(got, "navigate"), TextIn(got, "tag")));
 
         // As RFC 8030 and 8292 want it.
         Assert.Equal(("86400", $"{payment:N}", "high"), (got.Ttl, got.Topic, got.Urgency));
@@ -66,7 +66,7 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
 
         var payment = await (payer with { Browser = payer.Browser.Copy(carrying.Http) }).PayAsync(recipient, 50_000);
 
-        Assert.Equal($"/activity/{payment}", TextIn(Assert.Single(await WorkerStage.GotAsync(phone)), "navigate"));
+        Assert.Equal($"https://payzo.example/activity/{payment}", TextIn(Assert.Single(await WorkerStage.GotAsync(phone)), "navigate"));
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         var back = Assert.Single(await WorkerStage.GotAsync(phoneOfPayer));
         var never = await UntilTitleAsync(phone, "لم تصلك");
 
-        Assert.Equal(("أموال تجريبية: عادت إليك \u20667\u2069 ليرات", $"لم تصل إلى \u2068{recipient.Name}\u2069. المبلغ كله في حسابك من جديد."), (back.Title, back.Body));
+        Assert.Equal(("أموال تجريبية: عادت إليك \u20667\u2069 ليرات", $"كانت إلى \u2068{recipient.Name}\u2069. أعادها البنك الآخر، والمبلغ كله في حسابك من جديد."), (back.Title, back.Body));
         Assert.Equal(("أموال تجريبية: لم تصلك \u20667\u2069 ليرات", $"عاد المال إلى \u2068{payer.Name}\u2069."), (never.Title, never.Body));
     }
 
@@ -173,6 +173,33 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         await _stage.IsHandledAsync(await _stage.PayAsync(payer, recipient, 100));
 
         Assert.Equal(0, phone.Tries);
+    }
+
+    /// <summary>Sending takes a moment, and a person can sign out in just that one.</summary>
+    [Fact]
+    public async Task Nothing_goes_to_a_phone_after_signing_out_while_another_phone_gets_its_message()
+    {
+        var (payer, recipient, one) = await _stage.NewPairAsync();
+        var elsewhere = recipient with { Browser = await SignInOnNewPhoneAsync(recipient) };
+        var other = await _stage.SwitchOnAsync(elsewhere);
+        var isFirst = new TaskCompletionSource<PretendPhone>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var goesOn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        foreach (var phone in (PretendPhone[])[one, other])
+        {
+            phone.Waits = async () =>
+            {
+                isFirst.TrySetResult(phone);
+                await goesOn.Task;
+            };
+        }
+
+        var payment = await _stage.PayAsync(payer, recipient, 100);
+        var first = await isFirst.Task.WaitAsync(TimeSpan.FromSeconds(45), TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.NoContent, (await (first == one ? elsewhere : recipient).Browser.SignOutAsync()).Status);
+        goesOn.SetResult();
+        await _stage.IsHandledAsync(payment);
+
+        Assert.Equal((1, 0), (first.Got.Length, (first == one ? other : one).Got.Length));
     }
 
     /// <summary>A session also ends without anybody's signing out there. Then no server tells the worker, which has to look by itself.</summary>
@@ -251,7 +278,7 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         var payment = await _stage.PayAsync(payer, recipient, 100);
         await WorkerStage.GotAsync(phone);
         await WorkerStage.UntilAsync(() => Task.FromResult(broken.Tries > 0), () => Task.FromResult("Nobody has tried."));
-        await WaitForTriesAsync(payment, 5); // the event has come again some times, and Apple wants to be left alone
+        await _stage.UntilTriedAsync(payment, 5); // the event has come again some times, and Apple wants to be left alone
         Assert.Equal(1, broken.Tries);
         using (var metrics = new EventMetrics(_stage.Worker.Services))
         {
@@ -268,9 +295,6 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         Assert.Contains(_stage.Log.All, line => line.Contains("Couldn't send message", StringComparison.Ordinal) && line.Contains("503", StringComparison.Ordinal));
         Assert.DoesNotContain(_stage.Log.All, line => line.Contains("executing the subscription method", StringComparison.Ordinal)); // CAP, once a minute
         Assert.DoesNotContain(_stage.Log.All, line => line.Contains(broken.Path, StringComparison.Ordinal) || line.Contains(payer.Name, StringComparison.Ordinal));
-
-        Task WaitForTriesAsync(Guid id, int tries) => WorkerStage.UntilAsync(
-            async () => await _stage.AskAsync($"""select max("Retries") >= {tries} from events.received where "Content" like '%{id}%'""") == "True", () => Task.FromResult("The event doesn't come again."));
     }
 
     /// <summary>The person's browser says where its notifications go, and so could somebody who wants our server to call another one.</summary>

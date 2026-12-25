@@ -104,6 +104,13 @@ internal sealed class PretendPushService : IAsyncDisposable
         {
             phone.CountTry();
             answer(response);
+            if (phone.NeverStopsTalking)
+            {
+                await response.WriteAsync("No. And another thing: ", request.HttpContext.RequestAborted);
+                await response.Body.FlushAsync(request.HttpContext.RequestAborted);
+                await Task.Delay(Timeout.Infinite, request.HttpContext.RequestAborted).ContinueWith(_ => { }, TaskScheduler.Default);
+            }
+
             return;
         }
 
@@ -151,6 +158,9 @@ internal sealed class PretendPhone : IDisposable
 
     /// <summary>What the service says instead of taking a notification.</summary>
     public Action<HttpResponse>? Answers { get; set; }
+
+    /// <summary>Whether the service begins to explain why, and never comes to an end.</summary>
+    public bool NeverStopsTalking { get; set; }
 
     /// <summary>What the service waits for before it takes a notification.</summary>
     public Func<Task>? Waits { get; set; }

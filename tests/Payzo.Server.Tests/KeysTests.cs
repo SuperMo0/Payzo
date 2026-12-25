@@ -87,6 +87,18 @@ public sealed class KeysTests(PayzoServer server)
         Assert.DoesNotContain("BEGIN", printed, StringComparison.Ordinal);
     }
 
+    /// <summary>It never talks to banks and sends no codes, so whoever breaks into it finds nothing for that.</summary>
+    [Fact]
+    public async Task The_worker_needs_no_secret_that_only_the_servers_use()
+    {
+        var printed = await server.RefusesToStartInProductionAsync(("RunsAs", "Worker"));
+
+        Assert.All(
+            (string[])["Keys:DataProtection:0 is missing", "Keys:Hashing is missing", "Keys:Push:0 is missing", "SignIn:PublicAddress has to be"],
+            wrong => Assert.Contains(wrong, printed, StringComparison.Ordinal));
+        Assert.All((string[])["Keys:Bank", "CodeSender", "Telegram", "Passkeys"], other => Assert.DoesNotContain(other, printed, StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData(null, "The CodeSender field is required")]
     [InlineData("7", "The field CodeSender is invalid")]

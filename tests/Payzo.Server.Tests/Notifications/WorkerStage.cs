@@ -44,10 +44,11 @@ internal sealed class WorkerStage : IAsyncDisposable
     /// <param name="all">What all tests share.</param>
     /// <param name="name">A name that no other test has.</param>
     /// <param name="isWorking">Whether the worker runs from the start.</param>
-    public static async Task<WorkerStage> StartAsync(PayzoServer all, string name, bool isWorking = true)
+    /// <param name="settings">What the server has besides the usual ones.</param>
+    public static async Task<WorkerStage> StartAsync(PayzoServer all, string name, bool isWorking = true, params (string Name, string Value)[] settings)
     {
         var database = await all.NewDatabaseAsync(name);
-        var stage = new WorkerStage(all, name, await PretendPushService.StartAsync(), all.Start(settings: [database, ("Events:Prefix", name)]));
+        var stage = new WorkerStage(all, name, await PretendPushService.StartAsync(), all.Start(settings: [database, ("Events:Prefix", name), .. settings]));
         if (isWorking)
         {
             await stage.StartWorkerAsync();
@@ -156,6 +157,11 @@ internal sealed class WorkerStage : IAsyncDisposable
         async () => await AskAsync(
             $"""select count(*) >= {times} from events.received where "StatusName" = 'Succeeded' and "Content" like '%{payment}","Step":"{step.ToText()}"%'""") == "True",
         async () => $"The worker isn't done with {step} of {payment}: {await AskAsync("select string_agg(concat_ws(' ', \"StatusName\", \"Retries\", \"Content\"), E'\\n') from events.received")} {string.Join('\n', Log.All)}");
+
+    /// <summary>Waits until the worker has tried this often to tell people that a payment is completed.</summary>
+    public Task UntilTriedAsync(Guid payment, int tries) => UntilAsync(
+        async () => await AskAsync($"""select max("Retries") >= {tries} from events.received where "Content" like '%{payment}","Step":"completed"%'""") == "True",
+        () => Task.FromResult($"The event about {payment} doesn't come {tries} times."));
 
     /// <summary>Waits for a condition, and says what is there instead if it never comes.</summary>
     public static async Task UntilAsync(Func<Task<bool>> isSo, Func<Task<string>> otherwise)
