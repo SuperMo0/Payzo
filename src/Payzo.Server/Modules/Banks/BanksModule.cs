@@ -9,6 +9,7 @@ using Payzo.Server.Modules.Banks.Keeping;
 using Payzo.Server.Modules.Banks.Keys;
 using Payzo.Server.Modules.Banks.Linking;
 using Payzo.Server.Modules.Banks.Paying;
+using Payzo.Server.Operations;
 using Quartz;
 
 namespace Payzo.Server.Modules.Banks;
@@ -21,9 +22,13 @@ internal sealed partial class BanksModule : IModule
         builder.AddModuleDatabase<BanksDbContext>(BanksDbContext.Schema);
         builder.Services.AddOptions<BanksSettings>().BindConfiguration(BanksSettings.Section, OrSayWhatIsWrong).ValidateDataAnnotations().ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<BanksSettings>, BanksSettings.Validator>();
-        builder.Services.AddSingleton<IBankingKeys, BankingKeysFromSettings>();
         builder.Services.AddSingleton<IMoney, Money>();
+        if (builder.IsWorker())
+        {
+            return; // it only asks whether the money is real, and has none of the keys for banks
+        }
 
+        builder.Services.AddSingleton<IBankingKeys, BankingKeysFromSettings>();
         builder.Services.AddSingleton<SignedMessages>();
         builder.Services.AddSingleton<PublishedKeys>();
         builder.AddGateways();

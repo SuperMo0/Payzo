@@ -40,6 +40,15 @@
         "resolved": "0.11.6",
         "contentHash": "f33RkDtZO8VlGXCtmQIviOtxgnUdym9xx/b1p9h91CRGOsJFxCFOFK1FDbVt1OCf1aWwYejUFa2MOQyFWTFjbA=="
       },
+      "Testcontainers.Kafka": {
+        "type": "Direct",
+        "requested": "[4.17.0, )",
+        "resolved": "4.17.0",
+        "contentHash": "Xh3vvVZk8mXNLt9+svO1VWMtv7BYKMvZctpzHe3PS386RcPtGaj12JsNdR2BfdpsILo0pm51bu7yTyaGQ+brtA==",
+        "dependencies": {
+          "Testcontainers": "4.17.0"
+        }
+      },
       "Testcontainers.PostgreSql": {
         "type": "Direct",
         "requested": "[4.17.0, )",
@@ -81,6 +90,14 @@
         "type": "Transitive",
         "resolved": "2.7.0",
         "contentHash": "U+12df8UEWHgBi04YVf/Lgi2dy3SItlIYvHjjEVa/BngCQIzDCDRBk50DDByCfDvSbe5pRNFr3b7UrVK2kMcLw=="
+      },
+      "Confluent.Kafka": {
+        "type": "Transitive",
+        "resolved": "2.16.0",
+        "contentHash": "BREXaSYr9BrXpaJ7S4TTSIhI6q5amIjxoxJGbvKLQjAG/08hs223UDt60j42JdCgtD+aFYuduG/oP/tHqNJt8w==",
+        "dependencies": {
+          "librdkafka.redist": "2.16.0"
+        }
       },
       "CycleDetection": {
         "type": "Transitive",
@@ -153,6 +170,16 @@
         "type": "Transitive",
         "resolved": "2026.2.0",
         "contentHash": "drvAEaI7Xf4wU6dx4UTB9MoZWXZlraaQ0qoeThPQ411FxNhId7QdUTukIC9I8aUHP0ycAaGwZNKqSvfOZQvUlg=="
+      },
+      "Lib.Net.Http.EncryptedContentEncoding": {
+        "type": "Transitive",
+        "resolved": "2.1.1",
+        "contentHash": "n+CuGyBCZ9zLT3p39sab1bSL2FRCoXHXUM/T7jXwZlibOE+mASOqXcKD9LzNjH+VZTdA0mn02EdBww06DzD9IA=="
+      },
+      "librdkafka.redist": {
+        "type": "Transitive",
+        "resolved": "2.16.0",
+        "contentHash": "cr/wX7+G/rqOwN88Imxxco+OMGG6XslgSFh9xMb3utHY7/iWfssD2AY9MF7rsGdGm+mGuRw+1IQ+Zslris9IoQ=="
       },
       "libsodium": {
         "type": "Transitive",
@@ -609,6 +636,11 @@
         "resolved": "5.0.0",
         "contentHash": "dDoKi0PnDz31yAyETfRntsLArTlVAVzUzCIvvEDsDsucrl33Dl8pIJG06ePTJTI3tGpeyHS9Cq7Foc/s4EeKcg=="
       },
+      "MimeKit.Core": {
+        "type": "Transitive",
+        "resolved": "5.1.1",
+        "contentHash": "qxMi1kECCCG07Z/Yogvc1TXRNTJvpDhV2j4blHmpm4Ddjsacj6iKqb6WopMBf14zOCpCjPWDi0GciAp8MCj9tw=="
+      },
       "Newtonsoft.Json": {
         "type": "Transitive",
         "resolved": "13.0.4",
@@ -908,7 +940,12 @@
           "Altcha": "[1.2.0, )",
           "AspNetCore.HealthChecks.NpgSql": "[9.0.0, )",
           "BankMessages": "[1.0.0, )",
+          "DotNetCore.CAP": "[10.1.0, )",
+          "DotNetCore.CAP.Kafka": "[10.1.0, )",
+          "DotNetCore.CAP.PostgreSql": "[10.1.0, )",
           "EFCore.NamingConventions": "[11.0.0, )",
+          "Lib.Net.Http.WebPush": "[3.3.1, )",
+          "MailKit": "[5.1.1, )",
           "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": "[11.0.1, )",
           "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[11.0.1, )",
           "Microsoft.AspNetCore.OpenApi": "[11.0.1, )",
@@ -957,6 +994,33 @@
           "Npgsql": "8.0.3"
         }
       },
+      "DotNetCore.CAP": {
+        "type": "CentralTransitive",
+        "requested": "[10.1.0, )",
+        "resolved": "10.1.0",
+        "contentHash": "ktSDDnuPqZ4AnOqYVPaxLWmc/CbgU9PNfDj9kSAZcqVHTYW3qaRwkJHU06TafP1/rwMrqFT351KD1sPWcLriTQ=="
+      },
+      "DotNetCore.CAP.Kafka": {
+        "type": "CentralTransitive",
+        "requested": "[10.1.0, )",
+        "resolved": "10.1.0",
+        "contentHash": "bt3lXuWsOk0T0jsalR6pWHFWkHEbbzs7A8OK4vaeJMDXnJGUV883BYLE0pOn9WSb+AYQ/fhdKlMuMS3qoxuXVg==",
+        "dependencies": {
+          "Confluent.Kafka": "2.16.0",
+          "DotNetCore.CAP": "10.1.0"
+        }
+      },
+      "DotNetCore.CAP.PostgreSql": {
+        "type": "CentralTransitive",
+        "requested": "[10.1.0, )",
+        "resolved": "10.1.0",
+        "contentHash": "iHsElkiQVhW+Md0zkZaY3lAlGeasDfST890J0pXgT0yNHlhsnIgzEHl7FZYIiBEE+jtPxMugnU6zJI0ADqw82A==",
+        "dependencies": {
+          "DotNetCore.CAP": "10.1.0",
+          "Microsoft.EntityFrameworkCore.Relational": "10.0.0",
+          "Npgsql": "10.0.2"
+        }
+      },
       "EFCore.NamingConventions": {
         "type": "CentralTransitive",
         "requested": "[11.0.0, )",
@@ -967,11 +1031,29 @@
           "Microsoft.EntityFrameworkCore.Relational": "[11.0.0, 12.0.0)"
         }
       },
+      "Lib.Net.Http.WebPush": {
+        "type": "CentralTransitive",
+        "requested": "[3.3.1, )",
+        "resolved": "3.3.1",
+        "contentHash": "5ByiHRcY3lF/4LA7ZbgzBEUmX6oYlPTS1NzXEom3uvT7wFHeZ8Q9DOQcPG6awFqS8yGUuyTvxrHyBzTOwe8Fpg==",
+        "dependencies": {
+          "Lib.Net.Http.EncryptedContentEncoding": "2.1.1"
+        }
+      },
       "libphonenumber-csharp": {
         "type": "CentralTransitive",
         "requested": "[9.0.45, )",
         "resolved": "9.0.45",
         "contentHash": "yN1v+qXJ414oJYnMgJZ3xrzPzj6FQ0Vbi8FxMZOrHhO8NJzH6nCc23miBkHN4QrX+ND6yADGkpLDWrLSmGZySg=="
+      },
+      "MailKit": {
+        "type": "CentralTransitive",
+        "requested": "[5.1.1, )",
+        "resolved": "5.1.1",
+        "contentHash": "vcOmgTo5AFVOWpUt356YU+eUcg7s+3xecSgMDegLJaXeQ8L68QWxQFAS+kPNvDZddMjoGhWuWSPxlGDCDLsNrg==",
+        "dependencies": {
+          "MimeKit.Core": "5.1.1"
+        }
       },
       "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": {
         "type": "CentralTransitive",

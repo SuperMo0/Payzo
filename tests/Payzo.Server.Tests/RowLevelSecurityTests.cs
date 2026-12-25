@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts;
+using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Modules.Payments.Paying;
 using Payzo.Server.Tests.Accounts;
@@ -31,12 +32,29 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         "banks.kept_messages", // encrypted for a key that no server has, and the server reads only a sender, a number and a hash
         "admin.audit_records", "admin.__ef_migrations_history", // ids, amounts and reasons, for staff and for whoever checks the books
         "ledger.entries", "ledger.lines", "ledger.__ef_migrations_history", // which banks, never which person
-        "payments.events", "payments.__ef_migrations_history", // that something happened to a payment, and not whose it is
+        "events.published", "events.received", "events.__ef_migrations_history", // that something happened to a payment, and not whose it is
+        "payments.events", "payments.__ef_migrations_history", // the same, from before events.published
+        "notifications.phone_addresses", "notifications.__ef_migrations_history", // which phone has an address now, as a hash, and not whose phone it is
         "security.data_protection_keys", "security.__ef_migrations_history",
     ];
 
-    /// <summary>Every other way to see a row. Think hard before adding one.</summary>
-    private static readonly string[] OtherDoors = ["accounts.customers: sign_in (SELECT)", "payments.payments: unfinished (SELECT)", "accounts.sessions: session_key (SELECT)"];
+    /// <summary>
+    /// Every other way to see a row, and who has it. Think hard before adding one. The worker's own ways are as narrow as those of the
+    /// servers: <see cref="RowLevelSecurity.ShowRowsToWorker"/>, and one payment whose id it knows.
+    /// </summary>
+    private static readonly string[] OtherDoors =
+    [
+        "accounts.customers: sign_in (SELECT) payzo_app",
+        "accounts.sessions: own_rows_for_worker (ALL) payzo_worker",
+        "accounts.sessions: session_key (SELECT) payzo_app",
+        "notifications.choices: own_rows_for_worker (ALL) payzo_worker",
+        "notifications.messages: own_rows_for_worker (ALL) payzo_worker",
+        "notifications.notices: own_rows_for_worker (ALL) payzo_worker",
+        "notifications.phones: own_rows_for_worker (ALL) payzo_worker",
+        "payments.payments: announced (SELECT) payzo_worker",
+        "payments.payments: unfinished (SELECT) payzo_app",
+        "payments.records: own_rows_for_worker (ALL) payzo_worker",
+    ];
 
     private static CancellationToken Cancelled => TestContext.Current.CancellationToken;
 
@@ -194,12 +212,15 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
     }
 
     /// <summary>
-    /// Two things can show somebody the rows of others: that door, and a transaction that changes its customer in the middle. Each has
-    /// one place that needs it.
+    /// Three things can show somebody the rows of others: that door, the one for whoever tells people about a payment, and a transaction
+    /// that changes its customer in the middle. Each has one place that needs it.
     /// </summary>
     [Fact]
-    public void Only_two_places_look_beyond_the_current_customer()
+    public void Only_three_places_look_beyond_the_current_customer()
     {
+        Assert.Equal(
+            [nameof(PaymentNewsReader)],
+            ServerCode.TypesThat((_, instruction) => instruction.Operand is string text && text.Contains(PaymentNewsReader.AnnouncedSetting, StringComparison.Ordinal)));
         Assert.Equal(
             [nameof(CarryPayments)],
             ServerCode.TypesThat((_, instruction) => instruction.Operand is string text && text.Contains(CarryPayments.LooksForUnfinishedSetting, StringComparison.Ordinal)));
@@ -242,8 +263,14 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
 
         var policies = await AskAsync(connection,
             """
-            select string_agg(format('%s.%s: %s (%s)', schemaname, tablename, policyname, cmd), ';' order by tablename, policyname)
+            select string_agg(format('%s.%s: %s (%s) %s', schemaname, tablename, policyname, cmd, array_to_string(roles, ' ')), ';' order by schemaname collate "C", tablename collate "C", policyname collate "C")
             from pg_policies where policyname <> 'own_rows'
+            """);
+        // All of the worker's own ways ask the same question, and it is the one that the servers' ask.
+        var workersOwnQuestions = await AskAsync(connection,
+            """
+            select string_agg(distinct w.qual || coalesce(w.with_check, ''), ';') || ' ' || bool_and(w.qual = o.qual)
+            from pg_policies w join pg_policies o using (schemaname, tablename) where w.policyname = 'own_rows_for_worker' and o.policyname = 'own_rows'
             """);
         var functionsWithMoreRights = await AskAsync(connection,
             """
@@ -252,19 +279,22 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
             """);
 
         Assert.Equal(string.Join(';', OtherDoors), policies);
+        Assert.Equal("(customer_id = ( SELECT (NULLIF(current_setting('payzo.customer_id'::text, true), ''::text))::uuid AS \"nullif\")) true", workersOwnQuestions);
         Assert.Equal("", functionsWithMoreRights);
     }
 
-    [Fact]
-    public async Task The_server_signs_in_as_somebody_who_cannot_get_around_this()
+    [Theory]
+    [InlineData("payzo_app")]
+    [InlineData("payzo_worker")]
+    public async Task The_server_and_the_worker_sign_in_as_somebody_who_cannot_get_around_this(string user)
     {
-        await using var connection = await OpenAsync(server.AppDatabase);
+        await using var connection = await OpenAsync(user == "payzo_app" ? server.AppDatabase : server.WorkerDatabase());
 
-        Assert.Equal("payzo_app", await AskAsync(connection, "select current_user"));
+        Assert.Equal(user, await AskAsync(connection, "select current_user"));
         Assert.Equal("f f f f", await AskAsync(connection,
             "select concat_ws(' ', rolsuper, rolbypassrls, rolcreaterole, rolcreatedb) from pg_roles where rolname = current_user"));
-        Assert.Equal("0", await AskAsync(connection, "select count(*) from pg_auth_members where member = 'payzo_app'::regrole"));
-        Assert.Equal("0", await AskAsync(connection, "select count(*) from pg_class where relowner = 'payzo_app'::regrole"));
+        Assert.Equal("0", await AskAsync(connection, "select count(*) from pg_auth_members where member = current_user::regrole"));
+        Assert.Equal("0", await AskAsync(connection, "select count(*) from pg_class where relowner = current_user::regrole"));
 
         // These two rights go around the policies.
         Assert.Equal("", await AskAsync(connection,
@@ -273,6 +303,51 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
             where c.relkind in ('r', 'p') and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg_toast%'
               and (has_table_privilege(c.oid, 'TRUNCATE') or has_table_privilege(c.oid, 'REFERENCES'))
             """));
+    }
+
+    /// <summary>
+    /// Everything that the worker can do in the database, by each table and column. docs/adr/0001-row-level-security.md has the same list. It
+    /// needs none of an account's number, a cookie, a PIN or an amount in <c>payments.payments</c>, and changes nothing about a payment.
+    /// </summary>
+    private static readonly string[] RightsOfTheWorker =
+    [
+        "accounts.sessions: SELECT (id, customer_id, signed_in_at, last_used_at)",
+        "events.published: DELETE, SELECT",
+        "events.published: UPDATE (Content, Retries, ExpiresAt, StatusName)",
+        "events.received: DELETE, INSERT, SELECT",
+        "events.received: UPDATE (Content, Retries, ExpiresAt, StatusName)",
+        "notifications.choices: SELECT",
+        "notifications.messages: INSERT, SELECT",
+        "notifications.messages: UPDATE (tries, not_before, sent_at, dropped_at)",
+        "notifications.notices: DELETE, INSERT, SELECT",
+        "notifications.phone_addresses: DELETE, SELECT",
+        "notifications.phones: DELETE, SELECT",
+        "payments.payments: SELECT (id, customer_id, recipient_id)",
+        "payments.records: SELECT",
+        "security.data_protection_keys: SELECT",
+    ];
+
+    [Fact]
+    public async Task The_worker_can_do_exactly_this_and_nothing_more()
+    {
+        await using var connection = await OpenAsync(server.WorkerDatabase());
+
+        var rights = await AskAsync(connection,
+            """
+            with tables as (
+              select c.oid, format('%s.%s', n.nspname, c.relname) as name from pg_class c join pg_namespace n on n.oid = c.relnamespace
+              where c.relkind in ('r', 'p', 'v', 'm', 'f') and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg_toast%')
+            select string_agg(line, ';' order by line collate "C") from (
+              select format('%s: %s', name, string_agg(what, ', ' order by what)) as line
+              from tables, unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) what
+              where has_table_privilege(oid, what) group by name
+              union all
+              select format('%s: %s (%s)', name, what, string_agg(attname, ', ' order by attnum))
+              from tables join pg_attribute on attrelid = oid and attnum > 0 and not attisdropped, unnest(array['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) what
+              where has_column_privilege(oid, attnum, what) and not has_table_privilege(oid, what) group by name, what) lines
+            """);
+
+        Assert.Equal(RightsOfTheWorker, rights.Split(';'));
     }
 
     /// <summary>A table that a migration protects as it should. Its policy is what those of all others have to be.</summary>

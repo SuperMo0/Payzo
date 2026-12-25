@@ -17,8 +17,8 @@ export function compose(...args: string[]) {
 
 /**
  * Starts the whole stack the way a developer does, but under its own name and on free ports, so
- * several checkouts can run their tests at once. Set PAYZO_URL, PAYZO_HTTPS_URL and PAYZO_TRACES_URL to
- * test a stack that is already running.
+ * several checkouts can run their tests at once. Set PAYZO_URL, PAYZO_HTTPS_URL, PAYZO_TRACES_URL
+ * and PAYZO_INBOX_URL to test a stack that is already running.
  */
 export default async function startStack() {
   if (process.env.PAYZO_URL) return
@@ -30,6 +30,7 @@ export default async function startStack() {
   process.env.PAYZO_HTTPS_PORT = await freePort()
   process.env.PAYZO_BANK_PORT = await freePort()
   process.env.PAYZO_TRACES_PORT = "0"
+  process.env.PAYZO_INBOX_PORT = "0"
   const stop = () => compose("down", "--volumes", "--rmi", "local")
   try {
     compose("up", "--build", "--wait")
@@ -45,6 +46,7 @@ export default async function startStack() {
   process.env.PAYZO_URL = `http://${address("web", "8080")}`
   process.env.PAYZO_HTTPS_URL = `https://${address("https", "8443")}`
   process.env.PAYZO_TRACES_URL = `http://${address("traces", "3000")}`
+  process.env.PAYZO_INBOX_URL = `http://${address("inbox", "8025")}`
   return stop
 }
 

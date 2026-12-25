@@ -41,6 +41,7 @@ public sealed class AccessTests(PayzoServer server)
     public static TheoryData<string, string, string?> Changes => new()
     {
         { "DELETE", "/me/passkey", null },
+        { "DELETE", "/notifications/phone", null },
         { "DELETE", "/session", null },
         { "POST", "/account-removals", """{ "account": "01938f00-0000-7000-8000-000000000001", "pin": "481516" }""" },
         { "POST", "/account-removals/options", """{ "account": "01938f00-0000-7000-8000-000000000001" }""" },
@@ -65,6 +66,9 @@ public sealed class AccessTests(PayzoServer server)
         { "POST", "/telegram/reports", "{}" },
         { "PUT", "/me/passkey", """{ "passkey": {} }""" },
         { "PUT", "/me/pin", """{ "pin": "730264" }""" },
+        { "PUT", "/notifications", """{ "moneyReceived": true, "moneyReturned": true }""" },
+        { "PUT", "/notifications/language", """{ "language": "en" }""" },
+        { "PUT", "/notifications/phone", """{ "pushKey": "a", "subscription": { "endpoint": "https://fcm.googleapis.com/a", "keys": { "p256dh": "a", "auth": "b" } } }""" },
         { "PUT", "/receiving-account", """{ "account": "01938f00-0000-7000-8000-000000000001", "pin": "481516" }""" },
     };
 

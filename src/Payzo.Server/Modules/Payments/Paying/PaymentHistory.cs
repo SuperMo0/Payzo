@@ -40,32 +40,6 @@ internal sealed class PaymentStep
 }
 
 /// <summary>
-/// Something that others will want to know, such as whoever sends notifications (#39). It is saved with what happened, so none
-/// is ever lost, and none is about a payment that wasn't saved. It holds only ids.
-/// </summary>
-internal sealed class PaymentEvent
-{
-    public required Guid Id { get; init; }
-
-    /// <summary>Such as <c>payment.completed</c>.</summary>
-    public required string Kind { get; init; }
-
-    public required Guid PaymentId { get; init; }
-
-    public required DateTimeOffset At { get; init; }
-
-    internal sealed class Configuration : IEntityTypeConfiguration<PaymentEvent>
-    {
-        public void Configure(EntityTypeBuilder<PaymentEvent> builder)
-        {
-            builder.ToTable("events");
-            builder.Property(one => one.Id).ValueGeneratedNever();
-            builder.HasIndex(one => one.PaymentId);
-        }
-    }
-}
-
-/// <summary>
 /// Something about a payment that people have to look at. Each reason is reported once for a payment. #48 makes a case of it.
 /// </summary>
 internal sealed class PaymentReport

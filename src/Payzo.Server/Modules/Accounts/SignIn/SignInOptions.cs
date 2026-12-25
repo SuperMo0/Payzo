@@ -2,13 +2,14 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Modules.Accounts.Codes.Providers;
 using Payzo.Server.Modules.Accounts.Customers;
+using Payzo.Server.Operations;
 
 namespace Payzo.Server.Modules.Accounts.SignIn;
 
 /// <summary>Who may sign up, and how their codes are sent. Checked at start-up.</summary>
 internal sealed class SignInOptions
 {
-    public const string Section = "SignIn";
+    public const string Section = OwnWebsite.Section;
 
     /// <summary>Only mobile numbers of this country are accepted: a two-letter code (ISO 3166-1).</summary>
     [Required]
@@ -75,13 +76,9 @@ internal sealed class SignInOptions
                 ? ValidateOptionsResult.Fail($"{Section}:Country is not a country's two-letter code")
                 : options.CodeSender == SignIn.CodeSender.DeveloperInbox && !environment.IsDevelopment()
                     ? ValidateOptionsResult.Fail($"{Section}:CodeSender can't be the developer inbox outside a developer's own computer: anybody could read the codes there")
-                : !IsWebsite(options.PublicAddress)
-                    ? ValidateOptionsResult.Fail($"{Section}:PublicAddress has to be Payzo's own address, such as https://payzo.example")
+                : !OwnWebsite.IsGood(options.PublicAddress, environment)
+                    ? ValidateOptionsResult.Fail(OwnWebsite.Wrong)
                     : ValidateOptionsResult.Success;
-
-        private bool IsWebsite(Uri? address) =>
-            address is not null && address.IsAbsoluteUri && address.PathAndQuery == "/"
-            && (address.Scheme == Uri.UriSchemeHttps || (address.Scheme == Uri.UriSchemeHttp && environment.IsDevelopment()));
     }
 }
 

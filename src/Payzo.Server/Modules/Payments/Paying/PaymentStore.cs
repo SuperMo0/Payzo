@@ -2,12 +2,14 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
+using Payzo.Server.Events;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Admin.Contracts;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Ledger.Contracts;
 using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Modules.Payments.Carrying;
+using Payzo.Server.Modules.Payments.Contracts;
 using Payzo.Server.Modules.Payments.Intents;
 using Payzo.Server.Modules.Payments.Limits;
 using Payzo.Server.Modules.Payments.Repeats;
@@ -30,7 +32,7 @@ internal sealed record NextStep(
 /// what both people see are saved together or not at all. No bank is called in here.
 /// </summary>
 internal sealed class PaymentStore(
-    PaymentsDbContext database, CurrentCustomer customer, Seals seals, Records records, IPaymentAccounts accounts, IBankPayments banks, ILedger ledger, IAuditLog audit,
+    PaymentsDbContext database, CurrentCustomer customer, Seals seals, Records records, IPaymentAccounts accounts, IBankPayments banks, ILedger ledger, IAuditLog audit, Outbox outbox,
     PaymentLog log, SendingLimits limits, IOptions<PaymentsSettings> settings, TimeProvider time)
 {
     /// <summary>
@@ -72,13 +74,14 @@ internal sealed class PaymentStore(
             payment = open.Row;
             var forPayer = records.ForPayer(open, intent.RecipientName);
             record = records.ToResponse(forPayer);
-            database.AddRange(payment, StepOf(payment, PaymentState.Sending, reason: null, bankCode: null, now), forPayer.Row, EventOf(payment, PaymentState.Sending, now));
+            database.AddRange(payment, StepOf(payment, PaymentState.Sending, reason: null, bankCode: null, now), forPayer.Row);
             await database.SaveChangesAsync(cancellationToken);
             await ledger.AddAsync(database.Database, ToLedger(payment), new LedgerStep.Sending(), AuditActor.Customer(customer.Id), cancellationToken);
             await audit.AddAsync(
                 database.Database,
                 new(AuditActor.Customer(customer.Id), payment.Id, LedgerEntryId: null, new AuditDetails.PaymentApproved(row.Id, payment.ApprovedWith, row.Amount, row.Fee, row.RecipientId)),
                 cancellationToken);
+            await outbox.AddAsync(database.Database, new PaymentStepped(payment.Id, PaymentState.Sending.ToText()), cancellationToken);
         }
 
         if (await turn.KeepAsync(StatusCodes.Status201Created, record, cancellationToken) is not { } answer)
@@ -205,7 +208,7 @@ internal sealed class PaymentStore(
             return false;
         }
 
-        database.AddRange(StepOf(row, to, reason, bankCode, now), EventOf(row, to, now));
+        database.Add(StepOf(row, to, reason, bankCode, now));
         await database.SaveChangesAsync(cancellationToken);
         LedgerStep? entry = to switch
         {
@@ -225,6 +228,7 @@ internal sealed class PaymentStore(
             new(AuditActor.Payzo, row.Id, LedgerEntryId: null, new AuditDetails.PaymentStep(
                 new(from.ToText()), new(to.ToText()), reason is { } why ? new(JsonNamingPolicy.KebabCaseLower.ConvertName($"{why}")) : null, bankCode, isWordOfBank ? TokenOf.Payzo : null)),
             cancellationToken);
+        await outbox.AddAsync(database.Database, new PaymentStepped(row.Id, to.ToText()), cancellationToken);
 
         var amountBack = to == PaymentState.Returned ? row.Amount : (long?)null; // a part of it comes with "stopped" (#48)
         await UpdateRecordAsync();
@@ -358,7 +362,4 @@ internal sealed class PaymentStore(
         BankCode = bankCode?.ToString(),
         At = now,
     };
-
-    private static PaymentEvent EventOf(Payment payment, PaymentState state, DateTimeOffset now) =>
-        new() { Id = Guid.CreateVersion7(), Kind = $"payment.{state.ToText()}", PaymentId = payment.Id, At = now };
 }

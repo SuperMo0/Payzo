@@ -16,6 +16,8 @@ Chosen so far:
 - **Encryption of personal data:** ASP.NET Core Data Protection. **Keyed hashes:** HMAC-SHA-256, with a key for each purpose from HKDF (RFC 5869).
 - **Work at fixed times:** Quartz.NET. A payment that waits for a bank keeps its state in PostgreSQL, so no workflow engine such as Temporal is needed.
 - **Codes for sign-up:** Telegram Gateway, and Infobip for SMS, which is off. **Bot check:** ALTCHA, with its libraries for .NET and the browser. ADR 0009 has the comparison.
+- **Events:** CAP, on PostgreSQL and Kafka, with Confluent's client. ADR 0011 compares it with Wolverine.
+- **Notifications to phones:** `Lib.Net.Http.WebPush`. **The inbox of a developer's computer:** Mailpit, reached with MailKit.
 - **Random tests:** FsCheck, in ordinary xUnit tests.
 - **Calls to others:** `Microsoft.Extensions.Http.Resilience`, on Polly.
 - **Installing the app and opening it offline:** Workbox, through `vite-plugin-pwa`. The icons come from our own `pnpm brand` and not from `@vite-pwa/assets-generator`: that one needs `sharp`, which brings a library under the LGPL, a licence that isn't on our list. It also can't make our SVG files or the pictures of the brand guide.
@@ -56,7 +58,7 @@ This is what Payzo and our gateway speak (ADR 0004). A bank's own interface may 
 
 ## Notifications and email
 
-- **Push:** RFC 8030, encrypted as in RFC 8291, with our key as in RFC 8292.
+- **Push:** RFC 8030, encrypted as in RFC 8291, with our key as in RFC 8292. What is inside is the W3C's [declarative push message](https://www.w3.org/TR/push-api/), a draft of 21 November 2026: look again when a new version comes out.
 - **Email:** SPF (RFC 7208), DKIM (RFC 6376) and DMARC (RFC 9989), so nobody can send email in Payzo's name.
 
 ## Online

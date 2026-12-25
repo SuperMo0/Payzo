@@ -2,11 +2,13 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
+using Payzo.Server.Events;
 using Payzo.Server.Modules;
 using Payzo.Server.Modules.Accounts;
 using Payzo.Server.Modules.Admin;
 using Payzo.Server.Modules.Banks;
 using Payzo.Server.Modules.Ledger;
+using Payzo.Server.Modules.Notifications;
 using Payzo.Server.Modules.Payments;
 using Payzo.Server.Modules.Shops;
 using Payzo.Server.Operations;
@@ -31,6 +33,7 @@ public sealed class Program
             new LedgerModule(),
             new ShopsModule(),
             new AdminModule(),
+            new NotificationsModule(),
         ];
 
         var builder = WebApplication.CreateBuilder(args);
@@ -54,6 +57,7 @@ public sealed class Program
         builder.AddClientAddress();
         builder.AddTelemetry();
         builder.AddHealth();
+        builder.AddEvents();
         builder.Services.AddProblemDetails();
         builder.Services.AddOpenApi(options =>
         {
@@ -87,14 +91,19 @@ public sealed class Program
             module.AddServices(builder);
         }
 
+        var isWorker = builder.IsWorker();
         var app = builder.Build();
 
-        if (args is ["migrate"])
+        switch (args)
         {
-            await app.Services.MigrateDatabaseAsync();
-            app.Services.CheckKeys();
-            await app.Services.MakeKeyIfNeededAsync();
-            return;
+            case ["migrate"]:
+                await app.Services.MigrateDatabaseAsync();
+                app.Services.CheckKeys();
+                await app.Services.MakeKeyIfNeededAsync();
+                return;
+            case ["events", .. var command]:
+                Console.WriteLine(await EventCommands.RunAsync(app.Services, string.Join(' ', command)));
+                return;
         }
 
         // Before anything uses a setting, so that everything that is wrong with them is reported together.
@@ -103,6 +112,12 @@ public sealed class Program
         // Connects to Redis now. Connecting blocks a thread, and many first requests at once would block all of them, for up
         // to half a minute. Without Redis, the server still starts, after the time that connecting may take.
         _ = app.Services.GetRequiredService<IConnectionMultiplexer>();
+        if (isWorker)
+        {
+            app.MapHealth();
+            await app.RunAsync(); // it answers nobody but whoever wants to know whether it is well
+            return;
+        }
 
         app.UseForwardedHeaders();
 

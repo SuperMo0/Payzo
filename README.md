@@ -10,7 +10,9 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/), and no accou
 docker compose up --build --wait
 ```
 
-Then open the app at <http://localhost:8080>, and its traces at <http://localhost:3000>. To stop it, run `docker compose down`.
+Then open the app at <http://localhost:8080>, and its traces at <http://localhost:3000>. What would go to people's phones waits at <http://localhost:8025>. To stop it, run `docker compose down`.
+
+If `migrate` stops and says that PostgreSQL has no user `payzo_worker`, your database is older than the worker, which came in December 2026. Run `docker compose down --volumes` once. That deletes the accounts and the test money on this computer, and the next start makes a new database.
 
 Sign up with any Syrian mobile number, such as `0944 123 456`. No message is sent: the codes wait at <http://localhost:8080/api/v1/developer/inbox>, which exists only on a developer's computer. To link a bank account, tap **Link my bank** on Home. It leads to our own test bank, at <http://test-bank.localhost:8090>, where an account with test money takes one tap. Some computers don't know names that end in `.localhost`: then add the line `127.0.0.1 test-bank.localhost` to the hosts file.
 

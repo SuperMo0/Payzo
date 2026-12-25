@@ -1,6 +1,6 @@
 # Personal data is encrypted by the server, with keys the database can't open
 
-Whoever steals the database, or a backup of it, must not be able to read who our customers are. So the server encrypts names, phone numbers, passkeys and the hashes of PINs with **ASP.NET Core Data Protection** before it stores them. Every value is bound to its table, column and row, so one that somebody moved can't be read.
+Whoever steals the database, or a backup of it, must not be able to read who our customers are. So the server encrypts names, phone numbers, passkeys, the hashes of PINs and the addresses where phones get their notifications with **ASP.NET Core Data Protection** before it stores them. Every value is bound to its table, column and row, so one that somebody moved can't be read.
 
 Only the `migrate` command makes keys, and it runs with every release:
 
@@ -21,6 +21,9 @@ An encrypted number can't be searched for, because Data Protection never gives t
 | `Keys:BankConnection` | A certificate with its private RSA key, in PEM, signed by itself. It shows banks that it is Payzo that connects (ADR 0004) |
 | `Keys:BankMessages:0`, `:1` … | Certificates with their private elliptic keys (P-256), in PEM. The first one signs Payzo's messages to banks. The public halves of all are at `/api/v1/bank-keys` |
 | `Keys:BankArchive` | A certificate **without** its private RSA key, in PEM. It locks the messages between Payzo and banks that are kept, and no server can open them again (ADR 0010) |
+| `Keys:Push:0`, `:1` … | Certificates with their private elliptic keys (P-256), in PEM. They show those who carry notifications to phones that it is Payzo that sends them (RFC 8292). Browsers get the public half of the first one, and each takes notifications only with the key that it was given |
+
+The worker (ADR 0011) needs only `DataProtection`, `Hashing` and `Push`, and shouldn't get the others.
 
 The server doesn't start when one is missing or broken, or public because it is for a developer's own computer. It also stops when it can use none of the keys in the database, because then every account is unreadable. To make the secrets:
 
@@ -29,6 +32,7 @@ openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=payzo data prote
 openssl rand -base64 32
 openssl req -x509 -newkey rsa:3072 -nodes -days 730 -subj "/CN=payzo to banks" -addext "keyUsage=critical,digitalSignature" -addext "extendedKeyUsage=clientAuth" -keyout - -out -
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 730 -subj "/CN=payzo messages" -keyout - -out -
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 -subj "/CN=payzo push" -keyout - -out -
 ```
 
 Banks get the certificate that the third line makes, without its private key. A bank's gateway takes two at a time, so the next one is there before the old one ends.
@@ -49,6 +53,7 @@ openssl req -x509 -key archive-key.pem -days 3650 -subj "/CN=payzo bank archive"
 - **Without a release** the keys stay the same, and everything goes on.
 - **A new certificate for `DataProtection`** goes into the last place first, on every copy of the server, and then into the first. The old ones stay for good, because older keys need them. That is also why the server doesn't mind when one has expired: no browser ever sees it.
 - **A new key for `BankMessages`** stands in the second place for a day, so that banks have read it, and then moves to the first. The old one stays behind it for a week. A stolen one goes at once.
+- **A new key for `Push`** stands in the second place for one release, everywhere, and then moves to the first, with the old one behind it. Otherwise new servers would already give it to phones while the old worker can't use it yet. Each app switches over the next time somebody opens it. Whoever takes the old one away before that switches notifications off for all others, until they open the app. A stolen one goes at once: with it and the address of a phone, somebody could send that phone notifications in our name.
 - **A new `Hashing` secret** means making every customer's hash again from their number, and every seal, in one go. The fingerprints of kept messages can't be made again (ADR 0010).
 - **A thief still sees** how many customers there are, when each signed up, and how long a name is.
 - **Whoever can write to the database**, such as its administrator, can't sign in as somebody else by changing only that, because sessions, PINs, numbers, passkeys and keys are tied to secrets that aren't in it. Nor can they open a locked phone, because the time of its last use is tied in the same way. They can still bring back what was there before, such as the session of a phone that signed out, until its 30 or 90 days end, a passkey that its owner turned off, or the PIN from before the last change. So after somebody has seen a PIN, changing it doesn't help against them if they also run the database. And they can read and change everything that isn't encrypted.

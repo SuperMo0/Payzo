@@ -16,7 +16,7 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223055220_AddSendingLimits";
+    public override string LastMigrationId => "20261224234542_LetWorkerTellPeople";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -367,34 +367,6 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_payments_state", "state in ('sending', 'checking', 'settled', 'completed', 'refused', 'returned', 'stopped')");
                     });
-            });
-
-        modelBuilder.Entity("Payzo.Server.Modules.Payments.Paying.PaymentEvent", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<DateTimeOffset>("At")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("at");
-
-                b.Property<string>("Kind")
-                    .IsRequired()
-                    .HasColumnType("text")
-                    .HasColumnName("kind");
-
-                b.Property<Guid>("PaymentId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("payment_id");
-
-                b.HasKey("Id")
-                    .HasName("pk_events");
-
-                b.HasIndex("PaymentId")
-                    .HasDatabaseName("ix_events_payment_id");
-
-                b.ToTable("events", "payments");
             });
 
         modelBuilder.Entity("Payzo.Server.Modules.Payments.Paying.PaymentReport", b =>

@@ -34,6 +34,13 @@
     <PackageVersion Include="OpenIddict.Validation.ServerIntegration" Version="7.10.1" />
     <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.10.0" />
   </ItemGroup>
+  <ItemGroup Label="Events and messages">
+    <PackageVersion Include="DotNetCore.CAP" Version="10.1.0" />
+    <PackageVersion Include="DotNetCore.CAP.Kafka" Version="10.1.0" />
+    <PackageVersion Include="DotNetCore.CAP.PostgreSql" Version="10.1.0" />
+    <PackageVersion Include="Lib.Net.Http.WebPush" Version="3.3.1" />
+    <PackageVersion Include="MailKit" Version="5.1.1" />
+  </ItemGroup>
   <ItemGroup Label="Newer than what other packages bring along, because theirs has a known weakness">
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>
@@ -57,6 +64,7 @@
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
     <PackageVersion Include="Mono.Cecil" Version="0.11.6" />
+    <PackageVersion Include="Testcontainers.Kafka" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.Redis" Version="4.17.0" />
     <PackageVersion Include="TngTech.ArchUnitNET.xUnitV3" Version="0.13.5" />
