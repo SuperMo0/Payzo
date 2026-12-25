@@ -200,9 +200,9 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
     }
 
     /// <summary>
-    /// The system gives the ports from 32768 on (from 49152 on Windows and macOS) to connections. Any of them could take one after this
-    /// has found it free, and before a server listens there. So it is one from below, and each is given out once, because tests run at
-    /// the same time.
+    /// The system gives the ports from 32768 on (from 49152 on Windows and macOS) to whoever asks for any. Another test could get the
+    /// same one after this has found it free, and before a server listens there. So it is one from below, and each is given out once,
+    /// because tests run at the same time.
     /// </summary>
     internal static int FreePort()
     {

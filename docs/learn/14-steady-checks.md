@@ -68,9 +68,9 @@ Ticket [#111](https://github.com/SuperMo0/Payzo/issues/111)
 
 Our tests start small banks and servers, many at the same time on one computer. Each listens at a **port**, a numbered door. Now and then one said "address already in use", and the check was red by chance.
 
-The tests had asked the system: "give me a free door". They had closed it again, prepared the bank for a moment, and then opened the same door. But the system gives doors from the same row to everybody who goes *out*, for example each time a test talks to the database. In that moment, somebody else could walk through ours.
+The tests had asked the system: "give me a free door". They had closed it again, prepared the bank for a moment, and then opened the same door. But the system gives doors from the same row to everybody who asks, so also to another test at the same moment. In between, somebody else could walk through ours.
 
-So now the tests take their doors from another row, from 20,000 to 29,999. On Linux, the system gives away only those from 32,768 on. And we count upwards, so that two tests never get the same one. **"Is it free?" is a question about now. If you need it later, you have to make sure that nobody can take it until then.**
+So now the tests take their doors from another row, from 20,000 to 29,999. On Linux, the system gives away only those from 32,768 on. And we count upwards, so that two tests of one run never get the same one. **"Is it free?" is a question about now. If you need it later, you have to make sure that nobody can take it until then.**
 
 We could also have let a test try again when a door is taken. That would have hidden the mistake and not removed it.
 
