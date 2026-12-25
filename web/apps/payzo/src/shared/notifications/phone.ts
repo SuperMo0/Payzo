@@ -5,7 +5,12 @@ import {
 } from "@/shared/api/generated/notifications"
 import { refusalOf } from "@/shared/api/problem-of"
 import { UnreachableError } from "@/shared/api/send"
-import { endSubscription, findSubscription, inTime } from "./subscription"
+import {
+  endSubscription,
+  findSubscription,
+  forgetWhoWasHere,
+  inTime,
+} from "./subscription"
 import { whatItCan } from "./what-it-can"
 
 /*
@@ -60,14 +65,15 @@ export const switchOff = () =>
 
 /**
  * For each start of the app, without a question: what the server says counts. While they are on, it hears where they go now, because
- * a browser can change that. If they are off here, because the person switched them off or somebody else has signed in, they stay
- * off, and the browser forgets the address. The server is asked in the turn of this window, so its answer is never one from before
- * another window switched them on. If it doesn't answer, nothing changes.
+ * a browser can change that. If they are off here, they stay off, and the browser forgets the address and what it still shows. That
+ * is so after the person has switched them off, after anybody has signed in again, and after a message went to an address that the
+ * browser had given up. The server is asked in the turn of this window, so its answer is never one from before another window
+ * switched them on. If it doesn't answer, nothing changes.
  */
 export const keepInStep = () =>
   inTurn(async () => {
     const notifications = await getNotifications()
-    if (!notifications.isOnHere) await endSubscription()
+    if (!notifications.isOnHere) await forgetWhoWasHere()
     else if ((await readBrowser()).permission === "granted")
       await tellServer(notifications.pushKey)
     return notifications
