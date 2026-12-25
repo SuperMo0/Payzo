@@ -660,9 +660,9 @@
       "off": "Payzo tells you when money arrives, even while it’s closed.",
       "on": "They show up on this phone’s screen, with the amount and the person’s name, and never with your balance.",
       "asking": "When your phone asks you, choose “Allow”.",
-      "allowInApp": "Open your phone’s settings, then Notifications, then Payzo, and allow them. Then come back here.",
-      "allowInBrowser": "Tap the sign next to the address in your browser, then the permissions, and allow notifications. If they aren’t there, allow them for the browser itself in your phone’s settings. Then come back here.",
-      "nothing": "This phone or browser can’t show notifications. Update it, or open Payzo in another browser.",
+      "allowInApp": "Open your phone’s settings, then Notifications, then App notifications if you see it, then Payzo, and allow them. Then come back here.",
+      "allowInBrowser": "In Chrome, tap ⋮, then Site controls, then Permissions, and allow notifications. In another browser, look for the permissions next to the address. If you can’t find them, allow notifications for the browser itself in your phone’s settings. Then come back here.",
+      "nothing": "This phone or browser can’t show notifications. Update your browser, or open Payzo in another one.",
       "installThen": "Add it first, then open it there and turn notifications on."
     },
     "kinds": {
@@ -716,14 +716,15 @@
       "newIn": "You can ask for a new code in {{time}}",
       "new": "Send a new code",
       "newSent": "We sent a new code. The old one no longer works.",
-      "takeBack": "Don’t use this address"
+      "takeBack": "Don’t use this address",
+      "takeBackNew": "Don’t use the new address"
     },
     "offer": {
       "title": "Hear at once when money arrives",
-      "text": "You get a notification on this phone, even while Payzo is closed.",
+      "text": "We tell you on this phone, even while Payzo is closed.",
       "hide": "Hide",
       "allow": "How do I allow them?",
-      "done": "Notifications are on. You’ll find them under Me."
+      "done": "Notifications are on. You can turn them off under Me."
     }
   },
   "install": {

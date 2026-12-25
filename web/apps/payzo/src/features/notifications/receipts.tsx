@@ -132,7 +132,7 @@ export function Receipts({
               busy={doing === "takeBack"}
               onClick={() => void act("takeBack", () => removeNewEmail())}
             >
-              {t("notify.code.takeBack")}
+              {t(email ? "notify.code.takeBackNew" : "notify.code.takeBack")}
             </Button>
           </>
         ) : email ? (
