@@ -10,7 +10,7 @@ namespace Payzo.Server.Modules.Notifications.Choices;
 /// <summary>What a customer gets, and what a phone needs to switch it on.</summary>
 /// <param name="MoneyReceived">Whether they hear of money that comes to them.</param>
 /// <param name="MoneyReturned">Whether they hear of money that they sent and that came back.</param>
-/// <param name="IsOnHere">Whether this phone gets notifications. If the browser says something else, the app sends <c>PUT /notifications/phone</c> again.</param>
+/// <param name="IsOnHere">Whether this phone gets notifications. If not, the app leaves it at that until the person switches them on: also if the browser still has a subscription, which it then ends.</param>
 /// <param name="PushKey">What the browser needs as <c>applicationServerKey</c>.</param>
 internal sealed record NotificationsResponse(bool MoneyReceived, bool MoneyReturned, bool IsOnHere, string PushKey);
 

@@ -2538,7 +2538,7 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "Switches notifications on for this phone. The app sends this again at every start, because a browser can change where they go.",
+        "summary": "Switches notifications on for this phone. While they are on here (isOnHere), the app sends this again at every start, because a browser can change where they go. Never otherwise: somebody may have switched them off.",
         "operationId": "notifyThisPhone",
         "requestBody": {
           "content": {
@@ -2610,7 +2610,7 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "Switches notifications off for this phone.",
+        "summary": "Switches notifications off for this phone. The app also ends the browser's own subscription, here and when somebody signs out.",
         "operationId": "stopNotifyingThisPhone",
         "responses": {
           "204": {
@@ -3722,12 +3722,12 @@
       },
       "NotifyThisPhoneRequest": {
         "required": [
-          "publicKey",
+          "pushKey",
           "subscription"
         ],
         "type": "object",
         "properties": {
-          "publicKey": {
+          "pushKey": {
             "maxLength": 100,
             "type": "string"
           },

@@ -10,6 +10,7 @@ using Payzo.Server.Modules.Accounts.Passkeys;
 using Payzo.Server.Modules.Accounts.Sessions;
 using Payzo.Server.Modules.Accounts.SignIn;
 using Payzo.Server.Modules.Accounts.Welcome;
+using Payzo.Server.Operations;
 
 namespace Payzo.Server.Modules.Accounts;
 
@@ -19,6 +20,15 @@ internal sealed class AccountsModule : IModule
     public void AddServices(IHostApplicationBuilder builder)
     {
         builder.AddModuleDatabase<AccountsDbContext>(AccountsDbContext.Schema);
+        builder.Services.AddOptions<SessionLifetimes>()
+            .BindConfiguration(SessionLifetimes.Section)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        builder.Services.AddScoped<ISignedInPhones, SignedInPhones>();
+        if (builder.IsWorker())
+        {
+            return; // it only asks who is signed in where, and gets none of the secrets for the rest
+        }
 
         builder.Services.AddOptions<SignInOptions>()
             .BindConfiguration(SignInOptions.Section)
@@ -27,10 +37,6 @@ internal sealed class AccountsModule : IModule
         builder.Services.AddSingleton<IValidateOptions<SignInOptions>, SignInOptions.Validator>();
         builder.Services.AddOptions<BotCheckOptions>()
             .BindConfiguration(BotCheckOptions.Section)
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
-        builder.Services.AddOptions<SessionLifetimes>()
-            .BindConfiguration(SessionLifetimes.Section)
             .ValidateDataAnnotations()
             .ValidateOnStart();
 

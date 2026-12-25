@@ -112,6 +112,12 @@ public sealed class Program
         // Connects to Redis now. Connecting blocks a thread, and many first requests at once would block all of them, for up
         // to half a minute. Without Redis, the server still starts, after the time that connecting may take.
         _ = app.Services.GetRequiredService<IConnectionMultiplexer>();
+        if (isWorker)
+        {
+            app.MapHealth();
+            await app.RunAsync(); // it answers nobody but whoever wants to know whether it is well
+            return;
+        }
 
         app.UseForwardedHeaders();
 
@@ -131,12 +137,6 @@ public sealed class Program
         app.UseAuthorization();
 
         app.MapHealth();
-        if (isWorker)
-        {
-            await app.RunAsync(); // it answers nobody but whoever wants to know whether it is well
-            return;
-        }
-
         // Only signed-in people may call an endpoint, unless it says AllowAnonymous.
         var api = app.MapGroup("/api/v1").RequireAuthorization()
             .ProducesProblem(StatusCodes.Status403Forbidden)

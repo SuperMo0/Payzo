@@ -19,6 +19,10 @@ internal enum PushOutcome
     /// <summary>The phone gets none any more, for example because somebody deleted the app. It never will under this address.</summary>
     Gone,
 
+    /// <summary>They don't want this message, and won't want it later either. The phone may well get the next one.</summary>
+    Refused,
+
+    /// <summary>It can work in a while.</summary>
     Failed,
 }
 

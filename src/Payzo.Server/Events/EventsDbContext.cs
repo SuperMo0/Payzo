@@ -33,6 +33,9 @@ internal abstract class StoredEvent
     public const string Failed = "Failed";
     public const string Done = "Succeeded";
 
+    /// <summary>Ours, for an event that nobody can read. CAP doesn't know this word, so it leaves these alone and doesn't delete them.</summary>
+    public const string SetAside = "SetAside";
+
     public required long Id { get; init; }
 
     public required string Version { get; init; }
@@ -66,8 +69,8 @@ internal abstract class StoredEvent
         builder.Property(one => one.Added).HasColumnName(nameof(Added)).HasColumnType("timestamp without time zone");
         builder.Property(one => one.ExpiresAt).HasColumnName(nameof(ExpiresAt)).HasColumnType("timestamp without time zone");
         builder.Property(one => one.StatusName).HasColumnName(nameof(StatusName)).HasMaxLength(50);
-        // The worker looks for those that wait every second, and most rows are done. The other index is for deleting old ones.
-        builder.HasIndex(one => one.Added).HasFilter($"\"{nameof(StatusName)}\" in ('{Failed}', '{Waiting}')").HasDatabaseName($"ix_{table}_waiting");
+        // The worker looks for those that wait every second, and counts all that aren't done. Most are. The other index is for deleting old ones.
+        builder.HasIndex(one => one.Added).HasFilter($"\"{nameof(StatusName)}\" in ('{Failed}', '{Waiting}', '{SetAside}')").HasDatabaseName($"ix_{table}_waiting");
         builder.HasIndex(one => one.ExpiresAt);
     }
 }

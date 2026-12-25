@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Confluent.Kafka;
 using DotNetCore.CAP;
 using DotNetCore.CAP.Internal;
 using DotNetCore.CAP.Persistence;
@@ -22,6 +24,22 @@ internal sealed class PublishEvents(IDataStorage storage, IMessageSender kafka, 
 
     /// <summary>While Kafka is down. Finding that out takes some seconds as well.</summary>
     private static readonly TimeSpan WaitForKafka = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Kafka can't be reached, or has no time or nobody in charge just now. Whatever else it says is about this one event, and the next one may
+    /// be fine.
+    /// </summary>
+    private static readonly HashSet<ErrorCode> NobodyThere =
+    [
+        ErrorCode.Local_Transport, ErrorCode.Local_AllBrokersDown, ErrorCode.Local_Resolve, ErrorCode.Local_Ssl, ErrorCode.Local_Authentication, ErrorCode.Local_TimedOut,
+        ErrorCode.Local_MsgTimedOut, ErrorCode.Local_TimedOutQueue, ErrorCode.RequestTimedOut, ErrorCode.NetworkException, ErrorCode.BrokerNotAvailable, ErrorCode.LeaderNotAvailable,
+        ErrorCode.NotLeaderForPartition, ErrorCode.NotEnoughReplicas, ErrorCode.NotEnoughReplicasAfterAppend,
+    ];
+
+    private static readonly TimeSpan OfferAgainAfter = TimeSpan.FromMinutes(1);
+
+    /// <summary>The events that Kafka doesn't take, and when it last said so.</summary>
+    private readonly Dictionary<string, long> _refused = [];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -50,19 +68,41 @@ internal sealed class PublishEvents(IDataStorage storage, IMessageSender kafka, 
     /// <returns>How long to wait before the next look.</returns>
     private async Task<TimeSpan> PublishAsync(CancellationToken cancellationToken)
     {
-        var unpublished = await ((EventStorage)storage).FindUnpublishedAsync();
+        var (unpublished, areMore) = await ((EventStorage)storage).FindUnpublishedAsync(cancellationToken);
+        var isAnyTaken = false;
         foreach (var saved in unpublished)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var isTaken = (await kafka.SendAsync(saved)).Succeeded;
-            log.KafkaAnswers(isTaken);
-            if (!isTaken)
+            var wasRefused = _refused.TryGetValue(saved.DbId, out var refusedAt);
+            if (wasRefused && Stopwatch.GetElapsedTime(refusedAt) < OfferAgainAfter)
             {
+                continue;
+            }
+
+            var result = await kafka.SendAsync(saved);
+            if (result.Succeeded)
+            {
+                log.KafkaAnswers(true);
+                isAnyTaken = true;
+                _refused.Remove(saved.DbId);
+                continue;
+            }
+
+            var why = (result.Exception?.InnerException as KafkaException)?.Error.Code;
+            if (why is { } code && NobodyThere.Contains(code))
+            {
+                log.KafkaAnswers(false);
                 return WaitForKafka; // the others wouldn't get there either
+            }
+
+            _refused[saved.DbId] = Stopwatch.GetTimestamp();
+            if (!wasRefused)
+            {
+                log.KafkaRefuses(saved.DbId, why?.ToString() ?? result.Exception?.InnerException?.GetType().Name ?? "no reason");
             }
         }
 
-        return unpublished.Count == EventStorage.AtOnce ? TimeSpan.Zero : LookEvery;
+        return areMore && isAnyTaken ? TimeSpan.Zero : LookEvery;
     }
 
     private async Task<EventCounts> CountAsync(CancellationToken cancellationToken)
@@ -75,6 +115,6 @@ internal sealed class PublishEvents(IDataStorage storage, IMessageSender kafka, 
         return new(
             waiting?.Count ?? 0, waiting is null ? TimeSpan.Zero : DateTime.Now - waiting.Oldest,
             await database.Received.LongCountAsync(received => (received.StatusName == StoredEvent.Waiting || received.StatusName == StoredEvent.Failed) && received.Retries < mostTries, cancellationToken),
-            await database.SetAside(mostTries).LongCountAsync(cancellationToken));
+            await database.ReceivedAndSetAside(mostTries).LongCountAsync(cancellationToken) + await database.SavedAndSetAside().LongCountAsync(cancellationToken));
     }
 }

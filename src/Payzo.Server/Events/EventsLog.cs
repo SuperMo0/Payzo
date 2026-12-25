@@ -5,7 +5,7 @@ namespace Payzo.Server.Events;
 /// <param name="Unpublished">How many events Kafka doesn't have yet.</param>
 /// <param name="Oldest">How long the oldest of them has been waiting.</param>
 /// <param name="Untold">How many Kafka has brought about which somebody still has to be told. It is tried again.</param>
-/// <param name="SetAside">How many were tried too often, and wait for somebody to look at them.</param>
+/// <param name="SetAside">How many were tried too often or can't be read, and wait for somebody to look at them.</param>
 internal sealed record EventCounts(long Unpublished, TimeSpan Oldest, long Untold, long SetAside);
 
 /// <summary>
@@ -28,7 +28,7 @@ internal sealed partial class EventsLog
         meter.CreateObservableGauge("payzo.events.unpublished", () => Now(counts => counts.Unpublished), description: "Saved events that Kafka doesn't have yet.");
         meter.CreateObservableGauge("payzo.events.oldest", () => Now(counts => counts.Oldest.TotalSeconds), unit: "s", description: "How long the oldest of them has been waiting.");
         meter.CreateObservableGauge("payzo.events.untold", () => Now(counts => counts.Untold), description: "Events about which somebody still has to be told. For moments that is normal.");
-        meter.CreateObservableGauge("payzo.events.set_aside", () => Now(counts => counts.SetAside), description: "Events that were tried too often. Somebody has to look at them.");
+        meter.CreateObservableGauge("payzo.events.set_aside", () => Now(counts => counts.SetAside), description: "Events that were tried too often, or that nobody can read. Somebody has to look at them.");
 
         // Nothing before the first count: a zero would say that all is well.
         IEnumerable<Measurement<T>> Now<T>(Func<EventCounts, T> what)
@@ -62,6 +62,14 @@ internal sealed partial class EventsLog
 
     [LoggerMessage(LogLevel.Error, "Couldn't look for events that have to be published. It is tried again.", EventName = "EventsNotFound")]
     public partial void CannotLook(Exception error);
+
+    [LoggerMessage(LogLevel.Error, "Kafka doesn't take event {EventId}: {Why}. It waits, and the others go on.", EventName = "EventRefused")]
+    public partial void KafkaRefuses(string eventId, string why);
+
+    [LoggerMessage(
+        LogLevel.Critical, "Nobody can read event {EventId} ({Topic}), so it is set aside. \"events set-aside\" shows it, and once it is repaired, \"events try-again\" tries it once more.",
+        EventName = "EventNotReadable")]
+    public partial void CannotRead(long eventId, string topic);
 
     [LoggerMessage(
         LogLevel.Critical, "An event ({Topic}) was tried too often, and is set aside. \"events set-aside\" lists it, and \"events try-again\" tries it once more.",

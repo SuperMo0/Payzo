@@ -330,7 +330,7 @@ export const useChooseMessageLanguage = <TError = ErrorType<ProblemDetails>,
 }
 
 /**
- * @summary Switches notifications on for this phone. The app sends this again at every start, because a browser can change where they go.
+ * @summary Switches notifications on for this phone. While they are on here (isOnHere), the app sends this again at every start, because a browser can change where they go. Never otherwise: somebody may have switched them off.
  */
 export const notifyThisPhone = async (notifyThisPhoneRequest: NotifyThisPhoneRequest, options?: Parameters<typeof request>[1]): Promise<void> => {
 
@@ -381,7 +381,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type NotifyThisPhoneMutationError = ErrorType<ProblemDetails>
     export type NotifyThisPhoneMutationVariables = {data: NotifyThisPhoneRequest}
 
-    /** @summary Switches notifications on for this phone. The app sends this again at every start, because a browser can change where they go. */
+    /** @summary Switches notifications on for this phone. While they are on here (isOnHere), the app sends this again at every start, because a browser can change where they go. Never otherwise: somebody may have switched them off. */
 export const useNotifyThisPhone = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof notifyThisPhone>>, TError,NotifyThisPhoneMutationVariables, TContext>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -401,7 +401,7 @@ export const useNotifyThisPhone = <TError = ErrorType<ProblemDetails>,
 }
 
 /**
- * @summary Switches notifications off for this phone.
+ * @summary Switches notifications off for this phone. The app also ends the browser's own subscription, here and when somebody signs out.
  */
 export const stopNotifyingThisPhone = async ( options?: Parameters<typeof request>[1]): Promise<void> => {
 
@@ -452,7 +452,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type StopNotifyingThisPhoneMutationError = ErrorType<ProblemDetails>
 
 
-    /** @summary Switches notifications off for this phone. */
+    /** @summary Switches notifications off for this phone. The app also ends the browser's own subscription, here and when somebody signs out. */
 export const useStopNotifyingThisPhone = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopNotifyingThisPhone>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient): UseMutationResult<

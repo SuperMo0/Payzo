@@ -64,7 +64,7 @@ public partial class _20261224234534_AddEvents : Migration
             schema: "events",
             table: "published",
             column: "Added",
-            filter: "\"StatusName\" in ('Failed', 'Scheduled')");
+            filter: "\"StatusName\" in ('Failed', 'Scheduled', 'SetAside')");
 
         migrationBuilder.CreateIndex(
             name: "ix_received_expires_at",
@@ -77,7 +77,7 @@ public partial class _20261224234534_AddEvents : Migration
             schema: "events",
             table: "received",
             column: "Added",
-            filter: "\"StatusName\" in ('Failed', 'Scheduled')");
+            filter: "\"StatusName\" in ('Failed', 'Scheduled', 'SetAside')");
 
         // A server only adds events, and can't read them again. The worker publishes them, notes what became of each and deletes old
         // ones. CAP writes the whole content again for that, because what went wrong stands in there too.

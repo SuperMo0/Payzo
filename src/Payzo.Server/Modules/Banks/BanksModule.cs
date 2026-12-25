@@ -22,9 +22,13 @@ internal sealed partial class BanksModule : IModule
         builder.AddModuleDatabase<BanksDbContext>(BanksDbContext.Schema);
         builder.Services.AddOptions<BanksSettings>().BindConfiguration(BanksSettings.Section, OrSayWhatIsWrong).ValidateDataAnnotations().ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<BanksSettings>, BanksSettings.Validator>();
-        builder.Services.AddSingleton<IBankingKeys, BankingKeysFromSettings>();
         builder.Services.AddSingleton<IMoney, Money>();
+        if (builder.IsWorker())
+        {
+            return; // it only asks whether the money is real, and has none of the keys for banks
+        }
 
+        builder.Services.AddSingleton<IBankingKeys, BankingKeysFromSettings>();
         builder.Services.AddSingleton<SignedMessages>();
         builder.Services.AddSingleton<PublishedKeys>();
         builder.AddGateways();
@@ -42,10 +46,7 @@ internal sealed partial class BanksModule : IModule
             // A server that stops asks its jobs to stop too, and waits until each has finished what it is just doing.
             quartz.ConfigureScheduler(scheduler => scheduler.ShutdownJobInterruption = ShutdownJobInterruption.WhenWaitingForJobs);
         });
-        if (!builder.IsWorker())
-        {
-            builder.Services.AddQuartzHostedService(service => service.WaitForJobsToComplete = true);
-        }
+        builder.Services.AddQuartzHostedService(service => service.WaitForJobsToComplete = true);
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)

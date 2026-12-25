@@ -78,7 +78,7 @@ partial class EventsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Added")
                     .HasDatabaseName("ix_received_waiting")
-                    .HasFilter("\"StatusName\" in ('Failed', 'Scheduled')");
+                    .HasFilter("\"StatusName\" in ('Failed', 'Scheduled', 'SetAside')");
 
                 b.HasIndex("ExpiresAt")
                     .HasDatabaseName("ix_received_expires_at");
@@ -131,7 +131,7 @@ partial class EventsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Added")
                     .HasDatabaseName("ix_published_waiting")
-                    .HasFilter("\"StatusName\" in ('Failed', 'Scheduled')");
+                    .HasFilter("\"StatusName\" in ('Failed', 'Scheduled', 'SetAside')");
 
                 b.HasIndex("ExpiresAt")
                     .HasDatabaseName("ix_published_expires_at");

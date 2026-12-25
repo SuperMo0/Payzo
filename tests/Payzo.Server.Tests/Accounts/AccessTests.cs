@@ -68,7 +68,7 @@ public sealed class AccessTests(PayzoServer server)
         { "PUT", "/me/pin", """{ "pin": "730264" }""" },
         { "PUT", "/notifications", """{ "moneyReceived": true, "moneyReturned": true }""" },
         { "PUT", "/notifications/language", """{ "language": "en" }""" },
-        { "PUT", "/notifications/phone", """{ "publicKey": "a", "subscription": { "endpoint": "https://fcm.googleapis.com/a", "keys": { "p256dh": "a", "auth": "b" } } }""" },
+        { "PUT", "/notifications/phone", """{ "pushKey": "a", "subscription": { "endpoint": "https://fcm.googleapis.com/a", "keys": { "p256dh": "a", "auth": "b" } } }""" },
         { "PUT", "/receiving-account", """{ "account": "01938f00-0000-7000-8000-000000000001", "pin": "481516" }""" },
     };
 

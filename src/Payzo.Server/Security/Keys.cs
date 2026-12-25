@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Options;
+using Payzo.Server.Operations;
 
 namespace Payzo.Server.Security;
 
@@ -85,7 +86,7 @@ internal sealed class Keys
     }
 
     /// <summary>Checks the secrets before the server starts. What it says never contains one.</summary>
-    internal sealed class Validator(IHostEnvironment environment) : IValidateOptions<Keys>
+    internal sealed class Validator(IHostEnvironment environment, IConfiguration configuration) : IValidateOptions<Keys>
     {
         private const string Public = "is one of the public ones for a developer's own computer";
 
@@ -95,14 +96,19 @@ internal sealed class Keys
             [
                 .. options.DataProtection.DefaultIfEmpty("").Select((pem, i) => ($"{nameof(DataProtection)}:{i}", WhatIsWrongWithCertificate(pem))),
                 (nameof(Hashing), WhatIsWrongWithKey(options.Hashing)),
-                (nameof(BankConnection), WhatIsWrongWithCertificate(options.BankConnection)),
-                .. options.BankMessages.DefaultIfEmpty("").Select((pem, i) => ($"{nameof(BankMessages)}:{i}", WhatIsWrongWithCertificate(pem, isElliptic: true))),
-                (nameof(BankArchive), WhatIsWrongWithArchive(options)),
+                .. configuration.IsWorker() ? [] : WhatIsWrongWithBankKeys(options), // it never talks to a bank, and shouldn't get them
                 .. options.Push.DefaultIfEmpty("").Select((pem, i) => ($"{nameof(Push)}:{i}", WhatIsWrongWithCertificate(pem, isElliptic: true))),
             ];
             string[] failures = [.. from one in found where one.Wrong is not null select $"Keys:{one.Setting} {one.Wrong}"];
             return failures is [] ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
         }
+
+        private IEnumerable<(string Setting, string? Wrong)> WhatIsWrongWithBankKeys(Keys options) =>
+        [
+            (nameof(BankConnection), WhatIsWrongWithCertificate(options.BankConnection)),
+            .. options.BankMessages.DefaultIfEmpty("").Select((pem, i) => ($"{nameof(BankMessages)}:{i}", WhatIsWrongWithCertificate(pem, isElliptic: true))),
+            (nameof(BankArchive), WhatIsWrongWithArchive(options)),
+        ];
 
         private string? WhatIsWrongWithCertificate(string pem, bool isElliptic = false)
         {

@@ -63,7 +63,7 @@ internal sealed class ArabicWords(bool isTestMoney) : Words(isTestMoney)
 
     public override NotificationText NeverCame(long amount, string from) => Say($"لم تصلك {Lira(amount)}", $"عاد المال إلى {Name(from)}.");
 
-    public override NotificationText CameBack(long amount, string to) => Say($"عادت إليك {Lira(amount)}", $"لم تصل إلى {Name(to)}. المبلغ كله في حسابك من جديد.");
+    public override NotificationText CameBack(long amount, string to) => Say($"عادت إليك {Lira(amount)}", $"كانت إلى {Name(to)}. أعادها البنك الآخر، والمبلغ كله في حسابك من جديد.");
 
     /// <summary>After 3 to 10, and after 103 to 110 and so on, Arabic has the plural. A fraction takes the singular.</summary>
     private static string Lira(long hundredths) =>
@@ -84,7 +84,7 @@ internal sealed class EnglishWords(bool isTestMoney) : Words(isTestMoney)
 
     public override NotificationText NeverCame(long amount, string from) => Say($"{Lira(amount)} didn’t reach you", $"The money went back to {Name(from)}.");
 
-    public override NotificationText CameBack(long amount, string to) => Say($"{Lira(amount)} came back to you", $"It didn’t reach {Name(to)}. All of it is in your account again.");
+    public override NotificationText CameBack(long amount, string to) => Say($"{Lira(amount)} came back to you", $"It was for {Name(to)}. The other bank sent it back, and all of it is in your account again.");
 
     private static string Lira(long hundredths) => $"{Number(hundredths)} lira";
 }

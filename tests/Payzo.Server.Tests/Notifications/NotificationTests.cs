@@ -319,7 +319,7 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         var subscription = JsonSerializer.SerializeToNode(_stage.Push.NewPhone().Subscription)!;
         subscription["endpoint"] = address;
 
-        var answer = await browser.SendAsync(HttpMethod.Put, "/notifications/phone", new { publicKey = await KeyAsync(browser), subscription });
+        var answer = await browser.SendAsync(HttpMethod.Put, "/notifications/phone", new { pushKey = await KeyAsync(browser), subscription });
 
         Assert.Equal((HttpStatusCode.BadRequest, "unknown-push-service"), (answer.Status, answer.Problem));
         Assert.False((await browser.GetAsync("/notifications")).Body.GetProperty("isOnHere").GetBoolean());
@@ -374,12 +374,12 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         {
             var bad = good.DeepClone();
             bad["keys"]![name] = value;
-            Assert.Equal(HttpStatusCode.BadRequest, (await browser.SendAsync(HttpMethod.Put, "/notifications/phone", new { publicKey = key, subscription = bad })).Status);
+            Assert.Equal(HttpStatusCode.BadRequest, (await browser.SendAsync(HttpMethod.Put, "/notifications/phone", new { pushKey = key, subscription = bad })).Status);
         }
 
-        var old = await browser.SendAsync(HttpMethod.Put, "/notifications/phone", new { publicKey = "BP4z9KsN6nGRTbVYI", subscription = good });
+        var old = await browser.SendAsync(HttpMethod.Put, "/notifications/phone", new { pushKey = "BP4z9KsN6nGRTbVYI", subscription = good });
         Assert.Equal((HttpStatusCode.Conflict, "push-key-changed"), (old.Status, old.Problem));
-        Assert.Equal(HttpStatusCode.NoContent, (await browser.SendAsync(HttpMethod.Put, "/notifications/phone", new { publicKey = key, subscription = good })).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await browser.SendAsync(HttpMethod.Put, "/notifications/phone", new { pushKey = key, subscription = good })).Status);
     }
 
     /// <summary>Whoever has the address of a phone can recognise it elsewhere, so nobody finds it in the database, and not in a trace either.</summary>

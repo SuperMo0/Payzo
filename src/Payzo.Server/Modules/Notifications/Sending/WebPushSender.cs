@@ -19,15 +19,16 @@ internal sealed class WebPushSender(HttpClient http, PushKeys keys, IOptions<Pus
 
     public async Task<PushResult> SendAsync(ReachablePhone phone, PushNotification notification, CancellationToken cancellationToken)
     {
-        // The list can have become shorter since the phone gave us its address.
+        // The settings can have changed since the phone gave us its address. While a release goes out, they can also be older here than on the
+        // server that took it. So the phone stays: the next worker may know it.
         if (!settings.Value.IsKnown(new Uri(phone.Subscription.Endpoint)))
         {
-            return new(PushOutcome.Gone);
+            return new(PushOutcome.Refused, "a push service that isn't in Push:Services here");
         }
 
         if (keys.Find(phone.MadeFor) is not { } key)
         {
-            return new(PushOutcome.Gone); // the app switches notifications on again with the new key, the next time it opens
+            return new(PushOutcome.Refused, "a phone with a key that isn't in Keys:Push here");
         }
 
         var subscription = new PushSubscription { Endpoint = phone.Subscription.Endpoint };
@@ -46,13 +47,22 @@ internal sealed class WebPushSender(HttpClient http, PushKeys keys, IOptions<Pus
         }
         catch (PushServiceClientException refusal)
         {
-            return refusal.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone
-                ? new(PushOutcome.Gone)
-                : new(PushOutcome.Failed, $"{(int)refusal.StatusCode}", refusal.Headers?.RetryAfter is { } after ? after.Delta ?? (after.Date - time.GetUtcNow()) : null);
+            return new(OutcomeOf(refusal.StatusCode), $"{(int)refusal.StatusCode}", refusal.Headers?.RetryAfter is { } after ? after.Delta ?? (after.Date - time.GetUtcNow()) : null);
         }
         catch (Exception error) when (error is HttpRequestException or ExecutionRejectedException || (error is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             return new(PushOutcome.Failed, error.GetType().Name);
         }
     }
+
+    /// <summary>
+    /// What is wrong with our key (401, 403) concerns every message, and somebody repairs it. Whatever else is wrong with a request stays wrong.
+    /// </summary>
+    private static PushOutcome OutcomeOf(HttpStatusCode refusal) => refusal switch
+    {
+        HttpStatusCode.NotFound or HttpStatusCode.Gone => PushOutcome.Gone,
+        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests => PushOutcome.Failed,
+        >= HttpStatusCode.BadRequest and < HttpStatusCode.InternalServerError => PushOutcome.Refused,
+        _ => PushOutcome.Failed,
+    };
 }

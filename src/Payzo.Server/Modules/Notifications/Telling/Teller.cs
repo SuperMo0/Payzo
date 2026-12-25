@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Notifications.Choices;
@@ -6,12 +7,14 @@ using Payzo.Server.Modules.Notifications.Phones;
 using Payzo.Server.Modules.Notifications.Sending;
 using Payzo.Server.Modules.Notifications.Wording;
 using Payzo.Server.Modules.Payments.Contracts;
+using Payzo.Server.Operations;
 
 namespace Payzo.Server.Modules.Notifications.Telling;
 
 /// <summary>Tells the current customer about one step of a payment, on all phones where they want to hear of it.</summary>
 internal sealed class Teller(
-    NotificationsDbContext database, CurrentCustomer customer, IPaymentNews payments, NotifiedPhones phones, IPushSender sender, IMoney money, NotificationsLog log, TimeProvider time)
+    NotificationsDbContext database, CurrentCustomer customer, IPaymentNews payments, NotifiedPhones phones, IPushSender sender, IMoney money,
+    IOptions<OwnWebsite> website, NotificationsLog log, TimeProvider time)
 {
     /// <summary>How long a message is in one hand. Sending it takes a few seconds at most.</summary>
     private static readonly TimeSpan OneTry = TimeSpan.FromSeconds(30);
@@ -20,6 +23,9 @@ internal sealed class Teller(
     private static readonly TimeSpan FirstWait = TimeSpan.FromSeconds(30);
 
     private static readonly TimeSpan LongestWait = TimeSpan.FromHours(1);
+
+    /// <summary>For a message that nobody will ever take. More than one, because the next worker may have other settings.</summary>
+    private const int FewTries = 3;
 
     /// <returns>False if a message still has to go out, so that the event has to come again.</returns>
     public async Task<bool> TellAsync(PaymentStepped step, CancellationToken cancellationToken)
@@ -37,7 +43,7 @@ internal sealed class Teller(
             return true;
         }
 
-        var content = PushContent.Write(text, words, step.PaymentId);
+        var content = PushContent.Write(text, words, step.PaymentId, website.Value.PublicAddress!);
         var areAllDone = true;
         foreach (var message in waiting)
         {
@@ -104,7 +110,8 @@ internal sealed class Teller(
             return false; // it isn't time yet, or somebody else is sending it right now
         }
 
-        if (phone is null)
+        // The person can have signed out there since we looked, while another phone was getting its message.
+        if (phone is null || !await phones.HasAsync(phone.Id, cancellationToken))
         {
             await DropAsync(message.Id, cancellationToken);
             return true;
@@ -121,6 +128,10 @@ internal sealed class Teller(
             case PushOutcome.Gone:
                 await phones.ForgetAsync(phone.Id, cancellationToken);
                 await DropAsync(message.Id, cancellationToken);
+                return true;
+            case PushOutcome.Refused when message.Tries + 1 >= FewTries:
+                await DropAsync(message.Id, cancellationToken);
+                log.NobodyTakes(message.Id, result.Why!);
                 return true;
             default:
                 // As long as they want to be left alone, but never so long that the event is set aside before.

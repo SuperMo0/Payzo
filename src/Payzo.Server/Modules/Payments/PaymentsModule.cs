@@ -18,9 +18,16 @@ internal sealed class PaymentsModule : IModule
     public void AddServices(IHostApplicationBuilder builder)
     {
         builder.AddModuleDatabase<PaymentsDbContext>(PaymentsDbContext.Schema);
-        builder.Services.AddOptions<PaymentsSettings>().BindConfiguration(PaymentsSettings.Section).ValidateDataAnnotations().ValidateOnStart();
         builder.Services.AddSingleton(SealVersions.Now);
         builder.Services.AddSingleton<Seals>();
+        builder.Services.AddSingleton<PaymentLog>();
+        builder.Services.AddScoped<IPaymentNews, PaymentNewsReader>();
+        if (builder.IsWorker())
+        {
+            return; // it reads what became of a payment, and pays nothing
+        }
+
+        builder.Services.AddOptions<PaymentsSettings>().BindConfiguration(PaymentsSettings.Section).ValidateDataAnnotations().ValidateOnStart();
         builder.Services.AddScoped<Turns>();
         builder.Services.AddScoped<RecipientSearch>();
         builder.Services.AddScoped<SendingLimits>();
@@ -31,13 +38,8 @@ internal sealed class PaymentsModule : IModule
 
         builder.Services.AddSingleton<PaymentSignal>();
         builder.Services.AddSingleton<BankPlaces>();
-        builder.Services.AddSingleton<PaymentLog>();
         builder.Services.AddScoped<PaymentCarrier>();
-        builder.Services.AddScoped<IPaymentNews, PaymentNewsReader>();
-        if (!builder.IsWorker())
-        {
-            builder.Services.AddHostedService<CarryPayments>();
-        }
+        builder.Services.AddHostedService<CarryPayments>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)

@@ -1,9 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Modules.Payments.Contracts;
 
 namespace Payzo.Server.Modules.Payments.Activity;
 
-internal sealed class PaymentNewsReader(PaymentsDbContext database, Records records) : IPaymentNews
+internal sealed class PaymentNewsReader(PaymentsDbContext database, Seals seals, PaymentLog log) : IPaymentNews
 {
     /// <summary>
     /// Shows this transaction the one payment with exactly this id (the policy <c>announced</c>). It counts only for the worker's
@@ -21,7 +22,17 @@ internal sealed class PaymentNewsReader(PaymentsDbContext database, Records reco
     public async Task<PaymentNews?> FindAsync(Guid payment, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var record = await database.Records.AsNoTracking().Where(one => one.PaymentId == payment).ToListAsync(cancellationToken);
-        return records.Open(record).Select(open => new PaymentNews(open.Row.State.ToText(), open.Row.IsIncoming, open.Person, open.Row.Amount)).SingleOrDefault();
+        if (await database.Records.AsNoTracking().SingleOrDefaultAsync(one => one.PaymentId == payment, cancellationToken) is not { } record)
+        {
+            return null;
+        }
+
+        if (!seals.TryOpen(record, out var open))
+        {
+            log.RecordNotShown(record.PaymentId, record.Id);
+            return null;
+        }
+
+        return new(record.State.ToText(), record.IsIncoming, open.Person, record.Amount);
     }
 }

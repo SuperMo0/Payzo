@@ -19,5 +19,7 @@ internal enum RunsAs
 internal static class RunsAsExtensions
 {
     /// <summary>From the setting <c>RunsAs</c>. The program doesn't start with a name that it doesn't know.</summary>
-    public static bool IsWorker(this IHostApplicationBuilder builder) => builder.Configuration.GetValue<RunsAs>(nameof(RunsAs)) == RunsAs.Worker;
+    public static bool IsWorker(this IHostApplicationBuilder builder) => builder.Configuration.IsWorker();
+
+    public static bool IsWorker(this IConfiguration configuration) => configuration.GetValue<RunsAs>(nameof(RunsAs)) == RunsAs.Worker;
 }

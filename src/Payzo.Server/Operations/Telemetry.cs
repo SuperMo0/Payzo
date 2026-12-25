@@ -26,7 +26,7 @@ internal static class Telemetry
             .AddConsole(options => options.FormatterName = MaskingConsoleFormatter.FormatterName);
 
         var telemetry = builder.Services.AddOpenTelemetry()
-            .ConfigureResource(resource => resource.AddService("payzo-server"))
+            .ConfigureResource(resource => resource.AddService(builder.IsWorker() ? "payzo-worker" : "payzo-server"))
             .WithTracing(tracing => tracing
                 .AddAspNetCoreInstrumentation(options =>
                     options.Filter = context => !context.Request.Path.StartsWithSegments("/health"))

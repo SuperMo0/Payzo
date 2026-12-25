@@ -44,6 +44,9 @@ internal sealed partial class NotificationsLog
     [LoggerMessage(LogLevel.Warning, "Couldn't send message {MessageId}: {Why}. It is tried again.", EventName = "MessageNotSent")]
     private partial void CannotSend(Guid messageId, string why);
 
+    [LoggerMessage(LogLevel.Warning, "Message {MessageId} was refused for good, and is dropped: {Why}.", EventName = "MessageRefused")]
+    public partial void NobodyTakes(Guid messageId, string why);
+
     [LoggerMessage(
         LogLevel.Warning, "A browser gets its notifications from {Service}, which isn't in the list of those that Payzo sends to. If it is a real one, add it to Push:Services.",
         EventName = "UnknownPushService")]

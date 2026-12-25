@@ -55,7 +55,9 @@ internal static class EventsExtensions
                 // After any other error CAP stops listening for good, and only a line in the log says so. All of them pass, except for a fatal one.
                 kafka.RetriableErrorCodes = [.. Enum.GetValues<ErrorCode>().Where(code => code != ErrorCode.Local_Fatal)];
             });
-            cap.EnableSubscriberParallelExecute = true; // so that one slow provider doesn't hold up all others
+            // So that one slow provider doesn't hold up all others, the first time. What has to be tried again goes one after the other, in a
+            // round that starts anew each TryAgainEvery, also if the one before isn't over.
+            cap.EnableSubscriberParallelExecute = true;
             cap.SubscriberParallelExecuteThreadCount = 8;
         }).AddSubscribeFilter<KeepErrorsShort>();
 

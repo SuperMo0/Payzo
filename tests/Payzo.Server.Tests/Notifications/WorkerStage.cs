@@ -127,7 +127,7 @@ internal sealed class WorkerStage : IAsyncDisposable
     {
         phone.MadeFor = (await browser.GetAsync("/notifications")).Body.GetProperty("pushKey").GetString();
         browser.Headers["Accept-Language"] = language;
-        return await browser.SendAsync(HttpMethod.Put, "/notifications/phone", new { publicKey = phone.MadeFor, subscription = phone.Subscription });
+        return await browser.SendAsync(HttpMethod.Put, "/notifications/phone", new { pushKey = phone.MadeFor, subscription = phone.Subscription });
     }
 
     /// <summary>Pays, and lets the payment take these steps.</summary>

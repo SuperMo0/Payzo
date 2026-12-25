@@ -6,7 +6,7 @@
  */
 import * as zod from 'zod/mini';
 
-export const notifyThisPhoneBodyPublicKeyMax = 100;
+export const notifyThisPhoneBodyPushKeyMax = 100;
 
 export const notifyThisPhoneBodySubscriptionEndpointMax = 2048;
 
@@ -16,7 +16,7 @@ export const notifyThisPhoneBodySubscriptionKeysAuthMax = 50;
 
 
 export const NotifyThisPhoneBody = /*#__PURE__*/ zod.object({
-  "publicKey": /*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.maxLength(notifyThisPhoneBodyPublicKeyMax)),
+  "pushKey": /*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.maxLength(notifyThisPhoneBodyPushKeyMax)),
   "subscription": /*#__PURE__*/ zod.object({
   "endpoint": /*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.maxLength(notifyThisPhoneBodySubscriptionEndpointMax)),
   "expirationTime": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.number()),

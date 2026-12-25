@@ -174,7 +174,14 @@ public sealed class PayzoServer : IAsyncLifetime
 
     /// <summary>The background worker, with its own user of the database. Give it a database of its own (<see cref="Notifications.WorkerStage"/>).</summary>
     public RunningServer StartWorker(string database, TimeProvider? clock = null, Action<IServiceCollection>? services = null, params (string Name, string Value)[] settings) =>
-        new(WorkerDatabase(database), Redis, clock, port: 0, services, carriesPayments: true, [.. Settings, ("RunsAs", "Worker"), ("ConnectionStrings:Payzo", WorkerDatabase(database)), .. settings]);
+        new(WorkerDatabase(database), Redis, clock, port: 0, services, carriesPayments: true, [.. SettingsOfWorker, ("ConnectionStrings:Payzo", WorkerDatabase(database)), .. settings]);
+
+    /// <summary>It gets no keys for banks and nothing for signing in, so every test of it shows that it doesn't need them.</summary>
+    private IEnumerable<(string Name, string Value)> SettingsOfWorker =>
+    [
+        .. Settings.Where(setting => setting.Name == "SignIn:PublicAddress" || !((string[])["Keys:Bank", "SignIn:", "Passkeys:"]).Any(only => setting.Name.StartsWith(only, StringComparison.Ordinal))),
+        ("RunsAs", "Worker"),
+    ];
 
     /// <summary>The database as the worker signs in to it.</summary>
     public string WorkerDatabase(string name = "payzo") => Database("payzo_worker", "local-only-worker", name);
@@ -182,7 +189,7 @@ public sealed class PayzoServer : IAsyncLifetime
     /// <summary>Runs one of the server's commands as the worker's user, and gives what it printed.</summary>
     public async Task<string> CommandAsync(string database, string[] arguments, params (string Name, string Value)[] settings)
     {
-        using var command = Run(arguments, WorkerDatabase(database), [.. Settings, ("RunsAs", "Worker"), ("Logging:LogLevel:Default", "None"), .. settings]);
+        using var command = Run(arguments, WorkerDatabase(database), [.. SettingsOfWorker, ("Logging:LogLevel:Default", "None"), .. settings]);
         var (printed, errors) = (command.StandardOutput.ReadToEndAsync(), command.StandardError.ReadToEndAsync());
         await command.WaitForExitAsync(TestContext.Current.CancellationToken);
         Assert.True(command.ExitCode == 0, await printed + await errors);

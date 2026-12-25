@@ -20,7 +20,7 @@ test("money that arrives becomes a notification in the inbox of this computer", 
     "/api/v1/notifications/phone",
     {
       data: {
-        publicKey: pushKey,
+        pushKey,
         subscription: {
           endpoint: `https://fcm.googleapis.com/fcm/send/${randomBytes(20).toString("hex")}`,
           expirationTime: null,
@@ -55,5 +55,5 @@ test("money that arrives becomes a notification in the inbox of this computer", 
     await request.get(`${inbox}/message/${found[0]!.ID}`)
   ).json()) as { Text: string }
   expect(message.Text).toContain(payer.name)
-  expect(message.Text).toContain(`"navigate":"/activity/${payment}"`)
+  expect(message.Text).toContain(`"navigate":"http://localhost/activity/${payment}"`)
 })
