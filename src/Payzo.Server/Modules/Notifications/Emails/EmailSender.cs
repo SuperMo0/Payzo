@@ -27,7 +27,7 @@ internal sealed partial class EmailSender : IDisposable
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
 
     /// <summary>Of the worker's hands, so that the others are always free for phones (<c>EventsExtensions</c>).</summary>
-    private const int MostAtOnce = 12;
+    private const int MostAtOnce = 4;
 
     /// <summary>
     /// What a mail server says about an email is less than a tenth of this, certificates included. MailKit keeps an answer until its end, and one
@@ -97,7 +97,7 @@ internal sealed partial class EmailSender : IDisposable
             await using var connection = new ReadsAtMost(new NetworkStream(socket), MostRead);
             await smtp.ConnectAsync(
                 connection, _server.Address.IdnHost, _server.Port,
-                _server.IsDeveloperInbox ? SecureSocketOptions.None : _server.EncryptsFromTheStart ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTlsWhenAvailable,
+                _server.IsDeveloperInbox ? SecureSocketOptions.None : _server.EncryptsFromTheStart ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls,
                 cancellationToken);
             if (!_server.IsDeveloperInbox)
             {
@@ -136,7 +136,7 @@ internal sealed partial class EmailSender : IDisposable
 
         // Only the numbers of what they said (RFC 3463).
         var details = AtTheStart.Match(refusal.ResponseText ?? "").Value;
-        var why = $"{(int)refusal.StatusCode} {refusal.ResponseText} {refusal.ErrorCode}".Replace("  ", " ", StringComparison.Ordinal);
+        var why = $"{(int)refusal.StatusCode} {details} {refusal.ErrorCode}".Replace("  ", " ", StringComparison.Ordinal);
         return (refusal.ErrorCode, (int)refusal.StatusCode) switch
         {
             (SmtpErrorCode.RecipientNotAccepted, >= 500) when IsAboutMailbox(details) => new(new(TryOutcome.Gone, why)),

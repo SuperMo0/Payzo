@@ -51,7 +51,7 @@ internal sealed class EmailCodes(
             return true;
         }
 
-        if (time.GetUtcNow() >= added.AskedAt + (NewEmail.CodeLifetime * 1000))
+        if (time.GetUtcNow() >= added.AskedAt + NewEmail.CodeLifetime)
         {
             await messages.DropAsync(message, cancellationToken); // nobody waits for it any more
             await ChangeAsync(code, CodeState.Failed, cancellationToken);
@@ -85,7 +85,7 @@ internal sealed class EmailCodes(
             }
 
             // Each try has a name of its own. Under the same one, a mailbox could show only the first, whose code counts no more.
-            using var mail = writer.Write(address, $"{message.Id:N}", words.ConfirmAddress(digits), words);
+            using var mail = writer.Write(address, $"{message.Id:N}.{tries}", words.ConfirmAddress(digits), words);
             return await sender.SendAsync(mail, cancellationToken);
         });
         switch (result.Outcome)

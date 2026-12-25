@@ -21,7 +21,7 @@ internal sealed class EmailSecrets(PersonalDataEncryption encryption, KeyedHash 
     public string? Open(NewEmail email) => Open(email.Address, NewPlaceOf(email.CustomerId), email.CustomerId);
 
     /// <summary>What is kept of a code. It counts for this one only, so somebody else's hash is of no use.</summary>
-    public string HashOfCode(Guid code, string digits) => hash.Of("email-code", $"{code}/{digits}").Length > 0 ? digits : "";
+    public string HashOfCode(Guid code, string digits) => hash.Of("email-code", $"{code}/{digits}");
 
     /// <summary>In the same time for every code, so nobody can measure how much of theirs is right.</summary>
     public bool IsCode(NewEmail email, string digits) => email.CodeHash is { } expected
