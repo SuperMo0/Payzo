@@ -327,14 +327,16 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
         await RefusedAsync(WorkerStage.AddEmailAsync(browser, other), TimeSpan.FromMinutes(1));
         for (var codes = 2; codes <= 3; codes++)
         {
+            Assert.Equal(60, await WaitAsync());
             clock.Advance(TimeSpan.FromMinutes(1));
+            Assert.Equal(0, await WaitAsync());
             Assert.Equal((HttpStatusCode.NoContent, null), Of(await browser.PostAsync("/notifications/email/new-code")));
         }
 
         // However it is written, and whatever stands behind a plus sign, it is the same mailbox.
         clock.Advance(TimeSpan.FromMinutes(1));
         await RefusedAsync(browser.PostAsync("/notifications/email/new-code"), TimeSpan.FromHours(12));
-        Assert.Equal(new DateTimeOffset(clock.GetUtcNow().Date.AddDays(1), TimeSpan.Zero), (await WorkerStage.EmailsOfAsync(browser)).New.GetProperty("askAgainAt").GetDateTimeOffset());
+        Assert.Equal((TimeSpan.FromDays(1) - clock.GetUtcNow().TimeOfDay).TotalSeconds, await WaitAsync());
         await browser.TouchAsync();
         await RefusedAsync(WorkerStage.AddEmailAsync(browser, address.ToUpperInvariant().Replace("@", "+1@", StringComparison.Ordinal)), TimeSpan.FromHours(12));
 
@@ -344,6 +346,9 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
         Assert.Equal((HttpStatusCode.NoContent, null), Of(await browser.PostAsync("/notifications/email/new-code")));
         clock.Advance(TimeSpan.FromMinutes(1));
         await RefusedAsync(WorkerStage.AddEmailAsync(browser, WorkerStage.NewAddress()), TimeSpan.FromHours(12));
+
+        // What the app says about it, before anybody asks too early.
+        async Task<int> WaitAsync() => (await WorkerStage.EmailsOfAsync(browser)).New.GetProperty("askAgainInSeconds").GetInt32();
 
         static async Task RefusedAsync(Task<Answer> asked, TimeSpan atMost)
         {

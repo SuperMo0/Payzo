@@ -80,11 +80,15 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
 
         Assert.Equal(("Test money: You got \u20661,500\u2069 lira", $"From \u2068{payer.Name}\u2069. The money is in your account."), (got.Title, got.Body));
         Assert.Equal(("en", "ltr"), (TextIn(got, "lang"), TextIn(got, "dir")));
+        Assert.Equal("en", await LanguageAsync()); // so that the app can tell whether its own has got through
 
         // They switch the app back to Arabic.
         Assert.Equal(HttpStatusCode.NoContent, (await recipient.Browser.SendAsync(HttpMethod.Put, "/notifications/language", new { language = "ar" })).Status);
         await _stage.PayAsync(payer, recipient, 160_000);
         Assert.Equal("ar", TextIn((await WorkerStage.GotAsync(phone, 2))[1], "lang"));
+        Assert.Equal("ar", await LanguageAsync());
+
+        async Task<string?> LanguageAsync() => (await recipient.Browser.GetAsync("/notifications")).Body.GetProperty("language").GetString();
     }
 
     /// <summary>"You got it" is only for money that has arrived.</summary>
