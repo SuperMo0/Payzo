@@ -36,7 +36,7 @@ internal sealed class EmailAddresses(
     /// So long everybody hears that their code is on its way. To send one takes a second or two, and to send none takes no time: with a stopwatch,
     /// somebody could tell that others have asked for the same address (<see cref="TryOutcome.TooMany"/>).
     /// </summary>
-    private static readonly TimeSpan SameForAll = TimeSpan.FromSeconds(10); public static TimeSpan Planted => SameForAll;
+    private static readonly TimeSpan SameForAll = TimeSpan.FromSeconds(10);
 
     /// <returns>The address where receipts go, and the one that waits for its code.</returns>
     public async Task<(EmailResponse? Email, NewEmailResponse? New)> FindAsync(CancellationToken cancellationToken)
@@ -227,7 +227,7 @@ internal sealed class EmailAddresses(
     private EmailCodeState StateOf(NewEmail added)
     {
         var now = time.GetUtcNow();
-        return added.State switch
+        return now < added.AskedAt + SameForAll ? EmailCodeState.OnItsWay : added.State switch
         {
             CodeState.Refused => EmailCodeState.Refused,
             CodeState.Failed => EmailCodeState.NotSent,

@@ -225,12 +225,13 @@ public sealed class EmailTroubleTests(PayzoServer server)
         {
             await WorkerStage.UntilAsync(() => Task.FromResult(waiting.Contains(step)), () => Task.FromResult($"Nobody waits for an answer to {step}."));
             stage.Clock.Advance(TimeSpan.FromSeconds(seconds));
-            await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken); // whoever gives up does it now, and so does whoever takes over
+            await Task.Delay(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken); // whoever gives up does it now, and somebody else would take over
             goesOn.Release();
         }
 
         await stage.IsHandledAsync(payment);
-        Assert.Equal((2, 2, 0), (stage.Mail.To(address).Length, stage.Mail.TriesFor(address), stage.Failed));
+        Assert.Equal(["MAIL", "."], waiting); // nobody else has begun to send it
+        Assert.Equal((2, 0), (stage.Mail.To(address).Length, stage.Failed));
     }
 
     /// <summary>
