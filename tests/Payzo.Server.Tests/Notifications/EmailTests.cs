@@ -367,7 +367,10 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
         }
 
         var now = DateTimeOffset.UtcNow;
-        Assert.Equal(await WhatSomebodySeesAsync(unknown), await WhatSomebodySeesAsync(known));
+        var seen = await WhatSomebodySeesAsync(known);
+        Assert.Equal(await WhatSomebodySeesAsync(unknown), seen);
+        Assert.Contains("\"onItsWay\"", seen[1], StringComparison.Ordinal);
+        Assert.Contains("\"sent\"", seen[2], StringComparison.Ordinal);
         Assert.Equal((2, 3), (_stage.Mail.To(unknown).Length, _stage.Mail.To(known).Length));
 
         async Task<string[]> WhatSomebodySeesAsync(string address)
@@ -380,7 +383,7 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
 
             Note(await WorkerStage.AddEmailAsync(browser, address));
             await _stage.CodesAreHandledAsync();
-            Note(await browser.GetAsync("/notifications")); // to send one takes longer than to send none
+            Note(await browser.GetAsync("/notifications")); // the worker is done, and that isn't said yet: to send none takes less time than to send one
             clock.Advance(TimeSpan.FromSeconds(15));
             Note(await browser.GetAsync("/notifications"));
             for (var tries = 1; tries <= 6; tries++)

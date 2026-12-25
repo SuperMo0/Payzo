@@ -281,6 +281,24 @@ public sealed class EmailTroubleTests(PayzoServer server)
         Assert.Contains("\u20664\u2069", (await stage.MailAsync(address, 3))[2].Subject, StringComparison.Ordinal);
     }
 
+    /// <summary>Nothing arrives there, so it uses up nothing. Otherwise the second one would hear "sent", and know that there was a first one.</summary>
+    [Fact]
+    public async Task Everybody_hears_that_an_address_does_not_exist()
+    {
+        var redis = server.RedisOfItsOwn;
+        await using var stage = await WorkerStage.StartAsync(server, "payzo_no_such_mailbox", isWorking: false, redis);
+        await stage.StartWorkerAsync(redis, ("Email:MostCodesADayToAddress", "1"));
+        var (one, other, address) = (await SignUpAsync(stage), await SignUpAsync(stage), WorkerStage.NewAddress());
+        stage.Mail.Answers = (command, _) => command == "RCPT" ? "550 5.1.1 No such mailbox" : null;
+
+        await WorkerStage.AddEmailAsync(one, address);
+        await stage.CodesAreHandledAsync();
+        await WorkerStage.AddEmailAsync(other, address);
+
+        await WorkerStage.UntilCodeIsAsync(one, "refused");
+        await WorkerStage.UntilCodeIsAsync(other, "refused");
+    }
+
     /// <summary>What is wrong with our own account concerns every email, and somebody repairs it. So nothing is lost meanwhile.</summary>
     [Theory]
     [InlineData("payzo_wrong_mail_password", "AUTH", "535 5.7.8 Wrong password")]

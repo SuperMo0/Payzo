@@ -58,7 +58,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | A passkey counts only for our own address, with a random challenge that works once, after the phone checked the person. Nobody can change it in the database | 6.7.1, 6.7.2 | #31 | `PasskeyTests.cs`, `lock.spec.ts` |
 | **Different:** changing the PIN needs the old one, or Face ID instead (ADR 0003 says why) | 6.2.2, 6.2.3 | #31 | `ApprovalTests.cs`, `journeys.spec.ts` |
 | Staff need a second factor | 6.3.3 | #45 | |
-| An alert after a new phone, a new PIN or a recovery | 6.3.5, 6.3.7 | #43 | |
+| An alert after a new phone, a new PIN, a recovery or another address for receipts | 6.3.5, 6.3.7 | #43 | |
 | An email never proves who somebody is | 6.3.6 | #30, #39 | `ICodeSender.cs`, `KeysTests.cs`; `EmailTests.cs`: a code by email changes nothing about who is signed in |
 | Known and unknown numbers get the same answer, in the same time | 6.3.8 | #29 | `SameAnswerTests.cs` |
 | Getting back in is as strict as getting in | 6.4.3, 6.4.4 | #43 | |
