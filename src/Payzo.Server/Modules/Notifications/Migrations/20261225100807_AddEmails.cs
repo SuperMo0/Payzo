@@ -101,7 +101,7 @@ public partial class _20261225100807_AddEmails : Migration
         // The servers keep the addresses and check the codes. The worker makes the codes, and notes what the provider said about an address. It can
         // confirm none and change none.
         // The last policy is for forgetting an address that nobody has confirmed within a day, whoever it belongs to. It is only for deleting:
-        // the worker can't see any of them, or count them.
+        // the worker can't see any of them, and learns only how many it has deleted.
         migrationBuilder.Sql(
             """
             grant select, insert, update (address, gets_receipts, confirmed_at, refused_at), delete on notifications.emails to payzo_app;

@@ -17,7 +17,7 @@ Chosen so far:
 - **Work at fixed times:** Quartz.NET. A payment that waits for a bank keeps its state in PostgreSQL, so no workflow engine such as Temporal is needed.
 - **Codes for sign-up:** Telegram Gateway, and Infobip for SMS, which is off. **Bot check:** ALTCHA, with its libraries for .NET and the browser. ADR 0009 has the comparison.
 - **Events:** CAP, on PostgreSQL and Kafka, with Confluent's client. ADR 0011 compares it with Wolverine.
-- **Notifications to phones:** `Lib.Net.Http.WebPush`. **Emails:** MailKit and MimeKit, over SMTP to any provider. **The inbox of a developer's computer:** Mailpit, reached in the same way.
+- **Notifications to phones:** `Lib.Net.Http.WebPush`. **Emails:** MailKit and MimeKit, over SMTP to any provider, and ASP.NET Core's `HtmlRenderer` for the page, from a `.razor` file. **The inbox of a developer's computer:** Mailpit, reached in the same way.
 - **Random tests:** FsCheck, in ordinary xUnit tests.
 - **Calls to others:** `Microsoft.Extensions.Http.Resilience`, on Polly.
 - **Installing the app and opening it offline:** Workbox, through `vite-plugin-pwa`. The icons come from our own `pnpm brand` and not from `@vite-pwa/assets-generator`: that one needs `sharp`, which brings a library under the LGPL, a licence that isn't on our list. It also can't make our SVG files or the pictures of the brand guide.

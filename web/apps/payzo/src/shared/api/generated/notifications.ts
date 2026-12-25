@@ -91,6 +91,10 @@ export const getGetNotificationsUrl = () => {
 }
 
 /**
+ * `newEmail.code` says what became of the code for a new address. Offer the field for it at once, also while this is `onItsWay`: everybody hears that for the first ten seconds, and the email can be there before.
+ * Ask again every few seconds until it says something else.
+ * `sent` doesn't promise that an email arrives. An address gets only so many codes a day, and nobody hears when others have used them up.
+ * So say beside the field: "Nothing there? Look among unwanted mail, or try again tomorrow."
  * @summary What the person hears of, what this phone needs to switch notifications on, and where receipts go by email.
  */
 export const getNotifications = async ( options?: Parameters<typeof request>[1]): Promise<NotificationsResponse> => {
@@ -139,7 +143,13 @@ export type GetNotificationsQueryResult = NonNullable<Awaited<ReturnType<typeof 
 export type GetNotificationsQueryError = ErrorType<ProblemDetails>
 
 
-/** @summary What the person hears of, what this phone needs to switch notifications on, and where receipts go by email. */
+/**
+ * `newEmail.code` says what became of the code for a new address. Offer the field for it at once, also while this is `onItsWay`: everybody hears that for the first ten seconds, and the email can be there before.
+ * Ask again every few seconds until it says something else.
+ * `sent` doesn't promise that an email arrives. An address gets only so many codes a day, and nobody hears when others have used them up.
+ * So say beside the field: "Nothing there? Look among unwanted mail, or try again tomorrow."
+ * @summary What the person hears of, what this phone needs to switch notifications on, and where receipts go by email.
+ */
 export function useGetNotifications<TData = Awaited<ReturnType<typeof getNotifications>>, TError = ErrorType<ProblemDetails>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNotifications>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -150,7 +160,13 @@ export function useGetNotifications<TData = Awaited<ReturnType<typeof getNotific
       >, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNotifications>>, TError> }
-/** @summary What the person hears of, what this phone needs to switch notifications on, and where receipts go by email. */
+/**
+ * `newEmail.code` says what became of the code for a new address. Offer the field for it at once, also while this is `onItsWay`: everybody hears that for the first ten seconds, and the email can be there before.
+ * Ask again every few seconds until it says something else.
+ * `sent` doesn't promise that an email arrives. An address gets only so many codes a day, and nobody hears when others have used them up.
+ * So say beside the field: "Nothing there? Look among unwanted mail, or try again tomorrow."
+ * @summary What the person hears of, what this phone needs to switch notifications on, and where receipts go by email.
+ */
 export function useGetNotifications<TData = Awaited<ReturnType<typeof getNotifications>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNotifications>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -161,12 +177,24 @@ export function useGetNotifications<TData = Awaited<ReturnType<typeof getNotific
       >, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNotifications>>, TError> }
-/** @summary What the person hears of, what this phone needs to switch notifications on, and where receipts go by email. */
+/**
+ * `newEmail.code` says what became of the code for a new address. Offer the field for it at once, also while this is `onItsWay`: everybody hears that for the first ten seconds, and the email can be there before.
+ * Ask again every few seconds until it says something else.
+ * `sent` doesn't promise that an email arrives. An address gets only so many codes a day, and nobody hears when others have used them up.
+ * So say beside the field: "Nothing there? Look among unwanted mail, or try again tomorrow."
+ * @summary What the person hears of, what this phone needs to switch notifications on, and where receipts go by email.
+ */
 export function useGetNotifications<TData = Awaited<ReturnType<typeof getNotifications>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNotifications>>, TError, TData>>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNotifications>>, TError> }
-/** @summary What the person hears of, what this phone needs to switch notifications on, and where receipts go by email. */
+/**
+ * `newEmail.code` says what became of the code for a new address. Offer the field for it at once, also while this is `onItsWay`: everybody hears that for the first ten seconds, and the email can be there before.
+ * Ask again every few seconds until it says something else.
+ * `sent` doesn't promise that an email arrives. An address gets only so many codes a day, and nobody hears when others have used them up.
+ * So say beside the field: "Nothing there? Look among unwanted mail, or try again tomorrow."
+ * @summary What the person hears of, what this phone needs to switch notifications on, and where receipts go by email.
+ */
 export function useGetNotifications<TData = Awaited<ReturnType<typeof getNotifications>>, TError = ErrorType<ProblemDetails>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNotifications>>, TError, TData>>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient

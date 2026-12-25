@@ -56,7 +56,7 @@ internal sealed partial class EmailSender : IDisposable
         _pipeline = new ResiliencePipelineBuilder<Try> { TimeProvider = time }
             .AddCircuitBreaker(new CircuitBreakerStrategyOptions<Try>
             {
-                // Once most of the last tries have failed, the others needn't find that out one by one.
+                // Once half of the last tries have failed, the others needn't find that out one by one.
                 FailureRatio = 0.5,
                 MinimumThroughput = 3,
                 SamplingDuration = TimeSpan.FromMinutes(2),

@@ -32,7 +32,7 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         "banks.kept_messages", // encrypted for a key that no server has, and the server reads only a sender, a number and a hash
         "admin.audit_records", "admin.__ef_migrations_history", // ids, amounts and reasons, for staff and for whoever checks the books
         "ledger.entries", "ledger.lines", "ledger.__ef_migrations_history", // which banks, never which person
-        "events.published", "events.received", "events.__ef_migrations_history", // that something happened to a payment, and not whose it is
+        "events.published", "events.received", "events.__ef_migrations_history", // that something happened to a payment, and not whose it is, or that a customer adds an email address, and not which one
         "payments.__ef_migrations_history",
         "notifications.phone_addresses", "notifications.__ef_migrations_history", // which phone has an address now, as a hash, and not whose phone it is
         "security.data_protection_keys", "security.__ef_migrations_history",

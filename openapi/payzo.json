@@ -2362,6 +2362,7 @@
           "Notifications"
         ],
         "summary": "What the person hears of, what this phone needs to switch notifications on, and where receipts go by email.",
+        "description": "`newEmail.code` says what became of the code for a new address. Offer the field for it at once, also while this is `onItsWay`: everybody hears that for the first ten seconds, and the email can be there before.\nAsk again every few seconds until it says something else.\n`sent` doesn't promise that an email arrives. An address gets only so many codes a day, and nobody hears when others have used them up.\nSo say beside the field: \"Nothing there? Look among unwanted mail, or try again tomorrow.\"",
         "operationId": "getNotifications",
         "responses": {
           "200": {

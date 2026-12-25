@@ -49,7 +49,8 @@ internal sealed partial record ReceivedEmail(string To, string Raw)
 /// <summary>
 /// Stands in for the provider that sends our emails, so that no test writes to anybody. It speaks SMTP (RFC 5321), encrypts from the
 /// start or after STARTTLS (RFC 3207), wants to know who is there (RFC 4954), and refuses what a real one refuses. A test can let it say
-/// anything else, fall silent or never stop talking, which no library does: that is why this is written by hand.
+/// anything else at any step, fall silent, hang up or never stop talking. That is why this is written by hand: SmtpServer asks a
+/// program only about the sender, the recipient, the password and the whole email, and netDumbster asks about nothing.
 /// </summary>
 internal sealed class PretendMailServer : IAsyncDisposable
 {

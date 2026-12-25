@@ -49,6 +49,7 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
         var receipt = (await _stage.MailAsync(address, 2))[1];
 
         Assert.Equal("أموال تجريبية: وصلتك \u20661,250.50\u2069 ليرة", receipt.Subject);
+        Assert.Contains("أموال تجريبية", receipt.Html, StringComparison.Ordinal); // and not a number for each letter, which would take six times as long
         foreach (var part in (string[])[receipt.Text, receipt.Page.Body!.TextContent])
         {
             Assert.Contains("أموال تجريبية", part, StringComparison.Ordinal);
@@ -108,7 +109,7 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
             Assert.EndsWith("<receipts@payzo.example>", email.Header("From"), StringComparison.Ordinal);
             Assert.EndsWith("@payzo.example>", email.Header("Message-Id"), StringComparison.Ordinal);
             Assert.StartsWith("multipart/alternative", email.Header("Content-Type"), StringComparison.Ordinal);
-            Assert.InRange(DateTimeOffset.Parse(email.Header("Date")!, System.Globalization.CultureInfo.InvariantCulture), DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddMinutes(5));
+            Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(_stage.Clock.GetUtcNow().ToUnixTimeSeconds()), DateTimeOffset.Parse(email.Header("Date")!, System.Globalization.CultureInfo.InvariantCulture));
 
             var page = email.Page;
             Assert.Equal(("ar", "rtl"), (page.DocumentElement.GetAttribute("lang"), page.DocumentElement.GetAttribute("dir")));

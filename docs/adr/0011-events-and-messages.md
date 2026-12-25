@@ -84,7 +84,7 @@ They follow RFC 8030, 8291 and 8292, through `Lib.Net.Http.WebPush`. It uses .NE
 
 ## Receipts by email
 
-Whoever wants to can add an email address, and gets a receipt there when a payment of theirs is `completed`: the one who paid and the one who got it, each in their language. One more email goes out when money that somebody sent came back. For `settled` there is none, because a receipt says what is done. **Alerts by email,** for example about a new phone, would fit in here later. No ticket asks for them yet.
+Whoever wants to can add an email address, and gets a receipt there when a payment of theirs is `completed`: the one who paid and the one who got it, each in their language. One more email goes out when money that somebody sent came back. For `settled` there is none, because a receipt says what is done. **Alerts by email,** for example about a new phone, would fit in here later. The first one to build is "Your receipts now go somewhere else", to the address before and to the phones (#43): today nobody is told that (WEB-23).
 
 A receipt says which way the money went, how much, the other person's full name, when (in Syrian time), the payment's number and where to find it in the app. It never has a balance, an account or the note. Its subject and its text say "test money" while the money isn't real.
 
@@ -95,7 +95,7 @@ A receipt says which way the money went, how much, the other person's full name,
 3. **The person types the code,** and the server moves the address to `emails`. Until then, the address that was confirmed before stays in use. The code has six digits, lasts 10 minutes and allows 5 tries. It proves that somebody reads this mailbox, and nothing else: it signs nobody in and proves no phone number (ASVS 6.3.6).
 4. **The worker sends receipts** when it hears of a payment's step, by the same event as for phones and after these. It looks up the address right before it sends, so nothing goes to one that was taken away a moment ago.
 
-Switching receipts off and taking the address away need no PIN.
+Switching receipts off and taking an address away need no PIN. A new address that still waits for its code can be taken away alone, and the one in use stays.
 
 | Table | What is in it | The servers can | The worker can |
 |---|---|---|---|
@@ -105,8 +105,6 @@ Switching receipts off and taking the address away need no PIN.
 | `notifications.messages` | As for phones. An email has no `phone_id` | Nothing | As for phones |
 
 Both addresses are encrypted for their customer (ADR 0002), and both tables show each customer only their own row (ADR 0001). **Nothing in the database says that two people have the same address,** and nothing in Redis, where the limits are counted. A family can share one, and nobody is told.
-
-`about_id` was called `payment_id` before. A migration otherwise never renames a column in one go. This one could, because no release ran anywhere yet.
 
 ### It must not become a way to write to strangers
 
@@ -119,12 +117,14 @@ Both addresses are encrypted for their customer (ADR 0002), and both tables show
 
 All but the one for a minute are settings (`Email`). A day is one of the clock in UTC, which ends at three at night in Damascus.
 
-- **What others have asked for the same address** the app never says. It hears only that the code couldn't be sent, which is also so when the provider is down. **What stays:** if this happens to somebody again and again, they can guess it.
-- **What stands behind a plus sign** counts as the same mailbox, and so do capital letters. Gmail also ignores dots, and we don't know that about an address. So one person can send up to 5 codes a day to somebody with dots in their address.
+- **What others have asked for the same address** nobody finds out. When an address has got its three codes, the worker makes one more, keeps its hash and says `sent`, and only the email isn't sent. So a wrong code gets the same answers as always. And because nothing is quicker than something, the app hears `onItsWay` for the first ten seconds, whatever happens. If all emails of the day are used up, everybody hears that the code couldn't be sent, whichever address it is. The app has to say, to everybody who waits for a code: "Nothing there? Look among unwanted mail, or try again tomorrow."
+- **What stays of that:** while the provider is down or takes longer than ten seconds, a code that goes out is `onItsWay` for longer, and one that doesn't isn't. Whoever tries another address at the same moment can see the difference. And somebody can ask for a stranger's address three times, and then its owner can't confirm it on that day.
+- **What stands behind a plus sign** counts as the same mailbox, and so do capital letters. **What stays:** Gmail also ignores dots, and others don't, so we count each way to place them as a mailbox of its own. One person can send 5 codes a day to somebody at Gmail, and several people more, up to the 100 of the day.
+- **Only what may have arrived counts for an address or a person.** A refusal doesn't. An email whose answer got lost does, because it is most likely there.
 - **100 a day,** because a provider's free plan often ends there. **Raise it before inviting many people** (`Email:MostADay`). The last ones are kept for codes, because without a code nobody can add an address. When a day's are used up, the rest is dropped and doesn't wait: on the next day it would take the place of the new ones. The payments are in the app all the same. The log says it once a day, as critical, and `payzo.emails.paused` counts each one. A person who got their 30 is no news for anybody.
 - **The email with the code** says that somebody has typed this address into Payzo, and that whoever didn't can ignore it. It names nobody.
 - **Nothing that somebody has typed stands in a subject or a header,** except for the address itself in `To`. MimeKit reads that and writes the headers. The HTML part escapes everything.
-- **An address is what MimeKit reads as exactly one mailbox,** with nothing around it, at most 254 letters, and at a name on the internet: no `localhost` and no number of a computer. We have no rules of our own about what stands before the @. A domain in other letters, such as `مثال.com`, is taken and kept in the form that every mail server knows (`xn--…`, RFC 5890). Before the @ only ASCII works, because the other letters need SMTPUTF8 (RFC 6531) on every server on the way, and many don't have it. Such an address is refused at once, instead of losing its emails later.
+- **An address is what MimeKit reads as exactly one mailbox,** with nothing around it, at most 254 letters, and at a name on the internet: no `localhost` and no number of a computer. We have one rule of our own about what stands before the @: no quotes (`"some body"@mail.example`), only the plain form that RFC 5322 calls a dot-atom. RFC 5321 (4.1.2) says that nobody should have an address that needs them, and many providers refuse them. With them, everybody's address could be written in endless ways, each with three codes a day of its own. A domain in other letters, such as `مثال.com`, is taken and kept in the form that every mail server knows (`xn--…`, RFC 5890), unless invisible signs are in it. Before the @ only ASCII works, because the other letters need SMTPUTF8 (RFC 6531) on every server on the way, and many don't have it. Such an address is refused at once, instead of losing its emails later.
 
 ### How it is sent
 
@@ -132,22 +132,19 @@ With MailKit over SMTP, for a real provider and for the inbox of a developer's c
 
 | What | Then |
 |---|---|
-| **The provider is down, silent, slow or says "not now"** (4xx), or it doesn't let us in | One try ends after 20 seconds. It is tried again like a notification: after about a minute, then after twice as long each time. Once most tries of the last two minutes have failed, and at least three, nobody asks for a minute. At most four emails are on their way at once, and the worker has twelve hands, so eight are always left for phones |
+| **The provider is down, silent, slow or says "not now"** (4xx), or it doesn't let us in | One try ends after 20 seconds. It is tried again like a notification: after about a minute, then after twice as long each time. Once half of the tries of the last two minutes have failed, and there were at least three, nobody asks for a minute. At most four emails are on their way at once, and the worker has twelve hands, so eight are always left for phones |
 | **An answer that never ends** | The same 20 seconds, and at most 64 KB of it are read. MailKit alone kept 500 MB of one within three seconds |
 | **A receipt can't be sent for a day** | Its event is set aside, as for phones |
 | **A code can't be sent for 10 minutes** | It is given up, and the app says so. Nobody waits for it any more |
 | **"Never" for this message** (5xx) | After three tries it is dropped, and the log says so |
 | **"Never", because of the mailbox itself** (5.1.1, 5.1.2, 5.1.3, 5.1.6, 5.1.10 or 5.2.1 of RFC 3463) | Nothing goes there any more, from the first time on. The app says that the address takes no mail, until the person confirms it again or takes another one. Any other refusal says nothing about the address: if our own account at the provider has trouble, it refuses everybody, and nobody should have to type a code again because of that |
 | **The provider takes it, and the mailbox refuses it later** | We don't hear of it. Only the provider's own reports would say so (#58) |
-| **The worker dies between the provider's answer and our note,** or the answer gets lost | The email goes out again. A receipt has the same `Message-ID` both times, and many mailboxes then show it once. An email with a code has another one each time, and only the newest code counts, which the email says |
+| **The provider has all of it, and the answer gets lost** | It most likely goes on from there, and nobody knows. So this last answer gets 30 seconds of its own. RFC 5321 (4.5.3.2.6) allows ten minutes, but for so long one worker can't hold on to a message. If none comes, the email counts as sent and goes out again, three times in all, and then it is dropped. A receipt has the same `Message-ID` each time, and many mailboxes then show it once. An email with a code has another one each time, and only the newest code counts, which the email says |
+| **The worker dies between the provider's answer and our note** | The email goes out again, in the same way |
 
 An email that can't be sent holds up no notification, and the other way round. Both use the same event, the same notices and the same tries (`Messages`). The counter `payzo.notifications.messages` says which of the two it was (`channel`).
 
 **An address that nobody confirms** is deleted a day after the last code was asked for. The worker looks when it starts, and then every hour. **An address that the person takes away** is gone at once.
-
-### `payments.events` is gone
-
-The table from before `events.published` and its trigger were only there for servers from before it. Nothing runs in production yet, so there are none.
 
 ## Considered
 

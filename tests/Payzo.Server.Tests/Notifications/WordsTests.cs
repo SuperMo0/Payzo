@@ -22,6 +22,16 @@ public sealed class WordsTests
     public void Amounts_are_written_as_in_the_app(long hundredths, string expected) =>
         Assert.Equal($"وصلتك {expected}", Plain(Words.In("ar", isTestMoney: false).Received(hundredths, "لمى").Title));
 
+    /// <summary>"Your payment arrived" would be the same words in Arabic for one that somebody got.</summary>
+    [Fact]
+    public void A_receipt_says_whether_somebody_sent_or_got_the_money()
+    {
+        var (words, facts) = (Words.In("ar", isTestMoney: true), new ReceiptFacts(150_000, "Lama", "019b", new(2026, 12, 25, 9, 5, 0), null, new("https://payzo.example/activity/1")));
+
+        Assert.Equal("أموال تجريبية: وصلت الدفعة التي أرسلتها: 1,500 ليرة", Plain(words.ReceiptForPaying(facts).Subject));
+        Assert.Equal("أموال تجريبية: وصلتك 1,500 ليرة", Plain(words.ReceiptForGetting(facts).Subject));
+    }
+
     /// <summary>With real money nothing says "test money", and with test money everything does, before anything else.</summary>
     [Theory]
     [InlineData("ar", "أموال تجريبية: ")]

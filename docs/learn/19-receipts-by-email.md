@@ -30,7 +30,7 @@ On your own computer no email leaves the house. All of them wait at <http://loca
 
 **Why the PIN as well?** Imagine that you leave your phone on the table, open, and somebody has one minute. They type *their own* address. The code goes to *their* mailbox, so they know it. From then on they get a copy of all your receipts, for years, and you notice nothing. The code can't help here, because it only shows that somebody reads the mailbox. The PIN shows that it is you. Two questions, two proofs.
 
-**A door that you build for one person is open to all.** "Type an address and we write to it" sounds harmless. But a person who is angry at somebody can type *their* address, again and again, and Payzo fills that mailbox. So there are limits: three codes a day for an address, whoever asks, and five for a person. And what we write there doesn't have a single word from whoever typed it. Otherwise it would be a way to send insults under our name.
+**A door that you build for one person is open to all.** "Type an address and we write to it" sounds harmless. But a person who is angry at somebody can type *their* address, again and again, and Payzo fills that mailbox. So there are limits: three codes a day for an address, whoever asks and however they write it, and five for a person. And what we write there doesn't have a single word from whoever typed it. Otherwise it would be a way to send insults under our name.
 
 **A line break can be a weapon.** Remember that an email is only lines of text. Suppose somebody types this as their address:
 
@@ -41,7 +41,7 @@ Bcc: everybody@mail.example
 
 If a program just copies that behind `To:`, there is suddenly a second line, and the email goes to somebody else too. This is called **header injection**. It is the same trick as SQL injection: somebody types text, and the program takes a part of it for an order. The cure is the same too. Don't put such texts together by hand. Let a library read the address, which knows the rules, and take only what is exactly one.
 
-**Not saying something is also an answer.** Your brother and you share a mailbox, and both of you use Payzo. That works. But we don't tell either of you about the other. Sometimes that takes care: if too many people have asked for the same address, the app doesn't say "others have asked for this". It says only that the code couldn't be sent.
+**Not saying something is also an answer.** Your brother and you share a mailbox, and both of you use Payzo. That works. But we don't tell either of you about the other. That is harder than it sounds. An address gets three codes a day. Suppose the app said for the fourth one "it couldn't be sent". Then somebody could type *your* address, and learn from that sentence that others have asked for it today. So the app says what it always says: "sent". It even makes a code, so that a wrong guess gets the usual answer. Only the email stays at home. And one more thing: sending nothing is quicker than sending something. With a stopwatch you could hear the difference. So for the first ten seconds everybody hears "on its way".
 
 **A promise that costs money.** Whoever sends emails for us gives us 100 a day for free. What happens with number 101? We could keep it for tomorrow. But then tomorrow begins with the leftovers of today, and the day after with even more, and in the end each receipt comes a week late. So we throw it away, and say so to whoever looks after Payzo. You still have the payment in the app. And the last 20 of the 100 are only for codes, and nobody gets more than 30 receipts in a day. Otherwise one busy shop would take them all.
 
@@ -51,7 +51,7 @@ If a program just copies that behind `To:`, there is suddenly a second line, and
 
 - **A provider that behaves badly.** The one in the tests can say no at each step, fall silent in the middle, or begin a sentence and never end it. When we tried that last one with the library alone, it kept 500 MB of the sentence within three seconds. Now we stop listening after 64 KB.
 - **Silence holds up nobody.** In one test the provider says nothing at all, while fourteen payments arrive. The phone still gets all fourteen notifications at once. Later the provider wakes up, and all fourteen receipts come, each once.
-- **An answer that gets lost.** The provider takes the email, and the line breaks before it says "thanks". We can't know that, so we send it again. Both have the same name (`Message-ID`), and many mailboxes then show only one.
+- **An answer that gets lost.** The provider takes the email, and the line breaks before it says "thanks". We can't know that, so we send it again. Both have the same name (`Message-ID`), and many mailboxes then show only one. After three times we stop. Otherwise a provider that swallows its answers would send you the same receipt thirty times a day.
 - **A name with a trap in it.** One test pays from somebody whom the bank calls `<img src=x …>`. In the email, that stands there as text, and nothing happens.
 - **A thief in the database.** One test reads every table, everything in Redis, every log line and every trace, and looks for the address. It is nowhere.
 
