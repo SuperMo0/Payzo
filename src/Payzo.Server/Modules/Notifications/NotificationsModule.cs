@@ -54,7 +54,6 @@ internal sealed class NotificationsModule : IModule
                 handler.UseCookies = false;
                 handler.AutomaticDecompression = DecompressionMethods.None;
                 // Without this, .NET writes the whole address into our traces, and whoever has it knows the phone.
-                handler.ActivityHeadersPropagator = null;
             })
             .AddStandardResilienceHandler(resilience =>
             {
