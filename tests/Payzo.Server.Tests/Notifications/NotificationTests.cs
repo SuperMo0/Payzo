@@ -169,10 +169,10 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         var id = await _stage.AskAsync("select id from notifications.phones order by added_at desc limit 1");
 
         Assert.Equal(HttpStatusCode.NoContent, (await recipient.Browser.SignOutAsync()).Status);
+        Assert.Equal("0", await _stage.AskAsync($"select (select count(*) from notifications.phones where id = '{id}') + (select count(*) from notifications.phone_addresses where phone_id = '{id}')"));
         await _stage.IsHandledAsync(await _stage.PayAsync(payer, recipient, 100));
 
         Assert.Equal(0, phone.Tries);
-        Assert.Equal("0", await _stage.AskAsync($"select (select count(*) from notifications.phones where id = '{id}') + (select count(*) from notifications.phone_addresses where phone_id = '{id}')"));
     }
 
     /// <summary>Whoever signed in last has the phone, also if the one before never signed out and the new one gets no notifications.</summary>
