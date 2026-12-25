@@ -8,7 +8,8 @@ namespace Payzo.Server.Modules.Notifications.Sending;
 /// <summary>
 /// What a browser gets, in the form of the W3C's
 /// <see href="https://www.w3.org/TR/push-api/#declarative-push-message">declarative push message</see>. Safari shows it by itself, if
-/// <c>navigate</c> is a whole address: it reads one without knowing which page it belongs to. In other browsers the app's service worker reads the same fields and shows it (part two of #39).
+/// <c>navigate</c> is a whole address: it reads that without knowing which page it belongs to. In other browsers the app's service worker
+/// reads the same fields and shows it (part two of #39).
 /// </summary>
 internal static class PushContent
 {

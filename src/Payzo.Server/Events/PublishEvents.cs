@@ -43,16 +43,16 @@ internal sealed class PublishEvents(IDataStorage storage, IMessageSender kafka, 
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var countNext = DateTimeOffset.MinValue;
+        var counted = 0L; // by a clock that nobody sets
         while (true)
         {
             var wait = LookEvery;
             try
             {
                 wait = await PublishAsync(stoppingToken);
-                if (DateTimeOffset.UtcNow >= countNext)
+                if (counted == 0 || Stopwatch.GetElapsedTime(counted) >= CountEvery)
                 {
-                    countNext = DateTimeOffset.UtcNow + CountEvery;
+                    counted = Stopwatch.GetTimestamp();
                     log.Counted(await CountAsync(stoppingToken));
                 }
             }
