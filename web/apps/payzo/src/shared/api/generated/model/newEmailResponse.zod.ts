@@ -9,7 +9,7 @@ import * as zod from 'zod/mini';
 export const NewEmailResponse = /*#__PURE__*/ zod.object({
   "address": /*#__PURE__*/ zod.string(),
   "code": /*#__PURE__*/ zod.enum(['onItsWay', 'sent', 'over', 'notSent', 'refused']),
-  "askAgainAt": /*#__PURE__*/ zod.string()
+  "askAgainInSeconds": /*#__PURE__*/ zod.int()
 })
 
 export type NewEmailResponse = zod.input<typeof NewEmailResponse>;

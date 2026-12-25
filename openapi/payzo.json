@@ -4237,7 +4237,7 @@
         "required": [
           "address",
           "code",
-          "askAgainAt"
+          "askAgainInSeconds"
         ],
         "type": "object",
         "properties": {
@@ -4247,9 +4247,9 @@
           "code": {
             "$ref": "#/components/schemas/EmailCodeState"
           },
-          "askAgainAt": {
-            "type": "string",
-            "format": "date-time"
+          "askAgainInSeconds": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -4281,6 +4281,7 @@
           "moneyReturned",
           "isOnHere",
           "pushKey",
+          "language",
           "email",
           "newEmail"
         ],
@@ -4297,6 +4298,9 @@
           },
           "pushKey": {
             "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/MessageLanguage"
           },
           "email": {
             "oneOf": [

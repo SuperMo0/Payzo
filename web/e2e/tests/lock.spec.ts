@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test"
 import {
   lockOnServer,
+  openApp,
   signIn,
   signUp,
   signUpOnScreen,
@@ -180,7 +181,7 @@ test("when the server has locked the phone, the app shows it, and carries on aft
   page,
 }) => {
   const number = await signUp(page)
-  await page.goto("/")
+  await openApp(page)
   await expect(title(page)).toHaveText(HOME)
   lockOnServer(number)
 
@@ -261,7 +262,7 @@ test.describe("a tap in the moment in which the phone locks", () => {
     page,
   }) => {
     const number = await signUp(page)
-    await page.goto("/")
+    await openApp(page)
     await expect(title(page)).toHaveText(HOME)
     const titles = await watchTitles(page)
     const letMeArrive = await holdMe(page)
@@ -290,7 +291,7 @@ test.describe("a tap in the moment in which the phone locks", () => {
     page,
   }) => {
     const number = await signUp(page)
-    await page.goto("/")
+    await openApp(page)
     await expect(title(page)).toHaveText(HOME)
     const titles = await watchTitles(page)
     const letMeArrive = await holdMe(page)
@@ -320,7 +321,7 @@ test.describe("a tap in the moment in which the phone locks", () => {
     const number = await signUp(page)
     const second = await context.newPage()
     for (const tab of [page, second]) {
-      await tab.goto("/")
+      await openApp(tab)
       await expect(title(tab)).toHaveText(HOME)
     }
     const letMeArrive = await holdMe(page)
@@ -344,7 +345,7 @@ test.describe("a tap in the moment in which the phone locks", () => {
     page,
   }) => {
     const number = await signUp(page)
-    await page.goto("/")
+    await openApp(page)
     await expect(title(page)).toHaveText(HOME)
     await holdMe(page) // for good, or it would ask the server something, and lock too early
     // The answer to the first tap comes in the middle of the second.
@@ -392,7 +393,7 @@ test.describe("a tap in the moment in which the phone locks", () => {
     page,
   }) => {
     const number = await signUp(page)
-    await page.goto("/")
+    await openApp(page)
     await expect(title(page)).toHaveText(HOME)
     lockOnServer(number)
 

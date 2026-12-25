@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { problemOf } from "@/shared/api/problem-of"
 import { signOut } from "@/shared/api/session"
+import { forgetWhoWasHere } from "@/shared/notifications/subscription"
 import { isMissingFile } from "@/shared/releases/missing-file"
 import { recordError } from "@/shared/telemetry/record-error"
 import "./me-words"
@@ -28,7 +29,11 @@ export function SignOut() {
   })
   // When it works, the sign-in takes the place of this screen.
   const leave = useMutation({
-    mutationFn: signOut,
+    mutationFn: async () => {
+      await signOut()
+      // The server has stopped already. Nobody waits for the browser.
+      void forgetWhoWasHere()
+    },
     onError: (error) => {
       recordError(error)
     },

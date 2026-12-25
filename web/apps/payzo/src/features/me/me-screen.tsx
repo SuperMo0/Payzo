@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next"
 import { Screen } from "@/shared/screen"
 import { LanguageChoice } from "./language-choice"
 import { MyPhone } from "./my-phone"
+import { NotificationsRow } from "./notifications-row"
 import { Security } from "./security"
 import { SignOut } from "./sign-out"
 import "./me-words"
@@ -27,6 +28,7 @@ export function MeScreen({ accounts, children }: MeProps) {
       <div className="flex flex-col gap-3">
         <MyPhone />
         {accounts}
+        <NotificationsRow />
         <Security />
         <Card className="flex flex-col gap-5">
           <LanguageChoice />

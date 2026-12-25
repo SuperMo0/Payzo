@@ -590,6 +590,11 @@
   },
   "me": {
     "phone": "Your phone number",
+    "notifications": {
+      "title": "Notifications and receipts",
+      "on": "On",
+      "off": "Off on this phone"
+    },
     "security": {
       "title": "Security",
       "faceId": "Face ID or fingerprint",
@@ -639,6 +644,88 @@
     "done": "Your PIN was changed",
     "doneText": "From now on, use the new one on all your phones. The others stay signed in, and Face ID still works there.",
     "back": "Back to Me"
+  },
+  "notify": {
+    "title": "Notifications and receipts",
+    "here": {
+      "switch": "Notifications from Payzo",
+      "turnOn": "Turn on notifications",
+      "unanswered": "Payzo hasn’t been allowed yet. Try again, then choose “Allow”.",
+      "failed": "Notifications couldn’t be turned on just now. Check your internet connection, then try again.",
+      "elsewhere": "Another window of Payzo is busy with this. Try again in a moment.",
+      "unknownService": "Payzo can’t send notifications to this browser. Try another one.",
+      "blocked": "Your phone blocks notifications from Payzo",
+      "installFirst": "On an iPhone or iPad, notifications only reach the Payzo app on your Home Screen.",
+      "title": "On this phone",
+      "off": "Payzo tells you when money arrives, even while it’s closed.",
+      "on": "They show up on this phone’s screen, with the amount and the person’s name, and never with your balance.",
+      "asking": "When your phone asks you, choose “Allow”.",
+      "allowInApp": "Open your phone’s settings, then Notifications, then App notifications if you see it, then Payzo, and allow them. Then come back here.",
+      "allowInBrowser": "In Chrome, tap ⋮, then Site controls, then Permissions, and allow notifications. In another browser, look for the permissions next to the address. If you can’t find them, allow notifications for the browser itself in your phone’s settings. Then come back here.",
+      "nothing": "This phone or browser can’t show notifications. Update your browser, or open Payzo in another one.",
+      "installThen": "Add it first, then open it there and turn notifications on."
+    },
+    "kinds": {
+      "title": "What we tell you about",
+      "received": "Money that comes to you",
+      "receivedText": "When it’s on its way, and when it’s in your account.",
+      "returned": "Money that comes back to you",
+      "returnedText": "A payment you sent, and the other bank sent back.",
+      "everywhere": "This goes for all your phones.",
+      "offHere": "Notifications are off on this phone, so you won’t see any of these here."
+    },
+    "receipts": {
+      "title": "Receipts by email",
+      "text": "If you like, you get a receipt for every payment that goes through. It has the amount, the name and the time, and never your balance.",
+      "add": "Add your email address",
+      "switch": "Send receipts",
+      "switchText": "For every payment that goes through. On a day with a lot of them, some may come without a receipt.",
+      "change": "Change the address",
+      "remove": "Remove the address",
+      "removeTitle": "Remove this address?",
+      "removeText": "You won’t get receipts by email any more. Your payments stay in Payzo.",
+      "noMail": "This address doesn’t take mail, so we’ve stopped sending anything there. Confirm it again, or use another one.",
+      "confirmAgain": "Confirm it again",
+      "another": "Use another address",
+      "confirmed": "Your address is confirmed. Your receipts go there from now on."
+    },
+    "address": {
+      "title": "What’s your email address?",
+      "text": "We’ll send it a code first, to make sure it’s yours.",
+      "stays": "Until you’ve typed the code, receipts still go to {{address}}.",
+      "label": "Email address",
+      "missing": "Type your email address.",
+      "invalid": "Check the address. We need one like {{example}}.",
+      "next": "Continue",
+      "leave": "Cancel",
+      "tooMany": "We can’t send another code yet. Try again in {{wait}}.",
+      "approve": "To send your receipts to {{address}}"
+    },
+    "code": {
+      "onItsWay": "A code is on its way to {{address}}.",
+      "sent": "We sent a code to {{address}}.",
+      "over": "The code we sent to {{address}} no longer works. Ask for a new one.",
+      "notSent": "The code couldn’t be sent to {{address}}. Try again later, or use another address.",
+      "refused": "There’s no mailbox at {{address}}. Check the address, or use another one.",
+      "label": "Code",
+      "nothing": "Nothing there? Look among unwanted mail, or try again tomorrow.",
+      "incomplete": "Type all the digits of the code.",
+      "wrong": "That code isn’t right. Try again.",
+      "unusable": "This code no longer works. Ask for a new one.",
+      "check": "Confirm",
+      "newIn": "You can ask for a new code in {{time}}",
+      "new": "Send a new code",
+      "newSent": "We sent a new code. The old one no longer works.",
+      "takeBack": "Don’t use this address",
+      "takeBackNew": "Don’t use the new address"
+    },
+    "offer": {
+      "title": "Hear at once when money arrives",
+      "text": "We tell you on this phone, even while Payzo is closed.",
+      "hide": "Hide",
+      "allow": "How do I allow them?",
+      "done": "Notifications are on. You can turn them off under Me."
+    }
   },
   "install": {
     "title": "Add Payzo to your apps",

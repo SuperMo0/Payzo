@@ -11,6 +11,7 @@ export const NotificationsResponse = /*#__PURE__*/ zod.object({
   "moneyReturned": /*#__PURE__*/ zod.boolean(),
   "isOnHere": /*#__PURE__*/ zod.boolean(),
   "pushKey": /*#__PURE__*/ zod.string(),
+  "language": /*#__PURE__*/ zod.enum(['ar', 'en']),
   "email": /*#__PURE__*/ zod.union([/*#__PURE__*/ zod.null(),/*#__PURE__*/ zod.object({
   "address": /*#__PURE__*/ zod.string(),
   "getsReceipts": /*#__PURE__*/ zod.boolean(),
@@ -19,7 +20,7 @@ export const NotificationsResponse = /*#__PURE__*/ zod.object({
   "newEmail": /*#__PURE__*/ zod.union([/*#__PURE__*/ zod.null(),/*#__PURE__*/ zod.object({
   "address": /*#__PURE__*/ zod.string(),
   "code": /*#__PURE__*/ zod.enum(['onItsWay', 'sent', 'over', 'notSent', 'refused']),
-  "askAgainAt": /*#__PURE__*/ zod.string()
+  "askAgainInSeconds": /*#__PURE__*/ zod.int()
 })])
 })
 

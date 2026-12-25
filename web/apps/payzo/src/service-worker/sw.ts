@@ -1,6 +1,7 @@
 /*
  * Keeps the app's own files on the phone, so that it opens without internet. Nothing else: no answer
- * of the API, no address that somebody opened, and nothing about a person.
+ * of the API, no address that somebody opened, and nothing about a person. It also shows notifications,
+ * and keeps nothing of those either: see `messages.ts`.
  *
  * With a connection, the page comes from the server. So opening the app or loading it again always
  * brings the newest release, and gets everybody off a broken one.
@@ -17,6 +18,7 @@ import {
   setCatchHandler,
 } from "workbox-routing"
 import { NetworkFirst } from "workbox-strategies"
+import "./messages"
 
 declare const self: ServiceWorkerGlobalScope
 

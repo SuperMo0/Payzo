@@ -46,11 +46,32 @@ export default defineConfig({
             // show without a connection.
             { name: "logo", test: /ui\/src\/logo/, priority: 1 },
             { name: "use-language", test: /shared\/use-language/, priority: 1 },
+            { name: "format", test: /ui\/src\/lib\/format/, priority: 2 },
             // What Home needs besides, in three files instead of twenty.
             {
               name: "home-parts",
               includeDependenciesRecursively: false, // others share them, also a visitor
-              test: /shared\/(quiet-error|balance|api\/use-last-error)|payments\/(kind|list-movement|payment-row)\./,
+              test: /shared\/(quiet-error|balance|api\/use-last-error)|payments\/(kind|list-movement|payment-row)\.|banks\/(news|account-detail)\.|ui\/src\/(list|badge|lib\/dates)\.|model\/passkeyOptionsResponse/,
+              priority: 1,
+            },
+            // The offers on Home, with an empty place for one that comes later.
+            {
+              name: "update-offer",
+              includeDependenciesRecursively: false,
+              test: /install\/install-(offer|words)|icons\/app-icon|shared\/(offer-card|late-offer|focus-moves-on|releases\/update-offer)/,
+              priority: 1,
+            },
+            // Everything about notifications except for their page. It comes after the first screen, for whoever is signed in.
+            {
+              name: "notifications",
+              includeDependenciesRecursively: false,
+              test: /shared\/notifications\/|features\/notifications\/(in-step|seen|use-switch-here|here-words|offer-words|notifications-offer)|generated\/(notifications|model\/(notifications|email|newEmail)Response)\./,
+              priority: 1,
+            },
+            // The field for a code, for the sign-in and for an email address.
+            {
+              name: "received-code",
+              test: /ui\/src\/(field|form|code-field)\.|sign-in\/received-code/,
               priority: 1,
             },
             {

@@ -13,16 +13,21 @@ const limits = JSON.parse(
 const limitOf = (what: RegExp) =>
   parseFloat(limits.find(({ name }) => what.test(name))!.limit) * 1000
 
-/** Not part of the first screen. The last two come once it is done: see `firstScreenIsDone`. */
-const AFTERWARDS = /^\/(api|telemetry)\/|\/(workbox-window|telemetry)[-.]/
+/**
+ * Not part of the first screen. The last three come once it is done: see `firstScreenIsDone`. That about notifications has nothing
+ * that anybody sees there, and `main.tsx` fetches it only for somebody who is signed in.
+ */
+const AFTERWARDS =
+  /^\/(api|telemetry)\/|\/(workbox-window|telemetry|notifications)[-.]/
 
 async function measureFirstVisit(page: Page, whose: RegExp) {
-  const requests: Promise<{ url: string; size: number }>[] = []
+  const requests: Promise<{ url: string; size: number; at: number }>[] = []
   page.on("requestfinished", (request) => {
     requests.push(
       request.sizes().then(({ responseBodySize }) => ({
         url: new URL(request.url()).pathname,
         size: responseBodySize,
+        at: request.timing().startTime,
       })),
     )
   })
@@ -31,9 +36,8 @@ async function measureFirstVisit(page: Page, whose: RegExp) {
   await page.evaluate(() => document.fonts.ready)
   await page.waitForLoadState("networkidle") // the pictures come last
 
-  const files = (await Promise.all(requests)).filter(
-    ({ url }) => !AFTERWARDS.test(url),
-  )
+  const everything = await Promise.all(requests)
+  const files = everything.filter(({ url }) => !AFTERWARDS.test(url))
   const total = (kind: "font" | "picture" | "code") =>
     files
       .filter(({ url }) => kindOf(url) === kind)
@@ -44,7 +48,16 @@ async function measureFirstVisit(page: Page, whose: RegExp) {
   expect(total("code"), all).toBeLessThan(limitOf(whose))
   expect(total("font"), all).toBeGreaterThan(10_000)
   expect(total("font"), all).toBeLessThan(limitOf(/fonts of the first screen/i))
-  return { pictures: total("picture"), all }
+  /** The file about notifications, and whether it came after all code of the first screen. */
+  const notifications = everything.find(({ url }) =>
+    url.startsWith("/assets/notifications-"),
+  )
+  const cameLast =
+    notifications &&
+    files.every(
+      ({ url, at }) => kindOf(url) !== "code" || at < notifications.at,
+    )
+  return { pictures: total("picture"), all, cameLast }
 }
 
 const kindOf = (url: string) =>
@@ -57,10 +70,11 @@ const kindOf = (url: string) =>
 visitor(
   "a visitor's first visit downloads no more than the limits that `pnpm size` checks",
   async ({ page }) => {
-    const { pictures, all } = await measureFirstVisit(
+    const { pictures, all, cameLast } = await measureFirstVisit(
       page,
       /code of a visitor's first screen/,
     )
+    expect(cameLast, all).toBeUndefined() // nobody is signed in who could get any
     // One theme of the logo, and the money around it.
     expect(pictures, all).toBeGreaterThan(20_000)
     expect(pictures, all).toBeLessThan(
@@ -72,10 +86,11 @@ visitor(
 customer(
   "and neither does the first visit of somebody who is signed in",
   async ({ page }) => {
-    const { pictures, all } = await measureFirstVisit(
+    const { pictures, all, cameLast } = await measureFirstVisit(
       page,
       /code of a customer's first screen/,
     )
+    expect(cameLast, all).toBe(true)
     // One theme of the logo, and not both.
     expect(pictures, all).toBeGreaterThan(5_000)
     expect(pictures, all).toBeLessThan(

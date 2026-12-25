@@ -1,6 +1,6 @@
 # 19. A letter that anybody could have written
 
-Ticket [#39](https://github.com/SuperMo0/Payzo/issues/39), its second part: receipts by email. The screens where you add your address come next.
+Ticket [#39](https://github.com/SuperMo0/Payzo/issues/39), its second part: receipts by email.
 
 ## What it does
 
@@ -15,6 +15,7 @@ If you don't want that, you never have to add an address.
 | `src/Payzo.Server/Modules/Notifications/Emails` | What counts as an address, who may add one, how many emails go out, and the way to the provider. |
 | `src/Payzo.Server/Modules/Notifications/Telling` | `Receipts` and `EmailCodes` decide what goes out. `Messages` sees to it that it goes out once. |
 | `src/Payzo.Server/Modules/Notifications/Wording` | Every sentence, in Arabic and in English. |
+| `web/apps/payzo/src/features/notifications` | The page in Me where you add your address and type the code. |
 | `tests/Payzo.Server.Tests/Notifications` | What has to be true. `PretendMailServer` plays the provider there. |
 | `docs/adr/0011-events-and-messages.md` | Why it is like this. |
 
@@ -58,6 +59,6 @@ If a program just copies that behind `To:`, there is suddenly a second line, and
 ## Try it
 
 1. Start Payzo and open <http://localhost:8025> in a second window.
-2. The screen for your address comes later. Until then, look at the second test in `web/e2e/tests/notifications.spec.ts`: it does what the screen will do. Run it with `pnpm test:browser notifications` in `web/`.
+2. In the app, open Me, then "Notifications and receipts", and add any address, such as `me@mail.example`. The code is in the inbox a second later. Type a wrong one first.
 3. Open the email with the receipt in the inbox, and click on **Source**. There it is, a page of text. Look for `Auto-Submitted`: with it we tell other programs that no human wrote this, so that nobody's "I'm on holiday" comes back to us.
 4. Look at **Text** beside **HTML**. Every email has both, and your program chooses.

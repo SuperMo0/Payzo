@@ -47,7 +47,7 @@ internal sealed class EmailAddresses(
         await transaction.CommitAsync(cancellationToken);
         return (
             email is not null && secrets.Open(email) is { } address ? new(address, email.GetsReceipts, email.RefusedAt is null) : null,
-            added is not null && secrets.Open(added) is { } newAddress ? new(newAddress, StateOf(added), await WhenToAskAgainAsync(added, newAddress)) : null);
+            added is not null && secrets.Open(added) is { } newAddress ? new(newAddress, StateOf(added), await SecondsToWaitAsync(added, newAddress)) : null);
     }
 
     /// <summary>What the person approves with their PIN: exactly this address, and nobody else's.</summary>
@@ -183,12 +183,12 @@ internal sealed class EmailAddresses(
         new($"email-codes/{customer.Id}/{secrets.HashOfMailbox(address, customer.Id)}", settings.Value.MostCodesADayToAddress, Day),
     ];
 
-    /// <summary>After a minute, or on the next day if this person has asked often enough today.</summary>
-    private async Task<DateTimeOffset> WhenToAskAgainAsync(NewEmail added, string address)
+    /// <summary>A minute after the last one, or until the next day if this person has asked often enough today.</summary>
+    private async Task<int> SecondsToWaitAsync(NewEmail added, string address)
     {
-        var now = time.GetUtcNow();
         var today = await limits.LookAsync(OfADay(address));
-        return new[] { added.AskedAt + Minute }.Concat(today.Where(limit => !limit.IsAllowed).Select(limit => now + limit.EndsIn)).Max();
+        var wait = today.Where(limit => !limit.IsAllowed).Select(limit => limit.EndsIn).Append(added.AskedAt + Minute - time.GetUtcNow()).Max();
+        return Math.Max(0, (int)Math.Ceiling(wait.TotalSeconds));
     }
 
     /// <returns>Null if there is no code, or none that can still be typed.</returns>

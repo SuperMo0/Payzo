@@ -1,8 +1,9 @@
 import { Button } from "@payzo/ui/button"
-import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
-import { lazy, type ReactNode, Suspense, useRef, useState } from "react"
+import { lazy, Suspense, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { FocusMovesOn } from "@/shared/focus-moves-on"
 import { useInstalled } from "@/shared/installed"
+import { useLateOffer } from "@/shared/late-offer"
 import { OfferCard } from "@/shared/offer-card"
 import { recordError } from "@/shared/telemetry/record-error"
 import { askQuestion, hideOffer, useInstall, useOffer } from "./install"
@@ -13,14 +14,24 @@ const LazyGuide = lazy(async () => ({
   default: (await loadGuide()).InstallGuide,
 }))
 
-/** On Home: offers to add the app, until the person has looked at it or put it away. */
+/**
+ * On Home: offers to add the app, until the person has looked at it or put it away. The next time they come, another offer can take
+ * its place: never two at once, and never one right after the other. So whichever is there first stays until they come again, also if
+ * the browser says only then that it can add the app.
+ */
 export function InstallOffer() {
   const { t } = useTranslation()
   const seen = useOffer(({ seen }) => seen)
+  const [wasSeen] = useState(seen)
+  const showNext = useLateOffer(({ show }) => show)
   const adding = useAdding()
+  const [isNext, setNext] = useState(false)
+  if (!isNext && showNext && (wasSeen || !adding.possible)) setNext(true)
   return (
     <>
-      {!seen && adding.possible ? (
+      {isNext ? (
+        showNext?.(<AddButton {...adding}>{t("install.how")}</AddButton>)
+      ) : !seen && adding.possible ? (
         <OfferCard
           title={t("install.title")}
           text={t("install.text")}
@@ -120,13 +131,6 @@ function AddButton({
       ) : null}
     </>
   )
-}
-
-/** When it goes away while it has the keyboard focus, the screen's content gets it. */
-function FocusMovesOn({ children }: { children: ReactNode }) {
-  const place = useRef<HTMLDivElement>(null)
-  useFocusOnContentAfter(place)
-  return <div ref={place}>{children}</div>
 }
 
 /** Fetched after the first tap. It stays afterwards, so that it can close smoothly. */

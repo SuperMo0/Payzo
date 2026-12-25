@@ -42,3 +42,27 @@ test("a phone number typed with Arabic digits reads from left to right, and is a
   await page.getByRole("button", { name: "متابعة" }).tap()
   await expect(page.getByText("اكتب رقماً سورياً من عشر خانات")).toBeVisible()
 })
+
+test("a switch changes with a tap on its words and with the space bar, and not while it is busy", async ({
+  page,
+}) => {
+  await openStory(page, "switch--switches", { language: "en" })
+  const here = page.getByRole("switch", { name: "Notifications from Payzo" })
+  await expect(here).not.toBeChecked()
+  await expect(here).toHaveAccessibleDescription(/when money arrives/)
+  await page.getByText("Payzo tells you when money arrives").tap()
+  await expect(here).toBeChecked()
+  await here.press("Space")
+  await expect(here).not.toBeChecked()
+  await expect(
+    page.getByRole("switch", { name: "Send receipts" }),
+  ).toBeChecked()
+
+  await openStory(page, "switch--busy", { language: "en" })
+  await expect(here).toHaveAttribute("aria-busy", "true")
+  await here.tap()
+  await here.press("Space")
+  await page.getByText("Notifications from Payzo").tap()
+  await expect(here).toHaveAccessibleDescription("Times: 0")
+  await expect(here).toBeFocused()
+})

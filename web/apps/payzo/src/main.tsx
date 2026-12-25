@@ -1,6 +1,5 @@
 import "./features/banks/answer"
 import "./features/install/install"
-import "./shared/releases/missing-file"
 import "./index.css"
 import { useLook } from "@payzo/ui/lib/look"
 import { LookProvider } from "@payzo/ui/look-provider"
@@ -12,7 +11,9 @@ import { routeTree } from "./routeTree.gen"
 import { queryClient } from "./shared/api/query-client"
 import {
   checkSession,
+  isSignedInHere,
   onSessionChange,
+  useLock,
   whoIsSignedIn,
 } from "./shared/api/session"
 import { checkConnection } from "./shared/connection/connection"
@@ -20,6 +21,7 @@ import { startWords } from "./shared/i18n"
 import { watchUse } from "./shared/lock"
 import { contentComes, untilSettled } from "./shared/movement"
 import { NotFoundScreen } from "./shared/not-found-screen"
+import { isMissingFile } from "./shared/releases/missing-file"
 import { startServiceWorker } from "./shared/releases/releases"
 import { ScreenProblem } from "./shared/screen-problem"
 import { keepTaps } from "./shared/taps"
@@ -88,6 +90,8 @@ useLook.subscribe((look, before) => {
 void firstScreenIsDone().then(() => {
   void startTelemetry()
   startServiceWorker()
+  useLock.subscribe(goInStep) // somebody has signed in, or unlocked
+  goInStep()
 })
 onlineManager.subscribe((online) => {
   if (online) void startTelemetry() // in case it couldn't arrive
@@ -111,6 +115,18 @@ void startWords().then(() => {
     </StrictMode>,
   )
 })
+
+/** Notifications, for whoever is signed in. Without a connection it can wait for the next time. */
+function goInStep() {
+  if (!isSignedInHere() || useLock.getState().locked) return
+  void import("./features/notifications/in-step")
+    .then((step) => {
+      step.goInStep((href) => void router.navigate({ href }))
+    })
+    .catch((error: unknown) => {
+      if (!isMissingFile(error)) recordError(error)
+    })
+}
 
 /** The first screen has been drawn, with its data and its fonts, or with an error. */
 async function firstScreenIsDone() {

@@ -13,9 +13,11 @@ namespace Payzo.Server.Modules.Notifications.Choices;
 /// <param name="MoneyReturned">Whether they hear of money that they sent and that came back.</param>
 /// <param name="IsOnHere">Whether this phone gets notifications. If not, the app leaves it at that until the person switches them on: also if the browser still has a subscription, which it then ends.</param>
 /// <param name="PushKey">What the browser needs as <c>applicationServerKey</c>.</param>
+/// <param name="Language">What Payzo writes to them in. If the app shows another one, it says so (<c>PUT /notifications/language</c>): it may not have got through before.</param>
 /// <param name="Email">Where their receipts go. Null if they have confirmed no address.</param>
 /// <param name="NewEmail">An address that waits for its code. It takes the place of the other one as soon as the code is typed. Null if there is none.</param>
-internal sealed record NotificationsResponse(bool MoneyReceived, bool MoneyReturned, bool IsOnHere, string PushKey, EmailResponse? Email, NewEmailResponse? NewEmail);
+internal sealed record NotificationsResponse(
+    bool MoneyReceived, bool MoneyReturned, bool IsOnHere, string PushKey, MessageLanguage Language, EmailResponse? Email, NewEmailResponse? NewEmail);
 
 /// <param name="Address">The whole address: it is the person's own.</param>
 /// <param name="GetsReceipts">Whether receipts go there.</param>
@@ -28,8 +30,8 @@ internal sealed record EmailResponse(string Address, bool GetsReceipts, bool Tak
 
 /// <param name="Address">The address that the person has typed.</param>
 /// <param name="Code">What became of the code. While it is on its way, the app asks again every few seconds, and already has the field for the code: the email can be there before this says so.</param>
-/// <param name="AskAgainAt">From when they can ask for another code: after a minute, or on the next day if that was the last one of today.</param>
-internal sealed record NewEmailResponse(string Address, EmailCodeState Code, DateTimeOffset AskAgainAt)
+/// <param name="AskAgainInSeconds">How long until they can ask for another code: a minute, or until the next day if that was the last one of today. No time of day, because the clock of a phone can be wrong.</param>
+internal sealed record NewEmailResponse(string Address, EmailCodeState Code, int AskAgainInSeconds)
 {
     public override string ToString() => $"**** {Code}";
 }
@@ -76,7 +78,8 @@ internal static class ChooseNotifications
                 var (email, newEmail) = await emails.FindAsync(cancellationToken);
                 await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
                 var choice = await database.FindChoiceAsync(customer.Id, cancellationToken);
-                return TypedResults.Ok(new NotificationsResponse(choice.MoneyReceived, choice.MoneyReturned, isOnHere, keys.Newest, email, newEmail));
+                return TypedResults.Ok(new NotificationsResponse(choice.MoneyReceived, choice.MoneyReturned, isOnHere, keys.Newest,
+                    choice.Language == RequestLanguage.English ? MessageLanguage.En : MessageLanguage.Ar, email, newEmail));
             })
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .WithName("getNotifications")
