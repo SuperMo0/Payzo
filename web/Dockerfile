@@ -16,8 +16,9 @@ COPY apps/payzo apps/payzo
 RUN pnpm --filter @payzo/app build
 
 FROM caddy:2.11-alpine
-# Alpine repairs its packages more often than Caddy's image is built again.
-RUN apk upgrade --no-cache
+# Caddy's image brings curl, which nothing here uses. What isn't there needs no repairs.
+# Alpine repairs the other packages more often than Caddy's image is built again.
+RUN apk del --no-network curl && apk upgrade --no-cache
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /web/apps/payzo/dist /srv
 # A user without root rights. Caddy keeps nothing on disk here: no certificates, and no saved settings.
