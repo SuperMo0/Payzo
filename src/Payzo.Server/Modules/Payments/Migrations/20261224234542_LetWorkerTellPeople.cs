@@ -27,6 +27,7 @@ public partial class _20261224234542_LetWorkerTellPeople : Migration
         // The table payments.events isn't used any more: events.published took its place. But while this release goes out, the servers from
         // before it still take care of payments, and they write only here. So whatever they write goes there too, in the same transaction
         // and as CAP would write it, and people are told. The next release drops the table together with this.
+        // events.published is there by now: Program adds Events before the modules, and their migrations run in that order.
         migrationBuilder.Sql(
             """
             create function payments.pass_event_on() returns trigger language plpgsql set search_path = '' as $$
