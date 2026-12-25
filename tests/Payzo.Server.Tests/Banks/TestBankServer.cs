@@ -1,5 +1,5 @@
 using System.Net;
-using System.Net.Sockets;
+using System.Net.NetworkInformation;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using BankGateway;
@@ -199,10 +199,22 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
         return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
     }
 
+    /// <summary>
+    /// The system gives the ports from 32768 on (from 49152 on Windows and macOS) to connections. Any of them could take one after this
+    /// has found it free, and before a server listens there. So it is one from below, and each is given out once, because tests run at
+    /// the same time.
+    /// </summary>
     internal static int FreePort()
     {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
+        int port;
+        do
+        {
+            port = 20_000 + (Interlocked.Increment(ref _lastPort) % 10_000);
+        }
+        while (IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(one => one.Port == port));
+        return port;
     }
+
+    /// <summary>It begins anywhere, for several runs side by side.</summary>
+    private static int _lastPort = RandomNumberGenerator.GetInt32(10_000);
 }

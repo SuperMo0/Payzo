@@ -1,4 +1,4 @@
-# 14. Two checks that failed by chance
+# 14. Checks that failed by chance
 
 Ticket [#95](https://github.com/SuperMo0/Payzo/issues/95)
 
@@ -62,8 +62,21 @@ The server's tests came close to their limit too: 13 of 15 minutes. xUnit, the t
 
 "All the rest" is written as "neither payments nor banks". That is on purpose: whoever adds a new kind of test doesn't have to name it anywhere, and it still runs. The one thing that can go wrong is that the two sides don't fit, for example if a part is taken out and the rest still leaves it aside. `scripts/server-test-parts.test.mjs` notices that.
 
+## A door that somebody else took
+
+Ticket [#111](https://github.com/SuperMo0/Payzo/issues/111)
+
+Our tests start small banks and servers, many at the same time on one computer. Each listens at a **port**, a numbered door. Now and then one said "address already in use", and the check was red by chance.
+
+The tests had asked the system: "give me a free door". They had closed it again, prepared the bank for a moment, and then opened the same door. But the system gives doors from the same row to everybody who goes *out*, for example each time a test talks to the database. In that moment, somebody else could walk through ours.
+
+So now the tests take their doors from another row, from 20,000 to 29,999. On Linux, the system gives away only those from 32,768 on. And we count upwards, so that two tests never get the same one. **"Is it free?" is a question about now. If you need it later, you have to make sure that nobody can take it until then.**
+
+We could also have let a test try again when a door is taken. That would have hidden the mistake and not removed it.
+
 ## Try it yourself
 
 - Open `deploy/zap/rules.tsv`, delete the reason above the last line, and run `node scripts/security-exceptions.mjs`. What does it say? Then put the reason back, and end the address with `.*` instead of `$`.
 - Open a run of "Browser tests" on GitHub. How long does "Get the browsers" take?
+- On Linux, run `cat /proc/sys/net/ipv4/ip_local_port_range`. That is the row of the system on your computer.
 - Take the line `tests: --project outage --no-deps` out of `.github/workflows/ci.yml` and run `node --test scripts/browser-test-parts.test.mjs`. Then put it back.
