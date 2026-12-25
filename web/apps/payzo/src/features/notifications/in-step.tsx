@@ -1,5 +1,6 @@
 import { useLook } from "@payzo/ui/lib/look"
 import { onlineManager } from "@tanstack/react-query"
+import type { RegisteredRouter } from "@tanstack/react-router"
 import { getGetLinkedAccountsQueryKey } from "@/shared/api/generated/linked-accounts"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { chooseMessageLanguage } from "@/shared/api/generated/notifications"
@@ -15,36 +16,54 @@ import {
 } from "@/shared/notifications/phone"
 import { whatItCan } from "@/shared/notifications/what-it-can"
 import { recordError } from "@/shared/telemetry/record-error"
+import { listenForArrivals, sayInstead } from "./arrivals"
 import { NotificationsOffer } from "./notifications-offer"
 import { useSeen } from "./seen"
+import type { Notification } from "./tell-arrivals"
 
 /*
- * What the app does about notifications by itself. It never asks the person anything, and never switches anything on. `main.tsx`
- * fetches this after the first screen, for somebody who is signed in and whose app is open, and calls it again when that begins anew.
+ * What the app does about notifications by itself, and how it hears of money while it is open. It never asks the person anything, and
+ * never switches anything on. `main.tsx` fetches this after the first screen, for somebody who is signed in and whose app is open, and
+ * calls it again when that begins anew.
  */
 
 let isListening = false
 /** The last time there was no connection. */
 let isBehind = false
 
-/** `open` goes to an address of the app. */
-export function goInStep(open: (address: string) => void) {
+export function goInStep(router: RegisteredRouter) {
   if (!isListening) {
     isListening = true
-    listen(open)
+    listen(router)
   }
+  listenForArrivals(router)
   void start()
 }
 
-function listen(open: (address: string) => void) {
-  // Somebody has tapped a notification, and this window is the one that came to the front. See `sw.ts`.
+/** What `messages.ts` asks the app. */
+type Question = {
+  type?: string
+  address?: unknown
+  notification?: Notification
+}
+
+function listen(router: RegisteredRouter) {
   if ("serviceWorker" in navigator)
     navigator.serviceWorker.addEventListener("message", ({ data, ports }) => {
-      const { type, address } = data as { type?: string; address?: unknown }
-      if (type !== "OPEN") return
-      const payment = addressOf(address, window.location.origin)
-      ports[0]!.postMessage("opened") // if anything fails before this, `messages.ts` loads the page there
-      open(payment)
+      const { type, address, notification } = data as Question
+      const page = addressOf(address, window.location.origin)
+      // Somebody has tapped a notification, and this window is the one that came to the front.
+      if (type === "OPEN") {
+        ports[0]!.postMessage("opened") // if anything fails before this, `messages.ts` loads the page there
+        void router.navigate({ href: page, state: { arrives: true } })
+      }
+      // One has come while this window is in front.
+      if (type === "SAY") {
+        const [, , payment = ""] = page.split("/")
+        void sayInstead(payment, notification!).then((isSaid) => {
+          ports[0]!.postMessage(isSaid)
+        })
+      }
     })
   useLook.subscribe(({ language }, before) => {
     if (language !== before.language && isSignedInHere()) void start()

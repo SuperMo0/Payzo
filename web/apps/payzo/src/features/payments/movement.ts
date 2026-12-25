@@ -189,7 +189,7 @@ export function arrive(page: Element) {
   money.append(orange)
   fadeAway(orange, 300, after + 160)
   move(
-    part("check"),
+    part("sign"),
     [{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0)" }],
     { duration: 320, delay: after + 360, easing: "cubic-bezier(.6, 0, .2, 1)" },
   )

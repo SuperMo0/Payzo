@@ -245,7 +245,7 @@ test.describe("on a small, cheap phone", () => {
       await page.unrouteAll()
       await expect(page.getByRole("alert")).toBeVisible({ timeout: 20_000 })
       await digits("481516")
-      await expect(page.locator("[data-sent]")).toBeVisible()
+      await expect(page.locator("[data-seated=sent]")).toBeVisible()
       await check("it has arrived")
 
       await page.route("**/api/v1/me", async (route) => {
@@ -317,7 +317,7 @@ for (const [state, says, without] of [
     await expect(page.getByRole("main")).toContainText(says)
     await expect(page.getByRole("main")).not.toContainText(without)
     await expect(title(page)).not.toHaveText(/^وصلت/)
-    await expect(page.locator("[data-sent]")).toHaveCount(0)
+    await expect(page.locator("[data-seated]")).toHaveCount(0)
     // Only what surely left the bank has a receipt, and that one doesn't say more either.
     const receipt = button(page, "مشاركة الإيصال")
     if (state.startsWith("settled")) {
@@ -799,7 +799,7 @@ test("the money's way to somebody can be ended by a tap or a key, and everything
     await page.goto("/")
     await upToPin(page, other, amount)
     await tapPin(page)
-    await page.locator("[data-sent]").waitFor()
+    await page.locator("[data-seated=sent]").waitFor()
     // Already now, for whoever doesn't wait.
     await endsWith(page, "وصلت!")
     await expect(
@@ -829,6 +829,6 @@ test("whoever wants no motion gets the pages without any", async ({
   await expect(page.getByRole("alert")).toBeVisible()
   await expect(page.locator("[data-flying]")).toHaveCount(0)
   await tapPin(page)
-  await page.locator("[data-sent]").waitFor()
+  await page.locator("[data-seated=sent]").waitFor()
   expect(await movements(page)).toBe(0)
 })

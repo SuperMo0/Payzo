@@ -7,6 +7,7 @@ import type guiding from "@/features/install/guide-words.ar.json"
 import type installing from "@/features/install/install-words.ar.json"
 import type me from "@/features/me/me-words.ar.json"
 import type security from "@/features/me/words.ar.json"
+import type arriving from "@/features/notifications/arrival-words.ar.json"
 import type switching from "@/features/notifications/here-words.ar.json"
 import type offering from "@/features/notifications/offer-words.ar.json"
 import type notifying from "@/features/notifications/page-words.ar.json"
@@ -29,6 +30,7 @@ type AllWords = typeof ar &
   typeof installing &
   typeof guiding &
   typeof me &
+  typeof arriving &
   typeof notifying &
   typeof offering &
   typeof switching &

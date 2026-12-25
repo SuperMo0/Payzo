@@ -785,7 +785,7 @@ for (const look of [LOOKS[0], LOOKS[3]])
       localStorage.setItem("payzo.preferences", settings)
     }, JSON.stringify(look))
     const { arrive, ask } = await open(page, "/activity", {})
-    const shown = page.locator("[data-slot=money-message]")
+    const shown = page.locator("[data-slot=message]")
     for (const change of [
       { state: "settled", amount: 1_234_567_890 },
       { state: "completed" },

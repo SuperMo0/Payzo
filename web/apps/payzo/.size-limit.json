@@ -54,6 +54,7 @@
       "dist/assets/*.{css,js,woff2}",
       "dist/assets/{letters,ball}-{light,dark}-*.avif",
       "!dist/assets/{install-guide,telemetry}-*",
+      "!dist/assets/{arrival-message,ReactStore,useSwipeDismiss}-*",
       "!dist/assets/{first-screen,welcome,sign-in,steps,use-steps,received-code,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id,me_.notifications,use-countdown,useControlled,approval,approvalResponse.zod}-*",
       "!dist/assets/pin-????????.js",
       "!dist/assets/{link,bank-link,me_.account}[-.]*",

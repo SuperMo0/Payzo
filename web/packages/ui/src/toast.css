@@ -1,0 +1,89 @@
+@reference "./styles.css";
+
+/*
+ * The small message at the top. No first screen has one, so its styles aren't classes, which all of them would load, but come with it.
+ */
+[data-slot="messages"] {
+  @apply fixed inset-x-2 top-[calc(--spacing(2)+env(safe-area-inset-top))] z-1 mx-auto max-w-sm outline-none;
+}
+
+[data-slot="message"] {
+  container-type: inline-size;
+  @apply absolute inset-x-0 top-0 rounded-bar border border-transparent bg-strong text-on-strong shadow-floating duration-smooth select-none;
+
+  /* While a finger is on it, Base UI writes this itself. */
+  transform: translateY(var(--toast-swipe-movement-y));
+  transition-property: transform, opacity;
+  &[data-starting-style],
+  &[data-ending-style] {
+    transform: translateY(calc(-100% - 3rem));
+  }
+  &[data-limited],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+  :focus-visible {
+    @apply outline-on-strong;
+  }
+
+  /* For the keyboard and a screen reader. A finger falls through to the message, because one that begins on a link pulls nothing. */
+  a {
+    pointer-events: none;
+  }
+}
+
+/* Money that has arrived has the one orange sign. */
+[data-slot="money-sign"] {
+  position: relative;
+  margin-block: calc(--spacing(3));
+  overflow: hidden;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: currentColor;
+    opacity: 0.16;
+  }
+  &[data-is-here] {
+    @apply bg-brand text-on-brand;
+    &::before {
+      content: none;
+    }
+  }
+}
+
+/* With very large text the words need the whole width, or the message would be higher than a small phone. */
+@container (max-width: 17rem) {
+  [data-slot="money-sign"] {
+    display: none;
+  }
+  [data-slot="money-sign"] ~ div {
+    padding-inline-end: calc(--spacing(3));
+    > h2 {
+      min-inline-size: 100%;
+      padding-inline-end: calc(--spacing(9));
+    }
+  }
+  [data-slot="money-sign"] ~ button {
+    position: absolute;
+    inset-block-start: calc(--spacing(1));
+    inset-inline-end: calc(--spacing(1));
+  }
+}
+
+/* It comes down softly, and then its sign drops into its place. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="message"][data-type="money"]:not([data-ending-style]) {
+    transition-duration: 500ms;
+    transition-timing-function: cubic-bezier(0.2, 1.1, 0.3, 1);
+  }
+  [data-slot="money-sign"] > * {
+    animation: money-drops 560ms cubic-bezier(0.2, 1.2, 0.3, 1) 260ms backwards;
+  }
+}
+@keyframes money-drops {
+  from {
+    opacity: 0;
+    transform: translateY(-1.625rem);
+  }
+}

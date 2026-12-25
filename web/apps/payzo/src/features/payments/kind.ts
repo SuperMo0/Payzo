@@ -6,13 +6,11 @@ import type { PaymentResponse } from "@/shared/api/generated/model"
  */
 export type Kind = ReturnType<typeof kindOf>
 
-export function kindOf({
-  direction,
-  state,
-  isOverdue,
-}: Pick<PaymentResponse, "direction" | "state" | "isOverdue">) {
-  if (direction === "out")
-    return state === "settled" && isOverdue ? "late" : state
+export function kindOf(
+  payment: Pick<PaymentResponse, "direction" | "state" | "isOverdue">,
+) {
+  const { direction, state } = payment
+  if (direction === "out") return kindOfMine(payment)
   switch (state) {
     case "completed":
       return "received"
@@ -26,6 +24,13 @@ export function kindOf({
       return "asking" // it was on its way already, and nobody knows any more whether it comes
   }
 }
+
+/** The same for a payment that is surely one of my own, such as the one that I have just approved. */
+export const kindOfMine = ({
+  state,
+  isOverdue,
+}: Pick<PaymentResponse, "state" | "isOverdue">) =>
+  state === "settled" && isOverdue ? "late" : state
 
 /** Nobody knows yet how it ends. */
 export const isOpen = ({ state }: Pick<PaymentResponse, "state">) =>

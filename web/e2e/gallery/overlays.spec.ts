@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { expectAccessible, LOOKS } from "../accessibility.ts"
+import { expectAccessible, expectFits, LOOKS } from "../accessibility.ts"
 import { openStory } from "./story.ts"
 
 test("a sheet closes with Escape and gives the focus back", async ({
@@ -42,5 +42,24 @@ for (const look of LOOKS) {
     )
     await expect(message.first()).toBeVisible()
     await expectAccessible(page)
+  })
+}
+
+for (const look of LOOKS) {
+  test(`a message about money is accessible and fits: ${look.language}, ${look.theme}`, async ({
+    page,
+  }) => {
+    await openStory(page, "toast--money", look)
+    const message = page.locator("[data-slot=message]")
+    for (const which of [0, 1]) {
+      await page.getByRole("button").nth(which).tap()
+      await expect(message).toBeVisible()
+      await page.keyboard.press("Shift") // the browser sees that somebody uses the keyboard,
+      await message.focus() // so the message stays
+      await expectAccessible(page)
+      await expectFits(page)
+      await page.keyboard.press("Escape")
+      await expect(message).toHaveCount(0)
+    }
   })
 }

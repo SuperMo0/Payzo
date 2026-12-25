@@ -59,7 +59,7 @@ export const pwa = () =>
     injectManifest: {
       rollupFormat: "iife",
       // Everything a screen can need. What is of no use without a connection stays out: the guide to
-      // add the app, telemetry, the first screen and the sign-in, linking a bank or changing something about an account,
+      // add the app, telemetry, the small message about money that arrives, the first screen and the sign-in, linking a bank or changing something about an account,
       // changing the PIN or Face ID, the page for notifications and receipts, and the way to a payment. The lock screen stays in, because it is the first screen after
       // five minutes. So does the screen that takes the PIN for a payment: whoever loses the connection there and opens the
       // app again has to read that nobody knows yet whether it was sent. `pnpm size` has a limit for the whole, with the same
@@ -72,6 +72,8 @@ export const pwa = () =>
       ],
       globIgnores: [
         "**/{install-guide,telemetry}-*",
+        "**/{arrival-message,ReactStore,useSwipeDismiss}-*",
+        "**/{arrival-message,ReactStore,useSwipeDismiss}-*", // the small message about money, which comes only with a connection
         "**/{first-screen,welcome,sign-in,steps,use-steps,received-code,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id,me_.notifications,use-countdown,useControlled,approval,approvalResponse.zod}-*",
         "**/pin-????????.js", // the step of the sign-in, and not the `pin-pad` of the lock screen
         "**/{link,bank-link,me_.account}[-.]*",
