@@ -50,12 +50,20 @@ self.addEventListener("notificationclick", (event) => {
 /** In the window of the app that was used last, or in a new one. If the app is locked, its lock screen comes first. */
 async function open(address: string) {
   const [last] = await self.clients.matchAll({ type: "window" })
-  if (!last) {
-    await self.clients.openWindow(self.origin + address)
-    return
+  try {
+    if (last) {
+      await openIn(last, address)
+      return
+    }
+  } catch {
+    // Somebody has closed it in this moment.
   }
-  await last.focus().catch(() => undefined) // some browsers bring it to the front by themselves
-  if (!(await goesThere(last, address))) await last.navigate(address)
+  await self.clients.openWindow(self.origin + address)
+}
+
+async function openIn(window: WindowClient, address: string) {
+  await window.focus().catch(() => undefined) // some browsers bring it to the front by themselves
+  if (!(await goesThere(window, address))) await window.navigate(address)
 }
 
 /** How long the app has for its answer. A page that slept in the background takes a while to wake up. */

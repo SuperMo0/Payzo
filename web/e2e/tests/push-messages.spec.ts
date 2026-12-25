@@ -10,6 +10,22 @@ test.use({ channel: "chromium" })
 const PAYMENT = `/activity/${idOf(0)}`
 const title = (page: Page) => page.getByRole("heading", { level: 1 })
 
+/** No window of the app is open any more, and its service worker knows that. */
+async function closeApp(page: Page) {
+  await page.goto("about:blank")
+  const [worker] = page.context().serviceWorkers()
+  await expect
+    .poll(() =>
+      worker!.evaluate(async () => {
+        const { clients } = globalThis as unknown as {
+          clients: { matchAll: (which: object) => Promise<unknown[]> }
+        }
+        return (await clients.matchAll({ type: "window" })).length
+      }),
+    )
+    .toBe(0)
+}
+
 test.beforeEach(async ({ page, phone, baseURL }) => {
   await phone.set("granted")
   await withPayments(page, { direction: "in", person: "لمى حداد" })
@@ -154,16 +170,38 @@ test("a window that can't answer is loaded at the payment", async ({
   await expect(title(page)).toHaveText("وصلتك")
 })
 
+test("a window that is closed before it answers is replaced by a new one", async ({
+  baseURL,
+  page,
+  phone,
+}) => {
+  await page.goto("/manifest.webmanifest") // it can't answer
+  await phone.deliver(message(baseURL! + PAYMENT))
+  await expect.poll(phone.shown).toHaveLength(1)
+  const asked = page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        navigator.serviceWorker.onmessage = () => {
+          resolve()
+        }
+      }),
+  )
+
+  const tapped = phone.tapNotification()
+  await asked
+  await page.goto("about:blank")
+
+  expect((await tapped).opened).toEqual([baseURL! + PAYMENT])
+})
+
 test("without an open window, a tap opens one at the payment", async ({
   baseURL,
-  context,
   page,
   phone,
 }) => {
   await phone.deliver(message(baseURL! + PAYMENT))
   await expect.poll(phone.shown).toHaveLength(1)
-  await page.goto("about:blank")
-  await expect.poll(() => context.serviceWorkers().length).toBe(1)
+  await closeApp(page)
 
   expect(await phone.tapNotification()).toEqual({
     opened: [baseURL! + PAYMENT],
@@ -203,14 +241,12 @@ for (const address of [
 ])
   test(`a tap leads to a payment or to the list of them, whatever the message says: "${address}"`, async ({
     baseURL,
-    context,
     page,
     phone,
   }) => {
     await phone.deliver(message(address))
     await expect.poll(phone.shown).toHaveLength(1)
-    await page.goto("about:blank")
-    await expect.poll(() => context.serviceWorkers().length).toBe(1)
+    await closeApp(page)
 
     const { opened } = await phone.tapNotification()
 
@@ -224,7 +260,6 @@ for (const [what, text] of [
 ] as const)
   test(`a message that ${what} still shows something true`, async ({
     baseURL,
-    context,
     page,
     phone,
   }) => {
@@ -234,8 +269,7 @@ for (const [what, text] of [
     expect(body).toContain("هناك جديد يخص أموالك. افتح بايزو.")
     expect(body).toContain("Something happened with your money. Open Payzo.")
 
-    await page.goto("about:blank")
-    await expect.poll(() => context.serviceWorkers().length).toBe(1)
+    await closeApp(page)
     expect((await phone.tapNotification()).opened).toEqual([
       `${baseURL!}/activity`,
     ])
