@@ -81,13 +81,13 @@ jobs:
       - name: Test on a real PostgreSQL, Redis and Kafka
         run: |
           dotnet tool install -g dotnet-dump
-          (cd tests/Payzo.Server.Tests/bin/Debug/net11.0 && dotnet Payzo.Server.Tests.dll --filter-method "*A_worker_that_stops*" --output Detailed --no-ansi > /tmp/out.txt 2>&1) &
+          (cd tests/Payzo.Server.Tests/bin/Debug/net11.0 && dotnet Payzo.Server.Tests.dll -method "*A_worker_that_stops*" -noColor -showLiveOutput > /tmp/out.txt 2>&1) &
           last=0; still=0
           while jobs %1 > /dev/null 2>&1 && [ "$(jobs -r | wc -l)" -gt 0 ]; do
             sleep 5; now=$(wc -c < /tmp/out.txt)
             if [ "$now" = "$last" ]; then still=$((still + 5)); else still=0; last=$now; fi
             if [ $still -ge 90 ]; then
-              p=$(pgrep -f "Payzo.Server.Tests.dll --filter-method" | head -1); ps aux | grep Payzo | head
+              p=$(pgrep -f "Payzo.Server.Tests.dll -method" | head -1); ps aux | grep Payzo | head
               ~/.dotnet/tools/dotnet-dump collect -p "$p" -o /tmp/hang.dmp
               ~/.dotnet/tools/dotnet-dump analyze /tmp/hang.dmp -c "parallelstacks -a" -c "exit" | tail -400
               echo =====ASYNC; ~/.dotnet/tools/dotnet-dump analyze /tmp/hang.dmp -c "dumpasync --coalesce" -c "exit" | tail -700
