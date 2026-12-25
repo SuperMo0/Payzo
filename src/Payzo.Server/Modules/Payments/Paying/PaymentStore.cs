@@ -81,7 +81,7 @@ internal sealed class PaymentStore(
                 database.Database,
                 new(AuditActor.Customer(customer.Id), payment.Id, LedgerEntryId: null, new AuditDetails.PaymentApproved(row.Id, payment.ApprovedWith, row.Amount, row.Fee, row.RecipientId)),
                 cancellationToken);
-            await outbox.AddAsync(database.Database, new PaymentStepped(payment.Id, PaymentState.Sending.ToText()), cancellationToken);
+            await outbox.AddAloneAsync(database.Database, new PaymentStepped(payment.Id, PaymentState.Sending.ToText()), cancellationToken);
         }
 
         if (await turn.KeepAsync(StatusCodes.Status201Created, record, cancellationToken) is not { } answer)

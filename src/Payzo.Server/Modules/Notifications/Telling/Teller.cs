@@ -70,8 +70,6 @@ internal sealed class Teller(
                 await database.SaveChangesAsync(cancellationToken);
             }
 
-            var old = now - Notice.KeptFor;
-            await database.Notices.Where(notice => notice.MadeAt < old).ExecuteDeleteAsync(cancellationToken);
         }
 
         var waiting = await database.Messages.AsNoTracking()
