@@ -62,7 +62,8 @@ internal sealed class WorkerStage : IAsyncDisposable
         var log = new LogLines();
         var stage = new WorkerStage(
             all, name, await PretendPushService.StartAsync(),
-            all.StartWith(services => services.AddSingleton<ILoggerProvider>(log), settings: [database, ("Events:Prefix", name), .. settings])) { Mail = mail, Log = log };
+            all.StartWith(services => services.AddSingleton<ILoggerProvider>(log), settings: [database, ("Events:Prefix", name), .. settings]))
+        { Mail = mail, Log = log };
         if (isWorking)
         {
             await stage.StartWorkerAsync();

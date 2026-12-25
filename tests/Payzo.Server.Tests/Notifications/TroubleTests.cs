@@ -34,21 +34,30 @@ public sealed class TroubleTests(PayzoServer server)
 
     /// <summary>One for each hand that the worker has. If each of them listened to the end, nobody would hear anything any more.</summary>
     [Fact]
-    public async Task Eight_answers_that_never_end_hold_up_nobody()
+    public async Task Twelve_answers_that_never_end_hold_up_nobody()
     {
         await using var stage = await WorkerStage.StartAsync(server, "payzo_endless_answers");
-        // Two of them, because nobody can type their PIN more than ten times in a minute.
-        var (payers, recipient) = (new[] { await stage.NewPersonAsync(), await stage.NewPersonAsync() }, await stage.NewPersonAsync());
-        var phone = await stage.SwitchOnAsync(recipient, phone: stage.Push.NewPhone("web.push.apple.com"));
-        (phone.Answers, phone.NeverStopsTalking) = (response => response.StatusCode = StatusCodes.Status503ServiceUnavailable, true);
-        for (var tries = 1; tries <= 8; tries++)
+        // Two of them, because nobody can type their PIN more than ten times in a minute. And two services, because nobody asks one any more
+        // after ten failures.
+        var (payers, recipients) = (new[] { await stage.NewPersonAsync(), await stage.NewPersonAsync() }, new[] { await stage.NewPersonAsync(), await stage.NewPersonAsync() });
+        PretendPhone[] phones =
+        [
+            await stage.SwitchOnAsync(recipients[0], phone: stage.Push.NewPhone("web.push.apple.com")),
+            await stage.SwitchOnAsync(recipients[1], phone: stage.Push.NewPhone("updates.push.services.mozilla.com")),
+        ];
+        foreach (var phone in phones)
         {
-            await stage.PayAsync(payers[tries % 2], recipient, 100 * tries);
-            await WorkerStage.UntilAsync(() => Task.FromResult(phone.Tries >= tries), () => Task.FromResult($"There were only {phone.Tries} tries."));
+            (phone.Answers, phone.NeverStopsTalking) = (response => response.StatusCode = StatusCodes.Status503ServiceUnavailable, true);
+        }
+
+        for (var tries = 1; tries <= 12; tries++)
+        {
+            await stage.PayAsync(payers[tries % 2], recipients[tries % 2], 100 * tries);
+            await WorkerStage.UntilAsync(() => Task.FromResult(phones.Sum(phone => phone.Tries) >= tries), () => Task.FromResult($"There were only {phones.Sum(phone => phone.Tries)} tries."));
         }
 
         var (_, other, good) = await stage.NewPairAsync();
-        await stage.PayAsync(payers[0], other, 900);
+        await stage.PayAsync(payers[0], other, 1_300);
 
         Assert.Single(await WorkerStage.GotAsync(good));
     }
