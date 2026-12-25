@@ -55,5 +55,7 @@ test("money that arrives becomes a notification in the inbox of this computer", 
     await request.get(`${inbox}/message/${found[0]!.ID}`)
   ).json()) as { Text: string }
   expect(message.Text).toContain(payer.name)
-  expect(message.Text).toContain(`"navigate":"http://localhost/activity/${payment}"`)
+  expect(message.Text).toContain(
+    `"navigate":"http://localhost/activity/${payment}"`,
+  )
 })

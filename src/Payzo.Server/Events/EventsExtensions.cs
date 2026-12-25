@@ -53,6 +53,7 @@ internal static class EventsExtensions
                 // It would be a minute, and until then nobody hears that Kafka is back.
                 kafka.MainConfig["socket.timeout.ms"] = "10000";
                 // After any other error CAP stops listening for good, and only a line in the log says so. All of them pass, except for a fatal one.
+                // This comes from reading CAP's code: docs/adr/0011-events-and-messages.md says what we tried.
                 kafka.RetriableErrorCodes = [.. Enum.GetValues<ErrorCode>().Where(code => code != ErrorCode.Local_Fatal)];
             });
             // So that one slow provider doesn't hold up all others, the first time. What has to be tried again goes one after the other, in a

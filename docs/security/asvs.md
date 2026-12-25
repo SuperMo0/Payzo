@@ -103,6 +103,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | The server's database role can do only what a migration grants, and the worker has a role of its own with less | 13.2.2 | #25, #39 | `deploy/postgres/init.sql`; `KeptMessageTests.cs`: it adds messages of banks and can't read them; `EventTests.cs` |
 | Payzo calls only addresses from its own settings. Where a browser names one, only those of the known push services count, and no redirect is followed | 1.3.6, 13.2.4, 15.3.2 | #39 | `NotificationTests.cs`, for phones |
 | Secrets come from Secret Manager, and signing keys never leave KMS | 13.3.1 to 13.3.4 | #45, #58 | |
+| The worker gets no key for banks and nothing for signing in | 13.3.2 | #39 | `KeysTests.cs` |
 | Production has no debug pages, and nothing of ours that watches it is public | 13.4.2, 13.4.5 | #56, #58 | |
 
 ## Personal data (V14)
