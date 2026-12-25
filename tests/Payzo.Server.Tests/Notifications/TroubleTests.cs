@@ -65,7 +65,7 @@ public sealed class TroubleTests(PayzoServer server)
         await stage.AskAsync(
             $"""
             insert into events.received ("Id", "Version", "Name", "Group", "Content", "Retries", "Added", "ExpiresAt", "StatusName")
-            select "Id" + n, "Version", "Name", "Group", "Content", 10, "Added" - interval '1 hour', "ExpiresAt", "StatusName"
+            select n, "Version", "Name", "Group", "Content", 10, "Added" - interval '1 hour', "ExpiresAt", "StatusName"
             from events.received, generate_series(1, 220) n where "Content" like '%{stuck}","Step":"completed"%'
             """);
 
