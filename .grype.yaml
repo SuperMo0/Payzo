@@ -28,3 +28,14 @@ ignore:
   - vulnerability: GHSA-mgcc-cww5-fp2q
     package: { name: github.com/go-jose/go-jose/v3, type: go-module, location: /usr/bin/caddy }
     reason: Slow reading of a hostile signing key. Only Caddy's own certificate authority reads those, and it is not used. There is no repaired version of this library yet.
+  # zlib is built into Kafka's client. The client never uses the part with the mistake, and the linker has left it out: none of
+  # its functions (gz_write and those around it) is in the three files. When a release of librdkafka has zlib 1.4, remove these.
+  - vulnerability: CVE-2026-85091
+    package: { name: zlib, type: binary, location: /app/runtimes/linux-x64/native/librdkafka.so }
+    reason: Writing past the end of memory after a failed write to a .gz file. Kafka's client writes no such files, and that part of zlib isn't in it.
+  - vulnerability: CVE-2026-85091
+    package: { name: zlib, type: binary, location: /app/runtimes/linux-x64/native/centos8-librdkafka.so }
+    reason: Writing past the end of memory after a failed write to a .gz file. Kafka's client writes no such files, and that part of zlib isn't in it.
+  - vulnerability: CVE-2026-85091
+    package: { name: zlib, type: binary, location: /app/runtimes/linux-x64/native/alpine-librdkafka.so }
+    reason: Writing past the end of memory after a failed write to a .gz file. Kafka's client writes no such files, and that part of zlib isn't in it.

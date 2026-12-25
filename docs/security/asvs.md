@@ -75,7 +75,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
 | The server decides, never the app | 8.2.1, 8.3.1 | every ticket | `AccessTests.cs` tries every endpoint, signed out and locked |
-| The database shows a customer only their own rows | 8.2.2, 8.4.1 | #29, and every new table | `RowLevelSecurityTests.cs` |
+| The database shows a customer only their own rows, and the worker those of one customer at a time | 8.2.2, 8.4.1 | #29, #39, and every new table | `RowLevelSecurityTests.cs` |
 | Answers hold only the fields a person may see | 8.2.3, 15.3.1 | #34, #45, #52 | `PayTests.cs`, for both sides of a payment |
 | Losing a role or a job works at once | 8.3.2 | #46, #52 | |
 | The dashboard needs more than being in the right network | 8.4.2 | #45 | |
@@ -100,7 +100,8 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 |---|---|---|---|
 | TLS on every connection that leaves a machine, also to the database | 12.1.1, 12.2.1, 12.3.1 to 12.3.4 | #58 | |
 | Payzo and the banks show each other certificates | 12.1.3, 12.3.5 | #32, #58 | `GatewayTests.cs`, `web/e2e/tests/bank-door.spec.ts` |
-| The server's database role can do only what a migration grants | 13.2.2 | #25 | `deploy/postgres/init.sql`; `KeptMessageTests.cs`: it adds messages of banks and can't read them |
+| The server's database role can do only what a migration grants, and the worker has a role of its own with less | 13.2.2 | #25, #39 | `deploy/postgres/init.sql`; `KeptMessageTests.cs`: it adds messages of banks and can't read them; `EventTests.cs` |
+| Payzo calls only addresses from its own settings. Where a browser names one, only those of the known push services count, and no redirect is followed | 1.3.6, 13.2.4, 15.3.2 | #39 | `NotificationTests.cs`, for phones |
 | Secrets come from Secret Manager, and signing keys never leave KMS | 13.3.1 to 13.3.4 | #45, #58 | |
 | Production has no debug pages, and nothing of ours that watches it is public | 13.4.2, 13.4.5 | #56, #58 | |
 
@@ -108,7 +109,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| It is encrypted in the database, also emails, notes and bank messages | 14.2.4 | #29, #31, #32, #34, #36, #39 | `EncryptionTests.cs`, for names, numbers and PINs, `PasskeyTests.cs`; `LinkedAccountTests.cs`, for bank accounts; `PayTests.cs`, for payments and notes; `KeptMessageTests.cs`, for the messages of banks |
+| It is encrypted in the database, also emails, notes, bank messages and the addresses of phones | 14.2.4 | #29, #31, #32, #34, #36, #39 | `EncryptionTests.cs`, for names, numbers and PINs, `PasskeyTests.cs`; `LinkedAccountTests.cs`, for bank accounts; `PayTests.cs`, for payments and notes; `KeptMessageTests.cs`, for the messages of banks; `NotificationTests.cs`, for the addresses of phones |
 | It is never in an address | 14.2.1 | every ticket | `personal-data.spec.ts`, `LinkTests.cs`, `paying.spec.ts` |
 | Account numbers, and for staff also names, are masked until there is a reason | 14.2.6 | #34, #45 | `PayTests.cs`: only the last four digits, and only of one's own |
 | Answers aren't stored, and nothing personal stays in the browser, or on the screen of a locked app | 14.3.1 to 14.3.3 | #28, #31, #32, #60 | `offline.spec.ts`, `session.spec.ts`, `lock.spec.ts`, `balance.spec.ts`, `paying.spec.ts` |
@@ -130,7 +131,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | Signing in, refusals, approvals and staff actions are recorded | 16.3.1 to 16.3.3 | #29, #31, #34, #45 | `SignInLogTests.cs`, for signing in, unlocking and approving; `PayTests.cs`, for what the audit log keeps of a payment; `PaymentLogTests.cs`, for how many went over a limit |
 | Nobody can change the audit log unnoticed (ADR 0006) | 16.4.2, 16.4.3 | #45 | |
 | Errors tell strangers nothing about the inside | 16.5.1, 16.5.4 | #25 | `ErrorTests.cs` |
-| When a bank, Telegram, Redis or Kafka fails, nothing is guessed or let through | 16.5.2, 16.5.3 | #30, #32, #36, #39 | `TelegramTests.cs`, for Telegram; `BalanceTests.cs` and `balance.spec.ts`, for a bank that is silent; `EndingTests.cs`, for a payment at a bank that is slow or silent |
+| When a bank, Telegram, Redis or Kafka fails, nothing is guessed or let through | 16.5.2, 16.5.3 | #30, #32, #36, #39 | `TelegramTests.cs`, for Telegram; `BalanceTests.cs` and `balance.spec.ts`, for a bank that is silent; `EndingTests.cs`, for a payment at a bank that is slow or silent; `EventTests.cs` and `NotificationTests.cs`, for Kafka and whoever carries notifications |
 
 V17 is about video calls (WebRTC), which Payzo doesn't have.
 

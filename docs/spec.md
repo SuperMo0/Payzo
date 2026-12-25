@@ -169,9 +169,9 @@ People read "lira" and "your bank balance", never words that suggest Payzo holds
 
 ## How it is built
 
-- One server on ASP.NET Core, split into modules: **Accounts** (sign-up, PIN, passkeys, phones, freezing), **Banks** (linking, balances, bank connections, messages from banks), **Payments** (intents, payments, requests, refunds, QR codes, limits), **Ledger**, **Shops** (shops, cashiers, fee statements) and **Admin** (cases, approvals, audit log).
+- One server on ASP.NET Core, split into modules: **Accounts** (sign-up, PIN, passkeys, phones, freezing), **Banks** (linking, balances, bank connections, messages from banks), **Payments** (intents, payments, requests, refunds, QR codes, limits), **Ledger**, **Shops** (shops, cashiers, fee statements) **Admin** (cases, approvals, audit log) and **Notifications** (what people are told, on which phones and by email).
 - PostgreSQL with row-level security, Redis, and Kafka with a transactional outbox from a widely used library. The server keeps no state in memory, so several copies run at once.
-- One background worker publishes events and sends notifications. A nightly job checks the banks' statements.
+- One background worker publishes events and sends notifications (ADR 0011). A nightly job checks the banks' statements.
 - Three installable web apps in React share one design system: **Payzo**, **Payzo Business** and the **staff dashboard**. Each app and its API share one web address, so there are no cross-site requests.
 - Standards and ready-made tools come before our own code: `docs/agents/standards.md`. How we write code and tests: `docs/agents/engineering.md`.
 
