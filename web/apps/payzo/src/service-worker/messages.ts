@@ -55,7 +55,7 @@ async function open(address: string) {
     return
   }
   await last.focus().catch(() => undefined) // some browsers bring it to the front by themselves
-  await last.navigate(address)
+  if (!(await goesThere(last, address))) await last.navigate(address)
 }
 
 /** How long the app has for its answer. A phone wakes a page up that slept in the background. */
