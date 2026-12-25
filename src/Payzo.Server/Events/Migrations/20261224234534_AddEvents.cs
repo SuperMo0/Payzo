@@ -80,7 +80,7 @@ public partial class _20261224234534_AddEvents : Migration
             filter: "\"StatusName\" in ('Failed', 'Scheduled')");
 
         // A server only adds events, and can't read them again. The worker publishes them, notes what became of each and deletes old
-        // ones, but can't change what happened.
+        // ones. CAP writes the whole content again for that, because what went wrong stands in there too.
         migrationBuilder.Sql(
             """
             grant usage on schema events to payzo_app, payzo_worker;

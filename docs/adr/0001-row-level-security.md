@@ -28,7 +28,7 @@ This is all that `payzo_worker` can do. `RowLevelSecurityTests` compares it with
 | `notifications.phones`, `phone_addresses` | Read and delete, of phones only that customer's |
 | `notifications.notices` | Read, add and delete that customer's |
 | `notifications.messages` | Read and add that customer's, and change `tries`, `not_before`, `sent_at` and `dropped_at` |
-| `events.published` | Read and delete, and change what became of an event |
+| `events.published` | Read and delete, and change `Content`, `Retries`, `ExpiresAt` and `StatusName`: CAP writes into these what became of an event |
 | `events.received` | The same, and add |
 | `security.data_protection_keys` | Read. They are encrypted with a certificate |
 

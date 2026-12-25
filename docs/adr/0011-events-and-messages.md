@@ -44,7 +44,7 @@ All of this is in `src/Payzo.Server/Events`, and each has a reason that we found
 
 Kafka promises to bring an event at least once, and we send kept events again on purpose. So the worker remembers whom it has told what: `notifications.notices` has one row for each person, payment and step, and the messages for that person's phones are made in the same transaction. Whoever finds the row makes no new messages. So an event that comes a week later says nothing to a phone that was added yesterday.
 
-Before a message goes out, the worker takes it for 30 seconds, so that no other worker sends it at that moment. **What stays:** if the worker dies in the second between Google's answer and our note of it, the message goes out again. The phone then shows it once, because both have the same tag. Notices are deleted after 60 days, which is longer than any event is kept.
+Before a message goes out, the worker takes it for 30 seconds, so that no other worker sends it at that moment. **What stays:** if the worker dies in the second between Google's answer and our note of it, the message goes out again. The phone then shows it once, because both have the same tag. Notices older than 60 days are deleted when the person is told something new. That is longer than any event is kept.
 
 ## When something stands still
 
