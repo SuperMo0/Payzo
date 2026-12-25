@@ -151,7 +151,16 @@ public sealed class EventTests(PayzoServer server)
     [Fact]
     public async Task A_worker_that_stops_while_it_sends_leaves_the_message_to_the_next_one()
     {
-        await using var stage = await WorkerStage.StartAsync(server, "payzo_stopped_worker");
+        for (var turn = 0; turn < 80; turn++)
+        {
+            Console.WriteLine($"TURN {turn} {DateTime.UtcNow:HH:mm:ss.fff}");
+            await OnceAsync($"payzo_stopped_worker_{turn}");
+        }
+    }
+
+    private async Task OnceAsync(string name)
+    {
+        await using var stage = await WorkerStage.StartAsync(server, name);
         var (payer, recipient, phone) = await stage.NewPairAsync();
         var isAsked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var goesOn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
