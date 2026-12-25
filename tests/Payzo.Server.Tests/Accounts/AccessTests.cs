@@ -42,6 +42,7 @@ public sealed class AccessTests(PayzoServer server)
     {
         { "DELETE", "/me/passkey", null },
         { "DELETE", "/notifications/email", null },
+        { "DELETE", "/notifications/email/new", null },
         { "DELETE", "/notifications/phone", null },
         { "DELETE", "/session", null },
         { "POST", "/account-removals", """{ "account": "01938f00-0000-7000-8000-000000000001", "pin": "481516" }""" },

@@ -152,6 +152,85 @@ public sealed class EmailTroubleTests(PayzoServer server)
     }
 
     /// <summary>
+    /// The provider has the email each time, and the line breaks before it says so. So each of these can have arrived: they count like any other, and
+    /// after three there are no more.
+    /// </summary>
+    [Fact]
+    public async Task An_email_whose_answer_is_always_lost_goes_out_three_times_and_each_counts()
+    {
+        var redis = server.RedisOfItsOwn;
+        await using var stage = await WorkerStage.StartAsync(server, "payzo_answers_always_lost", isWorking: false, redis);
+        await stage.StartWorkerAsync(redis, ("Email:MostADay", "9"), ("Email:KeptForCodes", "4"));
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var address = await stage.GetReceiptsAsync(recipient.Browser); // 1
+
+        stage.Mail.Answers = (command, _) => command == "." ? PretendMailServer.HangsUp : null;
+        var lost = await stage.PayAsync(payer, recipient, 100); // 2 to 4
+        await UntilThreeMoreAsync(address, 1);
+        await stage.IsHandledAsync(lost);
+        Assert.Equal(4, stage.Mail.To(address).Length);
+
+        // For receipts there are five places, so now there is one more.
+        stage.Mail.Answers = null;
+        stage.Clock.Advance(TimeSpan.FromSeconds(61)); // after so many failures nobody asks the provider for a minute
+        await stage.IsHandledAsync(await stage.PayAsync(payer, recipient, 200)); // 5
+        await stage.IsHandledAsync(await stage.PayAsync(payer, recipient, 300));
+        Assert.Equal(5, stage.Mail.To(address).Length);
+        Assert.Single(stage.Log.All, line => line.StartsWith("No more receipts go out by email until tomorrow", StringComparison.Ordinal));
+
+        // An address gets three codes a day, and these were three. The last one works.
+        stage.Mail.Answers = (command, _) => command == "." ? PretendMailServer.HangsUp : null;
+        var (one, other) = (WorkerStage.NewAddress(), await SignUpAsync(stage));
+        await WorkerStage.AddEmailAsync(payer.Browser, one); // 6 to 8
+        await UntilThreeMoreAsync(one, 0);
+        await stage.CodesAreHandledAsync();
+        stage.Mail.Answers = null;
+        stage.Clock.Advance(TimeSpan.FromSeconds(61));
+        await WorkerStage.AddEmailAsync(other, one);
+        await stage.CodesAreHandledAsync();
+        Assert.Equal(3, stage.Mail.To(one).Length);
+        await WorkerStage.UntilCodeIsAsync(payer.Browser, "sent");
+        Assert.Equal(HttpStatusCode.NoContent, (await WorkerStage.TypeCodeAsync(payer.Browser, stage.Mail.To(one)[2].Code)).Status);
+
+        Task UntilThreeMoreAsync(string to, int before) => stage.UntilLaterAsync(
+            () => stage.Mail.To(to).Length >= before + 3, () => $"{stage.Mail.To(to).Length} emails came.", step: TimeSpan.FromSeconds(61));
+    }
+
+    /// <summary>
+    /// Who has given everything away can only wait. If the worker gave up as early as at any other step, a provider that looks at each email for
+    /// half a minute would get all of them three times.
+    /// </summary>
+    [Fact]
+    public async Task The_answer_after_an_email_can_take_longer_than_any_other()
+    {
+        await using var stage = await WorkerStage.StartAsync(server, "payzo_slow_answer");
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var address = await stage.GetReceiptsAsync(recipient.Browser);
+        using var hasIt = new ManualResetEventSlim();
+        using var says = new ManualResetEventSlim();
+        stage.Mail.Answers = (command, _) =>
+        {
+            if (command == ".")
+            {
+                hasIt.Set();
+                says.Wait(TimeSpan.FromSeconds(45));
+            }
+
+            return null;
+        };
+
+        var payment = await stage.PayAsync(payer, recipient, 100);
+        await WorkerStage.UntilAsync(() => Task.FromResult(hasIt.IsSet), () => Task.FromResult("No email came."));
+        stage.Clock.Advance(TimeSpan.FromSeconds(40));
+        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken); // a worker that gives up does it now, and another one would take over
+        says.Set();
+        await stage.IsHandledAsync(payment);
+
+        Assert.Equal((2, 0), (stage.Mail.To(address).Length, stage.Failed));
+        Assert.Equal(2, stage.Mail.TriesFor(address));
+    }
+
+    /// <summary>
     /// Only what the provider says about the mailbox itself counts against an address (RFC 3463). If our own account there has trouble, it says no
     /// to everybody, and nobody must have to type a code again because of that.
     /// </summary>
@@ -256,7 +335,7 @@ public sealed class EmailTroubleTests(PayzoServer server)
     {
         var redis = server.RedisOfItsOwn;
         await using var stage = await WorkerStage.StartAsync(server, "payzo_too_many_emails", isWorking: false, redis);
-        await stage.StartWorkerAsync(redis, ("Email:MostADay", "5"), ("Email:KeptForCodes", "2"));
+        await stage.StartWorkerAsync(redis, ("Email:MostADay", "5"), ("Email:KeptForCodes", "2"), ("Email:MostCodesADayToAddress", "1"));
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
         using var metrics = new EventMetrics(stage.Worker.Services);
         var address = await stage.GetReceiptsAsync(recipient.Browser); // 1
@@ -269,11 +348,13 @@ public sealed class EmailTroubleTests(PayzoServer server)
         Assert.Equal(3, stage.Mail.To(address).Length);
         await stage.GetReceiptsAsync(payer.Browser); // 4
         await stage.GetReceiptsAsync(await SignUpAsync(stage)); // 5
-        var unlucky = await SignUpAsync(stage);
+        var (unlucky, curious) = (await SignUpAsync(stage), await SignUpAsync(stage));
         await WorkerStage.AddEmailAsync(unlucky, WorkerStage.NewAddress());
+        await WorkerStage.AddEmailAsync(curious, address); // it has got all codes of its day, and nobody may notice the difference
         await WorkerStage.UntilCodeIsAsync(unlucky, "notSent");
+        await WorkerStage.UntilCodeIsAsync(curious, "notSent");
         Assert.Equal(5, stage.Mail.All.Length);
-        Assert.Equal(3, metrics.Read("payzo.emails.paused"));
+        Assert.Equal(4, metrics.Read("payzo.emails.paused"));
         Assert.Single(stage.Log.All, line => line.StartsWith("No more receipts go out by email until tomorrow", StringComparison.Ordinal));
         Assert.Single(stage.Log.All, line => line.StartsWith("No more emails go out until tomorrow", StringComparison.Ordinal));
 

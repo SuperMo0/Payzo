@@ -256,14 +256,17 @@ internal sealed class WorkerStage : IAsyncDisposable
     /// for the next one. Never before that: the worker says only after an answer from when on it tries again, and a try that is under way would run
     /// out of time.
     /// </summary>
-    public Task UntilLaterAsync(Func<bool> isSo, Func<string> otherwise) => UntilAsync(
+    /// <param name="isSo">What it waits for.</param>
+    /// <param name="otherwise">What to say if that never comes.</param>
+    /// <param name="step">How far the clock moves each time, for a test that must stay within one day.</param>
+    public Task UntilLaterAsync(Func<bool> isSo, Func<string> otherwise, TimeSpan? step = null) => UntilAsync(
         () =>
         {
             var failed = Failed;
             if (!isSo() && failed > _movedAfter)
             {
                 _movedAfter = failed;
-                Clock.Advance(TimeSpan.FromMinutes(61));
+                Clock.Advance(step ?? TimeSpan.FromMinutes(61));
             }
 
             return Task.FromResult(isSo());

@@ -62,6 +62,9 @@ internal sealed class PretendMailServer : IAsyncDisposable
     /// <summary>As an answer: it begins, and never comes to an end.</summary>
     public const string Endless = "(endless)";
 
+    /// <summary>As an answer: none, because the connection breaks at that moment.</summary>
+    public const string HangsUp = "(hangs up)";
+
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly CancellationTokenSource _stops = new();
     private readonly X509Certificate2 _certificate;
@@ -210,7 +213,7 @@ internal sealed class PretendMailServer : IAsyncDisposable
                 case "DATA" when isTaken:
                     var email = await ReadEmailAsync(reader);
                     var verdict = Answers?.Invoke(".", recipient!) ?? WhatIsWrongWith(email) ?? "250 2.0.0 Queued";
-                    if (verdict[0] == '2' || verdict == Silence) // then it has the email, and only the answer gets lost
+                    if (verdict[0] == '2' || verdict is Silence or HangsUp) // then it has the email, and only the answer gets lost
                     {
                         _received.Enqueue(new(recipient!, email));
                     }
@@ -235,6 +238,8 @@ internal sealed class PretendMailServer : IAsyncDisposable
                     {
                     }
 
+                    return false;
+                case HangsUp:
                     return false;
                 case Endless:
                     while (true)

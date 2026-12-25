@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 using Payzo.Server.Modules.Payments;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Payments;
@@ -257,9 +258,9 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
 
         Assert.Equal((HttpStatusCode.BadRequest, "unusable-code"), Of(await WorkerStage.TypeCodeAsync(browser, OtherThan(first))));
         Assert.Equal((HttpStatusCode.BadRequest, "unusable-code"), Of(await WorkerStage.TypeCodeAsync(browser, first)));
+        clock.Advance(TimeSpan.FromMinutes(1));
         await WorkerStage.UntilCodeIsAsync(browser, "over");
 
-        clock.Advance(TimeSpan.FromMinutes(1));
         Assert.Equal((HttpStatusCode.NoContent, null), Of(await browser.PostAsync("/notifications/email/new-code")));
         var second = (await _stage.MailAsync(address, 2))[1].Code;
         if (first != second) // once in a million
@@ -332,6 +333,7 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
         // However it is written, and whatever stands behind a plus sign, it is the same mailbox.
         clock.Advance(TimeSpan.FromMinutes(1));
         await RefusedAsync(browser.PostAsync("/notifications/email/new-code"), TimeSpan.FromHours(12));
+        Assert.Equal(new DateTimeOffset(clock.GetUtcNow().Date.AddDays(1), TimeSpan.Zero), (await WorkerStage.EmailsOfAsync(browser)).New.GetProperty("askAgainAt").GetDateTimeOffset());
         await browser.TouchAsync();
         await RefusedAsync(WorkerStage.AddEmailAsync(browser, address.ToUpperInvariant().Replace("@", "+1@", StringComparison.Ordinal)), TimeSpan.FromHours(12));
 
@@ -351,30 +353,105 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
     }
 
     /// <summary>
-    /// A family can share a mailbox. And whoever asks for a code can't tell whether somebody else has done so before: the server says the same,
-    /// and that no code comes looks as if the provider were down.
+    /// A family can share a mailbox. And whoever asks for a code can't find out whether others have asked for the same address: when that has got
+    /// all codes of its day, everything looks as if one more had gone out, with a stopwatch too.
     /// </summary>
     [Fact]
     public async Task Several_people_can_use_one_address_and_nobody_learns_of_the_others()
     {
-        var address = WorkerStage.NewAddress();
-        var people = new List<Browser>();
-        for (var i = 0; i < 4; i++)
+        var (known, unknown) = (WorkerStage.NewAddress(), WorkerStage.NewAddress());
+        for (var people = 1; people <= 3; people++)
         {
-            people.Add(await NewBrowserAsync());
+            await _stage.GetReceiptsAsync(await NewBrowserAsync(), known);
         }
 
-        foreach (var one in people[..3])
+        var now = DateTimeOffset.UtcNow;
+        Assert.Equal(await WhatSomebodySeesAsync(unknown), await WhatSomebodySeesAsync(known));
+        Assert.Equal((2, 3), (_stage.Mail.To(unknown).Length, _stage.Mail.To(known).Length));
+
+        async Task<string[]> WhatSomebodySeesAsync(string address)
         {
-            await _stage.GetReceiptsAsync(one, address);
+            var clock = new FakeTimeProvider(now);
+            await using var copy = _stage.StartServer(clock);
+            var browser = new Browser(copy.Http);
+            await browser.SignUpWithNewNumberAsync();
+            var seen = new List<string>();
+
+            Note(await WorkerStage.AddEmailAsync(browser, address));
+            await _stage.CodesAreHandledAsync();
+            Note(await browser.GetAsync("/notifications")); // to send one takes longer than to send none
+            clock.Advance(TimeSpan.FromSeconds(15));
+            Note(await browser.GetAsync("/notifications"));
+            for (var tries = 1; tries <= 6; tries++)
+            {
+                Note(await WorkerStage.TypeCodeAsync(browser, Wrong)); // once in a million it is right
+            }
+
+            Note(await browser.GetAsync("/notifications"));
+            clock.Advance(TimeSpan.FromMinutes(1));
+            Note(await browser.PostAsync("/notifications/email/new-code"));
+            await _stage.CodesAreHandledAsync();
+            return [.. seen];
+
+            // An error has the number of its trace in it, which is never the same.
+            void Note(Answer answer) => seen.Add($"{answer.Status} {answer.Problem ?? answer.Text.Replace(address, "the address", StringComparison.Ordinal)}");
         }
+    }
 
-        var (known, unknown) = (await WorkerStage.AddEmailAsync(people[3], address), await WorkerStage.AddEmailAsync(await NewBrowserAsync(), WorkerStage.NewAddress()));
-        Assert.Equal((unknown.Status, unknown.Text), (known.Status, known.Text));
-        await WorkerStage.UntilCodeIsAsync(people[3], "notSent");
+    /// <summary>
+    /// The person takes the address away while the code for it is just being checked on another phone. Whoever is first, no address stays that
+    /// they have taken away.
+    /// </summary>
+    [Fact]
+    public async Task Taking_an_address_away_wins_against_its_confirmation_at_the_same_moment()
+    {
+        var browser = await NewBrowserAsync();
+        await WorkerStage.AddEmailAsync(browser, WorkerStage.NewAddress());
+        var customer = await _stage.AskAsync("select customer_id from accounts.sessions order by signed_in_at desc limit 1");
+        await using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(server.OwnerOfEverything) { Database = _stage.Name }.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(3, _stage.Mail.To(address).Length);
-        Assert.Equal((HttpStatusCode.BadRequest, "unusable-code"), Of(await WorkerStage.TypeCodeAsync(people[3], Wrong)));
+        // What a server does when the code is right, up to the moment before it is saved.
+        await using var confirms = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await using var command = new NpgsqlCommand(
+            $"""
+            delete from notifications.new_emails where customer_id = '{customer}';
+            insert into notifications.emails (customer_id, address, confirmed_at) values ('{customer}', 'encrypted', now());
+            """,
+            connection);
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        var takesAway = browser.SendAsync(HttpMethod.Delete, "/notifications/email");
+        await WorkerStage.UntilAsync(
+            async () => await _stage.AskAsync("select count(*) from pg_stat_activity where datname = current_database() and usename = 'payzo_app' and wait_event_type = 'Lock'") == "1",
+            () => Task.FromResult("The server doesn't wait."));
+        await confirms.CommitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await takesAway).Status);
+        Assert.Equal("0", await _stage.AskAsync($"select count(*) from notifications.emails where customer_id = '{customer}'"));
+    }
+
+    /// <summary>Somebody has mistyped the new one, or has thought better of it. Their receipts go on.</summary>
+    [Fact]
+    public async Task The_address_that_waits_can_be_taken_away_alone()
+    {
+        var (payer, recipient) = (await _stage.NewPersonAsync(), await _stage.NewPersonAsync());
+        var address = await _stage.GetReceiptsAsync(recipient.Browser);
+        await using var later = _stage.StartServer(new FakeTimeProvider(DateTimeOffset.UtcNow.AddMinutes(1)));
+        var other = WorkerStage.NewAddress();
+        Assert.Equal((HttpStatusCode.NoContent, null), Of(await WorkerStage.AddEmailAsync(recipient.Browser.Copy(later.Http), other)));
+        var code = Assert.Single(await _stage.MailAsync(other)).Code;
+
+        Assert.Equal((HttpStatusCode.NoContent, null), Of(await recipient.Browser.SendAsync(HttpMethod.Delete, "/notifications/email/new")));
+
+        var (email, added) = await WorkerStage.EmailsOfAsync(recipient.Browser);
+        Assert.Equal((address, JsonValueKind.Null), (email.GetProperty("address").GetString(), added.ValueKind));
+        Assert.Equal((HttpStatusCode.Conflict, "no-new-email"), Of(await WorkerStage.TypeCodeAsync(recipient.Browser, code)));
+        await _stage.PayAsync(payer, recipient, 100);
+        await _stage.MailAsync(address, 2);
+        Assert.Single(_stage.Mail.To(other));
+
+        // Once more there is nothing to take away, and that is fine.
+        Assert.Equal((HttpStatusCode.NoContent, null), Of(await recipient.Browser.SendAsync(HttpMethod.Delete, "/notifications/email/new")));
     }
 
     [Theory]
@@ -399,6 +476,16 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
     [InlineData("\"some\r\nBcc: else@mail.example\r\nX: \"@mail.example")]
     [InlineData("some\0body@mail.example")]
     [InlineData("سامر@mail.example")] // it needs SMTPUTF8 on every server on the way
+    // Other ways to write somebody@mail.example, or one that nobody has. Each would have three codes a day of its own.
+    [InlineData("\"somebody\"@mail.example")]
+    [InlineData("\"some\\body\"@mail.example")]
+    [InlineData("\"some body\"@mail.example")]
+    [InlineData("some.\"body\"@mail.example")]
+    [InlineData("\"some body\"7@mail.example")]
+    [InlineData("somebody@mail.example\u3002")]
+    // Nobody sees what is in there, and production would read another domain than a developer's computer.
+    [InlineData("somebody@ma\u200Eil.example")]
+    [InlineData("somebody@ma\u200Dil.example")]
     public async Task What_is_not_exactly_one_address_is_refused(string address)
     {
         var browser = await NewBrowserAsync();
@@ -415,21 +502,13 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
     [InlineData("Some.Body#@Mail.Example", "Some.Body#@Mail.Example")]
     [InlineData("  somebody#@mail.example ", "somebody#@mail.example")]
     [InlineData("\u200Fsomebody#@mail.example\u200B", "somebody#@mail.example")] // what a phone in Arabic adds, and nobody sees
-    [InlineData("\"some body\"#@mail.example", null)]
-    [InlineData("\"some body #\"@mail.example", "\"some body #\"@mail.example")]
     [InlineData("somebody#@مثال.example", "somebody#@xn--mgbh0fb.example")]
-    public async Task Every_way_to_write_one_address_works(string typed, string? sent)
+    public async Task Every_way_to_write_one_address_works(string typed, string sent)
     {
         var (browser, number) = (await NewBrowserAsync(), $"{Random.Shared.Next()}");
         typed = typed.Replace("#", number, StringComparison.Ordinal);
 
         var answer = await WorkerStage.AddEmailAsync(browser, typed);
-
-        if (sent is null)
-        {
-            Assert.Equal((HttpStatusCode.BadRequest, "invalid-email"), Of(answer));
-            return;
-        }
 
         sent = sent.Replace("#", number, StringComparison.Ordinal);
         Assert.Equal((HttpStatusCode.NoContent, null), Of(answer));
