@@ -167,17 +167,36 @@ export class PhoneBrowser {
    * each time. Whoever asks a fresh Chromium what is shown before that makes it throw its first notification away.
    */
   async deliver(message: unknown) {
+    const before = await this.countShown()
+    await this.bring(message)
+    await this.hasShown(before + 1)
+  }
+
+  /** How many it has shown since the test first asked. */
+  async countShown() {
     await expect.poll(() => this.registrationId).toBeDefined()
-    const [worker] = this.page.context().serviceWorkers()
-    const before = await worker!.evaluate(countShown)
+    return this.worker.evaluate(countShown)
+  }
+
+  /** Waits until it has shown so many since then. */
+  hasShown = (times: number) =>
+    expect
+      .poll(() => this.worker.evaluate(countShown), "notifications shown")
+      .toBe(times)
+
+  /** The service worker of the app. */
+  get worker() {
+    return this.page.context().serviceWorkers()[0]!
+  }
+
+  /** A message arrives, and nobody says yet what the service worker does with it. While the app is in front, it may show nothing. */
+  async bring(message: unknown) {
+    await expect.poll(() => this.registrationId).toBeDefined()
     await this.session.send("ServiceWorker.deliverPushMessage", {
       origin: this.origin,
       registrationId: this.registrationId!,
       data: typeof message === "string" ? message : JSON.stringify(message),
     })
-    await expect
-      .poll(() => worker!.evaluate(countShown), "notifications shown")
-      .toBe(before + 1)
   }
 
   /** What stands on the screen of the phone now. */
@@ -196,8 +215,7 @@ export class PhoneBrowser {
    * front. It allows that only after a real finger, so here it is written down instead.
    */
   async tapNotification() {
-    const [worker] = this.page.context().serviceWorkers()
-    return worker!.evaluate(async () => {
+    return this.worker.evaluate(async () => {
       const did = { opened: [] as string[], broughtToFront: 0 }
       const scope = globalThis as unknown as {
         registration: ServiceWorkerRegistration

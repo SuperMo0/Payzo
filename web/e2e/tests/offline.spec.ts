@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test"
 import { SCREENS } from "../accessibility.ts"
-import { FIRST_SCREEN } from "../customer.ts"
+import { FIRST_SCREEN, noArrivals } from "../customer.ts"
 import { openAndKeep, test } from "../release-server.ts"
 
 const OFFLINE =
@@ -101,6 +101,7 @@ test("whoever was signed out meanwhile learns it when the internet is back", asy
   context,
   server,
 }) => {
+  await noArrivals(page) // or it would learn it at once
   await openAndKeep(page, server.url)
   await expect(await page.request.delete("/api/v1/session")).toBeOK()
   await context.setOffline(true)

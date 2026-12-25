@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test"
+import { ARRIVALS } from "./customer.ts"
 import type {
   IntentResponse,
   PaymentDetails,
@@ -104,7 +105,10 @@ export const STATES: Record<string, Change> = {
   "didn't come": { direction: "in", state: "returned", backAt: ago(1) },
 }
 
-/** From now on the server has these payments, the newest first, on each page and in each list. */
+/**
+ * From now on the server has these payments, the newest first, on each page and in each list. Whatever the test changes in them later
+ * counts for the next question.
+ */
 export async function withPayments(page: Page, ...changes: Change[]) {
   const payments = changes.map((change, place) => payment(place, change))
   await page.route(/\/api\/v1\/payments(\/|\?|$)/, async (route) => {
@@ -118,4 +122,30 @@ export async function withPayments(page: Page, ...changes: Change[]) {
     const found = payments.find(({ id }) => id === last)
     return found ? route.fulfill({ json: found }) : route.fallback()
   })
+  return payments
+}
+
+/**
+ * The app asks every few seconds what has arrived. From now on it hears it from this list, as the server would say it. Counts how often it
+ * has asked.
+ */
+export async function withArrivals(page: Page, payments: PaymentDetails[]) {
+  const asked = { times: 0 }
+  await page.route(ARRIVALS, async (route) => {
+    const { searchParams } = new URL(route.request().url())
+    const arrivals = payments
+      .filter(
+        ({ direction, state }) =>
+          state === "returned" ||
+          (direction === "in" && ["settled", "completed"].includes(state)),
+      )
+      .sort((a, b) => b.changedAt.localeCompare(a.changedAt))
+      .slice(0, Number(searchParams.get("limit")))
+      .map(({ id, state, direction, person, amount, currency, changedAt }) => ({
+        ...{ id, state, direction, person, amount, currency, changedAt },
+      }))
+    await route.fulfill({ json: { arrivals } })
+    asked.times++
+  })
+  return asked
 }

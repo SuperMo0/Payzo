@@ -303,7 +303,8 @@ for (const [state, says, without] of [
   ],
   ["on its way here", "تصلك حين يؤكد بنكك أنها عنده.", "المال في حسابك"],
   ["maybe on its way here", "لا نعرف بعد إن كانت ستصلك", "المال في حسابك"],
-  ["didn't come", "لم يُضف شيء إلى حسابك.", "المال في حسابك في"],
+  // It can have been there for a moment before it went back. So nothing says that it never was.
+  ["didn't come", "المال عند لمى حداد من جديد.", "لم تصلك"],
 ] as const)
   test(`a payment that is ${state} never reads as one that has arrived`, async ({
     page,
@@ -361,7 +362,7 @@ test("money that nobody confirms is never called sent, and when it comes back, t
   await expect(page.getByText("المبلغ كله في حسابك من جديد.")).toBeVisible()
   expect(await balanceOf(page)).toBe(25_000_000)
   await friend.page.goto("/activity")
-  await expect(friend.page.getByRole("main")).toContainText("لم تصلك")
+  await expect(friend.page.getByRole("main")).toContainText("عادت إلى المرسل")
   await friend.page.close()
 })
 

@@ -164,11 +164,22 @@ export function endPinPause(number: string) {
   expect(changed).toMatch(/^UPDATE [1-9]/)
 }
 
+/** What an open app asks every few seconds by itself. */
+export const ARRIVALS = "**/api/v1/arrivals*"
+
+/**
+ * From now on this page hears here, and not from the server, that nothing has arrived. Otherwise it would soon notice by that question
+ * that the server has locked it or signed it out, before whatever the test is about.
+ */
+export const noArrivals = (page: Page) =>
+  page.route(ARRIVALS, (route) => route.fulfill({ json: { arrivals: [] } }))
+
 /**
  * Opens the app for somebody who is signed in, and waits until it has also asked what it asks by itself after its first screen. Until
- * then it could notice without a tap that the server has locked it or signed it out.
+ * then it could notice without a tap that the server has locked it or signed it out. After that, only a tap shows it that.
  */
 export async function openApp(page: Page, address = "/") {
+  await noArrivals(page)
   const last = page.waitForResponse("**/api/v1/notifications")
   await page.goto(address)
   await last

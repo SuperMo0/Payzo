@@ -2,6 +2,7 @@ import { expect, mergeTests, type Page } from "@playwright/test"
 import {
   linkOnScreen,
   lockOnServer,
+  noArrivals,
   refuse,
   signUp,
   tapPin,
@@ -252,6 +253,7 @@ test("whoever unlocks another tab while their approval is on its way finds it as
   await tapPin(page)
   await expect.poll(() => server.holding).toBe(1)
   // If this tab asks something while the server has locked the phone, it is locked too. That is another test's story.
+  await noArrivals(page)
   let unlock = () => {}
   const isUnlocked = new Promise<void>((resolve) => (unlock = resolve))
   await page.route("**/payment-intents/*", async (route) => {

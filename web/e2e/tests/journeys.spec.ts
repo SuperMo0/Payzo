@@ -254,7 +254,9 @@ test("a person sends lira to a phone number, and both see that it has arrived", 
   const today = dayOf(other.page, "اليوم")
   await expect(today.getByRole("listitem")).toHaveCount(2)
   await today.getByRole("link").first().tap()
-  await expect(title(other.page)).toHaveText("وصلتك")
+  await expect(title(other.page)).toHaveText(
+    new RegExp(`^وصلتك من\\s*${name}$`),
+  )
   await expect(other.page.getByRole("main")).toContainText("والباقي")
   await expect(button(other.page, "مشاركة الإيصال")).toBeHidden()
 })

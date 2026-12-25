@@ -1,6 +1,7 @@
 import { devices, expect, type Page } from "@playwright/test"
 import {
   lockOnServer,
+  noArrivals,
   openApp,
   refuse,
   signIn,
@@ -364,6 +365,7 @@ for (const [when, comesBack] of [
     phone,
   }) => {
     await page.clock.install()
+    await noArrivals(page) // or the app would notice before they come back
     await openPage(page)
     await switchOn(page, phone)
     await showOne(phone)
