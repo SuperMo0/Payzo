@@ -29,8 +29,11 @@ internal abstract class Words(bool isTestMoney)
     /// <summary>It has left the payer's bank, and nobody has confirmed that it arrived. So this never says that it did.</summary>
     public abstract NotificationText OnItsWay(long amount, string from);
 
-    /// <summary>It was on its way to the person, and went back to the payer.</summary>
-    public abstract NotificationText NeverCame(long amount, string from);
+    /// <summary>
+    /// It was on its way to the person, and went back to the payer. It can even have been in their account for a moment, so this never
+    /// says that it didn't reach them (ADR 0005).
+    /// </summary>
+    public abstract NotificationText WentBack(long amount, string from);
 
     /// <summary>The person sent it, and it is in their account again.</summary>
     public abstract NotificationText CameBack(long amount, string to);
@@ -91,7 +94,7 @@ internal sealed class ArabicWords(bool isTestMoney) : Words(isTestMoney)
 
     public override NotificationText OnItsWay(long amount, string from) => Say($"{Lira(amount)} في الطريق إليك", $"من {Name(from)}. بنكك يضيفها الآن.");
 
-    public override NotificationText NeverCame(long amount, string from) => Say($"لم تصلك {Lira(amount)}", $"عاد المال إلى {Name(from)}.");
+    public override NotificationText WentBack(long amount, string from) => Say($"عادت إلى المرسل {Lira(amount)}", $"المال عند {Name(from)} من جديد.");
 
     public override NotificationText CameBack(long amount, string to) => Say($"عادت إليك {Lira(amount)}", $"كانت إلى {Name(to)}. أعادها البنك الآخر، والمبلغ كله في حسابك من جديد.");
 
@@ -162,7 +165,7 @@ internal sealed class EnglishWords(bool isTestMoney) : Words(isTestMoney)
 
     public override NotificationText OnItsWay(long amount, string from) => Say($"{Lira(amount)} on its way to you", $"From {Name(from)}. Your bank is adding it now.");
 
-    public override NotificationText NeverCame(long amount, string from) => Say($"{Lira(amount)} didn’t reach you", $"The money went back to {Name(from)}.");
+    public override NotificationText WentBack(long amount, string from) => Say($"{Lira(amount)} went back to the sender", $"{Name(from)} has the money again.");
 
     public override NotificationText CameBack(long amount, string to) => Say($"{Lira(amount)} came back to you", $"It was for {Name(to)}. The other bank sent it back, and all of it is in your account again.");
 

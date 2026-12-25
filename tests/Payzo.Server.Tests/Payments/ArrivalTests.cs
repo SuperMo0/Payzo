@@ -1,4 +1,10 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
+using Payzo.Server.Database;
+using Payzo.Server.Modules.Payments;
+using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Tests.Accounts;
 using TestBank.Controls;
 
@@ -104,6 +110,47 @@ public sealed class ArrivalTests(PayzoServer server)
 
         async Task<List<Guid>> IdsAsync(string query) =>
             [.. (await recipient.Browser.GetAsync($"/arrivals{query}")).Body.GetProperty("arrivals").EnumerateArray().Select(one => one.GetProperty("id").GetGuid())];
+    }
+
+    /// <summary>
+    /// Every open app asks this all the time, and a shop can have a hundred thousand payments. PostgreSQL finds the last few in an index
+    /// that has only these, in the right order, and reads no other row.
+    /// </summary>
+    [Fact]
+    public async Task It_reads_only_the_last_few_also_for_somebody_with_very_many()
+    {
+        const string name = "payzo_many_arrivals";
+        var database = await server.NewDatabaseAsync(name);
+        await using var copy = server.Start(settings: database);
+        var customer = Guid.NewGuid();
+        await server.AskAsync(
+            $"""
+            insert into payments.records (id, customer_id, payment_id, is_incoming, person, bank, account_ending, amount, currency, fee, state, approved_at, changed_at, seal)
+            select gen_random_uuid(), case when i % 2 = 0 then '{customer}'::uuid else gen_random_uuid() end, gen_random_uuid(), i % 3 > 0, 'encrypted', 'jasmine', 'encrypted',
+              i, 'SYP', 0, (array['completed', 'settled', 'returned', 'refused', 'checking'])[i % 5 + 1], now() - i * interval '1 minute', now() - i * interval '1 minute', 'none'
+            from generate_series(1, 40000) i;
+            analyze payments.records;
+            """, name);
+        await using var scope = copy.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(customer);
+        var payments = scope.ServiceProvider.GetRequiredService<PaymentsDbContext>();
+        await using var transaction = await payments.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await using var question = payments.LastArrivals(5).CreateDbCommand();
+        question.CommandText = $"explain (analyze, costs off, timing off, summary off) {question.CommandText}";
+        question.Transaction = transaction.GetDbTransaction();
+
+        var plan = new List<string>();
+        await using (var reader = await question.ExecuteReaderAsync(TestContext.Current.CancellationToken))
+        {
+            while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+            {
+                plan.Add(reader.GetString(0));
+            }
+        }
+
+        var text = string.Join('\n', plan);
+        Assert.Contains("Index Scan Backward using ix_records_customer_id_changed_at on records", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Sort", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Rows Removed", text, StringComparison.Ordinal);
     }
 
     /// <summary>One line each, such as "019b… completed in Lama Haddad 75000 SYP".</summary>

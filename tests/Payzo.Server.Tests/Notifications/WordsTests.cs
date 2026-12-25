@@ -39,7 +39,7 @@ public sealed class WordsTests
     public void Test_money_is_called_that_in_every_message(string language, string expected)
     {
         var (test, real) = (Words.In(language, isTestMoney: true), Words.In(language, isTestMoney: false));
-        foreach (var say in (Func<Words, NotificationText>[])[words => words.Received(100, "ل"), words => words.OnItsWay(100, "ل"), words => words.NeverCame(100, "ل"), words => words.CameBack(100, "ل")])
+        foreach (var say in (Func<Words, NotificationText>[])[words => words.Received(100, "ل"), words => words.OnItsWay(100, "ل"), words => words.WentBack(100, "ل"), words => words.CameBack(100, "ل")])
         {
             Assert.Equal(expected + say(real).Title, say(test).Title);
             Assert.DoesNotContain(expected.Trim(' ', ':'), say(real).Title + say(real).Body, StringComparison.Ordinal);
