@@ -30,7 +30,7 @@ On your own computer no email leaves the house. All of them wait at <http://loca
 
 **Why the PIN as well?** Imagine that you leave your phone on the table, open, and somebody has one minute. They type *their own* address. The code goes to *their* mailbox, so they know it. From then on they get a copy of all your receipts, for years, and you notice nothing. The code can't help here, because it only shows that somebody reads the mailbox. The PIN shows that it is you. Two questions, two proofs.
 
-**A door that you build for one person is open to all.** "Type an address and we write to it" sounds harmless. But a person who is angry at somebody can type *their* address, again and again, and Payzo fills that mailbox. So there are limits: three codes a day for an address, whoever asks and however they write it, and five for a person. And what we write there doesn't have a single word from whoever typed it. Otherwise it would be a way to send insults under our name.
+**A door that you build for one person is open to all.** "Type an address and we write to it" sounds harmless. But a person who is angry at somebody can type *their* address, again and again, and Payzo fills that mailbox. So there are limits: three codes a day for an address, whoever asks, and five for a person. And what we write there doesn't have a single word from whoever typed it. Otherwise it would be a way to send insults under our name.
 
 **A line break can be a weapon.** Remember that an email is only lines of text. Suppose somebody types this as their address:
 
