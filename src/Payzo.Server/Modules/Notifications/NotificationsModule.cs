@@ -76,6 +76,7 @@ internal sealed class NotificationsModule : IModule
             })
             // Each of them has its own circuit breaker, so that Apple's trouble isn't Google's.
             .SelectPipelineByAuthority();
+        push.AddHttpMessageHandler(() => new WithoutBody()); // after the handler above, and so inside it: its time limit counts here too
     }
 
     /// <summary>Only the worker knows who sends our emails, and the password for that.</summary>
