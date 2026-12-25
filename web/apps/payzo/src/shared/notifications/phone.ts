@@ -72,12 +72,7 @@ export const switchOff = () =>
  */
 export const keepInStep = () =>
   inTurn(async () => {
-    const notifications = await getNotifications().catch(
-      async (error: unknown) => {
-        await forgetWhoWasHere()
-        throw error
-      },
-    )
+    const notifications = await getNotifications()
     if (!notifications.isOnHere) await forgetWhoWasHere()
     else if ((await readBrowser()).permission === "granted")
       await tellServer(notifications.pushKey)

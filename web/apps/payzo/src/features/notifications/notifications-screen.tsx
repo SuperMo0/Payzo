@@ -46,7 +46,11 @@ export function NotificationsScreen({
       <FocusMovesOn className="contents">
         <AddAddress
           draft={draft}
-          now={data.email?.takesMail ? data.email.address : undefined}
+          now={
+            data.email?.takesMail && data.email.getsReceipts
+              ? data.email.address
+              : undefined
+          }
           askAgain={async () => (await notifications.refetch()).data}
           onAdded={() => {
             setWasAdded(true)

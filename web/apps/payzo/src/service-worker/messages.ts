@@ -59,7 +59,7 @@ async function open(address: string) {
 }
 
 /** How long the app has for its answer. A page that slept in the background takes a while to wake up. */
-const PATIENCE_MS = 1_000
+const PATIENCE_MS = 3_000
 
 /**
  * Asks the app to go there by itself, as after a tap on a link of its own, so that it needn't start again. It can't answer while it is

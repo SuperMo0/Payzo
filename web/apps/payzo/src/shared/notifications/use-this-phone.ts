@@ -12,7 +12,7 @@ const IN_BROWSER = ["notifications-in-browser"]
 
 // People also change it in the browser's own menu, above the page. Without this, the page would notice when they come back.
 // The browser inside another app on Android has no notifications, and can't be asked about permissions either.
-if (whatItCan() !== "install-first")
+if (whatItCan() === "notify")
   navigator.permissions
     .query({ name: "notifications" })
     .then((status) => {

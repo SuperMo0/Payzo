@@ -25,7 +25,8 @@ export function InstallOffer() {
   const [wasSeen] = useState(seen)
   const showNext = useLateOffer(({ show }) => show)
   const adding = useAdding()
-  const isNext = showNext && (seen ? wasSeen : !adding.possible)
+  const [isNext, setNext] = useState(false)
+  if (!isNext && showNext && (wasSeen || !adding.possible)) setNext(true)
   return (
     <>
       {isNext ? (

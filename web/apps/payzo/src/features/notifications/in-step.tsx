@@ -50,7 +50,7 @@ function listen(open: (address: string) => void) {
     if (language !== before.language && isSignedInHere()) void start()
   })
   onlineManager.subscribe((isOnline) => {
-    if (isOnline && isBehind && isSignedInHere()) return
+    if (isOnline && isBehind && isSignedInHere()) void start()
   })
 }
 
