@@ -49,7 +49,7 @@ internal sealed class EventStorage(
         await using var scope = scopes.CreateAsyncScope();
         var all = scope.ServiceProvider.GetRequiredService<EventsDbContext>().Set<TEvent>();
         var found = await choose(all.AsNoTracking().Where(one => one.StatusName == StoredEvent.Waiting || one.StatusName == StoredEvent.Failed))
-            .OrderBy(one => one.Retries).ThenBy(one => one.Added).Take(AtOnce).ToListAsync(cancellationToken);
+            .OrderBy(one => one.Added).Take(AtOnce).ToListAsync(cancellationToken);
         var readable = new List<MediumMessage>();
         foreach (var one in found)
         {
