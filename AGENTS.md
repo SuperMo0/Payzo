@@ -44,7 +44,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/
 - Look for security mistakes in the running app: `docker compose run --rm zap`. If ZAP can't write its report on Linux, run `chmod o+w deploy/zap` first.
 - Reasons of accepted security findings, and licences of the server's packages: `node scripts/security-exceptions.mjs`, and `node scripts/server-licences.mjs` after a `dotnet restore`.
 - Open a message of a bank that Payzo kept, on a computer without internet: `node scripts/open-bank-message.mjs <private key> <row> <fingerprint of the bank's key>`. ADR 0010 says who has the key.
-- Events, on a running stack: `docker compose run --rm worker events send-again` gives Kafka those of the last 7 days once more, `events set-aside` lists those whose messages couldn't be sent, and `events try-again` tries them once more.
+- Events, on a running stack: `docker compose run --rm worker events send-again` gives Kafka those of the last 7 days once more, `events set-aside` lists those whose messages couldn't be sent or that nobody can read, and `events try-again` tries them once more.
 - After changing the logo: `pnpm brand` in `web/`, and commit what it changes.
 - After changing an endpoint: `scripts/api-client.sh`, and commit what it changes.
 - After changing a module's tables: `scripts/add-migration.sh <Module> <Name>`. Then write the grants into the migration by hand: `payzo_app`, the role the servers sign in with, and `payzo_worker`, that of the worker, can do only what a migration grants them.
