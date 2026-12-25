@@ -39,7 +39,7 @@ internal sealed class NotifiedPhones(
         await database.Database.ExecuteSqlAsync(
             $"""
             insert into notifications.phone_addresses (address_hash, phone_id) values ({address}, {phone})
-            on conflict (address_hash) do nothing
+            on conflict (address_hash) do update set phone_id = excluded.phone_id
             """,
             cancellationToken);
         await database.PhoneAddresses.Where(one => one.PhoneId == phone && one.AddressHash != address).ExecuteDeleteAsync(cancellationToken);

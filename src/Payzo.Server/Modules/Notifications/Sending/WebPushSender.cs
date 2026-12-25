@@ -46,7 +46,7 @@ internal sealed class WebPushSender(HttpClient http, PushKeys keys, IOptions<Pus
         }
         catch (PushServiceClientException refusal)
         {
-            return refusal.StatusCode is HttpStatusCode.Gone
+            return refusal.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone
                 ? new(PushOutcome.Gone)
                 : new(PushOutcome.Failed, $"{(int)refusal.StatusCode}", refusal.Headers?.RetryAfter is { } after ? after.Delta ?? (after.Date - time.GetUtcNow()) : null);
         }

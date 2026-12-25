@@ -62,10 +62,8 @@ internal sealed class Teller(
             on conflict (customer_id, payment_id, step) do nothing
             """,
             cancellationToken) == 1;
-        var again = database.Notices.Where(notice => notice.PaymentId == step.PaymentId && notice.Step == step.Step);
-        if (isNew || !await database.Messages.AnyAsync(message => message.SentAt == null && again.Any(notice => notice.Id == message.NoticeId), cancellationToken))
+        if (isNew)
         {
-            id = await again.Select(notice => notice.Id).SingleAsync(cancellationToken);
             if (TextFor(news, choice) is not null)
             {
                 database.AddRange(here.Select(phone => new Message { Id = Guid.CreateVersion7(), NoticeId = id, CustomerId = customer.Id, PhoneId = phone, NotBefore = now }));
