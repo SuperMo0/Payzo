@@ -12,7 +12,9 @@ import { routeTree } from "./routeTree.gen"
 import { queryClient } from "./shared/api/query-client"
 import {
   checkSession,
+  isSignedInHere,
   onSessionChange,
+  useLock,
   whoIsSignedIn,
 } from "./shared/api/session"
 import { checkConnection } from "./shared/connection/connection"
@@ -88,6 +90,8 @@ useLook.subscribe((look, before) => {
 void firstScreenIsDone().then(() => {
   void startTelemetry()
   startServiceWorker()
+  useLock.subscribe(goInStep) // somebody has signed in, or unlocked
+  goInStep()
 })
 onlineManager.subscribe((online) => {
   if (online) void startTelemetry() // in case it couldn't arrive
@@ -111,6 +115,16 @@ void startWords().then(() => {
     </StrictMode>,
   )
 })
+
+/** Notifications, for whoever is signed in. Without a connection it can wait for the next time. */
+function goInStep() {
+  if (!isSignedInHere() || useLock.getState().locked) return
+  void import("./features/notifications/in-step")
+    .then((step) => {
+      step.goInStep((href) => void router.navigate({ href }))
+    })
+    .catch(() => undefined)
+}
 
 /** The first screen has been drawn, with its data and its fonts, or with an error. */
 async function firstScreenIsDone() {

@@ -25,6 +25,7 @@ import { Route as VisitorWelcomeRouteImport } from './routes/_visitor/welcome'
 import { Route as BankLinkConnectionRouteImport } from './routes/bank-link.$connection'
 import { Route as SignedInActivityPaymentRouteImport } from './routes/_signed-in/activity_.$payment'
 import { Route as SignedInMeFaceIdRouteImport } from './routes/_signed-in/me_.face-id'
+import { Route as SignedInMeNotificationsRouteImport } from './routes/_signed-in/me_.notifications'
 import { Route as SignedInMePinRouteImport } from './routes/_signed-in/me_.pin'
 import { Route as VisitorSignInIndexRouteImport } from './routes/_visitor/sign-in/index'
 import { Route as VisitorSignInAgeRouteImport } from './routes/_visitor/sign-in/age'
@@ -116,6 +117,11 @@ const SignedInMeFaceIdRoute = SignedInMeFaceIdRouteImport.update({
   path: '/me/face-id',
   getParentRoute: () => SignedInRouteRoute,
 } as any)
+const SignedInMeNotificationsRoute = SignedInMeNotificationsRouteImport.update({
+  id: '/me_/notifications',
+  path: '/me/notifications',
+  getParentRoute: () => SignedInRouteRoute,
+} as any)
 const SignedInMePinRoute = SignedInMePinRouteImport.update({
   id: '/me_/pin',
   path: '/me/pin',
@@ -198,6 +204,7 @@ export interface FileRoutesByFullPath {
   '/bank-link/$connection': typeof BankLinkConnectionRoute
   '/activity/$payment': typeof SignedInActivityPaymentRoute
   '/me/face-id': typeof SignedInMeFaceIdRoute
+  '/me/notifications': typeof SignedInMeNotificationsRoute
   '/me/pin': typeof SignedInMePinRoute
   '/sign-in/age': typeof VisitorSignInAgeRoute
   '/sign-in/code': typeof VisitorSignInCodeRoute
@@ -225,6 +232,7 @@ export interface FileRoutesByTo {
   '/bank-link/$connection': typeof BankLinkConnectionRoute
   '/activity/$payment': typeof SignedInActivityPaymentRoute
   '/me/face-id': typeof SignedInMeFaceIdRoute
+  '/me/notifications': typeof SignedInMeNotificationsRoute
   '/me/pin': typeof SignedInMePinRoute
   '/sign-in/age': typeof VisitorSignInAgeRoute
   '/sign-in/code': typeof VisitorSignInCodeRoute
@@ -257,6 +265,7 @@ export interface FileRoutesById {
   '/_signed-in/': typeof SignedInIndexRoute
   '/_signed-in/activity_/$payment': typeof SignedInActivityPaymentRoute
   '/_signed-in/me_/face-id': typeof SignedInMeFaceIdRoute
+  '/_signed-in/me_/notifications': typeof SignedInMeNotificationsRoute
   '/_signed-in/me_/pin': typeof SignedInMePinRoute
   '/_visitor/sign-in/age': typeof VisitorSignInAgeRoute
   '/_visitor/sign-in/code': typeof VisitorSignInCodeRoute
@@ -287,6 +296,7 @@ export interface FileRouteTypes {
     | '/bank-link/$connection'
     | '/activity/$payment'
     | '/me/face-id'
+    | '/me/notifications'
     | '/me/pin'
     | '/sign-in/age'
     | '/sign-in/code'
@@ -314,6 +324,7 @@ export interface FileRouteTypes {
     | '/bank-link/$connection'
     | '/activity/$payment'
     | '/me/face-id'
+    | '/me/notifications'
     | '/me/pin'
     | '/sign-in/age'
     | '/sign-in/code'
@@ -345,6 +356,7 @@ export interface FileRouteTypes {
     | '/_signed-in/'
     | '/_signed-in/activity_/$payment'
     | '/_signed-in/me_/face-id'
+    | '/_signed-in/me_/notifications'
     | '/_signed-in/me_/pin'
     | '/_visitor/sign-in/age'
     | '/_visitor/sign-in/code'
@@ -480,6 +492,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInMeFaceIdRouteImport
       parentRoute: typeof SignedInRouteRoute
     }
+    '/_signed-in/me_/notifications': {
+      id: '/_signed-in/me_/notifications'
+      path: '/me/notifications'
+      fullPath: '/me/notifications'
+      preLoaderRoute: typeof SignedInMeNotificationsRouteImport
+      parentRoute: typeof SignedInRouteRoute
+    }
     '/_signed-in/me_/pin': {
       id: '/_signed-in/me_/pin'
       path: '/me/pin'
@@ -606,6 +625,7 @@ interface SignedInRouteRouteChildren {
   SignedInIndexRoute: typeof SignedInIndexRoute
   SignedInActivityPaymentRoute: typeof SignedInActivityPaymentRoute
   SignedInMeFaceIdRoute: typeof SignedInMeFaceIdRoute
+  SignedInMeNotificationsRoute: typeof SignedInMeNotificationsRoute
   SignedInMePinRoute: typeof SignedInMePinRoute
   SignedInMeAccountIdRoute: typeof SignedInMeAccountIdRoute
 }
@@ -622,6 +642,7 @@ const SignedInRouteRouteChildren: SignedInRouteRouteChildren = {
   SignedInIndexRoute: SignedInIndexRoute,
   SignedInActivityPaymentRoute: SignedInActivityPaymentRoute,
   SignedInMeFaceIdRoute: SignedInMeFaceIdRoute,
+  SignedInMeNotificationsRoute: SignedInMeNotificationsRoute,
   SignedInMePinRoute: SignedInMePinRoute,
   SignedInMeAccountIdRoute: SignedInMeAccountIdRoute,
 }

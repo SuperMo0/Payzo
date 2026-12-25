@@ -1,5 +1,6 @@
 import { create } from "zustand"
-import { persist } from "zustand/middleware"
+import { isOnApplePhone } from "@/shared/installed"
+import { seenOffer } from "@/shared/seen-offer"
 
 /** How this person can add the app to their phone or computer. */
 type Way =
@@ -14,11 +15,7 @@ type Way =
 type InstallQuestion = Event & { prompt: () => Promise<unknown> }
 
 function wayOnApple(): Way | null {
-  // An iPad says it is a Mac, but no Mac has a screen for several fingers.
-  const isApple =
-    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1)
-  if (!isApple) return null
+  if (!isOnApplePhone()) return null
   // The browser inside Telegram, for one, gives itself Safari's name. But Apple keeps this feature
   // for real browsers. Without HTTPS, which is only so while developing, nobody has it.
   const isRealBrowser = "serviceWorker" in navigator || !window.isSecureContext
@@ -30,12 +27,7 @@ export const useInstall = create<{ way: Way | null }>()(() => ({
   way: wayOnApple(),
 }))
 
-/** Whether Home still offers it. Me always does. Remembered on this phone, and nowhere else. */
-export const useOffer = create(
-  persist<{ seen: boolean }>(() => ({ seen: false }), {
-    name: "payzo.install-offer",
-  }),
-)
+export const [useOffer, hideOffer] = seenOffer("payzo.install-offer")
 
 let question: InstallQuestion | undefined
 
@@ -49,15 +41,6 @@ window.addEventListener("appinstalled", () => {
   question = undefined
   useInstall.setState({ way: null })
 })
-
-/** Takes the offer away from Home for good. */
-export function hideOffer() {
-  try {
-    useOffer.setState({ seen: true })
-  } catch {
-    // It is hidden, but the phone has no room to remember that: it is back when the app opens again.
-  }
-}
 
 /** Asks the browser's question. Call it from a tap: the browser insists. */
 export async function askQuestion() {

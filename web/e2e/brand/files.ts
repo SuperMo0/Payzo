@@ -44,6 +44,9 @@ function appIcon(units: number, corner: number) {
   )
 }
 
+/** The mark alone, in one colour. Android paints it into a small circle beside a notification, and takes only its shape. */
+const badge = svg(120, 120, shape(mark, [WHITE, WHITE], "translate(10 10)"))
+
 const rounded = appIcon(160, 37)
 /** The mark is larger here, because a tab has only 16 pixels. The orange shows it on light and dark tabs. */
 const inTab = appIcon(132, 30)
@@ -55,6 +58,7 @@ const PIXELS = {
   "public/icon-512.png": [512, rounded],
   // Android cuts this one into its own shape. It may cut away everything outside a circle of 80%.
   "public/icon-maskable-512.png": [512, appIcon(180, 0)],
+  "public/badge-96.png": [96, badge],
   // iPhones round the corners themselves.
   "src/icons/apple-touch-icon.png": [180, appIcon(160, 0)],
   // For browsers that can't show an SVG in a tab.

@@ -3,6 +3,7 @@ import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
 import { lazy, type ReactNode, Suspense, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useInstalled } from "@/shared/installed"
+import { useLateOffer } from "@/shared/late-offer"
 import { OfferCard } from "@/shared/offer-card"
 import { recordError } from "@/shared/telemetry/record-error"
 import { askQuestion, hideOffer, useInstall, useOffer } from "./install"
@@ -13,10 +14,15 @@ const LazyGuide = lazy(async () => ({
   default: (await loadGuide()).InstallGuide,
 }))
 
-/** On Home: offers to add the app, until the person has looked at it or put it away. */
+/**
+ * On Home: offers to add the app, until the person has looked at it or put it away. The next time they come, another offer can take
+ * its place: never two at once, and never one right after the other.
+ */
 export function InstallOffer() {
   const { t } = useTranslation()
   const seen = useOffer(({ seen }) => seen)
+  const [wasSeen] = useState(seen)
+  const showNext = useLateOffer(({ show }) => show)
   const adding = useAdding()
   return (
     <>
@@ -31,6 +37,8 @@ export function InstallOffer() {
             {t(adding.way === "question" ? "install.add" : "install.how")}
           </AddButton>
         </OfferCard>
+      ) : wasSeen || !adding.possible ? (
+        showNext?.(<AddButton {...adding}>{t("install.how")}</AddButton>)
       ) : null}
       <Guide {...adding} />
     </>
