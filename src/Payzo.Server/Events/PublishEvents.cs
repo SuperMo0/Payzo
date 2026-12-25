@@ -1,6 +1,8 @@
+using DotNetCore.CAP;
 using DotNetCore.CAP.Internal;
 using DotNetCore.CAP.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Payzo.Server.Events;
 
@@ -13,10 +15,10 @@ namespace Payzo.Server.Events;
 /// seconds when it is down (docs/adr/0011-events-and-messages.md). And CAP's own look for forgotten events is made for once a
 /// minute, not for somebody who waits for their message.
 /// </remarks>
-internal sealed class PublishEvents(IDataStorage storage, IMessageSender kafka, IServiceScopeFactory scopes, EventsLog log, Microsoft.Extensions.Options.IOptions<DotNetCore.CAP.CapOptions> options) : BackgroundService
+internal sealed class PublishEvents(IDataStorage storage, IMessageSender kafka, IServiceScopeFactory scopes, EventsLog log, IOptions<CapOptions> options) : BackgroundService
 {
     private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan CountEvery = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan CountEvery = TimeSpan.FromSeconds(10);
 
     /// <summary>While Kafka is down. Finding that out takes some seconds as well.</summary>
     private static readonly TimeSpan WaitForKafka = TimeSpan.FromSeconds(5);

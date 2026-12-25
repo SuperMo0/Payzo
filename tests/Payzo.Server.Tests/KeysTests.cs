@@ -20,6 +20,7 @@ public sealed class KeysTests(PayzoServer server)
     private const string BankConnection = "Keys__BankConnection";
     private const string BankMessages = "Keys__BankMessages__0";
     private const string BankArchive = "Keys__BankArchive";
+    private const string Push = "Keys__Push__0";
     private const string CountKeys = "select count(*) from security.data_protection_keys";
 
     [Fact]
@@ -32,6 +33,7 @@ public sealed class KeysTests(PayzoServer server)
         Assert.Contains("Keys:BankConnection is missing", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:BankMessages:0 is missing", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:BankArchive is missing", printed, StringComparison.Ordinal);
+        Assert.Contains("Keys:Push:0 is missing", printed, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -39,13 +41,15 @@ public sealed class KeysTests(PayzoServer server)
     {
         var printed = await server.RefusesToStartInProductionAsync(
             (Certificate, ForDevelopment["DataProtection:0"]!), (Hashing, ForDevelopment["Hashing"]!),
-            (BankConnection, ForDevelopment["BankConnection"]!), (BankMessages, ForDevelopment["BankMessages:0"]!), (BankArchive, ForDevelopment["BankArchive"]!));
+            (BankConnection, ForDevelopment["BankConnection"]!), (BankMessages, ForDevelopment["BankMessages:0"]!), (BankArchive, ForDevelopment["BankArchive"]!),
+            (Push, ForDevelopment["Push:0"]!));
 
         Assert.Contains("Keys:DataProtection:0 is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:Hashing is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:BankConnection is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:BankMessages:0 is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
         Assert.Contains("Keys:BankArchive is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
+        Assert.Contains("Keys:Push:0 is one of the public ones for a developer's own computer", printed, StringComparison.Ordinal);
         Assert.DoesNotContain(ForDevelopment["Hashing"]!, printed, StringComparison.Ordinal);
     }
 
@@ -93,7 +97,7 @@ public sealed class KeysTests(PayzoServer server)
     {
         var printed = await server.RefusesToStartInProductionAsync(
             (Certificate, NewCertificate()), (Hashing, NewHashingKey()), (BankConnection, NewCertificate()), (BankMessages, NewEllipticCertificate()), (BankArchive, NewArchive().Certificate),
-            ("SignIn__CodeSender", sender ?? ""));
+            (Push, NewEllipticCertificate()), ("SignIn__CodeSender", sender ?? ""));
 
         Assert.Contains(reason, printed, StringComparison.Ordinal);
         Assert.DoesNotContain("Keys:", printed, StringComparison.Ordinal);
@@ -150,6 +154,18 @@ public sealed class KeysTests(PayzoServer server)
     [InlineData("SignIn:PublicAddress", "payzo.example", "SignIn:PublicAddress has to be Payzo's own address")]
     [InlineData("SignIn:DailyBudgetUsd", "0", "The field DailyBudgetUsd must be between")]
     public async Task Telegram_needs_an_account_an_address_and_a_budget(string setting, string value, string reason)
+    {
+        Assert.Contains(reason, await server.RefusesToStartAsync((setting, value)), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Push:Contact", "", "The Contact field is required")]
+    [InlineData("Push:Contact", "payzo@payzo.example", "Push:Contact has to start with mailto: or https:")]
+    [InlineData("Push:Sender", "Inbox", "Push:Sender can't be the inbox outside a developer's own computer")]
+    [InlineData("Push:Services:0", "com", "Push:Services has \"com\"")]
+    [InlineData("Push:Services:0", "10.0.0.5", "Push:Services has \"10.0.0.5\"")]
+    [InlineData("Push:Services:0", "https://push.example.com", "Push:Services has \"https://push.example.com\"")]
+    public async Task Notifications_need_a_contact_and_go_only_to_real_names(string setting, string value, string reason)
     {
         Assert.Contains(reason, await server.RefusesToStartAsync((setting, value)), StringComparison.Ordinal);
     }

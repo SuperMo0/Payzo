@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Confluent.Kafka;
 using DotNetCore.CAP;
 using DotNetCore.CAP.Internal;
 using DotNetCore.CAP.Messages;
@@ -44,6 +45,8 @@ internal static class EventsExtensions
                 kafka.MainConfig["session.timeout.ms"] = "10000";
                 // It would be a minute, and until then nobody hears that Kafka is back.
                 kafka.MainConfig["socket.timeout.ms"] = "10000";
+                // After any other error CAP stops listening for good, and only a line in the log says so. All of them pass, except for a fatal one.
+                kafka.RetriableErrorCodes = [.. Enum.GetValues<ErrorCode>().Where(code => code != ErrorCode.Local_Fatal)];
             });
             cap.EnableSubscriberParallelExecute = true; // so that one slow provider doesn't hold up all others
             cap.SubscriberParallelExecuteThreadCount = 8;

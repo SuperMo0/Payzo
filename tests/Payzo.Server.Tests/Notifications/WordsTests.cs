@@ -1,0 +1,60 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
+using Payzo.Server.Modules.Notifications.Wording;
+
+namespace Payzo.Server.Tests.Notifications;
+
+/// <summary>How amounts are written, and that the tests can read what a browser reads.</summary>
+public sealed class WordsTests
+{
+    [Theory]
+    [InlineData(1, "0.01 ليرة")]
+    [InlineData(100, "1 ليرة")]
+    [InlineData(200, "2 ليرة")]
+    [InlineData(300, "3 ليرات")]
+    [InlineData(1_000, "10 ليرات")]
+    [InlineData(1_100, "11 ليرة")]
+    [InlineData(10_000, "100 ليرة")]
+    [InlineData(10_300, "103 ليرات")]
+    [InlineData(350, "3.50 ليرة")]
+    [InlineData(5_000_000, "50,000 ليرة")]
+    [InlineData(123_456_789, "1,234,567.89 ليرة")]
+    public void Amounts_are_written_as_in_the_app(long hundredths, string expected) =>
+        Assert.Equal($"وصلتك {expected}", Plain(Words.In("ar", isTestMoney: false).Received(hundredths, "لمى").Title));
+
+    /// <summary>With real money nothing says "test money", and with test money everything does, before anything else.</summary>
+    [Theory]
+    [InlineData("ar", "أموال تجريبية: ")]
+    [InlineData("en", "Test money: ")]
+    public void Test_money_is_called_that_in_every_message(string language, string expected)
+    {
+        var (test, real) = (Words.In(language, isTestMoney: true), Words.In(language, isTestMoney: false));
+        foreach (var say in (Func<Words, NotificationText>[])[words => words.Received(100, "ل"), words => words.OnItsWay(100, "ل"), words => words.NeverCame(100, "ل"), words => words.CameBack(100, "ل")])
+        {
+            Assert.Equal(expected + say(real).Title, say(test).Title);
+            Assert.DoesNotContain(expected.Trim(' ', ':'), say(real).Title + say(real).Body, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>The example in RFC 8291, section 5. If the tests read notifications wrongly, they would prove nothing.</summary>
+    [Fact]
+    public void The_pretend_phone_reads_the_example_of_the_standard()
+    {
+        var point = Base64Url.DecodeFromChars("BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4");
+        using var phone = new PretendPhone(
+            ECDiffieHellman.Create(new ECParameters
+            {
+                Curve = ECCurve.NamedCurves.nistP256,
+                D = Base64Url.DecodeFromChars("q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94"),
+                Q = new() { X = point[1..33], Y = point[33..] },
+            }),
+            Base64Url.DecodeFromChars("BTBZMqHH6r4Tts7J_aSIgg"));
+
+        Assert.Equal(
+            "When I grow up, I want to be a watermelon",
+            phone.Read(Base64Url.DecodeFromChars(
+                "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN")));
+    }
+
+    private static string Plain(string text) => text.Replace("\u2066", "", StringComparison.Ordinal).Replace("\u2069", "", StringComparison.Ordinal);
+}

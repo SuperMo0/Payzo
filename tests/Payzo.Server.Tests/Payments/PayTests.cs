@@ -84,7 +84,7 @@ public sealed class PayTests(PayzoServer server)
             ],
             await server.LedgerOfAsync(payment));
         Assert.Equal("sending completed", await server.StepsOfAsync(payment));
-        Assert.Equal("payment.sending payment.completed", await server.AskAsync($"select string_agg(kind, ' ' order by id) from payments.events where payment_id = '{payment}'"));
+        Assert.Equal("sending completed", await server.AskAsync($$"""select string_agg("Content"::jsonb -> 'Value' ->> 'Step', ' ' order by "Added") from events.published where "Content" like '%{{payment}}%'"""));
 
         // Who approved what, with what and when, and with which of the two tokens Payzo spoke to the bank.
         var (payerId, recipientId) = (await server.IdOfAsync(payer.Phone), await server.IdOfAsync(recipient.Phone));
@@ -103,7 +103,7 @@ public sealed class PayTests(PayzoServer server)
     [Theory]
     [InlineData("ledger.lines")]
     [InlineData("admin.audit_records")]
-    [InlineData("payments.events")]
+    [InlineData("events.published")]
     [InlineData("payments.records")]
     public async Task A_payment_is_saved_whole_or_not_at_all(string broken)
     {
@@ -119,7 +119,7 @@ public sealed class PayTests(PayzoServer server)
         Assert.Equal("0 0 0 0 0 1", await server.AskAsync(
             """
             select concat_ws(' ', (select count(*) from payments.payments), (select count(*) from payments.steps), (select count(*) from payments.records),
-              (select count(*) from payments.events), (select count(*) from ledger.entries), (select count(*) from payments.first_results)) -- that of the intent
+              (select count(*) from events.published), (select count(*) from ledger.entries), (select count(*) from payments.first_results)) -- that of the intent
             """, name));
         Assert.Equal(25_000_000, await server.MoneyAsync(payer));
 

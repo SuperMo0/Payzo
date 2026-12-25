@@ -2356,6 +2356,299 @@
         }
       }
     },
+    "/api/v1/notifications": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "What the person hears of, and what this phone needs to switch notifications on.",
+        "operationId": "getNotifications",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Says what the person wants to hear of, on all their phones.",
+        "operationId": "chooseNotifications",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseNotificationsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/language": {
+      "put": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Says in which language Payzo writes to the person. The app sends it whenever they switch its language.",
+        "operationId": "chooseMessageLanguage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseLanguageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/phone": {
+      "put": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Switches notifications on for this phone. The app sends this again at every start, because a browser can change where they go.",
+        "operationId": "notifyThisPhone",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotifyThisPhoneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Switches notifications off for this phone.",
+        "operationId": "stopNotifyingThisPhone",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sign-in": {
       "get": {
         "tags": [
@@ -3072,6 +3365,34 @@
         },
         "additionalProperties": false
       },
+      "ChooseLanguageRequest": {
+        "required": [
+          "language"
+        ],
+        "type": "object",
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/MessageLanguage"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChooseNotificationsRequest": {
+        "required": [
+          "moneyReceived",
+          "moneyReturned"
+        ],
+        "type": "object",
+        "properties": {
+          "moneyReceived": {
+            "type": "boolean"
+          },
+          "moneyReturned": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "CodeChannel": {
         "enum": [
           "telegram",
@@ -3348,6 +3669,12 @@
           }
         }
       },
+      "MessageLanguage": {
+        "enum": [
+          "ar",
+          "en"
+        ]
+      },
       "NewPasskeyOptionsResponse": {
         "required": [
           "new",
@@ -3369,6 +3696,46 @@
             ]
           }
         }
+      },
+      "NotificationsResponse": {
+        "required": [
+          "moneyReceived",
+          "moneyReturned",
+          "isOnHere",
+          "pushKey"
+        ],
+        "type": "object",
+        "properties": {
+          "moneyReceived": {
+            "type": "boolean"
+          },
+          "moneyReturned": {
+            "type": "boolean"
+          },
+          "isOnHere": {
+            "type": "boolean"
+          },
+          "pushKey": {
+            "type": "string"
+          }
+        }
+      },
+      "NotifyThisPhoneRequest": {
+        "required": [
+          "publicKey",
+          "subscription"
+        ],
+        "type": "object",
+        "properties": {
+          "publicKey": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "subscription": {
+            "$ref": "#/components/schemas/Subscription"
+          }
+        },
+        "additionalProperties": false
       },
       "PasskeyOptionsResponse": {
         "required": [
@@ -4121,6 +4488,49 @@
           }
         }
       },
+      "Subscription": {
+        "required": [
+          "endpoint",
+          "expirationTime",
+          "keys"
+        ],
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "expirationTime": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/SubscriptionKeys"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SubscriptionKeys": {
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "type": "object",
+        "properties": {
+          "p256dh": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "auth": {
+            "maxLength": 50,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "WelcomeResponse": {
         "required": [
           "message"
@@ -4140,6 +4550,9 @@
     },
     {
       "name": "Banks"
+    },
+    {
+      "name": "Notifications"
     },
     {
       "name": "Payments"

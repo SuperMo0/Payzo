@@ -48,7 +48,7 @@ jobs:
       - name: Formatting and code style
         run: dotnet format --no-restore --verify-no-changes
 
-  # Each part has a computer of its own, with a PostgreSQL and a Redis of its own.
+  # Each part has a computer of its own, with a PostgreSQL and a Redis of its own, and a Kafka where a test needs one.
   server-part:
     name: Server tests (${{ matrix.part }})
     runs-on: ubuntu-latest
@@ -62,8 +62,10 @@ jobs:
             tests: --filter-namespace Payzo.Server.Tests.Payments
           - part: banks
             tests: --filter-namespace Payzo.Server.Tests.Banks
+          - part: notifications
+            tests: --filter-namespace Payzo.Server.Tests.Notifications
           - part: all others
-            tests: --filter-not-namespace Payzo.Server.Tests.Payments --filter-not-namespace Payzo.Server.Tests.Banks
+            tests: --filter-not-namespace Payzo.Server.Tests.Payments --filter-not-namespace Payzo.Server.Tests.Banks --filter-not-namespace Payzo.Server.Tests.Notifications
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,7 +81,7 @@ jobs:
           node-version: 24
       - run: dotnet restore --locked-mode
       - run: dotnet build --no-restore
-      - name: Test on a real PostgreSQL and Redis
+      - name: Test on a real PostgreSQL, Redis and Kafka
         run: dotnet test --no-build $TESTS
         env:
           TESTS: ${{ matrix.tests }} # without quotes above, because these are several words

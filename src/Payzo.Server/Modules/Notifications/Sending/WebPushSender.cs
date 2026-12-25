@@ -12,6 +12,9 @@ namespace Payzo.Server.Modules.Notifications.Sending;
 /// </summary>
 internal sealed class WebPushSender(HttpClient http, PushKeys keys, IOptions<PushSettings> settings, TimeProvider time) : IPushSender
 {
+    /// <summary>The name of its settings for calls to others.</summary>
+    public const string ClientName = "push";
+
     private readonly PushServiceClient _client = new(http) { AutoRetryAfter = false }; // it would wait here, as long as they say
 
     public async Task<PushResult> SendAsync(ReachablePhone phone, PushNotification notification, CancellationToken cancellationToken)

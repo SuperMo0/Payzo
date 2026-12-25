@@ -12,6 +12,7 @@ using Payzo.Server.Tests;
 using Payzo.Server.Tests.Banks;
 using Quartz;
 using StackExchange.Redis;
+using Testcontainers.Kafka;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
 
@@ -46,6 +47,8 @@ public sealed class PayzoServer : IAsyncLifetime
         ("Keys:BankConnection", BankConnection),
         ("Keys:BankMessages:0", BankMessages),
         ("Keys:BankArchive", BankArchive.Certificate),
+        ("Keys:Push:0", Push),
+        ("Push:Contact", "https://payzo.example"),
         ("SignIn:CodeSender", "Telegram"),
         ("SignIn:PublicAddress", "https://payzo.example"),
         ("Passkeys:Domain", "payzo.example"),
@@ -74,7 +77,19 @@ public sealed class PayzoServer : IAsyncLifetime
     /// </summary>
     internal static (string Certificate, string PrivateKey) BankArchive { get; } = KeysTests.NewArchive();
 
+    /// <summary>Shows whoever carries notifications that they come from Payzo.</summary>
+    public static string Push { get; } = KeysTests.NewEllipticCertificate();
+
     private static readonly string Hashing = KeysTests.NewHashingKey();
+
+    /// <summary>Starts with the first test that needs it, because most don't.</summary>
+    private readonly Lazy<Task<KafkaContainer>> _kafka = new(async () =>
+    {
+        // The same image as compose.yaml.
+        var kafka = new KafkaBuilder("apache/kafka-native:4.4.0").WithEnvironment("KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS", "0").Build();
+        await kafka.StartAsync();
+        return kafka;
+    });
 
     private RunningServer? _server;
     private TestBankServer? _bank;
@@ -150,6 +165,26 @@ public sealed class PayzoServer : IAsyncLifetime
     public RunningServer StartCarrying(
         (string Name, string Value) database, TimeProvider? clock = null, Action<IServiceCollection>? services = null, params (string Name, string Value)[] settings) =>
         new(AppDatabase, Redis, clock, port: 0, services, carriesPayments: true, [.. Settings, database, .. settings]);
+
+    /// <summary>Kafka, for all tests together. Each has names of its own there (<c>Events:Prefix</c>).</summary>
+    public async Task<string> KafkaAsync() => (await _kafka.Value).GetBootstrapAddress();
+
+    /// <summary>The background worker, with its own user of the database. Give it a database of its own (<see cref="Notifications.WorkerStage"/>).</summary>
+    public RunningServer StartWorker(string database, TimeProvider? clock = null, Action<IServiceCollection>? services = null, params (string Name, string Value)[] settings) =>
+        new(WorkerDatabase(database), Redis, clock, port: 0, services, carriesPayments: true, [.. Settings, ("RunsAs", "Worker"), ("ConnectionStrings:Payzo", WorkerDatabase(database)), .. settings]);
+
+    /// <summary>The database as the worker signs in to it.</summary>
+    public string WorkerDatabase(string name = "payzo") => Database("payzo_worker", "local-only-worker", name);
+
+    /// <summary>Runs one of the server's commands as the worker's user, and gives what it printed.</summary>
+    public async Task<string> CommandAsync(string database, string[] arguments, params (string Name, string Value)[] settings)
+    {
+        using var command = Run(arguments, WorkerDatabase(database), [.. Settings, ("RunsAs", "Worker"), ("Logging:LogLevel:Default", "None"), .. settings]);
+        var (printed, errors) = (command.StandardOutput.ReadToEndAsync(), command.StandardError.ReadToEndAsync());
+        await command.WaitForExitAsync(TestContext.Current.CancellationToken);
+        Assert.True(command.ExitCode == 0, await printed + await errors);
+        return await printed;
+    }
 
     /// <summary>A copy in which a test takes the place of something, such as the connection to a bank.</summary>
     public RunningServer StartWith(Action<IServiceCollection> services, TimeProvider? clock = null, params (string Name, string Value)[] settings) =>
@@ -316,6 +351,11 @@ public sealed class PayzoServer : IAsyncLifetime
         if (_bank is not null)
         {
             await _bank.DisposeAsync();
+        }
+
+        if (_kafka.IsValueCreated)
+        {
+            await (await _kafka.Value).DisposeAsync();
         }
 
         await _postgres.DisposeAsync();

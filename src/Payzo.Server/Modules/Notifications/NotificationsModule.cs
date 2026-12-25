@@ -46,7 +46,7 @@ internal sealed class NotificationsModule : IModule
             return;
         }
 
-        builder.Services.AddHttpClient<IPushSender, WebPushSender>(http => http.MaxResponseContentBufferSize = LargestAnswer)
+        builder.Services.AddHttpClient<IPushSender, WebPushSender>(WebPushSender.ClientName, http => http.MaxResponseContentBufferSize = LargestAnswer)
             .UseSocketsHttpHandler((handler, _) =>
             {
                 // Only to the address that was checked, and to no other that somebody there names.
