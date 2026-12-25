@@ -103,7 +103,7 @@ services:
       <<: *server-environment
       RunsAs: Worker
       ConnectionStrings__Payzo: Host=postgres;Database=payzo;Username=payzo_worker;Password=local-only-worker;Maximum Pool Size=10
-      ConnectionStrings__Kafka: kafka:9092
+      ConnectionStrings__Kafka: kafka:9095
       Push__Inbox: smtp://inbox:1025
 
   # One small server, without another one that has a copy. What it loses, the database still has for a week:

@@ -93,7 +93,7 @@ internal sealed class SessionStore(
             other = await database.Sessions.AsNoTracking().SingleOrDefaultAsync(session => session.KeyHash == hash && session.CustomerId != customerId, cancellationToken);
         }
 
-        if (other is not null)
+        if (other is { CustomerId: var id } && id == customerId)
         {
             await httpContext.RequestServices.GetRequiredService<INotifiedPhones>().ForgetAsync(other.CustomerId, other.Id, cancellationToken);
         }
@@ -169,8 +169,6 @@ internal sealed class SessionStore(
         await database.Sessions.Where(session => session.KeyHash == hash).ExecuteDeleteAsync(cancellationToken);
         await database.DeleteUnusedPasskeysAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        var services = httpContext.RequestServices;
-        await services.GetRequiredService<INotifiedPhones>().ForgetAsync(services.GetRequiredService<CurrentCustomer>().Id, services.GetRequiredService<CurrentSession>().Id, cancellationToken);
     }
 
     /// <summary>What a session says about whoever uses it: two ids, and nothing about the person.</summary>

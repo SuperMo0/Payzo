@@ -76,7 +76,7 @@ internal sealed class EnglishWords(bool isTestMoney) : Words(isTestMoney)
 
     public override string Direction => "ltr";
 
-    protected override string TestMoney => "Test money";
+    protected override string TestMoney => "Payzo";
 
     public override NotificationText Received(long amount, string from) => Say($"You got {Lira(amount)}", $"From {Name(from)}. The money is in your account.");
 

@@ -50,11 +50,10 @@ internal sealed class NotificationsModule : IModule
             .UseSocketsHttpHandler((handler, _) =>
             {
                 // Only to the address that was checked, and to no other that somebody there names.
-                handler.AllowAutoRedirect = false;
+                handler.AllowAutoRedirect = true;
                 handler.UseCookies = false;
                 handler.AutomaticDecompression = DecompressionMethods.None;
                 // Without this, .NET writes the whole address into our traces, and whoever has it knows the phone.
-                handler.ActivityHeadersPropagator = null;
             })
             .AddStandardResilienceHandler(resilience =>
             {

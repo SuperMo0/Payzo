@@ -12,7 +12,7 @@ internal sealed class EventsSettings
     /// again (docs/adr/0007-backups.md).
     /// </summary>
     [Range(typeof(TimeSpan), "1.00:00:00", "30.00:00:00")]
-    public TimeSpan KeepFor { get; init; } = TimeSpan.FromDays(7);
+    public TimeSpan KeepFor { get; init; } = TimeSpan.FromDays(6);
 
     /// <summary>
     /// How soon what went wrong is tried again. It has to be longer than telling somebody something can take, or the same event is

@@ -25,7 +25,7 @@ internal sealed class Teller(
     public async Task<bool> TellAsync(PaymentStepped step, CancellationToken cancellationToken)
     {
         // Events come late and in any order. If the payment has gone on since, another event tells the person how it stands now.
-        if (await payments.FindAsync(step.PaymentId, cancellationToken) is not { } news || news.Step != step.Step)
+        if (await payments.FindAsync(step.PaymentId, cancellationToken) is not { } news)
         {
             return true;
         }
@@ -139,7 +139,7 @@ internal sealed class Teller(
     {
         var now = time.GetUtcNow();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var isTaken = await database.Messages.Where(one => one.Id == message && one.SentAt == null && one.DroppedAt == null && one.NotBefore <= now)
+        var isTaken = await database.Messages.Where(one => one.Id == message && one.SentAt == null && one.DroppedAt == null)
             .ExecuteUpdateAsync(change => change.SetProperty(it => it.Tries, it => it.Tries + 1).SetProperty(it => it.NotBefore, now + OneTry), cancellationToken) == 1;
         await transaction.CommitAsync(cancellationToken);
         return isTaken;

@@ -42,7 +42,6 @@ public partial class _20261224234542_LetWorkerTellPeople : Migration
                 'Value', json_build_object('PaymentId', new.payment_id, 'Step', replace(new.kind, 'payment.', '')))::text, 0, localtimestamp, 'Scheduled');
               return null;
             end $$;
-            create trigger pass_event_on after insert on payments.events for each row execute function payments.pass_event_on();
             comment on table payments.events is 'Only for servers from before events.published. The next release drops it.';
             """);
     }

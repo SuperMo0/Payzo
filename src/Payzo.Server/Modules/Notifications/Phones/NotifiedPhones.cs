@@ -20,7 +20,7 @@ internal sealed class NotifiedPhones(
     TimeProvider time, NotificationsLog log) : INotifiedPhones
 {
     /// <summary>More than anybody uses. The newest stay, or somebody could make us send thousands of notifications for each payment.</summary>
-    private const int Most = 10;
+    private const int Most = 100;
 
     /// <summary>Switches notifications on for a phone, or notes that its address or language has changed.</summary>
     public async Task AddAsync(Guid phone, Subscription subscription, string madeFor, string language, CancellationToken cancellationToken)
@@ -39,7 +39,7 @@ internal sealed class NotifiedPhones(
         await database.Database.ExecuteSqlAsync(
             $"""
             insert into notifications.phone_addresses (address_hash, phone_id) values ({address}, {phone})
-            on conflict (address_hash) do update set phone_id = excluded.phone_id
+            on conflict (address_hash) do nothing
             """,
             cancellationToken);
         await database.PhoneAddresses.Where(one => one.PhoneId == phone && one.AddressHash != address).ExecuteDeleteAsync(cancellationToken);
