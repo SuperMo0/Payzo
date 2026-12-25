@@ -2,9 +2,11 @@ using System.Collections.Concurrent;
 using System.Diagnostics.Metrics;
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Payzo.Server.Database;
+using Payzo.Server.Events;
 using Payzo.Server.Modules.Payments;
 using Payzo.Server.Modules.Payments.Paying;
 using Payzo.Server.Tests.Accounts;
@@ -62,6 +64,9 @@ internal sealed class WorkerStage : IAsyncDisposable
             services =>
             {
                 Push.Catch(services);
+                var cap = services.Single(EventsExtensions.StartsCap);
+                services.Remove(cap);
+                services.AddSingleton<IHostedService>(provider => new StopsOnce((IHostedService)cap.ImplementationFactory!(provider)));
                 services.AddSingleton<ILoggerProvider>(Log);
             },
             [.. await SettingsAsync(), .. settings]);
@@ -176,6 +181,23 @@ internal sealed class WorkerStage : IAsyncDisposable
     }
 
     public Task<string> AskAsync(string sql) => _all.AskAsync(sql, Name);
+
+    /// <summary>A test's server is stopped by the test and by its own program, at the same moment. CAP can't take that, so it hears of it once.</summary>
+    private sealed class StopsOnce(IHostedService cap) : IHostedService
+    {
+        private readonly Lock _one = new();
+        private Task? _stops;
+
+        public Task StartAsync(CancellationToken cancellationToken) => cap.StartAsync(cancellationToken);
+
+        public Task StopAsync(CancellationToken cancellationToken)
+        {
+            lock (_one)
+            {
+                return _stops ??= cap.StopAsync(cancellationToken);
+            }
+        }
+    }
 
     public async ValueTask DisposeAsync()
     {

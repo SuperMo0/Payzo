@@ -13,6 +13,10 @@ namespace Payzo.Server.Events;
 
 internal static class EventsExtensions
 {
+    /// <summary>CAP's own class for this isn't public.</summary>
+    public static bool StartsCap(ServiceDescriptor service) =>
+        service.ServiceType == typeof(IHostedService) && service.ImplementationFactory?.Method.Module.Assembly == typeof(CapOptions).Assembly;
+
     /// <summary>
     /// Events that are saved with what they are about, and then go through Kafka to whoever wants to know. CAP does it, with a few
     /// changes that docs/adr/0011-events-and-messages.md explains.
@@ -85,8 +89,9 @@ internal static class EventsExtensions
         }
         else
         {
-            // Everything that CAP does in the background. A server only saves events, and never talks to Kafka.
+            // Everything that CAP does in the background, and what starts and stops it. A server only saves events, and never talks to Kafka.
             services.RemoveAll<IProcessingServer>();
+            services.Remove(services.Single(StartsCap));
         }
     }
 }
