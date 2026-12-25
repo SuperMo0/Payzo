@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next"
 import type { NotificationsResponse } from "@/shared/api/generated/model"
 import { useChooseNotifications } from "@/shared/api/generated/notifications"
 import { useErrorWords } from "@/shared/error-words"
-import { useThisPhone } from "@/shared/notifications/use-this-phone"
 import "./page-words"
 
 type Choices = Pick<NotificationsResponse, "moneyReceived" | "moneyReturned">
@@ -12,14 +11,16 @@ type Choices = Pick<NotificationsResponse, "moneyReceived" | "moneyReturned">
 /** What the person hears of, on all their phones. */
 export function Kinds({
   now,
+  isOnHere,
   askAgain,
 }: {
   now: Choices
+  /** Whether this phone shows any of it. */
+  isOnHere: boolean
   askAgain: () => Promise<unknown>
 }) {
   const { t } = useTranslation()
   const wordsFor = useErrorWords()
-  const { isOn } = useThisPhone()
   // One after the other, or two quick taps could arrive in the wrong order.
   const choose = useChooseNotifications({
     mutation: { scope: { id: "kinds-of-notifications" } },
@@ -65,7 +66,7 @@ export function Kinds({
       ) : null}
       <p className="text-sm text-muted">
         {t("notify.kinds.everywhere")}
-        {isOn === false ? ` ${t("notify.kinds.offHere")}` : null}
+        {isOnHere ? null : ` ${t("notify.kinds.offHere")}`}
       </p>
     </>
   )

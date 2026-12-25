@@ -15,6 +15,7 @@ import {
 import { refusalOf } from "@/shared/api/problem-of"
 import { FocusMovesOn } from "@/shared/focus-moves-on"
 import { useErrorWords } from "@/shared/error-words"
+import { codeCounts } from "./code-counts"
 import "./page-words"
 import { useTooMany } from "./use-too-many"
 
@@ -52,11 +53,14 @@ export function ConfirmAddress({
     targetDate: asOf + askAgainInSeconds * 1000,
   })
   const secondsLeft = Math.ceil(count / 1000)
-  const canType = state === "onItsWay" || state === "sent"
-
+  const canType = codeCounts(state)
+  /** People go on in the field for the code, as soon as it is there: before that, the server has to say that the code counts. */
+  const goesToField = useRef(withFocus)
   useEffect(() => {
-    if (withFocus) field.current?.focus()
-  }, [withFocus])
+    if (!canType || !goesToField.current) return
+    goesToField.current = false
+    field.current?.focus()
+  })
 
   /** Somebody was quicker, such as the same person on another phone. Then the page shows how things stand. */
   const isOver = (error: unknown) => refusalOf(error) === "no-new-email"
@@ -100,8 +104,8 @@ export function ConfirmAddress({
       setCode("")
       setWrong({})
       onNews(t("notify.code.newSent"))
+      goesToField.current = true
       await askAgain()
-      field.current?.focus()
     } catch (error) {
       if (!isOver(error)) setProblem(tooManyWords(error) ?? wordsFor(error))
       void askAgain()
@@ -111,7 +115,8 @@ export function ConfirmAddress({
 
   return (
     <>
-      <p id={textId} className="wrap-anywhere">
+      {/* It changes by itself, and the field can go away with that. */}
+      <p role="status" id={textId} className="wrap-anywhere">
         {t(`notify.code.${state}`, { address: addressText(address) })}
       </p>
       {canType ? (
@@ -152,13 +157,15 @@ export function ConfirmAddress({
           })}
         </p>
       ) : (
-        <Button
-          variant={canType ? "secondary" : "strong"}
-          busy={doing === "new"}
-          onClick={() => void askForNew()}
-        >
-          {t("notify.code.new")}
-        </Button>
+        <FocusMovesOn>
+          <Button
+            variant={canType ? "secondary" : "strong"}
+            busy={doing === "new"}
+            onClick={() => void askForNew()}
+          >
+            {t("notify.code.new")}
+          </Button>
+        </FocusMovesOn>
       )}
     </>
   )

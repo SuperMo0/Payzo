@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 import { useGetNotifications } from "@/shared/api/generated/notifications"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
+import { FocusMovesOn } from "@/shared/focus-moves-on"
 import { ASK, useThisPhone } from "@/shared/notifications/use-this-phone"
 import { Screen } from "@/shared/screen"
 import { AddAddress, type Draft } from "./add-address"
@@ -42,18 +43,24 @@ export function NotificationsScreen({
 
   if (draft && data)
     return (
-      <AddAddress
-        draft={draft}
-        now={data.email?.takesMail ? data.email.address : undefined}
-        askAgain={async () => (await notifications.refetch()).data}
-        onAdded={() => {
-          setWasAdded(true)
-          setDraft(undefined)
-        }}
-        onLeave={() => {
-          setDraft(undefined)
-        }}
-      />
+      <FocusMovesOn className="contents">
+        <AddAddress
+          draft={draft}
+          now={
+            data.email?.takesMail && data.email.getsReceipts
+              ? data.email.address
+              : undefined
+          }
+          askAgain={async () => (await notifications.refetch()).data}
+          onAdded={() => {
+            setWasAdded(true)
+            setDraft(undefined)
+          }}
+          onLeave={() => {
+            setDraft(undefined)
+          }}
+        />
+      </FocusMovesOn>
     )
   return (
     <Screen title={t("notify.title")} back="/me">
@@ -63,7 +70,11 @@ export function NotificationsScreen({
             <ThisPhone howToAdd={howToAdd} />
           </Part>
           <Part title={t("notify.kinds.title")}>
-            <Kinds now={data} askAgain={() => notifications.refetch()} />
+            <Kinds
+              now={data}
+              isOnHere={isOn}
+              askAgain={() => notifications.refetch()}
+            />
           </Part>
           <Part title={t("notify.receipts.title")}>
             <Receipts

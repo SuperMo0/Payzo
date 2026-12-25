@@ -16,6 +16,7 @@ import { ProofPad } from "@/shared/proof/proof-pad"
 import { Question } from "@/shared/screen"
 import { TopRow } from "@/shared/top-row"
 import "@/shared/i18n/customer-words"
+import { codeCounts } from "./code-counts"
 import "./page-words"
 import { useTooMany } from "./use-too-many"
 
@@ -82,7 +83,11 @@ export function AddAddress({
     const what = t("notify.address.approve", { address: addressText(address) })
     return (
       <>
-        <TopRow back="/me" />
+        <TopRow
+          back={() => {
+            setTyped(false)
+          }}
+        />
         <ProofPad
           title={what}
           passkeyLabel={t("proof.passkey")}
@@ -100,10 +105,10 @@ export function AddAddress({
             try {
               await addEmail({ address, ...proof })
             } catch (error) {
-              // The answer can have got lost. For the first seconds every code is on its way, so this one is ours.
+              // The answer can have got lost. The page leads here only while no other code counts, so one that does is ours.
               const isThere =
                 error instanceof UnreachableError &&
-                (await askAgain())?.newEmail?.code === "onItsWay"
+                codeCounts((await askAgain())?.newEmail?.code)
               if (!isThere) {
                 goBack(error)
                 return
@@ -118,7 +123,7 @@ export function AddAddress({
   }
   return (
     <Question
-      back="/me"
+      back={onLeave}
       title={t("notify.address.title")}
       text={
         <>
