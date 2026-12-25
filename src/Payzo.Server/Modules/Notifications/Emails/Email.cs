@@ -38,7 +38,10 @@ internal enum CodeState
     /// <summary>The worker hasn't sent it yet.</summary>
     Waiting,
 
-    /// <summary>The provider took it.</summary>
+    /// <summary>
+    /// The provider took it, or most likely did. Or it wasn't sent, because the address has got all codes of its day: whoever asks must not notice that
+    /// (<c>TryOutcome.TooMany</c>).
+    /// </summary>
     Sent,
 
     /// <summary>It can't be sent, and isn't tried any more.</summary>

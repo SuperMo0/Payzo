@@ -895,3 +895,74 @@ export const useSwitchReceiptsByEmail = <TError = ErrorType<ProblemDetails>,
       > => {
       return useMutation(getSwitchReceiptsByEmailMutationOptions(options), queryClient);
     }
+    export const getRemoveNewEmailUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/email/new`
+}
+
+/**
+ * @summary Forgets only the new address that waits for its code. Receipts go on to the one in use, if there is one.
+ */
+export const removeNewEmail = async ( options?: Parameters<typeof request>[1]): Promise<void> => {
+
+  return request<void>(getRemoveNewEmailUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveNewEmailMutationKey = () => ['removeNewEmail'] as const;
+
+export const getRemoveNewEmailMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeNewEmail>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeNewEmail>>, TError,void, TContext> => {
+
+const mutationKey = getRemoveNewEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeNewEmail>>, void> = () => {
+
+
+          return  removeNewEmail(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveNewEmailMutationResult = NonNullable<Awaited<ReturnType<typeof removeNewEmail>>>
+
+    export type RemoveNewEmailMutationError = ErrorType<ProblemDetails>
+
+
+    /** @summary Forgets only the new address that waits for its code. Receipts go on to the one in use, if there is one. */
+export const useRemoveNewEmail = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeNewEmail>>, TError,void, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeNewEmail>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRemoveNewEmailMutationOptions(options), queryClient);
+    }

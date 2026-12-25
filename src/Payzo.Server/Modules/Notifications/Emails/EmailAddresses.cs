@@ -5,6 +5,7 @@ using Payzo.Server.Events;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Notifications.Choices;
 using Payzo.Server.Modules.Notifications.Contracts;
+using Payzo.Server.Modules.Notifications.Sending;
 using Payzo.Server.Operations;
 
 namespace Payzo.Server.Modules.Notifications.Emails;
@@ -31,15 +32,22 @@ internal sealed class EmailAddresses(
     private static readonly TimeSpan Day = TimeSpan.FromDays(1);
     private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
 
-    /// <summary>In the current transaction.</summary>
+    /// <summary>
+    /// So long everybody hears that their code is on its way. To send one takes a second or two, and to send none takes no time: with a stopwatch,
+    /// somebody could tell that others have asked for the same address (<see cref="TryOutcome.TooMany"/>).
+    /// </summary>
+    private static readonly TimeSpan SameForAll = TimeSpan.FromSeconds(10);
+
     /// <returns>The address where receipts go, and the one that waits for its code.</returns>
     public async Task<(EmailResponse? Email, NewEmailResponse? New)> FindAsync(CancellationToken cancellationToken)
     {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var email = await database.Emails.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
         var added = await database.NewEmails.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return (
             email is not null && secrets.Open(email) is { } address ? new(address, email.GetsReceipts, email.RefusedAt is null) : null,
-            added is not null && secrets.Open(added) is { } newAddress ? new(newAddress, StateOf(added), added.AskedAt + Minute) : null);
+            added is not null && secrets.Open(added) is { } newAddress ? new(newAddress, StateOf(added), await WhenToAskAgainAsync(added, newAddress)) : null);
     }
 
     /// <summary>What the person approves with their PIN: exactly this address, and nobody else's.</summary>
@@ -137,7 +145,17 @@ internal sealed class EmailAddresses(
     public async Task RemoveAsync(CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        // In this order. Somebody can be confirming the one that waits at the same moment: then this waits for them here, and finds what they have
+        // confirmed below. The other way round it would look there too early, and leave it.
+        await database.NewEmails.ExecuteDeleteAsync(cancellationToken);
         await database.Emails.ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>Forgets only the one that waits.</summary>
+    public async Task RemoveNewAsync(CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await database.NewEmails.ExecuteDeleteAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
@@ -155,11 +173,22 @@ internal sealed class EmailAddresses(
     /// <returns>Null, or the limit that has no room.</returns>
     private async Task<RateLimit?> CountAsync(string address)
     {
-        var counted = await limits.TakeAllAsync(
-            new($"email-codes/{customer.Id}", settings.Value.MostCodesADay, Day),
-            new($"email-codes/{customer.Id}/{secrets.HashOfMailbox(address, customer.Id)}", settings.Value.MostCodesADayToAddress, Day),
-            new($"email-codes/{customer.Id}", 1, Minute));
+        var counted = await limits.TakeAllAsync([.. OfADay(address), new($"email-codes/{customer.Id}", 1, Minute)]);
         return counted.FirstOrDefault(limit => !limit.IsAllowed);
+    }
+
+    private Quota[] OfADay(string address) =>
+    [
+        new($"email-codes/{customer.Id}", settings.Value.MostCodesADay, Day),
+        new($"email-codes/{customer.Id}/{secrets.HashOfMailbox(address, customer.Id)}", settings.Value.MostCodesADayToAddress, Day),
+    ];
+
+    /// <summary>After a minute, or on the next day if this person has asked often enough today.</summary>
+    private async Task<DateTimeOffset> WhenToAskAgainAsync(NewEmail added, string address)
+    {
+        var now = time.GetUtcNow();
+        var today = await limits.LookAsync(OfADay(address));
+        return new[] { added.AskedAt + Minute }.Concat(today.Where(limit => !limit.IsAllowed).Select(limit => now + limit.EndsIn)).Max();
     }
 
     /// <returns>Null if there is no code, or none that can still be typed.</returns>
@@ -198,7 +227,7 @@ internal sealed class EmailAddresses(
     private EmailCodeState StateOf(NewEmail added)
     {
         var now = time.GetUtcNow();
-        return added.State switch
+        return now < added.AskedAt + SameForAll ? EmailCodeState.OnItsWay : added.State switch
         {
             CodeState.Refused => EmailCodeState.Refused,
             CodeState.Failed => EmailCodeState.NotSent,

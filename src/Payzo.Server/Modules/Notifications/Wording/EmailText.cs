@@ -2,11 +2,11 @@ namespace Payzo.Server.Modules.Notifications.Wording;
 
 /// <summary>
 /// What stands in an email, from top to bottom. The name of a person can be in <see cref="Paragraphs"/> and <see cref="Facts"/>, and
-/// nothing else that is from somebody else. None of it is HTML.
+/// nothing else that is from somebody else. None of it is HTML. It is public only because the page is, as every <c>.razor</c> file.
 /// </summary>
 /// <param name="Subject">Others can read it on a locked screen. It has no name in it, and no code.</param>
 /// <param name="Note">That the money isn't real, as long as it isn't.</param>
-internal sealed record EmailText(string Subject, string Title, string? Note)
+public sealed record EmailText(string Subject, string Title, string? Note)
 {
     public IReadOnlyList<string> Paragraphs { get; init; } = [];
 
@@ -27,8 +27,8 @@ internal sealed record EmailText(string Subject, string Title, string? Note)
 }
 
 /// <param name="Name">What it is, such as "When".</param>
-/// <param name="IsCode">Letters and digits that are always read from left to right.</param>
-internal sealed record EmailFact(string Name, string Value, bool IsCode = false)
+/// <param name="Value">What it says, with the invisible signs that keep a name or a number in its place (<c>Words.Name</c>, <c>Words.LeftToRight</c>).</param>
+public sealed record EmailFact(string Name, string Value)
 {
     /// <summary>Never what it says: it can be somebody's name.</summary>
     public override string ToString() => Name;
@@ -36,7 +36,7 @@ internal sealed record EmailFact(string Name, string Value, bool IsCode = false)
 
 /// <param name="Words">What stands on it.</param>
 /// <param name="Address">Always a page of our own.</param>
-internal sealed record EmailLink(string Words, Uri Address);
+public sealed record EmailLink(string Words, Uri Address);
 
 /// <summary>What a receipt is about.</summary>
 /// <param name="Amount">In hundredths of a lira.</param>

@@ -31,5 +31,15 @@ internal static class ChangeEmail
             .WithName("removeEmail")
             .WithTags("Notifications")
             .WithSummary("Forgets the person's email address, and also a new one that waits for its code.");
+
+        api.MapDelete("/notifications/email/new", async (EmailAddresses emails, CancellationToken cancellationToken) =>
+            {
+                await emails.RemoveNewAsync(cancellationToken);
+                return TypedResults.NoContent();
+            })
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .WithName("removeNewEmail")
+            .WithTags("Notifications")
+            .WithSummary("Forgets only the new address that waits for its code. Receipts go on to the one in use, if there is one.");
     }
 }

@@ -3078,6 +3078,50 @@
         }
       }
     },
+    "/api/v1/notifications/email/new": {
+      "delete": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Forgets only the new address that waits for its code. Receipts go on to the one in use, if there is one.",
+        "operationId": "removeNewEmail",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sign-in": {
       "get": {
         "tags": [

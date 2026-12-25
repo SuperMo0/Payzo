@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text;
 using MimeKit;
 using Payzo.Server.Operations;
@@ -5,8 +7,8 @@ using Payzo.Server.Operations;
 namespace Payzo.Server.Modules.Notifications.Emails;
 
 /// <summary>
-/// What counts as an email address. MimeKit reads it as RFC 5322 says, and there are no rules of ours about what stands before the @.
-/// docs/adr/0011-events-and-messages.md says why it is ASCII there.
+/// What counts as an email address. MimeKit reads it as RFC 5322 says. Of what stands before the @, only its plain form counts, the "dot-atom"
+/// (3.2.3). docs/adr/0011-events-and-messages.md says why it has no quotes there, and only ASCII.
 /// </summary>
 internal static class EmailAddress
 {
@@ -20,13 +22,19 @@ internal static class EmailAddress
     {
         // Marks that turn text come along when somebody copies an address from a page in Arabic. Nobody sees them, and no address has one.
         var text = HiddenCharacters.RemoveFrom(typed.Trim()).Trim(' ', '\u200E', '\u200F', '\u061C');
-        if (typed.Trim().Any(HiddenCharacters.BreaksLine) || !MailboxAddress.TryParse(Strict, text, out var mailbox) || mailbox.Address != text)
+        if (typed.Trim().Any(HiddenCharacters.BreaksLine) || text.Any(IsHidden) || text.AsSpan().ContainsAny('"', '\\') || !IsOne(text, out var mailbox))
         {
             return null;
         }
 
+        // Read once more, because the domain is another text now. A full stop of Chinese at its end becomes a dot, which MailKit would leave out.
         var address = mailbox.GetAddress(idnEncode: true);
-        return address.Length <= MostLetters && Ascii.IsValid(address) && IsOnTheInternet(DomainOf(address)) ? address : null;
+        return address.Length <= MostLetters && Ascii.IsValid(address) && IsOnTheInternet(DomainOf(address)) && IsOne(address, out _) ? address : null;
+
+        // Without data about languages, as in production, .NET would make another domain of these than with it.
+        static bool IsHidden(char letter) => char.GetUnicodeCategory(letter) is UnicodeCategory.Format;
+
+        static bool IsOne(string address, [NotNullWhen(true)] out MailboxAddress? mailbox) => MailboxAddress.TryParse(Strict, address, out mailbox) && mailbox.Address == address;
     }
 
     public static string DomainOf(string address) => address[(address.LastIndexOf('@') + 1)..];

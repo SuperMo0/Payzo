@@ -59,12 +59,14 @@ internal sealed class EmailCodes(
         }
 
         using var place = sender.TakePlace();
-        if (place is null || !await messages.SendAsync(message, tries => SendAsync(message, tries, added, cancellationToken), cancellationToken))
+        TryResult? last = null;
+        if (place is null || !await messages.SendAsync(message, async tries => last = await SendAsync(message, tries, added, cancellationToken), cancellationToken))
         {
             return false;
         }
 
-        await ChangeAsync(code, CodeState.Failed, cancellationToken); // unless it says already what became of it
+        // Unless it says already what became of it. If only the answers got lost, the last code is most likely there, and works.
+        await ChangeAsync(code, last?.Outcome == TryOutcome.Unanswered ? CodeState.Sent : CodeState.Failed, cancellationToken);
         return true;
     }
 
@@ -75,22 +77,22 @@ internal sealed class EmailCodes(
             return new(TryOutcome.NotWanted);
         }
 
+        var digits = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture);
+        // Before it goes out: somebody can type it a second later. And also if it then doesn't, or somebody could tell by typing one that is wrong.
+        if (await KeepAsync(added.CodeId, digits, cancellationToken) is not { } words)
+        {
+            return new(TryOutcome.NotWanted);
+        }
+
         var result = await quota.SendCodeAsync(address, async () =>
         {
-            var digits = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture);
-            // Before it goes out: somebody can type it a second later.
-            if (await KeepAsync(added.CodeId, digits, cancellationToken) is not { } words)
-            {
-                return new(TryOutcome.NotWanted);
-            }
-
             // Each try has a name of its own. Under the same one, a mailbox could show only the first, whose code counts no more.
-            using var mail = writer.Write(address, $"{message.Id:N}.{tries}", words.ConfirmAddress(digits), words);
+            using var mail = await writer.WriteAsync(address, $"{message.Id:N}.{tries}", words.ConfirmAddress(digits), words);
             return await sender.SendAsync(mail, cancellationToken);
         });
         switch (result.Outcome)
         {
-            case TryOutcome.Taken:
+            case TryOutcome.Taken or TryOutcome.TooMany:
                 await ChangeAsync(added.CodeId, CodeState.Sent, CancellationToken.None);
                 break;
             case TryOutcome.Gone:

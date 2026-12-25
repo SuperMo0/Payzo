@@ -1,0 +1,83 @@
+@* The HTML of an email. Razor escapes everything that is written with @, so whatever stands in a name stays text. The page brings nothing along: no
+   pictures, no scripts and no way to see who has opened it. Mail programs know only a part of CSS (caniemail.com). So styles stand at each element,
+   sides are left and right, and the invisible signs that keep a name or a number in its place are in the words themselves. *@
+@using Payzo.Server.Modules.Notifications.Wording
+<!doctype html>
+<html lang="@Language" dir="@Direction">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width">
+    <title>@Text.Subject</title>
+</head>
+<body style="margin:0;background:@Paper">
+@* Some programs throw the page around it away, so the language and the direction stand here too. *@
+<div lang="@Language" dir="@Direction" style="background:@Paper;color:@Ink;padding:24px 12px;font:16px/1.6 system-ui,'Segoe UI',Tahoma,Arial,sans-serif;text-align:@Start">
+    <div style="background:@Surface;border-radius:24px;max-width:480px;margin:0 auto;padding:24px">
+        @if (Text.Note is { } note)
+        {
+            <p style="margin:0 0 16px"><span style="background:@Raised;color:@Quiet;border-radius:14px;padding:4px 12px;font-size:14px">@note</span></p>
+        }
+        <h1 style="margin:0 0 12px;font-size:24px;line-height:1.35">@Text.Title</h1>
+        @foreach (var paragraph in Text.Paragraphs)
+        {
+            <p style="margin:0 0 12px">@paragraph</p>
+        }
+        @if (Text.Code is { } digits)
+        {
+            <p dir="ltr" style="margin:20px 0;text-align:center;font-size:32px;font-weight:bold;letter-spacing:6px">@digits</p>
+        }
+        @foreach (var paragraph in Text.AfterCode)
+        {
+            <p style="margin:0 0 12px">@paragraph</p>
+        }
+        @if (Text.Facts is not [])
+        {
+            <table style="border-collapse:collapse;width:100%;margin:12px 0;font-size:15px">
+                @foreach (var fact in Text.Facts)
+                {
+                    <tr>
+                        <th scope="row" style="padding:6px 0;text-align:@Start;vertical-align:top;font-weight:normal;color:@Quiet;white-space:nowrap">@fact.Name</th>
+                        <td style="padding:6px 0;padding-@Start:16px;text-align:@End;font-weight:bold">@fact.Value</td>
+                    </tr>
+                }
+            </table>
+        }
+        @if (Text.Link is { } link)
+        {
+            <p style="margin:20px 0 0"><a href="@link.Address.AbsoluteUri" style="display:block;background:@Orange;color:@Ink;border-radius:24px;padding:12px 24px;text-align:center;font-weight:bold;text-decoration:none">@link.Words</a></p>
+        }
+    </div>
+    <div style="max-width:480px;margin:0 auto;padding:16px 24px 0;font-size:14px;color:@Quiet">
+        @foreach (var paragraph in Text.Footer)
+        {
+            <p style="margin:0 0 8px">@paragraph</p>
+        }
+    </div>
+</div>
+</body>
+</html>
+
+@code {
+    private const string Ink = "#141b4d";
+    private const string Quiet = "#3a4585";
+    private const string Paper = "#d3deff";
+    private const string Surface = "#eff3ff";
+    private const string Raised = "#dce5ff";
+    private const string Orange = "#f26a21";
+
+    /// <summary>What stands in it.</summary>
+    [Parameter, EditorRequired]
+    public required EmailText Text { get; set; }
+
+    [Parameter, EditorRequired]
+    public required string Language { get; set; }
+
+    /// <summary><c>rtl</c> or <c>ltr</c>.</summary>
+    [Parameter, EditorRequired]
+    public required string Direction { get; set; }
+
+    /// <summary>Where a line begins.</summary>
+    private string Start => Direction == "rtl" ? "right" : "left";
+
+    private string End => Direction == "rtl" ? "left" : "right";
+}

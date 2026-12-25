@@ -10,15 +10,18 @@ namespace Payzo.Server.Modules.Notifications.Telling;
 /// </summary>
 internal sealed class Messages(NotificationsDbContext database, CurrentCustomer customer, NotificationsLog log, TimeProvider time)
 {
-    /// <summary>How long a message is in one hand. Sending it takes less.</summary>
-    private static readonly TimeSpan OneTry = TimeSpan.FromSeconds(30);
+    /// <summary>How long a message is in one hand. Sending it takes less: for an email see <c>EmailSender</c>.</summary>
+    private static TimeSpan OneTry(Channel channel) => TimeSpan.FromSeconds(channel == Channel.Email ? 60 : 30);
 
     /// <summary>After the first failure. It doubles each time.</summary>
     private static readonly TimeSpan FirstWait = TimeSpan.FromSeconds(30);
 
     private static readonly TimeSpan LongestWait = TimeSpan.FromHours(1);
 
-    /// <summary>For a message that nobody will ever take. More than one, because the next worker may have other settings.</summary>
+    /// <summary>
+    /// For a message that nobody will ever take, and for one that may have arrived each time. More than one, because the next worker may have other
+    /// settings, and the next answer may not get lost.
+    /// </summary>
     private const int FewTries = 3;
 
     /// <summary>
@@ -60,7 +63,7 @@ internal sealed class Messages(NotificationsDbContext database, CurrentCustomer 
     /// <returns>False if it still has to go out, so that the event has to come again.</returns>
     public async Task<bool> SendAsync(Message message, Func<int, Task<TryResult>> send, CancellationToken cancellationToken)
     {
-        if (!await TakeAsync(message.Id, cancellationToken))
+        if (!await TakeAsync(message, cancellationToken))
         {
             return false; // it isn't time yet, or somebody else is sending it right now
         }
@@ -74,12 +77,16 @@ internal sealed class Messages(NotificationsDbContext database, CurrentCustomer 
                 await ChangeAsync(message.Id, change => change.SetProperty(it => it.SentAt, time.GetUtcNow()), CancellationToken.None);
                 log.Finished(MessageResult.Sent, message.Channel);
                 return true;
-            case TryOutcome.Gone or TryOutcome.NotWanted:
+            case TryOutcome.Gone or TryOutcome.NotWanted or TryOutcome.TooMany:
                 await DropAsync(message, cancellationToken);
                 return true;
             case TryOutcome.Refused when tries >= FewTries:
                 await DropAsync(message, cancellationToken);
                 log.NobodyTakes(message.Id, result.Why!);
+                return true;
+            case TryOutcome.Unanswered when tries >= FewTries:
+                await DropAsync(message, cancellationToken);
+                log.NobodyAnswers(message.Id, result.Why!);
                 return true;
             default:
                 // As long as they want to be left alone, but never so long that the event is set aside before.
@@ -101,12 +108,13 @@ internal sealed class Messages(NotificationsDbContext database, CurrentCustomer 
     }
 
     /// <summary>Takes a message, so that no other worker sends it at the same moment. If this one stops, it can be taken again after a while.</summary>
-    private async Task<bool> TakeAsync(Guid message, CancellationToken cancellationToken)
+    private async Task<bool> TakeAsync(Message message, CancellationToken cancellationToken)
     {
-        var now = time.GetUtcNow();
+        var (id, now) = (message.Id, time.GetUtcNow());
+        var until = now + OneTry(message.Channel);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var isTaken = await database.Messages.Where(one => one.Id == message && one.SentAt == null && one.DroppedAt == null && one.NotBefore <= now)
-            .ExecuteUpdateAsync(change => change.SetProperty(it => it.Tries, it => it.Tries + 1).SetProperty(it => it.NotBefore, now + OneTry), cancellationToken) == 1;
+        var isTaken = await database.Messages.Where(one => one.Id == id && one.SentAt == null && one.DroppedAt == null && one.NotBefore <= now)
+            .ExecuteUpdateAsync(change => change.SetProperty(it => it.Tries, it => it.Tries + 1).SetProperty(it => it.NotBefore, until), cancellationToken) == 1;
         await transaction.CommitAsync(cancellationToken);
         return isTaken;
     }

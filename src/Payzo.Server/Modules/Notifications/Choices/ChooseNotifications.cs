@@ -27,8 +27,8 @@ internal sealed record EmailResponse(string Address, bool GetsReceipts, bool Tak
 }
 
 /// <param name="Address">The address that the person has typed.</param>
-/// <param name="Code">What became of the code. While it is on its way, the app asks again: it takes some seconds.</param>
-/// <param name="AskAgainAt">From when they can ask for another code, unless they have asked too often today.</param>
+/// <param name="Code">What became of the code. While it is on its way, the app asks again every few seconds, and already has the field for the code: the email can be there before this says so.</param>
+/// <param name="AskAgainAt">From when they can ask for another code: after a minute, or on the next day if that was the last one of today.</param>
 internal sealed record NewEmailResponse(string Address, EmailCodeState Code, DateTimeOffset AskAgainAt)
 {
     public override string ToString() => $"**** {Code}";
@@ -38,7 +38,7 @@ internal enum EmailCodeState
 {
     OnItsWay,
 
-    /// <summary>The provider took it. It can still end up among the unwanted ones.</summary>
+    /// <summary>As far as anybody can know. The app says: "Nothing there? Look among unwanted mail, or try again tomorrow." An address gets only so many codes a day.</summary>
     Sent,
 
     /// <summary>It is too old, or there were too many tries. The person needs another one.</summary>
@@ -73,15 +73,22 @@ internal static class ChooseNotifications
                 CancellationToken cancellationToken) =>
             {
                 var isOnHere = await phones.HasAsync(phone.Id, cancellationToken);
+                var (email, newEmail) = await emails.FindAsync(cancellationToken);
                 await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
                 var choice = await database.FindChoiceAsync(customer.Id, cancellationToken);
-                var (email, newEmail) = await emails.FindAsync(cancellationToken);
                 return TypedResults.Ok(new NotificationsResponse(choice.MoneyReceived, choice.MoneyReturned, isOnHere, keys.Newest, email, newEmail));
             })
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .WithName("getNotifications")
             .WithTags("Notifications")
-            .WithSummary("What the person hears of, what this phone needs to switch notifications on, and where receipts go by email.");
+            .WithSummary("What the person hears of, what this phone needs to switch notifications on, and where receipts go by email.")
+            .WithDescription(
+                """
+                `newEmail.code` says what became of the code for a new address. Offer the field for it at once, also while this is `onItsWay`: everybody hears that for the first ten seconds, and the email can be there before.
+                Ask again every few seconds until it says something else.
+                `sent` doesn't promise that an email arrives. An address gets only so many codes a day, and nobody hears when others have used them up.
+                So say beside the field: "Nothing there? Look among unwanted mail, or try again tomorrow."
+                """);
 
         api.MapPut("/notifications", async (ChooseNotificationsRequest request, NotificationsDbContext database, CurrentCustomer customer, CancellationToken cancellationToken) =>
             {

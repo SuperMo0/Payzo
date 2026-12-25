@@ -63,14 +63,17 @@ internal abstract class Words(bool isTestMoney)
     protected EmailText Write(string title) => new(isTestMoney ? $"{TestMoney}: {title}" : title, title, isTestMoney ? NotReal : null);
 
     /// <summary>In groups of four, as the app writes it, so that people can compare it.</summary>
-    protected static string InGroups(string number) => string.Join(' ', number.Chunk(4).Select(group => new string(group)));
+    protected static string InGroups(string number) => LeftToRight(string.Join(' ', number.Chunk(4).Select(group => new string(group))));
 
     /// <summary>
     /// As the app writes it: 1,500 or 1,250.50, always from left to right. The digits are 123, also for people who chose the others
     /// in the app, because only their phone knows that.
     /// </summary>
     protected static string Number(long hundredths) =>
-        $"\u2066{(hundredths % 100 == 0 ? (hundredths / 100).ToString("N0", CultureInfo.InvariantCulture) : (hundredths / 100m).ToString("N2", CultureInfo.InvariantCulture))}\u2069";
+        LeftToRight(hundredths % 100 == 0 ? (hundredths / 100).ToString("N0", CultureInfo.InvariantCulture) : (hundredths / 100m).ToString("N2", CultureInfo.InvariantCulture));
+
+    /// <summary>For letters and digits that are read from left to right in every language.</summary>
+    private static string LeftToRight(string text) => $"\u2066{text}\u2069";
 
     /// <summary>A name can be in the other language. These invisible signs keep the words around it in their order.</summary>
     protected static string Name(string name) => $"\u2068{name}\u2069";
@@ -98,7 +101,7 @@ internal sealed class ArabicWords(bool isTestMoney) : Words(isTestMoney)
 
     public override EmailText ConfirmAddress(string code) => new("رمز لتأكيد بريدك الإلكتروني", "أكّد بريدك الإلكتروني", Note: null)
     {
-        Paragraphs = ["كتب أحدهم هذا العنوان في بايزو ليتلقى عليه إيصالات الدفعات. إن كنت أنت، فاكتب هذا الرمز في التطبيق:"],
+        Paragraphs = ["كتب أحدهم عنوان بريدك الإلكتروني هذا في بايزو ليتلقى عليه إيصالات الدفعات. إن كنت أنت من كتبه، فاكتب هذا الرمز في التطبيق:"],
         Code = code,
         AfterCode =
         [
@@ -107,11 +110,11 @@ internal sealed class ArabicWords(bool isTestMoney) : Words(isTestMoney)
         ],
         Footer =
         [
-            "بايزو تطبيق لإرسال المال واستلامه بالليرة من حسابك في البنك." + (IsTestMoney ? $" ما زال قيد التجربة، وكل ما فيه {TestMoney}." : ""),
+            "بايزو تطبيق لإرسال المال واستلامه بالليرة عبر حسابك في البنك." + (IsTestMoney ? $" ما زال قيد التجربة، وكل ما فيه {TestMoney}." : ""),
         ],
     };
 
-    public override EmailText ReceiptForPaying(ReceiptFacts facts) => Receipt(facts, $"وصلت دفعتك بقيمة {Lira(facts.Amount)}", $"المال عند {Name(facts.Person)}.", isIncoming: false);
+    public override EmailText ReceiptForPaying(ReceiptFacts facts) => Receipt(facts, $"وصلت الدفعة التي أرسلتها: {Lira(facts.Amount)}", $"المال عند {Name(facts.Person)}.", isIncoming: false);
 
     public override EmailText ReceiptForGetting(ReceiptFacts facts) => Receipt(facts, $"وصلتك {Lira(facts.Amount)}", "المال في حسابك.", isIncoming: true);
 
@@ -123,10 +126,10 @@ internal sealed class ArabicWords(bool isTestMoney) : Words(isTestMoney)
         Paragraphs = [where],
         Facts =
         [
-            new(isIncoming ? "من" : "إلى", facts.Person),
+            new(isIncoming ? "من" : "إلى", Name(facts.Person)),
             new("متى", Date(facts.At)),
             .. facts.BackAt is { } back ? (EmailFact[])[new("عادت", Date(back))] : [],
-            new("رقم العملية", InGroups(facts.Number), IsCode: true),
+            new("رقم العملية", InGroups(facts.Number)),
         ],
         Link = new("افتحها في بايزو", facts.Page),
         Footer =
@@ -178,7 +181,7 @@ internal sealed class EnglishWords(bool isTestMoney) : Words(isTestMoney)
         ],
         Footer =
         [
-            "Payzo is an app for sending and receiving lira from your own bank account." + (IsTestMoney ? " It’s still being tried out, with test money only." : ""),
+            "Payzo is an app for sending and receiving lira with your own bank account." + (IsTestMoney ? " It’s still being tried out, with test money only." : ""),
         ],
     };
 
@@ -194,10 +197,10 @@ internal sealed class EnglishWords(bool isTestMoney) : Words(isTestMoney)
         Paragraphs = [where],
         Facts =
         [
-            new(isIncoming ? "From" : "To", facts.Person),
+            new(isIncoming ? "From" : "To", Name(facts.Person)),
             new("When", Date(facts.At)),
             .. facts.BackAt is { } back ? (EmailFact[])[new("It came back", Date(back))] : [],
-            new("Payment no.", InGroups(facts.Number), IsCode: true),
+            new("Payment no.", InGroups(facts.Number)),
         ],
         Link = new("Open it in Payzo", facts.Page),
         Footer =

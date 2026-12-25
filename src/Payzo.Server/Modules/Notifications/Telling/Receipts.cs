@@ -49,7 +49,7 @@ internal sealed class Receipts(
 
         var (words, facts) = await FindFactsAsync(news, payment, cancellationToken);
         var text = news.Step == PaymentSteps.Returned ? words.ReceiptForComingBack(facts) : news.IsIncoming ? words.ReceiptForGetting(facts) : words.ReceiptForPaying(facts);
-        using var mail = writer.Write(address, $"{message:N}", text, words);
+        using var mail = await writer.WriteAsync(address, $"{message:N}", text, words);
         var result = await quota.SendReceiptAsync(customer.Id, () => sender.SendAsync(mail, cancellationToken));
         if (result.Outcome == TryOutcome.Gone)
         {

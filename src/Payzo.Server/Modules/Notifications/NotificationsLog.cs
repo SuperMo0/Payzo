@@ -68,6 +68,9 @@ internal sealed partial class NotificationsLog
     [LoggerMessage(LogLevel.Warning, "Message {MessageId} was refused for good, and is dropped: {Why}.", EventName = "MessageRefused")]
     public partial void NobodyTakes(Guid messageId, string why);
 
+    [LoggerMessage(LogLevel.Warning, "Message {MessageId} has gone out, and the answer got lost: {Why}. It may have arrived, so it is dropped.", EventName = "MessageUnanswered")]
+    public partial void NobodyAnswers(Guid messageId, string why);
+
     [LoggerMessage(
         LogLevel.Warning, "A browser gets its notifications from {Service}, which isn't in the list of those that Payzo sends to. If it is a real one, add it to Push:Services.",
         EventName = "UnknownPushService")]

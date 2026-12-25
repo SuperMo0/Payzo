@@ -86,6 +86,7 @@ internal sealed class NotificationsModule : IModule
         builder.Services.AddSingleton<IValidateOptions<EmailServer>, EmailServer.Validator>();
         builder.Services.AddSingleton<Func<ISmtpClient>>(() => new SmtpClient());
         builder.Services.AddSingleton<EmailSender>();
+        builder.Services.AddSingleton(EmailWriter.Encoder); // the worker writes no other HTML, and a server doesn't get this one
         builder.Services.AddSingleton<EmailWriter>();
         builder.Services.AddSingleton<EmailQuota>();
         builder.Services.AddQuartz(quartz => quartz.ScheduleJob<ForgetNewEmails>(
