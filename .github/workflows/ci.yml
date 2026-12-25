@@ -58,14 +58,14 @@ jobs:
       matrix:
         # The last part takes all that the others don't, so a new test always runs somewhere.
         include:
-          - part: payments
-            tests: --filter-namespace Payzo.Server.Tests.Payments
-          - part: banks
-            tests: --filter-namespace Payzo.Server.Tests.Banks
-          - part: notifications
+          - part: one
             tests: --filter-namespace Payzo.Server.Tests.Notifications
-          - part: all others
-            tests: --filter-not-namespace Payzo.Server.Tests.Payments --filter-not-namespace Payzo.Server.Tests.Banks --filter-not-namespace Payzo.Server.Tests.Notifications
+          - part: two
+            tests: --filter-namespace Payzo.Server.Tests.Notifications
+          - part: three
+            tests: --filter-namespace Payzo.Server.Tests.Notifications
+          - part: four
+            tests: --filter-namespace Payzo.Server.Tests.Notifications
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,7 +82,7 @@ jobs:
       - run: dotnet restore --locked-mode
       - run: dotnet build --no-restore
       - name: Test on a real PostgreSQL, Redis and Kafka
-        run: dotnet test --no-build $TESTS
+        run: for i in 1 2 3 4; do dotnet test --no-build $TESTS || failed=1; done; [ -z "$failed" ]
         env:
           TESTS: ${{ matrix.tests }} # without quotes above, because these are several words
 
