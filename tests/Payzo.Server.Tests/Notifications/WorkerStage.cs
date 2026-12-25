@@ -43,7 +43,7 @@ internal sealed class WorkerStage : IAsyncDisposable
     public static async Task<WorkerStage> StartAsync(PayzoServer all, string name, bool isWorking = true)
     {
         var database = await all.NewDatabaseAsync(name);
-        var stage = new WorkerStage(all, name, await PretendPushService.StartAsync(), all.Start(settings: database));
+        var stage = new WorkerStage(all, name, await PretendPushService.StartAsync(), all.Start(settings: [database, ("Events:Prefix", name)]));
         if (isWorking)
         {
             await stage.StartWorkerAsync();
