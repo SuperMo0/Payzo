@@ -6,7 +6,7 @@ Ticket [#39](https://github.com/SuperMo0/Payzo/issues/39), its first part. Email
 
 Somebody sends you 1,500 lira. Your phone is in your pocket, and Payzo isn't open. A second later the phone shows: "You got 1,500 lira. From Lama Haddad. The money is in your account."
 
-And if a payment of yours comes back, because the other bank couldn't take it, you hear of that too. You needn't look.
+And if a payment of yours comes back, because the other bank sent it back, you hear of that too. You needn't look.
 
 ## Where things are
 
@@ -38,7 +38,7 @@ On your own computer nothing goes to a real phone. What would, waits at <http://
 
 **A note that says little can't give much away.** Kafka keeps the notes on its disk. If somebody steals that disk, they read "payment 123 is completed", and not who, not how much, not to whom.
 
-**Try again, but not like a child.** If Google doesn't answer, we ask again after a minute, then after two, then four, up to an hour. If a thousand of us asked every second, a service that has just got up would fall over again. After a day we stop, and put the note aside in a place where a person looks. Throwing it away in silence would be the worst: then nobody would ever know that something is broken.
+**Try again, but not like a child.** If Google doesn't answer, we ask again after a minute, then after two, then four, up to an hour. If a thousand of us asked every second, a service that has just got up would fall over again. If Google says "I will never take this", we ask twice more and then leave it. In all other cases we stop after a day, and put the note aside in a place where a person looks. Throwing it away in silence would be the worst: then nobody would ever know that something is broken.
 
 **Somebody gives you an address. Do you go there?** Your browser tells us where its messages should go, such as `https://fcm.googleapis.com/…`. But whoever writes their own requests can say anything: "send mine to `http://10.0.0.5/delete-everything`". That is an address inside our own network. Nobody outside can reach it, but our server can, and it would knock at that door for them. This trick is called **SSRF**, and big companies have fallen for it. So we have a short list, Google, Mozilla, Apple and Microsoft, and go nowhere else. And if one of them says "please go over there instead", we don't.
 
@@ -46,12 +46,13 @@ On your own computer nothing goes to a real phone. What would, waits at <http://
 
 **A locked screen isn't private.** The phone lies on the table, and everybody around it can read. So a message has the amount and the name, because without them it would be useless. It never has what is left in your account, or your account number, or the note that somebody wrote.
 
-**A key for each job.** The worker has its own user in the database. That user can read what a message needs, and that's all: no PINs, no phone numbers, no bank accounts. A test has the whole list. If somebody gives the worker one right more, the test turns red, and they have to say why.
+**A key for each job.** The worker has its own user in the database. That user can read what a message needs, and that's all: no PINs, no phone numbers, no numbers of bank accounts. And it doesn't get the keys that Payzo uses with banks. So a thief in the worker can't pay. They could still read who sent whom how much, because that is what the messages say. A test has the whole list. If somebody gives the worker one right more, the test turns red, and they have to say why.
 
 ## How we know it works
 
 - **The message is really opened.** The pretend Google of the tests doesn't just count what comes. It has the phone's secret key, opens the message as a phone would, and checks our signature. And so that we don't believe our own mistakes, a test first lets it open the example that stands in the official document.
-- **Kafka is switched off for real.** A test pays while Kafka is away, and measures that paying is as fast as ever. Then Kafka comes back, and the message arrives.
+- **Kafka stands still for real.** A test freezes a real Kafka and pays meanwhile. The payment goes through as always, because the server that takes it doesn't even know where Kafka is. Then Kafka wakes up, and the same worker brings the message.
+- **Somebody who never stops talking.** The pretend Google says "no", begins to explain why, and never ends. Eight times, because the worker has eight hands. A ninth message still has to arrive. This test found a real mistake: the worker listened politely, for ever.
 - **Everything is sent again.** A test sends all kept notes a second time, and looks that each phone has still got one message.
 - **The thief's address.** Tests offer addresses inside our network, with another door, with a name that only looks like Google's. Nobody calls them.
 - **Two people, one phone.** A test signs in a second person in the same browser, pays the first one, and looks that the phone stays silent.

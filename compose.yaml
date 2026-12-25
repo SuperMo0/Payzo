@@ -99,11 +99,14 @@ services:
   # Payments don't need it: if it or Kafka stands still, notifications come late.
   worker:
     <<: *server
+    # All that it needs. It gets no keys for banks: only those of a developer's computer are in its image (appsettings.Development.json).
     environment:
-      <<: *server-environment
+      ASPNETCORE_ENVIRONMENT: Development
       RunsAs: Worker
       ConnectionStrings__Payzo: Host=postgres;Database=payzo;Username=payzo_worker;Password=local-only-worker;Maximum Pool Size=10
+      ConnectionStrings__Redis: redis:6379
       ConnectionStrings__Kafka: kafka:9092
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4317
       Push__Inbox: smtp://inbox:1025
 
   # One small server, without another one that has a copy. What it loses, the database still has for a week:

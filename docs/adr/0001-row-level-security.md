@@ -15,7 +15,7 @@ The third one can list, because somebody has to take care of payments that have 
 
 ## The worker has a user of its own
 
-The servers answer the internet, and the worker doesn't. It tells people what became of a payment (ADR 0011), and for that it has to find out whose payment an event is about. No server needs to. So the worker signs in as `payzo_worker`, and the fourth door is only for that user: **`announced` on `payments` shows the one payment whose id the transaction names,** for reading only, and of it nothing but the ids of the two people. It can't list anything either. Then the worker goes on in a transaction for each of them, like everybody else.
+The servers answer the internet, and the worker doesn't. It tells people what became of a payment (ADR 0011), and for that it has to find out whose payment an event is about. No server needs to. So the worker signs in as `payzo_worker`, and the fourth door is only for that user: **`announced` on `payments` shows the one payment whose id the transaction names,** for reading only, and of it nothing but the ids of the two people. This door can't list anything either. But the worker also reads `events.published`, where the ids of all payments of the last days stand: see "What stays" below. Then it goes on in a transaction for each of the two, like everybody else.
 
 This is all that `payzo_worker` can do. `RowLevelSecurityTests` compares it with the database, table by table and column by column, and turns red if there is more:
 
@@ -34,7 +34,7 @@ This is all that `payzo_worker` can do. `RowLevelSecurityTests` compares it with
 
 So it reaches no PIN, no cookie, no phone number, no ledger, and of a bank account only the last digits in a record, and changes nothing about a payment. The servers, for their part, can only add events, and can't read them or see whom the worker told what.
 
-**What stays:** the worker can name any customer, so whoever takes it over can read everybody's records one after the other, if they know the ids. That is as with the servers.
+**What stays: whoever takes the worker over can read a lot.** The events of the last 7 days have the ids of their payments, each of these leads to two people, and the worker can name any customer. So one after the other they can read all records of everybody who paid or was paid in that week: who, how much, when, the note and the last digits of the account. The worker has the certificate that opens these names and notes, because it writes the messages. It can also send notifications to those people. A server that was taken over reads as much of anybody who uses it. What protects the worker is that nobody can talk to it: it has no endpoints and takes only events and the short answers of four push services. And it gets no key for banks, so it can neither pay nor speak in Payzo's name to a bank (`Keys.Validator`).
 
 ## Considered
 
