@@ -305,6 +305,51 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
             """));
     }
 
+    /// <summary>
+    /// Everything that the worker can do in the database, by each table and column. docs/adr/0001-row-level-security.md has the same list. It
+    /// needs none of an account's number, a cookie, a PIN or an amount in <c>payments.payments</c>, and changes nothing about a payment.
+    /// </summary>
+    private static readonly string[] RightsOfTheWorker =
+    [
+        "accounts.sessions: SELECT (id, customer_id, signed_in_at, last_used_at)",
+        "events.published: DELETE, SELECT",
+        "events.published: UPDATE (Content, Retries, ExpiresAt, StatusName)",
+        "events.received: DELETE, INSERT, SELECT",
+        "events.received: UPDATE (Content, Retries, ExpiresAt, StatusName)",
+        "notifications.choices: SELECT",
+        "notifications.messages: INSERT, SELECT",
+        "notifications.messages: UPDATE (tries, not_before, sent_at, dropped_at)",
+        "notifications.notices: DELETE, INSERT, SELECT",
+        "notifications.phone_addresses: DELETE, SELECT",
+        "notifications.phones: DELETE, SELECT",
+        "payments.payments: SELECT (id, customer_id, recipient_id)",
+        "payments.records: SELECT",
+        "security.data_protection_keys: SELECT",
+    ];
+
+    [Fact]
+    public async Task The_worker_can_do_exactly_this_and_nothing_more()
+    {
+        await using var connection = await OpenAsync(server.WorkerDatabase());
+
+        var rights = await AskAsync(connection,
+            """
+            with tables as (
+              select c.oid, format('%s.%s', n.nspname, c.relname) as name from pg_class c join pg_namespace n on n.oid = c.relnamespace
+              where c.relkind in ('r', 'p', 'v', 'm', 'f') and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg_toast%')
+            select string_agg(line, ';' order by line collate "C") from (
+              select format('%s: %s', name, string_agg(what, ', ' order by what)) as line
+              from tables, unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) what
+              where has_table_privilege(oid, what) group by name
+              union all
+              select format('%s: %s (%s)', name, what, string_agg(attname, ', ' order by attnum))
+              from tables join pg_attribute on attrelid = oid and attnum > 0 and not attisdropped, unnest(array['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) what
+              where has_column_privilege(oid, attnum, what) and not has_table_privilege(oid, what) group by name, what) lines
+            """);
+
+        Assert.Equal(RightsOfTheWorker, rights.Split(';'));
+    }
+
     /// <summary>A table that a migration protects as it should. Its policy is what those of all others have to be.</summary>
     private const string Example = "accounts.example";
 

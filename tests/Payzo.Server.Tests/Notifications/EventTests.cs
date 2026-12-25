@@ -244,6 +244,29 @@ public sealed class EventTests(PayzoServer server)
         }
     }
 
+    /// <summary>
+    /// While this release goes out, a server from before it can take the last step of a payment. It writes that into the table that it
+    /// knows, and people hear of it all the same.
+    /// </summary>
+    [Fact]
+    public async Task What_a_server_from_before_this_release_writes_is_told_too()
+    {
+        await using var stage = await WorkerStage.StartAsync(server, "payzo_old_servers", isWorking: false);
+        var (payer, recipient, phone) = await stage.NewPairAsync();
+        var payment = await stage.PayAsync(payer, recipient, 100);
+        await stage.AskAsync("delete from events.published"); // an old server doesn't write this
+        await using (var old = await OpenAsync(new NpgsqlConnectionStringBuilder(server.AppDatabase) { Database = stage.Name }.ConnectionString))
+        {
+            await AskAsync(old, $"insert into payments.events (id, kind, payment_id, at) values ('{Guid.CreateVersion7()}', 'payment.completed', '{payment}', now())");
+        }
+
+        // Only the tests have names of their own in Kafka.
+        await stage.AskAsync($"""update events.published set "Name" = '{stage.Name}.' || "Name", "Content" = replace("Content", 'payments.stepped', '{stage.Name}.payments.stepped')""");
+        await stage.StartWorkerAsync();
+
+        Assert.Equal($"payment-{payment}", Assert.Single(await WorkerStage.GotAsync(phone)).Notification.GetProperty("tag").GetString());
+    }
+
     [Fact]
     public async Task The_worker_has_no_endpoints_for_the_app()
     {
