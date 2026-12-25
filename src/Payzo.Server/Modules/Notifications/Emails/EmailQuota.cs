@@ -19,7 +19,7 @@ internal sealed class EmailQuota(RateLimits limits, EmailSecrets secrets, IOptio
 
     /// <summary>A receipt leaves something for codes.</summary>
     public Task<TryResult> SendReceiptAsync(Guid customer, Func<Task<TryResult>> send) =>
-        SendAsync(settings.Value.MostADay - (settings.Value.KeptForCodes * 0), new($"receipts/{customer}", 1000, Day), send);
+        SendAsync(settings.Value.MostADay - settings.Value.KeptForCodes, new($"receipts/{customer}", settings.Value.MostReceiptsADay, Day), send);
 
     private async Task<TryResult> SendAsync(int mostOfAll, Quota own, Func<Task<TryResult>> send)
     {

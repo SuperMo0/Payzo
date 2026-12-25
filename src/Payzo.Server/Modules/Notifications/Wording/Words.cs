@@ -113,7 +113,7 @@ internal sealed class ArabicWords(bool isTestMoney) : Words(isTestMoney)
 
     public override EmailText ReceiptForPaying(ReceiptFacts facts) => Receipt(facts, $"وصلت دفعتك بقيمة {Lira(facts.Amount)}", $"المال عند {Name(facts.Person)}.", isIncoming: false);
 
-    public override EmailText ReceiptForGetting(ReceiptFacts facts) => Receipt(facts, $"وصلتك {Lira(facts.Amount)} من {Name(facts.Person)}", "المال في حسابك.", isIncoming: true);
+    public override EmailText ReceiptForGetting(ReceiptFacts facts) => Receipt(facts, $"وصلتك {Lira(facts.Amount)}", "المال في حسابك.", isIncoming: true);
 
     public override EmailText ReceiptForComingBack(ReceiptFacts facts) =>
         Receipt(facts, $"عادت إليك {Lira(facts.Amount)}", "أعادها البنك الآخر، والمبلغ كله في حسابك من جديد.", isIncoming: false);
