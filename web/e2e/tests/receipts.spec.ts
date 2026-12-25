@@ -75,9 +75,14 @@ test("somebody adds an address with their PIN and the code from there, switches 
   const sent = await codeFrom(request, address)
   await code(page).fill(wrongCode(sent))
   await expect(receipts(page)).toContainText("الرمز غير صحيح")
+  await expect(receipts(page).getByRole("status")).toBeEmpty() // and nothing that sounds like a yes
+  await expect(receiptsSwitch(page)).toBeHidden()
+  expect((await onServer(page)).email).toBeNull()
   await code(page).fill(sent)
 
-  await expect(receipts(page).getByRole("status")).toContainText("تأكد عنوانك")
+  await expect(receipts(page).getByRole("status")).toContainText(
+    "تم تأكيد عنوانك",
+  )
   await expect(receiptsSwitch(page)).toBeChecked()
   await expect(code(page)).toBeHidden()
   await receiptsSwitch(page).tap()

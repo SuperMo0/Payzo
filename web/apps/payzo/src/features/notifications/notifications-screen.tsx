@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next"
 import { useGetNotifications } from "@/shared/api/generated/notifications"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
-import { useThisPhone } from "@/shared/notifications/use-this-phone"
+import { ASK, useThisPhone } from "@/shared/notifications/use-this-phone"
 import { Screen } from "@/shared/screen"
 import { AddAddress, type Draft } from "./add-address"
 import { Kinds } from "./kinds"
@@ -27,6 +27,7 @@ export function NotificationsScreen({
   const { t } = useTranslation()
   const notifications = useGetNotifications({
     query: {
+      ...ASK,
       refetchInterval: ({ state }) =>
         state.data?.newEmail?.code === "onItsWay" ? ASK_EVERY_MS : false,
     },
