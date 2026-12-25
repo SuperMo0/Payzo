@@ -60,7 +60,8 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
     [Fact]
     public async Task All_of_it_works_together()
     {
-        await using var carrying = server.StartCarrying(("ConnectionStrings:Payzo", new Npgsql.NpgsqlConnectionStringBuilder(server.AppDatabase) { Database = _stage.Name }.ConnectionString), ("Events:Prefix", _stage.Name));
+        var database = new Npgsql.NpgsqlConnectionStringBuilder(server.AppDatabase) { Database = _stage.Name }.ConnectionString;
+        await using var carrying = server.StartCarrying(("ConnectionStrings:Payzo", database), settings: ("Events:Prefix", _stage.Name));
         var (payer, recipient, phone) = await _stage.NewPairAsync();
 
         var payment = await (payer with { Browser = payer.Browser.Copy(carrying.Http) }).PayAsync(recipient, 50_000);
