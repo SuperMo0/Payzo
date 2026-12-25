@@ -9,7 +9,7 @@ namespace Payzo.Server.Events;
 /// Saves events, and nothing more. The worker publishes them (<see cref="PublishEvents"/>). So whoever saves something never
 /// waits for Kafka, and doesn't notice when it is down.
 /// </summary>
-internal sealed class Outbox(ICapPublisher events, IDispatcher dispatcher, Microsoft.Extensions.Options.IOptions<Payzo.Server.Database.ConnectionStrings> connections)
+internal sealed class Outbox(ICapPublisher events, IDispatcher dispatcher, Microsoft.Extensions.Options.IOptions<Payzo.Server.ConnectionStrings> connections)
 {
     /// <summary>
     /// Saves an event in the transaction of what it is about. So none is ever lost, and none is about something that wasn't saved.
