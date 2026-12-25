@@ -16,7 +16,8 @@ const LazyGuide = lazy(async () => ({
 
 /**
  * On Home: offers to add the app, until the person has looked at it or put it away. The next time they come, another offer can take
- * its place: never two at once, and never one right after the other.
+ * its place: never two at once, and never one right after the other. So whichever is there first stays until they come again, also if
+ * the browser says only then that it can add the app.
  */
 export function InstallOffer() {
   const { t } = useTranslation()
@@ -24,9 +25,13 @@ export function InstallOffer() {
   const [wasSeen] = useState(seen)
   const showNext = useLateOffer(({ show }) => show)
   const adding = useAdding()
+  const [isNext, setNext] = useState(false)
+  if (!isNext && showNext && (wasSeen || !adding.possible)) setNext(true)
   return (
     <>
-      {!seen && adding.possible ? (
+      {isNext ? (
+        showNext?.(<AddButton {...adding}>{t("install.how")}</AddButton>)
+      ) : !seen && adding.possible ? (
         <OfferCard
           title={t("install.title")}
           text={t("install.text")}
@@ -37,8 +42,6 @@ export function InstallOffer() {
             {t(adding.way === "question" ? "install.add" : "install.how")}
           </AddButton>
         </OfferCard>
-      ) : wasSeen || !adding.possible ? (
-        showNext?.(<AddButton {...adding}>{t("install.how")}</AddButton>)
       ) : null}
       <Guide {...adding} />
     </>

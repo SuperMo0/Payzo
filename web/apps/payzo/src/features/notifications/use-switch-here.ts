@@ -17,7 +17,7 @@ import { hideOffer } from "./seen"
 export function useSwitchHere() {
   const { t } = useTranslation()
   const wordsFor = useErrorWords()
-  const { isOn, isBlocked, pushKey, askAgain } = useThisPhone()
+  const { isOn, isBlocked, isUnasked, pushKey, askAgain } = useThisPhone()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<{ wanted: boolean; words: string }>()
 
@@ -40,7 +40,8 @@ export function useSwitchHere() {
       const answer = await (wanted ? switchOn(pushKey) : switchOff())
       if (answer === "unanswered")
         setFailed({ wanted, words: t("notify.here.unanswered") })
-      else hideOffer() // whoever has decided needs no offer on Home any more
+      // Whoever doesn't want them needs no offer on Home. Whoever does gets it back if they ever end without their doing.
+      else if (answer !== "on") hideOffer()
       await askAgain()
     } catch (error) {
       setFailed({ wanted, words: explain(error) })
@@ -53,6 +54,8 @@ export function useSwitchHere() {
     isOn,
     isBlocked,
     busy,
+    /** The browser's own question is there now. */
+    isAsking: busy && isUnasked,
     // An answer can get lost on the way back. If it turns out to have worked, nothing is wrong any more.
     problem: failed && failed.wanted !== isOn ? failed.words : undefined,
     change: (wanted: boolean) => void change(wanted),

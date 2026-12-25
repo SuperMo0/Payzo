@@ -11,7 +11,8 @@ import { useSwitchHere } from "./use-switch-here"
 /** Notifications on this phone: the switch, or why there is none and what helps. */
 export function ThisPhone({ howToAdd }: { howToAdd: ReactNode }) {
   const { t } = useTranslation()
-  const { isOn, isBlocked, busy, problem, change } = useSwitchHere()
+  const { isOn, isBlocked, busy, isAsking, problem, change } = useSwitchHere()
+  const now = isAsking ? "asking" : isOn ? "on" : "off"
 
   switch (whatItCan()) {
     case "install-first":
@@ -44,13 +45,19 @@ export function ThisPhone({ howToAdd }: { howToAdd: ReactNode }) {
         <FocusMovesOn>
           <Switch
             label={t("notify.here.switch")}
-            detail={t(
-              busy && !isOn
-                ? "notify.here.asking"
-                : isOn
-                  ? "notify.here.on"
-                  : "notify.here.off",
-            )}
+            // All three lie on top of each other, so that nothing below moves when another one shows.
+            detail={
+              <span className="grid">
+                {(["off", "asking", "on"] as const).map((one) => (
+                  <span
+                    key={one}
+                    className={`col-start-1 row-start-1 ${one === now ? "" : "invisible"}`}
+                  >
+                    {t(`notify.here.${one}`)}
+                  </span>
+                ))}
+              </span>
+            }
             checked={isOn === true}
             busy={busy}
             onCheckedChange={change}

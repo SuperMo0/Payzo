@@ -595,12 +595,45 @@ test("whoever opens the app without a connection needn't open it again: the rest
   await expect.poll(async () => (await onServer(page)).language).toBe("en")
 })
 
+test("the same for whoever loses it later, and changes the language then", async ({
+  context,
+  page,
+  phone,
+}) => {
+  await openAndKeep(page, PAGE)
+  await switchOn(page, phone)
+  await openAppAndWait(page, "/me")
+  await context.setOffline(true)
+  let lost = 0
+  page.on("requestfailed", (request) => {
+    if (request.url().endsWith("/api/v1/notifications")) lost++
+  })
+  await page.getByLabel("English").tap()
+  await expect(title(page)).toHaveText("Me")
+  await expect.poll(() => lost).toBe(3) // the page asks twice, and the app itself once
+  phone.move()
+
+  const sent = page.waitForRequest(
+    (request) => request.method() === "PUT" && request.url().endsWith("/phone"),
+  )
+  await context.setOffline(false)
+
+  expect((await sent).postDataJSON()).toMatchObject({
+    subscription: { endpoint: phone.subscription!.endpoint },
+  })
+  await expect.poll(async () => (await onServer(page)).language).toBe("en")
+})
+
 test("a browser that can't show notifications has no switch, and says so", async ({
   page,
 }) => {
+  // Like the one inside another app on Android, which can't be asked about permissions either.
   await page.addInitScript(() => {
     Reflect.deleteProperty(window, "PushManager")
+    Reflect.deleteProperty(Navigator.prototype, "permissions")
   })
+  await page.goto("/me")
+  await expect(row(page)).toContainText("غير مفعّلة على هذا الهاتف")
   await openPage(page)
   await expect(main(page)).toContainText(
     "لا يستطيع هذا الهاتف أو المتصفح عرض الإشعارات",
