@@ -175,6 +175,23 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         Assert.Equal(0, phone.Tries);
     }
 
+    /// <summary>A session also ends without anybody's signing out there. Then no server tells the worker, which has to look by itself.</summary>
+    [Theory]
+    [InlineData("delete from accounts.sessions where id = '{0}'")]
+    [InlineData("update accounts.sessions set last_used_at = now() - interval '91 days' where id = '{0}'")]
+    [InlineData("update accounts.sessions set signed_in_at = now() - interval '91 days' where id = '{0}'")]
+    public async Task Nothing_goes_to_a_phone_whose_session_is_over(string end)
+    {
+        var (payer, recipient, phone) = await _stage.NewPairAsync();
+        var id = await _stage.AskAsync("select id from notifications.phones order by added_at desc limit 1");
+
+        await _stage.AskAsync(end.Replace("{0}", id, StringComparison.Ordinal));
+        await _stage.IsHandledAsync(await _stage.PayAsync(payer, recipient, 100));
+
+        Assert.Equal(0, phone.Tries);
+        Assert.Equal("0", await _stage.AskAsync($"select count(*) from notifications.phones where id = '{id}'"));
+    }
+
     /// <summary>Whoever signed in last has the phone, also if the one before never signed out and the new one gets no notifications.</summary>
     [Fact]
     public async Task Nothing_goes_to_a_phone_on_which_somebody_else_has_signed_in()
