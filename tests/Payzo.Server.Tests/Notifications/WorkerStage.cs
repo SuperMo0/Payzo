@@ -24,6 +24,7 @@ internal sealed class WorkerStage : IAsyncDisposable
 {
     private readonly PayzoServer _all;
     private PayzoServer.RunningServer? _worker;
+    private int _movedAfter;
 
     private static int _addresses = Random.Shared.Next(1_000_000);
 
@@ -247,20 +248,26 @@ internal sealed class WorkerStage : IAsyncDisposable
         () => Task.FromResult($"The event about {payment} doesn't come {tries} times."));
 
     /// <summary>
-    /// The same while the worker's clock goes on, a minute at each look. A single step wouldn't do: the worker says only after an answer from when
-    /// on it tries again, and that can be after the step.
+    /// The same for something that needs several tries. Whenever the worker says that a try has failed, its clock moves by more than it ever waits
+    /// for the next one. Never before that: the worker says only after an answer from when on it tries again, and a try that is under way would run
+    /// out of time.
     /// </summary>
     public Task UntilLaterAsync(Func<bool> isSo, Func<string> otherwise) => UntilAsync(
         () =>
         {
-            if (!isSo())
+            var failed = Failed;
+            if (!isSo() && failed > _movedAfter)
             {
-                Clock.Advance(TimeSpan.FromMinutes(1));
+                _movedAfter = failed;
+                Clock.Advance(TimeSpan.FromMinutes(61));
             }
 
             return Task.FromResult(isSo());
         },
         () => Task.FromResult(otherwise()));
+
+    /// <summary>How many tries the worker has given up so far, to make them once more later.</summary>
+    public int Failed => Log.All.Count(line => line.StartsWith("Couldn't send message", StringComparison.Ordinal));
 
     /// <summary>Waits for a condition, and says what is there instead if it never comes.</summary>
     public static async Task UntilAsync(Func<Task<bool>> isSo, Func<Task<string>> otherwise)

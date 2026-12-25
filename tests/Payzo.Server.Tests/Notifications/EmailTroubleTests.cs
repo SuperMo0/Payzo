@@ -33,6 +33,10 @@ public sealed class EmailTroubleTests(PayzoServer server)
         await stage.IsHandledAsync(first);
         var second = await stage.PayAsync(payer, recipient, 200);
         await stage.MailAsync(address, 3);
+        // Before the clock moves, the worker has to have heard that it was taken.
+        await WorkerStage.UntilAsync(
+            async () => await stage.AskAsync("select count(*) from notifications.messages where phone_id is null and sent_at is not null") == "3",
+            () => Task.FromResult("The worker hasn't noted that the receipt was sent."));
         phone.Answers = null;
         stage.Clock.Advance(TimeSpan.FromMinutes(2));
         await stage.IsHandledAsync(second);
@@ -138,15 +142,13 @@ public sealed class EmailTroubleTests(PayzoServer server)
         // The worker gives this try up after 20 seconds. Then it waits for half a minute, or for a minute if too many have failed.
         async Task OnceMoreAsync(string to, int count)
         {
-            var failed = Failed();
+            var failed = stage.Failed;
             isLost = false;
             stage.Clock.Advance(TimeSpan.FromSeconds(21));
-            await WorkerStage.UntilAsync(() => Task.FromResult(Failed() > failed), () => Task.FromResult("The worker still waits for an answer."));
+            await WorkerStage.UntilAsync(() => Task.FromResult(stage.Failed > failed), () => Task.FromResult("The worker still waits for an answer."));
             stage.Clock.Advance(TimeSpan.FromSeconds(95));
             await stage.MailAsync(to, count);
         }
-
-        int Failed() => stage.Log.All.Count(line => line.Contains("Couldn't send message", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -232,7 +234,7 @@ public sealed class EmailTroubleTests(PayzoServer server)
         mail.OffersEncryption = false;
         var address = WorkerStage.NewAddress();
         await WorkerStage.AddEmailAsync(one, address);
-        await WorkerStage.UntilAsync(() => Task.FromResult(stage.Log.All.Any(line => line.Contains("Couldn't send message", StringComparison.Ordinal))), () => Task.FromResult("Nobody has tried."));
+        await WorkerStage.UntilAsync(() => Task.FromResult(stage.Failed > 0), () => Task.FromResult("Nobody has tried."));
         Assert.All(mail.Said, line => Assert.StartsWith("EHLO", line, StringComparison.Ordinal));
         mail.OffersEncryption = true;
         stage.Clock.Advance(TimeSpan.FromMinutes(1));
@@ -311,7 +313,7 @@ public sealed class EmailTroubleTests(PayzoServer server)
         var address = WorkerStage.NewAddress();
         stage.Mail.Answers = (_, _) => "421 4.3.2 Not now";
         await WorkerStage.AddEmailAsync(browser, address);
-        await WorkerStage.UntilAsync(() => Task.FromResult(stage.Log.All.Any(line => line.Contains("Couldn't send message", StringComparison.Ordinal))), () => Task.FromResult("Nobody has tried."));
+        await WorkerStage.UntilAsync(() => Task.FromResult(stage.Failed > 0), () => Task.FromResult("Nobody has tried."));
         Assert.Equal("onItsWay", (await WorkerStage.EmailsOfAsync(browser)).New.GetProperty("code").GetString());
 
         stage.Mail.Answers = null;
