@@ -70,7 +70,9 @@ export const keepInStep = () =>
       await endSubscription()
       throw error
     })
-    if ((await readBrowser()).permission === "granted")
+    const browser = await readBrowser()
+    if (!notifications.isOnHere && browser.isSubscribed) await endSubscription()
+    else if (browser.permission === "granted")
       await tellServer(notifications.pushKey)
     return notifications
   })
