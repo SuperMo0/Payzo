@@ -82,13 +82,58 @@ They follow RFC 8030, 8291 and 8292, through `Lib.Net.Http.WebPush`. It uses .NE
 
 **Our key** is `Keys:Push` (ADR 0002). A browser takes notifications only with the key that it was given when they were switched on. So a new key waits behind the old one for a release and then goes in front of it, and each app switches over the next time it opens.
 
-## The change from `payments.events`
+## Receipts by email
 
-Until this release the servers wrote events into `payments.events`, and nobody read them. `events.published` takes its place. While the release goes out, servers from before it still run, and can take the last step of a payment. They write only into the old table. **People are told all the same:** a trigger passes on what is written there, in the same transaction. What stood there before was about payments that people know of long since, and isn't passed on. The next release drops the table and the trigger.
+Whoever wants to can add an email address, and gets a receipt there when a payment of theirs is `completed`: the one who paid and the one who got it, each in their language. One more email goes out when money that somebody sent came back. For `settled` there is none, because a receipt says what is done. **Alerts by email,** for example about a new phone, would fit in here later. No ticket asks for them yet.
 
-Old servers work with everything else as before: this release adds tables and rights, and changes none that they use. One thing they don't do: if somebody else signs in on a phone through an old server, the first person's notifications go on coming there until the new one switches theirs on, or until the first session ends.
+A receipt says which way the money went, how much, the other person's full name, when (in Syrian time), the payment's number and where to find it in the app. It never has a balance, an account or the note. Its subject and its text say "test money" while the money isn't real.
 
-**A new user in the database.** `migrate` stops with a clear message if `payzo_worker` isn't there. On a developer's computer that happens once, with a database from before.
+### Who does what
+
+1. **The server takes the address,** with the PIN or Face ID, as for the account where money arrives. Otherwise whoever holds somebody's open phone for a minute could have all receipts sent to themselves. It saves the address in `new_emails`, and in the same transaction the event `notifications.email-code-wanted`, which names the customer and the code by their ids, and never the address.
+2. **The worker makes the code when it sends it,** and keeps only its keyed hash. So nothing that waits anywhere has the code in it, and no server gets the password for sending.
+3. **The person types the code,** and the server moves the address to `emails`. Until then, the address that was confirmed before stays in use. The code has six digits, lasts 10 minutes and allows 5 tries. It proves that somebody reads this mailbox, and nothing else: it signs nobody in and proves no phone number (ASVS 6.3.6).
+4. **The worker sends receipts** when it hears of a payment's step, the same event as for phones. It looks up the address right before it sends, so nothing goes to one that was taken away a moment ago.
+
+| Table | What is in it | The servers can | The worker can |
+|---|---|---|---|
+| `notifications.emails` | The confirmed address of each person who has one, whether they want receipts, and when it was refused for good | Everything | Read, and change `refused_at` |
+| `notifications.new_emails` | An address that nobody has confirmed yet, with the id, the state, the hash, the end and the tries of its code | Everything | Read, change `state`, `code_hash` and `code_ends_at`, and delete those older than a day, of all customers, without seeing them |
+| `notifications.notices` | As for phones. `about_id` is the payment or the code, and `channel` says whether it is for the phones or for the email | Nothing | As before |
+| `notifications.messages` | As for phones. An email has no `phone_id` | Nothing | As before |
+
+Both addresses are encrypted for their customer (ADR 0002), and both tables show each customer only their own row (ADR 0001). **No table says that two people have the same address,** and no code compares them. A family can share one, and nobody ever learns of it.
+
+### It must not become a way to write to strangers
+
+- **A person can ask for 5 codes a day,** and one a minute. The server counts that and says so.
+- **An address gets 3 codes a day,** whoever asks. The worker counts that, right before it sends, and the app only hears that the code couldn't be sent, as it does if the provider is down. If the server refused it, somebody could learn that others have asked for this address. What stands behind a plus sign counts as the same mailbox.
+- **All of Payzo sends 100 emails a day** (`Email:MostADay`), because a provider's free plan ends there. Then codes and receipts are dropped until the next day, at three at night in Damascus. They don't wait: on the next day they would take the place of the new ones. The payments are in the app all the same. The log says it once a day, as critical, and `payzo.emails.paused` counts each one.
+- **The email with the code** says that somebody has typed this address into Payzo, and that whoever didn't can ignore it. It names nobody.
+- **Nothing that somebody has typed stands in a subject or a header,** except for the address itself in `To`. MimeKit reads that and writes the headers. The HTML part escapes everything.
+- **An address is what MimeKit reads as exactly one mailbox,** with nothing around it, at most 254 letters, and at a real name on the internet: no `localhost` and no number of a computer. We have no rules of our own about what stands before the @. A name in other letters, such as `مثال.com`, is taken and kept in the form that every mail server knows (`xn--…`, RFC 5890). Before the @ only ASCII works, because the other letters need SMTPUTF8 (RFC 6531) on every server on the way, and many don't have it. Such an address is refused at once, instead of losing its emails later.
+
+### How it is sent
+
+With MailKit over SMTP, for a real provider and for the inbox of a developer's computer alike. Only the address, the user and the password differ (`Email:Server`). The connection is encrypted and the certificate checked, always: with TLS from the start (`smtps://`, port 465, which RFC 8314 prefers) or with STARTTLS (`smtp://`), and never without. Only the developer's inbox may do without, and outside of `Development` the worker doesn't start with that setting, nor without a password.
+
+| What | Then |
+|---|---|
+| **The provider is down, silent, slow, or says "not now"** (4xx), or it doesn't let us in | One try ends after 20 seconds. It is tried again like a notification: after about a minute, then after twice as long each time. After three failures in a row nobody asks for a minute. At most four emails are on their way at once, and the worker has twelve hands, so eight are always left for phones |
+| **An answer that never ends** | The same 20 seconds, and at most 64 KB of it are read |
+| **A code can't be sent for 10 minutes** | It is given up, and the app says so. Nobody waits for it any more |
+| **"Never" for this message** (5xx) | After three tries it is dropped, and the log says so |
+| **"Never" for this address** (5xx for the recipient) | Nothing goes there any more. The app says that the address takes no mail, until the person confirms it again or takes another one |
+| **The provider takes it, and the mailbox refuses it later** | We don't hear of it. Only the provider's own reports would say so (#58) |
+| **The worker dies between the provider's answer and our note** | The email goes out again. A receipt has the same `Message-ID` both times, and many mailboxes then show it once. A code gets a new one each time, and only the newest counts, which the email says |
+
+An email that can't be sent holds up no notification, and the other way round. Both use the same event, the same notices and the same tries.
+
+**An address that nobody confirms** is deleted a day after the last code was asked for. The worker looks every hour. **An address that the person takes away** is gone at once.
+
+### `payments.events` is gone
+
+The table from before `events.published` and its trigger were only there for servers from before this. Nothing runs in production yet, so there are none.
 
 ## Considered
 
