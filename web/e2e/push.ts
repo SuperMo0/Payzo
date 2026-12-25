@@ -63,6 +63,9 @@ export class PhoneBrowser {
   private readonly answers: ((permission: Permission) => void)[] = []
   private readonly page: Page
   private readonly session: CDPSession
+  private browser: CDPSession | undefined
+  /** What the browser calls the service worker of the app. */
+  private registrationId: string | undefined
   /** Whose notifications these are. A permission belongs to an address. */
   private readonly origin: string
 
@@ -76,6 +79,15 @@ export class PhoneBrowser {
     const context = page.context()
     const session = await context.newCDPSession(page)
     const it = new PhoneBrowser(page, session, origin)
+    session.on(
+      "ServiceWorker.workerRegistrationUpdated",
+      ({ registrations }) => {
+        for (const { scopeURL, isDeleted, registrationId } of registrations)
+          if (scopeURL === `${origin}/`)
+            it.registrationId = isDeleted ? undefined : registrationId
+      },
+    )
+    await session.send("ServiceWorker.enable")
     await context.exposeBinding(
       "personAnswers",
       async (_, wasTapped: boolean) => {
@@ -101,15 +113,15 @@ export class PhoneBrowser {
 
   /** Somebody changes it in the settings of their phone. */
   async set(permission: Permission) {
-    const browser = await this.page.context().browser()!.newBrowserCDPSession()
+    // Chromium takes it back as soon as this session ends, so there is one for the whole test.
+    this.browser ??= await this.page.context().browser()!.newBrowserCDPSession()
     const { targetInfo } = await this.session.send("Target.getTargetInfo")
-    await browser.send("Browser.setPermission", {
+    await this.browser.send("Browser.setPermission", {
       origin: this.origin,
       browserContextId: targetInfo.browserContextId,
       permission: { name: "notifications" },
       setting: permission,
     })
-    await browser.detach()
     // Then a browser forgets where they went.
     if (permission !== "granted") this.subscription = undefined
   }
@@ -139,24 +151,10 @@ export class PhoneBrowser {
 
   /** A message arrives from Google, and the browser wakes the service worker up for it. */
   async deliver(message: unknown) {
-    const { origin } = this
-    const registrationId = await new Promise<string>((found, failed) => {
-      this.session.on(
-        "ServiceWorker.workerRegistrationUpdated",
-        ({ registrations }) => {
-          const ours = registrations.find(
-            ({ scopeURL, isDeleted }) =>
-              scopeURL === `${origin}/` && !isDeleted,
-          )
-          if (ours) found(ours.registrationId)
-        },
-      )
-      this.session.send("ServiceWorker.enable").catch(failed)
-    })
-    await this.session.send("ServiceWorker.disable")
+    await expect.poll(() => this.registrationId).toBeDefined()
     await this.session.send("ServiceWorker.deliverPushMessage", {
-      origin,
-      registrationId,
+      origin: this.origin,
+      registrationId: this.registrationId!,
       data: typeof message === "string" ? message : JSON.stringify(message),
     })
   }

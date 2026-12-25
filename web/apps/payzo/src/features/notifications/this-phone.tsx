@@ -1,6 +1,5 @@
 import { Switch } from "@payzo/ui/switch"
 import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
-import { Loading, Skeleton } from "@payzo/ui/loading"
 import { type ReactNode, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { isInstalled } from "@/shared/installed"
@@ -28,12 +27,6 @@ export function ThisPhone({ howToAdd }: { howToAdd: ReactNode }) {
       return <p>{t("notify.here.nothing")}</p>
     default:
   }
-  if (isOn === undefined)
-    return (
-      <Loading>
-        <Skeleton className="h-11" />
-      </Loading>
-    )
   return (
     <>
       {isBlocked ? (
@@ -58,7 +51,7 @@ export function ThisPhone({ howToAdd }: { howToAdd: ReactNode }) {
                   ? "notify.here.on"
                   : "notify.here.off",
             )}
-            checked={isOn}
+            checked={isOn === true}
             busy={busy}
             onCheckedChange={change}
           />

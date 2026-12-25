@@ -646,6 +646,7 @@
     "back": "Back to Me"
   },
   "notify": {
+    "title": "Notifications and receipts",
     "here": {
       "switch": "Notifications from Payzo",
       "turnOn": "Turn on notifications",

@@ -338,6 +338,56 @@ test("a second window that opens in the middle of it doesn't undo it", async ({
   expect((await onServer(page)).isOnHere).toBe(true)
 })
 
+test("while another window hangs, a tap says so instead of waiting in silence", async ({
+  context,
+  page,
+  phone,
+}) => {
+  await openPage(page)
+  const other = await context.newPage()
+  await other.goto("/manifest.webmanifest")
+  await other.evaluate(() => {
+    void navigator.locks.request(
+      "payzo.notifications",
+      () => new Promise(() => undefined),
+    )
+  })
+
+  await switchHere(page).tap()
+  await phone.answer("granted")
+  await expect(alert(page)).toContainText("نافذة أخرى من بايزو", {
+    timeout: 8_000,
+  })
+  await expect(switchHere(page)).not.toBeChecked()
+  expect(phone.subscription).toBeUndefined()
+
+  await other.close()
+  await switchHere(page).tap()
+  await expect(switchHere(page)).toBeChecked()
+})
+
+test("a start of the app that Payzo doesn't answer changes nothing", async ({
+  page,
+  phone,
+}) => {
+  await openPage(page)
+  await switchOn(page, phone)
+  const NOTIFICATIONS = "**/api/v1/notifications"
+  for (const answer of ["refused", "lost"] as const) {
+    await page.route(NOTIFICATIONS, (route) =>
+      answer === "lost" ? route.abort() : route.fulfill({ status: 500 }),
+    )
+    const asked = page.waitForRequest(NOTIFICATIONS)
+    await page.goto("/")
+    await asked
+    await page.waitForLoadState("networkidle")
+    expect(phone.subscription, answer).toBeDefined()
+    await page.unroute(NOTIFICATIONS)
+  }
+  await openPage(page)
+  await expect(switchHere(page)).toBeChecked()
+})
+
 test("a locked app asks for the PIN first, and the start of the app waits for that", async ({
   page,
   phone,
@@ -493,9 +543,9 @@ test.describe("the offer on Home", () => {
     await page.goto("/")
     await card(page).getByRole("button", { name: "تشغيل الإشعارات" }).dblclick()
     await phone.answer("granted")
-    await expect(main(page).getByRole("status")).toContainText(
-      "الإشعارات مفعّلة",
-    )
+    await expect(
+      main(page).getByRole("status").filter({ hasText: "الإشعارات مفعّلة" }),
+    ).toBeVisible()
     expect(phone.asked).toEqual(["after a tap"])
     expect((await onServer(page)).isOnHere).toBe(true)
 
@@ -561,6 +611,9 @@ test.describe("the offer on Home", () => {
 
       await page.getByRole("button", { name: "إخفاء" }).tap()
       await expect(install).toBeHidden()
+      await expect(card(page)).toBeHidden() // one offer at a time is enough
+
+      await openAppAndWait(page)
       await expect(card(page)).toContainText(
         "تصل الإشعارات إلى تطبيق بايزو على الشاشة الرئيسية فقط",
       )

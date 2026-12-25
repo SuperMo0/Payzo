@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 import { useGetNotifications } from "@/shared/api/generated/notifications"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
+import { useThisPhone } from "@/shared/notifications/use-this-phone"
 import { Screen } from "@/shared/screen"
 import { AddAddress, type Draft } from "./add-address"
 import { Kinds } from "./kinds"
@@ -35,6 +36,8 @@ export function NotificationsScreen({
   const [draft, setDraft] = useState<Draft>()
   const [wasAdded, setWasAdded] = useState(false)
   const { data } = notifications
+  // The browser answers a moment after the server or before it. The page waits for both, so that nothing moves under a finger.
+  const { isOn } = useThisPhone()
 
   if (draft && data)
     return (
@@ -52,8 +55,8 @@ export function NotificationsScreen({
       />
     )
   return (
-    <Screen title={t("me.notifications.title")} back="/me">
-      {data ? (
+    <Screen title={t("notify.title")} back="/me">
+      {data && isOn !== undefined ? (
         <div className="flex flex-col gap-3">
           <Part title={t("notify.here.title")}>
             <ThisPhone howToAdd={howToAdd} />

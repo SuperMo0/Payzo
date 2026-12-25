@@ -28,7 +28,10 @@ export function Switch({
           {label}
         </span>
         {detail ? (
-          <span id={`${id}-detail`} className="block text-sm text-muted">
+          <span
+            id={`${id}-detail`}
+            className="block text-sm text-pretty text-muted"
+          >
             {detail}
           </span>
         ) : null}

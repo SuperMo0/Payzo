@@ -165,9 +165,11 @@ for (const address of [
   "https://payzo.example.evil.example/activity/1",
   "//evil.example/activity/1",
   "javascript:alert(1)",
+  "/me/pin", // ours, but nothing that Payzo sends
+  "/activity/1/../../me/pin",
   "",
 ])
-  test(`a tap never leads out of Payzo: "${address}"`, async ({
+  test(`a tap leads to a payment or to the list of them, whatever the message says: "${address}"`, async ({
     baseURL,
     context,
     page,

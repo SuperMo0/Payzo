@@ -56,7 +56,7 @@ export function NotificationsOffer({ howToAdd }: { howToAdd: ReactNode }) {
           }}
         >
           {needsApp ? (
-            <div className="grid">{howToAdd}</div>
+            howToAdd
           ) : saidNo ? (
             <Link
               to="/me/notifications"

@@ -134,7 +134,11 @@ function AddButton({
 function FocusMovesOn({ children }: { children: ReactNode }) {
   const place = useRef<HTMLDivElement>(null)
   useFocusOnContentAfter(place)
-  return <div ref={place}>{children}</div>
+  return (
+    <div ref={place} className="grid">
+      {children}
+    </div>
+  )
 }
 
 /** Fetched after the first tap. It stays afterwards, so that it can close smoothly. */
