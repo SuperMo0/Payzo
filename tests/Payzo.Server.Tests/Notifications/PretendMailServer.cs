@@ -36,7 +36,8 @@ internal sealed partial record ReceivedEmail(string To, string Raw)
     /// <summary>The six digits in it.</summary>
     public string Code => SixDigits.Match(Text).Value;
 
-    public string? Header(string name) => _read.Headers[name];
+    /// <remarks>MimeKit counts those that begin with "Content-" to what is below them.</remarks>
+    public string? Header(string name) => _read.Headers[name] ?? _read.Body!.Headers[name];
 
     [GeneratedRegex("(?<![0-9])[0-9]{6}(?![0-9])")]
     private static partial Regex SixDigits { get; }

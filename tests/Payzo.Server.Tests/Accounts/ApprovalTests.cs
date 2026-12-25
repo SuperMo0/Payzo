@@ -348,7 +348,8 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
             var refused = endpoint.Split(" /api/v1") switch
             {
                 ["POST", var address] => await payer.Browser.PostWithKeyAsync(address, body),
-                ["PUT", var address] => await payer.Browser.SendAsync(HttpMethod.Put, address, JsonElement.Parse(body)),
+                // On another phone: after five wrong PINs, one says that the person has to sign in again.
+                ["PUT", var address] => await _phone.SendAsync(HttpMethod.Put, address, JsonElement.Parse(body)),
                 _ => throw new NotSupportedException(endpoint),
             };
             Assert.Equal((endpoint, "wrong-pin"), (endpoint, refused.Problem));

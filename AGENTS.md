@@ -36,7 +36,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/
 
 ## Commands
 
-- Start everything: `docker compose up --build --wait`. The app is on http://localhost:8080, the traces are on http://localhost:3000, and the test bank is on http://test-bank.localhost:8090. Sign-in codes appear at http://localhost:8080/api/v1/developer/inbox, and notifications at http://localhost:8025. If `migrate` says that PostgreSQL has no user `payzo_worker`, the database is from before it: run `docker compose down --volumes` once, which deletes it.
+- Start everything: `docker compose up --build --wait`. The app is on http://localhost:8080, the traces are on http://localhost:3000, and the test bank is on http://test-bank.localhost:8090. Sign-in codes appear at http://localhost:8080/api/v1/developer/inbox, and notifications and emails at http://localhost:8025. If `migrate` says that PostgreSQL has no user `payzo_worker`, the database is from before it: run `docker compose down --volumes` once, which deletes it.
 - Server: `dotnet test`, which needs Node too, and `dotnet format --verify-no-changes`.
 - Web, in `web/`: `pnpm install` once, then `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test:unit`, `pnpm build`, and after it `pnpm size`, which checks the limits of what a phone downloads.
 - Component gallery, in `web/`: `pnpm gallery` opens it, and `pnpm test:gallery` tests it.

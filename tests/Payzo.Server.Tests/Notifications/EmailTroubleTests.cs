@@ -187,6 +187,11 @@ public sealed class EmailTroubleTests(PayzoServer server)
         Assert.False((await WorkerStage.EmailsOfAsync(recipient.Browser)).Email.GetProperty("takesMail").GetBoolean());
         Assert.DoesNotContain(stage.Log.All, line => line.Contains(address, StringComparison.OrdinalIgnoreCase)); // the provider has said it in its answer
 
+        // By now the worker is hours ahead, and would take a new code for one that nobody waits for any more.
+        await stage.StopWorkerAsync();
+        stage.Clock.AdjustTime(DateTimeOffset.UtcNow);
+        await stage.StartWorkerAsync();
+
         // Somebody mistypes theirs, and hears it at once.
         await WorkerStage.AddEmailAsync(payer.Browser, address);
         await WorkerStage.UntilCodeIsAsync(payer.Browser, "refused");
@@ -195,9 +200,6 @@ public sealed class EmailTroubleTests(PayzoServer server)
         // It is there again.
         stage.Mail.Answers = null;
         await using var later = stage.StartServer(new FakeTimeProvider(DateTimeOffset.UtcNow.AddMinutes(1)));
-        await stage.StopWorkerAsync();
-        stage.Clock.AdjustTime(DateTimeOffset.UtcNow); // by now it is hours ahead, and would take the code for one that nobody waits for
-        await stage.StartWorkerAsync();
         await stage.GetReceiptsAsync(recipient.Browser.Copy(later.Http), address);
         Assert.True((await WorkerStage.EmailsOfAsync(recipient.Browser)).Email.GetProperty("takesMail").GetBoolean());
         await stage.PayAsync(payer, recipient, 400);

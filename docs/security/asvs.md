@@ -9,7 +9,8 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
 | Every query has parameters; none is put together from text | 1.2.4 | every ticket | CodeQL |
-| What people write is plain text, never HTML | 1.2.1, 1.3.1 | #34, #38, #40 | `PayTests.cs`, for notes |
+| What people write is plain text, never HTML | 1.2.1, 1.3.1 | #34, #38, #39, #40 | `PayTests.cs`, for notes; `EmailTests.cs`, for names in emails |
+| Nobody can add a header, another recipient or a command to an email | 1.3.11 | #39 | `EmailTests.cs` |
 | QR codes are read strictly: format, checksum, length | 1.3.3, 2.2.1 | #41 | |
 | Bank messages are checked against their schema, with external entities off | 1.5.1 | #32, #34, #36 | `BalanceMessageTests.cs`, for balances; `PaymentCodeTests.cs` and `PaymentGatewayTests.cs`, for payments |
 | The server checks every field again, and refuses fields it doesn't know | 2.2.1, 2.2.2, 15.3.3 | every ticket | `ErrorTests.cs`, and the tests of each endpoint |
@@ -18,7 +19,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | A payment is saved whole or not at all | 2.3.3 | #34 | `PayTests.cs`, `CarryingTests.cs` |
 | Money moves in entries that add up to zero, one after the other, and the database refuses to change one | 2.3.3, 15.4.2 | #34 | `LedgerTests.cs`, `LedgerExampleTests.cs` |
 | Two staff members for unfreezing, recalls, limits, fees, shops and stuck payments | 2.3.5 | #46 to #50 | |
-| Bots are held off when codes are sent and names looked up | 2.4.1 | #30, #34 | `BotCheckTests.cs`, `CodeLimitTests.cs`, for codes; `RecipientTests.cs`, for names |
+| Bots are held off when codes are sent and names looked up | 2.4.1 | #30, #34, #39 | `BotCheckTests.cs`, `CodeLimitTests.cs`, for codes; `RecipientTests.cs`, for names; `EmailTests.cs` and `EmailTroubleTests.cs`, for emails |
 
 ## The app in the browser (V3)
 
@@ -58,17 +59,17 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | **Different:** changing the PIN needs the old one, or Face ID instead (ADR 0003 says why) | 6.2.2, 6.2.3 | #31 | `ApprovalTests.cs`, `journeys.spec.ts` |
 | Staff need a second factor | 6.3.3 | #45 | |
 | An alert after a new phone, a new PIN or a recovery | 6.3.5, 6.3.7 | #43 | |
-| An email never proves who somebody is | 6.3.6 | #30 | `ICodeSender.cs`, `KeysTests.cs` |
+| An email never proves who somebody is | 6.3.6 | #30, #39 | `ICodeSender.cs`, `KeysTests.cs`; `EmailTests.cs`: a code by email changes nothing about who is signed in |
 | Known and unknown numbers get the same answer, in the same time | 6.3.8 | #29 | `SameAnswerTests.cs` |
 | Getting back in is as strict as getting in | 6.4.3, 6.4.4 | #43 | |
-| Codes: random, 6 digits, for one sign-in, once, 5 minutes, 5 tries | 6.5.1, 6.5.3 to 6.5.5, 6.6.2, 6.6.3 | #29 | `CodeTests.cs` |
+| Codes: random, 6 digits, for one sign-in, once, 5 minutes, 5 tries. Those by email are for one address and last 10 minutes | 6.5.1, 6.5.3 to 6.5.5, 6.6.2, 6.6.3 | #29, #39 | `CodeTests.cs`; `EmailTests.cs` |
 | Before SMS is switched on: another way is offered, and its risks are known | 6.6.1 | #30 | `InfobipSms.cs`, `SmsTests.cs`: off, and never alone. What has to be true first stands at the setting |
 | **Different:** a session lasts 30 days without use, 90 at most, but locks after 5 minutes without use (ADR 0003 says why) | 7.1.1, 7.3.1, 7.3.2 | #29, #31 | `SessionTests.cs`, `LockTests.cs` |
 | The session id is random, new at each sign-in, and useless after signing out | 7.2.2, 7.2.3, 7.4.1 | #29 | `SessionTests.cs` |
 | **Different:** signing in again doesn't end the session before it, and unlocking keeps its key (ADR 0003 says why) | 7.2.4 | #29, #31 | `SessionTests.cs` |
 | Closing or freezing an account ends its sessions | 7.4.2 | #44, #46 | |
 | People see their phones and can sign them out | 7.4.3, 7.5.2 | #43 | |
-| A fresh approval for payments and for changing how to sign in | 7.5.1, 7.5.3 | #31, #32, #33, #34, #35 | `LinkTests.cs`, for linking a bank account; `RemoveAccountTests.cs` and `SeveralAccountsTests.cs`, for removing one and for where money arrives; `ApprovalTests.cs`: for the PIN and Face ID, and that no code can go on without one; `PayTests.cs` and `SealTests.cs`: a payment needs the approval of exactly what was shown |
+| A fresh approval for payments, for changing how to sign in and for where receipts go | 7.5.1, 7.5.3 | #31, #32, #33, #34, #35, #39 | `EmailTests.cs`, for an email address; `LinkTests.cs`, for linking a bank account; `RemoveAccountTests.cs` and `SeveralAccountsTests.cs`, for removing one and for where money arrives; `ApprovalTests.cs`: for the PIN and Face ID, and that no code can go on without one; `PayTests.cs` and `SealTests.cs`: a payment needs the approval of exactly what was shown |
 
 ## Who may do what (V8)
 
@@ -98,23 +99,23 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| TLS on every connection that leaves a machine, also to the database | 12.1.1, 12.2.1, 12.3.1 to 12.3.4 | #58 | |
+| TLS on every connection that leaves a machine, also to the database | 12.1.1, 12.2.1, 12.3.1 to 12.3.4 | #39, #58 | `EmailTroubleTests.cs`: no email without it, or with a certificate that nobody has signed |
 | Payzo and the banks show each other certificates | 12.1.3, 12.3.5 | #32, #58 | `GatewayTests.cs`, `web/e2e/tests/bank-door.spec.ts` |
 | The server's database role can do only what a migration grants, and the worker has a role of its own with less | 13.2.2 | #25, #39 | `deploy/postgres/init.sql`; `KeptMessageTests.cs`: it adds messages of banks and can't read them; `EventTests.cs` |
 | Payzo calls only addresses from its own settings. Where a browser names one, only those of the known push services count, and no redirect is followed | 1.3.6, 13.2.4, 15.3.2 | #39 | `NotificationTests.cs`, for phones |
 | Secrets come from Secret Manager, and signing keys never leave KMS | 13.3.1 to 13.3.4 | #45, #58 | |
-| The worker gets no key for banks and nothing for signing in | 13.3.2 | #39 | `KeysTests.cs` |
+| The worker gets no key for banks and nothing for signing in, and the servers not the password for sending emails | 13.3.2 | #39 | `KeysTests.cs` |
 | Production has no debug pages, and nothing of ours that watches it is public | 13.4.2, 13.4.5 | #56, #58 | |
 
 ## Personal data (V14)
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| It is encrypted in the database, also emails, notes, bank messages and the addresses of phones | 14.2.4 | #29, #31, #32, #34, #36, #39 | `EncryptionTests.cs`, for names, numbers and PINs, `PasskeyTests.cs`; `LinkedAccountTests.cs`, for bank accounts; `PayTests.cs`, for payments and notes; `KeptMessageTests.cs`, for the messages of banks; `NotificationTests.cs`, for the addresses of phones |
+| It is encrypted in the database, also emails, notes, bank messages and the addresses of phones | 14.2.4 | #29, #31, #32, #34, #36, #39 | `EncryptionTests.cs`, for names, numbers and PINs, `PasskeyTests.cs`; `LinkedAccountTests.cs`, for bank accounts; `PayTests.cs`, for payments and notes; `KeptMessageTests.cs`, for the messages of banks; `NotificationTests.cs`, for the addresses of phones; `EmailTests.cs`, for email addresses |
 | It is never in an address | 14.2.1 | every ticket | `personal-data.spec.ts`, `LinkTests.cs`, `paying.spec.ts` |
 | Account numbers, and for staff also names, are masked until there is a reason | 14.2.6 | #34, #45 | `PayTests.cs`: only the last four digits, and only of one's own |
 | Answers aren't stored, and nothing personal stays in the browser, or on the screen of a locked app | 14.3.1 to 14.3.3 | #28, #31, #32, #60 | `offline.spec.ts`, `session.spec.ts`, `lock.spec.ts`, `balance.spec.ts`, `paying.spec.ts` |
-| A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #33, #44, #61 | `UnusedPermissionTests.cs` and `RemoveAccountTests.cs`, for the tokens of bank accounts |
+| A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #33, #39, #44, #61 | `UnusedPermissionTests.cs` and `RemoveAccountTests.cs`, for the tokens of bank accounts; `EmailTroubleTests.cs`, for email addresses that nobody confirms |
 
 ## Our code and its parts (V15)
 
@@ -132,7 +133,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | Signing in, refusals, approvals and staff actions are recorded | 16.3.1 to 16.3.3 | #29, #31, #34, #45 | `SignInLogTests.cs`, for signing in, unlocking and approving; `PayTests.cs`, for what the audit log keeps of a payment; `PaymentLogTests.cs`, for how many went over a limit |
 | Nobody can change the audit log unnoticed (ADR 0006) | 16.4.2, 16.4.3 | #45 | |
 | Errors tell strangers nothing about the inside | 16.5.1, 16.5.4 | #25 | `ErrorTests.cs` |
-| When a bank, Telegram, Redis or Kafka fails, nothing is guessed or let through | 16.5.2, 16.5.3 | #30, #32, #36, #39 | `TelegramTests.cs`, for Telegram; `BalanceTests.cs` and `balance.spec.ts`, for a bank that is silent; `EndingTests.cs`, for a payment at a bank that is slow or silent; `EventTests.cs` and `NotificationTests.cs`, for Kafka and whoever carries notifications |
+| When a bank, Telegram, Redis or Kafka fails, nothing is guessed or let through | 16.5.2, 16.5.3 | #30, #32, #36, #39 | `TelegramTests.cs`, for Telegram; `BalanceTests.cs` and `balance.spec.ts`, for a bank that is silent; `EndingTests.cs`, for a payment at a bank that is slow or silent; `EventTests.cs` and `NotificationTests.cs`, for Kafka and whoever carries notifications; `EmailTroubleTests.cs`, for the provider of our emails |
 
 V17 is about video calls (WebRTC), which Payzo doesn't have.
 

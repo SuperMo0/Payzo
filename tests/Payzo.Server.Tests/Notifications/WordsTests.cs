@@ -36,6 +36,47 @@ public sealed class WordsTests
         }
     }
 
+    /// <summary>The same for emails. The one with the code isn't about money, but whoever gets it should know that all of this is only tried out.</summary>
+    [Theory]
+    [InlineData("ar", "أموال تجريبية")]
+    [InlineData("en", "test money")]
+    public void Test_money_is_called_that_in_every_email(string language, string expected)
+    {
+        var facts = new ReceiptFacts(150_000, "Lama", "019b2f3a000070008000000000000001", new(2026, 12, 25, 9, 5, 0), new(2026, 12, 25, 9, 7, 0), new("https://payzo.example/activity/1"));
+        foreach (var write in (Func<Words, EmailText>[])[words => words.ReceiptForGetting(facts), words => words.ReceiptForPaying(facts), words => words.ReceiptForComingBack(facts), words => words.ConfirmAddress("123456")])
+        {
+            var (test, real) = (write(Words.In(language, isTestMoney: true)), write(Words.In(language, isTestMoney: false)));
+            Assert.Contains(expected, AllOf(test), StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(expected, AllOf(real), StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Lama", test.Subject, StringComparison.Ordinal);
+            if (test.Code is null)
+            {
+                Assert.StartsWith(expected, test.Subject, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        static string AllOf(EmailText text) => string.Join('\n', [text.Subject, text.Title, text.Note, .. text.Paragraphs, .. text.AfterCode, .. text.Footer]);
+    }
+
+    /// <summary>Months as people in Syria call them. The server's image knows no languages, so these are written by hand.</summary>
+    [Theory]
+    [InlineData("ar", 1, "2 كانون الثاني 2027، 00:05")]
+    [InlineData("ar", 2, "2 شباط 2027، 00:05")]
+    [InlineData("ar", 3, "2 آذار 2027، 00:05")]
+    [InlineData("ar", 4, "2 نيسان 2027، 00:05")]
+    [InlineData("ar", 5, "2 أيار 2027، 00:05")]
+    [InlineData("ar", 6, "2 حزيران 2027، 00:05")]
+    [InlineData("ar", 7, "2 تموز 2027، 00:05")]
+    [InlineData("ar", 8, "2 آب 2027، 00:05")]
+    [InlineData("ar", 9, "2 أيلول 2027، 00:05")]
+    [InlineData("ar", 10, "2 تشرين الأول 2027، 00:05")]
+    [InlineData("ar", 11, "2 تشرين الثاني 2027، 00:05")]
+    [InlineData("ar", 12, "2 كانون الأول 2027، 00:05")]
+    [InlineData("en", 9, "2 September 2027, 00:05")]
+    public void Days_are_written_as_in_the_app(string language, int month, string expected) => Assert.Contains(
+        Words.In(language, isTestMoney: true).ReceiptForGetting(new(100, "Lama", "019b", new(2027, month, 2, 0, 5, 0), null, new("https://payzo.example/activity/1"))).Facts,
+        fact => fact.Value == expected);
+
     /// <summary>The example in RFC 8291, section 5. If the tests read notifications wrongly, they would prove nothing.</summary>
     [Fact]
     public void The_pretend_phone_reads_the_example_of_the_standard()

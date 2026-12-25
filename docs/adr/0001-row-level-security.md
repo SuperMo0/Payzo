@@ -26,6 +26,8 @@ This is all that `payzo_worker` can do. `RowLevelSecurityTests` compares it with
 | `accounts.sessions` | Read `id`, `customer_id`, `signed_in_at` and `last_used_at` of that customer's |
 | `notifications.choices` | Read that customer's |
 | `notifications.phones`, `phone_addresses` | Read and delete, of phones only that customer's |
+| `notifications.emails` | Read that customer's, and change `refused_at` |
+| `notifications.new_emails` | Read that customer's, change `state`, `code_hash` and `code_ends_at`, and delete. Of all other customers, it can delete the rows that are older than a day, and see none |
 | `notifications.notices` | Read, add and delete that customer's |
 | `notifications.messages` | Read and add that customer's, and change `tries`, `not_before`, `sent_at` and `dropped_at` |
 | `events.published` | Read and delete, and change `Content`, `Retries`, `ExpiresAt` and `StatusName`: CAP writes into these what became of an event |
@@ -34,7 +36,9 @@ This is all that `payzo_worker` can do. `RowLevelSecurityTests` compares it with
 
 So it reaches no PIN, no cookie, no phone number, no ledger, and of a bank account only the last digits in a record, and changes nothing about a payment. The servers, for their part, can only add events, and can't read them or see whom the worker told what.
 
-**What stays: whoever takes the worker over can read a lot.** The events of the last 7 days have the ids of their payments, each of these leads to two people, and the worker can name any customer. So one after the other they can read all records of everybody who paid or was paid in that week: who, how much, when, the note and the last digits of the account. The worker has the certificate that opens these names and notes, because it writes the messages. It can also send notifications to those people. A server that was taken over reads as much of anybody who uses it. What protects the worker is that nobody can talk to it: it has no endpoints and takes only events and the short answers of four push services. And it gets no key for banks, so it can neither pay nor speak in Payzo's name to a bank (`Keys.Validator`).
+**The fifth door is only for deleting.** An email address that nobody has confirmed goes after a day, whoever it belongs to. `unconfirmed_for_a_day` on `new_emails` lets the worker delete those, and counts by the database's own clock. PostgreSQL asks for the right to see a row as soon as a `delete` names one of its columns, and the worker has none for these. So `ForgetNewEmails` says only `delete from notifications.new_emails`, which looks like all of them and deletes the old ones.
+
+**What stays: whoever takes the worker over can read a lot.** The events of the last 7 days have the ids of their payments, each of these leads to two people, and the worker can name any customer. So one after the other they can read all records of everybody who paid or was paid in that week: who, how much, when, the note and the last digits of the account. The worker has the certificate that opens these names and notes, because it writes the messages. It can also read the email address of anybody who has added one, and send notifications and emails to those people. A server that was taken over reads as much of anybody who uses it. What protects the worker is that nobody can talk to it: it has no endpoints and takes only events and the short answers of four push services and of the provider that sends our emails. And it gets no key for banks, so it can neither pay nor speak in Payzo's name to a bank (`Keys.Validator`).
 
 ## Considered
 

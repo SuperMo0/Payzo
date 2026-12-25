@@ -503,7 +503,8 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
 
         await _stage.GetReceiptsAsync(browser);
 
-        Assert.Equal((before, cookies), (await _stage.AskAsync(sessions), browser.Cookies));
+        Assert.Equal(before, await _stage.AskAsync(sessions));
+        Assert.Equal(cookies, browser.Cookies);
     }
 
     private static (HttpStatusCode Status, string? Problem) Of(Answer answer) => (answer.Status, answer.Problem);

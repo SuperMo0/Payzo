@@ -171,13 +171,13 @@ public sealed class TroubleTests(PayzoServer server)
         var (payer, recipient, phone) = await stage.NewPairAsync();
         await stage.IsHandledAsync(await stage.PayAsync(payer, recipient, 100));
         Assert.Single(phone.Got);
-        Assert.Equal("2 1", await CountAsync());
+        Assert.Equal("4 1", await CountAsync()); // one for each of the two, about their phones and about an email that neither has
 
         stage.Clock.Advance(TimeSpan.FromDays(61));
         var later = await stage.PayAsync(payer, recipient, 200);
         await stage.IsHandledAsync(later);
 
-        Assert.Equal("2 0", await CountAsync()); // nobody is signed in any more after 61 days without the app
+        Assert.Equal("4 0", await CountAsync()); // nobody is signed in any more after 61 days without the app
         Assert.Equal($"{later}", await stage.AskAsync("select string_agg(distinct payment_id::text, ' ') from notifications.notices"));
 
         Task<string> CountAsync() => stage.AskAsync("select concat_ws(' ', (select count(*) from notifications.notices), (select count(*) from notifications.messages))");

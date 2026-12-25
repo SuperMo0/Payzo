@@ -4,7 +4,7 @@
 #
 #   http://localhost:8080   the app
 #   http://localhost:3000   Grafana: traces, metrics and logs
-#   http://localhost:8025   the inbox: every notification that would go to a phone
+#   http://localhost:8025   the inbox: every email, and every notification that would go to a phone
 #
 # The app sends people to the test bank by itself, at http://test-bank.localhost:8090.
 #
@@ -108,6 +108,7 @@ services:
       ConnectionStrings__Kafka: kafka:9092
       OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4317
       Push__Inbox: smtp://inbox:1025
+      Email__Server__Address: smtp://inbox:1025
 
   # One small server, without another one that has a copy. What it loses, the database still has for a week:
   #
@@ -135,7 +136,7 @@ services:
       timeout: 3s
       retries: 60
 
-  # Takes every message of the worker, and shows them. Nothing leaves this computer.
+  # Takes every notification and every email of the worker, and shows them. Nothing leaves this computer.
   inbox:
     image: axllent/mailpit:v1.35
     restart: unless-stopped
