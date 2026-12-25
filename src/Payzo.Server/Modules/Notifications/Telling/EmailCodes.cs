@@ -92,7 +92,7 @@ internal sealed class EmailCodes(
         });
         switch (result.Outcome)
         {
-            case TryOutcome.Taken or TryOutcome.TooMany:
+            case TryOutcome.Taken:
                 await ChangeAsync(added.CodeId, CodeState.Sent, CancellationToken.None);
                 break;
             case TryOutcome.Gone:

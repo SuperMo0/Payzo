@@ -38,14 +38,14 @@ internal sealed class EmailQuota(RateLimits limits, EmailSecrets secrets, IOptio
         }
 
         var result = await send();
-        if (result.Outcome is TryOutcome.Failed or TryOutcome.NotWanted)
+        if (result.Outcome is TryOutcome.Failed or TryOutcome.NotWanted or TryOutcome.Unanswered)
         {
             await limits.GiveBackAsync(inAll);
         }
 
         // For the provider a refusal counts too, but no mailbox gets fuller by it. If it counted here, an address that is always refused would one day
         // look as if codes went there, and that would tell of whoever has asked for it before.
-        if (result.Outcome is not (TryOutcome.Taken or TryOutcome.Unanswered))
+        if (result.Outcome is not TryOutcome.Taken)
         {
             await limits.GiveBackAsync(inOwn);
         }
