@@ -88,12 +88,7 @@ public sealed class TroubleTests(PayzoServer server)
         phone.Answers = response => response.StatusCode = StatusCodes.Status413PayloadTooLarge;
 
         var payment = await stage.PayAsync(payer, recipient, 100);
-        for (var tries = 1; tries <= 3; tries++)
-        {
-            await WorkerStage.UntilAsync(() => Task.FromResult(phone.Tries >= tries), () => Task.FromResult($"There were only {phone.Tries} tries."));
-            stage.Clock.Advance(TimeSpan.FromHours(1));
-        }
-
+        await stage.UntilLaterAsync(() => phone.Tries >= 3, () => $"There were only {phone.Tries} tries.");
         await stage.IsHandledAsync(payment);
         Assert.Equal(3, phone.Tries);
 
@@ -178,7 +173,7 @@ public sealed class TroubleTests(PayzoServer server)
         await stage.IsHandledAsync(later);
 
         Assert.Equal("4 0", await CountAsync()); // nobody is signed in any more after 61 days without the app
-        Assert.Equal($"{later}", await stage.AskAsync("select string_agg(distinct payment_id::text, ' ') from notifications.notices"));
+        Assert.Equal($"{later}", await stage.AskAsync("select string_agg(distinct about_id::text, ' ') from notifications.notices"));
 
         Task<string> CountAsync() => stage.AskAsync("select concat_ws(' ', (select count(*) from notifications.notices), (select count(*) from notifications.messages))");
     }

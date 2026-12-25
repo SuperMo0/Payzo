@@ -7,7 +7,11 @@ using Payzo.Server.Operations;
 namespace Payzo.Server.Modules.Notifications.Emails;
 
 /// <param name="Address">What the person typed.</param>
-internal sealed record EmailOptionsRequest([property: JsonRequired, MaxLength(1000)] string Address);
+internal sealed record EmailOptionsRequest([property: JsonRequired, MaxLength(1000)] string Address)
+{
+    /// <summary>Never the address, so it can't end up in a log by accident.</summary>
+    public override string ToString() => "****";
+}
 
 /// <param name="Address">What the person typed. The same as in the question for Face ID.</param>
 internal sealed record AddEmailRequest([property: JsonRequired, MaxLength(1000)] string Address) : Proof;

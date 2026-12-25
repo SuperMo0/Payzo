@@ -28,7 +28,12 @@ internal sealed class EmailSecrets(PersonalDataEncryption encryption, KeyedHash 
         && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(expected), Encoding.ASCII.GetBytes(HashOfCode(email.CodeId, digits)));
 
     /// <summary>For counting how many emails go to a mailbox.</summary>
-    public string HashOfMailbox(string address) => hash.Of("email-limit", EmailAddress.MailboxOf(address));
+    /// <param name="address">Any way to write it.</param>
+    /// <param name="askedBy">
+    /// If only what this person asks for is counted. Then it is another one for each person, so that nothing in Redis says that two of them have the
+    /// same address.
+    /// </param>
+    public string HashOfMailbox(string address, Guid? askedBy = null) => hash.Of("email-limit", $"{askedBy}/{EmailAddress.MailboxOf(address)}");
 
     /// <summary>For what somebody approves. It stands in the log, so it is another one for each customer, also for the same address.</summary>
     public string HashForApproval(string address, Guid customer) => hash.Of("email-approval", $"{customer}/{address}");

@@ -18,7 +18,7 @@ internal sealed class EmailSettings : IValidatableObject
     [Range(1, 1_000_000)]
     public int MostADay { get; init; } = 100;
 
-    /// <summary>How many of these only codes can use. Without a code nobody can add an address, however many receipts go out.</summary>
+    /// <summary>How many of these, the last ones of the day, only codes can use. Without a code nobody can add an address, however many receipts go out.</summary>
     [Range(0, 1_000_000)]
     public int KeptForCodes { get; init; } = 20;
 

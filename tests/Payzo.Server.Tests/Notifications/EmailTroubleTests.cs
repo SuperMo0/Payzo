@@ -91,7 +91,8 @@ public sealed class EmailTroubleTests(PayzoServer server)
         await WorkerStage.GotAsync(phone, 14);
         Assert.InRange(stage.Mail.MostOpen, 1, 4);
 
-        // Nobody waits for longer than twenty seconds.
+        // It is well again. Whoever still waits for an answer from before gives up after twenty seconds.
+        stage.Mail.Answers = null;
         if (answer == PretendMailServer.Silence)
         {
             Assert.InRange(stage.Mail.Open, 1, 4);
@@ -100,15 +101,8 @@ public sealed class EmailTroubleTests(PayzoServer server)
 
         await WorkerStage.UntilAsync(() => Task.FromResult(stage.Mail.Open == 0), () => Task.FromResult($"{stage.Mail.Open} connections are still open."));
 
-        // It is well again, and all receipts come.
-        stage.Mail.Answers = null;
-        await WorkerStage.UntilAsync(
-            () =>
-            {
-                stage.Clock.Advance(TimeSpan.FromMinutes(1));
-                return Task.FromResult(stage.Mail.To(address).Length == 15);
-            },
-            () => Task.FromResult($"{stage.Mail.To(address).Length} emails came."));
+        // And all receipts come.
+        await stage.UntilLaterAsync(() => stage.Mail.To(address).Length == 15, () => $"{stage.Mail.To(address).Length} emails came.");
         Assert.Equal(15, stage.Mail.To(address).Select(email => email.Header("Message-Id")).Distinct().Count());
     }
 
@@ -127,7 +121,6 @@ public sealed class EmailTroubleTests(PayzoServer server)
         stage.Mail.Answers = (command, _) => command == "." && isLost ? PretendMailServer.Silence : null;
         await stage.PayAsync(payer, recipient, 100);
         await stage.MailAsync(address, 2);
-        isLost = false;
         await OnceMoreAsync(address, 3);
         var receipts = stage.Mail.To(address)[1..];
         Assert.Equal(receipts[0].Header("Message-Id"), receipts[1].Header("Message-Id"));
@@ -137,19 +130,23 @@ public sealed class EmailTroubleTests(PayzoServer server)
         var other = WorkerStage.NewAddress();
         await WorkerStage.AddEmailAsync(payer.Browser, other);
         await stage.MailAsync(other);
-        isLost = false;
         await OnceMoreAsync(other, 2);
         var codes = stage.Mail.To(other);
         Assert.NotEqual(codes[0].Header("Message-Id"), codes[1].Header("Message-Id"));
         Assert.Equal(HttpStatusCode.NoContent, (await WorkerStage.TypeCodeAsync(payer.Browser, codes[1].Code)).Status);
 
-        Task OnceMoreAsync(string to, int count) => WorkerStage.UntilAsync(
-            () =>
-            {
-                stage.Clock.Advance(TimeSpan.FromSeconds(25));
-                return Task.FromResult(stage.Mail.To(to).Length == count);
-            },
-            () => Task.FromResult($"{stage.Mail.To(to).Length} emails came."));
+        // The worker gives this try up after 20 seconds. Then it waits for half a minute, or for a minute if too many have failed.
+        async Task OnceMoreAsync(string to, int count)
+        {
+            var failed = Failed();
+            isLost = false;
+            stage.Clock.Advance(TimeSpan.FromSeconds(21));
+            await WorkerStage.UntilAsync(() => Task.FromResult(Failed() > failed), () => Task.FromResult("The worker still waits for an answer."));
+            stage.Clock.Advance(TimeSpan.FromSeconds(95));
+            await stage.MailAsync(to, count);
+        }
+
+        int Failed() => stage.Log.All.Count(line => line.Contains("Couldn't send message", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -169,13 +166,10 @@ public sealed class EmailTroubleTests(PayzoServer server)
         {
             stage.Mail.Answers = (command, _) => command == "RCPT" ? refusal : null;
             var refused = await stage.PayAsync(payer, recipient, 100);
-            await UntilTriesAsync(triesBefore + 1);
-            stage.Clock.Advance(TimeSpan.FromHours(1));
-            await UntilTriesAsync(triesBefore + 2);
-            stage.Clock.Advance(TimeSpan.FromHours(1));
-            await UntilTriesAsync(triesBefore + 3);
-            await stage.IsHandledAsync(refused);
             triesBefore += 3;
+            await stage.UntilLaterAsync(() => stage.Mail.TriesFor(address) >= triesBefore, () => $"There were only {stage.Mail.TriesFor(address)} tries, and not {triesBefore}.");
+            await stage.IsHandledAsync(refused);
+            Assert.Equal(triesBefore, stage.Mail.TriesFor(address));
             Assert.True((await WorkerStage.EmailsOfAsync(recipient.Browser)).Email.GetProperty("takesMail").GetBoolean(), refusal);
         }
 
@@ -204,9 +198,6 @@ public sealed class EmailTroubleTests(PayzoServer server)
         Assert.True((await WorkerStage.EmailsOfAsync(recipient.Browser)).Email.GetProperty("takesMail").GetBoolean());
         await stage.PayAsync(payer, recipient, 400);
         Assert.Contains("\u20664\u2069", (await stage.MailAsync(address, 3))[2].Subject, StringComparison.Ordinal);
-
-        Task UntilTriesAsync(int tries) => WorkerStage.UntilAsync(
-            () => Task.FromResult(stage.Mail.TriesFor(address) >= tries), () => Task.FromResult($"There were only {stage.Mail.TriesFor(address)} tries, and not {tries}."));
     }
 
     /// <summary>What is wrong with our own account concerns every email, and somebody repairs it. So nothing is lost meanwhile.</summary>
@@ -223,21 +214,9 @@ public sealed class EmailTroubleTests(PayzoServer server)
         var tries = 0;
         stage.Mail.Answers = (command, _) => command == at && Interlocked.Increment(ref tries) > 0 ? answer : null;
         await stage.PayAsync(payer, recipient, 100);
-        await WorkerStage.UntilAsync(
-            () =>
-            {
-                stage.Clock.Advance(TimeSpan.FromMinutes(1));
-                return Task.FromResult(tries >= 5);
-            },
-            () => Task.FromResult($"There were only {tries} tries."));
+        await stage.UntilLaterAsync(() => tries >= 5, () => $"There were only {tries} tries.");
         stage.Mail.Answers = null;
-        await WorkerStage.UntilAsync(
-            () =>
-            {
-                stage.Clock.Advance(TimeSpan.FromMinutes(1));
-                return Task.FromResult(stage.Mail.To(address).Length == 2);
-            },
-            () => Task.FromResult("The receipt didn't come."));
+        await stage.UntilLaterAsync(() => stage.Mail.To(address).Length == 2, () => "The receipt didn't come.");
         Assert.True((await WorkerStage.EmailsOfAsync(recipient.Browser)).Email.GetProperty("takesMail").GetBoolean());
     }
 

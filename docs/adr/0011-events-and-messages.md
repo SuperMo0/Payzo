@@ -104,7 +104,7 @@ Switching receipts off and taking the address away need no PIN.
 | `notifications.notices` | As for phones. `about_id` is the payment or the code, and `channel` says whether it is for the phones or for the email | Nothing | As for phones |
 | `notifications.messages` | As for phones. An email has no `phone_id` | Nothing | As for phones |
 
-Both addresses are encrypted for their customer (ADR 0002), and both tables show each customer only their own row (ADR 0001). **Nothing in the database says that two people have the same address.** A family can share one, and nobody is told.
+Both addresses are encrypted for their customer (ADR 0002), and both tables show each customer only their own row (ADR 0001). **Nothing in the database says that two people have the same address,** and nothing in Redis, where the limits are counted. A family can share one, and nobody is told.
 
 `about_id` was called `payment_id` before. A migration otherwise never renames a column in one go. This one could, because no release ran anywhere yet.
 
@@ -115,20 +115,20 @@ Both addresses are encrypted for their customer (ADR 0002), and both tables show
 | Codes that a person can ask for | 5 a day, 3 a day for one address, one a minute | The server, and it says so |
 | Codes that go to an address, whoever asks | 3 a day | The worker, right before it sends |
 | Receipts for a person | 30 a day | The worker |
-| All emails of Payzo | 100 a day, of which 20 are only for codes | The worker |
+| All emails of Payzo | 100 a day, of which the last 20 are only for codes | The worker |
 
-All are settings (`Email`). A day is one of the clock in UTC, which ends at three at night in Damascus.
+All but the one for a minute are settings (`Email`). A day is one of the clock in UTC, which ends at three at night in Damascus.
 
 - **What others have asked for the same address** the app never says. It hears only that the code couldn't be sent, which is also so when the provider is down. **What stays:** if this happens to somebody again and again, they can guess it.
 - **What stands behind a plus sign** counts as the same mailbox, and so do capital letters. Gmail also ignores dots, and we don't know that about an address. So one person can send up to 5 codes a day to somebody with dots in their address.
-- **100 a day,** because a provider's free plan often ends there. **Raise it before inviting many people** (`Email:MostADay`). Some are kept for codes, because without a code nobody can add an address. When a day's are used up, the rest is dropped and doesn't wait: on the next day it would take the place of the new ones. The payments are in the app all the same. The log says it once a day, as critical, and `payzo.emails.paused` counts each one. A person who got their 30 is no news for anybody.
+- **100 a day,** because a provider's free plan often ends there. **Raise it before inviting many people** (`Email:MostADay`). The last ones are kept for codes, because without a code nobody can add an address. When a day's are used up, the rest is dropped and doesn't wait: on the next day it would take the place of the new ones. The payments are in the app all the same. The log says it once a day, as critical, and `payzo.emails.paused` counts each one. A person who got their 30 is no news for anybody.
 - **The email with the code** says that somebody has typed this address into Payzo, and that whoever didn't can ignore it. It names nobody.
 - **Nothing that somebody has typed stands in a subject or a header,** except for the address itself in `To`. MimeKit reads that and writes the headers. The HTML part escapes everything.
 - **An address is what MimeKit reads as exactly one mailbox,** with nothing around it, at most 254 letters, and at a name on the internet: no `localhost` and no number of a computer. We have no rules of our own about what stands before the @. A domain in other letters, such as `مثال.com`, is taken and kept in the form that every mail server knows (`xn--…`, RFC 5890). Before the @ only ASCII works, because the other letters need SMTPUTF8 (RFC 6531) on every server on the way, and many don't have it. Such an address is refused at once, instead of losing its emails later.
 
 ### How it is sent
 
-With MailKit over SMTP, for a real provider and for the inbox of a developer's computer alike. Only the address, the user, the password and the sender differ (`Email:Server`). The connection is encrypted and the certificate checked: with TLS from the start (`smtps://`, port 465, which RFC 8314 prefers) or with STARTTLS (`smtp://`), and never without. Only the developer's inbox may do without. Outside of `Development` the worker doesn't start with that setting, nor without a password.
+With MailKit over SMTP, for a real provider and for the inbox of a developer's computer alike. Only the address, the user, the password and the sender differ (`Email:Server`). The connection is encrypted and the certificate checked: with TLS from the start (`smtps://`, port 465, which RFC 8314 prefers) or with STARTTLS (`smtp://`), and never without. Only the developer's inbox may do without. Outside of `Development` the worker doesn't start with that setting, nor without a password. MailKit also asks whoever signed the certificate whether it was withdrawn, so the worker has to reach their address too (#58).
 
 | What | Then |
 |---|---|

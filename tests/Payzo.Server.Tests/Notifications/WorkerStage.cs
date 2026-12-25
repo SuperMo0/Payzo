@@ -246,6 +246,22 @@ internal sealed class WorkerStage : IAsyncDisposable
         async () => await AskAsync($"""select max("Retries") >= {tries} from events.received where "Content" like '%{payment}","Step":"completed"%'""") == "True",
         () => Task.FromResult($"The event about {payment} doesn't come {tries} times."));
 
+    /// <summary>
+    /// The same while the worker's clock goes on, a minute at each look. A single step wouldn't do: the worker says only after an answer from when
+    /// on it tries again, and that can be after the step.
+    /// </summary>
+    public Task UntilLaterAsync(Func<bool> isSo, Func<string> otherwise) => UntilAsync(
+        () =>
+        {
+            if (!isSo())
+            {
+                Clock.Advance(TimeSpan.FromMinutes(1));
+            }
+
+            return Task.FromResult(isSo());
+        },
+        () => Task.FromResult(otherwise()));
+
     /// <summary>Waits for a condition, and says what is there instead if it never comes.</summary>
     public static async Task UntilAsync(Func<Task<bool>> isSo, Func<Task<string>> otherwise)
     {

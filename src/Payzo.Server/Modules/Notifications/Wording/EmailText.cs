@@ -28,7 +28,11 @@ internal sealed record EmailText(string Subject, string Title, string? Note)
 
 /// <param name="Name">What it is, such as "When".</param>
 /// <param name="IsCode">Letters and digits that are always read from left to right.</param>
-internal sealed record EmailFact(string Name, string Value, bool IsCode = false);
+internal sealed record EmailFact(string Name, string Value, bool IsCode = false)
+{
+    /// <summary>Never what it says: it can be somebody's name.</summary>
+    public override string ToString() => Name;
+}
 
 /// <param name="Words">What stands on it.</param>
 /// <param name="Address">Always a page of our own.</param>

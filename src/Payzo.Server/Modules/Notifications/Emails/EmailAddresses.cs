@@ -157,7 +157,7 @@ internal sealed class EmailAddresses(
     {
         var counted = await limits.TakeAllAsync(
             new($"email-codes/{customer.Id}", settings.Value.MostCodesADay, Day),
-            new($"email-codes/{customer.Id}/{secrets.HashOfMailbox(address)}", settings.Value.MostCodesADayToAddress, Day),
+            new($"email-codes/{customer.Id}/{secrets.HashOfMailbox(address, customer.Id)}", settings.Value.MostCodesADayToAddress, Day),
             new($"email-codes/{customer.Id}", 1, Minute));
         return counted.FirstOrDefault(limit => !limit.IsAllowed);
     }
