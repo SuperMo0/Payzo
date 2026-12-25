@@ -21,7 +21,7 @@
     <PackageVersion Include="Sodium.Core" Version="1.4.1" />
   </ItemGroup>
   <ItemGroup Label="Banks">
-    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.23.0" />
+    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
     <PackageVersion Include="OpenIddict.Client.AspNetCore" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.Client.DataProtection" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.Client.SystemNetHttp" Version="7.10.1" />
