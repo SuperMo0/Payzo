@@ -3,6 +3,7 @@ import { lockOnServer, refuse, signUp, tapPin } from "../customer.ts"
 import { inInbox } from "../inbox.ts"
 import { payQuietly, somebodyElse, withBank } from "../paying.ts"
 import { newKey, onServer, test } from "../push.ts"
+import { openAndKeep } from "../release-server.ts"
 
 // Only the whole Chromium has notifications. The small one of the other tests says no to everything.
 test.use({ channel: "chromium" })
@@ -153,7 +154,7 @@ test("without a connection the switch stays where it was, and says what to do", 
   page,
   phone,
 }) => {
-  await openPage(page)
+  await openAndKeep(page, PAGE)
   await context.setOffline(true)
   await switchHere(page).tap()
   await phone.answer("granted")
@@ -449,12 +450,12 @@ test("messages follow the language of the app, also if that didn't get through a
   page,
 }) => {
   await openAppAndWait(page, "/me")
-  await page.getByText("English").tap()
+  await page.getByLabel("English").tap()
   await expect(title(page)).toHaveText("Me")
   await expect.poll(async () => (await onServer(page)).language).toBe("en")
 
   await context.setOffline(true)
-  await page.getByText("العربية").tap()
+  await page.getByLabel("العربية").tap()
   await expect(title(page)).toHaveText("ملفي")
   await context.setOffline(false)
   await openAppAndWait(page)

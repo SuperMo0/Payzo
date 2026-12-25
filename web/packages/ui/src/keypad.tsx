@@ -102,7 +102,8 @@ export function Keypad({
           )}
         >
           {children}
-          <div id={noteId} className="mt-3 text-muted empty:hidden">
+          {/* An email address in it is one long word, which breaks only if this can't grow. */}
+          <div id={noteId} className="mt-3 max-w-full text-muted empty:hidden">
             {error ? (
               <span role="alert" className="font-bold text-danger">
                 {error}

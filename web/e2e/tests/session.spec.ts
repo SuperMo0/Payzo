@@ -172,6 +172,8 @@ for (const [when, next] of [
   }) => {
     await page.goto("/")
     await expect(title(page)).toHaveText(HOME)
+    // The app also asks something by itself after its first screen, and would hear of it then.
+    await page.waitForLoadState("networkidle")
     const cookie = await sessionCookie(context)
     await request.delete("/api/v1/session", withCopyOf(cookie))
 

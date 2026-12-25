@@ -64,7 +64,7 @@ export class PhoneBrowser {
   private readonly page: Page
   private readonly session: CDPSession
   private browser: CDPSession | undefined
-  /** What the browser calls the service worker of the app. */
+  /** What the browser calls the service worker of the app, once that can take messages. */
   private registrationId: string | undefined
   /** Whose notifications these are. A permission belongs to an address. */
   private readonly origin: string
@@ -79,14 +79,12 @@ export class PhoneBrowser {
     const context = page.context()
     const session = await context.newCDPSession(page)
     const it = new PhoneBrowser(page, session, origin)
-    session.on(
-      "ServiceWorker.workerRegistrationUpdated",
-      ({ registrations }) => {
-        for (const { scopeURL, isDeleted, registrationId } of registrations)
-          if (scopeURL === `${origin}/`)
-            it.registrationId = isDeleted ? undefined : registrationId
-      },
-    )
+    // Only once it is active: until then the browser throws a message away.
+    session.on("ServiceWorker.workerVersionUpdated", ({ versions }) => {
+      for (const { scriptURL, status, registrationId } of versions)
+        if (scriptURL === `${origin}/sw.js` && status === "activated")
+          it.registrationId = registrationId
+    })
     await session.send("ServiceWorker.enable")
     await context.exposeBinding(
       "personAnswers",
