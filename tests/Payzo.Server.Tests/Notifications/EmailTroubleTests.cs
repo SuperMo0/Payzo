@@ -230,13 +230,12 @@ public sealed class EmailTroubleTests(PayzoServer server)
         await using var stage = await WorkerStage.StartAsync(server, "payzo_mail_in_the_open", mail);
         var (one, other) = (await SignUpAsync(stage), await SignUpAsync(stage));
 
-        // Somebody in between takes the offer to encrypt away.
-        mail.OffersEncryption = false;
+        mail.IsOverheard = true;
         var address = WorkerStage.NewAddress();
         await WorkerStage.AddEmailAsync(one, address);
         await WorkerStage.UntilAsync(() => Task.FromResult(stage.Failed > 0), () => Task.FromResult("Nobody has tried."));
         Assert.All(mail.Said, line => Assert.StartsWith("EHLO", line, StringComparison.Ordinal));
-        mail.OffersEncryption = true;
+        mail.IsOverheard = false;
         stage.Clock.Advance(TimeSpan.FromMinutes(1));
         await stage.MailAsync(address);
 

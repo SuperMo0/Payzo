@@ -94,8 +94,11 @@ internal sealed class PretendMailServer : IAsyncDisposable
     /// <remarks>It gets the command and what stands behind it. The end of an email is the command <c>.</c>, and the greeting an empty one.</remarks>
     public Func<string, string, string?>? Answers { get; set; }
 
-    /// <summary>Whether STARTTLS is offered at all.</summary>
-    public bool OffersEncryption { get; set; } = true;
+    /// <summary>
+    /// Whether somebody stands in between who takes the offer to encrypt away, and is happy with everything that comes without: a password and
+    /// an email.
+    /// </summary>
+    public bool IsOverheard { get; set; }
 
     /// <summary>Everything that it was told, also without an email in the end. Never the password: that would be in here in plain text.</summary>
     public string[] Said => [.. _said];
@@ -167,10 +170,10 @@ internal sealed class PretendMailServer : IAsyncDisposable
             var usual = command switch
             {
                 "EHLO" => string.Join("\r\n", (string[])
-                    ["250-mail.example", .. isEncrypted ? (string[])["250-AUTH PLAIN"] : OffersEncryption ? ["250-STARTTLS"] : [], "250-ENHANCEDSTATUSCODES", "250-8BITMIME", "250 SIZE 1000000"]),
-                "STARTTLS" when !isEncrypted => "220 2.0.0 Go on",
-                "AUTH" when isEncrypted => IsPassword(rest) ? "235 2.7.0 Welcome" : "535 5.7.8 Wrong user or password",
-                "MAIL" when !isEncrypted => "530 5.7.0 Must issue a STARTTLS command first",
+                    ["250-mail.example", isEncrypted || IsOverheard ? "250-AUTH PLAIN" : "250-STARTTLS", "250-ENHANCEDSTATUSCODES", "250-8BITMIME", "250 SIZE 1000000"]),
+                "STARTTLS" when !isEncrypted && !IsOverheard => "220 2.0.0 Go on",
+                "AUTH" when isEncrypted || IsOverheard => IsPassword(rest) ? "235 2.7.0 Welcome" : "535 5.7.8 Wrong user or password",
+                "MAIL" when !isEncrypted && !IsOverheard => "530 5.7.0 Must issue a STARTTLS command first",
                 "MAIL" when !isKnown => "530 5.7.0 Who are you?",
                 "MAIL" => "250 2.1.0 Ok",
                 "RCPT" when hasSender => "250 2.1.5 Ok",
