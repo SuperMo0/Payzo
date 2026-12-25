@@ -68,6 +68,7 @@ internal sealed class EmailAddresses(
             """,
             cancellationToken);
         await database.SetLanguageAsync(customer.Id, language, cancellationToken);
+        await database.Database.ExecuteSqlAsync($"insert into notifications.emails (customer_id, address, confirmed_at) values ({customer.Id}, {secrets.Lock(address, customer.Id).Value}, {time.GetUtcNow()}) on conflict (customer_id) do update set address = excluded.address", cancellationToken);
         await outbox.AddAsync(database.Database, new EmailCodeWanted(customer.Id, code), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return null;
