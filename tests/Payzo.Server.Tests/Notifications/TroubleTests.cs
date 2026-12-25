@@ -37,17 +37,18 @@ public sealed class TroubleTests(PayzoServer server)
     public async Task Eight_answers_that_never_end_hold_up_nobody()
     {
         await using var stage = await WorkerStage.StartAsync(server, "payzo_endless_answers");
-        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        // Two of them, because nobody can type their PIN more than ten times in a minute.
+        var (payers, recipient) = (new[] { await stage.NewPersonAsync(), await stage.NewPersonAsync() }, await stage.NewPersonAsync());
         var phone = await stage.SwitchOnAsync(recipient, phone: stage.Push.NewPhone("web.push.apple.com"));
         (phone.Answers, phone.NeverStopsTalking) = (response => response.StatusCode = StatusCodes.Status503ServiceUnavailable, true);
         for (var tries = 1; tries <= 8; tries++)
         {
-            await stage.PayAsync(payer, recipient, 100 * tries);
+            await stage.PayAsync(payers[tries % 2], recipient, 100 * tries);
             await WorkerStage.UntilAsync(() => Task.FromResult(phone.Tries >= tries), () => Task.FromResult($"There were only {phone.Tries} tries."));
         }
 
         var (_, other, good) = await stage.NewPairAsync();
-        await stage.PayAsync(payer, other, 900);
+        await stage.PayAsync(payers[0], other, 900);
 
         Assert.Single(await WorkerStage.GotAsync(good));
     }
