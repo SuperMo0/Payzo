@@ -21,7 +21,7 @@ internal sealed class PublishEvents(IDataStorage storage, IMessageSender kafka, 
     private static readonly TimeSpan CountEvery = TimeSpan.FromSeconds(10);
 
     /// <summary>While Kafka is down. Finding that out takes some seconds as well.</summary>
-    private static readonly TimeSpan WaitForKafka = TimeSpan.FromHours(5);
+    private static readonly TimeSpan WaitForKafka = TimeSpan.FromSeconds(5);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
