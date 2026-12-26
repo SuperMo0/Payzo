@@ -16,7 +16,7 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225100814_DropOldEvents";
+    public override string LastMigrationId => "20261225231006_AddArrivals";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -114,6 +114,10 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_records");
+
+                b.HasIndex("CustomerId", "ChangedAt")
+                    .HasDatabaseName("ix_records_customer_id_changed_at")
+                    .HasFilter("state = 'returned' or (is_incoming and state in ('settled', 'completed'))");
 
                 b.HasIndex("CustomerId", "Id")
                     .HasDatabaseName("ix_records_customer_id_id");

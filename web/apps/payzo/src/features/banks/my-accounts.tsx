@@ -11,6 +11,7 @@ import { useGetLinkedAccounts } from "@/shared/api/generated/linked-accounts"
 import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { problemOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
+import { mainAccount } from "@/shared/balance"
 import "@/shared/i18n/customer-words"
 import { ArrivesNowhere } from "./account-detail"
 import { AccountRow, LargeBalance } from "./balance"
@@ -41,8 +42,8 @@ export function MyAccounts({ actions, children }: MyAccountsProps) {
       />
     )
   const all = accounts.data ?? []
-  // The one that others send money to. If there is none, `ArrivesNowhere` says so, and the oldest stands there.
-  const main = all.find(({ receives }) => receives) ?? all[0]
+  // If none of them gets money, `ArrivesNowhere` says so.
+  const main = mainAccount(all)
   const others = all.filter((account) => account !== main)
   return (
     <>

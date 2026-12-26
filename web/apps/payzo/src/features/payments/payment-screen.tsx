@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next"
 import { problemOf, refusalOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
 import { TopRow } from "@/shared/top-row"
+import { ArrivedPage } from "./arrived-page"
 import { usePayment } from "./asking"
 import { type Kind, kindOf } from "./kind"
 import { OutcomePage } from "./outcome-page"
@@ -26,8 +27,16 @@ export function PaymentScreen({ id }: { id: string }) {
   if (kind && !first) setFirst(kind)
   return (
     <>
-      {payment.data ? (
-        <OutcomePage payment={payment.data} back={back} />
+      {payment.data && kind ? (
+        kind === "received" ? (
+          <ArrivedPage
+            payment={payment.data}
+            back={back}
+            isNow={first !== kind}
+          />
+        ) : (
+          <OutcomePage payment={payment.data} kind={kind} back={back} />
+        )
       ) : (
         <>
           <TopRow back={back} />

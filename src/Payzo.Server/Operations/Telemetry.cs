@@ -28,8 +28,10 @@ internal static class Telemetry
         var telemetry = builder.Services.AddOpenTelemetry()
             .ConfigureResource(resource => resource.AddService(builder.IsWorker() ? "payzo-worker" : "payzo-server"))
             .WithTracing(tracing => tracing
+                // Every open app asks for arrivals every few seconds. A trace of each would be more than all others together. The metrics
+                // count them, with how long they took and what went wrong.
                 .AddAspNetCoreInstrumentation(options =>
-                    options.Filter = context => !context.Request.Path.StartsWithSegments("/health"))
+                    options.Filter = context => !context.Request.Path.StartsWithSegments("/health") && !context.Request.Path.StartsWithSegments("/api/v1/arrivals"))
                 .AddSource("System.Net.Http") // the calls to others: their address, never what was sent
                 .AddNpgsql())
             .WithMetrics(metrics => metrics

@@ -8,6 +8,7 @@ import { openAndKeep } from "../release-server.ts"
 test.use({ channel: "chromium" })
 
 const PAYMENT = `/activity/${idOf(0)}`
+const ARRIVED = /^وصلتك من\s*لمى حداد$/
 const title = (page: Page) => page.getByRole("heading", { level: 1 })
 
 /** No window of the app is open any more, and its service worker knows that. */
@@ -104,7 +105,7 @@ test("a tap brings the open app to the front and to the payment, without loading
 
   expect(did).toEqual({ opened: [], broughtToFront: 1 })
   await expect(page).toHaveURL(PAYMENT)
-  await expect(title(page)).toHaveText("وصلتك")
+  await expect(title(page)).toHaveText(ARRIVED)
   expect(await page.evaluate("window.isTheSame")).toBe(true)
   expect(await phone.shown()).toEqual([])
 })
@@ -132,7 +133,7 @@ test("a window that takes a while to wake up isn't loaded again", async ({
   await phone.tapNotification()
 
   await expect(page).toHaveURL(PAYMENT)
-  await expect(title(page)).toHaveText("وصلتك")
+  await expect(title(page)).toHaveText(ARRIVED)
   expect(await page.evaluate("window.isTheSame")).toBe(true)
 })
 
@@ -167,7 +168,7 @@ test("a window that can't answer is loaded at the payment", async ({
   await phone.tapNotification()
 
   await expect(page).toHaveURL(PAYMENT)
-  await expect(title(page)).toHaveText("وصلتك")
+  await expect(title(page)).toHaveText(ARRIVED)
 })
 
 test("a window that is closed before it answers is replaced by a new one", async ({
@@ -227,7 +228,7 @@ test("a tap on a locked phone leads to the PIN, and then to the payment", async 
   await expect(title(page)).toHaveText("اكتب رقمك السري لفتح بايزو")
   await expect(page.getByText("لمى حداد")).toBeHidden()
   await tapPin(page)
-  await expect(title(page)).toHaveText("وصلتك")
+  await expect(title(page)).toHaveText(ARRIVED)
   await expect(page).toHaveURL(PAYMENT)
 })
 

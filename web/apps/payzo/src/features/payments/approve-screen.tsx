@@ -36,7 +36,7 @@ import { recordError } from "@/shared/telemetry/record-error"
 import { TopRow } from "@/shared/top-row"
 import "@/shared/i18n/customer-words"
 import { usePayment } from "./asking"
-import { kindOf } from "./kind"
+import { kindOfMine } from "./kind"
 import { PaymentsLocked } from "./may-pay"
 import { fallOut, rememberPin } from "./movement"
 import { NoAnswerPage, OutcomePage } from "./outcome-page"
@@ -114,7 +114,7 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
   /** Which page there is, instead of the pad. */
   const page =
     current && !isWaiting
-      ? kindOf(current)
+      ? kindOfMine(current)
       : isUnanswered || (payment && (isOffline || (hadPage && !current)))
         ? isOffline
           ? "offline"
@@ -153,7 +153,7 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
     if (page === "completed" && !hadPage) return <SentPage payment={current!} />
     if (page === "offline" || page === "noAnswer")
       return <NoAnswerPage page={page} about={approvedOf(data)} />
-    if (page) return <OutcomePage payment={current!} isNow />
+    if (page) return <OutcomePage payment={current!} kind={page} isNow />
     const isAccepted = !!payment || stands === "asking"
     if (lock && !isAccepted) return <PaymentsLocked why={lock} />
     const same = isAccepted ? null : data.samePayment

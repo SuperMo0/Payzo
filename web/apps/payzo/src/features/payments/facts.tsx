@@ -1,5 +1,11 @@
+import { inDigits } from "@payzo/ui/lib/format"
+import { useLook } from "@payzo/ui/lib/look"
 import { Fragment, type ReactNode } from "react"
+import { useTranslation } from "react-i18next"
+import type { IntentAccount } from "@/shared/api/generated/model"
+import "@/shared/i18n/customer-words"
 import "./outcome.css"
+import "./outcome-words"
 
 /** What there is to know about a payment, one line each. */
 export const Facts = ({ children }: { children: ReactNode }) => (
@@ -20,6 +26,25 @@ export const Fact = ({
       <dd className="ms-auto min-w-0 text-end text-sm font-bold">{children}</dd>
     </div>
   )
+
+/** Which of my accounts. With the digits too, because somebody can have two at one bank. */
+export function MyAccount({
+  account: { bank, ending },
+}: {
+  account: IntentAccount
+}) {
+  const { t } = useTranslation()
+  const look = useLook()
+  return (
+    <>
+      {t("outcome.yours")}
+      <bdi className="block font-medium">{bank}</bdi>
+      <span className="block font-medium">
+        {t("home.accounts.short", { digits: inDigits(ending, look) })}
+      </span>
+    </>
+  )
+}
 
 /**
  * The bank knows the payment by it too. In groups, so that people can compare it, and in two halves where there is no room for

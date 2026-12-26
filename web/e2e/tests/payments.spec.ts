@@ -245,7 +245,7 @@ test.describe("on a small, cheap phone", () => {
       await page.unrouteAll()
       await expect(page.getByRole("alert")).toBeVisible({ timeout: 20_000 })
       await digits("481516")
-      await expect(page.locator("[data-sent]")).toBeVisible()
+      await expect(page.locator("[data-seated=sent]")).toBeVisible()
       await check("it has arrived")
 
       await page.route("**/api/v1/me", async (route) => {
@@ -303,7 +303,8 @@ for (const [state, says, without] of [
   ],
   ["on its way here", "تصلك حين يؤكد بنكك أنها عنده.", "المال في حسابك"],
   ["maybe on its way here", "لا نعرف بعد إن كانت ستصلك", "المال في حسابك"],
-  ["didn't come", "لم يُضف شيء إلى حسابك.", "المال في حسابك في"],
+  // It can have been there for a moment before it went back. So nothing says that it never was.
+  ["didn't come", "المال عند لمى حداد من جديد.", "لم تصلك"],
 ] as const)
   test(`a payment that is ${state} never reads as one that has arrived`, async ({
     page,
@@ -316,7 +317,7 @@ for (const [state, says, without] of [
     await expect(page.getByRole("main")).toContainText(says)
     await expect(page.getByRole("main")).not.toContainText(without)
     await expect(title(page)).not.toHaveText(/^وصلت/)
-    await expect(page.locator("[data-sent]")).toHaveCount(0)
+    await expect(page.locator("[data-seated]")).toHaveCount(0)
     // Only what surely left the bank has a receipt, and that one doesn't say more either.
     const receipt = button(page, "مشاركة الإيصال")
     if (state.startsWith("settled")) {
@@ -361,7 +362,7 @@ test("money that nobody confirms is never called sent, and when it comes back, t
   await expect(page.getByText("المبلغ كله في حسابك من جديد.")).toBeVisible()
   expect(await balanceOf(page)).toBe(25_000_000)
   await friend.page.goto("/activity")
-  await expect(friend.page.getByRole("main")).toContainText("لم تصلك")
+  await expect(friend.page.getByRole("main")).toContainText("عادت إلى المرسل")
   await friend.page.close()
 })
 
@@ -798,7 +799,7 @@ test("the money's way to somebody can be ended by a tap or a key, and everything
     await page.goto("/")
     await upToPin(page, other, amount)
     await tapPin(page)
-    await page.locator("[data-sent]").waitFor()
+    await page.locator("[data-seated=sent]").waitFor()
     // Already now, for whoever doesn't wait.
     await endsWith(page, "وصلت!")
     await expect(
@@ -828,6 +829,6 @@ test("whoever wants no motion gets the pages without any", async ({
   await expect(page.getByRole("alert")).toBeVisible()
   await expect(page.locator("[data-flying]")).toHaveCount(0)
   await tapPin(page)
-  await page.locator("[data-sent]").waitFor()
+  await page.locator("[data-seated=sent]").waitFor()
   expect(await movements(page)).toBe(0)
 })

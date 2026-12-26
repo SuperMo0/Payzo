@@ -116,12 +116,12 @@ void startWords().then(() => {
   )
 })
 
-/** Notifications, for whoever is signed in. Without a connection it can wait for the next time. */
+/** Notifications, and money that arrives, for whoever is signed in. Without a connection it can wait for the next time. */
 function goInStep() {
   if (!isSignedInHere() || useLock.getState().locked) return
   void import("./features/notifications/in-step")
     .then((step) => {
-      step.goInStep((href) => void router.navigate({ href }))
+      step.goInStep(router)
     })
     .catch((error: unknown) => {
       if (!isMissingFile(error)) recordError(error)

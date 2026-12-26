@@ -9,6 +9,7 @@ import { SCREENS } from "../accessibility.ts"
 import {
   FIRST_SCREEN,
   lockOnServer,
+  noArrivals,
   openApp,
   signUpOnScreen,
   tapPin,
@@ -330,6 +331,7 @@ test("what somebody was about to pay is gone when the next person signs in, and 
   await expect(myNumber(second)).toBeVisible()
 
   // The same person unlocks the other tab.
+  await noArrivals(page) // it sleeps in the background, and doesn't notice the lock
   lockOnServer(me.number)
   await second.reload()
   await second.getByText("لفتح بايزو").waitFor()

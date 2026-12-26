@@ -52,5 +52,6 @@ internal sealed class PaymentsModule : IModule
         api.MapGetIntent();
         api.MapPay();
         api.MapGetPayments();
+        api.MapGetArrivals();
     }
 }

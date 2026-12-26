@@ -142,7 +142,7 @@ export const PeopleAndSettings = () => {
       khaled: "خالد مردم بك",
       bank: "حسابي في البنك",
       test: "بنك تجريبي",
-      notifications: "التنبيهات",
+      notifications: "الإشعارات",
       on: "مفعّلة",
     },
     en: {

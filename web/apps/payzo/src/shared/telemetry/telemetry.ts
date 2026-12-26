@@ -28,8 +28,10 @@ const hasPlainAddress = !page?.name.includes("?")
 for (const instrumentation of [
   ...(hasPlainAddress ? [new DocumentLoadInstrumentation()] : []),
   new FetchInstrumentation({
-    // Only checks the connection. See shared/connection.
-    ignoreUrls: [new URL("/", window.location.origin).href],
+    ignoreUrls: [
+      new URL("/", window.location.origin).href, // only checks the connection: see shared/connection
+      /\/api\/v1\/arrivals/, // every few seconds, and the server counts them
+    ],
   }),
 ])
   instrumentation.enable({ tracerProvider, propagator })

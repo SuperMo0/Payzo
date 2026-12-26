@@ -12,7 +12,7 @@ import { usePageTitle } from "@/shared/page-title"
 import { recordError } from "@/shared/telemetry/record-error"
 import { TopRow } from "@/shared/top-row"
 import { Fact, Facts, PaymentNumber } from "./facts"
-import { type Kind, kindOf } from "./kind"
+import type { Kind } from "./kind"
 import { growPanel } from "./list-movement"
 import { bringsBar, roll, rollOn } from "./movement"
 import { PLACES } from "./places"
@@ -21,8 +21,11 @@ import { ShareReceipt } from "./share-receipt"
 import "./outcome-words"
 import "./payment-words"
 
+/** Money that somebody has got has a page of its own, `ArrivedPage`. */
+type Outcome = Exclude<Kind, "received">
+
 /** What the page is about: how the payment stands, or that no answer came after somebody approved it. */
-export type Page = Kind | "offline" | "noAnswer"
+export type Page = Outcome | "offline" | "noAnswer"
 
 /** What was approved. Without an answer, this is all that is known. */
 export type Approved = {
@@ -40,17 +43,17 @@ type OutcomeProps = {
 /** What became of a payment, and where the money is. Everything on it comes from the server. */
 export function OutcomePage({
   payment,
+  kind,
   ...props
-}: OutcomeProps & { payment: PaymentDetails }) {
-  const page = kindOf(payment)
+}: OutcomeProps & { payment: PaymentDetails; kind: Outcome }) {
   return (
     <PageOf
       {...props}
-      page={page}
+      page={kind}
       about={payment}
-      words={useWordsOf(payment)}
-      facts={<FactsOf payment={payment} />}
-      buttons={<Buttons payment={payment} isNow={!!props.isNow} />}
+      words={useWordsOf(payment, kind)}
+      facts={<FactsOf payment={payment} kind={kind} />}
+      buttons={<Buttons payment={payment} kind={kind} isNow={!!props.isNow} />}
     />
   )
 }
@@ -106,7 +109,7 @@ function PageOf({
   const title = t(`outcome.${page}.title`)
   const isLong = title.length > MOST_LETTERS[look.language]
   const panel = usePanelMovement(page, !!isNow)
-  const isIncoming = ["received", "coming", "lost", "asking"].includes(page)
+  const isIncoming = ["coming", "lost", "asking"].includes(page)
   return (
     <>
       <TopRow back={isNow ? undefined : back}>
@@ -183,13 +186,12 @@ function usePanelMovement(page: Page, isNow: boolean) {
 const useHasOtherAccounts = () => (useGetLinkedAccounts().data?.length ?? 0) > 1
 
 /** The words for how it stands. A refusal says why, as far as the bank told us. */
-function useWordsOf(payment: PaymentDetails): Words {
+function useWordsOf(payment: PaymentDetails, kind: Outcome): Words {
   const { t } = useTranslation()
   const { isToday, time, when } = useDates(recordError)
   const hasOthers = useHasOtherAccounts()
   const { person, usuallyBy, isOverdue, isReported } = payment
   const { bank } = payment.account
-  const kind = kindOf(payment)
   switch (kind) {
     case "refused": {
       const why = payment.reason ?? "other"
@@ -219,8 +221,7 @@ function useWordsOf(payment: PaymentDetails): Words {
       }
     }
     case "completed":
-    case "received":
-      return { where: t(`outcome.${kind}.where`, { person, bank }) }
+      return { where: t("outcome.completed.where", { person }) }
     default:
       return {
         where: t(`outcome.${kind}.where`, { person }),
@@ -233,12 +234,17 @@ function useWordsOf(payment: PaymentDetails): Words {
   }
 }
 
-function FactsOf({ payment }: { payment: PaymentDetails }) {
+function FactsOf({
+  payment,
+  kind,
+}: {
+  payment: PaymentDetails
+  kind: Outcome
+}) {
   const { t } = useTranslation()
   const { when } = useDates(recordError)
   const { at, leftAt, backAt, note, number, direction } = payment
   const isIncoming = direction === "in"
-  const kind = kindOf(payment)
   // For whoever waits for it, the day on which it left is the more useful one.
   const saysWhenItLeft =
     leftAt && !isIncoming && ["settled", "late", "returned"].includes(kind)
@@ -289,12 +295,14 @@ export function Done({ quiet = false }: { quiet?: boolean }) {
 /** What somebody can do about it. The first is the strong one, and none is orange: here, that is the money. */
 function Buttons({
   payment,
+  kind,
   isNow,
 }: {
   payment: PaymentDetails
+  kind: Outcome
   isNow: boolean
 }) {
-  switch (kindOf(payment)) {
+  switch (kind) {
     case "refused":
       return <AfterRefusal payment={payment} isNow={isNow} />
     case "completed":

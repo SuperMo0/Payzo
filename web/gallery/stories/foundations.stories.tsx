@@ -1,3 +1,4 @@
+import { ArrowDown, Check } from "lucide-react"
 import { useWords } from "./words.ts"
 
 export default { title: "Foundations" }
@@ -164,6 +165,44 @@ export const Shape = () => {
             </span>
           ))}
         </div>
+      </section>
+    </div>
+  )
+}
+
+/** The one shape of the brand, for money that has arrived: after sending in orange, and for whoever got it in light blue. */
+export const Seat = () => {
+  const words = useWords({
+    ar: { sent: "وصلت!", got: "وصلتك من" },
+    en: { sent: "It’s there!", got: "Money from" },
+  })
+  return (
+    <div className="flex flex-col gap-12 px-6 py-12 text-center text-lg font-bold">
+      <section className="relative px-3 pt-12 pb-6 text-on-brand">
+        <span
+          aria-hidden
+          className="absolute inset-0 rounded-panel border border-transparent bg-brand seat"
+        />
+        <span
+          aria-hidden
+          className="seated flex items-center justify-center ball-night"
+        >
+          <Check className="size-1/2" strokeWidth={3} />
+        </span>
+        <h2 className="relative">{words.sent}</h2>
+      </section>
+      <section className="relative px-3 pt-12 pb-6">
+        <span
+          aria-hidden
+          className="absolute inset-0 rounded-panel border border-transparent bg-surface seat"
+        />
+        <span
+          aria-hidden
+          className="seated flex items-center justify-center ball text-on-brand"
+        >
+          <ArrowDown className="size-1/2" strokeWidth={3} />
+        </span>
+        <h2 className="relative">{words.got}</h2>
       </section>
     </div>
   )

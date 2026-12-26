@@ -1,0 +1,21 @@
+{
+  "arrival": {
+    "received": "وصلتك",
+    "coming": "في الطريق إليك. بنكك يضيفها الآن.",
+    "returned": "عادت إليك",
+    "lost": "عادت إلى المرسل",
+    "others_one": "وحركة أخرى",
+    "others_two": "وحركتان أخريان",
+    "others_few": "و{{number}} حركات أخرى",
+    "others_many": "و{{number}} حركة أخرى",
+    "others_other": "و{{number}} حركة أخرى",
+    "manyOthers": "وحركات أخرى",
+    "test": "أموال تجريبية",
+    "heard": {
+      "received": "وصلتك {{amount}} من {{person}}.",
+      "coming": "{{amount}} في الطريق إليك من {{person}}. بنكك يضيفها الآن.",
+      "returned": "عادت إليك {{amount}} كنت قد أرسلتها إلى {{person}}.",
+      "lost": "عادت {{amount}} إلى المرسل، {{person}}."
+    }
+  }
+}

@@ -1,4 +1,10 @@
-import { type Ref, useEffectEvent, useLayoutEffect, useRef } from "react"
+import {
+  type Ref,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
 import { useTranslation } from "react-i18next"
 import { cn } from "./lib/cn.ts"
 import {
@@ -17,7 +23,7 @@ type AmountProps = {
   flow?: Flow
   /** The one large number on a screen. It takes a line of its own, and always fits on it. */
   large?: boolean
-  /** A large one counts up to itself when it comes. */
+  /** A large one counts up to itself when it comes, and from there to a higher one. */
   counts?: boolean
   /** The sign is smaller than the number, as beside a large one. */
   smallSign?: boolean
@@ -92,7 +98,7 @@ function Sign({ word }: { word: string }) {
   )
 }
 
-/** A large amount that counts up to itself when it comes. */
+/** A large amount that counts up to itself when it comes, and when it gets higher. A lower one is just there. */
 function Counting({
   amount,
   unit,
@@ -104,7 +110,11 @@ function Counting({
 }) {
   const digits = useRef<HTMLElement>(null)
   const look = useLook()
-  const start = useEffectEvent(() => countUp(digits.current!, amount, look))
+  const [count, setCount] = useState({ from: amount * 0.8, to: amount })
+  if (count.to !== amount) setCount({ from: count.to, to: amount })
+  const start = useEffectEvent(() =>
+    countUp(digits.current!, count.from, amount, look),
+  )
   useLayoutEffect(() => start(), [amount])
   return <LargeAmount ref={digits} number={number} unit={unit} />
 }
@@ -112,11 +122,16 @@ function Counting({
 const COUNTS_FOR_MS = 720
 
 /**
- * Lets another number count from a little below up to the real one, in its place. The real one is only invisible
+ * Lets another number count up to the real one, in its place. The real one is only invisible
  * meanwhile: it keeps the room, and whoever listens or copies gets nothing else.
  */
-function countUp(real: HTMLElement, amount: number, look: Preferences) {
-  if (amount <= 0 || wantsLessMotion()) return undefined
+function countUp(
+  real: HTMLElement,
+  from: number,
+  amount: number,
+  look: Preferences,
+) {
+  if (from >= amount || wantsLessMotion()) return undefined
   const counter = real.cloneNode() as HTMLElement
   counter.ariaHidden = "true"
   counter.classList.add("absolute", "start-0", "top-0")
@@ -137,7 +152,7 @@ function countUp(real: HTMLElement, amount: number, look: Preferences) {
       return
     }
     // Whole lira, because a fraction would only flicker.
-    const lira = Math.round((amount / 100) * (1 - 0.2 * left ** 4))
+    const lira = Math.round((amount - (amount - from) * left ** 4) / 100)
     counter.textContent = formatAmount(lira * 100, look).number
     frame = requestAnimationFrame(count)
   }

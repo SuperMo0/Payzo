@@ -1,6 +1,11 @@
 import { useGetBalance } from "@/shared/api/generated/linked-accounts"
+import type { LinkedAccountResponse } from "@/shared/api/generated/model"
 import { useLastError } from "@/shared/api/use-last-error"
 import { useOffline } from "@/shared/connection/connection"
+
+/** The one that others send money to. If there is none, the oldest. Home shows what is in it in large digits. */
+export const mainAccount = (accounts: LinkedAccountResponse[]) =>
+  accounts.find(({ receives }) => receives) ?? accounts[0]
 
 /** After this, a number is from before: the person may have bought something since. */
 const COUNTS_FOR = 60_000

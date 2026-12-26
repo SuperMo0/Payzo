@@ -121,8 +121,10 @@ test("another address waits for its code while receipts go on to the old one", a
   )
   await expect(page.getByLabel("البريد الإلكتروني")).toHaveValue(second)
 
-  // As if that minute were over.
+  // As if that minute were over. The app asks twice, and the test may be further by then. So this ends without taking the route away.
+  let isSo = true
   await page.route("**/api/v1/notifications", async (route) => {
+    if (!isSo) return route.fallback()
     const answer = await route.fetch()
     await route.fulfill({
       json: {
@@ -137,7 +139,7 @@ test("another address waits for its code while receipts go on to the old one", a
   await expect(receiptsSwitch(page)).toBeChecked()
 
   const removed = page.waitForRequest("**/api/v1/notifications/email/new")
-  await page.unroute("**/api/v1/notifications")
+  isSo = false
   await expect(button(page, "إلغاء هذا العنوان")).toBeHidden() // there are two, so it says which one
   await button(page, "إلغاء العنوان الجديد").tap()
   expect((await removed).method()).toBe("DELETE")

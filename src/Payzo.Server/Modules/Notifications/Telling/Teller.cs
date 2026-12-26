@@ -63,7 +63,7 @@ internal sealed class Teller(
         {
             (true, PaymentSteps.Completed) when choice.MoneyReceived => words.Received(news.Amount, news.Person),
             (true, PaymentSteps.Settled) when choice.MoneyReceived => words.OnItsWay(news.Amount, news.Person),
-            (true, PaymentSteps.Returned) when choice.MoneyReceived => words.NeverCame(news.Amount, news.Person),
+            (true, PaymentSteps.Returned) when choice.MoneyReceived => words.WentBack(news.Amount, news.Person),
             (false, PaymentSteps.Returned) when choice.MoneyReturned => words.CameBack(news.Amount, news.Person),
             _ => null,
         };

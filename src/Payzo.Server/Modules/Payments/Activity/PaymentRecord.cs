@@ -60,6 +60,9 @@ internal sealed class PaymentRecord
     /// <summary>Over everything here that never changes (<see cref="Seals"/>). Without it nobody sees this.</summary>
     public string Seal { get; set; } = "";
 
+    /// <summary>The condition of <see cref="GetArrivals.LastArrivals"/>, for its index.</summary>
+    private const string IsArrival = "state = 'returned' or (is_incoming and state in ('settled', 'completed'))";
+
     internal sealed class Configuration : IEntityTypeConfiguration<PaymentRecord>
     {
         public void Configure(EntityTypeBuilder<PaymentRecord> builder)
@@ -79,6 +82,7 @@ internal sealed class PaymentRecord
             builder.Property(record => record.Reason).HasConversion<string>();
             builder.HasIndex(record => new { record.CustomerId, record.PaymentId }).IsUnique();
             builder.HasIndex(record => new { record.CustomerId, record.Id });
+            builder.HasIndex(record => new { record.CustomerId, record.ChangedAt }).HasFilter(IsArrival);
         }
     }
 }

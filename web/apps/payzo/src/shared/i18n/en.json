@@ -417,7 +417,7 @@
       "asking": "Asking the bank",
       "refused": "Not sent",
       "returned": "It came back",
-      "lost": "It didn’t reach you",
+      "lost": "It went back to the sender",
       "stopped": "A bank stopped it",
       "completed": "It’s there",
       "received": "You got it"
@@ -491,18 +491,17 @@
       "more": "You’ll find the answer in Activity."
     },
     "lost": {
-      "title": "It didn’t reach you",
-      "where": "The money went back to {{person}}.",
-      "advice": "Nothing was added to your account.",
-      "more": "Ask {{person}} if you want it sent again."
+      "title": "It went back to the sender",
+      "where": "{{person}} has the money again.",
+      "advice": "Ask {{person}}.",
+      "more": "If you’re still expecting the money, ask for it to be sent again."
     },
     "completed": {
       "title": "It’s there",
       "where": "{{person}} has the money."
     },
     "received": {
-      "title": "You got it",
-      "where": "The money is in your account at {{bank}}."
+      "title": "You got it"
     },
     "stopped": {
       "title": "A bank stopped it",
@@ -561,7 +560,8 @@
       "sendersNote": "Sender’s note",
       "number": "Payment no."
     },
-    "arrived": "It’s there!"
+    "arrived": "It’s there!",
+    "arrivedFrom": "Money from"
   },
   "receipt": {
     "title": "Receipt",
@@ -763,5 +763,24 @@
   "notFound": {
     "title": "This page doesn’t exist",
     "home": "Go to Home"
+  },
+  "arrival": {
+    "received": "You got it",
+    "coming": "On its way to you. Your bank is adding it now.",
+    "returned": "It came back to you",
+    "lost": "It went back to the sender",
+    "others_one": "and one more payment",
+    "others_two": "and {{number}} more payments",
+    "others_few": "and {{number}} more payments",
+    "others_many": "and {{number}} more payments",
+    "others_other": "and {{number}} more payments",
+    "manyOthers": "and more payments",
+    "test": "Test money",
+    "heard": {
+      "received": "You got {{amount}} from {{person}}.",
+      "coming": "{{amount}} is on its way to you from {{person}}. Your bank is adding it now.",
+      "returned": "{{amount}} came back to you. You had sent it to {{person}}.",
+      "lost": "{{amount}} went back to the sender, {{person}}."
+    }
   }
 }

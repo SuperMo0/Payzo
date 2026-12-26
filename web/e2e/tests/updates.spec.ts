@@ -406,9 +406,9 @@ test.describe("in a browser without a service worker", () => {
     await tab(page, "الدفع").tap()
     await expect(problem(page)).toBeVisible()
     await loadAgain(page).tap()
-    await expect(page.getByRole("status")).toContainText(
-      "أنت غير متصل بالإنترنت",
-    )
+    await expect(
+      page.getByRole("status").getByText("أنت غير متصل بالإنترنت"),
+    ).toBeVisible()
     await expect(loadAgain(page)).toBeEnabled()
     expect(await isMarked(page)).toBe(true)
 

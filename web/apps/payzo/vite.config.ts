@@ -61,11 +61,12 @@ export default defineConfig({
               test: /install\/install-(offer|words)|icons\/app-icon|shared\/(offer-card|late-offer|focus-moves-on|releases\/update-offer)/,
               priority: 1,
             },
-            // Everything about notifications except for their page. It comes after the first screen, for whoever is signed in.
+            // Everything about notifications except for their page, and how an open app hears of money. It comes after the first screen,
+            // for whoever is signed in. The small message about that money has a file of its own, which comes with the first one.
             {
               name: "notifications",
               includeDependenciesRecursively: false,
-              test: /shared\/notifications\/|features\/notifications\/(in-step|seen|use-switch-here|here-words|offer-words|notifications-offer)|generated\/(notifications|model\/(notifications|email|newEmail)Response)\./,
+              test: /shared\/notifications\/|features\/notifications\/(in-step|seen|use-switch-here|here-words|offer-words|notifications-offer|arrivals|arrivals-on-screen|arrival-words|tell-arrivals)\.|generated\/(notifications|arrivals|model\/(notifications|email|newEmail|arrivals)Response)\./,
               priority: 1,
             },
             // The field for a code, for the sign-in and for an email address.
