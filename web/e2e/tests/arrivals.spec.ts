@@ -911,15 +911,18 @@ test.describe("while the file of the small message is still coming", () => {
 test("money that comes while Home opens is in its list and in the balance, and is no news", async ({
   page,
 }) => {
-  const { arrive, ask, asked, bank } = await prepareHome(page, 1, {})
-  // Home asks for its list, and only after that the app asks what has arrived.
-  let hasCome = false
-  page.on("response", (response) => {
-    if (hasCome || !response.url().endsWith("/payments/latest")) return
-    hasCome = true
-    arrive()
-    bank.amount = 4_900_100
-  })
+  const { arrive, ask, asked, bank, payments } = await prepareHome(page, 1, {})
+  // Home asks for its list, and only after that the app asks what has arrived. In between, the money comes.
+  await page.route(
+    "**/api/v1/payments/latest*",
+    async (route) => {
+      const before = [...payments]
+      arrive()
+      bank.amount = 4_900_100
+      await route.fulfill({ json: { payments: before } })
+    },
+    { times: 1 },
+  )
   await page.goto("/")
   await expect.poll(() => asked.times).toBeGreaterThan(0)
 
