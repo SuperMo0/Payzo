@@ -24,6 +24,12 @@
   &[data-ending-style] {
     opacity: 0;
   }
+
+  /* It slides over the way back. A finger that is on its way there still gets there, while the message comes and while it goes. */
+  animation: lets-fingers-through 400ms;
+  &[data-ending-style] {
+    pointer-events: none;
+  }
   :focus-visible {
     @apply outline-on-strong;
   }
@@ -81,6 +87,12 @@
   }
   [data-slot="money-sign"] > * {
     animation: money-drops 560ms cubic-bezier(0.2, 1.2, 0.3, 1) 260ms backwards;
+  }
+}
+@keyframes lets-fingers-through {
+  from,
+  to {
+    pointer-events: none;
   }
 }
 @keyframes money-drops {

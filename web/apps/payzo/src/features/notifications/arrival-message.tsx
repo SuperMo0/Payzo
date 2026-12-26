@@ -24,6 +24,8 @@ const signOf = (kind: ReturnType<typeof kindOfArrival>) =>
 let app: { root: Root; place: HTMLElement } | undefined
 /** What the message is about now, the newest first. */
 let shown: ArrivalResponse[] = []
+/** There can be more than these. */
+let hasMore = false
 
 /** Puts the place for the message into the page. */
 export function begin() {
@@ -56,7 +58,10 @@ export function show(
   isMore: boolean,
   router: RegisteredRouter,
 ) {
-  shown = [...news, ...shown]
+  const ids = new Set(news.map(({ id }) => id))
+  // One that was on its way, and is there now, is still one payment.
+  shown = [...news, ...shown.filter(({ id }) => !ids.has(id))]
+  hasMore ||= isMore
   const newest = shown[0]!
   const kind = kindOfArrival(newest)
   const { id, person, amount } = newest
@@ -66,7 +71,7 @@ export function show(
     isHere: kind === "received",
     person,
     says: i18next.t(`arrival.${kind}`),
-    more: isMore
+    more: hasMore
       ? i18next.t("arrival.manyOthers")
       : others > 0
         ? i18next.t("arrival.others", {
@@ -87,10 +92,13 @@ export function show(
             params: { payment: id },
             state: { arrives: true },
           })),
-    onClose: () => {
-      shown = []
-    },
+    onClose: forget,
   })
+}
+
+function forget() {
+  shown = []
+  hasMore = false
 }
 
 export const isShown = () => shown.length > 0
@@ -104,5 +112,5 @@ export function remove() {
   app?.root.unmount()
   app?.place.remove()
   app = undefined
-  shown = []
+  forget()
 }

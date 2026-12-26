@@ -3,6 +3,7 @@ import { CircleAlert, CircleCheck, type LucideIcon, X } from "lucide-react"
 import { type MouseEvent, type ReactNode, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { Amount } from "./amount.tsx"
+import { useFocusOnContentAfter } from "./lib/focus.ts"
 import type { Flow } from "./lib/format.ts"
 import "./toast.css"
 
@@ -139,7 +140,7 @@ function Money({ toast, money }: { toast: Shown; money: MoneyMessage }) {
       </span>
       {/* As in a list: where there is no room beside the name, the amount goes below it. */}
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 py-2">
-        <Toast.Title className="min-w-[4em] flex-1 text-md font-bold">
+        <Toast.Title className="min-w-0 flex-auto text-md font-bold">
           <a href={money.href}>
             <bdi>{person}</bdi>
           </a>
@@ -166,8 +167,11 @@ function OneMessage({
   ...props
 }: Toast.Root.Props & { children: ReactNode }) {
   const { t } = useTranslation("ui")
+  const root = useRef<HTMLDivElement>(null)
+  useFocusOnContentAfter(root)
   return (
     <Toast.Root
+      ref={root}
       toast={toast}
       swipeDirection="up"
       data-slot="message"

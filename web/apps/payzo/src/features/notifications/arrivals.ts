@@ -9,9 +9,9 @@ import type {
   ArrivalsResponse,
 } from "@/shared/api/generated/model"
 import { queryClient } from "@/shared/api/query-client"
-import { ServerError } from "@/shared/api/send"
+import { ServerError, UnreachableError } from "@/shared/api/send"
 import { useLock } from "@/shared/api/session"
-import { type Notification, tellIn } from "./tell-arrivals"
+import { isInFront, type PushedNotification, tellIn } from "./tell-arrivals"
 
 /*
  * How an open app hears that money has arrived. Every few seconds it asks the server for the last few payments that came, and what
@@ -23,8 +23,13 @@ const LAST_FEW = 5
 
 const ON_HOME_MS = 5_000
 const ELSEWHERE_MS = 15_000
-/** So that not every open app goes on asking every few seconds while our server is down. */
-const AFTER_ERROR_MS = 60_000
+/** So that not every open app goes on asking every few seconds while our server is in trouble. */
+const IN_TROUBLE_MS = 60_000
+/** On a slow line a question gets lost now and then. After so many in a row it is more than that. */
+const LOST_ARE_TROUBLE = 3
+
+/** It is locked or signed out, or a server of another release doesn't know the question. Asking again won't change that. */
+const REFUSALS = [401, 403, 404]
 
 let listening: ReturnType<typeof listen> | undefined
 
@@ -37,27 +42,43 @@ export function listenForArrivals(router: RegisteredRouter) {
  * A notification about a payment has reached the phone. Says whether the app tells the person instead: now, or once they have typed
  * their PIN. If it can't after all, it gives the notification back.
  */
-export const sayInstead = async (payment: string, notification: Notification) =>
-  (await listening?.sayInstead(payment, notification)) ?? false
+export const sayInstead = async (
+  payment: string,
+  notification: PushedNotification,
+) => (await listening?.sayInstead(payment, notification)) ?? false
 
 /** One payment can be news twice: when it is on its way, and when it is there. */
 const newsOf = ({ id, state }: ArrivalResponse) => `${id} ${state}`
 
 function listen(router: RegisteredRouter) {
   const params = { limit: LAST_FEW }
+  /** How many questions in a row got no answer from our server, also when only the gateway in front of it answered. */
+  let lost = 0
+  const ask = async ({ signal }: { signal: AbortSignal }) => {
+    try {
+      const answer = await getArrivals(params, { signal })
+      lost = 0
+      return answer
+    } catch (error) {
+      lost = error instanceof UnreachableError ? lost + 1 : LOST_ARE_TROUBLE
+      throw error
+    }
+  }
+  const askAgainAfter = (error: Error | null) => {
+    const usual =
+      router.state.location.pathname === "/" ? ON_HOME_MS : ELSEWHERE_MS
+    if (!error || lost < LOST_ARE_TROUBLE) return usual
+    const asTold = error instanceof ServerError && error.retryAfterSeconds
+    return asTold ? Math.max(usual, asTold * 1000) : IN_TROUBLE_MS
+  }
   const options = () => ({
     queryKey: getGetArrivalsQueryKey(params),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      getArrivals(params, { signal }),
+    queryFn: ask,
     // Without a connection it waits, and asks as soon as there is one. In the background it asks nothing either.
     networkMode: "online" as const,
     refetchOnWindowFocus: "always" as const,
     refetchInterval: ({ state }: { state: { error: Error | null } }) =>
-      state.error
-        ? AFTER_ERROR_MS
-        : router.state.location.pathname === "/"
-          ? ON_HOME_MS
-          : ELSEWHERE_MS,
+      askAgainAfter(state.error),
     retry: false,
     gcTime: 0,
   })
@@ -75,6 +96,7 @@ function listen(router: RegisteredRouter) {
       before = new Set(arrivals.map(newsOf))
       const oldest = arrivals[LAST_FEW - 1]
       if (oldest) since = Date.parse(oldest.changedAt)
+      void teller.catchUp(arrivals)
     }
     const wasThere = (one: ArrivalResponse) =>
       before!.has(newsOf(one)) || Date.parse(one.changedAt) <= since
@@ -97,8 +119,8 @@ function listen(router: RegisteredRouter) {
   }
   const ends = [
     asking.subscribe(({ data, error }) => {
-      // It is locked or signed out, or a server of another release doesn't know the question. Asking again won't change that.
-      if (error instanceof ServerError && error.status < 500) stop()
+      if (error instanceof ServerError && REFUSALS.includes(error.status))
+        stop()
       else if (data) hear(data)
     }),
     // The app forgets all answers when it locks, and when somebody signs out or in.
@@ -112,10 +134,10 @@ function listen(router: RegisteredRouter) {
   ]
 
   return {
-    async sayInstead(payment: string, notification: Notification) {
+    async sayInstead(payment: string, notification: PushedNotification) {
       const { data, error } = await asking.refetch()
-      // It can have locked meanwhile.
-      if (isOver || error || !data) return false
+      // It can have locked meanwhile, or somebody has left it.
+      if (isOver || !isInFront() || error || !data) return false
       hear(data, payment)
       if (!data.arrivals.some(({ id }) => id === payment)) return false
       teller.keep(payment, notification)

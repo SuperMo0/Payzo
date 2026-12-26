@@ -19,7 +19,7 @@ import { recordError } from "@/shared/telemetry/record-error"
 import { listenForArrivals, sayInstead } from "./arrivals"
 import { NotificationsOffer } from "./notifications-offer"
 import { useSeen } from "./seen"
-import type { Notification } from "./tell-arrivals"
+import type { PushedNotification } from "./tell-arrivals"
 
 /*
  * What the app does about notifications by itself, and how it hears of money while it is open. It never asks the person anything, and
@@ -44,7 +44,7 @@ export function goInStep(router: RegisteredRouter) {
 type Question = {
   type?: string
   address?: unknown
-  notification?: Notification
+  notification?: PushedNotification
 }
 
 function listen(router: RegisteredRouter) {

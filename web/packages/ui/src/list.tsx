@@ -112,7 +112,7 @@ export function ListRow({
     ),
   })
   return (
-    <li>
+    <li className="relative isolate">
       {row}
       {below ? <div className="px-3 pb-3">{below}</div> : null}
     </li>
