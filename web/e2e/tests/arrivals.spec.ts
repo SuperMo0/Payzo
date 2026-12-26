@@ -911,15 +911,18 @@ test.describe("while the file of the small message is still coming", () => {
 test("money that comes while Home opens is in its list and in the balance, and is no news", async ({
   page,
 }) => {
-  const { arrive, ask, asked, bank } = await prepareHome(page, 1, {})
-  // Home asks for its list, and only after that the app asks what has arrived.
-  let hasCome = false
-  page.on("response", (response) => {
-    if (hasCome || !response.url().endsWith("/payments/latest")) return
-    hasCome = true
-    arrive()
-    bank.amount = 4_900_100
-  })
+  const { arrive, ask, asked, bank, payments } = await prepareHome(page, 1, {})
+  // Home asks for its list, and only after that the app asks what has arrived. In between, the money comes.
+  await page.route(
+    "**/api/v1/payments/latest*",
+    async (route) => {
+      const before = [...payments]
+      arrive()
+      bank.amount = 4_900_100
+      await route.fulfill({ json: { payments: before } })
+    },
+    { times: 1 },
+  )
   await page.goto("/")
   await expect.poll(() => asked.times).toBeGreaterThan(0)
 
@@ -1007,7 +1010,7 @@ test("several payments within a few seconds are one question to the bank, and mo
 test("an older answer of the bank never takes the place of a newer one", async ({
   page,
 }) => {
-  const { arrive, ask, bank } = await openHome(page, {})
+  const { arrive, ask, asked, bank } = await openHome(page, {})
   const answers = "**/api/v1/linked-accounts/*/balance"
 
   // The money comes, and right after that somebody looks at the app again. The first answer is the last to arrive.
@@ -1033,8 +1036,12 @@ test("an older answer of the bank never takes the place of a newer one", async (
   const second = Promise.withResolvers<undefined>()
   bank.asked = 0
   bank.holds = second.promise
+  const { times } = asked
   await lookAgain(page)
   await expect.poll(() => bank.asked).toBe(1)
+  // The app has also asked at once what has arrived. While that is open it doesn't ask again, however far the clock jumps.
+  await expect.poll(() => asked.times).toBeGreaterThan(times)
+  await settle(page)
   bank.amount = 5_100_000
   bank.holds = Promise.resolve(undefined)
   arrive({ person: "سامر ديب" })
