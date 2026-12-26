@@ -44,7 +44,8 @@ public sealed class ArrivalTests(PayzoServer server)
         var (before, after) = ($"{first} completed in {payer.Name} 75000 SYP", $"{third} completed in {payer.Name} 2 SYP");
         Assert.Equal([after, $"{second} settled in {payer.Name} 1 SYP", before], await ArrivalsAsync(recipient));
 
-        // The second one began before the third. But it is what happened last.
+        // The second one began before the third. But it is what happened last. (Payzo wants to look at once, and that would be the same moment.)
+        stage.Clock.Advance(Minute);
         await stage.WaitAsync(second, TimeSpan.FromHours(3));
         Assert.Equal([$"{second} completed in {payer.Name} 1 SYP", after, before], await ArrivalsAsync(recipient));
 
