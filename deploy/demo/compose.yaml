@@ -1,0 +1,159 @@
+# The demo on the internet: the stack of ../../compose.yaml on one machine, with a web address, HTTPS and secrets of its own. It isn't the
+# way Payzo runs for real people: that is ticket #58. start.sh starts it, and README.md beside this says how to get a machine.
+#
+# What is different from a developer's computer:
+#   - ASPNETCORE_ENVIRONMENT is Staging, so every program refuses the public "local-only" keys and passwords.
+#   - Only the edge below can be reached from outside. The database and everything else can't, and the test bank has no controls.
+#   - Nothing is sent: the page itself shows the code for signing up, and there is no provider for emails.
+#
+# PAYZO_SETTINGS is a folder outside of the repository. make-settings.sh has put the secrets there.
+
+name: payzo-demo
+
+x-server: &server
+  image: payzo-demo/server
+  environment: &server-environment
+    ASPNETCORE_ENVIRONMENT: Staging
+    Logging__LogLevel__Default: &log-level Warning
+    ConnectionStrings__Payzo: Host=postgres;Database=payzo;Username=payzo_app;Password=${PAYZO_APP_PASSWORD};Maximum Pool Size=10
+    ConnectionStrings__Redis: redis:6379
+    SignIn__CodeSender: Screen
+    SignIn__PublicAddress: &address https://${PAYZO_HOST}
+    Passkeys__Domain: ${PAYZO_HOST}
+    Push__Contact: *address
+    Banks__ReturnAddresses__0: &return-address https://${PAYZO_HOST}/bank-link
+    Banks__Gateways__0__Issuer: &bank-address https://${PAYZO_BANK_HOST}/
+    Banks__Gateways__0__ServerAddress: &bank-server-address https://test-bank:8443/
+  env_file: !override
+    - ${PAYZO_SETTINGS}/server.env
+  volumes: !override &server-settings
+    - ./deploy/demo/server.json:/app/appsettings.Staging.json:ro
+
+x-test-bank: &test-bank
+  image: payzo-demo/test-bank
+  environment: !override
+    ASPNETCORE_ENVIRONMENT: Staging
+    Logging__LogLevel__Default: *log-level
+    Gateway__Database: Host=postgres;Database=test_bank_gateway;Username=test_bank_gateway;Password=${PAYZO_GATEWAY_PASSWORD};Maximum Pool Size=5
+    TestBank__CoreDatabase: Host=postgres;Database=test_bank_core;Username=test_bank_core;Password=${PAYZO_CORE_PASSWORD};Maximum Pool Size=5
+    TestBank__CoreDatabaseForGateway: Host=postgres;Database=test_bank_core;Username=test_bank_gateway;Password=${PAYZO_GATEWAY_PASSWORD};Maximum Pool Size=5
+    Gateway__PublicAddress: *bank-address
+    Gateway__ServerAddress: *bank-server-address
+    Gateway__ClientCertificateHeader: X-Client-Certificate
+    Gateway__Partners__0__Id: payzo
+    Gateway__Partners__0__Name__Ar: بايزو
+    Gateway__Partners__0__Name__En: Payzo
+    Gateway__Partners__0__ReturnAddresses__0: https://${PAYZO_HOST}/bank-link/test-banks
+    Gateway__Partners__0__KeysAddress: https://${PAYZO_HOST}/api/v1/bank-keys
+  env_file:
+    - ${PAYZO_SETTINGS}/test-bank.env
+
+services:
+  # The only door. It gets its certificates by itself, from Let's Encrypt.
+  edge:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      PAYZO_HOST: ${PAYZO_HOST}
+      PAYZO_BANK_HOST: ${PAYZO_BANK_HOST}
+      # "local_certs" on a computer that the internet doesn't know, such as in a test.
+      PAYZO_CERTIFICATES: ${PAYZO_CERTIFICATES:-}
+    volumes:
+      - ./deploy/demo/Caddyfile:/etc/caddy/Caddyfile:ro
+      - edge-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://localhost:2020"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    depends_on: [web, test-bank]
+    networks:
+      default:
+      # The test bank asks here for Payzo's public keys, at Payzo's own address, and needn't go out to the internet for it.
+      test-bank:
+        aliases: ["${PAYZO_HOST}"]
+
+  web:
+    image: payzo-demo/web
+    ports: !reset []
+    environment:
+      TRUSTED_PROXIES: private_ranges # the edge
+    depends_on: !override [server-1, server-2]
+
+  server-1:
+    <<: *server
+    environment: !override
+      <<: *server-environment
+
+  server-2:
+    <<: *server
+    environment: !override
+      <<: *server-environment
+
+  migrate:
+    <<: *server
+    environment: !override
+      <<: *server-environment
+      ConnectionStrings__Payzo: Host=postgres;Database=payzo;Username=payzo_owner;Password=${PAYZO_OWNER_PASSWORD}
+
+  # It gets no keys for banks. It only has to know that their money is for trying things out. Without a provider, an email ends with "couldn't be sent", and the app says so.
+  worker:
+    image: payzo-demo/server
+    environment: !override
+      ASPNETCORE_ENVIRONMENT: Staging
+      Logging__LogLevel__Default: *log-level
+      RunsAs: Worker
+      ConnectionStrings__Payzo: Host=postgres;Database=payzo;Username=payzo_worker;Password=${PAYZO_WORKER_PASSWORD};Maximum Pool Size=10
+      ConnectionStrings__Redis: redis:6379
+      ConnectionStrings__Kafka: kafka:9092
+      SignIn__PublicAddress: *address
+      Push__Contact: *address
+      Banks__ReturnAddresses__0: *return-address
+      Banks__Gateways__0__Issuer: *bank-address
+      Banks__Gateways__0__ServerAddress: *bank-server-address
+      Email__Server__Address: smtps://localhost:465
+      Email__Server__User: nobody
+      Email__Server__Password: nobody
+      Email__Server__From: nobody@${PAYZO_HOST}
+    env_file:
+      - ${PAYZO_SETTINGS}/worker.env
+    volumes: *server-settings
+
+  test-bank:
+    ports: !reset []
+    environment: !override
+      GATEWAY: test-bank-gateway:8080
+      TLS_CERTIFICATE: /etc/caddy/keys/tls.crt
+      TLS_KEY: /etc/caddy/keys/tls.key
+      PARTNER_CERTIFICATES: /etc/caddy/keys/payzo.crt
+      TRUSTED_PROXIES: private_ranges # the edge
+    volumes: !override
+      - ./deploy/test-bank/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${PAYZO_SETTINGS}/test-bank-door:/etc/caddy/keys:ro
+
+  test-bank-gateway:
+    <<: *test-bank
+
+  test-bank-migrate:
+    <<: *test-bank
+
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${PAYZO_POSTGRES_PASSWORD}
+    volumes:
+      # After init.sql, which has passwords that everybody knows.
+      - ${PAYZO_SETTINGS}/passwords.sql:/docker-entrypoint-initdb.d/passwords.sql:ro
+
+  # These three don't run here: nothing comes into the inbox, and the monitoring needs as much memory as everything else together.
+  inbox:
+    ports: !reset []
+    profiles: [never]
+  collector:
+    profiles: [never]
+  traces:
+    ports: !reset []
+    profiles: [never]
+
+volumes:
+  edge-data:

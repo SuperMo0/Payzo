@@ -735,3 +735,37 @@ test("on the first step, the language can be changed", async ({ page }) => {
   await page.getByRole("button", { name: "العربية" }).tap()
   await expect(title(page)).toHaveText(NUMBER)
 })
+
+test("a demo sends nothing: it asks for a made-up number, and shows the code on the page", async ({
+  page,
+}) => {
+  const phone = newNumber()
+  /** What the server of a demo adds to its answers (DemoCodeTests.cs). */
+  const inDemo = (path: string, demoText: (code: string) => string) =>
+    page.route(`**/api/v1/sign-in${path}`, async (route) => {
+      const answer = await route.fetch()
+      const code = path ? await codeFor(page.request, phone) : ""
+      await route.fulfill({
+        json: {
+          ...((await answer.json()) as object),
+          demoText: demoText(code),
+        },
+      })
+    })
+  await inDemo("", () => "هذا عرض تجريبي. اكتب رقماً من عندك.")
+  await inDemo("/code", (code) => `هذا عرض تجريبي. رمزك هو ${code}.`)
+  await page.goto("/sign-in")
+  await expect(number(page)).toHaveAccessibleDescription(
+    /هذا عرض تجريبي. اكتب رقماً من عندك./,
+  )
+  await expect(page.getByRole("main")).not.toContainText("تيليغرام")
+
+  await number(page).fill(phone)
+  await send(page).tap()
+
+  const text = page.getByText("هذا عرض تجريبي. رمزك هو")
+  await expect(text).toBeVisible()
+  await expect(page.getByRole("main")).not.toContainText("تيليغرام")
+  await code(page).fill(/\d{6}/.exec(await text.innerText())![0])
+  await expect(title(page)).toHaveText(AGE)
+})

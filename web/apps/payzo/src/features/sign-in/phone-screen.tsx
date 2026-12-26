@@ -101,11 +101,12 @@ export function PhoneScreen() {
       <div className="mb-4 px-2">
         <h1 className="text-2xl">{t("signIn.phone.title")}</h1>
         <p id={textId} className="mt-2 text-muted">
-          {t(
-            signIn?.channels.includes("sms")
-              ? "signIn.phone.textWithSms"
-              : "signIn.phone.text",
-          )}
+          {signIn?.demoText ??
+            t(
+              signIn?.channels.includes("sms")
+                ? "signIn.phone.textWithSms"
+                : "signIn.phone.text",
+            )}
         </p>
       </div>
       <Form errors={wrong} onFormSubmit={(typed) => void send(typed)}>

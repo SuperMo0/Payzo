@@ -64,11 +64,15 @@ export function CodeScreen() {
       title={t("signIn.code.title")}
       text={
         <p id={textId}>
-          {t("signIn.code.sentTo", {
-            length: inDigits("6", look),
-            phone: formatPhone(signIn?.phone ?? "", look),
-          })}{" "}
-          {t(`signIn.code.where.${signIn?.channel ?? "telegram"}`)}
+          {signIn?.demoText ?? (
+            <>
+              {t("signIn.code.sentTo", {
+                length: inDigits("6", look),
+                phone: formatPhone(signIn?.phone ?? "", look),
+              })}{" "}
+              {t(`signIn.code.where.${signIn?.channel ?? "telegram"}`)}
+            </>
+          )}
         </p>
       }
     >

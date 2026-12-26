@@ -91,6 +91,12 @@ internal sealed class AccountsModule : IModule
             return;
         }
 
+        if (builder.Configuration[$"{SignInOptions.Section}:{nameof(SignInOptions.CodeSender)}"] == nameof(CodeSender.Screen))
+        {
+            builder.Services.AddSingleton<ICodeSender, ScreenCodes>();
+            return;
+        }
+
         builder.Services.AddCodeProvider<TelegramGateway, TelegramOptions>(
             telegram => telegram.Address, telegram => new AuthenticationHeaderValue("Bearer", telegram.Token));
         if (builder.Configuration.GetValue<bool>($"{SmsOptions.Section}:{nameof(SmsOptions.IsOn)}"))
@@ -121,13 +127,14 @@ internal sealed class AccountsModule : IModule
         beforeSignIn.MapSignIn();
         beforeSignIn.MapSignUp();
 
-        if (api.ServiceProvider.GetRequiredService<IOptions<SignInOptions>>().Value.CodeSender == CodeSender.DeveloperInbox)
+        switch (api.ServiceProvider.GetRequiredService<IOptions<SignInOptions>>().Value.CodeSender)
         {
-            api.MapReadDeveloperInbox();
-        }
-        else
-        {
-            api.MapTelegramReports();
+            case CodeSender.DeveloperInbox:
+                api.MapReadDeveloperInbox();
+                break;
+            case CodeSender.Telegram:
+                api.MapTelegramReports();
+                break;
         }
     }
 }

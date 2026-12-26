@@ -5164,6 +5164,12 @@
           },
           "address": {
             "type": "string"
+          },
+          "demoText": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

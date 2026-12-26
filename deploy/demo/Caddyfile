@@ -1,0 +1,26 @@
+# The door of the demo. Everything else is behind it: the app with its API, and the pages of the test bank.
+{
+	admin off
+	persist_config off
+	{$PAYZO_CERTIFICATES}
+}
+
+# Whoever looks for a way to pay shouldn't find a demo.
+(demo) {
+	header X-Robots-Tag noindex
+}
+
+{$PAYZO_HOST} {
+	import demo
+	reverse_proxy web:8080
+}
+
+{$PAYZO_BANK_HOST} {
+	import demo
+	reverse_proxy test-bank:8090
+}
+
+# Only for the check in compose.yaml.
+http://localhost:2020 {
+	respond 204
+}
