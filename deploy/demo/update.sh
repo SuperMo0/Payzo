@@ -19,7 +19,7 @@ main() {
 
   read -r commit sum < <(curl -fsSL $offer/version.txt)
   [[ $commit =~ ^[0-9a-f]{40}$ && $sum =~ ^[0-9a-f]{64}$ ]]
-  [[ $(cat running 2> /dev/null) == "$commit $host" ]] && return
+  [[ $(cat running 2> /dev/null) == "$commit $sum $host" ]] && return
 
   curl -fsSL "$offer/images-$commit.tar.zst" -o images.tar.zst
   echo "$sum  images.tar.zst" | sha256sum --check --quiet
@@ -29,7 +29,7 @@ main() {
   git -C app checkout --quiet --force --detach "$commit"
 
   PAYZO_IMAGES=ready app/deploy/demo/start.sh "$host"
-  echo "$commit $host" > running
+  echo "$commit $sum $host" > running
   docker image prune --force > /dev/null
 }
 

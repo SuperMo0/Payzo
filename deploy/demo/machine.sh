@@ -13,15 +13,25 @@ if [[ ! -e /swapfile ]]; then
   swapon /swapfile
 fi
 
-if ! command -v docker > /dev/null; then
-  mkdir -p /etc/docker
-  echo '{ "log-driver": "local" }' > /etc/docker/daemon.json # throws old lines away, or they would fill the disk
-  apt-get update
-  apt-get install --yes docker.io docker-compose-v2 git zstd
-fi
+mkdir -p /etc/docker /srv/payzo
+echo '{ "log-driver": "local" }' > /etc/docker/daemon.json # throws old lines away, or they would fill the disk
 
-mkdir -p /srv/payzo
-[[ -d /srv/payzo/app ]] || git clone --depth 1 https://github.com/SuperMo0/Payzo /srv/payzo/app
+# Google runs this only once for each start, so nothing here may give up. At the first one, Ubuntu's own updates often hold the lock of apt
+# for a few minutes.
+is_ready() { docker compose version && git --version && zstd --version; }
+until is_ready > /dev/null 2>&1; do
+  { dpkg --configure -a && apt-get update && apt-get install --yes docker.io docker-compose-v2 git zstd; } || sleep 15
+done
+until git -C /srv/payzo/app rev-parse HEAD > /dev/null 2>&1; do
+  rm -rf /srv/payzo/app
+  git clone --depth 1 https://github.com/SuperMo0/Payzo /srv/payzo/app || sleep 15
+done
+
+# Ubuntu repairs itself every night. What needs a restart gets one, or it would never count.
+cat > /etc/apt/apt.conf.d/99-payzo-demo << 'END'
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "02:00";
+END
 
 cat > /etc/systemd/system/payzo-demo.service << 'END'
 [Unit]

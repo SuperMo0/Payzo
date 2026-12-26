@@ -13,10 +13,17 @@ export PAYZO_SETTINGS=${PAYZO_SETTINGS:-/srv/payzo/settings}
 export PAYZO_CERTIFICATES=${PAYZO_CERTIFICATES:-}
 deploy/demo/make-settings.sh "$PAYZO_SETTINGS"
 
-files=(--file compose.yaml --file deploy/demo/compose.yaml)
-[[ $PAYZO_CERTIFICATES == local_certs ]] && files+=(--file deploy/demo/local-certificates.yaml)
-# The machine on the internet gets images that GitHub has built and tested (update.sh).
+PAYZO_FILES=$(cat deploy/demo/Caddyfile deploy/demo/server.json deploy/test-bank/Caddyfile | sha256sum | cut --characters=1-16)
+export PAYZO_FILES
+
+compose=(docker compose --env-file "$PAYZO_SETTINGS/passwords.env" --file compose.yaml --file deploy/demo/compose.yaml)
+[[ $PAYZO_CERTIFICATES == local_certs ]] && compose+=(--file deploy/demo/local-certificates.yaml)
 build=--build
-[[ ${PAYZO_IMAGES:-} == ready ]] && build=--no-build
-docker compose --env-file "$PAYZO_SETTINGS/passwords.env" "${files[@]}" up "$build" --wait --wait-timeout 600 --remove-orphans
+if [[ ${PAYZO_IMAGES:-} == ready ]]; then
+  # The machine on the internet gets images that GitHub has built and tested (update.sh). Those of others, such as the door's, come with
+  # their newest repairs. If they can't be had now, the ones that are here go on.
+  build=--no-build
+  "${compose[@]}" pull --ignore-buildable --quiet || true
+fi
+"${compose[@]}" up "$build" --wait --wait-timeout 600 --remove-orphans
 echo "The demo is on https://$PAYZO_HOST"

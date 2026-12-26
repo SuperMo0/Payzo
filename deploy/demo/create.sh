@@ -19,14 +19,17 @@ main() {
   local project
   project=$(gcloud projects list --filter='labels.payzo=demo AND lifecycleState=ACTIVE' --format='value(projectId)' | head -1)
   if [[ -z $project ]]; then
+    project=$name-$(openssl rand -hex 3)
+    gcloud projects create "$project" --name='Payzo demo' --labels=payzo=demo
+  fi
+  # On its own, so that running this again also repairs a project that has no billing account yet.
+  if [[ $(gcloud billing projects describe "$project" --format='value(billingEnabled)') != True ]]; then
     local billing
     billing=$(gcloud billing accounts list --filter=open=true --format='value(name.basename())' | head -1)
     if [[ -z $billing ]]; then
       echo "There is no open billing account. Open https://console.cloud.google.com/billing, add one, and run this again." >&2
       exit 1
     fi
-    project=$name-$(openssl rand -hex 3)
-    gcloud projects create "$project" --name='Payzo demo' --labels=payzo=demo
     gcloud billing projects link "$project" --billing-account="$billing" > /dev/null
   fi
   export CLOUDSDK_CORE_PROJECT=$project
@@ -43,15 +46,14 @@ main() {
     gcloud compute firewall-rules create $name-web --allow=tcp:80,tcp:443,udp:443 --target-tags=$name
   gcloud compute firewall-rules describe $name-ssh > /dev/null 2>&1 ||
     gcloud compute firewall-rules create $name-ssh --allow=tcp:22 --source-ranges=35.235.240.0/20 --target-tags=$name
-  for rule in default-allow-ssh default-allow-rdp; do
-    gcloud compute firewall-rules delete $rule > /dev/null 2>&1 || true
-  done
 
   local script
   script=$(mktemp)
   curl -fsSL $files/machine.sh -o "$script"
   if gcloud compute instances describe $name --zone=$zone > /dev/null 2>&1; then
-    gcloud compute instances add-metadata $name --zone=$zone --metadata=payzo-host="$host" --metadata-from-file=startup-script="$script"
+    gcloud compute instances add-metadata $name --zone=$zone --metadata-from-file=startup-script="$script"
+    # Without a name, the one that it has stays.
+    [[ -z $host ]] || gcloud compute instances add-metadata $name --zone=$zone --metadata=payzo-host="$host"
   else
     # It has no Google account, so whoever breaks into it finds no way from there into the project.
     gcloud compute instances create $name --zone=$zone --machine-type=e2-small \
@@ -60,13 +62,23 @@ main() {
       --metadata=enable-oslogin=TRUE,payzo-host="$host" --metadata-from-file=startup-script="$script"
   fi
 
+  # Google's own rules would let the whole internet knock at the door for administrators.
+  for rule in default-allow-ssh default-allow-rdp; do
+    gcloud compute firewall-rules delete $rule > /dev/null 2>&1 || true
+    if gcloud compute firewall-rules describe $rule > /dev/null 2>&1; then
+      echo "Please delete the firewall rule $rule by hand: gcloud compute firewall-rules delete $rule --project $project" >&2
+    fi
+  done
+
   echo
   if [[ -n $host ]]; then
     echo "At your registrar, let these two names lead to $address (an A record for each): $host and bank.$host"
   else
     host=payzo.${address//./-}.sslip.io
+    echo "If you have given it a name of your own before, it keeps that one."
   fi
   echo "In about ten minutes the demo is on https://$host"
+  echo "Project: $project, address: $address"
 }
 
 main "$@"

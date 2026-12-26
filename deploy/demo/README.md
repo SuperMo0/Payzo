@@ -14,7 +14,7 @@ curl -fsSL https://raw.githubusercontent.com/SuperMo0/Payzo/main/deploy/demo/cre
 
 It makes a project of its own with one machine (2 GB, in Belgium), and says the address at the end. After about ten minutes the demo is there. Google charges for the machine, its disk and its address as long as they exist: look at the first days in [Billing](https://console.cloud.google.com/billing).
 
-**With a web address of your own:** put it at the end, `… | bash -s payzo.example`. At your registrar, let `payzo.example` and `bank.payzo.example` lead to the address that it says (an A record for each). This also works later. But Face ID and linked accounts belong to the old address, so whoever has signed up by then starts again.
+**With a web address of your own:** put it at the end, `… | bash -s payzo.your-name.example`. At your registrar, let that name and `bank.payzo.your-name.example` lead to the address that it says (an A record for each). Use a name below your own one: browsers remember for a year that everything below it needs HTTPS. This also works later. But Face ID and linked accounts belong to the old address, so whoever has signed up by then starts again.
 
 ## Look after it
 
@@ -24,7 +24,8 @@ In Cloud Shell, with the project that `create.sh` named (`gcloud config set proj
 
 | | |
 | --- | --- |
-| See what the machine does | `gcloud compute ssh payzo-demo --zone europe-west1-b --tunnel-through-iap --command "sudo journalctl -u payzo-demo -n 50"` |
+| See how the machine got ready | `gcloud compute instances get-serial-port-output payzo-demo --zone europe-west1-b \| tail -50` |
+| See what the demo does | `gcloud compute ssh payzo-demo --zone europe-west1-b --tunnel-through-iap --command "sudo journalctl -u payzo-demo -n 50"` |
 | Stop it for a while | `gcloud compute instances stop payzo-demo --zone europe-west1-b`, and `start` to go on. The disk and the address still cost a little |
 | Make it larger | Stop it, `gcloud compute instances set-machine-type payzo-demo --zone europe-west1-b --machine-type e2-medium`, start it |
 | Delete everything | `gcloud projects delete payzo-demo-…` |

@@ -10,8 +10,13 @@
 
 name: payzo-demo
 
+# Compose doesn't notice when a file changes that a container reads from outside. With this it does: start.sh has the checksum of all of them.
+x-files: &files
+  payzo.files: ${PAYZO_FILES:-}
+
 x-server: &server
   image: payzo-demo/server
+  labels: *files
   environment: &server-environment
     ASPNETCORE_ENVIRONMENT: Staging
     Logging__LogLevel__Default: &log-level Warning
@@ -48,6 +53,12 @@ x-test-bank: &test-bank
   env_file:
     - ${PAYZO_SETTINGS}/test-bank.env
 
+# While it starts, everything is asked often whether it is ready. After that, every two seconds would keep half of this small machine busy.
+x-health: &rarely
+  interval: 30s
+  start_period: 3m
+  start_interval: 2s
+
 services:
   # The only door. It gets its certificates by itself, from Let's Encrypt.
   edge:
@@ -60,14 +71,13 @@ services:
       PAYZO_BANK_HOST: ${PAYZO_BANK_HOST}
       # "local_certs" on a computer that the internet doesn't know, such as in a test.
       PAYZO_CERTIFICATES: ${PAYZO_CERTIFICATES:-}
+    labels: *files
     volumes:
       - ./deploy/demo/Caddyfile:/etc/caddy/Caddyfile:ro
       - edge-data:/data
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://localhost:2020"]
-      interval: 2s
-      timeout: 5s
-      retries: 30
+      <<: *rarely
     depends_on: [web, test-bank]
     networks:
       default:
@@ -80,6 +90,7 @@ services:
     ports: !reset []
     environment:
       TRUSTED_PROXIES: private_ranges # the edge
+    healthcheck: *rarely
     depends_on: !override [server-1, server-2]
 
   server-1:
@@ -101,6 +112,7 @@ services:
   # It gets no keys for banks. It only has to know that their money is for trying things out. Without a provider, an email ends with "couldn't be sent", and the app says so.
   worker:
     image: payzo-demo/server
+    labels: *files
     environment: !override
       ASPNETCORE_ENVIRONMENT: Staging
       Logging__LogLevel__Default: *log-level
@@ -132,6 +144,8 @@ services:
     volumes: !override
       - ./deploy/test-bank/Caddyfile:/etc/caddy/Caddyfile:ro
       - ${PAYZO_SETTINGS}/test-bank-door:/etc/caddy/keys:ro
+    labels: *files
+    healthcheck: *rarely
 
   test-bank-gateway:
     <<: *test-bank
@@ -145,6 +159,13 @@ services:
     volumes:
       # After init.sql, which has passwords that everybody knows.
       - ${PAYZO_SETTINGS}/passwords.sql:/docker-entrypoint-initdb.d/passwords.sql:ro
+    healthcheck: *rarely
+
+  redis:
+    healthcheck: *rarely
+
+  kafka:
+    healthcheck: *rarely
 
   # These three don't run here: nothing comes into the inbox, and the monitoring needs as much memory as everything else together.
   inbox:

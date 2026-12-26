@@ -16,6 +16,10 @@ on:
       - web/Caddyfile
       - web/e2e/demo*/**
       - web/e2e/demo.config.ts
+  # Once a week also without a change, so that the machine gets the repairs of the images that ours stand on.
+  schedule:
+    - cron: "41 3 * * 2"
+  workflow_dispatch:
 
 permissions: {}
 
@@ -63,12 +67,13 @@ jobs:
           sudo ss --listening --tcp --numeric --processes
           docker compose --project-name payzo-demo logs --no-color --tail 60
       - name: Pack the images
-        if: github.event_name == 'push'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: bash # stops if any part of a line fails
         run: |
           docker save payzo-demo/server payzo-demo/web payzo-demo/test-bank | zstd -10 --threads=0 -o "images-$GITHUB_SHA.tar.zst"
           echo "$GITHUB_SHA $(sha256sum "images-$GITHUB_SHA.tar.zst" | cut --delimiter=' ' --fields=1)" > version.txt
       - name: Pass them on
-        if: github.event_name == 'push'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: demo
@@ -81,7 +86,7 @@ jobs:
 
   offer:
     name: Offer the demo
-    if: github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: visit
     runs-on: ubuntu-latest
     timeout-minutes: 10
