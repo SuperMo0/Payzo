@@ -310,7 +310,7 @@ Somebody who is worried wants to know one thing: is my money gone? So each page 
 | State | Where the ball is |
 | --- | --- |
 | `completed`, sent | In their hollow |
-| `completed`, received | In my hollow |
+| `completed`, received | It has no rail: the ball sits in the seat of its own page (12.14) |
 | `refused` | In my hollow. It never left |
 | `returned` | In my hollow, with a dotted arrow that goes over and comes back |
 | `settled`, sent | On the flat part, close to their side. Three dots behind it, and their hollow has a dashed ring |
@@ -366,7 +366,7 @@ The same page right after sending and later, when somebody opens the payment fro
 | `settled`, for the one who gets it | في الطريق إليك<br>On its way to you | بنكك يضيفها الآن، عادةً قبل 14:00.<br>Your bank is adding it now, usually by 14:00. | **لا حاجة لأن تفعل شيئاً.** تصلك حين يؤكد بنكك أنها عنده.<br>**There's nothing you need to do.** It's yours when your bank says it's there. |
 | `stopped` | أوقفها بنك<br>A bank stopped it | عاد إليك 740 ل.س. لم يعد 10 ل.س.<br>740 SYP came back. 10 SYP didn't. | **اسأل بنكك، وأعطه رقم العملية.** قال البنك إن هذا هو الجواب الأخير.<br>**Ask your bank, and give them the payment number.** The bank said that this is its final answer. |
 | `completed`, opened later | وصلت<br>It's there | المال عند لمى حداد.<br>Lama Haddad has the money. | – |
-| `completed`, received | وصلتك<br>You got it | المال في حسابك في بنك الياسمين.<br>The money is in your account at Yasmin Bank. | – |
+| `completed`, received (12.14) | وصلتك من رامي الخطيب<br>Money from Rami Al-Khatib | None: the account is in the field with the details | – |
 
 **If the owner chooses the other large words,** the first two columns become:
 
@@ -521,7 +521,7 @@ A screen says only what the server knows. Until the ticket named here is done, b
 | State | Large | Where the money is | What to do |
 | --- | --- | --- | --- |
 | `checking`, for the one who gets it | لا نعرف بعد إن كانت ستصلك<br>We don't know yet if it's coming | نسأل البنك من جديد.<br>We're asking the bank again. | **لا حاجة لأن تفعل شيئاً.** ستجد الجواب في الحركات.<br>**There's nothing you need to do.** You'll find the answer in Activity. |
-| `returned`, for the one who gets it | عادت إلى المرسل<br>It went back to the sender | المال عند رامي الخطيب من جديد.<br>Rami Al-Khatib has the money again. | **لا حاجة لأن تفعل شيئاً.** اسأل رامي الخطيب إن أردت أن يصلك المال من جديد.<br>**There's nothing you need to do.** Ask Rami Al-Khatib if you want it sent again. |
+| `returned`, for the one who gets it | عادت إلى المرسل<br>It went back to the sender | المال عند رامي الخطيب من جديد.<br>Rami Al-Khatib has the money again. | **اسأل رامي الخطيب.** إن كنت ما زلت تنتظر المال، فاطلب إرساله مرة أخرى.<br>**Ask Rami Al-Khatib.** If you're still expecting the money, ask for it to be sent again. |
 
 In the lists: `Ellipsis` with "نسأل البنك" / "Asking the bank", and `Undo2` with "عادت إلى المرسل" / "It went back to the sender", both with a quiet amount and no sign. No words say that the money never arrived: it can have been in their account for a moment before it went back (ADR 0005).
 
@@ -553,8 +553,9 @@ Where this list and the drawing say something else, the app is right.
 
 - **The page** is the one of the payment itself, from wherever somebody opens it. So it has the way back and no "تم". What the drawing calls "money arrives, on Receive", with the ball on my code and the six small balls, comes with #41. Until then the ball falls from above into its seat, gets its arrow, and the rest comes up. That plays once, for whoever comes from the message or a notification, or looks at the page while the money arrives, and not from a list or after a reload.
 - **A name with more than 20 letters** is smaller, up to 36 px, so that the amount stays in sight.
-- **The small message** says below the name what happened: "وصلتك" / "You got it", "في الطريق إليك. بنكك يضيفها الآن." / "On its way to you. Your bank is adding it now.", "عادت إليك" / "It came back to you" or "عادت إلى المرسل" / "It went back to the sender". Only for the first one its sign is orange. An amount that came back or went back has no `+`. "أموال تجريبية" / "Test money" stands in it too, because it lies over that note on the screen. A button closes it as well.
+- **The small message** says below the name what happened: "وصلتك" / "You got it", "في الطريق إليك. بنكك يضيفها الآن." / "On its way to you. Your bank is adding it now.", "عادت إليك" / "It came back to you" or "عادت إلى المرسل" / "It went back to the sender". Only for the first one its sign is orange. An amount that came back or went back has no `+`. "أموال تجريبية" / "Test money" stands in it too, because it lies over that note on the screen. A button closes it as well. A name that doesn't fit beside the amount has the line above it.
 - **Several at once:** the newest, and below it "وحركة أخرى" / "and one more payment", "وحركتان أخريان" / "and 2 more payments", and so on. A tap then leads to Activity. If there may be more than the app has heard of, it says "وحركات أخرى" / "and more payments".
 - **It waits during the whole payment,** and not only at the PIN. The drawing has it over the amount. But a tap on it would throw away what somebody has typed there, and with large text it would lie over the name.
+- **It slides over the way back.** So it takes no finger in its first 400 ms, nor while it goes away: a tap that was meant for the button below gets there. The keyboard isn't affected.
 - **With very large text** the sign goes away, and the words have the whole width.
-- **On Home** the row lights up in `raised` and fades within a second and a half. The balance counts up from the number that stood there, and only if the bank's new one is higher.
+- **On Home** there is no message for a payment that the list has: the row lights up in `raised` and fades within a second and a half. The list has the last five by when they were made. So for one that isn't there, such as money that comes back after days, and for somebody without an account, the small message comes on Home too. The balance counts up from the number that stood there, and only if the bank's new one is higher.

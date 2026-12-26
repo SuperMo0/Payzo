@@ -87,22 +87,22 @@ They follow RFC 8030, 8291 and 8292, through `Lib.Net.Http.WebPush`. It uses .NE
 
 ## How an open app hears of it
 
-Notifications are for an app that is closed. In an open one, the person sees money arrive in the app itself: on Home the payment lands in the list and the balance changes, and on every other screen a small message comes down from the top.
+Notifications are for an app that is closed. In an open one, the person sees money arrive in the app itself: on Home the payment lands in the list and the balance changes, and on every other screen a small message comes down from the top. Home has it too for a payment that isn't in its list. That one shows the last five by when they were made, so money that comes back days later isn't among them, and without an account here there is no list at all.
 
 **The app asks.** `GET /arrivals` gives the last five payments that came, are on their way or went back, whatever changed last first. The app asks every 5 seconds on Home and every 15 elsewhere (`arrivals.ts`), but only while it is in front, unlocked and has a connection. So on a phone that nobody uses it ends after five minutes.
 
-- **What is news** the app decides. The first answer after opening or unlocking is where it starts: what is in it was there before. After that, each payment is news once for each state, so money on its way and the same money once it is there are two pieces of news. Neither the server nor the phone remembers any of this.
-- **It doesn't count as using the app,** so the lock after five minutes comes as before. After a refusal the app stops asking, and after any other error it asks once a minute.
-- **The message waits** while somebody types a PIN, answers a question or is about to pay. Then it comes, or on Home the row in the list. If the app locks first, it says nothing.
-- **The balance** is asked for once more, at most every 10 seconds, however many payments come. If the bank says nothing, the old number stays, and isn't called the one from now. The app never adds anything up.
+- **What is news** the app decides. The first answer after opening or unlocking is where it starts: what is in it was there before. After that, each payment is news once for each state, so money on its way and the same money once it is there are two pieces of news. Neither the server nor the phone remembers any of this. Money can come in the moment after Home has asked for its list and before this first answer. The app sees it by the server's times, `changedAt`, and asks for list and balance once more, without a message.
+- **It doesn't count as using the app,** so the lock after five minutes comes as before. If a question gets lost, as on a slow line, the app asks again as usual, and after three in a row once a minute. It does that at once if our server has an error, or waits as long as `Retry-After` says. After a 401, 403 or 404 it stops.
+- **The message waits** while somebody types a PIN, answers a question or is about to pay, and while nobody sees the app. Then it comes, or on Home the row in the list. If the app locks first, it says nothing.
+- **The balance** is asked for once more, on average at most every 10 seconds, however many payments come. For money that comes that is the main account. Money that came back is in the one that paid, and the answer doesn't say which, so the app asks for each that Home shows. If the bank says nothing, the old number stays, and isn't called the one from now. An answer to an older question never takes the place of a newer one. The app never adds anything up.
 
 ### A notification while the app is in front
 
 It would say the same as the app, on top of it, also over the name of the person whom somebody is paying. So the service worker first asks the window in front. If that promises to say it itself, the phone shows nothing. The app looks at once then, so this is also the quickest way for it to hear of money.
 
 - **Only in Chromium,** which we recognise by `navigator.userAgentData`. Browsers want to see a notification for each message, and otherwise count it against us. Chromium makes an exception while a window of ours can be seen ([its source](https://chromium.googlesource.com/chromium/src/+/main/chrome/browser/push_messaging/push_messaging_notification_manager.cc), read on 25 December 2026). Firefox has none, and Safari shows our messages by itself. There both appear.
-- **No news gets lost without a word.** If no answer comes within three seconds, the phone shows the notification. And if the app has promised to say it after the PIN, and then it locks, somebody leaves it or closes it, or its own message doesn't load, it gives the notification back, and the phone shows it after all.
-- **What stays:** if the phone itself ends the app in the moment in which a message waits there, nobody gives it back. The payment is in the list the next time.
+- **No news gets lost without a word.** If no answer comes within three seconds, the phone shows the notification. The app only promises it if somebody still sees it once it has the payment. The promise is kept when the row lights up on Home or the message is there, and not before. If the app locks first, somebody leaves it or closes it, or its own message doesn't load, it gives the notification back, and the phone shows it after all.
+- **What stays:** if the phone itself ends the app in the moment in which a message waits there, nobody gives it back. The payment is in the list the next time. The same holds if somebody signs in, signs out or unlocks the app in another window: this one can't know then whether it is still the same person, and saying nothing is right.
 
 ### What the asking costs
 

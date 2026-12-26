@@ -30,15 +30,19 @@ You have Payzo open, and Yazan sends you 750 lira.
 
 Which is better? It depends on what being late costs you. A cashier with a queue of people can't wait five seconds each time, so the shops' app may get a line. You at home can. So here the app asks: every 5 seconds on Home and every 15 elsewhere.
 
-**What does a question cost?** Less than you'd think, and one should work it out instead of guessing. One question is about 0.7 kB. That's half a megabyte in an hour, as much as one photo. If a thousand people look at Home at the same moment, that is 200 questions a second. We measured that: our two servers need less than one processor for it. With ten thousand people it would be ten times as much, and then we'd look again. The number at which a decision stops being right belongs next to the decision.
+**What does a question cost?** Less than you'd think, and one should work it out instead of guessing. One question is about 0.7 kB. That's half a megabyte in an hour, as much as one photo. If a thousand people look at Home at the same moment, that is 200 questions a second. We measured that: our two servers need less than one processor for it. With more than about five thousand we'd look again. The number at which a decision stops being right belongs next to the decision.
 
 **What is "new"?** Suppose the app asks for the last five payments and gets five. Is that news? The first time, no: they may be from last week. So the first answer only says where things stand. From then on, whatever isn't in our heads yet is new. There is a trap in it. Of seven old payments the app sees only the newest five. If one of them drops out, the sixth moves up, and the app has never seen it. "Great news, you got 5,000 lira!" Last Tuesday. So the app also remembers how old the fifth one was, and whatever is older than that is no news.
+
+**What if a question gets lost?** On a slow line that happens all the time, and it says nothing about our server. So the app just asks again a few seconds later. Only after three in a row it slows down to once a minute. If the server itself says "I'm in trouble" or "you ask too often", the app slows down at once: a thousand phones that keep asking are the last thing a server in trouble needs. This is called **backing off**.
 
 **Asking isn't using.** Payzo locks itself after five minutes in which nobody touched it. Now the app itself talks to the server every few seconds. If the server took that for a person, it would never lock again, and a phone forgotten on a table would stay open all day. So the server counts only one kind of request as use: the one that the app sends after a real tap.
 
 **Good news at a bad moment.** You are about to send 25,000 lira to Lama. You check the name, and you type your PIN. A message slides down right over the name, and you tap to get rid of it. What did you just approve? Nothing should cover what somebody is agreeing to. So the message waits for as long as there is a PIN on the screen. But what if you never finish, and lock your phone? Then it would wait for ever. If you have notifications switched on, the app now gives the message back to the phone, and the phone shows it as if the app had never been there. If not, you find the payment in the list.
 
 **Two voices saying the same.** With notifications switched on, your phone would say "You got 750" at the same moment as the app does. So before the phone shows anything, it asks the app: "You're open. Will you say it?" If the app says yes, the phone stays silent. If it says nothing for three seconds, the phone doesn't wait any longer. It is better to hear something twice than never.
+
+**A promise is kept when it is kept.** The first version of this ticked a payment off as soon as Home had asked for its list again. But that list has only the last five payments by when they were made. Money that you sent last week and that comes back today isn't among them. So the app had told the phone "I'll say it", ticked it off, and nobody ever said it. Now Home looks whether there really is a row. If there is none, the small message comes, and only then the promise is over.
 
 **Never do the bank's sums.** You had 48,250, and 750 came. 49,000! The app could write that at once. But perhaps you have just paid at a shop with your card, and really there are 47,100. The app can't know that, only the bank does. So it asks the bank, and shows whatever comes back. If the bank doesn't answer, the old number stays, and the word "now" beside it goes away.
 
@@ -49,6 +53,7 @@ Which is better? It depends on what being late costs you. A cashier with a queue
 - **The clock of the app belongs to the test.** Nobody wants to wait five minutes to see whether the app locks. So a test moves the app's clock, lets it ask nineteen times, and looks that it locks at the same moment as before.
 - **Seven old payments.** One test does exactly what the trap above needs: two of the five drop out, and two older ones move up. Nothing may be said.
 - **Forty thousand payments.** Another one fills a table and asks PostgreSQL how it would find the last five. It has to say: in the index, and I look at nothing else.
+- **An answer that comes too late.** The app asks the bank twice, and the test lets the first answer arrive last. The newer number has to stay.
 - **A bank that says nothing, and one that says less.** The number must stay in the first case, and in the second it must just be there, without counting up.
 - **What no test here can show:** whether a real phone in a real pocket behaves like this. The browser is real, but the notification from Google is played.
 
