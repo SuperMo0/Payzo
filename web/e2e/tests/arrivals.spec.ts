@@ -1125,6 +1125,7 @@ test("whoever wants no motion sees the values change, and nothing else", async (
   await expect(page.locator("[data-lights]")).toHaveCount(0)
 
   await page.getByRole("link", { name: "ملفي" }).tap()
+  await expect(title(page)).toHaveText("ملفي") // it asks less often there, and begins to count anew
   arrive()
   await ask(OTHERS_ASK_MS)
   await message(page).tap()
