@@ -47,9 +47,9 @@ jobs:
       - name: Start the demo, with names that only this computer knows
         env:
           PAYZO_CERTIFICATES: local_certs
-          PAYZO_LISTEN: 127.0.0.2 # GitHub's computers have something of their own on port 443
+          PAYZO_LISTEN: 127.0.0.3 # on GitHub's computers, a proxy of theirs has port 443 at 127.0.0.2
         run: |
-          echo "127.0.0.2 payzo.test bank.payzo.test" | sudo tee --append /etc/hosts
+          echo "127.0.0.3 payzo.test bank.payzo.test" | sudo tee --append /etc/hosts
           PAYZO_SETTINGS="$RUNNER_TEMP/settings" deploy/demo/start.sh payzo.test
       - name: Visit it
         working-directory: web
