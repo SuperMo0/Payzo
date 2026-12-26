@@ -81,9 +81,43 @@ They follow RFC 8030, 8291 and 8292, through `Lib.Net.Http.WebPush`. It uses .NE
 - **A tap on one leads to the page of a payment** and nowhere else, whatever stands in the message. Safari opens the address by itself, and there only what we encrypt decides.
 - **A message that the app can't read** still shows a sentence, in both languages. Browsers take the permission away from an app that is woken up and shows nothing.
 - **On a locked screen others read along.** So a notification has the amount and the other person's full name, and never a balance, an account or the note, which somebody else wrote. It begins with "test money" while the money isn't real, where no phone cuts it off.
-- **"You got it" is only for `completed`.** For `settled` it says that the money is on its way and their bank is adding it. If that goes back, both people hear of it.
+- **"You got it" is only for `completed`.** For `settled` it says that the money is on its way and their bank is adding it. If that goes back, both people hear of it. The one who was waiting reads that it went back to the sender, and never that it didn't arrive: it can have been there for a moment (ADR 0005).
 
 **Our key** is `Keys:Push` (ADR 0002). A browser takes notifications only with the key that it was given when they were switched on. So a new key waits behind the old one for a release and then goes in front of it, and each app switches over the next time it opens.
+
+## How an open app hears of it
+
+Notifications are for an app that is closed. In an open one, the person sees money arrive in the app itself: on Home the payment lands in the list and the balance changes, and on every other screen a small message comes down from the top.
+
+**The app asks.** `GET /arrivals` gives the last five payments that came, are on their way or went back, whatever changed last first. The app asks every 5 seconds on Home and every 15 elsewhere (`arrivals.ts`), but only while it is in front, unlocked and has a connection. So on a phone that nobody uses it ends after five minutes.
+
+- **What is news** the app decides. The first answer after opening or unlocking is where it starts: what is in it was there before. After that, each payment is news once for each state, so money on its way and the same money once it is there are two pieces of news. Neither the server nor the phone remembers any of this.
+- **It doesn't count as using the app,** so the lock after five minutes comes as before. After a refusal the app stops asking, and after any other error it asks once a minute.
+- **The message waits** while somebody types a PIN, answers a question or is about to pay. Then it comes, or on Home the row in the list. If the app locks first, it says nothing.
+- **The balance** is asked for once more, at most every 10 seconds, however many payments come. If the bank says nothing, the old number stays, and isn't called the one from now. The app never adds anything up.
+
+### A notification while the app is in front
+
+It would say the same as the app, on top of it, also over the name of the person whom somebody is paying. So the service worker first asks the window in front. If that promises to say it itself, the phone shows nothing. The app looks at once then, so this is also the quickest way for it to hear of money.
+
+- **Only in Chromium,** which we recognise by `navigator.userAgentData`. Browsers want to see a notification for each message, and otherwise count it against us. Chromium makes an exception while a window of ours can be seen ([its source](https://chromium.googlesource.com/chromium/src/+/main/chrome/browser/push_messaging/push_messaging_notification_manager.cc), read on 25 December 2026). Firefox has none, and Safari shows our messages by itself. There both appear.
+- **No news gets lost without a word.** If no answer comes within three seconds, the phone shows the notification. And if the app has promised to say it after the PIN, and then it locks, somebody leaves it or closes it, or its own message doesn't load, it gives the notification back, and the phone shows it after all.
+- **What stays:** if the phone itself ends the app in the moment in which a message waits there, nobody gives it back. The payment is in the list the next time.
+
+### What the asking costs
+
+Measured on 25 December 2026 in the stack of a developer's computer, with four processors for everything:
+
+| | |
+|---|---|
+| One question | About 0.7 kB: the answer takes 0.4 kB (1 kB before it is compressed), and the question with what goes around both about as much again, which is worked out and not measured |
+| An hour on Home, without a pause | 720 questions, about 0.5 MB. Elsewhere 240, and 0.2 MB |
+| 1,000 open apps | 200 questions a second if all of them are on Home, and 67 if none is |
+| 200 questions a second | Both servers together were busy with it for less than one processor, and PostgreSQL for a quarter of one. Half of the answers came within 5 ms, and 99 of 100 within 22 ms |
+
+PostgreSQL finds the five in an index that has only such payments, also for somebody with very many (`ArrivalTests`). There are no traces of these questions, or they would be more than all others together. The metrics count them.
+
+**Look at this again** when more than about 5,000 apps are open at the same moment, or when five seconds are too long, as at the till of a shop (#51). Then the server has to tell the app, over server-sent events or a WebSocket. Both keep a connection open for each app, need something between the copies of the server, such as Redis, so that the right one hears of a payment, and have to end by themselves when the app locks. For now that would be much more to build and to look after, for a few seconds.
 
 ## Receipts by email
 
@@ -161,6 +195,10 @@ An email that can't be sent holds up no notification, and the other way round. B
 - **The new address and its code in Redis,** as for signing in. They would go away by themselves. But the address and the event that needs it couldn't be saved together, and Redis knows no rows that only one customer sees.
 - **A Kafka group of its own for emails.** CAP gives all groups the same hands, so a silent provider would hold up phones all the same.
 - **A queue of our own in PostgreSQL,** without Kafka. It would be enough for this ticket. The spec wants Kafka, because more will listen: the shop's screen (#52) and the monitoring.
+
+- **Server-sent events or a WebSocket for open apps,** now. See "What the asking costs".
+- **Asking less often while nothing comes.** Most money comes while nobody is waiting for it, and then the first one would be late.
+- **Remembering on the phone what was told,** so that money that came while the app was locked is news too. Nothing personal stays on the phone, and it is in the list.
 
 ## Consequences
 

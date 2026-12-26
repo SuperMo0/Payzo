@@ -521,9 +521,9 @@ A screen says only what the server knows. Until the ticket named here is done, b
 | State | Large | Where the money is | What to do |
 | --- | --- | --- | --- |
 | `checking`, for the one who gets it | لا نعرف بعد إن كانت ستصلك<br>We don't know yet if it's coming | نسأل البنك من جديد.<br>We're asking the bank again. | **لا حاجة لأن تفعل شيئاً.** ستجد الجواب في الحركات.<br>**There's nothing you need to do.** You'll find the answer in Activity. |
-| `returned`, for the one who gets it | لم تصلك<br>It didn't reach you | عاد المال إلى رامي الخطيب.<br>The money went back to Rami Al-Khatib. | **لم يُضف شيء إلى حسابك.** اسأل رامي الخطيب إن أردت أن يرسلها من جديد.<br>**Nothing was added to your account.** Ask Rami Al-Khatib if you want it sent again. |
+| `returned`, for the one who gets it | عادت إلى المرسل<br>It went back to the sender | المال عند رامي الخطيب من جديد.<br>Rami Al-Khatib has the money again. | **لا حاجة لأن تفعل شيئاً.** اسأل رامي الخطيب إن أردت أن يصلك المال من جديد.<br>**There's nothing you need to do.** Ask Rami Al-Khatib if you want it sent again. |
 
-In the lists: `Ellipsis` with "نسأل البنك" / "Asking the bank", and `Undo2` with "لم تصلك" / "It didn't reach you", both with a quiet amount and no sign.
+In the lists: `Ellipsis` with "نسأل البنك" / "Asking the bank", and `Undo2` with "عادت إلى المرسل" / "It went back to the sender", both with a quiet amount and no sign. No words say that the money never arrived: it can have been in their account for a moment before it went back (ADR 0005).
 
 ### 12.13 What is different in the app (#34)
 
@@ -548,3 +548,13 @@ Where this list and the drawing say something else, the app is right.
 - **`checking`:** the glow of the two rings comes and goes twice, and not for ever. What begins by itself has to end within five seconds (WCAG 2.2.2).
 - **`stopped`** has a page with words and without a picture, in case the server ever says it before #48.
 - **The words of the seat's page and of 12.3** have their sizes from the panel's width (`cqi`), so that they fit at 320 px and with text at 200%. There the two names stand one below the other.
+
+### 12.14 Money arrives, in the app (#39)
+
+- **The page** is the one of the payment itself, from wherever somebody opens it. So it has the way back and no "تم". What the drawing calls "money arrives, on Receive", with the ball on my code and the six small balls, comes with #41. Until then the ball falls from above into its seat, gets its arrow, and the rest comes up. That plays once, for whoever comes from the message or a notification, or looks at the page while the money arrives, and not from a list or after a reload.
+- **A name with more than 20 letters** is smaller, up to 36 px, so that the amount stays in sight.
+- **The small message** says below the name what happened: "وصلتك" / "You got it", "في الطريق إليك. بنكك يضيفها الآن." / "On its way to you. Your bank is adding it now.", "عادت إليك" / "It came back to you" or "عادت إلى المرسل" / "It went back to the sender". Only for the first one its sign is orange. An amount that came back or went back has no `+`. "أموال تجريبية" / "Test money" stands in it too, because it lies over that note on the screen. A button closes it as well.
+- **Several at once:** the newest, and below it "وحركة أخرى" / "and one more payment", "وحركتان أخريان" / "and 2 more payments", and so on. A tap then leads to Activity. If there may be more than the app has heard of, it says "وحركات أخرى" / "and more payments".
+- **It waits during the whole payment,** and not only at the PIN. The drawing has it over the amount. But a tap on it would throw away what somebody has typed there, and with large text it would lie over the name.
+- **With very large text** the sign goes away, and the words have the whole width.
+- **On Home** the row lights up in `raised` and fades within a second and a half. The balance counts up from the number that stood there, and only if the bank's new one is higher.

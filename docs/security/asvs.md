@@ -64,7 +64,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | Getting back in is as strict as getting in | 6.4.3, 6.4.4 | #43 | |
 | Codes: random, 6 digits, for one sign-in, once, 5 minutes, 5 tries. Those by email are for one address and last 10 minutes | 6.5.1, 6.5.3 to 6.5.5, 6.6.2, 6.6.3 | #29, #39 | `CodeTests.cs`; `EmailTests.cs` |
 | Before SMS is switched on: another way is offered, and its risks are known | 6.6.1 | #30 | `InfobipSms.cs`, `SmsTests.cs`: off, and never alone. What has to be true first stands at the setting |
-| **Different:** a session lasts 30 days without use, 90 at most, but locks after 5 minutes without use (ADR 0003 says why) | 7.1.1, 7.3.1, 7.3.2 | #29, #31 | `SessionTests.cs`, `LockTests.cs` |
+| **Different:** a session lasts 30 days without use, 90 at most, but locks after 5 minutes without use (ADR 0003 says why) | 7.1.1, 7.3.1, 7.3.2 | #29, #31, #39 | `SessionTests.cs`, `LockTests.cs`; `arrivals.spec.ts`: what the app asks by itself keeps nothing open |
 | The session id is random, new at each sign-in, and useless after signing out | 7.2.2, 7.2.3, 7.4.1 | #29 | `SessionTests.cs` |
 | **Different:** signing in again doesn't end the session before it, and unlocking keeps its key (ADR 0003 says why) | 7.2.4 | #29, #31 | `SessionTests.cs` |
 | Closing or freezing an account ends its sessions | 7.4.2 | #44, #46 | |
@@ -77,7 +77,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 |---|---|---|---|
 | The server decides, never the app | 8.2.1, 8.3.1 | every ticket | `AccessTests.cs` tries every endpoint, signed out and locked |
 | The database shows a customer only their own rows, and the worker those of one customer at a time | 8.2.2, 8.4.1 | #29, #39, and every new table | `RowLevelSecurityTests.cs` |
-| Answers hold only the fields a person may see | 8.2.3, 15.3.1 | #34, #45, #52 | `PayTests.cs`, for both sides of a payment |
+| Answers hold only the fields a person may see | 8.2.3, 15.3.1 | #34, #39, #45, #52 | `PayTests.cs`, for both sides of a payment; `ArrivalTests.cs`, for what an open app hears |
 | Losing a role or a job works at once | 8.3.2 | #46, #52 | |
 | The dashboard needs more than being in the right network | 8.4.2 | #45 | |
 
@@ -114,7 +114,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | It is encrypted in the database, also emails, notes, bank messages and the addresses of phones | 14.2.4 | #29, #31, #32, #34, #36, #39 | `EncryptionTests.cs`, for names, numbers and PINs, `PasskeyTests.cs`; `LinkedAccountTests.cs`, for bank accounts; `PayTests.cs`, for payments and notes; `KeptMessageTests.cs`, for the messages of banks; `NotificationTests.cs`, for the addresses of phones; `EmailTests.cs`, for email addresses |
 | It is never in an address | 14.2.1 | every ticket | `personal-data.spec.ts`, `LinkTests.cs`, `paying.spec.ts` |
 | Account numbers, and for staff also names, are masked until there is a reason | 14.2.6 | #34, #45 | `PayTests.cs`: only the last four digits, and only of one's own |
-| Answers aren't stored, and nothing personal stays in the browser, or on the screen of a locked app | 14.3.1 to 14.3.3 | #28, #31, #32, #39, #60 | `offline.spec.ts`, `session.spec.ts`, `lock.spec.ts`, `balance.spec.ts`, `paying.spec.ts`; `switching-on.spec.ts` and `receipts.spec.ts`, for the addresses of phones and email addresses |
+| Answers aren't stored, and nothing personal stays in the browser, or on the screen of a locked app | 14.3.1 to 14.3.3 | #28, #31, #32, #39, #60 | `offline.spec.ts`, `session.spec.ts`, `lock.spec.ts`, `balance.spec.ts`, `paying.spec.ts`; `switching-on.spec.ts` and `receipts.spec.ts`, for the addresses of phones and email addresses; `arrivals.spec.ts`, for money that arrives |
 | A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #33, #39, #44, #61 | `UnusedPermissionTests.cs` and `RemoveAccountTests.cs`, for the tokens of bank accounts; `EmailTroubleTests.cs`, for email addresses that nobody confirms |
 
 ## Our code and its parts (V15)
