@@ -11,6 +11,8 @@
   container-type: inline-size;
   @apply absolute inset-x-0 top-0 rounded-bar border border-transparent bg-strong text-on-strong shadow-floating duration-smooth select-none;
 
+  touch-action: pan-x; /* up and down belong to the finger that pulls it */
+
   /* While a finger is on it, Base UI writes this itself. */
   transform: translateY(var(--toast-swipe-movement-y));
   transition-property: transform, opacity;

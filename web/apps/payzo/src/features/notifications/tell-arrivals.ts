@@ -1,6 +1,7 @@
 import type { RegisteredRouter } from "@tanstack/react-router"
 import type { ArrivalResponse } from "@/shared/api/generated/model"
 import { recordError } from "@/shared/telemetry/record-error"
+import { sentenceAbout } from "./arrival-words"
 import { landOnHome, refreshPayments } from "./arrivals-on-screen"
 
 /** What the phone would show, in the form that the service worker got it. */
@@ -16,6 +17,9 @@ const isBusy = (pathname: string) =>
     "[data-part=pin], [role=dialog]:not([data-slot=message]), [role=alertdialog]",
   ) !== null
 
+/** By then a screen reader has said it, also if it had something else to finish first. */
+const SAID_AFTER_MS = 20_000
+
 /** Tells the person what has arrived: on Home in the list, and on every other screen with a small message. */
 export function tellIn(router: RegisteredRouter) {
   /** What nobody has said yet, the newest first, and each payment once. */
@@ -27,6 +31,20 @@ export function tellIn(router: RegisteredRouter) {
   let message: typeof import("./arrival-message") | undefined
   let isOver = false
   const home = landOnHome()
+  // For whoever listens, on every screen. It is in the page from the start, because screen readers only say what appears in a place that
+  // they know already.
+  const heard = document.createElement("p")
+  heard.setAttribute("role", "status")
+  heard.className = "sr-only"
+  document.body.append(heard)
+  let silence: ReturnType<typeof setTimeout> | undefined
+  const say = (news: ArrivalResponse[]) => {
+    heard.textContent = news.map(sentenceAbout).join(" ")
+    clearTimeout(silence)
+    silence = setTimeout(() => {
+      heard.textContent = "" // so that nobody who reads on to the end of the page finds old news there
+    }, SAID_AFTER_MS)
+  }
 
   const goOn = () => {
     const { pathname } = router.state.location
@@ -34,6 +52,7 @@ export function tellIn(router: RegisteredRouter) {
     else if (waiting.length > 0) {
       if (pathname === "/") {
         home.land(waiting)
+        say(waiting)
         done()
       } else if (message) {
         void refreshPayments()
@@ -41,7 +60,10 @@ export function tellIn(router: RegisteredRouter) {
         const elsewhere = waiting.filter(
           ({ id }) => pathname !== `/activity/${id}`,
         )
-        if (elsewhere.length > 0) message.show(elsewhere, isMore, router)
+        if (elsewhere.length > 0) {
+          message.show(elsewhere, isMore, router)
+          say(elsewhere)
+        }
         done()
       } else fetchMessage()
     }
@@ -60,12 +82,9 @@ export function tellIn(router: RegisteredRouter) {
     if (isComing) return
     isComing = true
     import("./arrival-message")
-      .then(async (file) => {
-        await file.begin()
-        if (isOver) {
-          file.remove()
-          return
-        }
+      .then((file) => {
+        if (isOver) return
+        file.begin()
         message = file
         goOn()
       })
@@ -115,6 +134,8 @@ export function tellIn(router: RegisteredRouter) {
       watcher.disconnect()
       document.removeEventListener("visibilitychange", onLeave)
       home.stop()
+      clearTimeout(silence)
+      heard.remove()
       message?.remove()
     },
   }

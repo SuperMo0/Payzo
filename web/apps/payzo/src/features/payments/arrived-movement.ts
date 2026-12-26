@@ -8,14 +8,14 @@ declare module "@tanstack/react-router" {
   }
 }
 
-/** The openings of such a page that have had their movement, by the name that the router gives them. */
+/** The openings of such a page that somebody has asked about already, by the name that the router gives them. */
 const seen = new Set<string | undefined>()
 
 /**
- * Whether somebody hears of the money with this page. Once: after a reload, or when they come back, it lies in its place. If the app had
- * to start for it, a notification has opened it, or a link in an email.
+ * Whether somebody hears of the money with this page, and not from a list. It says so once for each opening: after a reload, or when they
+ * come back, the money lies in its place. If the app had to start for the page, a notification has opened it, or a link in an email.
  */
-export function hasJustCome({ state, pathname }: ParsedLocation) {
+export function takeFirstLook({ state, pathname }: ParsedLocation) {
   const { __TSR_key: opening, arrives = false } = state
   if (seen.has(opening)) return false
   const isFirst = seen.size === 0

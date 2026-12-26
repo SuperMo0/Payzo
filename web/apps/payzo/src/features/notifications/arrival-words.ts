@@ -7,7 +7,10 @@ import ar from "./arrival-words.ar.json"
 /* The Arabic words for money that arrives while the app is open. They come after the first screen, with the rest about it. */
 i18next.addResourceBundle("ar", "translation", ar, true)
 
-/** What happened to it. "وصلتك" is only for money that is there: the server says `completed`. */
+/**
+ * What happened to it, with the names that `kindOf` in `features/payments` has for the same. "وصلتك" is only for money that is there: the
+ * server says `completed`.
+ */
 export function kindOfArrival({ state, direction }: ArrivalResponse) {
   switch (state) {
     case "completed":

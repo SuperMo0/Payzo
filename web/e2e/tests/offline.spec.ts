@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test"
 import { SCREENS } from "../accessibility.ts"
-import { FIRST_SCREEN, noArrivals } from "../customer.ts"
+import { ARRIVALS, FIRST_SCREEN, noArrivals } from "../customer.ts"
 import { openAndKeep, test } from "../release-server.ts"
 
 const OFFLINE =
@@ -315,7 +315,9 @@ test("a question that fails late doesn't leave the app offline", async ({
   page,
   server,
 }) => {
-  // A screen that asks for nothing itself. Any other answer would say that the app is online.
+  // A screen that asks for nothing itself, and nobody answers what the app asks on every screen. Any other answer would say that the
+  // app is online.
+  await page.route(ARRIVALS, () => undefined)
   await openAndKeep(page, `${server.url}/pay/an-old-link`)
   server.reachable = false
   await phoneSays(page, "offline")

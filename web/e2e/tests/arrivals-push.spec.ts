@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test"
 import { signUp, tapPin, waitUntilLocked } from "../customer.ts"
 import { payment, withArrivals, withPayments } from "../payments.ts"
-import { message as notification, test } from "../push.ts"
-import { openAndKeep } from "../release-server.ts"
+import { message as notification, PhoneBrowser, test } from "../push.ts"
+import { openAndKeep, test as withServer } from "../release-server.ts"
 
 // A notification comes while the app is there. In front, the app says it itself, and otherwise the phone does. Never neither.
 
@@ -123,6 +123,20 @@ for (const [what, happens] of [
     await expect(message(page)).toHaveCount(0)
   })
 
+withServer(
+  "if the app can't load its own message, the phone shows the notification after all",
+  async ({ page, server }) => {
+    const phone = await PhoneBrowser.of(page, server.url)
+    await phone.set("granted")
+    const { pushed } = await moneyComes(page, "/me", server.url)
+    server.reachable = false
+
+    await phone.deliver(pushed)
+
+    await expect(message(page)).toHaveCount(0)
+  },
+)
+
 test("a locked app leaves it to the phone", async ({
   baseURL,
   page,
@@ -210,7 +224,7 @@ test("a browser that wants to see every notification gets it, also while the app
   await expect(message(page)).toHaveAccessibleName(YAZAN)
 })
 
-test("whoever taps a notification sees the money come, also if the app has to open for it", async ({
+test("whoever taps a notification sees the money come, also after unlocking the app for it", async ({
   baseURL,
   page,
   phone,
@@ -227,16 +241,13 @@ test("whoever taps a notification sees the money come, also if the app has to op
   })
   const moved = () =>
     page.evaluate(() => (window as unknown as { moved: string[] }).moved)
-  const { one, pushed } = await moneyComes(page, "/me", baseURL!)
+  const { pushed } = await moneyComes(page, "/me", baseURL!)
   await waitUntilLocked(page)
   await phone.deliver(pushed)
+
   await phone.tapNotification()
   await tapPin(page)
-  await expect(title(page)).toContainText("وصلتك من")
-  await expect.poll(moved).toContain("money")
 
-  await page.goto("about:blank")
-  await page.goto(`${baseURL!}/activity/${one.id}`) // as the browser opens it
   await expect(title(page)).toContainText("وصلتك من")
   await expect.poll(moved).toContain("money")
 })

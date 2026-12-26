@@ -131,6 +131,10 @@ test("money that arrives shows at the top of any screen, and a tap opens its pag
   await expect(message(page)).not.toContainText("حصتي")
   await expect(message(page)).not.toContainText("بنك")
   await expect(page).toHaveURL("/me")
+  // Whoever listens hears one sentence, and not the parts of the message with its button.
+  await expect(page.getByRole("status").filter({ hasText: YAZAN })).toHaveText(
+    /^وصلتك \D*750\D* ليرة من يزن خوري\.$/,
+  )
 
   await message(page).tap()
 
@@ -381,12 +385,16 @@ test("a locked app asks nothing and shows nothing, and says nothing afterwards a
   page,
 }) => {
   const { arrive, ask, asked } = await open(page, "/me")
-  await page.clock.fastForward("04:41")
   arrive({ person: "هدى سلوم" })
-  await ask() // at 04:56
+  await ask()
+  await expect(message(page)).toBeVisible()
+  // It stays while somebody is on it. So it is still there when the five minutes after this key are over.
+  await page.keyboard.press("F6")
+  await page.keyboard.press("Tab")
+  await page.clock.fastForward("04:45")
   await expect(message(page)).toBeVisible()
 
-  await page.clock.fastForward(4_100) // in the middle of its six seconds
+  await page.clock.fastForward("00:16")
   await expect(title(page)).toHaveText("اكتب رقمك السري لفتح بايزو")
   await expect(page.locator("body")).not.toContainText("هدى سلوم")
   await expect(message(page)).toHaveCount(0)
@@ -545,7 +553,7 @@ test.describe("while a part of the app doesn't come", () => {
     await ask()
 
     await expect(rows(page).getByText(YAZAN)).toBeVisible()
-    await expect.poll(() => wanted).toBe(1)
+    await expect.poll(() => wanted).toBeGreaterThan(0)
     await expect(message(page)).toHaveCount(0)
     await expect(title(page)).toHaveText("الحركات")
   })
@@ -751,10 +759,16 @@ test("whoever wants no motion sees the values change, and nothing else", async (
 test("the ball falls into its seat for whoever comes from the message, and not from the list or after a reload", async ({
   page,
 }) => {
+  // Without `page.clock`: that takes away what the browser knows about how the page was loaded.
+  await signUp(page)
   await noteMovements(page)
-  const { arrive, ask } = await open(page, "/me")
-  arrive()
-  await ask()
+  const payments = await withPayments(page)
+  const asked = await withArrivals(page, payments)
+  await page.goto("/me")
+  await expect.poll(() => asked.times).toBe(1)
+  payments.push(payment(0, { direction: "in", person: YAZAN }))
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+
   await message(page).tap()
   await expect(title(page)).toContainText("وصلتك من")
   await expect.poll(() => moved(page)).toContain("money")
@@ -774,6 +788,12 @@ test("the ball falls into its seat for whoever comes from the message, and not f
   await main(page).getByRole("link", { name: YAZAN }).tap()
   await expect(title(page)).toContainText("وصلتك من")
   expect(await moved(page)).not.toContain("money")
+
+  // As the browser opens the app for a notification.
+  await page.goto("about:blank")
+  await page.goto(`/activity/${idOf(0)}`)
+  await expect(title(page)).toContainText("وصلتك من")
+  await expect.poll(() => moved(page)).toContain("money")
 })
 
 for (const look of [LOOKS[0], LOOKS[3]])

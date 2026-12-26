@@ -7,7 +7,7 @@ import type { PaymentDetails } from "@/shared/api/generated/model"
 import { usePageTitle } from "@/shared/page-title"
 import { recordError } from "@/shared/telemetry/record-error"
 import { TopRow } from "@/shared/top-row"
-import { hasJustCome, sitDown } from "./arrived-movement"
+import { takeFirstLook, sitDown } from "./arrived-movement"
 import { Fact, Facts, MyAccount, PaymentNumber } from "./facts"
 import { growPanel } from "./list-movement"
 import { SeatedPage } from "./seated-page"
@@ -69,7 +69,7 @@ export function ArrivedPage({ payment, back, isNow }: ArrivedPageProps) {
         // The page before this one is gone, and with it the link that the keyboard was on.
         if (isNow && document.activeElement === document.body)
           document.querySelector("main")?.focus({ preventScroll: true })
-        if (isNow || hasJustCome(location)) sitDown(page)
+        if (isNow || takeFirstLook(location)) sitDown(page)
         else growPanel(page.querySelector("[data-part=panel]"))
       }}
     />

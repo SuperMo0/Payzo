@@ -62,12 +62,21 @@ export const closeMoney = () => {
 }
 
 /** Where the messages appear. Once per app, next to its screens. */
-export function Toaster() {
+export function Toaster({
+  isSaidElsewhere = false,
+}: {
+  /** The app has a sentence of its own for screen readers. Otherwise they read out what stands in a message, one part after the other. */
+  isSaidElsewhere?: boolean
+}) {
   const { t } = useTranslation("ui")
   return (
     <Toast.Provider toastManager={toasts} limit={1}>
       <Toast.Portal>
-        <Toast.Viewport aria-label={t("notifications")} data-slot="messages">
+        <Toast.Viewport
+          aria-label={t("notifications")}
+          aria-live={isSaidElsewhere ? "off" : "polite"}
+          data-slot="messages"
+        >
           <Messages />
         </Toast.Viewport>
       </Toast.Portal>
@@ -168,6 +177,8 @@ function OneMessage({
         {children}
         <Toast.Close
           aria-label={t("close")}
+          // By itself it is hidden from screen readers until somebody is on the message, so that nobody hears it read out.
+          {...(toast.data && { "aria-hidden": undefined })}
           className="flex size-11 shrink-0 items-center justify-center rounded-tile"
         >
           <X aria-hidden className="size-5" />

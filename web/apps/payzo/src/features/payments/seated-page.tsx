@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react"
-import { type ReactNode, useLayoutEffect, useRef } from "react"
+import { type ReactNode, useEffectEvent, useLayoutEffect, useRef } from "react"
 import "./seated.css"
 
 /** What each of the two pages is made of: the ground of the panel, the ball in its edge, and the field with the details. */
@@ -51,9 +51,9 @@ export function SeatedPage({
   onCome,
 }: SeatedPageProps) {
   const page = useRef<HTMLDivElement>(null)
-  const come = useRef(onCome)
+  const come = useEffectEvent(onCome)
   useLayoutEffect(() => {
-    come.current(page.current!)
+    come(page.current!)
   }, [])
   const tones = TONES[of]
   return (

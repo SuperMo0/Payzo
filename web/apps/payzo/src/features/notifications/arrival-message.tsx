@@ -6,6 +6,7 @@ import type { RegisteredRouter } from "@tanstack/react-router"
 import i18next from "i18next"
 import { ArrowDownLeft, Clock, Undo2 } from "lucide-react"
 import { StrictMode } from "react"
+import { flushSync } from "react-dom"
 import { createRoot, type Root } from "react-dom/client"
 import type { ArrivalResponse } from "@/shared/api/generated/model"
 import { useMoney } from "@/shared/money"
@@ -24,11 +25,8 @@ let app: { root: Root; place: HTMLElement } | undefined
 /** What the message is about now, the newest first. */
 let shown: ArrivalResponse[] = []
 
-/** Screen readers only say what appears in a place that they have known for a moment. */
-const KNOWN_AFTER_MS = 200
-
-/** Puts the place for the message into the page. Wait for it before the first one. */
-export async function begin() {
+/** Puts the place for the message into the page. */
+export function begin() {
   const place = document.createElement("div")
   document.body.append(place)
   const root = createRoot(place, {
@@ -40,14 +38,16 @@ export async function begin() {
     },
   })
   app = { root, place }
-  root.render(
-    <StrictMode>
-      <LookProvider>
-        <Toaster />
-      </LookProvider>
-    </StrictMode>,
-  )
-  await new Promise((known) => setTimeout(known, KNOWN_AFTER_MS))
+  // At once, because it only hears of messages that come after it.
+  flushSync(() => {
+    root.render(
+      <StrictMode>
+        <LookProvider>
+          <Toaster isSaidElsewhere />
+        </LookProvider>
+      </StrictMode>,
+    )
+  })
 }
 
 /** Says it, together with what still stands there. A tap leads to the page of the payment, or to the list if there are several. */
