@@ -879,6 +879,35 @@ test("on Home, of two that come together the list has one, and the small message
   await expect(heard(page)).toContainText("هدى سلوم")
 })
 
+test.describe("while the file of the small message is still coming", () => {
+  test.use({ serviceWorkers: "block" }) // it would answer in place of `page.route`
+
+  test("what Home has said isn't said again with the next payment", async ({
+    page,
+  }) => {
+    const file = Promise.withResolvers<undefined>()
+    await page.route("**/assets/arrival-message-*.js", async (route) => {
+      await file.promise
+      await route.continue()
+    })
+    const before = [{}, {}, {}, {}, {}, { person: YAZAN, at: ago(3_000) }]
+    const { payments, arrive, ask } = await openHome(page, ...before)
+    payments[5]!.state = "returned"
+    payments[5]!.changedAt = new Date().toISOString()
+    await ask()
+    await expect(heard(page)).toHaveCount(1)
+
+    arrive({ person: "هدى سلوم" })
+    await ask()
+    await expect(heard(page, "هدى سلوم")).toHaveCount(1)
+    await expect(heard(page)).toHaveCount(0)
+
+    file.resolve(undefined)
+    await expect(message(page)).toHaveAccessibleName(YAZAN)
+    await expect(heard(page)).toHaveCount(0)
+  })
+})
+
 test("money that comes while Home opens is in its list and in the balance, and is no news", async ({
   page,
 }) => {
