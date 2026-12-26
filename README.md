@@ -2,6 +2,10 @@
 
 An app that sends lira straight from one Syrian bank account to another. Payzo never holds anyone's money. It is being built ticket by ticket, on test banks with test money.
 
+**Try it: [payzo.mwafak.dev](https://payzo.mwafak.dev)**
+
+Tap **English**, and make up a Syrian phone number: nothing is sent, and the page shows you the code. The test bank gives you 250,000 test lira. To send some to somebody, take `0944 100 200`. [How the demo runs](deploy/demo/README.md)
+
 ## Run it
 
 You need [Docker](https://docs.docker.com/get-started/get-docker/), and no accounts anywhere:
