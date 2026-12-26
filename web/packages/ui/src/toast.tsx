@@ -140,7 +140,7 @@ function Money({ toast, money }: { toast: Shown; money: MoneyMessage }) {
       </span>
       {/* As in a list: where there is no room beside the name, the amount goes below it. */}
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 py-2">
-        <Toast.Title className="min-w-0 flex-auto text-md font-bold">
+        <Toast.Title className="min-w-[4em] flex-1 text-md font-bold">
           <a href={money.href}>
             <bdi>{person}</bdi>
           </a>
