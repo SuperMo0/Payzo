@@ -1,6 +1,11 @@
 import { expect, type Page } from "@playwright/test"
-import { signUp, tapPin, waitUntilLocked } from "../customer.ts"
-import { payment, withArrivals, withPayments } from "../payments.ts"
+import { ARRIVALS, signUp, tapPin, waitUntilLocked } from "../customer.ts"
+import {
+  payment,
+  withAccounts,
+  withArrivals,
+  withPayments,
+} from "../payments.ts"
 import { message as notification, PhoneBrowser, test } from "../push.ts"
 import { openAndKeep, test as release } from "../release-server.ts"
 
@@ -22,6 +27,23 @@ const message = (page: Page) =>
   page.getByRole("region", { name: "الإشعارات" }).getByRole("dialog")
 const padIsThere = (page: Page) =>
   expect(page.getByRole("button", { name: "5", exact: true })).toBeVisible()
+
+/** The server gets this question, and its answer doesn't arrive before the test lets it go. */
+async function holdBack(page: Page, address: string) {
+  const { promise, resolve } = Promise.withResolvers<undefined>()
+  const question = {
+    isAsked: false,
+    letGo: () => {
+      resolve(undefined)
+    },
+  }
+  await page.route(address, async (route) => {
+    question.isAsked = true
+    await promise
+    await route.fallback()
+  })
+  return question
+}
 
 /** The app is open on this screen, and then money comes that it hasn't asked about yet. Gives the notification about it. */
 async function moneyComes(page: Page, address: string, baseURL: string) {
@@ -97,16 +119,15 @@ test("while somebody types a PIN neither shows, and the app says it afterwards",
   expect(await phone.countShown()).toBe(shown)
 })
 
+const leave = (page: Page) =>
+  page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden" })
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
+  })
+
 for (const [what, happens] of [
   ["the app locks", (page) => waitUntilLocked(page)],
-  [
-    "somebody leaves the app",
-    (page) =>
-      page.evaluate(() => {
-        Object.defineProperty(document, "visibilityState", { value: "hidden" })
-        document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
-      }),
-  ],
+  ["somebody leaves the app", leave],
 ] as [string, (page: Page) => Promise<void>][])
   test(`if ${what} while the message still waits, the phone shows the notification after all`, async ({
     baseURL,
@@ -128,6 +149,61 @@ for (const [what, happens] of [
     ])
     await expect(message(page)).toHaveCount(0)
   })
+
+test("on Home, the app says it for money that has no row there, and the phone shows none", async ({
+  baseURL,
+  page,
+  phone,
+}) => {
+  // Without an account there is no list.
+  const { pushed } = await moneyComes(page, "/", baseURL!)
+  const shown = await phone.countShown()
+
+  await phone.bring(pushed)
+
+  await expect(message(page)).toHaveAccessibleName(YAZAN)
+  await page.waitForTimeout(3_500)
+  expect(await phone.countShown()).toBe(shown)
+})
+
+test("if somebody leaves Home before its list has the money, the phone shows the notification after all", async ({
+  baseURL,
+  page,
+  phone,
+}) => {
+  await withAccounts(page)
+  const { pushed } = await moneyComes(page, "/", baseURL!)
+  const shown = await phone.countShown()
+  const list = await holdBack(page, "**/api/v1/payments/latest")
+  await phone.bring(pushed)
+  await expect.poll(() => list.isAsked).toBe(true)
+  await page.waitForTimeout(3_500)
+  expect(await phone.countShown()).toBe(shown)
+
+  await leave(page)
+
+  await phone.hasShown(shown + 1)
+  list.letGo()
+  await expect(message(page)).toHaveCount(0)
+})
+
+test("if somebody leaves while the app is still asking, the phone shows the notification", async ({
+  baseURL,
+  page,
+  phone,
+}) => {
+  const { pushed } = await moneyComes(page, "/me", baseURL!)
+  const shown = await phone.countShown()
+  const answer = await holdBack(page, ARRIVALS)
+  await phone.bring(pushed)
+  await expect.poll(() => answer.isAsked).toBe(true)
+
+  await leave(page)
+  answer.letGo()
+
+  await phone.hasShown(shown + 1)
+  await expect(message(page)).toHaveCount(0)
+})
 
 withServer(
   "if the app can't load its own message, the phone shows the notification after all",

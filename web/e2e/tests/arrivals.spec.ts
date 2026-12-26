@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test"
+import { expect, type Locator, type Page, type Route } from "@playwright/test"
 import {
   expectAccessible,
   expectFits,
@@ -22,6 +22,7 @@ import {
   intentOf,
   LONG_NAME,
   payment,
+  withAccounts,
   withArrivals,
   withPayments,
 } from "../payments.ts"
@@ -46,14 +47,19 @@ const backLink = (page: Page) => page.locator("header").getByRole("link")
  * arrives and when, and moves the time with `ask`.
  */
 async function open(page: Page, address: string, ...before: Change[]) {
+  const ready = await prepare(page, ...before)
+  await page.goto(address)
+  await expect(title(page)).toBeVisible()
+  await expect.poll(() => ready.asked.times).toBe(1)
+  return ready
+}
+
+/** The same, before the app is open. */
+async function prepare(page: Page, ...before: Change[]) {
   await signUp(page)
   await page.clock.install()
   const payments = await withPayments(page, ...before)
   const asked = await withArrivals(page, payments)
-  await page.goto(address)
-  await expect(title(page)).toBeVisible()
-  await expect.poll(() => asked.times).toBe(1)
-
   return {
     asked,
     payments,
@@ -80,19 +86,13 @@ async function open(page: Page, address: string, ...before: Change[]) {
   }
 }
 
-/** From now on they have an account at a bank. */
-const withAccount = (page: Page) =>
-  page.route("**/api/v1/linked-accounts", (route) =>
-    route.fulfill({
-      json: [
-        {
-          ...{ id: idOf(0), bank: "بنك الياسمين", ending: "4417" },
-          ...{ name: "رامي الخطيب", showsBalance: true, receives: true },
-          ...{ canReceive: true, isChosen: true },
-        },
-      ],
-    }),
-  )
+/** Somebody looks at the app again, so it asks at once. */
+const lookAgain = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+
+/** What whoever listens hears about this person's payment. */
+const heard = (page: Page, person = YAZAN) =>
+  page.getByRole("status").filter({ hasText: person })
 
 /** The app has done what it does about an answer that has just come. */
 const settle = (page: Page) =>
@@ -184,6 +184,7 @@ test("the small message stays six seconds, and longer while somebody is on it wi
 
 /** A finger goes up from the middle of something, as far as this. */
 async function swipeUp(page: Page, target: Locator, by: number) {
+  await target.tap({ trial: true }) // it takes a finger by now
   const chrome = await page.context().newCDPSession(page)
   const { x, y, width, height } = (await target.boundingBox())!
   const at = (up: number) => [{ x: x + width / 2, y: y + height / 2 - up }]
@@ -200,13 +201,14 @@ test("a swipe up, the button or Escape puts the small message away, and nothing 
   page,
 }) => {
   const { arrive, ask } = await open(page, "/me")
+  const escape = async () => {
+    await message(page).focus()
+    await page.keyboard.press("Escape")
+  }
   for (const putAway of [
     () => swipeUp(page, message(page), 60),
     () => message(page).getByRole("button", { name: "إغلاق" }).tap(),
-    async () => {
-      await message(page).focus()
-      await page.keyboard.press("Escape")
-    },
+    escape,
   ]) {
     arrive()
     await ask()
@@ -216,7 +218,75 @@ test("a swipe up, the button or Escape puts the small message away, and nothing 
 
     await expect(message(page)).toHaveCount(0)
     await expect(page).toHaveURL("/me")
+    // Whoever uses the keyboard goes on from the content, and not from the top of the page.
+    if (putAway === escape) await expect(main(page)).toBeFocused()
   }
+})
+
+test("a finger that is on its way to the button below the message gets there, while that comes and while it goes", async ({
+  page,
+}) => {
+  const { arrive, ask } = await open(page, "/me/notifications")
+  const { x, y, width, height } = (await backLink(page).boundingBox())!
+  /** Stops the time in which it takes no finger, so that the test isn't in a hurry. */
+  await page.evaluate(() => {
+    const noted: string[] = []
+    Object.assign(window, { noted })
+    new MutationObserver(() => {
+      const shown = document.querySelector("[data-slot=message]")
+      if (!shown) return
+      for (const one of shown.getAnimations())
+        if (one instanceof CSSAnimation) one.pause()
+      if (shown.hasAttribute("data-ending-style"))
+        noted.push(getComputedStyle(shown).pointerEvents)
+    }).observe(document, { subtree: true, childList: true, attributes: true })
+  })
+  arrive()
+  await ask()
+  await expect(message(page)).toBeVisible()
+
+  await page.touchscreen.tap(x + width / 2, y + height / 2)
+
+  await expect(page).toHaveURL("/me")
+  // A little later it takes a finger, and while it goes away it doesn't.
+  await expect(message(page)).toBeVisible()
+  await page.locator("[data-slot=message]").evaluate((shown) => {
+    for (const one of shown.getAnimations()) one.finish()
+  })
+  await message(page).getByRole("button", { name: "إغلاق" }).tap()
+  await expect(message(page)).toHaveCount(0)
+  const noted = await page.evaluate(
+    () => (window as unknown as { noted: string[] }).noted,
+  )
+  expect(new Set(noted)).toEqual(new Set(["none"]))
+})
+
+test("in English a name stays on one line, and the page says whose money it is", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("payzo.preferences", '{"language":"en"}')
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { arrive, ask } = await open(page, "/activity")
+  const shown = page.locator("[data-slot=message]")
+  arrive({ state: "settled", person: "سلمى قباني", amount: 1_250_050 })
+  await ask()
+  await expect(shown).toContainText("On its way to you")
+  await expect(heard(page, "سلمى قباني")).toHaveText(
+    /^\D*12,500\.50\D* lira is on its way to you from سلمى قباني\. Your bank is adding it now\.$/,
+  )
+  expect(
+    await shown
+      .getByRole("heading")
+      .locator("bdi")
+      .evaluate((name) => name.getClientRects().length),
+  ).toBe(1)
+
+  arrive()
+  await ask()
+  await shown.tap()
+  await expect(title(page)).toHaveText(/^Money from\s*يزن خوري$/)
 })
 
 test("what was there before is no news, also when it only comes into view later", async ({
@@ -276,6 +346,24 @@ test("money on its way, and the same money once it is there, are two pieces of n
   }
 })
 
+test("money on its way that arrives while its message still stands is one payment, and not two", async ({
+  page,
+}) => {
+  const { arrive, ask } = await open(page, "/me")
+  const one = arrive({ state: "settled" })
+  await ask()
+  await expect(message(page)).toContainText("في الطريق إليك")
+
+  one.state = "completed"
+  one.changedAt = new Date().toISOString()
+  await lookAgain(page)
+
+  await expect(message(page)).toContainText("وصلتك")
+  await expect(message(page)).not.toContainText("أخرى")
+  await message(page).tap()
+  await expect(page).toHaveURL(`/activity/${one.id}`)
+})
+
 test("of several at once the newest is there, with how many more came, and a tap leads to the list", async ({
   page,
 }) => {
@@ -288,7 +376,7 @@ test("of several at once the newest is there, with how many more came, and a tap
 
   // One more, while that is still there.
   arrive({ person: "سامر ديب" })
-  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+  await lookAgain(page)
   await expect(message(page)).toHaveCount(1)
   await expect(message(page)).toHaveAccessibleName("سامر ديب")
   await expect(message(page)).toContainText("وحركتان أخريان")
@@ -300,22 +388,42 @@ test("of several at once the newest is there, with how many more came, and a tap
   await ask()
   await expect(message(page)).toContainText("وحركات أخرى")
   await expect(message(page)).not.toContainText(/\d حركات/)
+  // Nor when one more comes, because it still doesn't know how many there were.
+  arrive({ person: "هدى سلوم" })
+  await lookAgain(page)
+  await expect(message(page)).toHaveAccessibleName("هدى سلوم")
+  await expect(message(page)).toContainText("وحركات أخرى")
+  await expect(message(page)).not.toContainText(/\d حركات/)
 })
 
 test("money that went back never reads as money that has arrived", async ({
   page,
 }) => {
   const { arrive, ask } = await open(page, "/me")
-  for (const [direction, says] of [
-    ["out", "عادت إليك"],
-    ["in", "عادت إلى المرسل"],
+  for (const [direction, says, sentence] of [
+    [
+      "out",
+      "عادت إليك",
+      /^عادت إليك \D*750\D* ليرة كنت قد أرسلتها إلى يزن خوري\.$/,
+    ],
+    ["in", "عادت إلى المرسل", /^عادت \D*750\D* ليرة إلى المرسل، يزن خوري\.$/],
   ] as const) {
     arrive({ direction, state: "returned" })
     await ask()
     await expect(message(page)).toContainText(says)
+    await expect(heard(page)).toHaveText(sentence)
     await expect(message(page)).not.toContainText("وصلت")
     await expect(message(page)).not.toContainText(/[+−]/)
   }
+
+  // Whoever was waiting for it can do something, and reads what.
+  await message(page).tap()
+  await expect(title(page)).toHaveText("عادت إلى المرسل")
+  await expect(main(page)).toContainText("اسأل يزن خوري.")
+  await expect(main(page)).toContainText(
+    "إن كنت ما زلت تنتظر المال، فاطلب إرساله مرة أخرى.",
+  )
+  await expect(main(page)).not.toContainText("لا حاجة لأن تفعل شيئاً")
 })
 
 /** Every kind of screen on which nobody is interrupted: how to get there from Me or Pay without loading the app again, and away. */
@@ -341,7 +449,7 @@ for (const [what, { from, go }] of Object.entries(BUSY))
     await page.route("**/payment-intents/*", (route) =>
       route.fulfill({ json: intentOf() }),
     )
-    await withAccount(page)
+    await withAccounts(page)
     const { arrive, ask, asked } = await open(page, from)
     await go(page)
     await expect(button(page, "5")).toBeVisible()
@@ -402,7 +510,7 @@ test("a locked app asks nothing and shows nothing, and says nothing afterwards a
   const { times } = asked
   arrive()
   await page.clock.fastForward("02:00")
-  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+  await lookAgain(page)
   await settle(page)
   expect(asked.times).toBe(times)
   await expect(page.locator("body")).not.toContainText(YAZAN)
@@ -508,35 +616,70 @@ test("in the background the app doesn't ask, and in front again it asks at once"
   await expect(message(page)).toHaveAccessibleName(YAZAN)
 })
 
-test("while our server is down the app asks once a minute, and after a refusal not at all", async ({
-  page,
-}) => {
-  const { asked } = await open(page, "/me")
-  let status = 500
-  let refused = 0
+/** From now on the server doesn't answer this question, as `answer` says. Counts how often the app asks, and lets the time go by. */
+async function failing(page: Page, answer: (route: Route) => Promise<void>) {
+  let asked = 0
   await page.route(ARRIVALS, async (route) => {
-    await refuse(route, status, "x")
-    refused++
+    await answer(route)
+    asked++
   })
-  const letPass = async (quarters: number) => {
+  /** After so many quarters of a minute, the app has asked so often. */
+  return async (quarters: number, times: number) => {
     for (let quarter = 0; quarter < quarters; quarter++) {
       await page.clock.fastForward(OTHERS_ASK_MS)
       await settle(page)
     }
+    await expect.poll(() => asked).toBe(times)
+    await settle(page)
   }
-  await letPass(1)
-  await expect.poll(() => refused).toBe(1)
-  await letPass(3)
-  expect(refused).toBe(1)
-  await letPass(1)
-  await expect.poll(() => refused).toBe(2)
+}
+
+test("a question that gets lost costs a few seconds, and after three in a row the app asks once a minute", async ({
+  page,
+}) => {
+  const { arrive, asked } = await open(page, "/me")
+  let isLost = true
+  const after = await failing(page, (route) =>
+    isLost ? route.abort() : route.fallback(),
+  )
+  await after(1, 1)
+  await after(1, 2)
+  await after(1, 3)
+  await after(3, 3)
+  await after(1, 4)
+  await after(3, 4)
+
+  isLost = false
+  await after(1, 5)
+  expect(asked.times).toBe(2)
+  arrive()
+  await after(1, 6)
+  await expect(message(page)).toHaveAccessibleName(YAZAN)
+})
+
+test("while our server is down the app asks once a minute, and after a refusal not at all", async ({
+  page,
+}) => {
+  await open(page, "/me")
+  let status = 500
+  const after = await failing(page, (route) => refuse(route, status, "x"))
+  await after(1, 1)
+  await after(3, 1)
+  await after(1, 2)
 
   status = 404 // it has gone back to a release that doesn't know the question
-  await letPass(4)
-  await expect.poll(() => refused).toBe(3)
-  await letPass(6)
-  expect(refused).toBe(3)
-  expect(asked.times).toBe(1)
+  await after(4, 3)
+  await after(6, 3)
+})
+
+test("whoever has asked too often waits as long as the server says", async ({
+  page,
+}) => {
+  await open(page, "/me")
+  const after = await failing(page, (route) => refuse(route, 429, "x", 90))
+  await after(1, 1)
+  await after(5, 1)
+  await after(1, 2)
 })
 
 test.describe("while a part of the app doesn't come", () => {
@@ -579,20 +722,43 @@ test("on the page of the payment itself there is no message, and the page change
   await expect(message(page)).toHaveCount(0)
 })
 
-/** The same with an account at a bank, and Home open. The test says what the bank answers. */
-async function openHome(page: Page, ...before: Change[]) {
-  const bank = { amount: 4_825_000, isSilent: false, asked: 0 }
-  await withAccount(page)
+/** The same for somebody with so many accounts at a bank. The test says what the bank answers. */
+async function prepareHome(page: Page, accounts: number, ...before: Change[]) {
+  const bank = {
+    amount: 4_825_000,
+    isSilent: false,
+    asked: 0,
+    /** For which accounts. */
+    askedFor: [] as string[],
+    /** Until this has happened, its answers don't arrive. They say what was in the account when somebody asked. */
+    holds: Promise.resolve(undefined),
+  }
+  await withAccounts(page, accounts)
   await page.route("**/api/v1/linked-accounts/*/balance", async (route) => {
+    const { amount, isSilent, holds } = bank
     bank.asked++
-    if (bank.isSilent) await refuse(route, 424, "bank-silent")
-    else await route.fulfill({ json: { amount: bank.amount, currency: "SYP" } })
+    bank.askedFor.push(new URL(route.request().url()).pathname.split("/")[4]!)
+    await holds
+    if (isSilent) await refuse(route, 424, "bank-silent")
+    else await route.fulfill({ json: { amount, currency: "SYP" } })
   })
-  const opened = await open(page, "/", ...before)
+  const ready = await prepare(page, ...before)
+  const { ask } = ready
+  return { ...ready, bank, ask: (after = HOME_ASKS_MS) => ask(after) }
+}
+
+/** The same, and Home is open. */
+async function openHome(page: Page, ...before: Change[]) {
+  return openHomeWith(page, 1, ...before)
+}
+async function openHomeWith(page: Page, accounts: number, ...before: Change[]) {
+  const ready = await prepareHome(page, accounts, ...before)
+  await page.goto("/")
+  await expect(title(page)).toBeVisible()
+  await expect.poll(() => ready.asked.times).toBe(1)
   await expect(amounts(page).first()).toHaveText("48,250 ل.س")
-  const { ask } = opened
-  bank.asked = 0
-  return { ...opened, bank, ask: (after = HOME_ASKS_MS) => ask(after) }
+  Object.assign(ready.bank, { asked: 0, askedFor: [] })
+  return ready
 }
 
 const now = (page: Page) => page.getByText("رصيدك في بنك الياسمين، الآن")
@@ -635,6 +801,124 @@ test("on Home there is no message: the payment lands in the list, lights up once
 
   for (let times = 0; times < 3; times++) await ask()
   expect(await lit(page)).toHaveLength(1)
+  // Nothing of the light stays.
+  await expect(page.locator("[data-lights]")).toHaveCount(0)
+  expect(await rows(page).first().getAttribute("style")).toBeFalsy()
+  expect(bank.asked).toBe(1)
+})
+
+for (const [why, makeSo] of Object.entries({
+  "was made before the last five": async (page: Page) => {
+    const old = ago(3_000)
+    const before = [{}, {}, {}, {}, {}, { person: YAZAN, at: old }]
+    const { payments, ask, bank } = await openHome(page, ...before)
+    const one = payments[5]!
+    one.state = "returned"
+    one.changedAt = new Date().toISOString()
+    await ask()
+    await expect.poll(() => bank.asked).toBe(1)
+    return { id: one.id, says: "عادت إليك" }
+  },
+  "comes while the list doesn't": async (page: Page) => {
+    const { arrive, ask } = await openHome(page, {})
+    await page.route("**/api/v1/payments/latest", (route) =>
+      refuse(route, 500, "x"),
+    )
+    const { id } = arrive()
+    await ask()
+    return { id, says: "وصلتك" }
+  },
+  "changes while the list still has it as it was": async (page: Page) => {
+    const settled: Change = { direction: "in", state: "settled", person: YAZAN }
+    const { payments, ask } = await openHome(page, settled)
+    await page.route("**/api/v1/payments/latest", (route) =>
+      refuse(route, 500, "x"),
+    )
+    const one = payments[0]!
+    one.state = "completed"
+    one.changedAt = new Date().toISOString()
+    await ask()
+    return { id: one.id, says: "وصلتك" }
+  },
+  "comes to somebody without an account here": async (page: Page) => {
+    const { arrive, ask } = await open(page, "/")
+    const { id } = arrive()
+    await ask(HOME_ASKS_MS)
+    return { id, says: "وصلتك" }
+  },
+}))
+  test(`on Home, the small message says what the list doesn't: money that ${why}`, async ({
+    page,
+  }) => {
+    const { id, says } = await makeSo(page)
+
+    await expect(message(page)).toHaveAccessibleName(YAZAN, { timeout: 15_000 })
+    await expect(message(page)).toContainText(says)
+    await expect(heard(page)).toHaveCount(1)
+    await expect(page).toHaveURL("/")
+
+    await message(page).tap()
+    await expect(page).toHaveURL(`/activity/${id}`)
+  })
+
+test("on Home, of two that come together the list has one, and the small message the other", async ({
+  page,
+}) => {
+  const before = [{}, {}, {}, {}, {}, { person: YAZAN, at: ago(3_000) }]
+  const { payments, arrive, ask } = await openHome(page, ...before)
+  await noteLights(page)
+  payments[5]!.state = "returned"
+  payments[5]!.changedAt = new Date().toISOString()
+  arrive({ person: "هدى سلوم" })
+  await ask()
+
+  await expect(message(page)).toHaveAccessibleName(YAZAN)
+  await expect(message(page)).not.toContainText("أخرى")
+  await expect(rows(page).first()).toContainText("هدى سلوم")
+  await expect.poll(() => lit(page)).toHaveLength(1)
+  await expect(heard(page)).toContainText("هدى سلوم")
+})
+
+test("money that comes while Home opens is in its list and in the balance, and is no news", async ({
+  page,
+}) => {
+  const { arrive, ask, asked, bank } = await prepareHome(page, 1, {})
+  // Home asks for its list, and only after that the app asks what has arrived.
+  let hasCome = false
+  page.on("response", (response) => {
+    if (hasCome || !response.url().endsWith("/payments/latest")) return
+    hasCome = true
+    arrive()
+    bank.amount = 4_900_100
+  })
+  await page.goto("/")
+  await expect.poll(() => asked.times).toBeGreaterThan(0)
+
+  await expect(rows(page).first()).toContainText(YAZAN)
+  await expect(amounts(page).first()).toHaveText("49,001 ل.س")
+  await ask()
+  await expect(message(page)).toHaveCount(0)
+  await expect(heard(page)).toHaveCount(0)
+})
+
+test("whoever has only sent lately isn't asked about twice when Home opens", async ({
+  page,
+}) => {
+  const got = { direction: "in", at: ago(60), changedAt: ago(60) } as const
+  const { ask, asked, bank } = await prepareHome(
+    page,
+    1,
+    ...[{}, {}, {}, {}, {}, got],
+  )
+  let lists = 0
+  page.on("request", (request) => {
+    if (request.url().endsWith("/payments/latest")) lists++
+  })
+  await page.goto("/")
+  await expect.poll(() => asked.times).toBe(1)
+  await ask()
+
+  expect(lists).toBe(1)
   expect(bank.asked).toBe(1)
 })
 
@@ -689,6 +973,70 @@ test("several payments within a few seconds are one question to the bank, and mo
   await page.clock.fastForward(HOME_ASKS_MS)
   await expect.poll(() => bank.asked).toBe(2)
   await expect(amounts(page).first()).toHaveText("50,000 ل.س")
+})
+
+test("an older answer of the bank never takes the place of a newer one", async ({
+  page,
+}) => {
+  const { arrive, ask, bank } = await openHome(page, {})
+  const answers = "**/api/v1/linked-accounts/*/balance"
+
+  // The money comes, and right after that somebody looks at the app again. The first answer is the last to arrive.
+  const first = Promise.withResolvers<undefined>()
+  bank.amount = 4_900_000
+  bank.holds = first.promise
+  arrive()
+  await ask()
+  await expect.poll(() => bank.asked).toBe(1)
+  bank.amount = 5_000_000
+  bank.holds = Promise.resolve(undefined)
+  await lookAgain(page)
+  await expect(amounts(page).first()).toHaveText("50,000 ل.س")
+  let arrived = page.waitForResponse(answers)
+  first.resolve(undefined)
+  await (await arrived).finished()
+  await settle(page)
+  await expect(amounts(page).first()).toHaveText("50,000 ل.س")
+  await expect(now(page)).toBeVisible()
+
+  // The other way round: somebody has just looked again, and then the money comes.
+  await page.clock.fastForward("00:20")
+  const second = Promise.withResolvers<undefined>()
+  bank.asked = 0
+  bank.holds = second.promise
+  await lookAgain(page)
+  await expect.poll(() => bank.asked).toBe(1)
+  bank.amount = 5_100_000
+  bank.holds = Promise.resolve(undefined)
+  arrive({ person: "سامر ديب" })
+  await ask()
+  await expect(rows(page).first()).toContainText("سامر ديب")
+  await page.clock.fastForward(100)
+  await settle(page)
+  arrived = page.waitForResponse(answers)
+  second.resolve(undefined)
+  await (await arrived).finished()
+  await settle(page)
+  await expect(amounts(page).first()).toHaveText("51,000 ل.س")
+  expect(bank.asked).toBe(2)
+})
+
+test("money that comes back can belong to any account, and money that comes only to the main one", async ({
+  page,
+}) => {
+  const { arrive, ask, bank } = await openHomeWith(page, 2, {})
+  await expect(amounts(page).nth(1)).toHaveText("48,250 ل.س")
+  arrive({ direction: "out", state: "returned" })
+  bank.amount = 4_900_000
+  await ask()
+  await expect(amounts(page).nth(1)).toHaveText("49,000 ل.س")
+  expect(bank.askedFor.toSorted()).toEqual([idOf(0), idOf(1)])
+
+  bank.askedFor = []
+  await page.clock.fastForward("00:20")
+  arrive()
+  await ask()
+  await expect.poll(() => bank.askedFor).toEqual([idOf(0)])
 })
 
 test("the balance counts up only if the bank's number is higher", async ({
@@ -767,7 +1115,7 @@ test("the ball falls into its seat for whoever comes from the message, and not f
   await page.goto("/me")
   await expect.poll(() => asked.times).toBe(1)
   payments.push(payment(0, { direction: "in", person: YAZAN }))
-  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+  await lookAgain(page)
 
   await message(page).tap()
   await expect(title(page)).toContainText("وصلتك من")
@@ -794,6 +1142,28 @@ test("the ball falls into its seat for whoever comes from the message, and not f
   await page.goto(`/activity/${idOf(0)}`)
   await expect(title(page)).toContainText("وصلتك من")
   await expect.poll(() => moved(page)).toContain("money")
+})
+
+test("in high contrast the page of money that has arrived has one edge around it", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" })
+  await open(page, `/activity/${idOf(0)}`, { direction: "in", person: YAZAN })
+  await expect(title(page)).toContainText("وصلتك من")
+
+  const edges = await page
+    .locator("[data-seated] [data-part=panel], [data-part=ground]")
+    .evaluateAll((parts) =>
+      parts.map((part) => {
+        const { borderTopWidth, borderTopColor } = getComputedStyle(part)
+        return parseFloat(borderTopWidth) > 0 &&
+          borderTopColor !== "rgba(0, 0, 0, 0)"
+          ? part.getAttribute("data-part")
+          : null
+      }),
+    )
+  expect(edges.filter(Boolean)).toEqual(["ground"])
+  await expect(page.locator("[data-part=money]")).toBeVisible()
 })
 
 for (const look of [LOOKS[0], LOOKS[3]])

@@ -117,7 +117,7 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         var back = Assert.Single(await WorkerStage.GotAsync(phoneOfPayer));
         var never = await UntilTitleAsync(phone, "إلى المرسل");
 
-        Assert.Equal(("أموال تجريبية: عادت إليك \u20667\u2069 ليرات", $"كانت إلى \u2068{recipient.Name}\u2069. أعادها البنك الآخر، والمبلغ كله في حسابك من جديد."), (back.Title, back.Body));
+        Assert.Equal(("أموال تجريبية: عادت إليك \u20667\u2069 ليرات", $"كنت قد أرسلتها إلى \u2068{recipient.Name}\u2069. أعادها البنك الآخر، والمبلغ كله في حسابك من جديد."), (back.Title, back.Body));
         Assert.Equal(("أموال تجريبية: عادت إلى المرسل \u20667\u2069 ليرات", $"المال عند \u2068{payer.Name}\u2069 من جديد."), (never.Title, never.Body));
     }
 

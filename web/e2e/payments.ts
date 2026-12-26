@@ -65,6 +65,20 @@ export const intentOf = (
   }
 }
 
+/** From now on they have accounts at so many banks. Others send money to the first one. */
+export const withAccounts = (page: Page, howMany = 1) =>
+  page.route("**/api/v1/linked-accounts", (route) =>
+    route.fulfill({
+      json: ["بنك الياسمين", "بنك الغيمة"]
+        .slice(0, howMany)
+        .map((bank, place) => ({
+          ...{ id: idOf(place), bank, ending: "4417", name: "رامي الخطيب" },
+          ...{ showsBalance: true, receives: place === 0, canReceive: true },
+          isChosen: place === 0,
+        })),
+    }),
+  )
+
 /** The payments of one day in Activity. */
 export const dayOf = (page: Page, day: string) =>
   page
