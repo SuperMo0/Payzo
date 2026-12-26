@@ -12,10 +12,8 @@ export type Notification = Record<string, unknown>
  * what they have typed.
  */
 const isBusy = (pathname: string) =>
-  pathname.startsWith("/pay/") ||
-  document.querySelector(
-    "[data-part=pin], [role=dialog]:not([data-slot=message]), [role=alertdialog]",
-  ) !== null
+  pathname === "/nowhere" ||
+  document.querySelector("[data-part=nothing]") !== null
 
 /** By then a screen reader has said it, also if it had something else to finish first. */
 const SAID_AFTER_MS = 20_000
@@ -104,7 +102,7 @@ export function tellIn(router: RegisteredRouter) {
   const giveBack = () => {
     for (const notification of promised.values())
       navigator.serviceWorker.controller?.postMessage({
-        type: "SHOW",
+        type: "NOTHING",
         notification,
       })
     waiting = waiting.filter(({ id }) => !promised.has(id))

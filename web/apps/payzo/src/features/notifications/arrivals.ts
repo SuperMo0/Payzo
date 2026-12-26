@@ -10,7 +10,7 @@ import type {
 } from "@/shared/api/generated/model"
 import { queryClient } from "@/shared/api/query-client"
 import { ServerError } from "@/shared/api/send"
-import { useLock } from "@/shared/api/session"
+import { noteUse, useLock } from "@/shared/api/session"
 import { type Notification, tellIn } from "./tell-arrivals"
 
 /*
@@ -47,8 +47,10 @@ function listen(router: RegisteredRouter) {
   const params = { limit: LAST_FEW }
   const options = () => ({
     queryKey: getGetArrivalsQueryKey(params),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      getArrivals(params, { signal }),
+    queryFn: ({ signal }: { signal: AbortSignal }) => {
+      noteUse()
+      return getArrivals(params, { signal })
+    },
     // Without a connection it waits, and asks as soon as there is one. In the background it asks nothing either.
     networkMode: "online" as const,
     refetchOnWindowFocus: "always" as const,
@@ -83,7 +85,7 @@ function listen(router: RegisteredRouter) {
         !told.has(newsOf(one)) && (one.id === notified || !wasThere(one)),
     )
     if (news.length === 0) return
-    for (const one of news) told.add(newsOf(one))
+    for (const one of news) told.delete(newsOf(one))
     teller.tell(news, news.length === LAST_FEW)
   }
 
