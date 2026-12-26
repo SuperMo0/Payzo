@@ -1,0 +1,111 @@
+# Builds the demo, starts it as it runs on the internet, and visits it as two people who send each other money. From `main`, it then offers
+# exactly these images for download. The demo's machine looks for them every five minutes (deploy/demo/update.sh).
+#
+# This isn't how Payzo gets to real people: that is release.yml, and ticket #58.
+name: Demo
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - .github/workflows/demo.yml
+      - compose.yaml
+      - deploy/**
+      - "**/Dockerfile"
+      - web/Caddyfile
+      - web/e2e/demo*/**
+      - web/e2e/demo.config.ts
+  # Once a week also without a change, so that the machine gets the repairs of the images that ours stand on.
+  schedule:
+    - cron: "41 3 * * 2"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: demo-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # This job runs other people's code, such as the packages' install scripts. So it can't publish.
+  visit:
+    name: Demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm --dir web install --frozen-lockfile
+      - name: Start the demo, with names that only this computer knows
+        env:
+          PAYZO_CERTIFICATES: local_certs
+          PAYZO_LISTEN: 127.0.0.3 # on GitHub's computers, a proxy of theirs has port 443 at 127.0.0.2
+        run: |
+          echo "127.0.0.3 payzo.test bank.payzo.test" | sudo tee --append /etc/hosts
+          PAYZO_SETTINGS="$RUNNER_TEMP/settings" deploy/demo/start.sh payzo.test
+      - name: Visit it
+        working-directory: web
+        run: |
+          docker compose --file ../.github/browsers/compose.yaml pull --quiet
+          docker compose --file ../.github/browsers/compose.yaml run --rm --user "$(id -u)" \
+            --env DEMO_URL=https://payzo.test --env DEMO_HAS_LOCAL_CERTIFICATES=true browsers pnpm --filter @payzo/e2e test:demo
+      - name: Say what went wrong
+        if: failure()
+        run: |
+          sudo ss --listening --tcp --numeric --processes
+          docker compose --project-name payzo-demo logs --no-color --tail 60
+      - name: Pack the images
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: bash # stops if any part of a line fails
+        run: |
+          docker save payzo-demo/server payzo-demo/web payzo-demo/test-bank | zstd -10 --threads=0 -o "images-$GITHUB_SHA.tar.zst"
+          echo "$GITHUB_SHA $(sha256sum "images-$GITHUB_SHA.tar.zst" | cut --delimiter=' ' --fields=1)" > version.txt
+      - name: Pass them on
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo
+          path: |
+            images-*.tar.zst
+            version.txt
+          if-no-files-found: error
+          compression-level: 0 # they are packed already
+          retention-days: 1
+
+  offer:
+    name: Offer the demo
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: visit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read # gets what the job above has packed
+      contents: write # puts it into the release called "demo"
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: gh run download "$GITHUB_RUN_ID" --name demo
+      - name: Put it into the release
+        run: |
+          gh release view demo > /dev/null 2>&1 || gh release create demo --prerelease --target "$GITHUB_SHA" --title "Demo" \
+            --notes "The newest images for the demo's machine (deploy/demo). They are no version of Payzo."
+          gh release upload demo "images-$GITHUB_SHA.tar.zst" --clobber
+          # Last, because from now on the machine asks for them.
+          gh release upload demo version.txt --clobber
+      - name: Take the old ones away
+        run: |
+          gh release view demo --json assets --jq '.assets[].name' | grep '^images-' | grep --invert-match "$GITHUB_SHA" |
+            while read -r old; do gh release delete-asset demo "$old" --yes; done

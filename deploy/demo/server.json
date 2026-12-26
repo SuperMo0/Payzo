@@ -1,0 +1,34 @@
+{
+  // The settings of the demo that are no secrets. The addresses are in compose.yaml. src/Payzo.Server/appsettings.Development.json explains them.
+  "Banks": {
+    "Gateways": [
+      {
+        "Id": "test-banks",
+        "IsTest": true,
+        "KeepsRules": {
+          "RepeatMovesNoMoney": true,
+          "KnowsBeforeItStarts": true,
+          "StartsNothingThatRanOut": true,
+          "RemembersPayments": true,
+          "AnswersFromOneMoment": true,
+          "FinalStatusStays": true,
+          "LinesCanBeRecognised": true
+        },
+        "Banks": [
+          {
+            "Id": "jasmine",
+            "ArabicName": "بنك الياسمين التجريبي",
+            "EnglishName": "Jasmine Test Bank",
+            "Abilities": ["LiveBalance", "FindName", "InstantAnswer"]
+          },
+          {
+            "Id": "cloud",
+            "ArabicName": "بنك الغيمة التجريبي",
+            "EnglishName": "Cloud Test Bank",
+            "Abilities": ["FindName", "InstantAnswer"]
+          }
+        ]
+      }
+    ]
+  }
+}

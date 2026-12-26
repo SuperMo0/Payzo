@@ -1,6 +1,7 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Extensions.Options;
 using Payzo.Server.Modules.Accounts.Codes;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Operations;
@@ -16,8 +17,13 @@ namespace Payzo.Server.Modules.Accounts.SignIn;
 /// <param name="ResendAt">From when they can ask for another code.</param>
 /// <param name="SessionId">The session this will open. It is known from the start, so asking twice opens one.</param>
 /// <param name="Channel">How the last code was sent.</param>
+/// <param name="ShownCode">Only in a demo: the code, for the page of whoever asked for it (<see cref="CodeSender.Screen"/>).</param>
 internal sealed record SignInAttempt(
-    string Id, PhoneNumber Phone, bool IsProven, DateTimeOffset ResendAt, Guid SessionId, CodeChannel Channel);
+    string Id, PhoneNumber Phone, bool IsProven, DateTimeOffset ResendAt, Guid SessionId, CodeChannel Channel, string? ShownCode = null)
+{
+    /// <summary>Never the number or the code, so they can't end up in a log by accident.</summary>
+    public override string ToString() => Id;
+}
 
 internal enum CodeCheck
 {
@@ -35,7 +41,7 @@ internal enum CodeCheck
 /// </summary>
 internal sealed class SignInAttempts(
     IConnectionMultiplexer redis, CodeGuesses guesses, RateLimits limits, PersonalDataEncryption encryption, KeyedHash hash,
-    TimeProvider time, SignInLog log)
+    IOptions<SignInOptions> options, TimeProvider time, SignInLog log)
 {
     private static readonly CookieBuilder Cookie = HostCookies.Named("payzo-sign-in");
     private static readonly TimeSpan ResendAfter = TimeSpan.FromSeconds(30);
@@ -123,7 +129,8 @@ internal sealed class SignInAttempts(
                 fields.ContainsKey("proven"),
                 DateTimeOffset.FromUnixTimeMilliseconds((long)fields["resend_at"]),
                 Guid.Parse(fields["session"].ToString()),
-                Enum.Parse<CodeChannel>(fields["channel"].ToString()))
+                Enum.Parse<CodeChannel>(fields["channel"].ToString()),
+                fields.TryGetValue("shown_code", out var shown) ? shown.ToString() : null)
             : null;
     }
 
@@ -265,6 +272,7 @@ internal sealed class SignInAttempts(
     {
         var now = time.GetUtcNow();
         var resendAt = now + ResendAfter;
+        var shown = options.Value.CodeSender == CodeSender.Screen ? sent.Code : null;
         HashEntry[] all =
         [
             .. fields,
@@ -276,6 +284,7 @@ internal sealed class SignInAttempts(
             new("tried", 0),
             new("resend_at", resendAt.ToUnixTimeMilliseconds()),
             new(Receipt + sent.Id.ToString("N"), 1),
+            .. shown is null ? (HashEntry[])[] : [new("shown_code", shown)],
         ];
         var isSaved = (bool)await Store.ScriptEvaluateAsync(
             SaveCode, [KeyOf(attempt.Id)], [(long)Lifetime.TotalMilliseconds, .. all.SelectMany(field => (RedisValue[])[field.Name, field.Value])]);
@@ -285,7 +294,7 @@ internal sealed class SignInAttempts(
             return attempt with { IsProven = true };
         }
 
-        return attempt with { ResendAt = resendAt, Channel = sent.Channel };
+        return attempt with { ResendAt = resendAt, Channel = sent.Channel, ShownCode = shown };
     }
 
     private string HashOf(string id, string code) => hash.Of("sign-in-code", $"{id}/{code}");

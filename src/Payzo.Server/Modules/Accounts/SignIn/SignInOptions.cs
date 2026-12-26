@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Options;
+using Payzo.Server.Modules.Accounts.Codes;
 using Payzo.Server.Modules.Accounts.Codes.Providers;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Operations;
@@ -76,6 +77,8 @@ internal sealed class SignInOptions
                 ? ValidateOptionsResult.Fail($"{Section}:Country is not a country's two-letter code")
                 : options.CodeSender == SignIn.CodeSender.DeveloperInbox && !environment.IsDevelopment()
                     ? ValidateOptionsResult.Fail($"{Section}:CodeSender can't be the developer inbox outside a developer's own computer: anybody could read the codes there")
+                : options.CodeSender == SignIn.CodeSender.Screen && !environment.IsDevelopment() && !environment.IsStaging()
+                    ? ValidateOptionsResult.Fail($"{Section}:CodeSender can't be the screen outside a demo (ASPNETCORE_ENVIRONMENT=Staging): anybody could sign up with somebody else's number")
                 : !OwnWebsite.IsGood(options.PublicAddress, environment)
                     ? ValidateOptionsResult.Fail(OwnWebsite.Wrong)
                     : ValidateOptionsResult.Success;
@@ -89,4 +92,10 @@ internal enum CodeSender
 
     /// <summary>Sends them to the person's Telegram, and by SMS where that is switched on (<see cref="SmsOptions"/>).</summary>
     Telegram,
+
+    /// <summary>
+    /// Shows them on the page where they are typed (<see cref="ScreenCodes"/>). Only for a demo, whose visitors make a number up: the code
+    /// proves nothing there, and whoever types a number that has an account needs only its PIN.
+    /// </summary>
+    Screen,
 }

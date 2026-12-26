@@ -13,7 +13,8 @@ export const SignInResponse = /*#__PURE__*/ zod.object({
   "codeWasSent": /*#__PURE__*/ zod.boolean(),
   "channel": /*#__PURE__*/ zod.enum(['telegram', 'sms']),
   "channels": /*#__PURE__*/ zod.array(/*#__PURE__*/ zod.enum(['telegram', 'sms'])),
-  "address": /*#__PURE__*/ zod.string()
+  "address": /*#__PURE__*/ zod.string(),
+  "demoText": /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string())
 })
 
 export type SignInResponse = zod.input<typeof SignInResponse>;

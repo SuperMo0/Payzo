@@ -13,6 +13,8 @@ A code proves that somebody holds a phone. Sending one costs money, tells a stra
 - **Telegram writes the message.** We can only give it the code. So the warning not to pass it on, and to type it only at Payzo's address, stands on the screen where people type it, and in our SMS.
 - **Telegram has no list of its errors.** Those that start with `PHONE_NUMBER_` count as "this number has no Telegram". All others are ours to fix, such as an empty account, and stand in the log as errors. #57 has to try this with a real number that has no Telegram.
 
+**In the demo nothing is sent** (`deploy/demo`): the page shows the code to whoever asked for it, because its visitors are anywhere in the world and make a Syrian number up. That is `SignIn:CodeSender` = `Screen`, and a server that runs as production refuses to start with it. WhatsApp was no way around that: its business messages can't go to Syrian numbers (looked at in December 2026).
+
 **SMS** goes through Infobip, after Telegram, for numbers it can't reach and for when it is down. It is off. The description of `SignIn:Sms:IsOn` says what has to happen before anybody switches it on, and the server doesn't start with SMS alone.
 
 **Both are called by hand,** with .NET's own `HttpClient`. For Telegram Gateway we found only small libraries by single people. Infobip has a package of its own, but it covers all their products, and we need one call.

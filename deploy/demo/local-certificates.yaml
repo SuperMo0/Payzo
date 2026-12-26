@@ -1,0 +1,9 @@
+# For trying the demo out on a computer that the internet doesn't know (PAYZO_CERTIFICATES=local_certs): the edge then makes its certificates
+# itself, and the test bank has to believe them.
+services:
+  test-bank-gateway:
+    user: root # the edge's files belong to root
+    environment:
+      SSL_CERT_FILE: /edge/caddy/pki/authorities/local/root.crt
+    volumes:
+      - edge-data:/edge:ro

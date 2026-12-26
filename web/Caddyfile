@@ -4,6 +4,11 @@
 	admin off
 	auto_https off
 	persist_config off
+	# Who may say where a request really comes from, and that it came over HTTPS: only a program in front of this one. By itself
+	# nobody is believed.
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+	}
 }
 
 :8080 {
@@ -50,8 +55,8 @@
 			transport http {
 				dial_timeout 2s
 			}
-			# Who is asking, as Caddy sees it. Whatever the request itself says about that is gone. Behind a load
-			# balancer this needs trusted_proxies, or everybody seems to come from the balancer.
+			# Who is asking, as Caddy sees it. Whatever the request itself says about that is gone, unless it comes from
+			# TRUSTED_PROXIES. Behind a load balancer that has to be set, or everybody seems to come from the balancer.
 			header_up X-Forwarded-For {client_ip}
 		}
 	}
