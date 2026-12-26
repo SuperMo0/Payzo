@@ -15,7 +15,7 @@ export function kindOf(
     case "completed":
       return "received"
     case "settled":
-      return "received" as string as "coming"
+      return "coming"
     case "returned":
       return "lost"
     case "stopped":
