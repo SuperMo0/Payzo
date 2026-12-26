@@ -72,7 +72,6 @@ export const pwa = () =>
       ],
       globIgnores: [
         "**/{install-guide,telemetry}-*",
-        "**/{arrival-message,ReactStore,useSwipeDismiss}-*",
         "**/{arrival-message,ReactStore,useSwipeDismiss}-*", // the small message about money, which comes only with a connection
         "**/{first-screen,welcome,sign-in,steps,use-steps,received-code,code,age,too-young,new-pin,choose-pin,approval-pad,passkeys,can-use-passkeys,me_.pin,me_.face-id,me_.notifications,use-countdown,useControlled,approval,approvalResponse.zod}-*",
         "**/pin-????????.js", // the step of the sign-in, and not the `pin-pad` of the lock screen

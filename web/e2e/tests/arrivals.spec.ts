@@ -35,7 +35,7 @@ const OTHERS_ASK_MS = 15_000
 
 /** The small message at the top. It has a name only once it has something to say. */
 const message = (page: Page) =>
-  page.getByRole("region", { name: "التنبيهات" }).getByRole("dialog")
+  page.getByRole("region", { name: "الإشعارات" }).getByRole("dialog")
 const main = (page: Page) => page.getByRole("main")
 const rows = (page: Page) => main(page).getByRole("listitem")
 const amounts = (page: Page) => page.locator("[data-slot=amount]")

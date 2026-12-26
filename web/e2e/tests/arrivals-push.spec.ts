@@ -19,7 +19,7 @@ const YAZAN = "يزن خوري"
 const title = (page: Page) => page.getByRole("heading", { level: 1 })
 /** The small message at the top of the app. */
 const message = (page: Page) =>
-  page.getByRole("region", { name: "التنبيهات" }).getByRole("dialog")
+  page.getByRole("region", { name: "الإشعارات" }).getByRole("dialog")
 const padIsThere = (page: Page) =>
   expect(page.getByRole("button", { name: "5", exact: true })).toBeVisible()
 
