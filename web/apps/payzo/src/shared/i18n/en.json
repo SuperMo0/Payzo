@@ -493,8 +493,8 @@
     "lost": {
       "title": "It went back to the sender",
       "where": "{{person}} has the money again.",
-      "advice": "There’s nothing you need to do.",
-      "more": "Ask {{person}} if you want it sent again."
+      "advice": "Ask {{person}}.",
+      "more": "If you’re still expecting the money, ask for it to be sent again."
     },
     "completed": {
       "title": "It’s there",
@@ -561,7 +561,7 @@
       "number": "Payment no."
     },
     "arrived": "It’s there!",
-    "arrivedFrom": "You got it from"
+    "arrivedFrom": "Money from"
   },
   "receipt": {
     "title": "Receipt",
@@ -778,9 +778,9 @@
     "test": "Test money",
     "heard": {
       "received": "You got {{amount}} from {{person}}.",
-      "coming": "{{amount}} on its way to you from {{person}}. Your bank is adding it now.",
-      "returned": "{{amount}} came back to you. It was for {{person}}.",
-      "lost": "{{amount}} went back to the sender. It was from {{person}}."
+      "coming": "{{amount}} is on its way to you from {{person}}. Your bank is adding it now.",
+      "returned": "{{amount}} came back to you. You had sent it to {{person}}.",
+      "lost": "{{amount}} went back to the sender, {{person}}."
     }
   }
 }

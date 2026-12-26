@@ -14,8 +14,8 @@
     "heard": {
       "received": "وصلتك {{amount}} من {{person}}.",
       "coming": "{{amount}} في الطريق إليك من {{person}}. بنكك يضيفها الآن.",
-      "returned": "عادت إليك {{amount}}. كانت إلى {{person}}.",
-      "lost": "عادت إلى المرسل {{amount}}. كانت من {{person}}."
+      "returned": "عادت إليك {{amount}} كنت قد أرسلتها إلى {{person}}.",
+      "lost": "عادت {{amount}} إلى المرسل، {{person}}."
     }
   }
 }

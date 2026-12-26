@@ -11,7 +11,7 @@ const TONES = {
     details: "bg-receipt",
   },
   got: {
-    panel: "panel",
+    panel: "",
     ground: "bg-surface",
     ball: "ball text-on-brand",
     details: "stands-out",

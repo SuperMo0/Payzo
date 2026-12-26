@@ -174,7 +174,7 @@ export const Shape = () => {
 export const Seat = () => {
   const words = useWords({
     ar: { sent: "وصلت!", got: "وصلتك من" },
-    en: { sent: "It’s there!", got: "You got it from" },
+    en: { sent: "It’s there!", got: "Money from" },
   })
   return (
     <div className="flex flex-col gap-12 px-6 py-12 text-center text-lg font-bold">

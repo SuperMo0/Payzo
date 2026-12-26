@@ -32,10 +32,6 @@
 
 /* Whoever sent it, by their full name. That is the largest thing here, and a long one is smaller. */
 [data-seated="got"] {
-  > [data-part="panel"] {
-    background: none; /* its ground is an element of its own, with the seat in it */
-    border-color: transparent;
-  }
   h1 {
     font-size: min(3.25rem, 13.4cqi);
     line-height: 1.3;

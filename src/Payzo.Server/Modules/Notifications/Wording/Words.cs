@@ -96,7 +96,7 @@ internal sealed class ArabicWords(bool isTestMoney) : Words(isTestMoney)
 
     public override NotificationText WentBack(long amount, string from) => Say($"عادت إلى المرسل {Lira(amount)}", $"المال عند {Name(from)} من جديد.");
 
-    public override NotificationText CameBack(long amount, string to) => Say($"عادت إليك {Lira(amount)}", $"كانت إلى {Name(to)}. أعادها البنك الآخر، والمبلغ كله في حسابك من جديد.");
+    public override NotificationText CameBack(long amount, string to) => Say($"عادت إليك {Lira(amount)}", $"كنت قد أرسلتها إلى {Name(to)}. أعادها البنك الآخر، والمبلغ كله في حسابك من جديد.");
 
     public override string Payzo => "بايزو";
 
