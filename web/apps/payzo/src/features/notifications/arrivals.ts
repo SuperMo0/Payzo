@@ -77,7 +77,7 @@ function listen(router: RegisteredRouter) {
       if (oldest) since = Date.parse(oldest.changedAt)
     }
     const wasThere = (one: ArrivalResponse) =>
-      before!.has(newsOf(one)) || Date.parse(one.changedAt) <= since
+      before!.has(newsOf(one)) || since === Infinity
     const news = arrivals.filter(
       (one) =>
         !told.has(newsOf(one)) && (one.id === notified || !wasThere(one)),

@@ -30,7 +30,7 @@ internal static class GetArrivals
         database.Records.AsNoTracking()
             .Where(record => record.State == PaymentState.Returned
                 || (record.IsIncoming && (record.State == PaymentState.Settled || record.State == PaymentState.Completed)))
-            .OrderByDescending(record => record.ChangedAt)
+            .OrderByDescending(record => record.PaymentId)
             .Take(most);
 
     public static void MapGetArrivals(this IEndpointRouteBuilder api) =>

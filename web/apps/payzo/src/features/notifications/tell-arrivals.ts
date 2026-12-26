@@ -136,7 +136,7 @@ export function tellIn(router: RegisteredRouter) {
       home.stop()
       clearTimeout(silence)
       heard.remove()
-      message?.remove()
+      isOver ||= message === undefined
     },
   }
 }
