@@ -1007,7 +1007,7 @@ test("several payments within a few seconds are one question to the bank, and mo
 test("an older answer of the bank never takes the place of a newer one", async ({
   page,
 }) => {
-  const { arrive, ask, bank } = await openHome(page, {})
+  const { arrive, ask, asked, bank } = await openHome(page, {})
   const answers = "**/api/v1/linked-accounts/*/balance"
 
   // The money comes, and right after that somebody looks at the app again. The first answer is the last to arrive.
@@ -1033,8 +1033,12 @@ test("an older answer of the bank never takes the place of a newer one", async (
   const second = Promise.withResolvers<undefined>()
   bank.asked = 0
   bank.holds = second.promise
+  const { times } = asked
   await lookAgain(page)
   await expect.poll(() => bank.asked).toBe(1)
+  // The app has also asked at once what has arrived. While that is open it doesn't ask again, however far the clock jumps.
+  await expect.poll(() => asked.times).toBeGreaterThan(times)
+  await settle(page)
   bank.amount = 5_100_000
   bank.holds = Promise.resolve(undefined)
   arrive({ person: "سامر ديب" })
