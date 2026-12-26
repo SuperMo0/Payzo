@@ -95,9 +95,7 @@ async function askBank() {
     queryClient.getQueryCache().find({ queryKey })?.isActive() ?? false
   if (!isShown()) return
   try {
-    const old = queryClient.getQueryData<{ amount: number }>(queryKey)
     const balance = await getBalance(account.id)
-    balance.amount = (old?.amount ?? 0) + 75_000
     if (isShown()) queryClient.setQueryData(queryKey, balance)
   } catch {
     void queryClient.invalidateQueries({ queryKey, refetchType: "none" })

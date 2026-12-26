@@ -16,7 +16,7 @@ export function kindOfArrival({ state, direction }: ArrivalResponse) {
     case "completed":
       return "received"
     case "settled":
-      return "received" as string as "coming"
+      return "coming"
     default:
       return direction === "out" ? "returned" : "lost"
   }
