@@ -99,7 +99,7 @@ export function followBalances() {
     const list = listOnHome()
     if (isOver || !list) return
     const last = Math.max(...list.map(changeOf))
-    const missing = arrivals.filter((one) => changeOf(one) > last - 1e12)
+    const missing = arrivals.filter((one) => changeOf(one) > last)
     if (missing.length === 0) return
     void refreshPayments()
     askSoon(missing)
@@ -141,6 +141,7 @@ function accountsOf(news: ArrivalResponse[]) {
  */
 async function askBank(account: string) {
   const queryKey = getGetBalanceQueryKey(account)
+  await untilAnswered(queryKey) // that one can still be from before the money came
   const balance = queries.find({ queryKey })
   if (!balance?.isActive()) return
   const answers = () =>

@@ -79,7 +79,7 @@ export function tellIn(router: RegisteredRouter) {
   const landOnHome = async () => {
     if (isLanding) return
     isLanding = true
-    const landing = [...waiting]
+    const landing = waiting.filter(canLand)
     await refreshPayments()
     await new Promise((drawn) => setTimeout(drawn)) // TanStack Query tells the screen in the same way, just before
     isLanding = false

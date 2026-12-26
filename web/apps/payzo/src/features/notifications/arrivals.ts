@@ -69,7 +69,7 @@ function listen(router: RegisteredRouter) {
       router.state.location.pathname === "/" ? ON_HOME_MS : ELSEWHERE_MS
     if (!error || lost < LOST_ARE_TROUBLE) return usual
     const asTold = error instanceof ServerError && error.retryAfterSeconds
-    return asTold ? Math.max(usual, IN_TROUBLE_MS) : IN_TROUBLE_MS
+    return asTold ? Math.max(usual, asTold * 1000) : IN_TROUBLE_MS
   }
   const options = () => ({
     queryKey: getGetArrivalsQueryKey(params),
