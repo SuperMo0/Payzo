@@ -27,11 +27,11 @@ const SAID_AFTER_MS = 20_000
 export function tellIn(router: RegisteredRouter) {
   /** What nobody has said yet, the newest first, and each payment once. */
   let waiting: ArrivalResponse[] = []
-  /** There can be more than the server has named. */
+  /** There can be more than these. */
   let isMore = false
   /** What the phone hasn't shown, because the app has promised to say it. */
   const promised = new Map<string, PushedNotification>()
-  /** Home has none that says it. */
+  /** Home has looked for these, and its list doesn't have them. So the small message says them there too. */
   const withoutRow = new WeakSet<ArrivalResponse>()
   let message: typeof import("./arrival-message") | undefined
   let isOver = false
@@ -58,8 +58,7 @@ export function tellIn(router: RegisteredRouter) {
     const { pathname } = router.state.location
     if (isBusy(pathname)) message?.close()
     else if (waiting.length > 0 && isInFront()) {
-      if (pathname === "/" && !waiting.every((one) => withoutRow.has(one)))
-        void landOnHome()
+      if (pathname === "/" && waiting.some(canLand)) void landOnHome()
       else if (message) showMessage(message, pathname)
       else fetchMessage()
     }
@@ -67,30 +66,32 @@ export function tellIn(router: RegisteredRouter) {
   }
   const watcher = new MutationObserver(goOn)
 
-  const isTold = (news: ArrivalResponse[]) => {
+  /** Somebody has been told of these, or nobody will be. */
+  const tickOff = (news: ArrivalResponse[]) => {
     for (const { id } of news) promised.delete(id)
     waiting = waiting.filter((one) => !news.includes(one))
     if (waiting.length === 0) isMore = false
   }
 
+  const canLand = (one: ArrivalResponse) => !withoutRow.has(one)
   let isLanding = false
   /** Asks for the list, and lets each payment light up there. What has no row waits for the message. */
   const landOnHome = async () => {
     if (isLanding) return
     isLanding = true
-    const asked = waiting
+    const landing = waiting.filter(canLand)
     await refreshPayments()
     await new Promise((drawn) => setTimeout(drawn)) // TanStack Query tells the screen in the same way, just before
     isLanding = false
     if (isOver) return
     const { pathname } = router.state.location
     if (pathname === "/" && !isBusy(pathname) && isInFront()) {
-      const news = waiting.filter((one) => asked.includes(one))
+      const news = waiting.filter((one) => landing.includes(one))
       say(news)
       balances.askSoon(news)
-      const landed = news.filter(lightUp)
-      isTold(landed)
-      for (const one of news) if (!landed.includes(one)) withoutRow.add(one)
+      for (const one of news)
+        if (lightUp(one)) tickOff([one])
+        else withoutRow.add(one)
     }
     goOn()
   }
@@ -103,8 +104,8 @@ export function tellIn(router: RegisteredRouter) {
     // Its own page shows it already.
     const news = waiting.filter(({ id }) => pathname !== `/activity/${id}`)
     if (news.length > 0) show(news, isMore, router)
-    say(news.filter((one) => !withoutRow.has(one))) // Home has said it
-    isTold(waiting)
+    say(news.filter(canLand)) // Home has said the others
+    tickOff(waiting)
   }
 
   let isComing = false
@@ -123,7 +124,7 @@ export function tellIn(router: RegisteredRouter) {
         recordError(error)
         void refreshPayments()
         giveBack()
-        isTold(waiting)
+        tickOff(waiting)
       })
       .finally(() => {
         isComing = false
@@ -137,7 +138,7 @@ export function tellIn(router: RegisteredRouter) {
         type: "SHOW",
         notification,
       })
-    isTold(waiting.filter(({ id }) => promised.has(id)))
+    tickOff(waiting.filter(({ id }) => promised.has(id)))
   }
   const onLookAway = () => {
     if (isInFront()) goOn()
@@ -148,10 +149,11 @@ export function tellIn(router: RegisteredRouter) {
   return {
     /** What was there already when the app began to ask. */
     catchUp: balances.catchUp,
-    tell(news: ArrivalResponse[], isAllThatWasNamed: boolean) {
+    /** `canBeMore` if all that the server has named is new. */
+    tell(news: ArrivalResponse[], canBeMore: boolean) {
       const ids = new Set(news.map(({ id }) => id))
       waiting = [...news, ...waiting.filter(({ id }) => !ids.has(id))]
-      isMore ||= isAllThatWasNamed
+      isMore ||= canBeMore
       watcher.observe(document.body, { childList: true, subtree: true })
       goOn()
     },
