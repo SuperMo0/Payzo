@@ -2,12 +2,18 @@ import { expect, type Page } from "@playwright/test"
 import { signUp, tapPin, waitUntilLocked } from "../customer.ts"
 import { payment, withArrivals, withPayments } from "../payments.ts"
 import { message as notification, PhoneBrowser, test } from "../push.ts"
-import { openAndKeep, test as withServer } from "../release-server.ts"
+import { openAndKeep, test as release } from "../release-server.ts"
 
 // A notification comes while the app is there. In front, the app says it itself, and otherwise the phone does. Never neither.
 
 // Only the whole Chromium shows notifications.
 test.use({ channel: "chromium" })
+
+/** For a server that a test can switch off. */
+const withServer = release.extend<{ phone: PhoneBrowser }>({
+  phone: async ({ page, server }, use) =>
+    use(await PhoneBrowser.of(page, server.url)),
+})
 
 const YAZAN = "يزن خوري"
 const title = (page: Page) => page.getByRole("heading", { level: 1 })
@@ -125,9 +131,7 @@ for (const [what, happens] of [
 
 withServer(
   "if the app can't load its own message, the phone shows the notification after all",
-  async ({ page, server }) => {
-    const phone = await PhoneBrowser.of(page, server.url)
-    await phone.set("granted")
+  async ({ page, phone, server }) => {
     const { pushed } = await moneyComes(page, "/me", server.url)
     server.reachable = false
 
