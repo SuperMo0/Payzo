@@ -57,7 +57,7 @@ async function ownDetector() {
 }
 
 /** On a very slow line it takes this long to arrive. After that something is wrong, and nobody should go on waiting. */
-const LONGEST_WAIT_MS = 60_000
+const LONGEST_WAIT_MS = 600_000
 
 /** The same as the browser's reader, in a worker of its own. */
 function startLibrary(signal: AbortSignal) {

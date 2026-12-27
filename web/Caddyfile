@@ -18,7 +18,7 @@
 	# possible. web/e2e/tests/browser-rules.spec.ts has a test for each.
 	header {
 		# Everything comes from this address, and a script or style written into the page is ignored.
-		Content-Security-Policy "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 		# Our own pages may read QR codes with the camera, use passkeys (Face ID and fingerprints), copy a text, read a
 		# copied one and keep the screen on. For reading, the browser also asks the person, or shows them that it was
 		# read: the key that pastes a phone number is the only place that does. Nobody may use what could spy on a

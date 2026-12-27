@@ -81,7 +81,7 @@ export function Look({ onCode }: { onCode: (code: string) => void }) {
         >
           {problem ? <WhatHelps problem={problem} /> : null}
           {/* Also without a camera: somebody can have chosen a picture. */}
-          {said ? (
+          {said && !problem ? (
             <p className={problem ? "mt-4 font-bold" : "font-bold"}>{said}</p>
           ) : problem ? null : (
             <p>{t(`scan.${step}`)}</p>
