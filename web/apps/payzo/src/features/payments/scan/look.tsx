@@ -6,10 +6,12 @@ import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { isInstalled, isOnApplePhone } from "@/shared/installed"
 import { recordError } from "@/shared/telemetry/record-error"
-import { type CameraProblem, cameraProblemOf } from "./camera"
+import { CameraError } from "./camera"
 import { lookForCodes, readPicture } from "./look-for-codes"
 import { saysPayzo } from "./qr-text"
 import "./scan.css"
+
+type Problem = CameraError["problem"] | "noReader"
 
 const isInFront = () => document.visibilityState === "visible"
 
@@ -23,7 +25,7 @@ export function Look({ onCode }: { onCode: (code: string) => void }) {
   /** What the page says about what was read, in place of what to do. */
   const [said, setSaid] = useState<string>()
   const [isReady, setReady] = useState(false)
-  const [problem, setProblem] = useState<CameraProblem | "noReader">()
+  const [problem, setProblem] = useState<Problem>()
   const [isSeen, setSeen] = useState(isInFront)
   const isOn = isSeen && !problem
 
@@ -40,9 +42,9 @@ export function Look({ onCode }: { onCode: (code: string) => void }) {
       onRead: hear,
     }).catch((error: unknown) => {
       if (signal.aborted) return
-      const problem = cameraProblemOf(error)
-      if (!problem) recordError(error)
-      setProblem(problem ?? "noReader")
+      const problem = error instanceof CameraError ? error.problem : "noReader"
+      if (problem !== "notAllowed") recordError(error)
+      setProblem(problem)
     })
   })
   useEffect(() => {
@@ -79,7 +81,7 @@ export function Look({ onCode }: { onCode: (code: string) => void }) {
           className={`flex flex-col items-center p-4 text-center ${problem ? "grow justify-center" : "min-h-20 justify-center"}`}
         >
           {problem ? (
-            <Problem problem={problem} />
+            <WhatHelps problem={problem} />
           ) : (
             <p className={said ? "font-bold" : ""}>
               {said ?? t(isReady ? "scan.aim" : "scan.starting")}
@@ -129,7 +131,7 @@ const Frame = () => (
 )
 
 /** Why there is no camera, and what helps, in the words of the phone. */
-function Problem({ problem }: { problem: CameraProblem | "noReader" }) {
+function WhatHelps({ problem }: { problem: Problem }) {
   const { t } = useTranslation()
   const isApple = isOnApplePhone()
   return (

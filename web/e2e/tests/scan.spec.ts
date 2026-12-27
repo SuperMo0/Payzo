@@ -312,6 +312,7 @@ for (const { error, title: heading } of [
   { error: "NotAllowedError", title: "لا يستطيع بايزو استخدام الكاميرا" },
   { error: "NotFoundError", title: "الكاميرا غير متاحة" },
   { error: "NotReadableError", title: "الكاميرا غير متاحة" }, // another app has it
+  { error: "NotSupportedError", title: "الكاميرا غير متاحة" }, // a browser that knows none
 ]) {
   test(`without a camera the page says why, and has other ways: ${error}`, async ({
     page,

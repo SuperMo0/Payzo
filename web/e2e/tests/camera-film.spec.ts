@@ -11,6 +11,7 @@ import { somebodyElse, test, withBank } from "../paying.ts"
 const FILM = join(tmpdir(), `payzo-film-${randomUUID()}.y4m`)
 
 test.use({
+  channel: "chromium", // the small one of the other tests has no camera at all
   launchOptions: {
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH,
     args: [

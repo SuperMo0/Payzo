@@ -325,7 +325,7 @@ test("the lock takes my code away, and it comes back after the PIN", async ({
   await waitUntilLocked(page)
 
   await expect(title(page)).toHaveText("اكتب رقمك السري لفتح بايزو")
-  await expect(page.locator("svg[role=img]")).toHaveCount(0)
+  await expect(page.locator("[data-part^=code]")).toHaveCount(0)
   await expect.poll(() => isKeptOn(page)).toBe(0)
   await tapPin(page)
   await expect(code(page)).toBeVisible()

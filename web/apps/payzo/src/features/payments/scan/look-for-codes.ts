@@ -1,4 +1,4 @@
-import { type CameraLostError, openCamera, takePicture } from "./camera"
+import { CameraError, openCamera, takePicture } from "./camera"
 import { openReader } from "./reader"
 
 /** So that a phone has something left for the picture on the screen. */
@@ -21,7 +21,7 @@ export async function lookForCodes(
 ) {
   const ending = new AbortController()
   const end = AbortSignal.any([signal, ending.signal])
-  let lost: CameraLostError | undefined
+  let lost: CameraError | undefined
   try {
     const [reader] = await Promise.all([
       openReader(end),
@@ -35,7 +35,8 @@ export async function lookForCodes(
     for (;;) {
       end.throwIfAborted()
       const picture = await takePicture(video).catch((error: unknown) => {
-        if (++withoutPicture > MOST_WITHOUT_PICTURE) throw error
+        if (++withoutPicture > MOST_WITHOUT_PICTURE)
+          throw new CameraError(error)
         return undefined
       })
       if (picture) {
