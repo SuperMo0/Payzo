@@ -10,6 +10,7 @@ import {
   start,
   tapPin,
 } from "../customer.ts"
+import { codeOf, drawCode } from "../codes.ts"
 import {
   button,
   endsWith,
@@ -259,4 +260,32 @@ test("a person sends lira to a phone number, and both see that it has arrived", 
   )
   await expect(other.page.getByRole("main")).toContainText("والباقي")
   await expect(button(other.page, "مشاركة الإيصال")).toBeHidden()
+})
+
+test("a person gets the picture of somebody's code in a chat, and pays them", async ({
+  page,
+  browser,
+}) => {
+  test.slow() // two people, and a bank for each
+  const other = await somebodyElse(browser)
+  const theirs = drawCode(await codeOf(other.page))
+  await withBank(page)
+
+  // This also shows that Safari's engine lets the reader run, which has a policy of its own (web/Caddyfile). It has no reader itself.
+  await page.getByRole("link", { name: "مسح" }).tap()
+  await expect(title(page)).toHaveText("مسح الرمز")
+  await page
+    .getByLabel("من صورة")
+    .setInputFiles({ name: "code.png", mimeType: "image/png", buffer: theirs })
+
+  await expect(page.getByRole("status").getByText(other.name)).toBeVisible({
+    timeout: 15_000,
+  })
+  await button(page, "متابعة").tap()
+  await expect(title(page)).toHaveText(`إلى${other.name}`)
+  await tapKeys(page, "300")
+  await button(page, "متابعة").tap()
+  await pinIsWanted(page)
+  await tapPin(page)
+  await endsWith(page, "وصلت!")
 })

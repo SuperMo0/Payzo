@@ -5,7 +5,7 @@ import { WifiOff } from "lucide-react"
 import { useEffect, useEffectEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { useOffline } from "@/shared/connection/connection"
-import "@/shared/i18n/code-words"
+import "@/shared/i18n/qr-words"
 import { useLatePart } from "@/shared/late-part"
 import { Screen } from "@/shared/screen"
 

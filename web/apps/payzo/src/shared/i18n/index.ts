@@ -17,7 +17,7 @@ import type scanning from "@/features/payments/scan/scan-words.ar.json"
 import type mine from "@/features/receive/my-code-words.ar.json"
 import type first from "@/features/sign-in/first-screen/first-words.ar.json"
 import ar from "./ar.json"
-import type codes from "./code-words.ar.json"
+import type codes from "./qr-words.ar.json"
 import type customer from "./customer-words.ar.json"
 import type steps from "./step-words.ar.json"
 

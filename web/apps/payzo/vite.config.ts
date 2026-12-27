@@ -69,6 +69,20 @@ export default defineConfig({
               test: /shared\/notifications\/|features\/notifications\/(in-step|seen|use-switch-here|here-words|offer-words|notifications-offer|arrivals|arrivals-on-screen|arrival-words|tell-arrivals)\.|generated\/(notifications|arrivals|model\/(notifications|email|newEmail|arrivals)Response)\./,
               priority: 1,
             },
+            // What stands in place of a screen that needs a bank account, a connection or a file that comes later.
+            {
+              name: "needs-bank",
+              includeDependenciesRecursively: false,
+              test: /banks\/needs-bank\.|shared\/late-part\.|i18n\/qr-words\./,
+              priority: 1,
+            },
+            // What several ways to somebody share: their name, or why there is nobody.
+            {
+              name: "pay-words",
+              includeDependenciesRecursively: false,
+              test: /payments\/(pay-words|answer)\.|icons\/smartphone\.m?js/,
+              priority: 1,
+            },
             // The field for a code, for the sign-in and for an email address.
             {
               name: "received-code",

@@ -1,6 +1,6 @@
 import { BarcodeDetector, prepareZXingModule } from "barcode-detector/ponyfill"
 import file from "zxing-wasm/reader/zxing_reader.wasm?url"
-import type { ReaderAnswer } from "./code-reader-answer"
+import type { ReaderAnswer } from "./qr-reader-answer"
 
 /*
  * Reads QR codes for browsers that can't do it themselves, such as Safari. It is a worker, because WebAssembly needs a permission that

@@ -94,7 +94,7 @@
 
 	# Safari can't read QR codes by itself. What does it there is WebAssembly, which the policy above refuses everywhere. So it runs in a
 	# worker, and a worker has the policy of its own file: this one may run WebAssembly and fetch it from here, and nothing else.
-	header /assets/code-reader-*.js >Content-Security-Policy "default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'self'"
+	header /assets/qr-reader-*.js >Content-Security-Policy "default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'self'"
 
 	# Every other address is a screen of the app.
 	handle {

@@ -7,8 +7,8 @@
   "include": [
     "src/service-worker",
     "src/shared/notifications/address.ts",
-    "src/features/payments/scan/code-reader.ts",
-    "src/features/payments/scan/code-reader-answer.ts",
+    "src/features/payments/scan/qr-reader.ts",
+    "src/features/payments/scan/qr-reader-answer.ts",
     "src/features/payments/scan/wasm-address.d.ts"
   ]
 }

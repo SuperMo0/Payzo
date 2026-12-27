@@ -1,6 +1,13 @@
 import { expect, type Page, test } from "@playwright/test"
 import { goToBank, newNumber, start, tapPin } from "../customer.ts"
-import { endsWith, title, upToPin } from "../paying.ts"
+import {
+  button,
+  endsWith,
+  pinIsWanted,
+  tapKeys,
+  title,
+  upToPin,
+} from "../paying.ts"
 
 /** Signs up with a made-up number and the code that the page shows, and links an account at the test bank. */
 async function visit(page: Page) {
@@ -51,6 +58,36 @@ test("two visitors sign up, link a bank, and one sends the other money", async (
   await expect(other.page.locator("[data-slot=amount]").first()).toHaveText(
     "251,250 ل.س",
   )
+})
+
+test("a visitor saves the picture of their code, and another one scans it and pays", async ({
+  browser,
+}) => {
+  const [me, other] = await Promise.all([
+    browser.newPage().then(visit),
+    browser.newPage().then(visit),
+  ])
+
+  await other.page.getByRole("link", { name: "استلام" }).tap()
+  const saving = other.page.waitForEvent("download")
+  await other.page.getByRole("button", { name: "حفظ صورة رمزي" }).tap()
+  const theirs = await (await saving).path()
+
+  await me.page.getByRole("link", { name: "مسح" }).tap()
+  await me.page.getByLabel("من صورة").setInputFiles(theirs)
+  await expect(me.page.getByText("هل هذا من تقصده؟")).toBeVisible()
+  await expect(me.page.getByRole("status").getByText(other.name)).toBeVisible()
+  await button(me.page, "متابعة").tap()
+  await expect(title(me.page)).toHaveText(`إلى${other.name}`)
+  await tapKeys(me.page, "300")
+  await button(me.page, "متابعة").tap()
+  await pinIsWanted(me.page)
+  await tapPin(me.page)
+  await endsWith(me.page, "وصلت!")
+
+  // Its page has taken the place of the code there.
+  await expect(title(other.page)).toContainText(me.name)
+  await expect(other.page.getByRole("main")).toContainText("+300")
 })
 
 test("nobody reaches what is behind the demo", async ({ request, baseURL }) => {

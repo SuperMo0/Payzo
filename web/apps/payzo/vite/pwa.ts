@@ -78,7 +78,7 @@ export const pwa = () =>
         "**/{link,bank-link,me_.account}[-.]*",
         "**/{banks,bank-links,finish-link,words}-*",
         "**/{pay_.phone,pay_.amount,pay_.again,pay_.note}[-.]*",
-        "**/{scanner,code-reader,my-code,picture,answer}-*", // the camera with what reads its codes, and what draws my own
+        "**/{scanner,qr-reader,my-code,picture}-*", // the camera with what reads its codes, and what draws my own
         "**/{step-words,amount-screen,choose-account,same-payment,receipt-sheet,sheet,confirm-dialog,DialogViewport}-*",
       ],
       manifestTransforms: [

@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next"
 import { getMyQrCode } from "@/shared/api/generated/qr-code"
 import { problemOf, refusalOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
-import "@/shared/i18n/code-words"
+import "@/shared/i18n/qr-words"
 import { useLatePart } from "@/shared/late-part"
 
 /**

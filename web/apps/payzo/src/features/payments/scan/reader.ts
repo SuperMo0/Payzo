@@ -1,5 +1,5 @@
 import { recordError } from "@/shared/telemetry/record-error"
-import type { ReaderAnswer } from "./code-reader-answer"
+import type { ReaderAnswer } from "./qr-reader-answer"
 
 export type Reader = {
   /** The texts of all QR codes in this picture. It takes the picture with it. Ask for one after the other. */
@@ -58,7 +58,7 @@ async function ownDetector() {
 
 /** The same as the browser's reader, in a worker of its own. */
 function startLibrary(signal: AbortSignal) {
-  const worker = new Worker(new URL("./code-reader.ts", import.meta.url), {
+  const worker = new Worker(new URL("./qr-reader.ts", import.meta.url), {
     type: "module",
   })
   let answer: (texts: string[]) => void
