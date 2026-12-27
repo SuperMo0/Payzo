@@ -71,6 +71,7 @@ export function Look({ onCode }: { onCode: (code: string) => void }) {
         {problem ? null : (
           <div data-viewfinder className="relative grow">
             <video ref={video} aria-hidden muted playsInline />
+            <Frame />
           </div>
         )}
         <div
@@ -106,6 +107,26 @@ export function Look({ onCode }: { onCode: (code: string) => void }) {
     </div>
   )
 }
+
+/** Four corners of a square, as large as there is room. The dark line around them shows on a white wall. */
+const Frame = () => (
+  <svg
+    aria-hidden
+    viewBox="0 0 100 100"
+    fill="none"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    {(["#141b4d", "#fff"] as const).map((colour, i) => (
+      <path
+        key={colour}
+        stroke={colour}
+        strokeWidth={i === 0 ? 2.4 : 1.4}
+        d="M12 28v-8a8 8 0 0 1 8-8h8M72 12h8a8 8 0 0 1 8 8v8M88 72v8a8 8 0 0 1-8 8h-8M28 88h-8a8 8 0 0 1-8-8v-8"
+      />
+    ))}
+  </svg>
+)
 
 /** Why there is no camera, and what helps, in the words of the phone. */
 function Problem({ problem }: { problem: CameraProblem | "noReader" }) {

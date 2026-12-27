@@ -99,6 +99,12 @@ export default defineConfig({
               test: /icons\/(arrow-(down-left|up-right)|landmark|ellipsis|x|clock|undo-2|octagon-exclamation-point|eye|eye-off|scan-face|delete|chevron-right)\.m?js/,
               priority: 1,
             },
+            // Small ones that the page of a payment shares with others. Each would cost more by its name than it weighs.
+            {
+              name: "icons",
+              test: /icons\/(copy|share|check)\.m?js/,
+              priority: 1,
+            },
             {
               name: "first-screen",
               test: /features\/sign-in\/(first-screen|brand-row|visitor-layout)|_visitor\/(sign-in\/)?route\.tsx\?tsr-split=component/,

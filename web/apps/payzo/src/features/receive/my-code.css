@@ -1,4 +1,4 @@
 /* As large as there is room, with the name and the button below it still on the screen of a low phone. */
 [data-part="code"] {
-  inline-size: min(100%, 20rem, 36svb);
+  inline-size: min(100%, 20rem, 60svb - 10rem);
 }

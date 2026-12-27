@@ -138,7 +138,7 @@ function fallOnCode(page: Element, code: Element) {
     [{ opacity: 0, transform: "translateY(-80%)" }, { transform: "none" }],
     { ...LIVELY, delay: SEATED_MS },
   )
-  wordsCome(page, FALL_MS + 160)
+  wordsCome(page, FALL_MS + 260)
   jumpOnAmount(page.querySelector("[data-slot=amount]")!, seat)
 }
 

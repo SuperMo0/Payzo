@@ -584,11 +584,11 @@
     "starting": "Turning on your camera",
     "aim": "Point your camera at a Payzo code.",
     "foreign": "This isn’t a Payzo code. Try another one.",
-    "fromPicture": "From a picture",
+    "fromPicture": "A picture",
     "readingPicture": "Looking for the code",
     "nothingInPicture": "We can’t find a code in this picture. Choose one in which the code is large and sharp.",
     "noPicture": "We can’t open this picture. Choose another one.",
-    "byPhone": "By phone number",
+    "byPhone": "Phone number",
     "another": "Scan another code",
     "whose": "Asking whose code this is",
     "notAllowed": {

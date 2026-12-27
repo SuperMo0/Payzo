@@ -33,7 +33,7 @@ export function MyCode({ text, name }: { text: string; name: string }) {
         <h2 className="mt-4 text-2xl low:text-xl">
           <bdi>{name}</bdi>
         </h2>
-        <p className="mt-1 text-muted">{t("receive.hint")}</p>
+        <p className="mt-1 text-balance text-muted">{t("receive.hint")}</p>
       </Card>
       <ShareCode key={Object.values(picture).join()} picture={picture} />
     </>
