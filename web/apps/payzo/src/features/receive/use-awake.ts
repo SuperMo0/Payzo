@@ -13,7 +13,7 @@ export function useAwake() {
     if (!isInFront || !wakeLock) return
     const lock = wakeLock.request("screen").catch(() => undefined) // a phone that saves its battery says no
     return () => {
-      void lock
+      void lock.then((lock) => lock?.release()).catch(() => undefined)
     }
   }, [isInFront])
 }

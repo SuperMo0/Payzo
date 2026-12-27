@@ -45,6 +45,7 @@ export async function openCamera(
       video.srcObject = null
     }
     // They can have left while the browser asked them. Then its light goes out before they see it.
+    if (signal.aborted) turnOff()
     signal.throwIfAborted()
     signal.addEventListener("abort", turnOff, { once: true })
     for (const track of camera.getTracks())

@@ -16,6 +16,7 @@ export type PushedNotification = Record<string, unknown>
  */
 const isBusy = (pathname: string) =>
   pathname.startsWith("/pay/") ||
+  pathname === "/scan" ||
   document.querySelector(
     "[data-part=pin], [role=dialog]:not([data-slot=message]), [role=alertdialog]",
   ) !== null
@@ -36,7 +37,7 @@ function leaveCode() {
   copy.ariaHidden = "true"
   copy.style.cssText = `position: fixed; top: ${y}px; left: ${x}px; width: ${width}px; height: ${height}px`
   document.body.append(copy)
-  if (copy.hidden) fadeAway(copy, 1, 1_200)
+  fadeAway(copy, 1, 1_200)
 }
 
 /**

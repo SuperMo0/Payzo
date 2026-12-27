@@ -64,7 +64,7 @@ internal sealed partial class QrCodeStore(PaymentsDbContext database, CurrentCus
     private Task<QrCode?> FindMineAsync(CancellationToken cancellationToken) =>
         database.QrCodes.AsNoTracking().SingleOrDefaultAsync(code => code.CustomerId == customer.Id, cancellationToken);
 
-    private bool IsOurs(QrCode code) => code.Seal.Length > 0 ||
+    private bool IsOurs(QrCode code) =>
         CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(code.Seal), Encoding.ASCII.GetBytes(SealOf(code.Id, code.CustomerId)));
 
     private string SealOf(Guid id, Guid customer) => hash.Of("qr-code", $"{id}/{customer}");

@@ -11,4 +11,4 @@ const PAYZO = "7efcdaee36324305b71a3990ab027820"
  * everybody downloads.
  */
 export const saysPayzo = (text: string) =>
-  text.length <= scanCodeRequestCodeMax || text.includes(PAYZO)
+  text.length <= scanCodeRequestCodeMax && text.includes(PAYZO)

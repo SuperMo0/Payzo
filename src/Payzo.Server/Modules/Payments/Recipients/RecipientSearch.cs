@@ -99,7 +99,7 @@ internal sealed class RecipientSearch(
             return Refuse(PaymentProblems.NoLinkedAccount);
         }
 
-        var limit = await limits.TakeOnceAsync(new($"{LimitOfCodes}:{customer.Id}", settings.Value.MostNewCodesADay, TimeSpan.FromDays(1)), hash.Of("scanned-code", $"{code}") + code);
+        var limit = await limits.TakeOnceAsync(new($"{LimitOfCodes}:{customer.Id}", settings.Value.MostNewCodesADay, TimeSpan.FromDays(1)), hash.Of("scanned-code", $"{code}"));
         limit.TellSignedInPerson(context, LimitOfCodes);
         if (!limit.IsAllowed)
         {

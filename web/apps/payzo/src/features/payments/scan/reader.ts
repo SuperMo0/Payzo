@@ -32,7 +32,7 @@ export async function openReader(signal: AbortSignal): Promise<Reader> {
           return codes.map(({ rawValue }) => rawValue)
         } catch (error) {
           recordError(error)
-          return []
+          library = startLibrary(signal)
         }
       }
       await library!.isReady

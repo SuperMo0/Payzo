@@ -13,8 +13,6 @@ import { useLastError } from "@/shared/api/use-last-error"
 import "@/shared/i18n/qr-words"
 import { useLatePart } from "@/shared/late-part"
 
-let last: Awaited<ReturnType<typeof getMyQrCode>> | undefined
-
 /**
  * My own code, for somebody who wants to pay me. The app keeps it only in its memory: whoever uses this phone next would otherwise show the
  * code of somebody else, and get no money. So it is there without a connection for as long as the app stays open.
@@ -24,9 +22,7 @@ export function ReceiveScreen() {
   const code = useQuery({
     queryKey: ["my-qr-code"],
     // Not a mutation, although it is a POST: whether the code was there already makes no difference to anybody.
-    queryFn: ({ signal }) =>
-      getMyQrCode({ signal }).then((mine) => (last = mine)),
-    placeholderData: last,
+    queryFn: ({ signal }) => getMyQrCode({ signal }),
     gcTime: Infinity,
   })
   const error = useLastError(code)
