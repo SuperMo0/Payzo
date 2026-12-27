@@ -118,7 +118,7 @@ export function tellIn(router: RegisteredRouter) {
   }
 
   /** It is in their account, and not only on its way. */
-  const isHere = (one: ArrivalResponse) => one.direction === "in"
+  const isHere = (one: ArrivalResponse) => kindOfArrival(one) === "received"
   let isOpening = false
   /**
    * Somebody has shown their code, and here is the money: its page takes the place of the code. If more than one has come, the others wait
@@ -140,7 +140,7 @@ export function tellIn(router: RegisteredRouter) {
     const news = waiting.filter((one) => one.id === id)
     if (pathname === "/receive" && !isBusy(pathname) && isInFront()) {
       say(news)
-      tickOff(waiting)
+      tickOff(news)
       leaveCode()
       await router.navigate({
         ...to,

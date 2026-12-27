@@ -241,7 +241,7 @@ function AmountSteps({ draft }: { draft: Draft }) {
       case "cannot-receive":
       case "unknown-payment":
         return t("pay.amount.cantReceive")
-      case "unknown-qr":
+      case "unknown-code":
         return t("pay.amount.codeGone")
       default:
         return wordsFor(error)

@@ -101,13 +101,13 @@ internal sealed class RecipientSearch(
 
         var limit = await limits.TakeOnceAsync(new($"{LimitOfCodes}:{customer.Id}", settings.Value.MostNewCodesADay, TimeSpan.FromDays(1)), hash.Of("scanned-code", $"{code}"));
         limit.TellSignedInPerson(context, LimitOfCodes);
-        if (!limit.IsAllowed && limit.Most > 1_000)
+        if (!limit.IsAllowed)
         {
             return Refuse(PaymentProblems.TooManyQrCodes(context, limit.EndsIn));
         }
 
         return await codes.FindCustomerAsync(code, cancellationToken) is not { } person ? Refuse(PaymentProblems.UnknownCode)
-            : person == Guid.Empty ? Refuse(PaymentProblems.OwnCode)
+            : person == customer.Id ? Refuse(PaymentProblems.OwnCode)
             : await accounts.FindReceivingAsync(person, cancellationToken) is { } account ? new(new(person, account), Refusal: null)
             : Refuse(PaymentProblems.CannotReceive);
     }

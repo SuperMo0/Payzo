@@ -66,7 +66,7 @@ function listen(router: RegisteredRouter) {
     }
   }
   const askAgainAfter = (error: Error | null) => {
-    const usual = ["/", "/nowhere"].includes(router.state.location.pathname)
+    const usual = ["/", "/receive"].includes(router.state.location.pathname)
       ? WAITING_MS
       : ELSEWHERE_MS
     if (!error || lost < LOST_ARE_TROUBLE) return usual
