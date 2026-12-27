@@ -56,6 +56,7 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         "notifications.phones: own_rows_for_worker (ALL) payzo_worker",
         "payments.payments: announced (SELECT) payzo_worker",
         "payments.payments: unfinished (SELECT) payzo_app",
+        "payments.qr_codes: shown_code (SELECT) payzo_app",
         "payments.records: own_rows_for_worker (ALL) payzo_worker",
     ];
 
@@ -214,6 +215,38 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         Assert.Equal("0", await AskAsync(connection, "select count(*) from payments.payments"));
     }
 
+    /// <summary>Whoever scans a code has to find out whose it is. They see that one row, and only if they know the whole id.</summary>
+    [Fact]
+    public async Task The_door_for_a_QR_code_shows_one_row_and_lets_nobody_change_it()
+    {
+        var (person, other) = (await server.NewPersonAsync(), await server.NewPersonAsync());
+        await person.Browser.QrCodeAsync();
+        await other.Browser.QrCodeAsync();
+        var id = await server.IdOfAsync(person.Phone);
+        var code = await server.AskAsync($"select id from payments.qr_codes where customer_id = '{id}'");
+        await using var connection = await OpenAsync(server.AppDatabase);
+        await using (await connection.BeginTransactionAsync(Cancelled))
+        {
+            Assert.Equal("0", await AskAsync(connection, "select count(*) from payments.qr_codes"));
+            await RunAsync(connection, $"select set_config('payzo.shown_code', '{code}', true)");
+
+            Assert.Equal(id.ToString(), await AskAsync(connection, "select string_agg(customer_id::text, ',') from payments.qr_codes"));
+            foreach (var table in (string[])["payments.payments", "payments.records", "payments.intents", "accounts.customers", "banks.linked_accounts"])
+            {
+                Assert.Equal((table, "0"), (table, await AskAsync(connection, $"select count(*) from {table}")));
+            }
+
+            Assert.Equal(0, await RunAsync(connection, "delete from payments.qr_codes"));
+
+            await RunAsync(connection, $"select set_config('payzo.shown_code', '{Guid.NewGuid()}', true)");
+            Assert.Equal("0", await AskAsync(connection, "select count(*) from payments.qr_codes"));
+        }
+
+        Assert.Equal("0", await AskAsync(connection, "select count(*) from payments.qr_codes"));
+        // Whose a code is, no server can change.
+        Assert.Equal("False", await AskAsync(connection, "select has_any_column_privilege('payments.qr_codes', 'UPDATE')"));
+    }
+
     /// <summary>
     /// The worker forgets addresses that nobody has confirmed, whoever they belong to. This door lets it delete them, and shows it none: a
     /// question that names a column would need to see the row, and finds nothing.
@@ -240,8 +273,9 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
     }
 
     /// <summary>
-    /// Three things can show somebody the rows of others: that door, the one for whoever tells people about a payment, and a transaction
-    /// that changes its customer in the middle. Each has one place that needs it.
+    /// Four things can show somebody the rows of others: the door for unfinished payments, the one for whoever tells people about a
+    /// payment, the one for a code that was scanned, and a transaction that changes its customer in the middle. Each has one place that
+    /// needs it.
     /// </summary>
     [Fact]
     public void Only_three_places_look_beyond_the_current_customer()
