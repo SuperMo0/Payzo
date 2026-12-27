@@ -192,7 +192,7 @@ The orange page. In the seat is the night blue ball with a check. Then "وصلت
 
 ### Receive
 
-A card with my QR code, my name and `rami@payzo`. Share is orange, "copy name" is quiet. In the sketch, the code is made of dots with the logo in the middle. ZXing reads it, OpenCV doesn't. So test it with the cameras of several cheap phones, and use squares if one of them fails.
+A card with my QR code, my name and `rami@payzo`. Share is orange, "copy name" is quiet. In the sketch, the code is made of dots with the logo in the middle. ZXing reads it, OpenCV doesn't. **In the app it has squares and no logo** (12.15).
 
 ### Money arrives
 
@@ -551,7 +551,7 @@ Where this list and the drawing say something else, the app is right.
 
 ### 12.14 Money arrives, in the app (#39)
 
-- **The page** is the one of the payment itself, from wherever somebody opens it. So it has the way back and no "تم". What the drawing calls "money arrives, on Receive", with the ball on my code and the six small balls, comes with #41. Until then the ball falls from above into its seat, gets its arrow, and the rest comes up. That plays once, for whoever comes from the message or a notification, or looks at the page while the money arrives, and not from a list or after a reload.
+- **The page** is the one of the payment itself, from wherever somebody opens it. So it has the way back and no "تم". What the drawing calls "money arrives, on Receive", with the ball on my code and the six small balls, is in 12.15. From everywhere else the ball falls from above into its seat, gets its arrow, and the rest comes up. That plays once, for whoever comes from the message or a notification, or looks at the page while the money arrives, and not from a list or after a reload.
 - **A name with more than 20 letters** is smaller, up to 36 px, so that the amount stays in sight.
 - **The small message** says below the name what happened: "وصلتك" / "You got it", "في الطريق إليك. بنكك يضيفها الآن." / "On its way to you. Your bank is adding it now.", "عادت إليك" / "It came back to you" or "عادت إلى المرسل" / "It went back to the sender". Only for the first one its sign is orange. An amount that came back or went back has no `+`. "أموال تجريبية" / "Test money" stands in it too, because it lies over that note on the screen. A button closes it as well. A name that doesn't fit beside the amount has the line above it.
 - **Several at once:** the newest, and below it "وحركة أخرى" / "and one more payment", "وحركتان أخريان" / "and 2 more payments", and so on. A tap then leads to Activity. If there may be more than the app has heard of, it says "وحركات أخرى" / "and more payments".
@@ -559,3 +559,13 @@ Where this list and the drawing say something else, the app is right.
 - **It slides over the way back.** So it takes no finger in its first 400 ms, nor while it goes away: a tap that was meant for the button below gets there. The keyboard isn't affected.
 - **With very large text** the sign goes away, and the words have the whole width.
 - **On Home** there is no message for a payment that the list has: the row lights up in `raised` and fades within a second and a half. The list has the last five by when they were made. So for one that isn't there, such as money that comes back after days, and for somebody without an account, the small message comes on Home too. The balance counts up from the number that stood there, and only if the bank's new one is higher.
+
+### 12.15 My code, and scanning one, in the app (#41)
+
+- **Squares, and nothing in the middle.** Dots and a logo both cost readers, also good ones (ADR 0012). The code is night blue on white in both themes, with a white edge of four squares, which cameras need.
+- **On Receive** there is no `rami@payzo` and no "copy name" yet: both come with #38. Below the name stands "من يمسح هذا الرمز في بايزو يستطيع أن يدفع لك." / "Whoever scans this code in Payzo can pay you." The code is as large as the phone allows, with the button still in sight: 181 px on a phone of 320 × 568, and 320 at most.
+- **The shared picture** is white, with the logo and "أموال تجريبية" at the top, then the code, the name, and "امسح الرمز في بايزو لتدفع لي" / "Scan this in Payzo to pay me".
+- **Scan** has the bar, because it is one of its five places. The camera fills a panel, with four white corners to aim at and one sentence below. Under that are the two other ways: "من صورة" / "A picture" and "برقم الهاتف" / "Phone number", both quiet, so that Scan in the bar stays the only orange.
+- **After a code** the panel has the full name, as large as when a phone number was found, and "هل هذا من تقصده؟". متابعة is orange, "امسح رمزاً آخر" is quiet. Then comes the amount, as after a phone number.
+- **Another code** changes only the sentence: "هذا ليس رمز بايزو. جرّب رمزاً آخر." / "This isn't a Payzo code. Try another one." The camera goes on looking.
+- **Money arrives, on Receive:** the ball falls on the code (560), light blue spreads from there (440), and the ball goes on to its seat. The words come from 820, 80 apart, and the six small balls jump to the amount from 1,000. All of it is over after 2.1 s. If two payments come at once, the page is that of the newest, and the small message has the other. Money that is only on its way gets the small message, and the code stays.

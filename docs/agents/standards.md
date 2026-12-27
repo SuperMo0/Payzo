@@ -18,6 +18,7 @@ Chosen so far:
 - **Codes for sign-up:** Telegram Gateway, and Infobip for SMS, which is off. **Bot check:** ALTCHA, with its libraries for .NET and the browser. ADR 0009 has the comparison.
 - **Events:** CAP, on PostgreSQL and Kafka, with Confluent's client. ADR 0011 compares it with Wolverine.
 - **Notifications to phones:** `Lib.Net.Http.WebPush`. **Emails:** MailKit and MimeKit, over SMTP to any provider, and ASP.NET Core's `HtmlRenderer` for the page, from a `.razor` file. **The inbox of a developer's computer:** Mailpit, reached in the same way.
+- **QR codes:** EMVCo's format, `uqr` to draw them, and to read them the browser's own Barcode Detection API, or `barcode-detector` (ZXing-C++) where there is none. ADR 0012 has the comparison.
 - **Random tests:** FsCheck, in ordinary xUnit tests.
 - **Calls to others:** `Microsoft.Extensions.Http.Resilience`, on Polly.
 - **Installing the app and opening it offline:** Workbox, through `vite-plugin-pwa`. The icons come from our own `pnpm brand` and not from `@vite-pwa/assets-generator`: that one needs `sharp`, which brings a library under the LGPL, a licence that isn't on our list. It also can't make our SVG files or the pictures of the brand guide.
@@ -55,6 +56,12 @@ This is what Payzo and our gateway speak (ADR 0004). A bank's own interface may 
 - **Linking an account:** the [FAPI 2.0 Security Profile](https://openid.net/specs/fapi-security-profile-2_0-final.html), with OpenIddict on both sides: its server in the gateway, and its client in Payzo. **Giving the permission back:** RFC 7009.
 - **Asking how a payment stands:** a token that stands for no person, from OAuth's client credentials (RFC 6749, section 4.4), bound to Payzo's certificate like the others.
 - **References:** the payment's id as `EndToEndId`, and a `UETR`, which is a UUID of version 4 (RFC 9562).
+
+## QR codes
+
+- **What stands in one:** EMV® QR Code Specification for Payment Systems, Merchant-Presented Mode, [version 1.1](https://www.emvco.com/emv-technologies/qr-codes/). Its checksum is CRC-16 with the polynomial 1021 (ISO/IEC 13239).
+- **How it is drawn:** ISO/IEC 18004, level M, with four free squares on each side.
+- **Reading them in a browser:** the [Barcode Detection API](https://wicg.github.io/shape-detection-api/#barcode-detection-api), a draft that Chrome on Android has. **Keeping the screen on:** the W3C's [Screen Wake Lock](https://www.w3.org/TR/screen-wake-lock/).
 
 ## Notifications and email
 

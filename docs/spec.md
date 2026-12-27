@@ -238,7 +238,7 @@ Refunds and paid requests use intents too. There are no offline payments. The st
 
 - **Before signing up,** the app says in plain words what Payzo stores, that the test's servers are in Belgium, and who else sees something: Telegram gets the number and the code, and the email service the address and what we write. Whoever pays a person sees their full name. The person agrees with a tap of its own. Payzo keeps when they agreed and to which text. Closing the account takes it back.
 - **What Law 12 of 2024 on personal data says,** for whoever builds something with it ([text](https://www.bunud.ai/sy/laws/personal-data-protection-law)): data about money is sensitive data (article 1). Handling personal data needs a licence or permit from the data protection authority, and sensitive data also the person's written and express consent (articles 5, 6 and 13). Taking data out of the country needs a licence too, with exceptions if the person clearly agrees, for example for a contract in their interest (article 15). Whoever handles it from outside Syria names a representative there (articles 5 and 6).
-- Only customers with a linked bank can look up a recipient. They see the full name, as the bank of the recipient's receiving account has it, or "not on Payzo yet" with an invite. Each person can look up at most 20 new people a day (a setting), so that nobody collects the names behind phone numbers.
+- Only customers with a linked bank can look up a recipient. They see the full name, as the bank of the recipient's receiving account has it, or "not on Payzo yet" with an invite. Each person can look up at most 20 new people a day (a setting), so that nobody collects the names behind phone numbers. Whoever scans a QR code has it from its owner, so that doesn't count here: it has a limit of its own.
 - Names, phone numbers, bank account numbers, emails, notes and the banks' messages are encrypted in the database. A keyed hash finds a phone number without storing it in plain text (ADR 0002).
 - Each side of a payment has its own record, visible only to that person, and the database itself enforces this (ADR 0001). Neither side sees the other's bank details.
 - An account can be closed when no payment is sending or checking. What happens then depends on whether the money is real, and the app says which of the two counts before the person confirms:
@@ -256,8 +256,8 @@ Refunds and paid requests use intents too. There are no offline payments. The st
 
 ## QR codes and requests
 
-- QR codes follow the EMVCo format used by real payment QR codes, with a checksum. They contain an opaque id, never a phone number or bank account.
-- Customers have a personal code. Shops have a printed code without an amount, and a code with an amount that lasts 10 minutes.
+- QR codes follow the EMVCo format used by real payment QR codes, with a checksum. They contain an opaque id, never a name, a phone number or a bank account (ADR 0012).
+- Customers have a personal code. Whoever scans it sees the full name before the amount. Shops have a printed code without an amount, and a code with an amount that lasts 10 minutes.
 - A money request lasts 7 days.
 
 ## Shops
