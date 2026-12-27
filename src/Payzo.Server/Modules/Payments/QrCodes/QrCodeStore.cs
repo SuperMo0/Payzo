@@ -35,6 +35,7 @@ internal sealed partial class QrCodeStore(PaymentsDbContext database, CurrentCus
                 $"""
                 insert into payments.qr_codes (id, customer_id, made_at, seal)
                 values ({id}, {customer.Id}, {time.GetUtcNow()}, {SealOf(id, customer.Id)})
+                on conflict (customer_id) do nothing
                 """,
                 cancellationToken);
             mine = await FindMineAsync(cancellationToken) ?? throw new InvalidOperationException("The code was taken away again at the same moment.");
