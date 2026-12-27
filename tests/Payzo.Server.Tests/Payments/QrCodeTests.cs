@@ -4,6 +4,7 @@ using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Banks;
 
@@ -18,15 +19,45 @@ public sealed class QrCodeTests(PayzoServer server)
         await using var otherCopy = server.Start();
         var person = await server.NewPersonAsync();
 
-        // The first time, two phones ask at the same moment, on two copies of the server.
-        var first = await Task.WhenAll(Enumerable.Range(0, 12).Select(i => person.Browser.Copy(i % 2 == 0 ? server.Http : otherCopy.Http).QrCodeAsync()));
+        var code = await person.Browser.QrCodeAsync();
 
-        var code = Assert.Single(first.Distinct());
         Assert.Matches(QrCodes.Text, code);
         Assert.Equal(QrCodes.WithGoodChecksum(code), code);
         Assert.Equal(code, await person.Browser.QrCodeAsync());
+        Assert.Equal(code, await person.Browser.Copy(otherCopy.Http).QrCodeAsync());
         Assert.NotEqual(code, await (await server.NewPersonAsync()).Browser.QrCodeAsync());
         Assert.Equal("1", await server.AskAsync($"select count(*) from payments.qr_codes where customer_id = '{await server.IdOfAsync(person.Phone)}'"));
+    }
+
+    /// <summary>The first time, two phones ask at the same moment, on two copies of the server, and neither finds a code.</summary>
+    [Fact]
+    public async Task Two_phones_that_ask_for_the_first_time_at_the_same_moment_get_the_same_code()
+    {
+        const string name = "payzo_two_phones";
+        var database = await server.NewDatabaseAsync(name);
+        await using var copy = server.Start(settings: database);
+        await using var otherCopy = server.Start(settings: database);
+        var person = await server.NewPersonAsync(copy: copy.Http);
+        await using var connection = new NpgsqlConnection(server.ConnectionOfOwner(name));
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var before = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        // Both can still look, and wait with what they want to add.
+        await using (var hold = new NpgsqlCommand("lock table payments.qr_codes in share row exclusive mode", connection, before))
+        {
+            await hold.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        var both = Task.WhenAll(person.Browser.QrCodeAsync(), person.Browser.Copy(otherCopy.Http).QrCodeAsync());
+        while (await server.AskAsync("select count(*) from pg_locks where relation = 'payments.qr_codes'::regclass and not granted", name) != "2")
+        {
+            Assert.False(both.IsCompleted, "Nobody has waited.");
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        await before.CommitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Single((await both).Distinct());
+        Assert.Equal("1", await server.AskAsync("select count(*) from payments.qr_codes", name));
     }
 
     [Fact]
