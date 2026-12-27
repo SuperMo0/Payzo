@@ -300,14 +300,17 @@ test("the next person on this phone sees their own code, and never the one befor
     await isReleased
     await route.continue()
   })
+  const asked = page.waitForRequest(MY_CODE)
   const tab = await page.context().newPage()
   await tab.goto("/")
   await tab.evaluate(() => {
     new BroadcastChannel("payzo.session").postMessage("changed")
   })
 
-  await expect(code(page)).toHaveCount(0)
+  await asked // for the new person, whose page is there by now, and stays without a code
   await expect(title(page)).toHaveText("استلام")
+  await page.waitForTimeout(500)
+  await expect(code(page)).toHaveCount(0)
   release()
   await expect(code(page)).toBeVisible()
   expect(readCode(await pictureOf(code(page)))).toBe(theirs)
