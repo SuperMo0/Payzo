@@ -10,6 +10,7 @@ using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Modules.Payments.Paying;
 using Payzo.Server.Modules.Payments.QrCodes;
+using Payzo.Server.Modules.Payments.Recipients;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Payments;
 
@@ -284,6 +285,8 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         Assert.Equal(
             [nameof(QrCodeStore)],
             ServerCode.TypesThat((_, instruction) => instruction.Operand is string text && text.Contains(QrCodeStore.ShownCodeSetting, StringComparison.Ordinal)));
+        // Whoever asks it whose code this is has to count that, and only one place does.
+        Assert.Equal([nameof(RecipientSearch)], ServerCode.CallersOf(typeof(QrCodeStore), nameof(QrCodeStore.FindCustomerAsync)));
         Assert.Equal(
             [nameof(PaymentNewsReader)],
             ServerCode.TypesThat((_, instruction) => instruction.Operand is string text && text.Contains(PaymentNewsReader.AnnouncedSetting, StringComparison.Ordinal)));

@@ -336,9 +336,12 @@ for (const { error, title: heading } of [
     await button(page, "حاول مرة أخرى").tap()
     await says(page, AIM)
 
-    // A picture works without any of that.
+    // A picture works without any of that, and also here somebody hears what is wrong with it.
     await camera.refuse(error)
     await page.reload()
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible()
+    await fromPicture(page).setInputFiles(picture(NO_CODE))
+    await says(page, "لا نجد رمزاً في هذه الصورة.")
     await expect(page.getByRole("heading", { name: heading })).toBeVisible()
     await fromPicture(page).setInputFiles(picture(drawCode(LAMA.code)))
     await says(page, LAMA.name)
@@ -654,6 +657,7 @@ for (const { why, how } of [
 test("a reader that doesn't arrive is said, and can be fetched again", async ({
   page,
 }) => {
+  await page.clock.install()
   await signUp(page)
   await withAccounts(page)
   await noArrivals(page)
@@ -661,6 +665,19 @@ test("a reader that doesn't arrive is said, and can be fetched again", async ({
   await page.route(/\/assets\/qr-reader-/, (route) => route.abort())
   await page.goto("/scan")
 
+  await expect(
+    page.getByRole("heading", { name: "لم يعمل قارئ الرموز" }),
+  ).toBeVisible()
+  expect(await camera.isOn()).toBe(false)
+
+  // The next time nothing comes at all, not even an error.
+  await page.unroute(/\/assets\/qr-reader-/)
+  await page.route(/\/assets\/qr-reader-/, () => undefined)
+  await button(page, "حاول مرة أخرى").tap()
+  await says(page, "نستعد لقراءة الرمز")
+  // The button is gone, and a keyboard goes on from the content.
+  await expect(page.getByRole("main")).toBeFocused()
+  await page.clock.fastForward(60_000)
   await expect(
     page.getByRole("heading", { name: "لم يعمل قارئ الرموز" }),
   ).toBeVisible()

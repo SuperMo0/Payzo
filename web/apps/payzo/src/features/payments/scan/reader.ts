@@ -56,6 +56,9 @@ async function ownDetector() {
   }
 }
 
+/** On a very slow line it takes this long to arrive. After that something is wrong, and nobody should go on waiting. */
+const LONGEST_WAIT_MS = 60_000
+
 /** The same as the browser's reader, in a worker of its own. */
 function startLibrary(signal: AbortSignal) {
   const worker = new Worker(new URL("./qr-reader.ts", import.meta.url), {
@@ -69,7 +72,13 @@ function startLibrary(signal: AbortSignal) {
       fail = reject
     })
   const isReady = next()
-  isReady.catch(() => undefined) // whoever waits for it hears of it
+  const tooLate = setTimeout(() => {
+    fail(new Error("The reader for codes took too long"))
+  }, LONGEST_WAIT_MS)
+  const isOver = () => {
+    clearTimeout(tooLate)
+  }
+  isReady.then(isOver, isOver) // whoever waits for it hears of it too
   worker.addEventListener("message", ({ data }: MessageEvent<ReaderAnswer>) => {
     if ("texts" in data) answer(data.texts)
     else fail(new Error(`The reader for codes failed: ${data.failed}`))

@@ -15,9 +15,13 @@ export async function lookForCodes(
   video: HTMLVideoElement,
   signal: AbortSignal,
   {
-    onReady,
+    onStep,
     onRead,
-  }: { onReady: () => void; onRead: (texts: string[]) => void },
+  }: {
+    /** First the camera is on, and then also what reads the codes is there. */
+    onStep: (step: "on" | "ready") => void
+    onRead: (texts: string[]) => void
+  },
 ) {
   const ending = new AbortController()
   const end = AbortSignal.any([signal, ending.signal])
@@ -28,9 +32,11 @@ export async function lookForCodes(
       openCamera(video, end, (error) => {
         lost = error
         ending.abort(error)
+      }).then(() => {
+        onStep("on")
       }),
     ])
-    onReady()
+    onStep("ready")
     let withoutPicture = 0
     for (;;) {
       end.throwIfAborted()

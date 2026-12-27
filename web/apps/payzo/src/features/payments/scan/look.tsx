@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router"
 import { Image, Smartphone } from "lucide-react"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { FocusMovesOn } from "@/shared/focus-moves-on"
 import { isInstalled, isOnApplePhone } from "@/shared/installed"
 import { recordError } from "@/shared/telemetry/record-error"
 import { CameraError } from "./camera"
@@ -24,7 +25,7 @@ export function Look({ onCode }: { onCode: (code: string) => void }) {
 
   /** What the page says about what was read, in place of what to do. */
   const [said, setSaid] = useState<string>()
-  const [isReady, setReady] = useState(false)
+  const [step, setStep] = useState<"asking" | "on" | "ready">("asking")
   const [problem, setProblem] = useState<Problem>()
   const [isSeen, setSeen] = useState(isInFront)
   const isOn = isSeen && !problem
@@ -36,9 +37,7 @@ export function Look({ onCode }: { onCode: (code: string) => void }) {
   }
   const start = useEffectEvent((signal: AbortSignal) => {
     lookForCodes(video.current!, signal, {
-      onReady: () => {
-        setReady(true)
-      },
+      onStep: setStep,
       onRead: hear,
     }).catch((error: unknown) => {
       if (signal.aborted) return
@@ -53,7 +52,7 @@ export function Look({ onCode }: { onCode: (code: string) => void }) {
     start(ending.signal)
     return () => {
       ending.abort()
-      setReady(false)
+      setStep("asking")
     }
   }, [isOn])
   useEffect(() => {
@@ -80,24 +79,26 @@ export function Look({ onCode }: { onCode: (code: string) => void }) {
           role="status"
           className={`flex flex-col items-center p-4 text-center ${problem ? "grow justify-center" : "min-h-20 justify-center"}`}
         >
-          {problem ? (
-            <WhatHelps problem={problem} />
-          ) : (
-            <p className={said ? "font-bold" : ""}>
-              {said ?? t(isReady ? "scan.aim" : "scan.starting")}
-            </p>
+          {problem ? <WhatHelps problem={problem} /> : null}
+          {/* Also without a camera: somebody can have chosen a picture. */}
+          {said ? (
+            <p className={problem ? "mt-4 font-bold" : "font-bold"}>{said}</p>
+          ) : problem ? null : (
+            <p>{t(`scan.${step}`)}</p>
           )}
         </div>
       </div>
       {problem ? (
-        <Button
-          wide
-          onClick={() => {
-            setProblem(undefined)
-          }}
-        >
-          {t("error.retry", { ns: "ui" })}
-        </Button>
+        <FocusMovesOn>
+          <Button
+            wide
+            onClick={() => {
+              setProblem(undefined)
+            }}
+          >
+            {t("error.retry", { ns: "ui" })}
+          </Button>
+        </FocusMovesOn>
       ) : null}
       <div className="flex flex-wrap gap-2 *:not-[p]:min-w-fit *:not-[p]:flex-1">
         <FromPicture onTexts={hear} onSay={setSaid} />

@@ -581,8 +581,9 @@
       "title": "You can scan once you’re back online",
       "text": "Payzo asks whose code it is, so that you see the person’s name before you pay them."
     },
-    "starting": "Turning on your camera to read the code",
-    "aim": "Point your camera at a Payzo code.",
+    "asking": "Payzo needs your camera to read the code.",
+    "on": "Getting ready to read the code",
+    "ready": "Point your camera at a Payzo code.",
     "foreign": "This isn’t a Payzo code. Try another one.",
     "fromPicture": "A picture",
     "readingPicture": "Looking for the code",
