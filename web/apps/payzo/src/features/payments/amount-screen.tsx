@@ -55,7 +55,7 @@ declare module "@tanstack/react-router" {
   }
 }
 
-/** For somebody who was just found by their number. */
+/** For somebody who was just found by their number or their code. */
 export function AmountScreen() {
   const { draft } = usePaying()
   // After a reload, or when the phone was locked, nobody knows any more who it was.
@@ -194,6 +194,7 @@ function AmountSteps({ draft }: { draft: Draft }) {
       fromAccountId: account.id,
       phone: person.phone ?? null,
       samePersonAs: person.samePersonAs ?? null,
+      code: person.code ?? null,
       amount,
       note: note || null,
     }
@@ -237,8 +238,11 @@ function AmountSteps({ draft }: { draft: Draft }) {
         setStopped(true)
         return t("pay.amount.bankStopped")
       case "not-on-payzo":
+      case "cannot-receive":
       case "unknown-payment":
         return t("pay.amount.cantReceive")
+      case "unknown-code":
+        return t("pay.amount.codeGone")
       default:
         return wordsFor(error)
     }
@@ -246,7 +250,9 @@ function AmountSteps({ draft }: { draft: Draft }) {
 
   return (
     <>
-      <TopRow back={person.phone ? "/pay/phone" : "/pay"} />
+      <TopRow
+        back={person.phone ? "/pay/phone" : person.code ? "/scan" : "/pay"}
+      />
       <AmountEntry
         autoFocus
         label={t("pay.amount.label")}

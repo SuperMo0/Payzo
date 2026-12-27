@@ -112,8 +112,8 @@ internal static class PaymentProblems
     public static ProblemHttpResult NoReceivingAccount =>
         Problems.Problem("no-receiving-account", "The person has no account where money can arrive now.", StatusCodes.Status409Conflict);
 
-    public static ProblemHttpResult TooManyCodes(HttpContext context, TimeSpan wait) =>
-        Problems.TooMany(context, "too-many-codes", "The person asked about too many codes.", wait);
+    public static ProblemHttpResult TooManyQrCodes(HttpContext context, TimeSpan wait) =>
+        Problems.TooMany(context, "too-many-qr-codes", "The person asked about too many QR codes.", wait);
 
     public static ProblemHttpResult TooManyPeople(HttpContext context, TimeSpan wait) =>
         Problems.TooMany(context, "too-many-people", "The person looked up too many people today.", wait);

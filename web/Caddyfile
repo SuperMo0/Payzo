@@ -92,6 +92,10 @@
 	# and until then no request may name the address it came from. The ">" sets it last, after the one above.
 	header /bank-link/* >Referrer-Policy "no-referrer"
 
+	# Safari can't read QR codes by itself. What does it there is WebAssembly, which the policy above refuses everywhere. So it runs in a
+	# worker, and a worker has the policy of its own file: this one may run WebAssembly and fetch it from here, and nothing else.
+	header /assets/code-reader-*.js >Content-Security-Policy "default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'self'"
+
 	# Every other address is a screen of the app.
 	handle {
 		header Cache-Control "no-cache"

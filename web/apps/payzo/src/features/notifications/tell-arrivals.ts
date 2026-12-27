@@ -1,7 +1,10 @@
 import type { RegisteredRouter } from "@tanstack/react-router"
 import type { ArrivalResponse } from "@/shared/api/generated/model"
+import { fadeAway } from "@/shared/movement"
 import { recordError } from "@/shared/telemetry/record-error"
-import { sentenceAbout } from "./arrival-words"
+import { getGetPaymentQueryOptions } from "@/shared/api/generated/payments"
+import { queryClient } from "@/shared/api/query-client"
+import { kindOfArrival, sentenceAbout } from "./arrival-words"
 import { followBalances, lightUp, refreshPayments } from "./arrivals-on-screen"
 
 /** What the phone would show, in the form that the service worker got it. */
@@ -13,6 +16,7 @@ export type PushedNotification = Record<string, unknown>
  */
 const isBusy = (pathname: string) =>
   pathname.startsWith("/pay/") ||
+  pathname === "/scan" ||
   document.querySelector(
     "[data-part=pin], [role=dialog]:not([data-slot=message]), [role=alertdialog]",
   ) !== null
@@ -23,7 +27,23 @@ export const isInFront = () => document.visibilityState === "visible"
 /** By then a screen reader has said it, also if it had something else to finish first. */
 const SAID_AFTER_MS = 20_000
 
-/** Tells the person what has arrived: on Home in the list, and with a small message on every other screen, or if the list doesn't have it. */
+/** My code is still there for a moment when its page has gone, and the money falls on it (`arrived-movement.ts`). */
+function leaveCode() {
+  const code = document.querySelector("[data-part=code]")
+  if (!code) return
+  const { x, y, width, height } = code.getBoundingClientRect()
+  const copy = code.cloneNode(true) as HTMLElement
+  copy.dataset.part = "code-before"
+  copy.ariaHidden = "true"
+  copy.style.cssText = `position: fixed; top: ${y}px; left: ${x}px; width: ${width}px; height: ${height}px`
+  document.body.append(copy)
+  fadeAway(copy, 1, 1_200)
+}
+
+/**
+ * Tells the person what has arrived: on Home in the list, beside my own code with the page of the payment, and with a small message on every
+ * other screen, or if the list doesn't have it.
+ */
 export function tellIn(router: RegisteredRouter) {
   /** What nobody has said yet, the newest first, and each payment once. */
   let waiting: ArrivalResponse[] = []
@@ -59,6 +79,7 @@ export function tellIn(router: RegisteredRouter) {
     if (isBusy(pathname)) message?.close()
     else if (waiting.length > 0 && isInFront()) {
       if (pathname === "/" && waiting.some(canLand)) void landOnHome()
+      else if (pathname === "/receive" && waiting.some(isHere)) void openPage()
       else if (message) showMessage(message, pathname)
       else fetchMessage()
     }
@@ -92,6 +113,39 @@ export function tellIn(router: RegisteredRouter) {
       for (const one of news)
         if (lightUp(one)) tickOff([one])
         else withoutRow.add(one)
+    }
+    goOn()
+  }
+
+  /** It is in their account, and not only on its way. */
+  const isHere = (one: ArrivalResponse) => kindOfArrival(one) === "received"
+  let isOpening = false
+  /**
+   * Somebody has shown their code, and here is the money: its page takes the place of the code. If more than one has come, the others wait
+   * for the message there.
+   */
+  const openPage = async () => {
+    if (isOpening) return
+    isOpening = true
+    const { id } = waiting.find(isHere)!
+    const to = { to: "/activity/$payment", params: { payment: id } } as const
+    // First everything that the page needs, so that nothing stands between the code and the money. If it fails, the page says so.
+    await Promise.allSettled([
+      queryClient.query(getGetPaymentQueryOptions(id)),
+      router.preloadRoute(to),
+    ])
+    isOpening = false
+    if (isOver) return
+    const { pathname } = router.state.location
+    const news = waiting.filter((one) => one.id === id)
+    if (pathname === "/receive" && !isBusy(pathname) && isInFront()) {
+      say(news)
+      tickOff(news)
+      leaveCode()
+      await router.navigate({
+        ...to,
+        state: { arrives: true, from: "receive" },
+      })
     }
     goOn()
   }

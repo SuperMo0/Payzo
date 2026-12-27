@@ -28,7 +28,7 @@ internal static class GetMyQrCode
                 limit.TellSignedInPerson(context, LimitName);
                 if (!limit.IsAllowed)
                 {
-                    return PaymentProblems.TooManyCodes(context, limit.EndsIn);
+                    return PaymentProblems.TooManyQrCodes(context, limit.EndsIn);
                 }
 
                 // Nobody shows a code at which people can't pay.

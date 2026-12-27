@@ -18,7 +18,7 @@ import "./payment-words"
 declare module "@tanstack/react-router" {
   interface HistoryState {
     /** From where somebody opened a payment. The way back leads there. */
-    from?: "home"
+    from?: "home" | "receive"
   }
 }
 

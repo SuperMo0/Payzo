@@ -7,7 +7,7 @@ import { WaitingDots } from "@payzo/ui/loading"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { ClipboardPaste, Share } from "lucide-react"
-import { type ReactNode, useId, useLayoutEffect, useState } from "react"
+import { useId, useLayoutEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { findRecipient } from "@/shared/api/generated/recipients"
 import { problemOf, recordProblem, refusalOf } from "@/shared/api/problem-of"
@@ -15,6 +15,7 @@ import { ServerError } from "@/shared/api/send"
 import { usePageTitle } from "@/shared/page-title"
 import { TopRow } from "@/shared/top-row"
 import "@/shared/i18n/customer-words"
+import { Answer } from "./answer"
 import { growPanel } from "./list-movement"
 import { nameComes } from "./movement"
 import { usePaying } from "./paying"
@@ -267,23 +268,6 @@ function PhoneInput({
     </div>
   )
 }
-
-const Answer = ({
-  title,
-  large = false,
-  children,
-}: {
-  title: ReactNode
-  large?: boolean
-  children: ReactNode
-}) => (
-  <>
-    <p className={`font-bold text-balance ${large ? "text-2xl" : "text-xl"}`}>
-      {title}
-    </p>
-    <p className="mt-1 max-w-xs text-muted">{children}</p>
-  </>
-)
 
 /** Nobody to pay there, and why. */
 function NotFound({ error }: { error: Error }) {

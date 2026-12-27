@@ -294,7 +294,7 @@ public sealed class QrCodeTests(PayzoServer server)
         Assert.Equal(3, answers.Count(answer => answer.Problem == "unknown-code"));
         Assert.All(answers.Where(answer => answer.Problem != "unknown-code"), answer =>
         {
-            Assert.Equal((HttpStatusCode.TooManyRequests, "too-many-codes"), (answer.Status, answer.Problem));
+            Assert.Equal((HttpStatusCode.TooManyRequests, "too-many-qr-codes"), (answer.Status, answer.Problem));
             Assert.InRange(int.Parse(answer.RetryAfter!, System.Globalization.CultureInfo.InvariantCulture), 1, 86_400);
         });
 
@@ -312,7 +312,7 @@ public sealed class QrCodeTests(PayzoServer server)
         Assert.Equal(await browser.QrCodeAsync(), await browser.QrCodeAsync());
 
         var third = await browser.PostAsync("/qr-code");
-        Assert.Equal((HttpStatusCode.TooManyRequests, "too-many-codes"), (third.Status, third.Problem));
+        Assert.Equal((HttpStatusCode.TooManyRequests, "too-many-qr-codes"), (third.Status, third.Problem));
         Assert.InRange(int.Parse(third.RetryAfter!, System.Globalization.CultureInfo.InvariantCulture), 1, 3_600);
     }
 
@@ -333,7 +333,7 @@ public sealed class QrCodeTests(PayzoServer server)
         Assert.Equal("damaged-code", (await payer.Browser.ScanAsync(code[..^1] + "x")).Problem);
         Assert.Equal("not-a-payzo-code", (await payer.Browser.ScanAsync("WIFI:T:WPA;S:Home;P:my-secret;;")).Problem);
 
-        Assert.Contains(log.All, line => line.Contains("/api/v1/recipients/scan", StringComparison.Ordinal)); // it does hear of the requests
+        Assert.Contains(log.All, line => line.Contains("payments.qr_codes", StringComparison.Ordinal)); // it does hear what the database is asked
         foreach (var secret in (string[])[text, $"{id}", "my-secret"])
         {
             Assert.DoesNotContain(log.All, line => line.Contains(secret, StringComparison.OrdinalIgnoreCase));

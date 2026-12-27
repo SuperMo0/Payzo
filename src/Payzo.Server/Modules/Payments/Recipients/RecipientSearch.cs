@@ -103,7 +103,7 @@ internal sealed class RecipientSearch(
         limit.TellSignedInPerson(context, LimitOfCodes);
         if (!limit.IsAllowed)
         {
-            return Refuse(PaymentProblems.TooManyCodes(context, limit.EndsIn));
+            return Refuse(PaymentProblems.TooManyQrCodes(context, limit.EndsIn));
         }
 
         return await codes.FindCustomerAsync(code, cancellationToken) is not { } person ? Refuse(PaymentProblems.UnknownCode)

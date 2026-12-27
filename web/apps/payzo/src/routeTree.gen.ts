@@ -19,10 +19,10 @@ import { Route as SignedInLinkRouteImport } from './routes/_signed-in/link'
 import { Route as SignedInMeRouteImport } from './routes/_signed-in/me'
 import { Route as SignedInPayRouteImport } from './routes/_signed-in/pay'
 import { Route as SignedInReceiveRouteImport } from './routes/_signed-in/receive'
-import { Route as SignedInScanRouteImport } from './routes/_signed-in/scan'
 import { Route as VisitorSignInRouteRouteImport } from './routes/_visitor/sign-in/route'
 import { Route as VisitorWelcomeRouteImport } from './routes/_visitor/welcome'
 import { Route as BankLinkConnectionRouteImport } from './routes/bank-link.$connection'
+import { Route as SignedInPayingScanRouteImport } from './routes/_signed-in/_paying/scan'
 import { Route as SignedInActivityPaymentRouteImport } from './routes/_signed-in/activity_.$payment'
 import { Route as SignedInMeFaceIdRouteImport } from './routes/_signed-in/me_.face-id'
 import { Route as SignedInMeNotificationsRouteImport } from './routes/_signed-in/me_.notifications'
@@ -87,11 +87,6 @@ const SignedInReceiveRoute = SignedInReceiveRouteImport.update({
   path: '/receive',
   getParentRoute: () => SignedInRouteRoute,
 } as any)
-const SignedInScanRoute = SignedInScanRouteImport.update({
-  id: '/scan',
-  path: '/scan',
-  getParentRoute: () => SignedInRouteRoute,
-} as any)
 const VisitorSignInRouteRoute = VisitorSignInRouteRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
@@ -106,6 +101,11 @@ const BankLinkConnectionRoute = BankLinkConnectionRouteImport.update({
   id: '/bank-link/$connection',
   path: '/bank-link/$connection',
   getParentRoute: () => rootRouteImport,
+} as any)
+const SignedInPayingScanRoute = SignedInPayingScanRouteImport.update({
+  id: '/scan',
+  path: '/scan',
+  getParentRoute: () => SignedInPayingRoute,
 } as any)
 const SignedInActivityPaymentRoute = SignedInActivityPaymentRouteImport.update({
   id: '/activity_/$payment',
@@ -199,9 +199,9 @@ export interface FileRoutesByFullPath {
   '/me': typeof SignedInMeRoute
   '/pay': typeof SignedInPayRoute
   '/receive': typeof SignedInReceiveRoute
-  '/scan': typeof SignedInScanRoute
   '/welcome': typeof VisitorWelcomeRoute
   '/bank-link/$connection': typeof BankLinkConnectionRoute
+  '/scan': typeof SignedInPayingScanRoute
   '/activity/$payment': typeof SignedInActivityPaymentRoute
   '/me/face-id': typeof SignedInMeFaceIdRoute
   '/me/notifications': typeof SignedInMeNotificationsRoute
@@ -227,9 +227,9 @@ export interface FileRoutesByTo {
   '/me': typeof SignedInMeRoute
   '/pay': typeof SignedInPayRoute
   '/receive': typeof SignedInReceiveRoute
-  '/scan': typeof SignedInScanRoute
   '/welcome': typeof VisitorWelcomeRoute
   '/bank-link/$connection': typeof BankLinkConnectionRoute
+  '/scan': typeof SignedInPayingScanRoute
   '/activity/$payment': typeof SignedInActivityPaymentRoute
   '/me/face-id': typeof SignedInMeFaceIdRoute
   '/me/notifications': typeof SignedInMeNotificationsRoute
@@ -259,10 +259,10 @@ export interface FileRoutesById {
   '/_signed-in/me': typeof SignedInMeRoute
   '/_signed-in/pay': typeof SignedInPayRoute
   '/_signed-in/receive': typeof SignedInReceiveRoute
-  '/_signed-in/scan': typeof SignedInScanRoute
   '/_visitor/welcome': typeof VisitorWelcomeRoute
   '/bank-link/$connection': typeof BankLinkConnectionRoute
   '/_signed-in/': typeof SignedInIndexRoute
+  '/_signed-in/_paying/scan': typeof SignedInPayingScanRoute
   '/_signed-in/activity_/$payment': typeof SignedInActivityPaymentRoute
   '/_signed-in/me_/face-id': typeof SignedInMeFaceIdRoute
   '/_signed-in/me_/notifications': typeof SignedInMeNotificationsRoute
@@ -291,9 +291,9 @@ export interface FileRouteTypes {
     | '/me'
     | '/pay'
     | '/receive'
-    | '/scan'
     | '/welcome'
     | '/bank-link/$connection'
+    | '/scan'
     | '/activity/$payment'
     | '/me/face-id'
     | '/me/notifications'
@@ -319,9 +319,9 @@ export interface FileRouteTypes {
     | '/me'
     | '/pay'
     | '/receive'
-    | '/scan'
     | '/welcome'
     | '/bank-link/$connection'
+    | '/scan'
     | '/activity/$payment'
     | '/me/face-id'
     | '/me/notifications'
@@ -350,10 +350,10 @@ export interface FileRouteTypes {
     | '/_signed-in/me'
     | '/_signed-in/pay'
     | '/_signed-in/receive'
-    | '/_signed-in/scan'
     | '/_visitor/welcome'
     | '/bank-link/$connection'
     | '/_signed-in/'
+    | '/_signed-in/_paying/scan'
     | '/_signed-in/activity_/$payment'
     | '/_signed-in/me_/face-id'
     | '/_signed-in/me_/notifications'
@@ -450,13 +450,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInReceiveRouteImport
       parentRoute: typeof SignedInRouteRoute
     }
-    '/_signed-in/scan': {
-      id: '/_signed-in/scan'
-      path: '/scan'
-      fullPath: '/scan'
-      preLoaderRoute: typeof SignedInScanRouteImport
-      parentRoute: typeof SignedInRouteRoute
-    }
     '/_visitor/sign-in': {
       id: '/_visitor/sign-in'
       path: '/sign-in'
@@ -477,6 +470,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/bank-link/$connection'
       preLoaderRoute: typeof BankLinkConnectionRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_signed-in/_paying/scan': {
+      id: '/_signed-in/_paying/scan'
+      path: '/scan'
+      fullPath: '/scan'
+      preLoaderRoute: typeof SignedInPayingScanRouteImport
+      parentRoute: typeof SignedInPayingRoute
     }
     '/_signed-in/activity_/$payment': {
       id: '/_signed-in/activity_/$payment'
@@ -594,6 +594,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface SignedInPayingRouteChildren {
+  SignedInPayingScanRoute: typeof SignedInPayingScanRoute
   SignedInPayingPayAmountRoute: typeof SignedInPayingPayAmountRoute
   SignedInPayingPayNoteRoute: typeof SignedInPayingPayNoteRoute
   SignedInPayingPayPhoneRoute: typeof SignedInPayingPayPhoneRoute
@@ -602,6 +603,7 @@ interface SignedInPayingRouteChildren {
 }
 
 const SignedInPayingRouteChildren: SignedInPayingRouteChildren = {
+  SignedInPayingScanRoute: SignedInPayingScanRoute,
   SignedInPayingPayAmountRoute: SignedInPayingPayAmountRoute,
   SignedInPayingPayNoteRoute: SignedInPayingPayNoteRoute,
   SignedInPayingPayPhoneRoute: SignedInPayingPayPhoneRoute,
@@ -621,7 +623,6 @@ interface SignedInRouteRouteChildren {
   SignedInMeRoute: typeof SignedInMeRoute
   SignedInPayRoute: typeof SignedInPayRoute
   SignedInReceiveRoute: typeof SignedInReceiveRoute
-  SignedInScanRoute: typeof SignedInScanRoute
   SignedInIndexRoute: typeof SignedInIndexRoute
   SignedInActivityPaymentRoute: typeof SignedInActivityPaymentRoute
   SignedInMeFaceIdRoute: typeof SignedInMeFaceIdRoute
@@ -638,7 +639,6 @@ const SignedInRouteRouteChildren: SignedInRouteRouteChildren = {
   SignedInMeRoute: SignedInMeRoute,
   SignedInPayRoute: SignedInPayRoute,
   SignedInReceiveRoute: SignedInReceiveRoute,
-  SignedInScanRoute: SignedInScanRoute,
   SignedInIndexRoute: SignedInIndexRoute,
   SignedInActivityPaymentRoute: SignedInActivityPaymentRoute,
   SignedInMeFaceIdRoute: SignedInMeFaceIdRoute,

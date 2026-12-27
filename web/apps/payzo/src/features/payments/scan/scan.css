@@ -1,0 +1,40 @@
+/*
+ * What the camera sees, with the corners of a frame to aim at. Where the camera isn't on yet it is night blue, in both themes.
+ */
+[data-viewfinder] {
+  container-type: size;
+  min-block-size: 11rem;
+  overflow: clip;
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+  background: #141b4d;
+
+  > video {
+    position: absolute;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  /* Four corners: a border of which the middle of each side is left out. */
+  &::after {
+    --side: min(62cqi, 62cqb);
+    --corner: calc(var(--side) / 4);
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    inline-size: var(--side);
+    block-size: var(--side);
+    border: 4px solid #fff;
+    border-radius: 28px;
+    mask:
+      linear-gradient(#000 0 0) 0 0 / var(--corner) var(--corner),
+      linear-gradient(#000 0 0) 100% 0 / var(--corner) var(--corner),
+      linear-gradient(#000 0 0) 0 100% / var(--corner) var(--corner),
+      linear-gradient(#000 0 0) 100% 100% / var(--corner) var(--corner);
+    mask-repeat: no-repeat;
+    /* It can be seen on a white wall too. */
+    filter: drop-shadow(0 0 2px #141b4d);
+  }
+}

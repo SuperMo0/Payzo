@@ -60,7 +60,7 @@ export const pwa = () =>
       rollupFormat: "iife",
       // Everything a screen can need. What is of no use without a connection stays out: the guide to
       // add the app, telemetry, the small message about money that arrives, the first screen and the sign-in, linking a bank or changing something about an account,
-      // changing the PIN or Face ID, the page for notifications and receipts, and the way to a payment. The lock screen stays in, because it is the first screen after
+      // changing the PIN or Face ID, the page for notifications and receipts, the camera, drawing my code, and the way to a payment. The lock screen stays in, because it is the first screen after
       // five minutes. So does the screen that takes the PIN for a payment: whoever loses the connection there and opens the
       // app again has to read that nobody knows yet whether it was sent. `pnpm size` has a limit for the whole, with the same
       // names in `.size-limit.json`.
@@ -78,6 +78,7 @@ export const pwa = () =>
         "**/{link,bank-link,me_.account}[-.]*",
         "**/{banks,bank-links,finish-link,words}-*",
         "**/{pay_.phone,pay_.amount,pay_.again,pay_.note}[-.]*",
+        "**/{scanner,code-reader,my-code,picture,answer}-*", // the camera with what reads its codes, and what draws my own
         "**/{step-words,amount-screen,choose-account,same-payment,receipt-sheet,sheet,confirm-dialog,DialogViewport}-*",
       ],
       manifestTransforms: [

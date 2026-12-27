@@ -4,5 +4,11 @@
     "lib": ["ES2024", "WebWorker"],
     "types": []
   },
-  "include": ["src/service-worker", "src/shared/notifications/address.ts"]
+  "include": [
+    "src/service-worker",
+    "src/shared/notifications/address.ts",
+    "src/features/payments/scan/code-reader.ts",
+    "src/features/payments/scan/code-reader-answer.ts",
+    "src/features/payments/scan/wasm-address.d.ts"
+  ]
 }

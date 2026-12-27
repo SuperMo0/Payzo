@@ -22,7 +22,7 @@ export default defineConfig({
     // these copies, such as `index.js.br`. They are a sixth smaller than what it makes itself.
     compression({
       algorithms: ["brotliCompress"],
-      include: /\.(html|js|css|svg|webmanifest)$/,
+      include: /\.(html|js|css|svg|webmanifest|wasm)$/,
       logLevel: "silent",
     }),
   ],

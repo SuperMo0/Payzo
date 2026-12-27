@@ -14,10 +14,13 @@ import type { IntentAccount } from "@/shared/api/generated/model"
  * payment intent, and only the id of that stands in the address.
  */
 
-/** Whom to pay: a number that was looked up, or the person of an earlier payment, whom the server knows by its id. */
+/**
+ * Whom to pay: a number that was looked up, a code that was scanned, or the person of an earlier payment, whom the server knows by its id.
+ */
 export type Person = { name: string } & (
-  | { phone: string; samePersonAs?: undefined }
-  | { samePersonAs: string; phone?: undefined }
+  | { phone: string; code?: undefined; samePersonAs?: undefined }
+  | { code: string; phone?: undefined; samePersonAs?: undefined }
+  | { samePersonAs: string; phone?: undefined; code?: undefined }
 )
 
 /** Why somebody is back at the amount without having asked for it. */

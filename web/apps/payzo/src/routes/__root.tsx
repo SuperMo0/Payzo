@@ -42,7 +42,9 @@ function Root() {
     from: "/_signed-in/activity_/$payment",
     ...IS_THERE,
   })
-  const hasNoBar = isPaying === true || isPayment === true
+  // Scan is where a payment can begin, and one of the places in the bar.
+  const isScan = useMatch({ from: "/_signed-in/_paying/scan", ...IS_THERE })
+  const hasNoBar = (isPaying === true && !isScan) || isPayment === true
   // The lock screen has the way out of it, and nothing else.
   const hasTabs = signedIn === true && !locked && !hasNoBar
   // On the steps of the sign-in, the first screen has shrunk to a bar that has no places yet.

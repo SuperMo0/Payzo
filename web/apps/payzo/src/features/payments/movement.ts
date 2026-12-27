@@ -28,13 +28,13 @@ export const nameComes = (name: Element | null) =>
 /** A new screen takes less than this to come. After that, something else has brought it. */
 const SOON_MS = 1_000
 
-const middleOf = ({ x, y, width, height }: DOMRect) => ({
+export const middleOf = ({ x, y, width, height }: DOMRect) => ({
   x: x + width / 2,
   y: y + height / 2,
 })
 
 /** Lies over the whole screen while something flies across it, and is gone when that has ended. */
-function layer(balls: DOMRect[]) {
+export function layer(balls: DOMRect[]) {
   const all = document.createElement("div")
   all.ariaHidden = "true"
   all.dataset.flying = ""
@@ -50,7 +50,10 @@ function layer(balls: DOMRect[]) {
   return all
 }
 
-function removeAfter(all: Element, movements: (Animation | undefined)[]) {
+export function removeAfter(
+  all: Element,
+  movements: (Animation | undefined)[],
+) {
   const remove = () => {
     all.remove()
   }
