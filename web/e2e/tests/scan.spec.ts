@@ -308,6 +308,25 @@ test("people send each other their code in a chat: a picture from the phone does
   await expect.poll(() => camera.isOn()).toBe(false)
 })
 
+test("somebody with a keyboard sees that they are on the picture button, and opens it", async ({
+  page,
+}) => {
+  await openScan(page)
+  await page.getByRole("main").focus()
+  await page.keyboard.press("Tab")
+
+  await expect(fromPicture(page)).toBeFocused()
+  await expect(
+    page.locator("label").filter({ has: fromPicture(page) }),
+  ).toHaveCSS("outline-style", "solid")
+  const choosing = page.waitForEvent("filechooser")
+  await page.keyboard.press("Enter")
+  await (await choosing).setFiles(picture(drawCode(LAMA.code)))
+  await says(page, LAMA.name)
+  // The button is gone, and the keyboard goes on from the content.
+  await expect(page.getByRole("main")).toBeFocused()
+})
+
 for (const { error, title: heading } of [
   { error: "NotAllowedError", title: "لا يستطيع بايزو استخدام الكاميرا" },
   { error: "NotFoundError", title: "الكاميرا غير متاحة" },

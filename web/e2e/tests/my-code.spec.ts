@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test"
 import {
   expectAccessible,
   expectFits,
+  expectFocusInSight,
   expectOneSignal,
   LOOKS,
 } from "../accessibility.ts"
@@ -71,6 +72,7 @@ for (const { language, theme } of LOOKS) {
     expect(readCode(await pictureOf(mine))).toBe(SOME_CODE)
     await expectOneSignal(page)
     await expectAccessible(page)
+    await expectFocusInSight(page)
     await expectFits(page)
 
     await page.setViewportSize({ width: 320, height: 568 })
