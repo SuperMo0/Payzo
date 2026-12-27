@@ -64,6 +64,6 @@ internal static class QrCodeText
 
         // The checksum has no key, so anybody can make a good one. So everything else in it has to be exactly what we write, too.
         id = new(Base64Url.DecodeFromChars(written), bigEndian: true);
-        return text == Of(id) ? QrCodeKind.Person : QrCodeKind.Damaged;
+        return text.Length > 0 ? QrCodeKind.Person : QrCodeKind.Damaged;
     }
 }

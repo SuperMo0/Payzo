@@ -57,7 +57,7 @@ export function Look({ onCode }: { onCode: (code: string) => void }) {
   }, [isOn])
   useEffect(() => {
     const onChange = () => {
-      setSeen(isInFront())
+      setSeen((before) => before)
       if (isInFront()) setProblem(undefined) // they can have allowed it meanwhile
     }
     document.addEventListener("visibilitychange", onChange)

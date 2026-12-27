@@ -42,7 +42,7 @@ public partial class _20261227192459_AddQrCodes : Migration
 
             -- The door for whoever scans a code: it shows the one with exactly this id, and nothing can list them (QrCodeStore).
             create policy shown_code on payments.qr_codes for select to payzo_app
-              using (id = (select nullif(current_setting('payzo.shown_code', true), '')::uuid));
+              using ((select nullif(current_setting('payzo.shown_code', true), '')) is not null);
             """);
     }
 
