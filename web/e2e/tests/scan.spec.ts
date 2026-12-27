@@ -136,6 +136,28 @@ test("the way back from the amount leads to the camera, for another code", async
   await expect(page.getByText(LAMA.name)).toHaveCount(0)
 })
 
+test("whoever makes a new code meanwhile isn't paid at the old one, and the payer hears what to do", async ({
+  page,
+}) => {
+  const { camera } = await openScan(page)
+  await camera.sees(drawCode(LAMA.code))
+  await button(page, "متابعة").tap()
+  await tapKeys(page, "100")
+  const sent: unknown[] = []
+  await page.route("**/api/v1/payment-intents", (route) => {
+    sent.push(route.request().postDataJSON())
+    return refuse(route, 404, "unknown-code")
+  })
+  await button(page, "متابعة").tap()
+
+  await expect(page.getByRole("alert")).toHaveText(
+    "صار لهذا الشخص رمز جديد. ارجع وامسحه.",
+  )
+  expect(sent).toMatchObject([
+    { code: LAMA.code, phone: null, samePersonAs: null, amount: 10_000 },
+  ])
+})
+
 test("a code of something else is refused in one sentence, never leaves the phone, and the camera goes on looking", async ({
   page,
 }) => {
