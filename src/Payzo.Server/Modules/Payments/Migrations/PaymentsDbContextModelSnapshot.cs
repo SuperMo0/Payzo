@@ -16,7 +16,7 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225231006_AddArrivals";
+    public override string LastMigrationId => "20261227192459_AddQrCodes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -449,6 +449,35 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_steps_state", "state in ('sending', 'checking', 'settled', 'completed', 'refused', 'returned', 'stopped')");
                     });
+            });
+
+        modelBuilder.Entity("Payzo.Server.Modules.Payments.QrCodes.QrCode", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("CustomerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("customer_id");
+
+                b.Property<DateTimeOffset>("MadeAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("made_at");
+
+                b.Property<string>("Seal")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("seal");
+
+                b.HasKey("Id")
+                    .HasName("pk_qr_codes");
+
+                b.HasIndex("CustomerId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_qr_codes_customer_id");
+
+                b.ToTable("qr_codes", "payments");
             });
 
         modelBuilder.Entity("Payzo.Server.Modules.Payments.Repeats.FirstResult", b =>

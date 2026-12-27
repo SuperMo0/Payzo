@@ -6,6 +6,7 @@ using Payzo.Server.Modules.Payments.Contracts;
 using Payzo.Server.Modules.Payments.Intents;
 using Payzo.Server.Modules.Payments.Limits;
 using Payzo.Server.Modules.Payments.Paying;
+using Payzo.Server.Modules.Payments.QrCodes;
 using Payzo.Server.Modules.Payments.Recipients;
 using Payzo.Server.Modules.Payments.Repeats;
 using Payzo.Server.Operations;
@@ -29,6 +30,7 @@ internal sealed class PaymentsModule : IModule
 
         builder.Services.AddOptions<PaymentsSettings>().BindConfiguration(PaymentsSettings.Section).ValidateDataAnnotations().ValidateOnStart();
         builder.Services.AddScoped<Turns>();
+        builder.Services.AddScoped<QrCodeStore>();
         builder.Services.AddScoped<RecipientSearch>();
         builder.Services.AddScoped<SendingLimits>();
         builder.Services.AddScoped<IntentStore>();
@@ -45,6 +47,8 @@ internal sealed class PaymentsModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder api)
     {
         api.ServiceProvider.GetRequiredService<PaymentLog>().LimitsAre(api.ServiceProvider.GetRequiredService<IOptions<PaymentsSettings>>().Value);
+        api.MapGetMyQrCode();
+        api.MapScanCode();
         api.MapFindRecipient();
         api.MapPeoplePaid();
         api.MapGetSendingLimit();

@@ -8,6 +8,8 @@ import * as zod from 'zod/mini';
 
 export const makeIntentRequestPhoneMax = 50;
 
+export const makeIntentRequestCodeMax = 512;
+
 export const makeIntentRequestAmountMin = 1;
 export const makeIntentRequestAmountMax = 9007199254740991;
 
@@ -18,6 +20,7 @@ export const MakeIntentRequest = /*#__PURE__*/ zod.object({
   "fromAccountId": /*#__PURE__*/ zod.uuid(),
   "phone": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.maxLength(makeIntentRequestPhoneMax))),
   "samePersonAs": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.uuid()),
+  "code": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.maxLength(makeIntentRequestCodeMax))),
   "amount": /*#__PURE__*/ zod.int().check(/*#__PURE__*/ zod.gte(makeIntentRequestAmountMin)).check(/*#__PURE__*/ zod.lte(makeIntentRequestAmountMax)),
   "note": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.maxLength(makeIntentRequestNoteMax)))
 })

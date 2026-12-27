@@ -23,6 +23,17 @@ internal sealed class PaymentsSettings : IValidatableObject
     public int MostNewPeopleADay { get; init; } = 20;
 
     /// <summary>
+    /// How many QR codes one customer can scan in a day, without counting one twice. Nobody can guess a code, so this only keeps somebody
+    /// from trying for long.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int MostNewCodesADay { get; init; } = 100;
+
+    /// <summary>How often somebody can ask for their own QR code in an hour. The app asks when they open the page with it.</summary>
+    [Range(1, 10_000)]
+    public int MostOwnCodesAnHour { get; init; } = 120;
+
+    /// <summary>
     /// How much one customer can send in a day, from all their accounts together. Like every amount it is in hundredths of a lira,
     /// so this is 50,000 lira. A day begins at midnight in Damascus.
     /// </summary>

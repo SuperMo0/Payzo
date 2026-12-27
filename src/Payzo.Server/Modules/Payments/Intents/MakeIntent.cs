@@ -7,6 +7,7 @@ using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Modules.Payments.Limits;
+using Payzo.Server.Modules.Payments.QrCodes;
 using Payzo.Server.Modules.Payments.Recipients;
 using Payzo.Server.Modules.Payments.Repeats;
 using Payzo.Server.Operations;
@@ -18,12 +19,16 @@ namespace Payzo.Server.Modules.Payments.Intents;
 /// <param name="SamePersonAs">
 /// Instead of a phone number: an earlier payment of this person, whose recipient gets this one too (<c>GET /recipients</c>).
 /// </param>
+/// <param name="Code">Instead of a phone number: the text of the QR code that this person has scanned.</param>
 /// <param name="Amount">In hundredths of a lira.</param>
 /// <param name="Note">What it is for. Both people see it, and the banks don't.</param>
 internal sealed record MakeIntentRequest(
     [property: JsonRequired] Guid FromAccountId,
     [property: MaxLength(50)] string? Phone,
     Guid? SamePersonAs,
+    // Without a code this looks as it did before there were any. So a request that was sent once before a release, and again after it,
+    // still counts as the same one (Turns).
+    [property: MaxLength(EmvQrCode.Longest), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Code,
     [property: Range(1, MakeIntentRequest.MostEver)] long Amount,
     [property: MaxLength(80), PlainText] string? Note) : IValidatableObject
 {
@@ -31,9 +36,10 @@ internal sealed record MakeIntentRequest(
     public const long MostEver = 9_007_199_254_740_991;
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
-        Phone is null == SamePersonAs is null ? [new("Say whom to pay, either with a phone number or with an earlier payment.", [nameof(Phone), nameof(SamePersonAs)])] : [];
+        ((object?[])[Phone, SamePersonAs, Code]).Count(way => way is not null) != 1
+            ? [new("Say whom to pay in one way: with a phone number, an earlier payment or a code.", [nameof(Phone), nameof(SamePersonAs), nameof(Code)])] : [];
 
-    /// <summary>Never the number or the note, so they can't end up in a log by accident.</summary>
+    /// <summary>Never the number, the code or the note, so they can't end up in a log by accident.</summary>
     public override string ToString() => "****";
 }
 
@@ -112,6 +118,7 @@ internal static class MakeIntent
 
                 var found = request.SamePersonAs is { } earlier
                     ? await search.FindAgainAsync(earlier, cancellationToken)
+                    : request.Code is { } code ? await search.FindByCodeAsync(code, context, cancellationToken)
                     : await search.FindAsync(request.Phone!, context, cancellationToken);
                 return found.IsFound(out var recipient, out var refusal)
                     ? await intents.MakeAsync(new(from, recipient, request.Amount, string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim()), turn, cancellationToken)

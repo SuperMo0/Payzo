@@ -8,6 +8,8 @@ import * as zod from 'zod/mini';
 
 export const makePaymentIntentBodyPhoneMax = 50;
 
+export const makePaymentIntentBodyCodeMax = 512;
+
 export const makePaymentIntentBodyAmountMin = 1;
 export const makePaymentIntentBodyAmountMax = 9007199254740991;
 
@@ -18,6 +20,7 @@ export const MakePaymentIntentBody = /*#__PURE__*/ zod.object({
   "fromAccountId": /*#__PURE__*/ zod.uuid(),
   "phone": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.maxLength(makePaymentIntentBodyPhoneMax))),
   "samePersonAs": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.uuid()),
+  "code": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.maxLength(makePaymentIntentBodyCodeMax))),
   "amount": /*#__PURE__*/ zod.int().check(/*#__PURE__*/ zod.gte(makePaymentIntentBodyAmountMin)).check(/*#__PURE__*/ zod.lte(makePaymentIntentBodyAmountMax)),
   "note": /*#__PURE__*/ zod.nullable(/*#__PURE__*/ zod.string().check(/*#__PURE__*/ zod.maxLength(makePaymentIntentBodyNoteMax)))
 })

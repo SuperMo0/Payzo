@@ -9,6 +9,7 @@ using Payzo.Server.Modules.Accounts;
 using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Modules.Payments.Paying;
+using Payzo.Server.Modules.Payments.QrCodes;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Payments;
 
@@ -278,8 +279,11 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
     /// needs it.
     /// </summary>
     [Fact]
-    public void Only_three_places_look_beyond_the_current_customer()
+    public void Only_four_places_look_beyond_the_current_customer()
     {
+        Assert.Equal(
+            [nameof(QrCodeStore)],
+            ServerCode.TypesThat((_, instruction) => instruction.Operand is string text && text.Contains(QrCodeStore.ShownCodeSetting, StringComparison.Ordinal)));
         Assert.Equal(
             [nameof(PaymentNewsReader)],
             ServerCode.TypesThat((_, instruction) => instruction.Operand is string text && text.Contains(PaymentNewsReader.AnnouncedSetting, StringComparison.Ordinal)));
