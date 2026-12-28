@@ -48,17 +48,19 @@ internal sealed partial class PaymentOrders(GatewayDbContext database, IDataProt
     /// <param name="link">The link of the person who pays. Null if it has ended. Then only what is known already gets an answer.</param>
     /// <param name="core">The core system of the payer's bank.</param>
     /// <param name="countsUntil">When this message runs out.</param>
+    /// <param name="isTold">Whether the partner wants to hear by itself what happens to it.</param>
     /// <returns>Null if the link has ended, and the payment is new.</returns>
     public async Task<PaymentStanding?> TakeAsync(
-        string partner, PaymentInstruction payment, LinkAtBank? link, ICoreSystem core, DateTimeOffset countsUntil, CancellationToken cancellationToken)
+        string partner, PaymentInstruction payment, LinkAtBank? link, ICoreSystem core, DateTimeOffset countsUntil, bool isTold, CancellationToken cancellationToken)
     {
         if (link is not null)
         {
+            var now = time.GetUtcNow();
             // First of all. From now on, the answer to "do you know it?" is yes.
             await database.Database.ExecuteSqlAsync(
                 $"""
-                insert into gateway.payment_orders (partner, reference, instruction, counts_until, received_at)
-                values ({partner}, {payment.EndToEndId}, {PaymentOrder.Protect(protection, partner, payment)}, {countsUntil}, {time.GetUtcNow()})
+                insert into gateway.payment_orders (partner, reference, instruction, counts_until, received_at, look_at)
+                values ({partner}, {payment.EndToEndId}, {PaymentOrder.Protect(protection, partner, payment)}, {countsUntil}, {now}, {(isTold ? now : null)})
                 on conflict do nothing
                 """,
                 cancellationToken);

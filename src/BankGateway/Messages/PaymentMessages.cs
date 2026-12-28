@@ -8,13 +8,14 @@ namespace BankGateway.Messages;
 
 /// <summary>
 /// Reads an instruction from <c>pain.001</c>, says how it stands with <c>pain.002</c>, and what was booked with
-/// <c>camt.052</c>.
+/// <c>camt.052</c>, or by itself with <c>camt.054</c>.
 /// </summary>
 internal static class PaymentMessages
 {
     private static readonly XNamespace Ordered = IsoMessages.NamespaceOf(IsoMessages.PaymentOrder);
     private static readonly XNamespace Status = IsoMessages.NamespaceOf(IsoMessages.PaymentStatus);
     private static readonly XNamespace Lines = IsoMessages.NamespaceOf(IsoMessages.PaymentLines);
+    private static readonly XNamespace Moved = IsoMessages.NamespaceOf(IsoMessages.MoneyMoved);
 
     /// <exception cref="BadMessageException">It isn't one payment between two accounts, with both references.</exception>
     public static PaymentInstruction ReadOrder(string order)
@@ -68,49 +69,49 @@ internal static class PaymentMessages
     /// <param name="booking">Null if nothing is booked.</param>
     public static string WriteLines(string bank, PaymentInstruction payment, Booking? booking, DateTimeOffset now)
     {
-        var reports = new List<XElement>();
-        if (payment.FromBank == bank)
-        {
-            reports.Add(Report(payment.FromAccount, booking?.LineReference, isOut: true, back => back.LineReference));
-        }
-
-        if (payment.ToBank == bank)
-        {
-            reports.Add(Report(payment.ToAccount, booking?.ArrivalReference, isOut: false, back => back.WithdrawalReference));
-        }
-
+        AccountLine[] lines = booking is null ? [] : [.. AccountLine.Of(bank, booking)];
         return IsoMessages.Write(
             IsoMessages.PaymentLines,
             new XElement(Lines + "BkToCstmrAcctRpt",
                 new XElement(Lines + "GrpHdr", new XElement(Lines + "MsgId", NewId()), new XElement(Lines + "CreDtTm", now.UtcDateTime)),
-                reports));
+                payment.FromBank == bank ? Report(payment.FromAccount, isPayers: true) : null,
+                payment.ToBank == bank ? Report(payment.ToAccount, isPayers: false) : null));
 
-        // The money, and then what came back of it, which goes the other way.
-        XElement Report(string account, string? reference, bool isOut, Func<BookedReturn, string?> referenceOf) => new(
+        XElement Report(string account, bool isPayers) => new(
             Lines + "Rpt",
             new XElement(Lines + "Id", NewId()),
             Account(Lines, "Acct", account),
-            booking is null || reference is null ? null : Line(reference, booking.Amount, booking.BookedAt, isDebit: isOut, isOut, whyBack: null),
-            from back in booking?.Returns ?? []
-            let own = referenceOf(back)
-            where own is not null
-            select Line(own, back.Amount, back.BookedAt, isDebit: !isOut, isOut, back.Reason));
-
-        XElement Line(string reference, decimal amount, DateTimeOffset at, bool isDebit, bool isOut, string? whyBack) => new(
-            Lines + "Ntry",
-            new XElement(Lines + "Amt", new XAttribute("Ccy", booking!.Currency), Text(amount)),
-            new XElement(Lines + "CdtDbtInd", isDebit ? "DBIT" : "CRDT"),
-            new XElement(Lines + "Sts", new XElement(Lines + "Cd", "BOOK")),
-            new XElement(Lines + "BookgDt", new XElement(Lines + "DtTm", at.UtcDateTime)),
-            new XElement(Lines + "AcctSvcrRef", reference),
-            // Payments: a credit transfer that we issued, or received, and then perhaps its return.
-            new XElement(Lines + "BkTxCd", new XElement(Lines + "Domn",
-                new XElement(Lines + "Cd", "PMNT"),
-                new XElement(Lines + "Fmly", new XElement(Lines + "Cd", isOut ? "ICDT" : "RCDT"), new XElement(Lines + "SubFmlyCd", whyBack is null ? "OTHR" : "RRTN")))),
-            new XElement(Lines + "NtryDtls", new XElement(Lines + "TxDtls",
-                new XElement(Lines + "Refs", new XElement(Lines + "EndToEndId", payment.EndToEndId), new XElement(Lines + "UETR", payment.Uetr)),
-                whyBack is null ? null : new XElement(Lines + "RtrInf", new XElement(Lines + "Rsn", new XElement(Lines + "Cd", whyBack))))));
+            lines.Where(line => line.IsPayers == isPayers).Select(line => Entry(Lines, payment, line)));
     }
+
+    /// <summary>One line that this bank has booked for a payment, as the bank tells it by itself.</summary>
+    /// <inheritdoc cref="WriteLines" />
+    public static string WriteMoved(string bank, PaymentInstruction payment, AccountLine line, DateTimeOffset now)
+    {
+        var account = Account(Moved, "Acct", line.Account);
+        account.Add(Bank(Moved, "Svcr", bank)); // several banks can speak through one gateway
+        return IsoMessages.Write(
+            IsoMessages.MoneyMoved,
+            new XElement(Moved + "BkToCstmrDbtCdtNtfctn",
+                new XElement(Moved + "GrpHdr", new XElement(Moved + "MsgId", NewId()), new XElement(Moved + "CreDtTm", now.UtcDateTime)),
+                new XElement(Moved + "Ntfctn", new XElement(Moved + "Id", NewId()), account, Entry(Moved, payment, line))));
+    }
+
+    /// <param name="of">The kind of message in which it stands.</param>
+    private static XElement Entry(XNamespace of, PaymentInstruction payment, AccountLine line) => new(
+        of + "Ntry",
+        new XElement(of + "Amt", new XAttribute("Ccy", line.Currency), Text(line.Amount)),
+        new XElement(of + "CdtDbtInd", line.IsPayers == line.WhyBack is null ? "DBIT" : "CRDT"), // what comes back goes the other way
+        new XElement(of + "Sts", new XElement(of + "Cd", "BOOK")),
+        new XElement(of + "BookgDt", new XElement(of + "DtTm", line.BookedAt.UtcDateTime)),
+        new XElement(of + "AcctSvcrRef", line.Reference),
+        // Payments: a credit transfer that we issued, or received, and then perhaps its return.
+        new XElement(of + "BkTxCd", new XElement(of + "Domn",
+            new XElement(of + "Cd", "PMNT"),
+            new XElement(of + "Fmly", new XElement(of + "Cd", line.IsPayers ? "ICDT" : "RCDT"), new XElement(of + "SubFmlyCd", line.WhyBack is null ? "OTHR" : "RRTN")))),
+        new XElement(of + "NtryDtls", new XElement(of + "TxDtls",
+            new XElement(of + "Refs", new XElement(of + "EndToEndId", payment.EndToEndId), new XElement(of + "UETR", payment.Uetr)),
+            line.WhyBack is null ? null : new XElement(of + "RtrInf", new XElement(of + "Rsn", new XElement(of + "Cd", line.WhyBack))))));
 
     private static string? AccountIn(XElement place, string name) =>
         place.Element(Ordered + name)?.Element(Ordered + "Id") is { } id ? (id.Element(Ordered + "IBAN") ?? id.Element(Ordered + "Othr")!.Element(Ordered + "Id"))!.Value : null;

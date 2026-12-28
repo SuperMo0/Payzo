@@ -61,7 +61,7 @@ internal static partial class PaymentEndpoints
                         throw new BadMessageException("It is about another account than the token.");
                     }
 
-                    var standing = await orders.TakeAsync(partner.Id, payment, person is null ? null : at, core, order.CountsUntil, cancellationToken)
+                    var standing = await orders.TakeAsync(partner.Id, payment, person is null ? null : at, core, order.CountsUntil, isTold: partner.MessagesAddress is not null, cancellationToken)
                         ?? throw new LinkEndedException();
                     logger.PaymentTaken(partner.Id, at.Bank.Id, payment.Uetr, standing.Status, standing.Reason);
                     return PaymentMessages.WriteStatus(standing.Payment, standing.Status!, standing.Reason, time.GetUtcNow());

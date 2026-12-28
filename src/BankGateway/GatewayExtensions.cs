@@ -3,6 +3,7 @@ using BankGateway.CoreSystem;
 using BankGateway.Database;
 using BankGateway.Linking;
 using BankGateway.Messages;
+using BankGateway.News;
 using BankGateway.Protection;
 using BankGateway.Settings;
 using BankMessages;
@@ -174,9 +175,24 @@ public static class GatewayExtensions
             client.Timeout = TimeSpan.FromSeconds(2); // a person is waiting for the partner's app
             client.MaxResponseContentBufferSize = 64 * 1024;
         }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false }); // only to the address in the settings
-        services.AddQuartz(quartz => quartz.ScheduleJob<ForgetAnswers>(trigger => trigger
-            .StartNow().WithSimpleSchedule(schedule => schedule.WithInterval(ForgetAnswers.Every).RepeatForever())));
+        services.AddHttpClient(MessagesClient, client =>
+        {
+            client.Timeout = NewsSender.Patience;
+            client.MaxResponseContentBufferSize = 64 * 1024;
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddSingleton<NewsSender>();
+        services.AddSingleton<PaymentNews>();
+        services.AddQuartz(quartz =>
+        {
+            Run<ForgetAnswers>(quartz, ForgetAnswers.Every);
+            Run<TellPartners>(quartz, TellPartners.Every);
+            Run<LookThroughDays>(quartz, LookThroughDays.Every);
+        });
         services.AddQuartzHostedService();
+
+        static void Run<TJob>(IQuartzBuilder quartz, TimeSpan every)
+            where TJob : IJob =>
+            quartz.ScheduleJob<TJob>(trigger => trigger.StartNow().WithSimpleSchedule(schedule => schedule.WithInterval(every).RepeatForever()));
     }
 
     /// <summary>Takes a partner's certificate from the connection, or from the program in front that checked it.</summary>
