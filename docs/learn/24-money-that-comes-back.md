@@ -6,7 +6,7 @@ Ticket [#36](https://github.com/SuperMo0/Payzo/issues/36), its last part. [Page 
 
 Ahmad has paid Lama 750 lira, and it arrived. Three days later 300 of it goes back, for example because Lama's account was closed. Until now only we could see that, in a list of things to look at.
 
-Now Ahmad gets a message: "300 lira came back to you", out of the 750 that he had sent to Lama. Lama gets one too: "300 lira left your account again". Whoever has a receipt in their mailbox gets a second email, because the receipt alone no longer tells the whole story. And our books say it.
+Now Ahmad gets a message: "300 lira came back to you", out of the 750 that had gone to Lama. Lama gets one too: "300 lira left your account again". Whoever has a receipt in their mailbox gets a second email, because the receipt alone no longer tells the whole story. And our books say it.
 
 The payment itself is still called "sent". That isn't a mistake.
 
@@ -29,7 +29,7 @@ People who keep books solved this hundreds of years ago. They write with ink. If
 
 **Each bank speaks only for itself.** Ahmad's bank says: "300 came in." Do we now know that 300 left Lama's account? It sounds logical. But the two banks have two computers, and the money can be on its way between them, or one of the two can have made a mistake. If we wrote both down because one bank said so, we would never notice that the other one disagrees.
 
-So the books have two halves. Ahmad's half is written on the word of his bank, and Lama's half on the word of hers. In between, the 300 stand in an account of our books that is called "pending". If that isn't empty after a week, two banks disagree, and people have to look. A number that must become zero is a very good alarm: you don't need to know *what* went wrong to see *that* something did.
+So the books have two halves. Each half is written on the word of the bank that it belongs to: Ahmad's on the word of Ahmad's bank, and Lama's on the word of Lama's. In between, the 300 stand in an account of our books that is called "pending". If that isn't empty after a week, two banks disagree, and people have to look. A number that must become zero is a very good alarm: you don't need to know *what* went wrong to see *that* something did.
 
 And because each half belongs to one person, it also decides who reads what. Lama doesn't read "your money is gone" because Ahmad's bank said something.
 
