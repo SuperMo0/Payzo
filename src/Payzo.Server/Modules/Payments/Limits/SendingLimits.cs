@@ -56,7 +56,6 @@ internal sealed class SendingLimits(PaymentsDbContext database, CurrentCustomer 
               date_add(month, '1 month', {DamascusTime.Zone}) as month_ends
             from (select date_trunc('day', {now}, {DamascusTime.Zone}) as day, date_trunc('month', {now}, {DamascusTime.Zone}) as month) began
             left join payments.payments on customer_id = {customer.Id} and approved_at >= month and state not in ('refused', 'returned')
-              and not exists (select from payments.records r where r.payment_id = payments.id and r.amount_back is not null)
             group by day, month
             """).SingleAsync(cancellationToken);
 

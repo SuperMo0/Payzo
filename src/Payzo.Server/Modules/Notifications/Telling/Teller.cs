@@ -58,7 +58,7 @@ internal sealed class Teller(
         var choice = await FindChoiceAsync(cancellationToken);
         var words = Words.In(choice.Language, money.IsTest);
         var text = news.IsIncoming
-            ? choice.MoneyReturned ? words.LeftAgain(news.Amount, news.Of, news.Person) : null
+            ? choice.MoneyReceived ? words.LeftAgain(news.Amount, news.Of, news.Person) : null
             : choice.MoneyReturned ? words.PartCameBack(news.Amount, news.Of, news.Person) : null;
         return await TellAsync(
             back.PartId, Notice.MoneyBack, text is null ? null : PushContent.Write(text, words, back.PaymentId, website.Value.PublicAddress!, back.PartId), cancellationToken);
@@ -78,7 +78,7 @@ internal sealed class Teller(
         foreach (var message in waiting)
         {
             areAllDone &= await messages.SendAsync(
-                message, _ => SendAsync(here.GetValueOrDefault(message.PhoneId!.Value), new(message.Id, step == Notice.MoneyBack ? Guid.Empty : about, content), cancellationToken), cancellationToken);
+                message, _ => SendAsync(here.GetValueOrDefault(message.PhoneId!.Value), new(message.Id, about, content), cancellationToken), cancellationToken);
         }
 
         return areAllDone;

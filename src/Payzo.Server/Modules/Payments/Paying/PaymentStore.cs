@@ -273,7 +273,7 @@ internal sealed class PaymentStore(
             },
             cancellationToken);
         var (reports, isHalf) = await AddLinesAsync(row, to, lines ?? [], cancellationToken);
-        if (isHalf && now == default)
+        if (isHalf)
         {
             // Money is back already, and the other bank hasn't shown its half. Perhaps nobody has asked it. So this payment goes on as if a bank had just spoken.
             await database.Payments.Where(one => one.Id == row.Id)
@@ -383,7 +383,7 @@ internal sealed class PaymentStore(
         var isHalf = false;
         if (ending == PaymentState.Completed)
         {
-            (var fits, isHalf) = await BookAsync(payment, lines.Where(seen => seen.GoesBack), cancellationToken);
+            (var fits, isHalf) = await BookAsync(payment, lines.Where(seen => seen.GoesBack && IsAsBefore(seen)), cancellationToken);
             wrong.Add(fits ? null : ReportReason.CameBackAfterTheEnd);
         }
 
@@ -410,7 +410,7 @@ internal sealed class PaymentStore(
     {
         var tellsUs = banks.CanSayWhatArrived(payment.ToBank);
         // A bank can also show one line twice in one answer.
-        var moves = lines.ToDictionary(MoveOf, seen => seen.Line);
+        var moves = lines.DistinctBy(MoveOf).ToDictionary(MoveOf, seen => seen.Line);
         var (added, doNotFit, isHalf) = await ledger.AddMovedAsync(database.Database, ToLedger(payment), [.. moves.Keys], AuditActor.Payzo, cancellationToken);
         foreach (var move in added)
         {
@@ -448,8 +448,8 @@ internal sealed class PaymentStore(
                 BookedAt = now,
             };
             await database.Records.Where(record => record.PaymentId == payment.Id).ExecuteUpdateAsync(
-                record => record.SetProperty(it => it.AmountBack, it => (it.AmountBack ?? 0) + amount).SetProperty(it => it.BackAt, part.BackAt)
-                    .SetProperty(it => it.Reason, reason),
+                record => record.SetProperty(it => it.AmountBack, it => (it.AmountBack ?? 0) + amount).SetProperty(it => it.BackAt, it => it.BackAt > part.BackAt ? it.BackAt : part.BackAt)
+                    .SetProperty(it => it.Reason, reason).SetProperty(it => it.ChangedAt, now),
                 cancellationToken);
             database.Add(part);
             await database.SaveChangesAsync(cancellationToken);

@@ -30,7 +30,7 @@ internal sealed class Ledger(IAuditLog audit, TimeProvider time) : ILedger
         await TakeTurnAsync(transaction, payment.Id, cancellationToken);
         var past = await ReadAsync(transaction, payment.Id, cancellationToken);
         var (added, doNotFit, isHalf) = (new List<LedgerStep.Moved>(), new List<LedgerStep.Moved>(), false);
-        foreach (var move in moves) // it keeps the order of each bank
+        foreach (var move in moves.OrderBy(move => move is LedgerStep.LeftAgain)) // it keeps the order of each bank
         {
             if (await FindAsync(transaction, payment, move, cancellationToken) is { } there)
             {
