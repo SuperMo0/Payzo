@@ -122,8 +122,14 @@ public sealed class BankSpeaksTests(PayzoServer server)
             await stage.TellBankAsync(recipient, new(Messages: trouble));
             var payment = await SendAsync(stage, payer, recipient, wish);
 
+            await LetPassAsync(80 * Second, 4 * Second);
+            if (trouble == MessageTrouble.Late)
+            {
+                Assert.Empty(stage.SaidAbout(payment));
+            }
+
             // Until two messages that are late have come, and Payzo has asked about each: 90 seconds, and a minute after the end.
-            foreach (var (time, step) in ((TimeSpan, TimeSpan)[])[(2 * Minute, 4 * Second), (3 * Minute, 10 * Second)])
+            foreach (var (time, step) in ((TimeSpan, TimeSpan)[])[(40 * Second, 4 * Second), (3 * Minute, 10 * Second)])
             {
                 await LetPassAsync(time, step);
             }

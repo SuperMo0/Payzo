@@ -353,6 +353,35 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
         Assert.Equal(["camt.054.001.08 cloud CRDT 100.00", "camt.054.001.08 jasmine DBIT 100.00", "pain.002.001.10 ACCC"], Said(partner, payment));
     }
 
+    /// <summary>
+    /// While a bank's system hangs, people's own orders wait there too. So the gateway doesn't come with a question about every payment at once.
+    /// </summary>
+    [Fact]
+    public async Task A_bank_that_hangs_gets_only_a_few_questions_at_the_same_moment()
+    {
+        await using var partner = await PretendPartner.StartAsync();
+        var (clock, hangs) = (Waiting.InMinutes(0), new Hangs.Switch());
+        await using var bank = await StartAsync(partner, clock, services => services.AddKeyedScoped<ICoreSystem>("jasmine", (provider, _) =>
+            new Hangs(ActivatorUtilities.CreateInstance<PretendCoreSystem>(provider, "jasmine"), hangs)));
+        using var client = bank.NewClient(Ours);
+        var (payer, recipient, payments) = (await LinkHereAsync(), await OpenAsync(), new List<Payment>());
+        for (var i = 0; i < 14; i++)
+        {
+            payments.Add(new Payment(payer.Account, recipient, "1.00"));
+            await OrderAsync(client, payer.Token, payments[^1], clock);
+        }
+
+        hangs.IsOn = true;
+        var telling = bank.RunAsync(Tell);
+        await Waiting.UntilAsync(() => Task.FromResult(hangs.Asking >= 10));
+        await Task.Delay(300, Cancelled); // time for one more, if nothing held it back
+        Assert.Equal(10, hangs.Asking);
+
+        hangs.IsOver.SetResult();
+        await telling;
+        Assert.All(payments, payment => Assert.Equal(3, partner.About(payment.Reference).Length));
+    }
+
     /// <summary>A second later, then two, four and so on, and after a while once an hour. Once the partner has it, that is over.</summary>
     [Fact]
     public async Task A_message_that_did_not_get_there_comes_again_and_each_time_a_little_later()
@@ -683,6 +712,38 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
     }
 
     /// <summary>
+    /// Hours later the payer's bank learns that the money has arrived. The account there is at a bank that this gateway doesn't know, so no line comes with
+    /// that. The partner hears it all the same.
+    /// </summary>
+    [Fact]
+    public async Task An_ending_that_the_bank_learns_hours_later_is_told_also_without_a_line()
+    {
+        await using var partner = await PretendPartner.StartAsync();
+        var (clock, hasArrived) = (Waiting.InMinutes(0), false);
+        await using var bank = await StartAsync(
+            partner, clock, services => services
+                .AddKeyedScoped<ICoreSystem>("jasmine", (provider, _) => new Learns(ActivatorUtilities.CreateInstance<PretendCoreSystem>(provider, "jasmine"), () => hasArrived))
+                .AddKeyedScoped<ICoreSystem>("cloud", (provider, _) => new KnowsNothing(ActivatorUtilities.CreateInstance<PretendCoreSystem>(provider, "cloud"))),
+            database: "test_bank_gateway_days");
+        using var client = bank.NewClient(Ours);
+        var payer = await LinkHereAsync("test_bank_gateway_days");
+        var payment = await ToCloudAsync(payer);
+        await bank.RunAsync(LookThroughDays);
+        Assert.Equal("ACSC", (await OrderAsync(client, payer.Token, payment, clock)).Status);
+        await RunForAsync(bank, clock, 3 * Hour, step: Minute);
+        Assert.Equal(["camt.054.001.08 jasmine DBIT 100.00"], Said(partner, payment));
+
+        hasArrived = true;
+        for (var looks = 0; looks < 3; looks++)
+        {
+            await bank.RunAsync(LookThroughDays);
+            await RunForAsync(bank, clock, 5 * Minute, step: Minute);
+        }
+
+        Assert.Equal(["pain.002.001.10 ACCC"], Said(partner, payment, skip: 1));
+    }
+
+    /// <summary>
     /// After an update to this version, the books are full of payments that nobody was told about. The partner has asked about all of them long ago, so it
     /// hears only of what happens from now on.
     /// </summary>
@@ -758,6 +819,34 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
         await bank.RunAsync(LookThroughDays);
         await bank.RunAsync(Tell);
         Assert.Equal(["camt.054.001.08 jasmine CRDT 100.00 AC04", "camt.054.001.08 jasmine DBIT 100.00 AC04"], Said(partner, inside, skip: 3));
+    }
+
+    /// <summary>After some days on which the gateway wasn't there it has many lists to read. A bank has its minute for each, and not for all together.</summary>
+    [Fact]
+    public async Task A_bank_that_needs_long_for_each_list_is_read_to_the_end()
+    {
+        await using var partner = await PretendPartner.StartAsync();
+        var clock = Waiting.InMinutes(0);
+        await using var bank = await StartAsync(
+            partner, clock, services => services.AddKeyedScoped<ICoreSystem>("jasmine", (provider, _) =>
+                new TakesLong(ActivatorUtilities.CreateInstance<PretendCoreSystem>(provider, "jasmine"), clock)),
+            database: "test_bank_gateway_days");
+        using var client = bank.NewClient(Ours);
+        var payer = await LinkHereAsync("test_bank_gateway_days");
+        var payment = new Payment(payer.Account, await OpenAsync(), "100.00");
+        await bank.RunAsync(LookThroughDays);
+        await OrderAsync(client, payer.Token, payment, clock);
+        await RunForAsync(bank, clock, 2 * Second);
+        Assert.Equal(3, partner.About(payment.Reference).Length);
+
+        clock.Advance(TimeSpan.FromDays(3));
+        await SendBackAsync(payment, "100.00", "AC04", clock);
+        clock.Advance(5 * Minute);
+        await bank.RunAsync(LookThroughDays);
+        await bank.RunAsync(Tell);
+
+        Assert.Equal(["camt.054.001.08 jasmine CRDT 100.00 AC04", "camt.054.001.08 jasmine DBIT 100.00 AC04"], Said(partner, payment, skip: 3));
+        Assert.DoesNotContain(Log.All, line => line.Contains("couldn't look through the days", StringComparison.Ordinal));
     }
 
     private static (string, string)[] Controls => [("TestBank:ControlsPort", $"{TestBankServer.FreePort()}")];
@@ -844,6 +933,67 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
     {
         public override Task<IReadOnlyList<Booking>> ListDayAsync(DateOnly day, CancellationToken cancellationToken) =>
             isBroken() ? throw new InvalidOperationException("The list is too long.") : base.ListDayAsync(day, cancellationToken);
+    }
+
+    /// <summary>Needs 40 seconds for the list of a day.</summary>
+    private sealed class TakesLong(ICoreSystem right, FakeTimeProvider clock) : OtherCoreSystem(right)
+    {
+        public override Task<IReadOnlyList<Booking>> ListDayAsync(DateOnly day, CancellationToken cancellationToken)
+        {
+            clock.Advance(40 * Second);
+            return base.ListDayAsync(day, cancellationToken);
+        }
+    }
+
+    /// <summary>The payer's bank. That the money has arrived, it learns only when the test says so.</summary>
+    private sealed class Learns(ICoreSystem right, Func<bool> hasArrived) : OtherCoreSystem(right)
+    {
+        public override async Task<BookingAnswer> BookAsync(BookingOrder order, CancellationToken cancellationToken)
+        {
+            var answer = await base.BookAsync(order, cancellationToken);
+            return answer with { Booking = AsKnown(answer.Booking) };
+        }
+
+        public override async Task<Booking?> FindBookingAsync(string partner, string reference, CancellationToken cancellationToken) =>
+            AsKnown(await base.FindBookingAsync(partner, reference, cancellationToken));
+
+        public override async Task<IReadOnlyList<Booking>> ListDayAsync(DateOnly day, CancellationToken cancellationToken) =>
+            [.. (await base.ListDayAsync(day, cancellationToken)).Select(booking => AsKnown(booking)!)];
+
+        private Booking? AsKnown(Booking? booking) => booking is null ? null : booking with { HasArrived = hasArrived() };
+    }
+
+    /// <summary>Stands for a bank that isn't at this gateway.</summary>
+    private sealed class KnowsNothing(ICoreSystem right) : OtherCoreSystem(right)
+    {
+        public override Task<Booking?> FindBookingAsync(string partner, string reference, CancellationToken cancellationToken) => Task.FromResult<Booking?>(null);
+
+        public override Task<IReadOnlyList<Booking>> ListDayAsync(DateOnly day, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Booking>>([]);
+    }
+
+    /// <summary>Answers no question about a payment while the switch is on.</summary>
+    private sealed class Hangs(ICoreSystem right, Hangs.Switch hangs) : OtherCoreSystem(right)
+    {
+        public override async Task<Booking?> FindBookingAsync(string partner, string reference, CancellationToken cancellationToken)
+        {
+            if (hangs.IsOn)
+            {
+                Interlocked.Increment(ref hangs.Asking);
+                await hangs.IsOver.Task.WaitAsync(cancellationToken);
+            }
+
+            return await base.FindBookingAsync(partner, reference, cancellationToken);
+        }
+
+        public sealed class Switch
+        {
+            /// <summary>How many have asked since then.</summary>
+            public int Asking;
+
+            public bool IsOn { get; set; }
+
+            public TaskCompletionSource IsOver { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
     }
 
     /// <param name="RetryAfter">In seconds, or as a date.</param>
