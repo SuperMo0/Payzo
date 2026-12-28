@@ -268,7 +268,8 @@ test("a person gets the picture of somebody's code in a chat, and pays them", as
 }) => {
   test.slow() // two people, and a bank for each
   const other = await somebodyElse(browser)
-  const theirs = drawCode(await codeOf(other.page))
+  // As large as from a good camera, so the app makes it smaller first.
+  const theirs = drawCode(await codeOf(other.page), 64)
   await withBank(page)
 
   // This also shows that Safari's engine lets the reader run, which has a policy of its own (web/Caddyfile). It has no reader itself.

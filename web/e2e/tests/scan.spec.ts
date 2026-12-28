@@ -308,6 +308,56 @@ test("people send each other their code in a chat: a picture from the phone does
   await expect.poll(() => camera.isOn()).toBe(false)
 })
 
+/** Notes how large each picture is that the reader gets. If it is deaf, none reaches it, so it never answers. */
+const watchReader = (page: Page, { isDeaf = false } = {}) =>
+  page.addInitScript((isDeaf) => {
+    const sides: number[] = []
+    Object.assign(window, { sides })
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- it is called with its worker below
+    const { postMessage } = Worker.prototype
+    Worker.prototype.postMessage = function (...sent: unknown[]) {
+      const { width, height } = sent[0] as ImageBitmap
+      sides.push(width, height)
+      if (!isDeaf) Reflect.apply(postMessage, this, sent)
+    }
+  }, isDeaf)
+const sidesOf = (page: Page) =>
+  page.evaluate(() => (window as unknown as { sides: number[] }).sides)
+
+test("a photograph with 28 million pixels is made smaller, and read", async ({
+  page,
+}) => {
+  await watchReader(page)
+  await openScan(page)
+
+  await fromPicture(page).setInputFiles(picture(drawCode(LAMA.code, 100)))
+
+  await says(page, LAMA.name)
+  expect(Math.max(...(await sidesOf(page)))).toBe(3_000)
+})
+
+test("a reader that stops answering is said, and so is a picture that it can do nothing with", async ({
+  page,
+}) => {
+  await page.clock.install()
+  await watchReader(page, { isDeaf: true })
+  const { camera } = await openScan(page)
+
+  await page.clock.fastForward(20_000)
+  await expect(
+    page.getByRole("heading", { name: "لم يعمل قارئ الرموز" }),
+  ).toBeVisible()
+  expect(await camera.isOn()).toBe(false)
+
+  const { length } = await sidesOf(page)
+  await fromPicture(page).setInputFiles(picture(drawCode(LAMA.code)))
+  await expect
+    .poll(async () => (await sidesOf(page)).length)
+    .toBeGreaterThan(length)
+  await page.clock.fastForward(20_000)
+  await says(page, "تعذّر فتح هذه الصورة. اختر صورة أخرى.")
+})
+
 test("somebody with a keyboard sees that they are on the picture button, and opens it", async ({
   page,
 }) => {
@@ -447,6 +497,23 @@ test("the camera is off as soon as nobody aims it: in another app, on another pa
     await expect(page).toHaveURL(path)
     await expect.poll(() => camera.isOn()).toBe(false)
   }
+})
+
+test("a camera that is taken away in the moment between a picture and its reading is said too", async ({
+  page,
+}) => {
+  const { camera } = await openScan(page)
+  await page.evaluate(() => {
+    const take = window.createImageBitmap.bind(window)
+    window.createImageBitmap = async (from: ImageBitmapSource) => {
+      const picture = await take(from)
+      ;(window as unknown as { camera: { end: () => void } }).camera.end()
+      return picture
+    }
+  })
+
+  await says(page, "الكاميرا غير متاحة")
+  expect(await camera.isOn()).toBe(false)
 })
 
 test("a camera that comes only after somebody has left goes off again at once", async ({

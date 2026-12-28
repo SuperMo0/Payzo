@@ -1373,6 +1373,35 @@ test("two payments at my code at the same moment are both said", async ({
   await expect(message(page)).toContainText("لمى حداد")
 })
 
+test("whoever has seen the money on Home meanwhile isn't taken to its page as well", async ({
+  page,
+}) => {
+  const { arrive, ask } = await openCode(page, {})
+  const { id } = arrive()
+  const address = `**/api/v1/payments/${id}`
+  let answer = () => {}
+  const slowly = new Promise<void>((resolve) => (answer = resolve))
+  await page.route(address, async (route) => {
+    await slowly
+    await route.fallback()
+  })
+  const asking = page.waitForRequest(address)
+  await ask(HOME_ASKS_MS)
+  await asking
+
+  await page.getByRole("link", { name: "الرئيسية" }).tap()
+  await expect(heard(page)).toHaveCount(1)
+  await page.getByRole("link", { name: "استلام" }).tap()
+  await expect(myCode(page)).toBeVisible()
+  const answered = page.waitForResponse(address)
+  answer()
+  await (await answered).finished()
+  await settle(page)
+
+  await expect(page).toHaveURL("/receive")
+  await expect(myCode(page)).toBeVisible()
+})
+
 test("while somebody scans, a message waits until they are done", async ({
   page,
 }) => {
