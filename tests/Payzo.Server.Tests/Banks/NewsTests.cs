@@ -140,6 +140,29 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
         Assert.Equal(["camt.054.001.08 jasmine CRDT 100.00", "camt.054.001.08 jasmine DBIT 100.00", "pain.002.001.10 ACCC"], Said(partner, payment));
     }
 
+    /// <summary>
+    /// The payer's bank knows already that the money has arrived, and the recipient's bank doesn't show it yet. So this isn't over: nobody would hear of
+    /// that line before the next look at the day.
+    /// </summary>
+    [Fact]
+    public async Task The_gateway_goes_on_looking_until_the_recipients_bank_shows_the_money_too()
+    {
+        await using var partner = await PretendPartner.StartAsync();
+        var (clock, isHidden) = (Waiting.InMinutes(0), true);
+        await using var bank = await StartAsync(partner, clock, services => services.AddKeyedScoped<ICoreSystem>("cloud", (provider, _) =>
+            new Hides(ActivatorUtilities.CreateInstance<PretendCoreSystem>(provider, "cloud"), () => isHidden)));
+        using var client = bank.NewClient(Ours);
+        var payer = await LinkHereAsync();
+        var payment = await ToCloudAsync(payer);
+        Assert.Equal("ACCC", (await OrderAsync(client, payer.Token, payment, clock)).Status);
+        await RunForAsync(bank, clock, 5 * Second);
+        Assert.Equal(["camt.054.001.08 jasmine DBIT 100.00", "pain.002.001.10 ACCC"], Said(partner, payment));
+
+        isHidden = false;
+        await RunForAsync(bank, clock, 2 * Second);
+        Assert.Equal(["camt.054.001.08 cloud CRDT 100.00", "camt.054.001.08 jasmine DBIT 100.00", "pain.002.001.10 ACCC"], Said(partner, payment));
+    }
+
     /// <summary>What was never carried out is refused when its time is over, and nobody has to ask for that.</summary>
     [Fact]
     public async Task An_order_that_ran_out_is_told_as_refused()
@@ -790,6 +813,13 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
     {
         await using var scope = bank.Services.CreateAsyncScope();
         Assert.True(await scope.ServiceProvider.GetRequiredService<TestControls>().TellAsync(name, account, wish, Cancelled));
+    }
+
+    /// <summary>Knows a payment, and has nothing in its books yet.</summary>
+    private sealed class Hides(ICoreSystem right, Func<bool> isHidden) : OtherCoreSystem(right)
+    {
+        public override async Task<Booking?> FindBookingAsync(string partner, string reference, CancellationToken cancellationToken) =>
+            isHidden() ? null : await base.FindBookingAsync(partner, reference, cancellationToken);
     }
 
     /// <summary>Cannot say what was booked on a day.</summary>

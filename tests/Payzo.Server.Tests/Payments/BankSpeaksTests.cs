@@ -98,7 +98,8 @@ public sealed class BankSpeaksTests(PayzoServer server)
                     _ => [LineOut, LineIn, Ended],
                 };
                 Assert.Equal(
-                    (trouble == MessageTrouble.Twice ? expected.Concat(expected) : expected).Order(StringComparer.Ordinal), said.Order(StringComparer.Ordinal));
+                    $"{fate} {trouble}: {string.Join(", ", (trouble == MessageTrouble.Twice ? expected.Concat(expected) : expected).Order(StringComparer.Ordinal))}",
+                    $"{fate} {trouble}: {string.Join(", ", said.Order(StringComparer.Ordinal))}");
                 if ((fate, trouble) == (Fate.Arrives, MessageTrouble.MixedUp))
                 {
                     Assert.Equal([Ended, LineIn, LineOut], said);
