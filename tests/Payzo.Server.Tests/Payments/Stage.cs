@@ -219,7 +219,7 @@ internal sealed class Stage : IAsyncDisposable
         var (seen, began) = (new List<(TimeSpan, string)>(), DateTimeOffset.Parse(await ReadAsync(payment, "approved_at"), System.Globalization.CultureInfo.InvariantCulture));
         while (true)
         {
-            var next = DateTimeOffset.Parse(await ReadAsync(payment, "next_at"), System.Globalization.CultureInfo.InvariantCulture);
+            var next = await NextAsync(payment);
             if (next - began > until || (seen is [.., var (_, last)] && last is "completed" or "refused" or "returned"))
             {
                 return seen;
@@ -229,6 +229,9 @@ internal sealed class Stage : IAsyncDisposable
             seen.Add((Clock.GetUtcNow() - began, state));
         }
     }
+
+    /// <summary>When Payzo wants to look at the payment again.</summary>
+    public async Task<DateTimeOffset> NextAsync(Guid payment) => DateTimeOffset.Parse(await ReadAsync(payment, "next_at"), System.Globalization.CultureInfo.InvariantCulture);
 
     /// <param name="stopping">Says when this copy of the server is stopped, as for a new release.</param>
     public async Task CarryAsync(Guid payment, CancellationToken? stopping = null)
