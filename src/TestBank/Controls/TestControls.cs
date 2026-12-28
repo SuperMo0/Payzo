@@ -25,7 +25,7 @@ internal sealed record Wish(
     [property: Range(0, 3_600)] int WaitsSeconds = 0, Refusal? Refuses = null, GivesBack? GivesBack = null, bool IsSilent = false, bool SaysArrived = true,
     MessageTrouble? Messages = null);
 
-/// <summary>What <c>UnkindMessenger</c> does with a message.</summary>
+/// <summary>What <see cref="UnkindMessenger"/> does with a message.</summary>
 internal enum MessageTrouble
 {
     /// <summary>It comes a second time right after the first.</summary>
@@ -99,11 +99,12 @@ internal sealed class TestControls(CoreDbContext books, TimeProvider time)
 
         await books.Database.ExecuteSqlAsync(
             $"""
-            insert into core.behaviours (bank, account_number, waits_seconds, refuses, gives_back_after_seconds, gives_back_reason, is_silent, says_arrived)
-            values ({bank}, {account}, {wish.WaitsSeconds}, {wish.Refuses?.ToString()}, {wish.GivesBack?.AfterSeconds}, {wish.GivesBack?.Reason}, {wish.IsSilent}, {wish.SaysArrived})
+            insert into core.behaviours (bank, account_number, waits_seconds, refuses, gives_back_after_seconds, gives_back_reason, is_silent, says_arrived, messages)
+            values ({bank}, {account}, {wish.WaitsSeconds}, {wish.Refuses?.ToString()}, {wish.GivesBack?.AfterSeconds}, {wish.GivesBack?.Reason}, {wish.IsSilent}, {wish.SaysArrived}, {wish.Messages?.ToString()})
             on conflict (bank, account_number) do update set
               waits_seconds = excluded.waits_seconds, refuses = excluded.refuses, gives_back_after_seconds = excluded.gives_back_after_seconds,
-              gives_back_reason = excluded.gives_back_reason, is_silent = excluded.is_silent, says_arrived = excluded.says_arrived
+              gives_back_reason = excluded.gives_back_reason, is_silent = excluded.is_silent, says_arrived = excluded.says_arrived,
+              messages = excluded.messages
             """,
             cancellationToken);
         return true;
@@ -146,7 +147,7 @@ internal sealed class TestControls(CoreDbContext books, TimeProvider time)
     }
 
     private static Wish ToWish(Behaviour told) => new(
-        told.WaitsSeconds, (Refusal?)told.Refuses, told.GivesBackAfterSeconds is { } after ? new(after, told.GivesBackReason!) : null, told.IsSilent, told.SaysArrived);
+        told.WaitsSeconds, (Refusal?)told.Refuses, told.GivesBackAfterSeconds is { } after ? new(after, told.GivesBackReason!) : null, told.IsSilent, told.SaysArrived, told.Messages);
 }
 
 internal enum ReturnOutcome
