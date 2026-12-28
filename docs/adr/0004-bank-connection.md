@@ -127,33 +127,35 @@ Payzo keeps every message about a payment as it came, encrypted, with the public
 
 ## When a bank speaks first
 
-A bank that has news of a payment tells Payzo, so that nobody has to wait for Payzo's next question: money left, arrived or came back (`camt.054`), or the payment has another status now (`pain.002`). **The message ends nothing and books nothing. It only makes Payzo ask,** and only the answer to that question counts (ADR 0005). So a message that is false, late, twice, never there or in the wrong order can't change a result.
+A bank that has news of a payment tells Payzo, so that nobody has to wait for Payzo's next question: money left, arrived or came back (`camt.054`), or the payment has another status now (`pain.002`). **The message ends nothing and books nothing. It only makes Payzo ask,** and only the answer to that question counts (ADR 0005). So a message that is false, late, twice, never there or in the wrong order can't lead to an ending or to an entry in the books. One thing stays of it: a bank knows this payment. So nobody believes any more that the payer's bank never had it, and Payzo doesn't say "not sent" because of that (ADR 0005).
 
-It is the same signed JWT as every other message, sent with `POST` to `/api/v1/bank-messages/{connection}` as `application/jwt`. Nobody signs in there: the signature is the proof. The people's address of the app doesn't lead there (`web/Caddyfile`).
+It is the same signed JWT as every other message, sent with `POST` to `/api/v1/bank-messages/{connection}` as `application/jwt`. Nobody signs in there: the signature is the proof. The people's address of the app doesn't lead there (`web/Caddyfile`). **No other address does either yet, and no test bank sends anything:** both come with the second half of this part of #36.
 
 **Each message is about one payment** and names its UETR and its `EndToEndId`. A `camt.054` also names the account, the bank that has it (`Acct/Svcr/FinInstnId/Othr/Id`, as in our settings) and a reference of the bank for each line.
 
 | Payzo answers | When | The bank then |
 |---|---|---|
 | 204 | Payzo has it. Also if it is about a payment that we don't know, doesn't fit or makes no sense: sending it again wouldn't help, so people look at it here | is done |
-| 400 | This bank hasn't signed it for Payzo, its time is wrong, or its number belongs to another message | signs it anew, with the same number, or looks for the mistake |
+| 400 | This bank hasn't signed it for Payzo, its time is wrong, or its number belongs to another message. Not if its key may be a new one that nobody has looked for yet | signs it anew, with the same number, or looks for the mistake |
 | 404, 413, 415 | The connection's name is wrong, it has more than 64 KiB, or isn't `application/jwt` | looks for the mistake |
-| 429, 503 | Too many in this minute, or Payzo can't check or keep it now. `Retry-After` says when to come again | sends it again later |
+| 429, 503 | Too many in this minute, or Payzo can't check it now (perhaps its key is new) or can't keep it. `Retry-After` says when to come again | sends it again later |
 
 **The answer never says whether a payment exists.** 400 and not 401 for a wrong signature: 401 has to say how to sign in, and there is no such way here. The standard for sending signed JWTs to somebody's address uses 400 too (RFC 8935).
 
 **The order of the checks,** because anybody can knock at this door:
 
-1. Is there such a connection, and hasn't this address on the internet sent too much that was false? Up to here nothing has been read.
-2. The kind, the key, the signature, the sender, the receiver and the time.
+1. Is there such a connection, and hasn't this address on the internet sent too much that was false, or that nobody could check? Up to here nothing has been read.
+2. The kind, the key, the signature, the sender, the receiver and the time. Up to here nothing touches the database, and nothing goes into the log.
 3. Only now the limit of the bank, 600 messages a minute (`Banks:MostMessagesAMinute`). If strangers counted too, they could use it up.
 4. Has the bank used this number before? The same message gets 204 again, and nothing happens. Another one gets 400.
 5. Which payment is it, and does everything fit? The bank has to be one of this connection, and speaks only about its own account.
-6. The payment is woken, and then the message is kept (ADR 0010). In this order, because if the server stops in between, the bank sends it again, and waking twice does no harm.
+6. The payment is woken, and then the message is kept, together with the fingerprint of its key if that one is new (ADR 0010). In this order, because if the server stops in between, the bank sends it again, and waking twice does no harm.
 
-**Strangers and the bank's keys.** A stranger can write any key id into a message, and Payzo then looks whether the bank has a new key. That happens at most once in 5 minutes, for all strangers together, and **it never uses up the look for an answer to our own question.** So a payment never waits because of them. At the door itself, they can delay a key that is really new by 5 minutes. The bank gets 400 meanwhile, and its message is taken when it comes again.
+**Strangers and the bank's keys.** A stranger can write any key id into a message, and Payzo then looks whether the bank has a new key. That happens at most once in 5 minutes, for all strangers together. **The door has a list of keys of its own** (`PublishedKeys`, twice), so nothing that happens there touches the answers to our own questions, and a payment never waits because of strangers. At the door itself, they can delay a key that is really new by 5 minutes. The bank gets 503 meanwhile, with the time that is left, and its message is taken when it comes again.
 
-**Which keys a bank has shown** goes into the audit log (ADR 0006), each with its fingerprint (RFC 7638) the first time that Payzo sees it. Then a bank can't say years later that a key was never its own.
+**Every look for keys ends after 5 seconds,** also if the connection dies in the middle of the answer: others wait behind it. A set with more than 20 keys doesn't count, as if the bank had said nothing.
+
+**Which keys a bank has signed with** goes into the audit log (ADR 0006): the fingerprint of each (RFC 7638), together with the first message that it has checked. Then a bank can't say years later that a key was never its own.
 
 ## Keys
 

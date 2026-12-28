@@ -9,7 +9,8 @@ namespace Payzo.Server.Tests.Payments;
 
 /// <summary>
 /// Messages are hints. So whatever a bank sends, in whatever order, twice or never, a payment has to end as it would have without a single one,
-/// and the books have to say the same. Here the same course of a payment runs twice: once with the messages, and once in silence.
+/// and the books have to say the same. Here the same course of a payment runs twice: once in silence, and once with the messages. The bank may be
+/// slow and forget, but it doesn't deny a payment that Payzo never heard of: then a message does make a difference (<see cref="BankNewsTests"/>).
 /// </summary>
 public sealed class BankNewsCourseTests(PayzoServer server)
 {

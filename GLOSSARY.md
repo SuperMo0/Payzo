@@ -2,6 +2,20 @@
 
 Payzo sends lira from one bank account straight to another. These are words that could mean two things here. "Words" in `docs/spec.md` has the others.
 
+## Payments
+
+**Line**:
+Money that a bank has booked in one account: out of it or into it, with the bank's own reference. A payment that went well has one at each of its two banks. The entries of the ledger have lines too, which are Payzo's own, so say which you mean.
+_Avoid_: Booking, transaction
+
+**Told**:
+A payment of which a bank has said something by itself, without a question of ours. It is a hint, and only the bank's answer counts.
+_Avoid_: Notified (people are notified, see ADR 0011), confirmed
+
+**Report**:
+A reason why people have to look at a payment, or at a message of a bank. There is one for each payment and reason. #48 makes a case of it. A bank's daily report is something else.
+_Avoid_: Alert, error
+
 ## Codes
 
 **QR code**:

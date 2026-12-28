@@ -10,7 +10,8 @@ namespace Payzo.Server.Tests.Payments;
 
 /// <summary>
 /// A bank says that something happened to a payment. That is only a hint: Payzo asks the bank, and what the bank answers to that is what counts
-/// (ADR 0004, ADR 0005). So a message that is false, late, twice or lost changes no result. <see cref="BankDoorTests"/> has who may speak at all.
+/// (ADR 0004, ADR 0005). So a message that is false, late, twice or lost leads to no ending. All it can do is to keep Payzo from believing that a bank
+/// never had the payment. <see cref="BankDoorTests"/> has who may speak at all, and <see cref="AfterTheEndTests"/> what happens after the end.
 /// </summary>
 public sealed class BankNewsTests(PayzoServer server)
 {

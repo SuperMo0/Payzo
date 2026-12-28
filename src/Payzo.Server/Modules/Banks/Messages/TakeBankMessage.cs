@@ -12,7 +12,7 @@ namespace Payzo.Server.Modules.Banks.Messages;
 /// </summary>
 internal static class TakeBankMessage
 {
-    /// <summary>In bytes. A message about one payment has about 6,000. Only what fits in here is ever read.</summary>
+    /// <summary>In bytes. A message about one payment has about 2,000. Only what fits in here is ever read.</summary>
     private const int LargestMessage = 64 * 1024;
 
     /// <summary>For whoever brings a message while something of ours doesn't work.</summary>
