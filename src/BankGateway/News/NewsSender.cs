@@ -126,7 +126,7 @@ internal sealed partial class NewsSender(
             return (item, new("the gateway can't read it any more") { IsHopeless = true });
         }
 
-        var envelope = new Envelope(item.Kind, $"{item.Id:N}", Sender: settings.Value.PublicAddress!.AbsoluteUri, Receiver: partner.Id);
+        var envelope = new Envelope(item.Kind, $"{Guid.NewGuid():N}", Sender: settings.Value.PublicAddress!.AbsoluteUri, Receiver: partner.Id);
         try
         {
             using var client = http.CreateClient(GatewayExtensions.MessagesClient);
