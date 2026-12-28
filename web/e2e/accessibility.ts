@@ -70,6 +70,10 @@ async function expectNoViolations(page: Page) {
     // Nor does it judge words on a gradient. Ours goes from `glow` to `paper`, and contrast.test.ts has
     // both, with all the words that stand on them. Here they stand on `paper` alone.
     document.body.style.backgroundImage = "none"
+    // And it judges a word that is still fading in by how pale it is at that moment. So everything that is on its way
+    // arrives now. What moves without an end, such as the waiting dots, can't.
+    for (const one of document.getAnimations())
+      if (one.effect?.getComputedTiming().endTime !== Infinity) one.finish()
   })
   const { violations, passes, incomplete } = await new AxeBuilder({ page })
     .options({ rules: { "target-size": { enabled: true } } })
