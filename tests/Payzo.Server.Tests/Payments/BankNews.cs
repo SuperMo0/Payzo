@@ -113,10 +113,11 @@ internal static class BankNews
     /// <returns>How often a bank was asked meanwhile.</returns>
     public static async Task<int> AskedForAsync(this Stage stage, Guid payment, TimeSpan time, string? bank = null)
     {
-        var (before, ends) = (Asked(), stage.Clock.GetUtcNow() + time);
+        var (before, ends, turns) = (Asked(), stage.Clock.GetUtcNow() + time, 0);
         while (await stage.AskAsync($"select state in ('sending', 'checking', 'settled') or told_at is not null from payments.payments where id = '{payment}'") == "True"
             && await stage.NextAsync(payment) is var next && next < ends)
         {
+            Assert.True(++turns <= 200, $"Payzo takes care of this payment all the time: {turns} times until {next:O}."); // or this would go on for hours
             await stage.TurnAsync(payment, next > stage.Clock.GetUtcNow() ? next - stage.Clock.GetUtcNow() : TimeSpan.Zero);
         }
 
