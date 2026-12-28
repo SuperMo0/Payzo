@@ -87,7 +87,7 @@ internal sealed partial class NewsSender(
         var due = await database.News.FromSql(
             $"""
             with fresh as materialized (
-              select id from gateway.news where partner = {partner.Id} and try_at <= {now} and tries = 0
+              select id from gateway.news where partner = {partner.Id} and try_at <= {now} and tries >= 0
               order by try_at, id limit {MostAtOnce - again} for update skip locked),
             again as materialized (
               select id from gateway.news where partner = {partner.Id} and try_at <= {now} and tries > 0
