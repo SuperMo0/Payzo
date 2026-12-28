@@ -31,7 +31,7 @@ internal sealed record NextStep(
 
 /// <summary>A line that a bank has shown in its answer to our own question.</summary>
 /// <param name="Side">Which bank, and so in whose account it is.</param>
-/// <param name="Report">Why people have to look at it, if it is new.</param>
+/// <param name="Report">Why people have to look at it, if they have to.</param>
 internal readonly record struct SeenLine(PaymentSide Side, LineAtBank Line, ReportReason? Report = null);
 
 /// <summary>When somebody has to take care of a payment again, and what becomes of a message that a bank has sent by itself.</summary>
@@ -231,11 +231,7 @@ internal sealed class PaymentStore(
 
         database.Add(StepOf(row, to, reason, bankCode, now));
         await database.SaveChangesAsync(cancellationToken);
-        foreach (var line in to.IsEnding() ? lines ?? [] : [])
-        {
-            await AddAsync(row, line, cancellationToken);
-        }
-
+        var reports = await AddLinesAsync(row, lines ?? [], cancellationToken);
         LedgerStep? entry = to switch
         {
             PaymentState.Settled => new LedgerStep.Settled(),
@@ -272,6 +268,7 @@ internal sealed class PaymentStore(
             cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         log.Stepped(row, to, reason);
+        reports.ForEach(why => log.Reported(row, why));
         return true;
 
         // Of whomever the transaction is for.
@@ -318,8 +315,7 @@ internal sealed class PaymentStore(
         // Money on its way back is always new. It goes the other way than the payment.
         if (payment.Row.State.IsEnding() && lines is not [] && lines.All(line => line.Side == PaymentSide.Payer ? line.Amount < 0 : line.Amount > 0))
         {
-            var known = await database.Lines.Where(line => line.PaymentId == id).Select(line => new ToldLine(line.Side, line.Reference, line.Amount)).ToListAsync(cancellationToken);
-            if (lines.All(known.Contains))
+            if (lines.All((await KnownLinesAsync(id, cancellationToken)).Contains))
             {
                 return false;
             }
@@ -338,35 +334,50 @@ internal sealed class PaymentStore(
         return true;
     }
 
-    /// <summary>
-    /// Notes what the banks have booked for a payment that has ended, each line once, and tells people about those that are new and shouldn't be
-    /// there.
-    /// </summary>
+    /// <summary>Notes what the banks have booked for a payment that has ended, and tells people what is wrong with it.</summary>
     public async Task NoteLinesAsync(Payment payment, IReadOnlyList<SeenLine> lines, CancellationToken cancellationToken)
     {
-        var reports = new List<ReportReason>();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        foreach (var line in lines)
-        {
-            if (await AddAsync(payment, line, cancellationToken) && line.Report is { } reason)
-            {
-                await AddReportAsync(payment, reason, cancellationToken);
-                reports.Add(reason);
-            }
-        }
-
+        var reports = await AddLinesAsync(payment, lines, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         reports.ForEach(reason => log.Reported(payment, reason));
     }
 
-    /// <returns>Whether nobody has seen this line before.</returns>
-    private async Task<bool> AddAsync(Payment payment, SeenLine seen, CancellationToken cancellationToken) => await database.Database.ExecuteSqlAsync(
-        $"""
-        insert into payments.lines (payment_id, side, reference, amount, customer_id, seen_at)
-        values ({payment.Id}, {seen.Side.ToString()}, {seen.Line.Reference}, {seen.Line.Amount}, {customer.Id}, {time.GetUtcNow()})
-        on conflict do nothing
-        """,
-        cancellationToken) == 1;
+    /// <summary>Notes each line once. One that is there already with another amount contradicts what the bank has said before.</summary>
+    /// <returns>What people don't know yet, for the log.</returns>
+    private async Task<List<ReportReason>> AddLinesAsync(Payment payment, IReadOnlyList<SeenLine> lines, CancellationToken cancellationToken)
+    {
+        if (lines is [])
+        {
+            return [];
+        }
+
+        foreach (var (side, line, _) in lines)
+        {
+            await database.Database.ExecuteSqlAsync(
+                $"""
+                insert into payments.lines (payment_id, side, reference, amount, customer_id, seen_at)
+                values ({payment.Id}, {side.ToString()}, {line.Reference}, {line.Amount}, {customer.Id}, {time.GetUtcNow()})
+                on conflict do nothing
+                """,
+                cancellationToken);
+        }
+
+        var known = await KnownLinesAsync(payment.Id, cancellationToken);
+        var reports = new List<ReportReason>();
+        foreach (var reason in lines.Select(seen => known.Contains(new(seen.Side, seen.Line.Reference, seen.Line.Amount)) ? seen.Report : ReportReason.Contradiction).Distinct())
+        {
+            if (reason is { } why && await AddReportAsync(payment, why, cancellationToken))
+            {
+                reports.Add(why);
+            }
+        }
+
+        return reports;
+    }
+
+    private Task<List<ToldLine>> KnownLinesAsync(Guid payment, CancellationToken cancellationToken) =>
+        database.Lines.Where(line => line.PaymentId == payment).Select(line => new ToldLine(line.Side, line.Reference, line.Amount)).ToListAsync(cancellationToken);
 
     /// <summary>A payment of the current customer, as it is now.</summary>
     public async Task<Payment> FindAsync(Guid id, CancellationToken cancellationToken)

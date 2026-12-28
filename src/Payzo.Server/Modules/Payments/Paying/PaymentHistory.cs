@@ -91,7 +91,10 @@ internal enum ReportReason
     /// <summary>The bank's signed answer is about another account, amount or reference.</summary>
     AnswerDoesNotFit,
 
-    /// <summary>The bank says that no money left, or that it was refused, after it had said that the money left.</summary>
+    /// <summary>
+    /// The bank says something that can't be true together with what it said before, or with how the payment ended: that no money left after it had said
+    /// that it did, for example, or that it carries out a payment that it had refused.
+    /// </summary>
     Contradiction,
 
     /// <summary>Money of a payment that had ended came back, or left the recipient's account again. #36 books that.</summary>

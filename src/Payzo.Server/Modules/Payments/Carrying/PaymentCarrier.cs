@@ -131,7 +131,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             }
         }
 
-        var (verdict, code, lines, isAnswered) = await AskAsync(payment, hasHeard, times, place, cancellationToken);
+        var (verdict, here, there, isAnswered) = await AskAsync(payment, hasHeard, times, place, cancellationToken);
         var state = payment.Row.State;
         // "Not done yet" is no news in the first seconds.
         var next = verdict is not { } found || (found.State == PaymentState.Checking && state == PaymentState.Sending) ? state : found.State;
@@ -140,9 +140,13 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         {
             await payments.SetNextAsync(row.Id, nextTurn, cancellationToken);
         }
-        else if (!await payments.StepAsync(payment, StepTo(next, verdict!.Value.Reason, code, lines, row.ApprovedAt), nextTurn, cancellationToken))
+        else
         {
-            return;
+            var step = StepTo(next, verdict!.Value.Reason, here!.Code, here.Lines, row.ApprovedAt);
+            if (!await payments.StepAsync(payment, next.IsEnding() ? step with { Lines = AfterTheEnd.Of(next, row.Amount, here.Lines, there?.Lines) } : step, nextTurn, cancellationToken))
+            {
+                return;
+            }
         }
 
         if (verdict?.Report is { } report)
@@ -167,9 +171,9 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         var there = canSay && place.TryMoveTo(row.ToBank) ? await AskOneAsync(order, PaymentSide.Recipient, row, cancellationToken) : null;
 
         await payments.NoteLinesAsync(row, AfterTheEnd.Of(row.State, row.Amount, here?.Lines, there?.Lines), cancellationToken);
-        if (row.State == PaymentState.Completed && here is { Says: BankSays.Refused, Lines: [] })
+        if (here is { IsKnown: true } && AfterTheEnd.Of(row.State, here.Says) is { } reason)
         {
-            await payments.ReportAsync(row, ReportReason.Contradiction, cancellationToken);
+            await payments.ReportAsync(row, reason, cancellationToken);
         }
 
         var (isAnswered, isTooLongAgo) = (here is not null && (there is not null || !canSay), IsTooLongAgo(row));
@@ -266,10 +270,9 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
     /// <param name="hasHeard">Whether the payer's bank has shown before that it knows the payment.</param>
     /// <param name="place">Goes along to the recipient's bank. If too many are waiting there, that bank is asked another time.</param>
     /// <returns>
-    /// No verdict if there is no answer that counts. Then we know as much as before. And the lines of both banks, and whether each of them that could
-    /// help has answered.
+    /// No verdict if there is no answer that counts. Then we know as much as before. And both answers, and whether each bank that could help has given one.
     /// </returns>
-    private async Task<(Verdict? Verdict, string? Code, IReadOnlyList<SeenLine> Lines, bool IsAnswered)> AskAsync(
+    private async Task<(Verdict? Verdict, PaymentAtBank? Here, PaymentAtBank? There, bool IsAnswered)> AskAsync(
         OpenPayment payment, bool hasHeard, PaymentTimes times, BankPlaces.Place place, CancellationToken cancellationToken)
     {
         var (row, order, askedAt, isAnswered) = (payment.Row, payment.ToOrder(), time.GetUtcNow(), true);
@@ -288,7 +291,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
 
         if (reply.Answer is not { } answer)
         {
-            return (null, null, [], IsAnswered: false);
+            return (null, null, null, IsAnswered: false);
         }
 
         if (!answer.IsKnown)
@@ -297,38 +300,35 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             // while it still has to remember. From a bank that was stopped it proves nothing: perhaps that is why it was stopped.
             var age = askedAt - row.ApprovedAt;
             var neverHadIt = !hasHeard && row.LeftAt is null && age >= times.UnknownCountsAfter && age < times.RemembersFor && banks.IsFitForPayments(row.FromBank);
-            return (neverHadIt ? new Verdict(PaymentState.Refused, row.ForbiddenAt is null ? PaymentReason.BankNotReached : PaymentReason.LinkEnded) : null, null, [], isAnswered);
+            return (neverHadIt ? new Verdict(PaymentState.Refused, row.ForbiddenAt is null ? PaymentReason.BankNotReached : PaymentReason.LinkEnded) : null, answer, null, isAnswered);
         }
 
-        List<SeenLine> lines = [.. answer.Lines.Select(line => new SeenLine(PaymentSide.Payer, line))];
+        PaymentAtBank? there = null;
         var verdict = Verdict.Of(row.State, row.LeftAt is not null, row.Amount, answer);
         if (!verdict.State.IsEnding() && answer.Says != BankSays.Refused && answer.Lines is not [] && banks.CanSayWhatArrived(order.To.Bank))
         {
-            var there = place.TryMoveTo(order.To.Bank) ? await AskOneAsync(order, PaymentSide.Recipient, row, cancellationToken) : null;
+            there = place.TryMoveTo(order.To.Bank) ? await AskOneAsync(order, PaymentSide.Recipient, row, cancellationToken) : null;
             isAnswered = there is not null;
             // That this bank knows the payment is no news: the payer's bank has shown it before anybody asks here.
             if (there is { IsKnown: true })
             {
                 verdict = Verdict.Of(row.State, row.LeftAt is not null, row.Amount, answer, there.Lines);
-                lines.AddRange(there.Lines.Select(line => new SeenLine(PaymentSide.Recipient, line)));
             }
         }
 
-        return (verdict, answer.Code, lines, isAnswered);
+        return (verdict, answer, there, isAnswered);
     }
 
     /// <summary>A step that a bank's answer has led to, with the times from its books.</summary>
-    private NextStep StepTo(PaymentState to, PaymentReason? reason, string? code, IReadOnlyList<SeenLine> seen, DateTimeOffset approvedAt)
+    private NextStep StepTo(PaymentState to, PaymentReason? reason, string? code, IReadOnlyList<LineAtBank> lines, DateTimeOffset approvedAt)
     {
         var now = time.GetUtcNow();
-        var lines = seen.Where(one => one.Side == PaymentSide.Payer).Select(one => one.Line).ToList();
         return new(
             to, reason, code is null ? null : new(code), IsWordOfBank: true,
             // These two come from "I don't know it". Another copy can have heard more while this one was waiting for that.
             OnlyIfUnheard: reason is PaymentReason.BankNotReached or PaymentReason.LinkEnded,
             LeftAt: to is PaymentState.Settled or PaymentState.Completed or PaymentState.Returned ? Likely(lines.Where(line => line.Amount < 0).Min(line => line.BookedAt)) : null,
-            BackAt: to == PaymentState.Returned ? Likely(lines.Where(line => line.Amount > 0).Max(line => line.BookedAt)) : null,
-            Lines: seen);
+            BackAt: to == PaymentState.Returned ? Likely(lines.Where(line => line.Amount > 0).Max(line => line.BookedAt)) : null);
 
         // A bank that says no time, or one that can't be, doesn't get to tell people when something happened. We heard of it now.
         DateTimeOffset Likely(DateTimeOffset? booked) => booked is { } at && at >= approvedAt - ClocksDiffer && at <= now + ClocksDiffer ? Seals.Moment(at) : Seals.Moment(now);
