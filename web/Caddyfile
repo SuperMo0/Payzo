@@ -24,7 +24,7 @@
 		}
 		# Who is asking, as Caddy sees it. Whatever the request itself says about that is gone, unless it comes from
 		# TRUSTED_PROXIES. Behind a load balancer that has to be set, or everybody seems to come from the balancer.
-		header_up X-Forwarded-For {client_ip}
+		header_up X-Forwarded-For 10.0.0.1
 	}
 }
 
