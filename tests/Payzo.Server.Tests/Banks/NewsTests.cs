@@ -387,6 +387,26 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
         Assert.Equal(15, partner.About(payment.Reference).Length);
     }
 
+    /// <summary>The partner can't take one of the messages today. The others get there once, and don't wait for it.</summary>
+    [Fact]
+    public async Task A_message_that_does_not_get_there_holds_up_no_other_one()
+    {
+        await using var partner = await PretendPartner.StartAsync();
+        var clock = Waiting.InMinutes(0);
+        await using var bank = await StartAsync(partner, clock);
+        using var client = bank.NewClient(Ours);
+        var payer = await LinkHereAsync();
+        var payment = await ToCloudAsync(payer);
+        await OrderAsync(client, payer.Token, payment, clock);
+        partner.Answers = message => Task.FromResult(message.Says.Contains("DBIT", StringComparison.Ordinal) ? Results.StatusCode(500) : Results.NoContent());
+
+        await RunForAsync(bank, clock, 4 * Second);
+
+        Assert.Equal(
+            ["camt.054.001.08 cloud CRDT 100.00", "camt.054.001.08 jasmine DBIT 100.00", "camt.054.001.08 jasmine DBIT 100.00", "camt.054.001.08 jasmine DBIT 100.00", "pain.002.001.10 ACCC"],
+            Said(partner, payment));
+    }
+
     /// <summary>
     /// The partner says when to come again. That holds for everything that waits for it. Otherwise each of many messages would go there only to hear the same,
     /// and Payzo counts those that it can't check as false ones: 30 in a minute from one address.
