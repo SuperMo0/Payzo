@@ -17,7 +17,7 @@ import {
   withBank,
 } from "../paying.ts"
 import { LONG_NAME, withAccounts } from "../payments.ts"
-import { test as withServer } from "../release-server.ts"
+import { openAndKeep, test as withServer } from "../release-server.ts"
 
 // My own QR code, on Receive: whether a camera can read it, how it is shared, and that nobody else ever sees it.
 
@@ -302,10 +302,10 @@ withServer(
 )
 
 withServer(
-  "without a connection the first time, my code says what helps, and comes with it",
+  "without a connection the first time, my code says what helps, and comes by itself when that is back",
   async ({ page, server }) => {
     await withCode(page)
-    await page.goto(server.url)
+    await openAndKeep(page, server.url)
     await expect(page.getByRole("link", { name: "استلام" })).toBeVisible()
     server.reachable = false
     await page.route(MY_CODE, (route) => route.abort())
@@ -318,7 +318,7 @@ withServer(
 
     server.reachable = true
     await withCode(page)
-    await button(page, "حاول مرة أخرى").tap()
+    await page.evaluate(() => window.dispatchEvent(new Event("online")))
     await expect(code(page)).toBeVisible()
   },
 )

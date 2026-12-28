@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next"
 import { getMyQrCode } from "@/shared/api/generated/qr-code"
 import { problemOf, refusalOf } from "@/shared/api/problem-of"
 import { useLastError } from "@/shared/api/use-last-error"
+import { useOffline } from "@/shared/connection/connection"
 import "@/shared/i18n/qr-words"
 import { useLatePart } from "@/shared/late-part"
 
@@ -27,10 +28,13 @@ export function ReceiveScreen() {
   })
   const error = useLastError(code)
   const drawing = useLatePart(() => import("./my-code"))
-  const fetchDrawing = useEffectEvent(drawing.open)
+  const isOffline = useOffline()
+  const fetchDrawing = useEffectEvent(() => {
+    if (!drawing.part) drawing.open()
+  })
   useEffect(() => {
-    fetchDrawing()
-  }, [])
+    fetchDrawing() // and again when the connection is back, as TanStack Query does with the code
+  }, [isOffline])
 
   // Also if the app has the code from before: nobody should show one at which nobody can pay.
   if (refusalOf(code.error) === "no-receiving-account")
@@ -51,18 +55,18 @@ export function ReceiveScreen() {
     return <drawing.part.MyCode text={code.data.text} name={code.data.name} />
   if (error || drawing.hasFailed) {
     const problem = error ? problemOf(error) : "unreachable"
-    const isOffline = problem === "unreachable"
+    const isUnreachable = problem === "unreachable"
     return (
       <ErrorState
         problem={problem}
-        title={isOffline ? t("receive.offline.title") : undefined}
+        title={isUnreachable ? t("receive.offline.title") : undefined}
         retrying={code.isFetching || drawing.isComing}
         onRetry={() => {
           if (error) void code.refetch()
           if (drawing.hasFailed) drawing.open()
         }}
       >
-        {isOffline ? t("receive.offline.text") : undefined}
+        {isUnreachable ? t("receive.offline.text") : undefined}
       </ErrorState>
     )
   }
