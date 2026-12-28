@@ -73,7 +73,7 @@ public sealed class BankNewsCourseTests(PayzoServer server)
     {
         var core = new SlowCore();
         // Fewer questions than usual in the first minute, or this would take a few minutes.
-        await using var stage = Stage.Build(server, slow: core, settings: ("Banks:Gateways:0:Times:AskAtFirstEvery", "00:00:15"));
+        await using var stage = Stage.Build(server, slow: core, controls: true, settings: ("Banks:Gateways:0:Times:AskAtFirstEvery", "00:00:15"));
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
         await WakeUpAsync(stage, core, await payer.PayAsync(recipient, Amount / 2));
 
