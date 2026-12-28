@@ -702,6 +702,7 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
     /// <summary>Somebody who links an account at this gateway. The bank's page knows only the real time.</summary>
     private async Task<LinkedPayer> LinkHereAsync(string database = Database)
     {
+        await Server.FirstPayment;
         Bank = await Server.BankOfItsOwnAsync(database);
         using var client = Bank.NewClient(Ours);
         return await LinkAsync(client);

@@ -190,17 +190,22 @@ internal sealed class Stage : IAsyncDisposable
         return X509Certificate2.CreateFromPem(key, key).GetECDsaPrivateKey()!;
     }
 
-    public Task<Person> NewPersonAsync(string bank = "jasmine") => _all.NewPersonAsync(bank, Http);
+    public async Task<Person> NewPersonAsync(string bank = "jasmine")
+    {
+        await _all.FirstPayment;
+        return await _all.NewPersonAsync(bank, Http);
+    }
 
     /// <summary>
-    /// Lets two other people pay each other first, until that has worked. The very first order of a process is slow, and the bank can even
-    /// turn it away, because it waits only two seconds for Payzo's keys. Payzo then sends it again, as it should. But a test for which one
-    /// order has to be somewhere can't begin with that one.
+    /// Lets two people pay each other before all tests, until that has worked. The very first payment of a process is slow, and the bank can even turn
+    /// it away, because it waits only two seconds for Payzo's keys. Payzo then sends it again, as it should. But a test that looks how one payment
+    /// stands after one turn can't begin with that one.
     /// </summary>
-    public async Task PayOnceAsync()
+    public static async Task PayFirstAsync(PayzoServer all)
     {
-        var (payer, recipient) = (await NewPersonAsync(), await NewPersonAsync());
-        Assert.Equal("completed", (await WaitAsync(await payer.PayAsync(recipient, 100), TimeSpan.FromMinutes(4)))[^1].State);
+        await using var stage = Build(all);
+        var (payer, recipient) = (await all.NewPersonAsync("jasmine", stage.Http), await all.NewPersonAsync("jasmine", stage.Http));
+        Assert.Equal("completed", (await stage.WaitAsync(await payer.PayAsync(recipient, 100), TimeSpan.FromMinutes(4)))[^1].State);
     }
 
     /// <summary>Tells the test bank how to behave with the payments of this person's account from now on. What isn't named is as usual.</summary>

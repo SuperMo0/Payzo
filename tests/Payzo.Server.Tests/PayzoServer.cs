@@ -91,10 +91,17 @@ public sealed class PayzoServer : IAsyncLifetime
     /// <summary>The banks with a gateway's database of their own, by its name.</summary>
     private readonly ConcurrentDictionary<string, Lazy<Task<TestBankServer>>> _banks = new();
 
+    private readonly Lazy<Task> _firstPayment;
+
     private RunningServer? _server;
     private TestBankServer? _bank;
     private Uri? _keysOfPayzo;
     private int _redisDatabases;
+
+    public PayzoServer() => _firstPayment = new(() => Payments.Stage.PayFirstAsync(this));
+
+    /// <summary>Is over once a payment has worked in this process (<see cref="Payments.Stage.PayFirstAsync"/>). Whoever waits first starts it.</summary>
+    internal Task FirstPayment => _firstPayment.Value;
 
     /// <summary>Calls the server.</summary>
     public HttpClient Http => _server!.Http;

@@ -43,7 +43,6 @@ public sealed class BankSpeaksTests(PayzoServer server)
     public async Task A_payment_at_a_slow_bank_ends_seconds_after_the_bank_has_booked_it()
     {
         await using var stage = await StageAsync();
-        await stage.PayOnceAsync();
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
 
         var silent = await EndsAfterAsync(new(WaitsSeconds: 75, Messages: MessageTrouble.Never));
@@ -77,7 +76,6 @@ public sealed class BankSpeaksTests(PayzoServer server)
     public async Task Whatever_goes_wrong_with_the_messages_each_payment_ends_the_same()
     {
         await using var stage = await StageAsync();
-        await stage.PayOnceAsync();
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
         var waits = 70; // another one for each slow order, because the stage recognises it by that
 
@@ -168,7 +166,6 @@ public sealed class BankSpeaksTests(PayzoServer server)
     public async Task The_messages_about_an_ordinary_payment_cost_one_more_question_to_each_bank()
     {
         await using var stage = await StageAsync();
-        await stage.PayOnceAsync();
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
         var payment = await payer.PayAsync(recipient, 75_000);
         Assert.Equal("completed", await stage.TurnAsync(payment));
