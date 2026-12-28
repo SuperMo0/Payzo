@@ -232,21 +232,26 @@ public sealed class BankDoorTests(PayzoServer server)
     public async Task Whoever_hangs_up_in_the_middle_leaves_no_line_in_the_log_and_uses_up_a_try()
     {
         const string address = "203.0.113.9";
-        await using var stage = Stage.Build(server, settings: [("Banks:MostFalseMessagesAMinute", "5"), server.RedisOfItsOwn]);
+        await using var stage = Stage.Build(server, settings: [("Banks:MostFalseMessagesAMinute", "30"), server.RedisOfItsOwn]);
 
         // What the bank has signed uses up no try, so it only shows whether one is left.
         for (var i = 0; (await stage.Http.TellAsync(stage.Sign(server, BankNews.MoneyMoved, About()), from: address)).Status != HttpStatusCode.TooManyRequests; i++)
         {
-            Assert.True(i < 20, "Whoever hangs up can try as often as they want.");
+            Assert.True(i < 10, "Whoever hangs up can try as often as they want.");
+            await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => HangUpAsync())); // many at once, because it depends on the moment what Payzo sees of it
+        }
+
+        Assert.DoesNotContain(stage.Log.All, line => line.Contains("couldn't be taken", StringComparison.Ordinal));
+
+        async Task HangUpAsync()
+        {
             using var connection = new Socket(SocketType.Stream, ProtocolType.Tcp);
             await connection.ConnectAsync(stage.Http.BaseAddress!.Host, stage.Http.BaseAddress.Port, Cancelled);
             await connection.SendAsync(
                 Encoding.ASCII.GetBytes($"POST /api/v1/bank-messages/test-banks HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/jwt\r\nX-Forwarded-For: {address}\r\nContent-Length: 5000\r\n\r\nabc"), Cancelled);
-            await Task.Delay(100, Cancelled); // until Payzo waits for the rest
+            await Task.Delay(50, Cancelled); // until Payzo waits for the rest
             connection.LingerState = new(enable: true, seconds: 0); // it isn't a goodbye, but a broken connection
         }
-
-        Assert.DoesNotContain(stage.Log.All, line => line.Contains("couldn't be taken", StringComparison.Ordinal));
     }
 
     /// <summary>What isn't signed by the bank costs nothing but the check of that, also while something of ours doesn't work.</summary>
