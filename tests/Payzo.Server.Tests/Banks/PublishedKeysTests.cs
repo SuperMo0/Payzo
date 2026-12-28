@@ -134,6 +134,29 @@ public sealed class PublishedKeysTests : IDisposable
         Assert.Equal([key], await KnownAsync(key, isForAnybody));
     }
 
+    /// <summary>
+    /// No key counts, and several answers of the bank come at the same moment. If each of them asked anew after the one before it, the last one would
+    /// wait for all of these questions, and a payment would keep its place at the bank all that time.
+    /// </summary>
+    [Fact]
+    public async Task Whoever_waits_behind_a_question_that_fails_does_not_ask_again()
+    {
+        _bank.StopsInTheMiddle = true;
+        var waiting = Enumerable.Range(0, 3).Select(_ => _keys.OfAsync(Address, "a-key", _http, CancellationToken.None)).ToList();
+
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        foreach (var one in waiting)
+        {
+            await Assert.ThrowsAsync<UnreadableKeysException>(() => one.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        }
+
+        Assert.Equal(1, _bank.Asked);
+        _bank.StopsInTheMiddle = false;
+        var key = _bank.Publish();
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal([key], await KnownAsync(key)); // but the next answer asks at once
+    }
+
     /// <summary>Nobody needs so many. Each could sign a message, and each of those that do goes into the audit log for good.</summary>
     [Fact]
     public async Task A_set_with_very_many_keys_does_not_count()
