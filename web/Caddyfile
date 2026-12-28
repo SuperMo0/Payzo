@@ -144,7 +144,7 @@
 :8081 {
 	@message {
 		method POST
-		path /*
+		path /api/v1/bank-messages/*
 	}
 	handle @message {
 		# The server has the same limit (TakeBankMessage.cs).
