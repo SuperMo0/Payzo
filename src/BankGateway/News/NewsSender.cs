@@ -92,7 +92,7 @@ internal sealed partial class NewsSender(
             again as materialized (
               select id from gateway.news where partner = {partner.Id} and try_at <= {now} and tries > 0
               order by try_at, id limit {again} for update skip locked)
-            update gateway.news one set tries = one.tries + 1, try_at = {now}
+            update gateway.news one set tries = one.tries + 1, try_at = {now + Reserved}
             where one.id in (select id from fresh union all select id from again)
             returning one.*
             """).AsNoTracking().ToListAsync(cancellationToken);
