@@ -329,7 +329,7 @@ internal sealed class PaymentStore(
         await database.Database.ExecuteSqlAsync(
             $"""
             update payments.payments set
-              state = case when state in ('sending', 'checking', 'settled') then 'completed' else state end, told_at = greatest({now}, told_at + interval '1 microsecond'), first_told_at = coalesce(first_told_at, {now}),
+              told_at = greatest({now}, told_at + interval '1 microsecond'), first_told_at = coalesce(first_told_at, {now}),
               next_at = case when state in ('sending', 'checking', 'settled') then least(next_at, greatest({now}, quiet_until))
                 else least(case when told_at is not null then next_at end, {now + GathersFor}) end
             where id = {id}
