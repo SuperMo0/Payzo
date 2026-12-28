@@ -144,7 +144,7 @@ test("the address of the app doesn't lead to the door at which banks bring messa
   // A slash in disguise is fine where it belongs.
   expect(
     knock(8080, "/api/v1/session?from=%2Fpay", "--header=Accept: */*"),
-  ).toContain("401 Unauthorized")
+  ).toContain('"isSignedIn":false')
 })
 
 test("the door for banks has a port of its own, which leads nowhere else and isn't published", () => {
@@ -183,12 +183,13 @@ test("false messages for the door for banks count for the address they come from
         wget -S -O- --header 'Content-Type: application/jwt' --header 'X-Forwarded-For: ${address}' --post-data=a.b.c http://127.0.0.1:8081/api/v1/bank-messages/test-banks 2>&1 | grep -o 'HTTP/1.1 [0-9]*' | head -1
       done`,
     ).split("\n")
-  const other = () => `203.0.113.${Math.floor(Math.random() * 254) + 1}`
-  const answers = from(other(), 65)
+  // Another one in each run, because the last run may have been in the same minute.
+  const last = Math.floor(Math.random() * 254) + 1
+  const answers = from(`203.0.113.${last}`, 65)
 
   expect(answers[0]).toBe("HTTP/1.1 400")
   expect(answers).toContain("HTTP/1.1 429")
-  expect(from(other(), 1)).toEqual(["HTTP/1.1 400"])
+  expect(from(`198.51.100.${last}`, 1)).toEqual(["HTTP/1.1 400"])
 })
 
 test("a control for an account that nobody has says so", () => {
