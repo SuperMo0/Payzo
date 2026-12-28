@@ -28,7 +28,7 @@ public sealed class PublishedKeys(TimeProvider time, bool isForAnybody = false)
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
 
     /// <summary>One, or two while they change it. A set with many more is a mistake, or wants us to run out of room.</summary>
-    private const int MostKeys = 2_000;
+    private const int MostKeys = 20;
 
     private readonly ConcurrentDictionary<Uri, OtherSide> _sides = new();
 
@@ -62,7 +62,7 @@ public sealed class PublishedKeys(TimeProvider time, bool isForAnybody = false)
             try
             {
                 using var enough = new CancellationTokenSource(Patience, time);
-                using var stop = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken.None, isForAnybody ? CancellationToken.None : cancellationToken);
+                using var stop = CancellationTokenSource.CreateLinkedTokenSource(enough.Token, isForAnybody ? CancellationToken.None : cancellationToken);
                 IReadOnlyList<SecurityKey> published = [.. JsonWebKeySet.Create(await http.GetStringAsync(address, stop.Token)).GetSigningKeys()];
                 (side.Keys, side.From, side.AskedAt) = published.Count <= MostKeys ? (published, now, now) : throw new InvalidOperationException($"There are {published.Count} keys.");
             }
