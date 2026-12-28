@@ -69,7 +69,7 @@ internal sealed partial class LookThroughDays(
                 from booking in await core.ListDayAsync(day, stop.Token)
                 where partners.Contains(booking.Partner)
                 from line in AccountLine.Of(bank, booking)
-                where line.BookedAt >= look.Began
+                where line.BookedAt >= default(DateTimeOffset)
                 select (booking.Partner, booking.Reference, Topic: NewsItem.TopicOf(bank, line.Reference));
             await LookAgainAsync([.. lines], now, stop.Token);
         }
