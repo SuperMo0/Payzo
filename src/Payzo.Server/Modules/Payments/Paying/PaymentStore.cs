@@ -32,7 +32,8 @@ internal sealed record NextStep(
 /// <summary>A line that a bank has shown in its answer to our own question.</summary>
 /// <param name="Side">Which bank, and so in whose account it is.</param>
 /// <param name="Report">Why people have to look at it, if they have to.</param>
-internal readonly record struct SeenLine(PaymentSide Side, LineAtBank Line, ReportReason? Report = null);
+/// <param name="GoesBack">Whether it is money of a completed payment that goes back. If it fits, it is booked.</param>
+internal readonly record struct SeenLine(PaymentSide Side, LineAtBank Line, ReportReason? Report = null, bool GoesBack = false);
 
 /// <summary>When somebody has to take care of a payment again, and what becomes of a message that a bank has sent by itself.</summary>
 /// <param name="At">When it is time, if no bank says anything before.</param>
@@ -237,7 +238,6 @@ internal sealed class PaymentStore(
 
         database.Add(StepOf(row, to, reason, bankCode, now));
         await database.SaveChangesAsync(cancellationToken);
-        var reports = await AddLinesAsync(row, lines ?? [], cancellationToken);
         LedgerStep? entry = to switch
         {
             PaymentState.Settled => new LedgerStep.Settled(),
@@ -272,6 +272,14 @@ internal sealed class PaymentStore(
                 }
             },
             cancellationToken);
+        var (reports, isHalf) = await AddLinesAsync(row, to, lines ?? [], cancellationToken);
+        if (isHalf)
+        {
+            // Money is back already, and the other bank hasn't shown its half. Perhaps nobody has asked it. So this payment goes on as if a bank had just spoken.
+            await database.Payments.Where(one => one.Id == row.Id)
+                .ExecuteUpdateAsync(one => one.SetProperty(it => it.ToldAt, it => it.ToldAt ?? now).SetProperty(it => it.NextAt, now + GathersFor), cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
         log.Stepped(row, to, reason);
         reports.ForEach(why => log.Reported(row, why));
@@ -339,25 +347,26 @@ internal sealed class PaymentStore(
         return true;
     }
 
-    /// <summary>Notes what the banks have booked for a payment that has ended, and tells people what is wrong with it.</summary>
-    public async Task NoteLinesAsync(Payment payment, IReadOnlyList<SeenLine> lines, CancellationToken cancellationToken)
+    /// <summary>Notes what the banks have booked for a payment that has ended, books what went back since, and tells people what is wrong with it.</summary>
+    /// <returns>Whether one bank has shown money that went back, and the other one hasn't yet.</returns>
+    public async Task<bool> NoteLinesAsync(OpenPayment payment, IReadOnlyList<SeenLine> lines, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var reports = await AddLinesAsync(payment, lines, cancellationToken);
+        var (reports, isHalf) = await AddLinesAsync(payment.Row, payment.Row.State, lines, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        reports.ForEach(reason => log.Reported(payment, reason));
+        reports.ForEach(reason => log.Reported(payment.Row, reason));
+        return isHalf;
     }
 
-    /// <summary>Notes each line once. One that is there already with another amount contradicts what the bank has said before.</summary>
-    /// <returns>What people don't know yet, for the log.</returns>
-    private async Task<List<ReportReason>> AddLinesAsync(Payment payment, IReadOnlyList<SeenLine> lines, CancellationToken cancellationToken)
+    /// <summary>
+    /// Notes each line once. One that is there already with another amount contradicts what the bank has said before, and nothing follows from it. What goes back
+    /// is booked, also if the line was noted long ago: only the ledger knows what it has.
+    /// </summary>
+    /// <param name="ending">How the payment stands now.</param>
+    /// <returns>What people don't know yet, for the log, and whether one half of what went back is missing.</returns>
+    private async Task<(List<ReportReason> Reports, bool IsHalf)> AddLinesAsync(Payment payment, PaymentState ending, IReadOnlyList<SeenLine> lines, CancellationToken cancellationToken)
     {
-        if (lines is [])
-        {
-            return [];
-        }
-
-        foreach (var (side, line, _) in lines)
+        foreach (var (side, line, _, _) in lines)
         {
             await database.Database.ExecuteSqlAsync(
                 $"""
@@ -368,17 +377,83 @@ internal sealed class PaymentStore(
                 cancellationToken);
         }
 
-        var known = await KnownLinesAsync(payment.Id, cancellationToken);
-        var reports = new List<ReportReason>();
-        foreach (var reason in lines.Select(seen => known.Contains(new(seen.Side, seen.Line.Reference, seen.Line.Amount)) ? seen.Report : ReportReason.Contradiction).Distinct())
+        var known = lines is [] ? [] : await KnownLinesAsync(payment.Id, cancellationToken);
+        var wrong = lines.Select(seen => IsAsBefore(seen) ? seen.Report : ReportReason.Contradiction).ToList();
+        var isHalf = false;
+        if (ending == PaymentState.Completed)
         {
-            if (reason is { } why && await AddReportAsync(payment, why, cancellationToken))
+            (var fits, isHalf) = await BookAsync(payment, lines.Where(seen => seen.GoesBack && IsAsBefore(seen)), cancellationToken);
+            wrong.Add(fits ? null : ReportReason.CameBackAfterTheEnd);
+        }
+
+        var reports = new List<ReportReason>();
+        foreach (var why in wrong.OfType<ReportReason>().Distinct())
+        {
+            if (await AddReportAsync(payment, why, cancellationToken))
             {
                 reports.Add(why);
             }
         }
 
-        return reports;
+        return (reports, isHalf);
+
+        bool IsAsBefore(SeenLine seen) => known.Contains(new(seen.Side, seen.Line.Reference, seen.Line.Amount));
+    }
+
+    /// <summary>
+    /// Books money of a completed payment that went back, each half on the word of its own bank. With each half, and in the same transaction, the person in whose
+    /// account it moved sees it and hears of it. If the recipient's bank can't speak, both halves are booked at once, and both people see it.
+    /// </summary>
+    /// <returns>Whether all of it fits into what is left, and whether one half is missing.</returns>
+    private async Task<(bool Fits, bool IsHalf)> BookAsync(Payment payment, IEnumerable<SeenLine> lines, CancellationToken cancellationToken)
+    {
+        var tellsUs = banks.CanSayWhatArrived(payment.ToBank);
+        // A bank can also show one line twice in one answer.
+        var moves = lines.Distinct().Select(seen => (seen.Line, Move: MoveOf(seen))).DistinctBy(one => one.Move).ToDictionary(one => one.Move, one => one.Line);
+        var (added, doNotFit, isHalf) = await ledger.AddMovedAsync(database.Database, ToLedger(payment), [.. moves.Keys], AuditActor.Payzo, cancellationToken);
+        foreach (var move in added)
+        {
+            var line = moves[move];
+            if (move is LedgerStep.CameBack)
+            {
+                await AddPartAsync(payment.CustomerId, line, Verdict.ReasonOf(line.WhyBack));
+            }
+
+            if (move is LedgerStep.LeftAgain or LedgerStep.CameBack { RecipientBankTellsUs: false })
+            {
+                await database.Database.AsCustomerAsync(payment.RecipientId, customer, () => AddPartAsync(payment.RecipientId, line, reason: null), cancellationToken);
+            }
+        }
+
+        return (doNotFit is [], isHalf);
+
+        LedgerStep.Moved MoveOf(SeenLine seen) => seen.Side == PaymentSide.Payer
+            ? new LedgerStep.CameBack(seen.Line.Reference, seen.Line.Amount, tellsUs)
+            : new LedgerStep.LeftAgain(seen.Line.Reference, -seen.Line.Amount);
+
+        // In a transaction for this person.
+        async Task AddPartAsync(Guid person, LineAtBank line, PaymentReason? reason)
+        {
+            var (now, amount) = (Seals.Moment(time.GetUtcNow()), Math.Abs(line.Amount));
+            var part = new MoneyBack
+            {
+                Id = Guid.CreateVersion7(),
+                CustomerId = person,
+                PaymentId = payment.Id,
+                Amount = amount,
+                Currency = payment.Currency,
+                Reason = reason,
+                BackAt = BankClock.Likely(line.BookedAt, payment.ApprovedAt, now),
+                BookedAt = now,
+            };
+            await database.Records.Where(record => record.PaymentId == payment.Id).ExecuteUpdateAsync(
+                record => record.SetProperty(it => it.AmountBack, it => (it.AmountBack ?? 0) + amount).SetProperty(it => it.BackAt, it => it.BackAt > part.BackAt ? it.BackAt : part.BackAt)
+                    .SetProperty(it => it.Reason, reason).SetProperty(it => it.ChangedAt, now),
+                cancellationToken);
+            database.Add(part);
+            await database.SaveChangesAsync(cancellationToken);
+            await outbox.AddAsync(database.Database, new MoneyCameBack(payment.Id, part.Id), cancellationToken);
+        }
     }
 
     private Task<List<ToldLine>> KnownLinesAsync(Guid payment, CancellationToken cancellationToken) =>

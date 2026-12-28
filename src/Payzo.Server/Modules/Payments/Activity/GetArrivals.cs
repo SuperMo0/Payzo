@@ -14,8 +14,25 @@ internal sealed record ArrivalResponse(Guid Id, PaymentState State, PaymentDirec
     public override string ToString() => $"{Id} {State}";
 }
 
+/// <summary>
+/// Money of a completed payment that went back: it came back to this person, or left their account again. The payment stays "completed", and to an app that
+/// means "you got it". So this is a list of its own, and such a payment isn't among the arrivals any more.
+/// </summary>
+/// <param name="Id">Of this part. A payment can go back in several, and each is news once.</param>
+/// <param name="Payment">The payment that it belongs to.</param>
+/// <param name="Direction">In if this person had got the money, and out if it was their own.</param>
+/// <param name="Person">The full name of the other person.</param>
+/// <param name="Amount">What went back this time, in hundredths of a lira.</param>
+/// <param name="ChangedAt">When Payzo heard of it. The payment has changed at that moment too.</param>
+internal sealed record MoneyBackResponse(Guid Id, Guid Payment, PaymentDirection Direction, string Person, long Amount, string Currency, DateTimeOffset ChangedAt)
+{
+    /// <summary>Never a name, so it can't end up in a log by accident.</summary>
+    public override string ToString() => $"{Id}";
+}
+
 /// <param name="Arrivals">What changed last comes first.</param>
-internal sealed record ArrivalsResponse(IReadOnlyList<ArrivalResponse> Arrivals);
+/// <param name="Back">What went back after its payment was completed, the last part first.</param>
+internal sealed record ArrivalsResponse(IReadOnlyList<ArrivalResponse> Arrivals, IReadOnlyList<MoneyBackResponse> Back);
 
 /// <summary>How an open app hears that money has arrived (ADR 0011).</summary>
 internal static class GetArrivals
@@ -30,6 +47,7 @@ internal static class GetArrivals
         database.Records.AsNoTracking()
             .Where(record => record.State == PaymentState.Returned
                 || (record.IsIncoming && (record.State == PaymentState.Settled || record.State == PaymentState.Completed)))
+            .Where(record => record.State == PaymentState.Returned || record.AmountBack == null)
             .OrderByDescending(record => record.ChangedAt)
             .Take(most);
 
@@ -38,13 +56,26 @@ internal static class GetArrivals
             {
                 await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
                 var found = await database.LastArrivals(limit ?? LastFew).ToListAsync(cancellationToken);
-                return TypedResults.Ok(new ArrivalsResponse([.. records.Open(found).Select(open => new ArrivalResponse(
-                    open.Row.PaymentId, open.Row.State, open.Row.IsIncoming ? PaymentDirection.In : PaymentDirection.Out, open.Person, open.Row.Amount, open.Row.Currency,
-                    open.Row.ChangedAt))]));
+                var parts = await database.MoneyBack.AsNoTracking().OrderByDescending(part => part.Id).Take(limit ?? LastFew)
+                    .Join(database.Records, part => part.PaymentId, record => record.PaymentId, (part, record) => new { Part = part, Record = record })
+                    .OrderByDescending(one => one.Part.Id)
+                    .ToListAsync(cancellationToken);
+                return TypedResults.Ok(new ArrivalsResponse(
+                    [
+                        .. records.Open(found).Select(open => new ArrivalResponse(
+                            open.Row.PaymentId, open.Row.State, DirectionOf(open), open.Person, open.Row.Amount, open.Row.Currency, open.Row.ChangedAt)),
+                    ],
+                    [
+                        .. from one in parts
+                           from open in records.Open([one.Record])
+                           select new MoneyBackResponse(one.Part.Id, one.Part.PaymentId, DirectionOf(open), open.Person, one.Part.Amount, one.Part.Currency, one.Part.BookedAt),
+                    ]));
             })
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .WithName("getArrivals")
             .WithTags("Payments")
             .WithSummary("The last few payments that came to the person, are on their way to them or went back, what changed last first. An open app asks this every few seconds.");
+
+    private static PaymentDirection DirectionOf(OpenRecord open) => open.Row.IsIncoming ? PaymentDirection.In : PaymentDirection.Out;
 }

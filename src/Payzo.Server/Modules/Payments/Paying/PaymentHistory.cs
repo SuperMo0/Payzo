@@ -97,7 +97,10 @@ internal enum ReportReason
     /// </summary>
     Contradiction,
 
-    /// <summary>Money of a payment that had ended came back, or left the recipient's account again. #36 books that.</summary>
+    /// <summary>
+    /// Money went back after the payment had ended, and the books can't say all of it: it is more than was left, or for a week only one of the two banks has
+    /// shown it. What fits is booked, and needs nobody.
+    /// </summary>
     CameBackAfterTheEnd,
 
     /// <summary>

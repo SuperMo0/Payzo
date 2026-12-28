@@ -37,6 +37,18 @@ internal readonly record struct SoFar(bool HasBegun, bool IsOver, bool HasLeft, 
     });
 }
 
+/// <summary>Whether money that moved after the end can be booked.</summary>
+internal enum Fit
+{
+    Now,
+
+    /// <summary>The payer's bank hasn't shown yet that it is back.</summary>
+    NotYet,
+
+    /// <summary>There isn't so much left, and there never will be.</summary>
+    TooMuch,
+}
+
 /// <summary>
 /// Says which lines a step writes. Each takes back what is no longer pending, and adds what really happened. The examples of
 /// ADR 0005 are its tests.
@@ -48,9 +60,16 @@ internal static class EntryLines
     {
         LedgerStep.Stopped stopped => stopped.AmountBack,
         LedgerStep.Arrived => before.Missing, // the rest has come back already
-        LedgerStep.CameBack back => back.Amount,
-        LedgerStep.LeftAgain left => left.Amount,
+        LedgerStep.Moved moved => moved.Amount,
         _ => payment.Amount,
+    };
+
+    /// <summary>Whether a payment that has ended has so much that can still move. Nobody else works this out.</summary>
+    public static Fit FitOf(LedgerStep.Moved move, SoFar before) => move switch
+    {
+        LedgerStep.CameBack when before.Missing > 0 => move.Amount <= before.Missing ? Fit.Now : Fit.TooMuch,
+        LedgerStep.CameBack => move.Amount <= before.Kept - before.Waiting ? Fit.Now : Fit.TooMuch,
+        _ => move.Amount <= before.Waiting ? Fit.Now : move.Amount <= before.Kept ? Fit.NotYet : Fit.TooMuch,
     };
 
     /// <exception cref="InvalidOperationException">
@@ -63,9 +82,11 @@ internal static class EntryLines
             LedgerStep.Sending => !before.HasBegun,
             LedgerStep.Refused => before is { HasBegun: true, IsOver: false, HasLeft: false },
             LedgerStep.Settled => before is { HasBegun: true, IsOver: false, HasLeft: false },
+            LedgerStep.Stopped stopped when stopped.AmountBack < 0 || stopped.AmountBack > payment.Amount => false,
             LedgerStep.Completed or LedgerStep.Returned or LedgerStep.Stopped => before is { HasBegun: true, IsOver: false },
             LedgerStep.Arrived => before.Missing > 0,
-            _ => before.IsOver,
+            LedgerStep.Moved moved => before.IsOver && moved.Amount >= 0 && FitOf(moved, before) == Fit.Now,
+            _ => false,
         };
         if (!canCome)
         {
@@ -87,12 +108,12 @@ internal static class EntryLines
             LedgerStep.Completed => [.. noLongerPending, left, new(arrived, amount), .. FeeFor(amount)],
             LedgerStep.Refused => noLongerPending,
             LedgerStep.Returned => [.. noLongerPending, left, new(final, amount)],
-            LedgerStep.Stopped stopped => [.. noLongerPending, left, new(final, stopped.AmountBack), new(missing, amount - UpTo(amount, stopped.AmountBack))],
+            LedgerStep.Stopped stopped => [.. noLongerPending, left, new(final, stopped.AmountBack), new(missing, amount - stopped.AmountBack)],
             LedgerStep.Arrived => [new(missing, -before.Missing), new(arrived, before.Missing), .. FeeFor(before.Missing)],
-            LedgerStep.CameBack back when before.Missing > 0 => [new(final, UpTo(before.Missing, back.Amount)), new(missing, -back.Amount)],
-            LedgerStep.CameBack back when back.RecipientBankTellsUs => [new(final, UpTo(before.Kept - before.Waiting, back.Amount)), new(pendingThere, -back.Amount)],
-            LedgerStep.CameBack back => [new(final, UpTo(before.Kept - before.Waiting, back.Amount)), new(arrived, -back.Amount), .. FeeFor(before.Kept - back.Amount)],
-            LedgerStep.LeftAgain again => [new(pendingThere, UpTo(before.Waiting, again.Amount)), new(arrived, -again.Amount), .. FeeFor(before.Kept - again.Amount)],
+            LedgerStep.CameBack back when before.Missing > 0 => [new(final, back.Amount), new(missing, -back.Amount)],
+            LedgerStep.CameBack back when back.RecipientBankTellsUs => [new(final, back.Amount), new(pendingThere, -back.Amount)],
+            LedgerStep.CameBack back => [new(final, back.Amount), new(arrived, -back.Amount), .. FeeFor(before.Kept - back.Amount)],
+            LedgerStep.LeftAgain again => [new(pendingThere, again.Amount), new(arrived, -again.Amount), .. FeeFor(before.Kept - again.Amount)],
             _ => throw new UnreachableException(),
         };
         return [.. lines.Where(line => line.Amount != 0)];
@@ -108,8 +129,4 @@ internal static class EntryLines
             }
         }
     }
-
-    private static long UpTo(long most, long amount) => amount >= 0 && amount <= most
-        ? amount
-        : throw new InvalidOperationException("More would come back than there is.");
 }

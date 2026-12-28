@@ -22,6 +22,32 @@ internal sealed class PaymentNewsReader(PaymentsDbContext database, Seals seals,
     public async Task<PaymentNews?> FindAsync(Guid payment, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        if (await OpenAsync(payment, cancellationToken) is not { Row: var record } open)
+        {
+            return null;
+        }
+
+        var step = record is { State: PaymentState.Completed, AmountBack: not null } ? PaymentSteps.CompletedAndBack : record.State.ToText();
+        return new(step, record.IsIncoming, open.Person, record.Amount, record.Number, record.ApprovedAt, record.BackAt);
+    }
+
+    public async Task<MoneyBackNews?> FindBackAsync(MoneyCameBack what, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        if (await database.MoneyBack.AsNoTracking().SingleOrDefaultAsync(one => one.Id == what.PartId && one.PaymentId == what.PaymentId, cancellationToken) is not { } part
+            || await OpenAsync(part.PaymentId, cancellationToken) is not { Row: var record } open)
+        {
+            return null;
+        }
+
+        return new(
+            record.IsIncoming, open.Person, part.Amount, record.Amount, record.Number, record.ApprovedAt, part.BackAt,
+            IsAccountNotUsable: part.Reason == PaymentReason.AccountNotUsable);
+    }
+
+    /// <returns>What the current customer sees of a payment. Null if there is nothing, or if somebody has changed it.</returns>
+    private async Task<OpenRecord?> OpenAsync(Guid payment, CancellationToken cancellationToken)
+    {
         if (await database.Records.AsNoTracking().SingleOrDefaultAsync(one => one.PaymentId == payment, cancellationToken) is not { } record)
         {
             return null;
@@ -30,9 +56,8 @@ internal sealed class PaymentNewsReader(PaymentsDbContext database, Seals seals,
         if (!seals.TryOpen(record, out var open))
         {
             log.RecordNotShown(record.PaymentId, record.Id);
-            return null;
         }
 
-        return new(record.State.ToText(), record.IsIncoming, open.Person, record.Amount, record.Number, record.ApprovedAt, record.BackAt);
+        return open;
     }
 }

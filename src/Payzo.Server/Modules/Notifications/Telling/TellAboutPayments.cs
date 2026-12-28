@@ -6,47 +6,54 @@ using Payzo.Server.Modules.Payments.Contracts;
 namespace Payzo.Server.Modules.Notifications.Telling;
 
 /// <summary>
-/// Hears of every step that a payment takes, and tells the two people about it, each in a scope of their own. If somebody couldn't
-/// be told, the event comes again, and then only what is missing goes out.
+/// Hears of every step that a payment takes, and of money that goes back after a payment was completed, and tells the two people about it, each in a scope of
+/// their own. If somebody couldn't be told, the event comes again, and then only what is missing goes out.
 /// </summary>
 internal sealed partial class TellAboutPayments(IPaymentNews payments, IServiceScopeFactory scopes, ILogger<TellAboutPayments> logger) : ICapSubscribe
 {
+    // The other steps are nobody's news: the payer is looking at the app, and nobody else is concerned yet.
     [CapSubscribe(PaymentStepped.Name, Group = "notifications")]
-    public async Task TellAsync(PaymentStepped step, CancellationToken cancellationToken)
+    public Task TellAsync(PaymentStepped step, CancellationToken cancellationToken) => step.Step is PaymentSteps.Settled or PaymentSteps.Completed or PaymentSteps.Returned
+        ? TellAsync(step.PaymentId, teller => teller.TellAsync(step, cancellationToken), cancellationToken)
+        : Task.CompletedTask;
+
+    /// <summary>It concerns only one of the two. Which one, their own rows say: the other one finds nothing.</summary>
+    [CapSubscribe(MoneyCameBack.Name, Group = "notifications")]
+    public Task TellAsync(MoneyCameBack back, CancellationToken cancellationToken) =>
+        TellAsync(back.PaymentId, teller => teller.TellAsync(back, cancellationToken), cancellationToken);
+
+    private async Task TellAsync(Guid payment, Func<ITeller, Task<bool>> tell, CancellationToken cancellationToken)
     {
-        // The other steps are nobody's news: the payer is looking at the app, and nobody else is concerned yet.
-        if (step.Step is not (PaymentSteps.Settled or PaymentSteps.Completed or PaymentSteps.Returned)
-            || await payments.FindPeopleAsync(step.PaymentId, cancellationToken) is not { } people)
+        if (await payments.FindPeopleAsync(payment, cancellationToken) is not { } people)
         {
             return;
         }
 
         // The phones first: an email takes longer, and nobody waits for it.
-        var areTold = await TellAsync<Teller>(people.Payer, step, cancellationToken) & await TellAsync<Teller>(people.Recipient, step, cancellationToken)
-            & await TellAsync<Receipts>(people.Payer, step, cancellationToken) & await TellAsync<Receipts>(people.Recipient, step, cancellationToken);
+        var areTold = await TellAsync<Teller>(people.Payer) & await TellAsync<Teller>(people.Recipient) & await TellAsync<Receipts>(people.Payer) & await TellAsync<Receipts>(people.Recipient);
         if (!areTold)
         {
             throw new NotDoneYetException("Not everybody was told.");
         }
-    }
 
-    /// <summary>If something goes wrong with one of the two, or with one way, everybody else hears of the payment all the same.</summary>
-    private async Task<bool> TellAsync<TTeller>(Guid person, PaymentStepped step, CancellationToken cancellationToken)
-        where TTeller : ITeller
-    {
-        try
+        // If something goes wrong with one of the two, or with one way, everybody else hears of the payment all the same.
+        async Task<bool> TellAsync<TTeller>(Guid person)
+            where TTeller : ITeller
         {
-            await using var scope = scopes.CreateScopeFor(person);
-            return await scope.ServiceProvider.GetRequiredService<TTeller>().TellAsync(step, cancellationToken);
-        }
-        catch (Exception error)
-        {
-            if (!cancellationToken.IsCancellationRequested) // the worker is being stopped, and another one goes on
+            try
             {
-                CannotTell(step.PaymentId, error);
+                await using var scope = scopes.CreateScopeFor(person);
+                return await tell(scope.ServiceProvider.GetRequiredService<TTeller>());
             }
+            catch (Exception error)
+            {
+                if (!cancellationToken.IsCancellationRequested) // the worker is being stopped, and another one goes on
+                {
+                    CannotTell(payment, error);
+                }
 
-            return false;
+                return false;
+            }
         }
     }
 

@@ -28,7 +28,7 @@ internal sealed class Messages(NotificationsDbContext database, CurrentCustomer 
     /// The messages about something that still have to go out. They are made once, together with the notice that says so. So when the event comes
     /// a second time, there are no new ones, also for a phone or an email address that was added meanwhile.
     /// </summary>
-    /// <param name="about">Which payment, or which code.</param>
+    /// <param name="about">Which payment, which part of one that went back, or which code.</param>
     /// <param name="step">What happened to it.</param>
     /// <param name="channel">The way it goes.</param>
     /// <param name="phones">Where it goes, the first time: one message for each. Null stands for the person's email address.</param>
@@ -56,6 +56,19 @@ internal sealed class Messages(NotificationsDbContext database, CurrentCustomer 
             .ToListAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return waiting;
+    }
+
+    /// <summary>
+    /// Whether an email about this has gone out to the current customer, or may have. Notices are forgotten after a while (<see cref="Notice.KeptFor"/>), and then
+    /// nobody knows it any more.
+    /// </summary>
+    public async Task<bool> HasEmailedAsync(Guid about, string step, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        return await database.Messages.AnyAsync(
+            message => message.PhoneId == null && (message.SentAt != null || (message.Tries > 0 && message.DroppedAt == null))
+                && database.Notices.Any(notice => notice.Id == message.NoticeId && notice.AboutId == about && notice.Step == step),
+            cancellationToken);
     }
 
     /// <param name="message">One of those that wait.</param>

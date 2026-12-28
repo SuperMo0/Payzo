@@ -31,7 +31,7 @@ internal readonly record struct Verdict(PaymentState State, PaymentReason? Reaso
         // 1. ACCC, and one line out of exactly the amount. 2. Any but a refusal, one line out, and one line in at the other bank.
         if (leftOnce && (payer.Says == BankSays.Arrived || (!isRefusal && arrivedOnce)))
         {
-            return new(PaymentState.Completed, Report: back > 0 ? ReportReason.CameBackAfterTheEnd : null);
+            return new(PaymentState.Completed); // what is back already is booked after that (AfterTheEnd)
         }
 
         // 3. RJCT or CANC, and no line at all.
@@ -69,7 +69,8 @@ internal readonly record struct Verdict(PaymentState State, PaymentReason? Reaso
         return new(PaymentState.Checking, Report: report ?? (linesFit ? null : ReportReason.LinesDoNotFit));
     }
 
-    private static PaymentReason ReasonOf(WhyRefused why) => why switch
+    /// <summary>What the person reads about it.</summary>
+    public static PaymentReason ReasonOf(WhyRefused why) => why switch
     {
         WhyRefused.NotEnoughMoney => PaymentReason.NotEnoughMoney,
         WhyRefused.OverBankLimit => PaymentReason.OverBankLimit,
