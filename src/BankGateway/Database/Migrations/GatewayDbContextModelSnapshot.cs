@@ -16,7 +16,7 @@ partial class GatewayDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223111245_AddMoneyBack";
+    public override string LastMigrationId => "20261228113832_AddNews";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -93,6 +93,10 @@ partial class GatewayDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("instruction");
 
+                b.Property<DateTimeOffset?>("LookAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("look_at");
+
                 b.Property<int>("OpenCalls")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("integer")
@@ -116,7 +120,98 @@ partial class GatewayDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Partner", "Reference")
                     .HasName("pk_payment_orders");
 
+                b.HasIndex("LookAt")
+                    .HasDatabaseName("ix_payment_orders_look_at")
+                    .HasFilter("look_at is not null");
+
                 b.ToTable("payment_orders", "gateway");
+            });
+
+        modelBuilder.Entity("BankGateway.News.DayLook", b =>
+            {
+                b.Property<string>("Bank")
+                    .HasColumnType("text")
+                    .HasColumnName("bank");
+
+                b.Property<DateTimeOffset>("Began")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("began");
+
+                b.Property<DateTimeOffset>("LookedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("looked_at");
+
+                b.Property<DateTimeOffset>("NextAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_at");
+
+                b.HasKey("Bank")
+                    .HasName("pk_day_looks");
+
+                b.ToTable("day_looks", "gateway");
+            });
+
+        modelBuilder.Entity("BankGateway.News.NewsItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("kind");
+
+                b.Property<DateTimeOffset>("NotedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("noted_at");
+
+                b.Property<string>("Partner")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("partner");
+
+                b.Property<string>("Reference")
+                    .IsRequired()
+                    .HasMaxLength(35)
+                    .HasColumnType("character varying(35)")
+                    .HasColumnName("reference");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("text");
+
+                b.Property<string>("Topic")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("topic");
+
+                b.Property<int>("Tries")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("tries");
+
+                b.Property<DateTimeOffset?>("TryAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("try_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_news");
+
+                b.HasIndex("NotedAt")
+                    .HasDatabaseName("ix_news_noted_at");
+
+                b.HasIndex("Partner", "TryAt")
+                    .HasDatabaseName("ix_news_partner_try_at")
+                    .HasFilter("try_at is not null");
+
+                b.HasIndex("Partner", "Reference", "Topic")
+                    .IsUnique()
+                    .HasDatabaseName("ix_news_partner_reference_topic");
+
+                b.ToTable("news", "gateway");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>

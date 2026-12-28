@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using BankGateway;
 using BankGateway.CoreSystem;
 using Microsoft.Extensions.Options;
 using TestBank.Core;
@@ -10,7 +11,7 @@ namespace TestBank.Controls;
 internal static class ControlsExtensions
 {
     /// <summary>
-    /// Adds the controls, but only if the settings give them a port. Without one, there is no code in the way of a payment that would look at
+    /// Adds the controls, but only if the settings give them a port. Without one, there is no code in the way of a payment or a message that would look at
     /// them, and no address that would take one. Where the public may sign up, the bank doesn't even start with them. That is everywhere but in
     /// the two environments named here, also where somebody has written "Prod".
     /// </summary>
@@ -31,6 +32,8 @@ internal static class ControlsExtensions
         builder.Services.AddScoped<TestControls>();
         builder.Services.AddKeyedScoped<ICoreSystem>(KeyedService.AnyKey, (services, bank) =>
             ActivatorUtilities.CreateInstance<UnkindCoreSystem>(services, (string)bank!, ActivatorUtilities.CreateInstance<PretendCoreSystem>(services, (string)bank!)));
+        builder.Services.AddHttpClient(GatewayExtensions.MessagesClient)
+            .AddHttpMessageHandler(services => new UnkindMessenger(services.GetRequiredService<IServiceScopeFactory>(), services.GetRequiredService<TimeProvider>()));
         builder.Services.AddHostedService<ControlsServer>();
     }
 }

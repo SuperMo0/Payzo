@@ -64,6 +64,12 @@ internal sealed record PaymentOrder
 
     public required DateTimeOffset ReceivedAt { get; init; }
 
+    /// <summary>
+    /// When the gateway looks again what has happened to the payment, to tell the partner (<see cref="News.PaymentNews"/>). Null if nobody has to look:
+    /// the payment has its last answer, or the partner wants no messages.
+    /// </summary>
+    public DateTimeOffset? LookAt { get; init; }
+
     private static IDataProtector ProtectorOf(IDataProtectionProvider protection, string partner, string reference) =>
         protection.CreateProtector("bank-gateway.payment-orders", partner, reference);
 

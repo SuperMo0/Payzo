@@ -15,6 +15,11 @@ import local-only/*.caddy
 # People, with their browser. In the cloud, the load balancer in front handles HTTPS.
 :8090 {
 	encode zstd gzip
+	# A slash in disguise (%2F): Caddy takes it for a slash and the gateway doesn't. With a "/../" behind it, it would lead to what is only for servers.
+	@disguised expression `{http.request.uri}.matches("(?i)^[^?]*%2f")`
+	handle @disguised {
+		respond 404
+	}
 	@pages path /authorize /test-account /link-problem /_content/*
 	handle @pages {
 		request_body {

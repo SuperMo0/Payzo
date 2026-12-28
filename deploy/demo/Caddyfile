@@ -20,6 +20,12 @@
 	reverse_proxy test-bank:8090
 }
 
+# The door at which the test bank tells Payzo what happened to a payment. compose.yaml doesn't publish this port, so nobody reaches it from the
+# internet.
+https://{$PAYZO_HOST}:8444 {
+	reverse_proxy web:8081
+}
+
 # Only for the check in compose.yaml.
 http://localhost:2020 {
 	respond 204

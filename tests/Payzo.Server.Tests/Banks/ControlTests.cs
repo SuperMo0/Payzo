@@ -120,6 +120,10 @@ public sealed class ControlTests(PayzoServer server) : PaymentsByHand(server)
         var found = Assert.Single(JsonElement.Parse(await answer.Content.ReadAsStringAsync(Cancelled)).EnumerateArray());
         Assert.Equal(("jasmine", payer.Account, "overLimit"), (found.GetProperty("bank").GetString(), found.GetProperty("number").GetString(), found.GetProperty("told").GetProperty("refuses").GetString()));
 
+        // What goes wrong with the bank's own messages is said in the same way.
+        Assert.Equal(HttpStatusCode.NoContent, await PostAsync(controls, $"accounts/jasmine/{payer.Account}", """{"messages":"mixedUp"}"""));
+        Assert.Equal("MixedUp", await Server.AskAsync($"select messages from core.behaviours where account_number = '{payer.Account}'", "test_bank_core"));
+
         // Each control replaces the one before. An empty one takes it back.
         Assert.Equal(HttpStatusCode.NoContent, await PostAsync(controls, $"accounts/jasmine/{payer.Account}", """{"saysArrived":false}"""));
         var payment = new Payment(payer.Account, other.Account, "100.00");
@@ -185,7 +189,8 @@ public sealed class ControlTests(PayzoServer server) : PaymentsByHand(server)
         var account = await OpenAsync();
 
         foreach (var wrong in (string[])[
-            """{"refuse":"overLimit"}""", """{"refuses":"booked"}""", """{"waitsSeconds":-1}""", """{"givesBack":{"afterSeconds":-1}}""", """{"givesBack":{"reason":"closed"}}""", "nonsense"])
+            """{"refuse":"overLimit"}""", """{"refuses":"booked"}""", """{"waitsSeconds":-1}""", """{"givesBack":{"afterSeconds":-1}}""", """{"givesBack":{"reason":"closed"}}""",
+            """{"messages":"sometimes"}""", "nonsense"])
         {
             Assert.Equal((wrong, HttpStatusCode.BadRequest), (wrong, await PostAsync(controls, $"accounts/jasmine/{account}", wrong)));
         }

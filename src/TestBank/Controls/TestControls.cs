@@ -17,8 +17,29 @@ namespace TestBank.Controls;
 /// False if the bank never says that money has arrived. Of its payers it then says only that the money has left (ACSC). To leave a
 /// payment without an answer whether it arrived, tell both accounts, because Payzo asks both banks.
 /// </param>
+/// <param name="Messages">
+/// What goes wrong with the messages that the bank sends by itself about this account. Those about the recipient's account come from the recipient's
+/// bank, so for all messages of a payment tell both.
+/// </param>
 internal sealed record Wish(
-    [property: Range(0, 3_600)] int WaitsSeconds = 0, Refusal? Refuses = null, GivesBack? GivesBack = null, bool IsSilent = false, bool SaysArrived = true);
+    [property: Range(0, 3_600)] int WaitsSeconds = 0, Refusal? Refuses = null, GivesBack? GivesBack = null, bool IsSilent = false, bool SaysArrived = true,
+    MessageTrouble? Messages = null);
+
+/// <summary>What <see cref="UnkindMessenger"/> does with a message.</summary>
+internal enum MessageTrouble
+{
+    /// <summary>It comes a second time right after the first.</summary>
+    Twice,
+
+    /// <summary>What happened first is told last.</summary>
+    MixedUp,
+
+    /// <summary>It comes a minute and a half later.</summary>
+    Late,
+
+    /// <summary>It never comes, and the bank believes that it did.</summary>
+    Never,
+}
 
 /// <summary>What the bank can say no with. The app explains each to the person.</summary>
 internal enum Refusal
@@ -78,11 +99,12 @@ internal sealed class TestControls(CoreDbContext books, TimeProvider time)
 
         await books.Database.ExecuteSqlAsync(
             $"""
-            insert into core.behaviours (bank, account_number, waits_seconds, refuses, gives_back_after_seconds, gives_back_reason, is_silent, says_arrived)
-            values ({bank}, {account}, {wish.WaitsSeconds}, {wish.Refuses?.ToString()}, {wish.GivesBack?.AfterSeconds}, {wish.GivesBack?.Reason}, {wish.IsSilent}, {wish.SaysArrived})
+            insert into core.behaviours (bank, account_number, waits_seconds, refuses, gives_back_after_seconds, gives_back_reason, is_silent, says_arrived, messages)
+            values ({bank}, {account}, {wish.WaitsSeconds}, {wish.Refuses?.ToString()}, {wish.GivesBack?.AfterSeconds}, {wish.GivesBack?.Reason}, {wish.IsSilent}, {wish.SaysArrived}, {wish.Messages?.ToString()})
             on conflict (bank, account_number) do update set
               waits_seconds = excluded.waits_seconds, refuses = excluded.refuses, gives_back_after_seconds = excluded.gives_back_after_seconds,
-              gives_back_reason = excluded.gives_back_reason, is_silent = excluded.is_silent, says_arrived = excluded.says_arrived
+              gives_back_reason = excluded.gives_back_reason, is_silent = excluded.is_silent, says_arrived = excluded.says_arrived,
+              messages = excluded.messages
             """,
             cancellationToken);
         return true;
@@ -125,7 +147,7 @@ internal sealed class TestControls(CoreDbContext books, TimeProvider time)
     }
 
     private static Wish ToWish(Behaviour told) => new(
-        told.WaitsSeconds, (Refusal?)told.Refuses, told.GivesBackAfterSeconds is { } after ? new(after, told.GivesBackReason!) : null, told.IsSilent, told.SaysArrived);
+        told.WaitsSeconds, (Refusal?)told.Refuses, told.GivesBackAfterSeconds is { } after ? new(after, told.GivesBackReason!) : null, told.IsSilent, told.SaysArrived, told.Messages);
 }
 
 internal enum ReturnOutcome

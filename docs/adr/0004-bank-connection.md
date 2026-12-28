@@ -129,7 +129,7 @@ Payzo keeps every message about a payment as it came, encrypted, with the public
 
 A bank that has news of a payment tells Payzo, so that nobody has to wait for Payzo's next question: money left, arrived or came back (`camt.054`), or the payment has another status now (`pain.002`). **The message ends nothing and books nothing. It only makes Payzo ask,** and only the answer to that question counts (ADR 0005). So a message that is false, late, twice, never there or in the wrong order can't lead to an ending or to an entry in the books. One thing stays of it: a bank knows this payment. So nobody believes any more that the payer's bank never had it, and Payzo doesn't say "not sent" because of that (ADR 0005).
 
-It is the same signed JWT as every other message, sent with `POST` to `/api/v1/bank-messages/{connection}` as `application/jwt`. Nobody signs in there: the signature is the proof. The people's address of the app doesn't lead there (`web/Caddyfile`). **No other address does either yet, and no test bank sends anything:** both come with the second half of this part of #36.
+It is the same signed JWT as every other message, sent with `POST` to `/api/v1/bank-messages/{connection}` as `application/jwt`. Nobody signs in there: the signature is the proof. The people's address of the app doesn't lead there. **The door has a port of its own** in `web/Caddyfile`, with this one path and nothing else. On a developer's computer and in the demo nothing publishes it, and besides Payzo's own containers only the test bank's network has a way there. #58 decides what stands in front of it in the cloud. `TRUSTED_PROXIES` has to name that, or every message seems to come from our own network, and false ones count for nobody.
 
 **Each message is about one payment** and names its UETR and its `EndToEndId`. A `camt.054` also names the account, the bank that has it (`Acct/Svcr/FinInstnId/Othr/Id`, as in our settings) and a reference of the bank for each line.
 
@@ -154,6 +154,26 @@ It is the same signed JWT as every other message, sent with `POST` to `/api/v1/b
 **Strangers and the bank's keys.** A stranger can write any key id into a message, and Payzo then looks whether the bank has a new key. That happens at most once in 5 minutes, for all strangers together. **The door has a list of keys of its own** (`PublishedKeys`, twice), so nothing that happens there touches the answers to our own questions, and a payment never waits because of strangers. At the door itself, they can delay a key that is really new by 5 minutes. The bank gets 503 meanwhile, with the time that is left, and its message is taken when it comes again.
 
 **Every look for keys ends after 5 seconds,** also if the connection dies in the middle of the answer. Whoever needs keys of the same bank meanwhile waits behind it, and shares what it brings, also if that is nothing. A set with more than 20 keys doesn't count, as if the bank had said nothing.
+
+### What the bank's side does
+
+Our gateway does all of this, so a bank that uses it has nothing to write (`src/BankGateway/README.md`).
+
+**It writes a message down before it sends it** (`gateway.news`, a so-called outbox). So none is lost if the program stops or Payzo is away. It is sent until Payzo says 204, each time with a new signature and the same number and text, a little later each time and for a week at most. Each copy of the gateway takes what is due with one statement that also reserves it, so two copies never send the same message at the same moment. If one stops before it has heard the answer, the message comes a second time, which does no harm.
+
+**No order waits for this.** The gateway doesn't write a message down in the request that brings an order, but looks beside it what has become of each payment, with the same code that answers Payzo's questions. So a message never says more than an answer. That finds a slow order too, for which nobody is waiting any more, and an order that was booked right before the program stopped. The looks end in the same transaction that writes the last message down, so one doesn't happen without the other.
+
+- **At first it looks every second,** and then less and less often: never sooner than after a sixtieth of the time that the order has waited in the bank, or a tenth once the money has left. It stops after the last answer, once the recipient's bank shows the money too if it has the same gateway, or after an hour in which nothing more came.
+- **What comes later** stands in the bank's list of the day (`ListDayAsync`), which it reads every five minutes. Money that comes back after days is found there, and so is an arrival that the payer's bank learns of hours later. What was booked before a gateway began to speak is no news.
+- **429 and 503 with `Retry-After` hold for everything that waits for Payzo,** and not only for the message that got it. A copy never has more than ten messages on their way. So when a bank changes its key at once and Payzo may not look for it yet, two copies cause at most 20 messages at once that Payzo can't check. That is below the 30 in a minute that one address may send. The others wait, and none is lost.
+- **What is new goes first.** After a day on which Payzo was away, thousands of messages can wait, about payments that nobody watches any more. Those come at most four in a second from each copy, so 5,000 take about 20 minutes. That stays below the 600 in a minute that Payzo takes from a bank, and a payment that was approved just now is told at once.
+- **After 400 a message isn't sent again,** except after `wrong-time`, which the clock of a server can cause. Somebody at the bank has to look, and the log says so.
+
+It uses what the gateway has already: PostgreSQL, and Quartz for the looks. **CAP**, which Payzo's own servers use for events (ADR 0011), brings its messages to a broker such as Kafka, and every bank would have to run one. **Wolverine** can bring messages over HTTP from an outbox, but in its own format or as CloudEvents. The signed text that never changes, the number and `Retry-After` would still be ours to write, and it brings a framework for the whole program and 11 tables (ADR 0011).
+
+**The bank shows Payzo no certificate here,** because the signature says who it is. #58 and #59 look at that again for real banks.
+
+### The keys of whoever speaks
 
 **Which keys a bank has signed with** goes into the audit log (ADR 0006): the fingerprint of each (RFC 7638), together with the first message that it has checked. Then a bank can't say years later that a key was never its own.
 

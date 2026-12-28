@@ -23,4 +23,5 @@ COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /web/apps/payzo/dist /srv
 # A user without root rights. Caddy keeps nothing on disk here: no certificates, and no saved settings.
 USER 65532:65532
-EXPOSE 8080
+# People, and banks.
+EXPOSE 8080 8081

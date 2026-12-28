@@ -46,7 +46,8 @@ public interface ICoreSystem
 
     /// <summary>
     /// Lists what was booked through the gateway on one day, by the bank's own calendar, the oldest first. An earlier payment is
-    /// among it if something of it came back on that day.
+    /// among it if something of it came back on that day. If a partner hears by itself what happens to its payments, the gateway asks for this every
+    /// few minutes.
     /// </summary>
     Task<IReadOnlyList<Booking>> ListDayAsync(DateOnly day, CancellationToken cancellationToken);
 

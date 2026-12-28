@@ -1,5 +1,6 @@
 using BankGateway.CoreSystem;
 using Microsoft.EntityFrameworkCore;
+using TestBank.Controls;
 
 namespace TestBank.Core;
 
@@ -76,6 +77,7 @@ internal class CoreDbContext : DbContext
         behaviour.HasOne<BankAccount>().WithMany().HasForeignKey(one => new { one.Bank, one.AccountNumber }).OnDelete(DeleteBehavior.Cascade);
         behaviour.Property(one => one.Refuses).HasConversion<string>();
         behaviour.Property(one => one.GivesBackReason).HasMaxLength(4);
+        behaviour.Property(one => one.Messages).HasConversion<string>();
 
         var limit = modelBuilder.Entity<DailyLimit>().ToTable("daily_limits");
         limit.HasKey(one => one.Bank);
@@ -202,7 +204,7 @@ internal sealed class ReturnedMoney
 }
 
 /// <summary>
-/// How the bank behaves with the payments of one account, if somebody has told it to (<see cref="Controls.TestControls"/>). Without
+/// How the bank behaves with the payments of one account, if somebody has told it to (<see cref="TestControls"/>). Without
 /// the controls nobody reads this.
 /// </summary>
 internal sealed class Behaviour
@@ -227,6 +229,9 @@ internal sealed class Behaviour
 
     /// <summary>Whether the bank says that money has arrived. If not, it says of its payers only that it has left.</summary>
     public required bool SaysArrived { get; init; }
+
+    /// <summary>What goes wrong with the messages that the bank sends by itself. Null if nothing does.</summary>
+    public required MessageTrouble? Messages { get; init; }
 }
 
 /// <summary>

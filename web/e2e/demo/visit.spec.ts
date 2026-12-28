@@ -101,4 +101,17 @@ test("nobody reaches what is behind the demo", async ({ request, baseURL }) => {
     `${bank.origin}/keys-of-payzo`,
   ])
     expect((await request.get(address)).status(), address).toBe(404)
+
+  // The door for banks: not at the address for people, and its own port can't be reached.
+  const message = {
+    data: "a.b.c",
+    headers: { "Content-Type": "application/jwt" },
+  }
+  const door = "/api/v1/bank-messages/test-banks"
+  expect((await request.post(door, message)).status()).toBe(404)
+  const inside = new URL(door, baseURL)
+  inside.port = "8444"
+  await expect(
+    request.post(inside.href, { ...message, timeout: 10_000 }),
+  ).rejects.toThrow(/ECONNREFUSED|[Tt]imeout|timed out/)
 })

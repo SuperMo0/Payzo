@@ -14,7 +14,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | QR codes are read strictly: format, checksum, length, and nothing in them that we don't write | 1.3.3, 2.2.1 | #41 | `QrCodeFormatTests.cs`, with EMVCo's own example; `QrCodeTests.cs`; `scan.spec.ts`: other codes open nothing and never leave the phone |
 | Bank messages are checked against their schema, with external entities off | 1.5.1 | #32, #34, #36 | `BalanceMessageTests.cs`, for balances; `PaymentCodeTests.cs` and `PaymentGatewayTests.cs`, for payments; `BankDoorTests.cs`, for what a bank says by itself, also with a DTD |
 | The server checks every field again, and refuses fields it doesn't know | 2.2.1, 2.2.2, 15.3.3 | every ticket | `ErrorTests.cs`, and the tests of each endpoint |
-| A payment's steps happen in order, and each once | 2.3.1 | #34, #36 | `BankNewsCourseTests.cs`, for messages of banks in any order; `VerdictTests.cs`, `SlowPaymentTests.cs`, `EndingTests.cs`, `LedgerTests.cs`, `unanswered.spec.ts` |
+| A payment's steps happen in order, and each once | 2.3.1 | #34, #36 | `BankNewsCourseTests.cs`, for messages of banks in any order, and `BankSpeaksTests.cs`, with the test bank itself; `VerdictTests.cs`, `SlowPaymentTests.cs`, `EndingTests.cs`, `LedgerTests.cs`, `unanswered.spec.ts` |
 | Limits hold, also for 50 payments at the same moment | 2.3.2, 2.3.4, 15.4.2 | #37 | `SendingLimitTests.cs` |
 | A payment is saved whole or not at all | 2.3.3 | #34 | `PayTests.cs`, `CarryingTests.cs` |
 | Money moves in entries that add up to zero, one after the other, and the database refuses to change one | 2.3.3, 15.4.2 | #34 | `LedgerTests.cs`, `LedgerExampleTests.cs` |
@@ -37,8 +37,8 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
 | Plain HTTP is refused, not redirected | 4.1.2 | #58 | |
-| Bank messages are signed one by one | 4.1.5 | #32, #34, #36 | `SignedQuestionTests.cs`, `SignedMessageTests.cs`, for balances; `SignedPaymentTests.cs`, for orders and questions; `BankDoorTests.cs`, for what a bank says by itself |
-| A proxy in front can't be fooled about who is asking | 4.1.3, 15.3.4 | #29, #30, #58 | `ClientAddress.cs`, `web/Caddyfile`, `CodeLimitTests.cs` |
+| Bank messages are signed one by one | 4.1.5 | #32, #34, #36 | `SignedQuestionTests.cs`, `SignedMessageTests.cs`, for balances; `SignedPaymentTests.cs`, for orders and questions; `BankDoorTests.cs` and `NewsTests.cs`, for what a bank says by itself |
+| A proxy in front can't be fooled about who is asking | 4.1.3, 15.3.4 | #29, #30, #36, #58 | `ClientAddress.cs`, `web/Caddyfile`, `CodeLimitTests.cs`; `bank-door.spec.ts`, for the door for banks |
 
 ## Files (V5)
 
@@ -115,7 +115,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | It is never in an address | 14.2.1 | every ticket | `personal-data.spec.ts`, `LinkTests.cs`, `paying.spec.ts`; `QrCodeTests.cs`: what was scanned is in no log either |
 | Account numbers, and for staff also names, are masked until there is a reason | 14.2.6 | #34, #45 | `PayTests.cs`: only the last four digits, and only of one's own |
 | Answers aren't stored, and nothing personal stays in the browser, or on the screen of a locked app | 14.3.1 to 14.3.3 | #28, #31, #32, #39, #41, #60 | `offline.spec.ts`, `session.spec.ts`, `lock.spec.ts`, `balance.spec.ts`, `paying.spec.ts`; `switching-on.spec.ts` and `receipts.spec.ts`, for the addresses of phones and email addresses; `arrivals.spec.ts`, for money that arrives; `my-code.spec.ts` and `scan.spec.ts`, for QR codes and the camera |
-| A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #33, #39, #44, #61 | `UnusedPermissionTests.cs` and `RemoveAccountTests.cs`, for the tokens of bank accounts; `EmailTroubleTests.cs`, for email addresses that nobody confirms |
+| A written time for how long each kind is kept, and a job that deletes it | 14.1.1, 14.1.2, 14.2.7 | #33, #36, #39, #44, #61 | `UnusedPermissionTests.cs` and `RemoveAccountTests.cs`, for the tokens of bank accounts; `EmailTroubleTests.cs`, for email addresses that nobody confirms; `NewsTests.cs`, for what the test bank has told Payzo |
 
 ## Our code and its parts (V15)
 

@@ -20,6 +20,14 @@ function ask(address: string, ...options: string[]) {
   }
 }
 
+/** Brings something to Payzo's program in front, at one of its ports. The path goes out as it is written, and a browser would tidy it first. */
+const knock = (port: number, path: string, method = "--post-data=a.b.c") =>
+  ask(
+    `http://127.0.0.1:${port}${path}`,
+    "--header=Content-Type: application/jwt",
+    method,
+  )
+
 test("only what people need is behind the door for people, also for whoever writes a certificate into a header", () => {
   const certificate = readFileSync(
     resolve(
@@ -47,6 +55,9 @@ test("only what people need is behind the door for people, also for whoever writ
     "payment-status",
     "revoke",
     "health",
+    // The program in front and the one behind it don't read a slash in disguise in the same way.
+    "_content/x%2Fy/../../userinfo",
+    "_content/x%2fy/%2e%2e/%2E%2E/.well-known/openid-configuration",
   ])
     expect(ask(`http://test-bank:8090/${path}`, header), path).toContain(
       "404 Not Found",
@@ -115,10 +126,8 @@ test("no door of the bank leads to the controls that make it difficult", () => {
   ])
 })
 
-test("the address of the app doesn't lead to the door at which banks bring messages", async ({
-  request,
-}) => {
-  // The server behind it has that door: it would say that this isn't a message.
+test("the address of the app doesn't lead to the door at which banks bring messages", () => {
+  // The server behind it has that door: it would say that this isn't a message (400).
   for (const path of [
     "/api/v1/bank-messages/test-banks",
     "/api/v1/bank-messages/test-banks/",
@@ -128,14 +137,59 @@ test("the address of the app doesn't lead to the door at which banks bring messa
     "/api/v1//bank-messages/test-banks",
     "/api/v1/x/../bank-messages/test-banks",
     "/api/v1/bank-links/%2e%2e/bank-messages/test-banks",
-  ]) {
-    const answer = await request.post(path, {
-      data: "a.b.c",
-      headers: { "Content-Type": "application/jwt" },
-    })
-    expect(answer.status(), path).toBe(404)
-    expect(await answer.text(), path).not.toContain("/problems/")
+    "/api/v1/x%2Fy/../bank-messages/test-banks",
+    "/api/x%2fy/%2e%2E/v1/bank-messages/test-banks",
+  ])
+    expect(knock(8080, path), path).toContain("404 Not Found")
+  // A slash in disguise is fine where it belongs.
+  expect(
+    knock(8080, "/api/v1/session?from=%2Fpay", "--header=Accept: */*"),
+  ).toContain('"isSignedIn":false')
+})
+
+test("the door for banks has a port of its own, which leads nowhere else and isn't published", () => {
+  // From inside of the container, because nobody else reaches it.
+  const door = "/api/v1/bank-messages/test-banks"
+  expect(knock(8081, door)).toContain("400 Bad Request")
+  expect(knock(8081, "/api/v1/bank-messages/no-bank")).toContain(
+    "404 Not Found",
+  )
+  expect(knock(8081, door, "--header=Accept: */*"), "GET").toContain(
+    "404 Not Found",
+  )
+  for (const path of [
+    "/",
+    "/api/v1/session/unlock",
+    "/api/v1/bank-keys",
+    "/api/v1/bank-messages/../session/unlock",
+    "/api/v1/bank-messages/%2e%2e/session/unlock",
+    "/api/v1/bank-messages/x%2Fy%2Fz/../../session/unlock",
+    "/health/ready",
+  ])
+    expect(knock(8081, path), path).toContain("404 Not Found")
+
+  const { services } = JSON.parse(compose("config", "--format", "json")) as {
+    services: Record<string, { ports?: { target: number }[] }>
   }
+  expect(services.web?.ports?.map((port) => port.target)).toEqual([8080])
+})
+
+test("false messages for the door for banks count for the address they come from", () => {
+  // As a program in front of the door would say it. More than twice as many as one address may send in a minute, because a new minute can begin.
+  const from = (address: string, times: number) =>
+    compose(
+      ...["exec", "-T", "web", "sh", "-c"],
+      `for i in $(seq ${times}); do
+        wget -S -O- --header 'Content-Type: application/jwt' --header 'X-Forwarded-For: ${address}' --post-data=a.b.c http://127.0.0.1:8081/api/v1/bank-messages/test-banks 2>&1 | grep -o 'HTTP/1.1 [0-9]*' | head -1
+      done`,
+    ).split("\n")
+  // Another one in each run, because the last run may have been in the same minute.
+  const last = Math.floor(Math.random() * 254) + 1
+  const answers = from(`203.0.113.${last}`, 65)
+
+  expect(answers[0]).toBe("HTTP/1.1 400")
+  expect(answers).toContain("HTTP/1.1 429")
+  expect(from(`198.51.100.${last}`, 1)).toEqual(["HTTP/1.1 400"])
 })
 
 test("a control for an account that nobody has says so", () => {

@@ -3,6 +3,7 @@ using BankGateway.CoreSystem;
 using BankGateway.Database;
 using BankGateway.Linking;
 using BankGateway.Messages;
+using BankGateway.News;
 using BankGateway.Protection;
 using BankGateway.Settings;
 using BankMessages;
@@ -33,6 +34,12 @@ public static class GatewayExtensions
     /// <summary>What the tokens are for. Only this gateway takes them.</summary>
     internal const string Audience = "bank";
 
+    /// <summary>
+    /// The name of the HTTP client that brings partners what the gateway tells them by itself. A program can put handlers around it, as the test bank
+    /// does. It must never replace the one inside, which follows no redirects: these messages have account numbers in them.
+    /// </summary>
+    public const string MessagesClient = "messages-to-partners";
+
     /// <param name="signInScheme">
     /// The bank's own page, where a customer signs in and chooses an account: any ASP.NET Core authentication scheme that
     /// answers with the reference of the new link (<see cref="SignInRequest.LinkClaim"/>). The gateway challenges it with
@@ -55,6 +62,8 @@ public static class GatewayExtensions
 
         // Below this, OpenIddict logs what partners ask for, and that has phone numbers in it.
         builder.Logging.AddFilter("OpenIddict", LogLevel.Warning);
+        // The gateway looks for something to tell every second, and otherwise each look would be in the log.
+        builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
 
         AddLinking(services, isDevelopment: builder.Environment.IsDevelopment());
         AddMessages(services);
@@ -168,9 +177,24 @@ public static class GatewayExtensions
             client.Timeout = TimeSpan.FromSeconds(2); // a person is waiting for the partner's app
             client.MaxResponseContentBufferSize = 64 * 1024;
         }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false }); // only to the address in the settings
-        services.AddQuartz(quartz => quartz.ScheduleJob<ForgetAnswers>(trigger => trigger
-            .StartNow().WithSimpleSchedule(schedule => schedule.WithInterval(ForgetAnswers.Every).RepeatForever())));
+        services.AddHttpClient(MessagesClient, client =>
+        {
+            client.Timeout = NewsSender.Patience;
+            client.MaxResponseContentBufferSize = 64 * 1024;
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddSingleton<NewsSender>();
+        services.AddSingleton<PaymentNews>();
+        services.AddQuartz(quartz =>
+        {
+            Run<ForgetAnswers>(quartz, ForgetAnswers.Every);
+            Run<TellPartners>(quartz, TellPartners.Every);
+            Run<LookThroughDays>(quartz, LookThroughDays.Every);
+        });
         services.AddQuartzHostedService();
+
+        static void Run<TJob>(IQuartzBuilder quartz, TimeSpan every)
+            where TJob : IJob =>
+            quartz.ScheduleJob<TJob>(trigger => trigger.StartNow().WithSimpleSchedule(schedule => schedule.WithInterval(every).RepeatForever()));
     }
 
     /// <summary>Takes a partner's certificate from the connection, or from the program in front that checked it.</summary>

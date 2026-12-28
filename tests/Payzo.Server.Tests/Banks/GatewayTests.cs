@@ -431,13 +431,14 @@ public sealed class GatewayTests(PayzoServer server)
             ("Gateway:Partners:0:Certificates:0", KeysTests.ForDevelopment["BankConnection"]!), // the tests have another one
         ];
 
-        var said = server.Bank.RefusesToStartInProduction([.. copied, ("Gateway:PublicAddress", "http://bank.example/")]);
+        var said = server.Bank.RefusesToStartInProduction([.. copied, ("Gateway:PublicAddress", "http://bank.example/"), ("Gateway:Partners:0:MessagesAddress", "http://partner.example/news")]);
 
         Assert.Contains("Gateway:Keys:Signing:0 is one of the public ones for a developer's own computer.", said, StringComparison.Ordinal);
         Assert.Contains("Gateway:Keys:Encryption:0 is one of the public ones for a developer's own computer.", said, StringComparison.Ordinal);
         Assert.Contains("Gateway:Partners: a certificate of payzo is one of the public ones", said, StringComparison.Ordinal);
         Assert.Contains("Gateway:PublicAddress has to begin with https.", said, StringComparison.Ordinal);
         Assert.Contains("Gateway:Partners: the KeysAddress of payzo has to begin with https.", said, StringComparison.Ordinal);
+        Assert.Contains("Gateway:Partners: the MessagesAddress of payzo has to begin with https.", said, StringComparison.Ordinal);
         Assert.DoesNotContain("PRIVATE KEY", said, StringComparison.Ordinal);
     }
 

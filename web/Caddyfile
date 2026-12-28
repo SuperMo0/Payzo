@@ -11,6 +11,40 @@
 	}
 }
 
+# The copies of the server. In the braces after "import servers" stands what only one of the doors below needs.
+(servers) {
+	reverse_proxy {$API_SERVERS} {
+		lb_policy round_robin
+		# When a copy doesn't answer, try the other one. Caddy repeats a request that was already
+		# sent only if it is a GET, so nobody pays twice because of this.
+		lb_retries 2
+		{block}
+		transport http {
+			dial_timeout 2s
+		}
+		# Who is asking, as Caddy sees it. Whatever the request itself says about that is gone, unless it comes from
+		# TRUSTED_PROXIES. Behind a load balancer that has to be set, or everybody seems to come from the balancer.
+		header_up X-Forwarded-For {client_ip}
+	}
+}
+
+# The API's errors have one format (RFC 9457), and those from here do too.
+(problems) {
+	# A request that is too large:
+	handle_errors 413 {
+		@api path /api/*
+		header @api Content-Type application/problem+json
+		respond @api `{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.14","title":"Content Too Large","status":413}` 413
+	}
+
+	# No server answered:
+	handle_errors 502 503 504 {
+		@api path /api/*
+		header @api Content-Type application/problem+json
+		respond @api `{"type":"https://tools.ietf.org/html/rfc9110#section-15.6.4","title":"Service Unavailable","status":503}` 503
+	}
+}
+
 :8080 {
 	encode zstd gzip
 
@@ -38,7 +72,14 @@
 	@https header X-Forwarded-Proto https
 	header @https Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
-	# The door for banks (docs/adr/0004-bank-connection.md). People have no business there, so it isn't at their address.
+	# A slash in disguise (%2F): Caddy takes it for a slash and the servers don't. So with a "/../" behind it, the two would read different addresses,
+	# and somebody could get past what stands here. No address of ours has one.
+	@disguised expression `{http.request.uri}.matches("(?i)^[^?]*%2f")`
+	handle @disguised {
+		respond 404
+	}
+
+	# The door for banks is below, at a port of its own. People have no business there, so it isn't at their address.
 	handle /api/v1/bank-messages/* {
 		header Content-Type application/problem+json
 		respond `{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.5","title":"Not Found","status":404}` 404
@@ -51,19 +92,9 @@
 		request_body {
 			max_size 64KiB
 		}
-		reverse_proxy {$API_SERVERS} {
-			lb_policy round_robin
-			# When a copy doesn't answer, try the other one. Caddy repeats a request that was already
-			# sent only if it is a GET, so nobody pays twice because of this.
-			lb_retries 2
+		import servers {
 			health_uri /health/live
 			health_interval 2s
-			transport http {
-				dial_timeout 2s
-			}
-			# Who is asking, as Caddy sees it. Whatever the request itself says about that is gone, unless it comes from
-			# TRUSTED_PROXIES. Behind a load balancer that has to be set, or everybody seems to come from the balancer.
-			header_up X-Forwarded-For {client_ip}
 		}
 	}
 
@@ -111,17 +142,30 @@
 		}
 	}
 
-	# The API's errors have one format (RFC 9457), and those from here do too. A request that is too large:
-	handle_errors 413 {
-		@api path /api/*
-		header @api Content-Type application/problem+json
-		respond @api `{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.14","title":"Content Too Large","status":413}` 413
-	}
+	import problems
+}
 
-	# No server answered:
-	handle_errors 502 503 504 {
-		@api path /api/*
-		header @api Content-Type application/problem+json
-		respond @api `{"type":"https://tools.ietf.org/html/rfc9110#section-15.6.4","title":"Service Unavailable","status":503}` 503
+# The door for banks (docs/adr/0004-bank-connection.md): what they say by themselves comes in here, and nothing else does. The signature on the
+# message is the proof, so whoever puts this port on the internet needs no more than HTTPS in front of it. TRUSTED_PROXIES has to name whatever
+# stands there. Otherwise all messages seem to come from our own network, and false ones count for nobody.
+:8081 {
+	@message {
+		method POST
+		path_regexp connection ^/api/v1/bank-messages/([A-Za-z0-9-]+)$
 	}
+	handle @message {
+		# Written anew, so that the servers read the same address that was looked at here.
+		rewrite * /api/v1/bank-messages/{re.connection.1}
+		# The server has the same limit (TakeBankMessage.cs).
+		request_body {
+			max_size 64KiB
+		}
+		# Without the checks above, which would come twice as often then. A bank brings its message again.
+		import servers {
+		}
+	}
+	handle {
+		respond 404
+	}
+	import problems
 }

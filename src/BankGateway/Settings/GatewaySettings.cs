@@ -49,6 +49,9 @@ public sealed class GatewaySettings
 
     internal PartnerSettings FindPartner(string? id) => Partners.Single(partner => partner.Id == id);
 
+    /// <summary>The ids of the partners that hear by themselves what happens to their payments.</summary>
+    internal string[] PartnersToTell => [.. Partners.Where(partner => partner.MessagesAddress is not null).Select(partner => partner.Id)];
+
     internal sealed class Validator(IHostEnvironment environment) : IValidateOptions<GatewaySettings>
     {
         private const string ClientAuthentication = "1.3.6.1.5.5.7.3.2";
@@ -79,6 +82,7 @@ public sealed class GatewaySettings
                from address in partner.ReturnAddresses
                select ($"Partners: a return address of {partner.Id}", (Uri?)address),
             .. options.Partners.Select(partner => ($"Partners: the KeysAddress of {partner.Id}", partner.KeysAddress)),
+            .. options.Partners.Select(partner => ($"Partners: the MessagesAddress of {partner.Id}", partner.MessagesAddress)),
         ];
 
         private bool IsSafe(Uri address) => address.IsAbsoluteUri && (address.Scheme == Uri.UriSchemeHttps || environment.IsDevelopment());
@@ -152,6 +156,12 @@ public sealed class PartnerSettings
 
     /// <summary>Where the partner publishes the keys that check its signatures (a key set, RFC 7517). The gateway asks there, and nowhere else.</summary>
     public Uri? KeysAddress { get; init; }
+
+    /// <summary>
+    /// Where the partner wants to hear by itself that something has happened to a payment. The gateway brings its messages there, and nowhere else.
+    /// Null if the partner wants none. Then nothing is written down for it either.
+    /// </summary>
+    public Uri? MessagesAddress { get; init; }
 }
 
 /// <summary>A name or a sentence in both languages.</summary>

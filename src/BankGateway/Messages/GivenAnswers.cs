@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using BankGateway.Database;
+using BankGateway.News;
 using BankMessages;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -72,7 +73,7 @@ internal sealed class GivenAnswers(GatewayDbContext database, IDataProtectionPro
     }
 }
 
-/// <summary>Deletes the answers whose questions don't count any more.</summary>
+/// <summary>Deletes the answers whose questions don't count any more, and what partners were told by itself some time ago.</summary>
 internal sealed class ForgetAnswers(GatewayDbContext database, TimeProvider time) : IJob
 {
     public static readonly TimeSpan Every = TimeSpan.FromMinutes(5);
@@ -81,5 +82,6 @@ internal sealed class ForgetAnswers(GatewayDbContext database, TimeProvider time
     {
         var now = time.GetUtcNow();
         await database.GivenAnswers.Where(answer => answer.ForgetAt < now).ExecuteDeleteAsync(cancellationToken);
+        await database.News.Where(item => item.NotedAt < now - NewsItem.KeptFor).ExecuteDeleteAsync(cancellationToken);
     }
 }

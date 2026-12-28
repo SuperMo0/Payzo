@@ -50,6 +50,7 @@ x-test-bank: &test-bank
     Gateway__Partners__0__Name__En: Payzo
     Gateway__Partners__0__ReturnAddresses__0: https://${PAYZO_HOST}/bank-link/test-banks
     Gateway__Partners__0__KeysAddress: https://${PAYZO_HOST}/api/v1/bank-keys
+    Gateway__Partners__0__MessagesAddress: https://${PAYZO_HOST}:8444/api/v1/bank-messages/test-banks
   env_file:
     - ${PAYZO_SETTINGS}/test-bank.env
 
@@ -81,7 +82,8 @@ services:
     depends_on: [web, test-bank]
     networks:
       default:
-      # The test bank asks here for Payzo's public keys, at Payzo's own address, and needn't go out to the internet for it.
+      # The test bank asks here for Payzo's public keys, at Payzo's own address, and needn't go out to the internet for it. It also brings its
+      # messages here, to port 8444, which isn't among those above.
       test-bank:
         aliases: ["${PAYZO_HOST}"]
 

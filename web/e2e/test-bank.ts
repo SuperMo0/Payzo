@@ -19,6 +19,8 @@ export type Wish = {
   isSilent?: boolean
   /** With false, the bank never says that money arrived. Tell both accounts, and a payment stays "settled". */
   saysArrived?: boolean
+  /** What goes wrong with the messages that the bank sends by itself about this account. */
+  messages?: "twice" | "mixedUp" | "late" | "never"
 }
 
 export type BankAccount = { bank: string; number: string; told?: Wish | null }
