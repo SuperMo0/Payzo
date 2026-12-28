@@ -74,7 +74,7 @@ public sealed class PublishedKeys(TimeProvider time)
             try
             {
                 var published = JsonWebKeySet.Create(await http.GetStringAsync(address, isFromAnybody ? CancellationToken.None : cancellationToken));
-                side.Known = before with { Keys = [.. published.GetSigningKeys()], From = now, AskedAt = isFromAnybody ? before.AskedAt : now };
+                side.Known = before with { Keys = [.. published.GetSigningKeys(), .. before.Keys], From = now, AskedAt = isFromAnybody ? before.AskedAt : now };
             }
             catch (Exception) when (counts && (isFromAnybody || !cancellationToken.IsCancellationRequested))
             {

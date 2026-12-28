@@ -20,6 +20,7 @@ internal sealed partial class GatewayConnection
             return new(MessageOutcome.NotFromThisBank);
         }
 
+        _ = await limits.TakeAsync($"bank-messages/{gateway.Id}", settings.Value.MostMessagesAMinute, OneMinute);
         OpenedMessage opened;
         try
         {

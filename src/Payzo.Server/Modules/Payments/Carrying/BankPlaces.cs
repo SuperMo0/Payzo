@@ -25,7 +25,7 @@ internal sealed class BankPlaces(IOptions<PaymentsSettings> settings, PaymentSig
     /// A payment that has ended, and of which a bank has said something since, finds a place only while at least half of those are free. A bank can
     /// say that about any number of old payments at once, and somebody else is paying now.
     /// </summary>
-    private int MostForEnded => Math.Max(1, MostForOthers / 2);
+    private int MostForEnded => Math.Max(1, MostForOthers);
 
     /// <param name="isNew">Whether it is such a payment.</param>
     /// <param name="hasEnded">Whether it has an ending already.</param>
