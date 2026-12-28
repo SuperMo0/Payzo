@@ -193,8 +193,8 @@ public sealed class BankNewsTests(PayzoServer server)
     }
 
     /// <summary>
-    /// The account was gone before anything was sent, so the payment ended as refused, and the approval is only seconds old. A bank that speaks
-    /// about it now makes Payzo ask. It must never make Payzo send.
+    /// The payment ended as refused before anything was sent, and the approval is only seconds old. By now, everything that it needs is there. A bank
+    /// that speaks about it makes Payzo ask. It must never make Payzo send.
     /// </summary>
     [Fact]
     public async Task A_payment_that_has_ended_is_asked_about_and_never_sent()
@@ -202,9 +202,7 @@ public sealed class BankNewsTests(PayzoServer server)
         await using var stage = Stage.Build(server);
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
         var payment = await payer.PayAsync(recipient, 75_000);
-        await stage.RemoveAccountAsync(payer);
-        Assert.Equal("refused", await stage.TurnAsync(payment));
-        Assert.Empty(stage.Messenger.AllOrders);
+        Assert.True(await stage.RefuseUnsentAsync(payment));
 
         Assert.Equal(HttpStatusCode.NoContent, (await stage.Http.TellAsync(stage.Sign(server, BankNews.MoneyMoved, BankNews.Write(await stage.ArrivedAsync(server, payment, recipient))))).Status);
 
@@ -453,6 +451,11 @@ public sealed class BankNewsTests(PayzoServer server)
         var atItsOwnDoor = BankNews.Sign(itsKey, other.Address.AbsoluteUri, stage.Clock.GetUtcNow(), BankNews.MoneyMoved, text);
         Assert.Equal(new(HttpStatusCode.NoContent, "", null), await stage.Http.TellAsync(atItsOwnDoor, TestBankServer.AnotherConnection));
         Assert.Equal($"DoesNotFit {payment}", await stage.KeptOfAsync(atItsOwnDoor));
+
+        var status = BankNews.Sign(
+            itsKey, other.Address.AbsoluteUri, stage.Clock.GetUtcNow(), BankNews.Status, await stage.StatusOfAsync(payment, payer, recipient, "RJCT", to: "jasmine"));
+        Assert.Equal(new(HttpStatusCode.NoContent, "", null), await stage.Http.TellAsync(status, TestBankServer.AnotherConnection));
+        Assert.Equal($"DoesNotFit {payment}", await stage.KeptOfAsync(status));
 
         var atTheOthersDoor = BankNews.Sign(itsKey, server.Bank.Address.AbsoluteUri, stage.Clock.GetUtcNow(), BankNews.MoneyMoved, text);
         Assert.Equal(HttpStatusCode.BadRequest, (await stage.Http.TellAsync(atTheOthersDoor)).Status);
