@@ -30,13 +30,13 @@ public sealed class VerdictTests
     [InlineData("checking", "ACCC", "", null, "Checking", "LinesDoNotFit")]
     [InlineData("checking", "ACCC", "-75000 -75000", null, "Checking", "LinesDoNotFit")]
     [InlineData("checking", "ACCC", "-7500000", null, "Checking", "LinesDoNotFit")]
-    [InlineData("checking", "ACCC", "-75000 30000", null, "Completed", "CameBackAfterTheEnd")]
-    [InlineData("checking", "ACCC", "-75000 9223372036854775807 9223372036854775807", null, "Completed", "CameBackAfterTheEnd")] // no sum is too much
+    [InlineData("checking", "ACCC", "-75000 30000", null, "Completed", null)]
+    [InlineData("checking", "ACCC", "-75000 9223372036854775807 9223372036854775807", null, "Completed", null)] // no sum is too much
     // Any but a refusal, one line out, and at the recipient's bank one line in.
     [InlineData("checking", "ACSP", "-75000", "75000", "Completed", null)]
     [InlineData("settled", "ACSC", "-75000", "75000", "Completed", null)]
     [InlineData("checking", "XXXX", "-75000", "75000", "Completed", null)]
-    [InlineData("checking", "ACSC", "-75000 30000", "75000 -30000", "Completed", "CameBackAfterTheEnd")]
+    [InlineData("checking", "ACSC", "-75000 30000", "75000 -30000", "Completed", null)]
     [InlineData("checking", "RJCT", "-75000", "75000", "Checking", null)]
     [InlineData("checking", "ACSC", "-75000", "74000", "Settled", null)]
     [InlineData("checking", "ACSP", "-75000", "74000", "Checking", "LinesDoNotFit")]

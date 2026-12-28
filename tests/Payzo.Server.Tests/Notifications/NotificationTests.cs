@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Payments;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Notifications;
@@ -121,6 +122,77 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         Assert.Equal(("أموال تجريبية: عادت إلى المرسل \u20667\u2069 ليرات", $"المال عند \u2068{payer.Name}\u2069 من جديد."), (never.Title, never.Body));
     }
 
+    /// <summary>
+    /// The payment stays "completed", so its state says nothing. Each part that comes back is a piece of news of its own, with what moved now and out of how
+    /// much. Each of the two hears of it once their own bank has said so, and nobody reads anything about the other one's.
+    /// </summary>
+    [Fact]
+    public async Task Each_part_that_comes_back_after_the_end_is_told_once_to_both_people()
+    {
+        var (payer, recipient, phone) = await _stage.NewPairAsync();
+        var phoneOfPayer = await _stage.SwitchOnAsync(payer);
+        var payment = await _stage.PayAsync(payer, recipient, 75_000);
+        await WorkerStage.GotAsync(phone);
+
+        await _stage.GoesBackAsync(payment, 30_000, sides: PaymentSide.Payer);
+        var first = Assert.Single(await WorkerStage.GotAsync(phoneOfPayer));
+        await _stage.IsBackHandledAsync(payment);
+        Assert.Single(phone.Got); // so far only that it had arrived
+        await _stage.GoesBackAsync(payment, 30_000, sides: PaymentSide.Recipient);
+        var firstThere = (await WorkerStage.GotAsync(phone, 2))[1];
+        await _stage.GoesBackAsync(payment, 10_050);
+        var (second, secondThere) = ((await WorkerStage.GotAsync(phoneOfPayer, 2))[1], (await WorkerStage.GotAsync(phone, 3))[2]);
+
+        Assert.Equal(("أموال تجريبية: عادت إليك \u2066300\u2069 ليرة", $"من أصل \u2066750\u2069 ليرة كنت قد أرسلتها إلى \u2068{recipient.Name}\u2069. أعادها البنك الآخر."), (first.Title, first.Body));
+        Assert.Equal(("أموال تجريبية: خرجت من حسابك \u2066300\u2069 ليرة", $"من أصل \u2066750\u2069 ليرة وصلتك من \u2068{payer.Name}\u2069. عاد هذا المبلغ إلى المرسل."), (firstThere.Title, firstThere.Body));
+        Assert.Equal(("أموال تجريبية: عادت إليك \u2066100.50\u2069 ليرة", first.Body), (second.Title, second.Body));
+        Assert.Equal(("أموال تجريبية: خرجت من حسابك \u2066100.50\u2069 ليرة", firstThere.Body), (secondThere.Title, secondThere.Body));
+
+        // None takes the place of another, neither on the phone nor while it is off, and each leads to the payment.
+        Pushed[] all = [phone.Got[0], first, firstThere, second, secondThere];
+        Assert.Equal((5, 5), (all.Select(one => TextIn(one, "tag")).Distinct().Count(), all.Select(one => one.Topic).Distinct().Count()));
+        Assert.All(all, one => Assert.Equal($"https://payzo.example/activity/{payment}", TextIn(one, "navigate")));
+
+        // The same events once more, as after Kafka has lost them.
+        await _stage.IsBackHandledAsync(payment, 4);
+        await _stage.AskAsync(
+            $"""
+            insert into events.published ("Id", "Version", "Name", "Content", "Retries", "Added", "StatusName")
+            select "Id" + 1, "Version", "Name", "Content", 0, "Added", 'Scheduled' from events.published where "Name" like '%payments.money-back' and "Content" like '%{payment}%'
+            """);
+        await _stage.IsBackHandledAsync(payment, 8);
+        Assert.Equal((2, 3), (phoneOfPayer.Got.Length, phone.Got.Length));
+    }
+
+    /// <summary>Money that comes back belongs to "money comes back", and money that leaves again to "money arrives", as when a whole payment comes back.</summary>
+    [Fact]
+    public async Task What_comes_back_after_the_end_follows_the_same_choices()
+    {
+        var (payer, recipient, phone) = await _stage.NewPairAsync();
+        var phoneOfPayer = await _stage.SwitchOnAsync(payer);
+        await _stage.SwitchOnAsync(payer, "en", phoneOfPayer);
+        await ChooseAsync(payer, received: false, returned: true);
+        await ChooseAsync(recipient, received: false, returned: true);
+        var payment = await _stage.PayAsync(payer, recipient, 1_000);
+        await _stage.GoesBackAsync(payment, 1_000);
+        await _stage.IsBackHandledAsync(payment, 2);
+        var back = Assert.Single(phoneOfPayer.Got);
+        Assert.Equal(("Test money: \u206610\u2069 lira came back to you", $"Out of \u206610\u2069 lira that you had sent to \u2068{recipient.Name}\u2069. The other bank sent it back."), (back.Title, back.Body));
+        Assert.Empty(phone.Got);
+
+        await ChooseAsync(payer, received: true, returned: false);
+        await ChooseAsync(recipient, received: true, returned: false);
+        await _stage.SwitchOnAsync(recipient, "en", phone);
+        var other = await _stage.PayAsync(payer, recipient, 2_000);
+        await WorkerStage.GotAsync(phone);
+        await _stage.GoesBackAsync(other, 500);
+        await _stage.IsBackHandledAsync(other, 2);
+        Assert.Single(phoneOfPayer.Got);
+        Assert.Equal(
+            ("Test money: \u20665\u2069 lira left your account again", $"Out of \u206620\u2069 lira that you got from \u2068{payer.Name}\u2069. It went back to the sender."),
+            (phone.Got[1].Title, phone.Got[1].Body));
+    }
+
     [Fact]
     public async Task Each_kind_can_be_switched_off()
     {
@@ -139,9 +211,6 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         await _stage.PayAsync(other, one, 400);
         Assert.Contains("وصلتك", (await WorkerStage.GotAsync(phone, 2))[1].Title, StringComparison.Ordinal);
         Assert.Equal((true, false, true), await ChoicesAsync(one));
-
-        static async Task ChooseAsync(Person person, bool received, bool returned) =>
-            Assert.Equal(HttpStatusCode.NoContent, (await person.Browser.SendAsync(HttpMethod.Put, "/notifications", new { moneyReceived = received, moneyReturned = returned })).Status);
 
         static async Task<(bool, bool, bool)> ChoicesAsync(Person person)
         {
@@ -428,6 +497,9 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         Assert.Equal("10 8", await _stage.AskAsync(
             $"select concat_ws(' ', count(*), count(*) filter (where added_at > now() - interval '9 hours' and address_hash like 'hash-%')) from notifications.phones where customer_id = '{customer}'"));
     }
+
+    private static async Task ChooseAsync(Person person, bool received, bool returned) =>
+        Assert.Equal(HttpStatusCode.NoContent, (await person.Browser.SendAsync(HttpMethod.Put, "/notifications", new { moneyReceived = received, moneyReturned = returned })).Status);
 
     private static string? TextIn(Pushed pushed, string field) => pushed.Notification.GetProperty(field).GetString();
 

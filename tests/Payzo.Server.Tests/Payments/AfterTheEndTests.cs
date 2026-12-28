@@ -10,8 +10,8 @@ using static Payzo.Server.Tests.Payments.Keeping;
 namespace Payzo.Server.Tests.Payments;
 
 /// <summary>
-/// What Payzo does when a bank says something about a payment that has ended (ADR 0005). The ending stays, whatever the banks say, and so do the
-/// books. But people hear of money that moved since, and of whatever contradicts the ending.
+/// What Payzo does when a bank says something about a payment that has ended (ADR 0005). The ending stays, whatever the banks say, and people hear of
+/// what contradicts it. <see cref="MoneyBackTests"/> has the money that comes back after a payment was completed.
 /// </summary>
 public sealed class AfterTheEndTests(PayzoServer server)
 {
@@ -42,21 +42,20 @@ public sealed class AfterTheEndTests(PayzoServer server)
         Assert.Equal("", await stage.ReportsAsync(payment));
 
         Assert.Equal("completed", await stage.TurnAsync(payment, Minute));
-        Assert.Equal("CameBackAfterTheEnd", await stage.ReportsAsync(payment));
+        Assert.Equal(["came-back", "left-again"], (await stage.LedgerAsync(payment))[2..].Select(entry => entry.Split(':')[0]));
     }
 
     /// <summary>
-    /// Money of a payment comes back days after it was called "sent", in two parts. The ending stays, and so do the books (#36 books it with its next
-    /// part). Each part is noted once, however often the bank says it and however often Payzo asks, and people hear once that they have to look.
+    /// Money of a payment comes back days after it was called "sent", in two parts. The ending stays. Each part is noted and booked once, however often the
+    /// bank says it and however often Payzo asks. Everything fits, so nobody has to look at it.
     /// </summary>
     [Fact]
-    public async Task What_comes_back_after_the_end_is_found_and_reported()
+    public async Task What_comes_back_after_the_end_is_noted_and_booked_once()
     {
         await using var stage = Stage.Build(server, controls: true);
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
         var payment = await payer.PayAsync(recipient, 75_000);
         Assert.Equal("completed", await stage.TurnAsync(payment));
-        var ledger = await stage.LedgerAsync(payment);
         stage.Clock.Advance(TimeSpan.FromDays(3));
 
         await stage.SendBackAsync(payment, 300);
@@ -72,9 +71,9 @@ public sealed class AfterTheEndTests(PayzoServer server)
         Assert.Equal("completed", await stage.TurnAsync(payment, Minute));
 
         Assert.Equal("Payer -75000, Payer 10000, Payer 30000, Recipient -30000, Recipient -10000, Recipient 75000", await LinesAsync(stage, payment));
-        Assert.Single(stage.Log.All, line => line == $"Payment {payment} needs people to look at it: CameBackAfterTheEnd.");
-        Assert.Equal("CameBackAfterTheEnd", await stage.ReportsAsync(payment));
-        Assert.Equal(ledger, await stage.LedgerAsync(payment));
+        Assert.Equal(["sending", "completed", "came-back", "left-again", "came-back", "left-again"], (await stage.LedgerAsync(payment)).Select(entry => entry.Split(':')[0]));
+        Assert.DoesNotContain(stage.Log.All, line => line.StartsWith($"Payment {payment} needs people", StringComparison.Ordinal));
+        Assert.Equal("", await stage.ReportsAsync(payment));
         Assert.Equal("sending completed", await stage.StepsAsync(payment));
         await payer.Browser.UnlockAsync();
         Assert.Equal("completed", await payer.StateAsync(payment));
@@ -250,8 +249,9 @@ public sealed class AfterTheEndTests(PayzoServer server)
             ("it arrived, and now it is stuck", Says(BankSays.Arrived, left), [], Says(BankSays.Blocked, left), [arrived], "completed Blocked"),
             ("it arrived, and now nobody understands the bank", Says(BankSays.Arrived, left), [], Says(BankSays.Unknown, left), [arrived], "completed UnknownCode"),
             ("the same line has another amount now", Says(BankSays.Arrived, left), [], Says(BankSays.Arrived, left with { Amount = -750_000 }), [arrived], "completed Contradiction"),
-            ("a part that came back has another amount now", Says(BankSays.Settled, left, new("back", 100)), [arrived], Says(BankSays.Settled, left, new("back", 200)), [arrived], "completed CameBackAfterTheEnd Contradiction"),
-            ("it had left the other account again when the payment ended", Says(BankSays.Settled, left), [arrived, new("again", -75_000)], Says(BankSays.Settled, left), [arrived, new("again", -75_000)], "completed CameBackAfterTheEnd"),
+            ("a part that came back has another amount now", Says(BankSays.Settled, left, new("back", 100)), [arrived], Says(BankSays.Settled, left, new("back", 200)), [arrived], "completed Contradiction"),
+            // The payer's bank may only need a while. People hear of that after a week (MoneyBackTests).
+            ("it had left the other account again when the payment ended", Says(BankSays.Settled, left), [arrived, new("again", -75_000)], Says(BankSays.Settled, left), [arrived, new("again", -75_000)], "completed "),
         ];
         var banks = new BanksInBetween { Sends = _ => Task.FromResult(SendOutcome.Taken) };
         await using var stage = Stage.Build(server, banks: banks);
@@ -303,9 +303,9 @@ public sealed class AfterTheEndTests(PayzoServer server)
 
         Assert.Equal(0, await stage.AskedForAsync(payment, 59 * Second, "jasmine"));
         Assert.Equal(1, await stage.AskedForAsync(payment, TimeSpan.FromHours(6), "jasmine"));
-        Assert.Equal("CameBackAfterTheEnd", await stage.ReportsAsync(payment)); // the payer's bank has it already
+        Assert.Equal("came-back", (await stage.LedgerAsync(payment))[^1].Split(':')[0]); // the payer's bank has it already
         Assert.Equal(27, await stage.AskedForAsync(payment, TimeSpan.FromHours((7 * 24) - 6), "jasmine"));
-        Assert.Equal("CameBackAfterTheEnd", await stage.ReportsAsync(payment));
+        Assert.Equal("", await stage.ReportsAsync(payment));
 
         Assert.Equal(1, await stage.AskedForAsync(payment, TimeSpan.FromDays(3), "jasmine"));
         Assert.Equal("CameBackAfterTheEnd NoAnswerAfterTheEnd", await stage.ReportsAsync(payment));
@@ -314,7 +314,7 @@ public sealed class AfterTheEndTests(PayzoServer server)
         Assert.Equal(1, await stage.AskedForAsync(payment, TimeSpan.FromHours(6), "jasmine"));
         stage.Messenger.UnreachableBank = null;
         Assert.Equal(2, await stage.AskedForAsync(payment, TimeSpan.FromDays(3))); // both have answered, so now it is over
-        Assert.Equal("completed", await stage.StateAsync(payment));
+        Assert.Equal(("completed", "left-again"), (await stage.StateAsync(payment), (await stage.LedgerAsync(payment))[^1].Split(':')[0]));
 
         async Task SayThatItWentAwayAsync() => Assert.Equal(
             HttpStatusCode.NoContent,

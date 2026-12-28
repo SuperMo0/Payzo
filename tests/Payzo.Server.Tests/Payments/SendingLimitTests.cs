@@ -56,6 +56,26 @@ public sealed class SendingLimitTests(PayzoServer server)
         Assert.Equal((50_000 * Lira, "day", 50_000 * Lira, 300_000 * Lira), await LimitAsync(recipient));
     }
 
+    /// <summary>
+    /// All of a payment is back a minute after it had arrived. It stays "completed", so it goes on counting for the day on which it was approved (ADR 0005).
+    /// </summary>
+    [Fact]
+    public async Task What_comes_back_after_the_end_still_counts()
+    {
+        await using var stage = Stage.Build(server, controls: true);
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
+        var payment = await payer.PayAsync(recipient, 12_000 * Lira);
+        Assert.Equal("completed", await stage.TurnAsync(payment));
+        var left = await LimitAsync(payer);
+        await stage.SendBackAsync(payment, 12_000);
+        await stage.Http.TellAsync(stage.Sign(server, BankNews.MoneyMoved, BankNews.Write(await stage.CameBackAsync(server, payment, payer))));
+        await stage.TurnAsync(payment, Minute);
+
+        Assert.Equal(12_000 * Lira, (await payer.Browser.GetAsync($"/payments/{payment}")).Body.GetProperty("amountBack").GetInt64());
+        Assert.Equal((38_000 * Lira, "day", 38_000 * Lira, 288_000 * Lira), left);
+        Assert.Equal(left, await LimitAsync(payer));
+    }
+
     [Fact]
     public async Task A_payment_over_the_limit_is_refused_before_anybody_approves_it_and_what_is_left_can_be_sent()
     {

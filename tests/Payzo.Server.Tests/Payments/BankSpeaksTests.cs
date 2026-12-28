@@ -71,6 +71,7 @@ public sealed class BankSpeaksTests(PayzoServer server)
     /// <summary>
     /// Whether the messages come once, twice, mixed up, late or never: each payment ends in the same way, with the same sums in the books. The bank's own
     /// words for each course are in the second half, so that this test can't pass because nothing came at all.
+    /// Only for money that comes back after the end somebody has to speak: about a payment that has ended, Payzo asks nobody by itself (#55 will).
     /// </summary>
     [Fact]
     public async Task Whatever_goes_wrong_with_the_messages_each_payment_ends_the_same()
@@ -85,10 +86,14 @@ public sealed class BankSpeaksTests(PayzoServer server)
             Assert.Empty(nothing);
             Assert.Equal(fate switch { Fate.IsRefused => "refused", Fate.ComesBack => "returned", _ => "completed" }, silent.State);
 
+            var isBackLater = fate == Fate.ComesBackAfterTheEnd;
+            var (state, ledger) = isBackLater ? ("completed", "bank/cloud/final 60, bank/jasmine/final -60") : silent;
+            Assert.Equal(isBackLater ? "bank/cloud/final 100, bank/jasmine/final -100" : ledger, silent.Ledger);
+
             foreach (var trouble in (MessageTrouble?[])[null, MessageTrouble.Twice, MessageTrouble.MixedUp, MessageTrouble.Late])
             {
                 var (told, said) = await FollowAsync(fate, trouble);
-                Assert.Equal((fate, trouble, silent), (fate, trouble, told));
+                Assert.Equal((fate, trouble, state, ledger), (fate, trouble, told.State, told.Ledger));
                 Assert.DoesNotContain(said, one => one.Split(' ').Length > 2); // Payzo has taken every one
                 string[] expected = fate switch
                 {
@@ -138,7 +143,7 @@ public sealed class BankSpeaksTests(PayzoServer server)
             {
                 await stage.SendBackAsync(payment, 0.40m);
                 await LetPassAsync(9 * Minute, 20 * Second);
-                Assert.Equal(trouble == MessageTrouble.Never ? "" : "CameBackAfterTheEnd", await stage.ReportsAsync(payment)); // people hear of it
+                Assert.Equal("", await stage.ReportsAsync(payment)); // all of it fits
             }
 
             return (

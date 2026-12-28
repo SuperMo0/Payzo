@@ -581,7 +581,7 @@ public sealed class CarryingTests(PayzoServer server)
                 .Replace("</OrgnlEndToEndId>1", "</OrgnlEndToEndId>", StringComparison.Ordinal);
     }
 
-    /// <summary>The money arrived, and a part of it is back already when Payzo first hears of that. The payment has its ending, and #36 books the rest.</summary>
+    /// <summary>The money arrived, and when Payzo first hears of that, more is back than there was. The payment has its ending, and people look at the rest.</summary>
     [Fact]
     public async Task What_people_have_to_look_at_is_reported_also_when_the_payment_ends()
     {
@@ -591,12 +591,12 @@ public sealed class CarryingTests(PayzoServer server)
         stage.Messenger.Changes = said => LineIn(said) is { } line && line.Contains("<CdtDbtInd>DBIT<", StringComparison.Ordinal)
             ? said.Replace(line, line + line
                 .Replace("<CdtDbtInd>DBIT<", "<CdtDbtInd>CRDT<", StringComparison.Ordinal)
-                .Replace(">750.00<", ">300.00<", StringComparison.Ordinal)
+                .Replace(">750.00<", ">750.01<", StringComparison.Ordinal)
                 .Replace(Between(line, "<AcctSvcrRef>"), "back-1", StringComparison.Ordinal), StringComparison.Ordinal)
             : said;
 
         Assert.Equal("completed", await stage.TurnAsync(payment));
-        Assert.Equal("CameBackAfterTheEnd", await stage.ReportsAsync(payment));
+        Assert.Equal(("CameBackAfterTheEnd", 2), (await stage.ReportsAsync(payment), (await stage.LedgerAsync(payment)).Length));
     }
 
     /// <summary>
