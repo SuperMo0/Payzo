@@ -176,7 +176,7 @@ public sealed class BankDoorTests(PayzoServer server)
         keys.IsSilent = true;
 
         await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => TellAsync(stranger)));
-        Assert.InRange(keys.Asked, 1, 2); // whoever asks tries a second time at once if there is no answer
+        Assert.Equal(1, keys.Asked);
 
         (keys.IsSilent, keys.Published) = (false, [first]);
         clock.Advance(5 * Minute);
@@ -308,7 +308,8 @@ public sealed class BankDoorTests(PayzoServer server)
         public Task<WebApplication> StartAsync(TestBankServer bank) => Signpost.StartAsync(bank, signpost => signpost.MapGet("/.well-known/jwks", () =>
         {
             Interlocked.Increment(ref _asked);
-            return IsSilent ? Results.StatusCode(StatusCodes.Status503ServiceUnavailable) : Results.Text(JsonSerializer.Serialize(MessageKeys.Publish(Published.Select(MessageKeys.Of))));
+            // Not an error of a server: Payzo would ask once more after a moment, by a clock that stands still here.
+            return IsSilent ? Results.NotFound() : Results.Text(JsonSerializer.Serialize(MessageKeys.Publish(Published.Select(MessageKeys.Of))));
         }));
 
         public void Dispose() => _all.ForEach(key => key.Dispose());

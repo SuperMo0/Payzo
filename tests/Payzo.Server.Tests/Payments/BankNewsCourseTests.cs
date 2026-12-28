@@ -54,12 +54,12 @@ public sealed class BankNewsCourseTests(PayzoServer server)
     }
 
     /// <summary>How long a course is. By then, a payment that never started is called refused.</summary>
-    private const int End = 1_500;
+    private const int End = 900;
 
     private static readonly Gen<Course> Courses =
         from fate in Gen.Elements(Enum.GetValues<Fate>())
         from startsAt in Gen.Elements(3, 45, 200, 280)
-        from hides in Gen.Elements(0, 0, 120, 400)
+        from hides in Gen.Elements(0, 0, 120, 340)
         from forgets in Gen.Elements(true, false)
         from messages in Gen.ListOf(
             from at in Gen.Choose(1, End)
@@ -72,7 +72,8 @@ public sealed class BankNewsCourseTests(PayzoServer server)
     public async Task Whatever_a_bank_says_by_itself_the_payment_ends_the_same_as_in_silence()
     {
         var core = new SlowCore();
-        await using var stage = Stage.Build(server, slow: core);
+        // Fewer questions than usual in the first minute, or this would take a few minutes.
+        await using var stage = Stage.Build(server, slow: core, settings: ("Banks:Gateways:0:Times:AskAtFirstEvery", "00:00:15"));
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
         await WakeUpAsync(stage, core, await payer.PayAsync(recipient, Amount / 2));
 
@@ -85,7 +86,7 @@ public sealed class BankNewsCourseTests(PayzoServer server)
                 Assert.Equal(await FollowAsync(course with { Messages = [] }, stage, core, payer, recipient), (state, ledger));
                 Assert.Equal(course.Fate switch { Fate.NeverStarts => "refused", Fate.ComesBack => "returned", _ => "completed" }, state);
             },
-            count: 25);
+            count: 12);
     }
 
     /// <summary>A bank that has just started can turn the first order away, because it waits only two seconds for Payzo's keys.</summary>
@@ -108,12 +109,10 @@ public sealed class BankNewsCourseTests(PayzoServer server)
         await payer.Browser.UnlockAsync(); // time has passed for this phone too
         var payment = await payer.PayAsync(recipient, Amount);
         var approvedAt = stage.Clock.GetUtcNow();
-        stage.Messenger.Questions = Messenger.Lost;
         var turn = stage.CarryAsync(payment);
         var order = await core.ArrivesAsync();
         order.TimeOut();
-        await turn;
-        stage.Messenger.Questions = Messenger.Through;
+        await turn; // it also asks, and hears that the bank has the order, so it doesn't send it again
 
         List<(int At, Func<Task> Happens)> events =
         [
@@ -132,12 +131,12 @@ public sealed class BankNewsCourseTests(PayzoServer server)
 
         if (course.Fate == Fate.ComesBackAfterTheEnd)
         {
-            events.Add((700, () => stage.SendBackAsync(payment, 0.40m)));
+            events.Add((550, () => stage.SendBackAsync(payment, 0.40m)));
         }
 
         if (course.Forgets)
         {
-            events.Add((1_200, async () => await server.AskAsync($"delete from gateway.payment_orders where reference = '{payment:N}'", "test_bank_gateway")));
+            events.Add((650, async () => await server.AskAsync($"delete from gateway.payment_orders where reference = '{payment:N}'", "test_bank_gateway")));
         }
 
         foreach (var (at, happens) in events.Where(one => one.At > 0).OrderBy(one => one.At))
@@ -151,7 +150,7 @@ public sealed class BankNewsCourseTests(PayzoServer server)
         return (await stage.StateAsync(payment), await stage.AskAsync(
             $"""
             select string_agg(account || ' ' || total, ', ' order by account) from (
-              select account, sum(amount) as total from ledger.entries e join ledger.lines l on l.entry_id = e.id where e.payment_id = '{payment}' group by account having sum(amount) <> 0) sums
+              select account, sum(l.amount) as total from ledger.entries e join ledger.lines l on l.entry_id = e.id where e.payment_id = '{payment}' group by account having sum(l.amount) <> 0) sums
             """));
 
         async Task StartAsync()

@@ -90,8 +90,8 @@ public sealed class BankNewsTests(PayzoServer server)
     {
         await using var stage = Stage.Build(server, controls: true);
         var (_, recipient, payment) = await SettledAsync(stage);
-        await stage.TurnAsync(payment, 2 * Minute);
         var (_, _, other) = await SettledAsync(stage);
+        await stage.TurnAsync(payment, 2 * Minute);
         var first = stage.Sign(server, BankNews.MoneyMoved, BankNews.Write(await stage.ArrivedAsync(server, other, recipient)));
         await stage.Http.TellAsync(first);
         var asked = stage.Messenger.AllQuestions.Length;
@@ -327,10 +327,11 @@ public sealed class BankNewsTests(PayzoServer server)
         await SayThatItCameBackAsync(stage, payment, payer);
         stage.Messenger.Questions = Messenger.Lost;
 
-        Assert.InRange(await AskedForAsync(Minute), 5, 7); // every ten seconds
-        Assert.InRange(await AskedForAsync(TimeSpan.FromHours(23)), 44, 47); // every half an hour
+        // Each time both banks are asked.
+        Assert.InRange(await AskedForAsync(Minute), 10, 14); // every ten seconds
+        Assert.InRange(await AskedForAsync(TimeSpan.FromHours(23)), 88, 94); // every half an hour
         await AskedForAsync(TimeSpan.FromHours(1));
-        Assert.InRange(await AskedForAsync(TimeSpan.FromHours(10)), 9, 11); // every hour
+        Assert.InRange(await AskedForAsync(TimeSpan.FromHours(10)), 18, 22); // every hour
         Assert.Equal(("completed", ""), (await stage.StateAsync(payment), await stage.ReportsAsync(payment)));
 
         await AskedForAsync(TimeSpan.FromDays(6));
@@ -338,9 +339,9 @@ public sealed class BankNewsTests(PayzoServer server)
         Assert.Equal(0, await AskedForAsync(TimeSpan.FromDays(3)));
 
         await SayThatItCameBackAsync(stage, payment, payer);
-        Assert.InRange(await AskedForAsync(Minute), 5, 7);
+        Assert.InRange(await AskedForAsync(Minute), 10, 14);
         stage.Messenger.Questions = Messenger.Through;
-        Assert.InRange(await AskedForAsync(TimeSpan.FromDays(1)), 2, 2); // both banks have answered, so now it is over
+        Assert.Equal(2, await AskedForAsync(TimeSpan.FromDays(1))); // both have answered, so now it is over
         Assert.Equal(("completed", "NoAnswerAfterTheEnd CameBackAfterTheEnd"), (await stage.StateAsync(payment), await stage.ReportsAsync(payment)));
 
         async Task<int> AskedForAsync(TimeSpan time)

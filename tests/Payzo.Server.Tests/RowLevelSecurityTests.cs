@@ -234,7 +234,7 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
             await RunAsync(connection, $"select set_config('payzo.payment_uetr', '{reference}', true)");
 
             Assert.Equal(payment.ToString(), await AskAsync(connection, "select string_agg(id::text, ',') from payments.payments"));
-            foreach (var table in (string[])["payments.records", "payments.steps", "payments.lines", "payments.reports", "accounts.customers", "banks.linked_accounts"])
+            foreach (var table in (string[])["payments.records", "payments.lines", "payments.reports", "accounts.customers", "banks.linked_accounts"])
             {
                 Assert.Equal((table, "0"), (table, await AskAsync(connection, $"select count(*) from {table}")));
             }

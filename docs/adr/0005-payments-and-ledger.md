@@ -66,6 +66,19 @@ The times here are those of the test banks. **Each connection has its own** (ADR
 - If money arrived and all of it came back before anybody told us, the payment ends as `returned`. That is just as true, and the ledger's sums are the same. But if B still shows the money then, it is a case.
 - **A bank can forget the lines** of money that left and came back, and still say `RJCT`. If Payzo never heard that the money had left, it reads a refusal then. That isn't the whole story, but nothing in it does harm: the payer has their money.
 
+## When a bank speaks first
+
+A bank can say by itself that something happened to a payment (ADR 0004). Payzo then asks at once, instead of at the next time that it would have, and the table above decides as always.
+
+- **No message gets lost.** The payment notes when the bank said it (`told_at`). A turn takes that away only if it is still the same moment as when the turn began, and only if every bank that it asked has answered. So a message that comes while Payzo is asking makes it ask once more.
+- **Many messages are one question.** Payzo asks about one payment every 2 seconds at most, and only with the places that the bank has. So a bank that floods us holds up only itself.
+- **A payment that has ended is asked about too,** because money can come back later. It is never sent again. The ending stays, and people hear of what is new: money that came back, or anything that contradicts the ending.
+- **Payments without an ending come first.** Of the places at a bank, those that have ended get only what is left while half of the ordinary ones are free.
+- **If a bank says something about a payment that has ended, and then answers nothing,** Payzo asks as often as about any other: every 2 seconds for a minute, every minute for a day, then every hour, counted from the last message (the times of the connection). After a week it stops, with a report for people. A new message begins that anew.
+- **A line that the ending was booked with is no news,** if its reference, direction and amount are the same. Then nobody asks, or a bank that tells us of every payment would cost two more questions for each. Everything else asks, also the same amount under another reference.
+
+**`payments.lines` has the lines of the banks for a payment that has ended,** only from their answers to our own questions and never from a message. The ledger can't do this: it has one entry for a step, with the reference of a line only where money moved after the end, and what is reported today isn't booked. And the kept messages have every line, but no server can read them (ADR 0010). The server can add rows here and never change one.
+
 ## `settled`: it left, and we don't know more
 
 Where banks pay each other through a settlement system, the payer's bank often learns only that the money was settled. `settled` says exactly that.
