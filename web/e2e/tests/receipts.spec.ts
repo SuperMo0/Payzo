@@ -109,6 +109,9 @@ test("another address waits for its code while receipts go on to the old one", a
 }) => {
   const [first, second] = [newAddress(), newAddress()]
   await page.goto(PAGE)
+  // The server counts by the minutes of the clock, and both codes have to be asked for in the same one.
+  const leftOfMinute = 60_000 - (Date.now() % 60_000)
+  if (leftOfMinute < 10_000) await page.waitForTimeout(leftOfMinute)
   await add(page, first)
   await code(page).fill(await codeFrom(request, first))
   await expect(receiptsSwitch(page)).toBeChecked()
