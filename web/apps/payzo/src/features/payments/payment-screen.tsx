@@ -19,7 +19,9 @@ import "./payment-words"
 /** One payment, opened from a list. It goes on asking while the payment has no ending. */
 export function PaymentScreen({ id }: { id: string }) {
   const { t } = useTranslation()
-  const back = useLocation().state.from === "home" ? "/" : "/activity"
+  const { from } = useLocation().state
+  const back =
+    from === "home" ? "/" : from === "receive" ? "/receive" : "/activity"
   const payment = usePayment(id)
   const error = useLastError(payment)
   const kind = payment.data && kindOf(payment.data)

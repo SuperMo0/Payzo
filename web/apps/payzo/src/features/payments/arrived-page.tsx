@@ -20,7 +20,7 @@ const MOST_LETTERS = 20
 
 type ArrivedPageProps = {
   payment: PaymentDetails
-  back: "/" | "/activity"
+  back: "/" | "/receive" | "/activity"
   /** It has arrived while somebody was looking at it. */
   isNow: boolean
 }

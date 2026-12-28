@@ -171,7 +171,7 @@ test("without a bank, paying and scanning lead to linking one", async ({
   for (const [path, later] of [
     ["/pay", "دفعت لهم من قبل"],
     ["/pay/phone", "رقم سوري يبدأ بـ 09"],
-    ["/scan", "لا يمكنك المسح بعد"],
+    ["/scan", "وجّه الكاميرا إلى رمز بايزو."],
   ] as const) {
     await page.goto(path)
     await expect(

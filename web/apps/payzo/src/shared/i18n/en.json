@@ -344,7 +344,8 @@
       "bankStopped": "Payzo can’t send payments from this bank right now. Pay from an account at another bank.",
       "accountGone": "The account that was here isn’t linked any more. Check the new one, then continue.",
       "noAccount": "You have no linked account any more. Link one to pay from it.",
-      "cantReceive": "This person can’t get money right now."
+      "cantReceive": "This person can’t get money right now.",
+      "codeGone": "This person has a new code now. Go back and scan it."
     },
     "note": {
       "add": "Add a note",
@@ -576,12 +577,75 @@
   },
   "scan": {
     "name": "Scan a code",
-    "title": "You can’t scan yet",
-    "text": "This is where you’ll scan a person’s or a shop’s code with your camera to pay them."
+    "offline": {
+      "title": "You can scan once you’re back online",
+      "text": "Payzo asks whose code it is, so that you see the person’s name before you pay them."
+    },
+    "asking": "Payzo needs your camera to read the code.",
+    "on": "Getting ready to read the code",
+    "ready": "Point your camera at a Payzo code.",
+    "foreign": "This isn’t a Payzo code. Try another one.",
+    "fromPicture": "From a picture",
+    "readingPicture": "Looking for the code",
+    "nothingInPicture": "We can’t find a code in this picture. Choose one in which the code is large and sharp.",
+    "noPicture": "We can’t open this picture. Choose another one.",
+    "byPhone": "Phone number",
+    "another": "Scan another code",
+    "whose": "Asking whose code this is",
+    "notAllowed": {
+      "title": "Payzo can’t use your camera",
+      "inBrowser": "In Chrome, tap ⋮, then Site controls, then Permissions, and allow the camera. In another browser, look for the permissions next to the address. If you can’t find them, allow the camera for the browser itself in your phone’s settings. Then come back here.",
+      "inApp": "Open Chrome, tap ⋮, then Settings, then Site settings, then Camera. Tap Payzo’s address and allow it. Then come back here.",
+      "onApple": "Tap “Try again”. When your phone asks about the camera, choose “Allow”. If it doesn’t ask, allow the camera for your browser in your phone’s settings, then tap “Try again”."
+    },
+    "notThere": {
+      "title": "Your camera isn’t available",
+      "text": "Another app may be using it, or this phone has none. Close your other apps, then try again."
+    },
+    "noReader": {
+      "title": "The scanner didn’t start",
+      "text": "Check your internet connection, then try again."
+    },
+    "refused": {
+      "not-a-payzo-code": {
+        "title": "This isn’t a Payzo code",
+        "text": "Scan the code that Payzo shows on the person’s phone."
+      },
+      "damaged-code": {
+        "title": "This code is damaged, or somebody changed it",
+        "text": "Ask the person to open their code in Payzo, then scan it from their phone."
+      },
+      "unknown-code": {
+        "title": "This code doesn’t belong to anybody",
+        "text": "The person may have a new one. Ask them to open their code in Payzo."
+      },
+      "own-code": {
+        "title": "This is your own code",
+        "text": "Scan the code of the person you want to pay."
+      },
+      "cannot-receive": {
+        "title": "This person can’t get money right now",
+        "text": "Tell them to open Payzo and choose an account that can receive it."
+      },
+      "tooMany": {
+        "title": "You scanned a lot of codes today",
+        "text": "You can scan again in {{wait}}. You can still pay by phone number."
+      }
+    }
   },
   "receive": {
-    "title": "You can’t get paid from here yet",
-    "text": "This is where you’ll show your code and your name, so that others can pay you."
+    "offline": {
+      "title": "Your code needs the internet the first time",
+      "text": "Go online, then keep Payzo open. After that, your code shows without a connection too."
+    },
+    "nowhere": "Nobody can pay you right now",
+    "code": "Your code. Whoever scans it in Payzo sees your name and can pay you.",
+    "hint": "Whoever scans this code in Payzo can pay you.",
+    "share": "Share my code",
+    "save": "Save a picture of my code",
+    "failed": "We couldn’t share the picture. Try again.",
+    "onPicture": "Scan this in Payzo to pay me",
+    "test": "Test money"
   },
   "activity": {
     "title": "No payments yet",

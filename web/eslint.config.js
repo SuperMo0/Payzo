@@ -68,6 +68,9 @@ const STORAGE = [
 const NOTHING_KEPT =
   "Somebody else may use this phone next, so no personal data and no answer of the API stays on it. See “Nothing personal stays on the phone” in docs/agents/engineering.md."
 
+const ONLY_TO_SCAN =
+  "The camera is only for the page that scans codes. `openCamera` in features/payments/scan/camera.ts turns it on, and off again."
+
 const TAILWIND = {
   plugins: { tailwind },
   settings: {
@@ -160,6 +163,7 @@ export default defineConfig([
         ),
         { object: "document", property: "cookie", message: NOTHING_KEPT },
         { object: "navigator", property: "storage", message: NOTHING_KEPT },
+        { property: "getUserMedia", message: ONLY_TO_SCAN },
       ],
       "no-restricted-imports": [
         "error",

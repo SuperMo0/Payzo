@@ -1,7 +1,6 @@
 import { startLook } from "@payzo/ui/lib/look"
 import type accounts from "@/features/banks/account-words.ar.json"
 import type managing from "@/features/banks/manage-words.ar.json"
-import type waiting from "@/features/banks/waiting-words.ar.json"
 import type linking from "@/features/banks/words.ar.json"
 import type guiding from "@/features/install/guide-words.ar.json"
 import type installing from "@/features/install/install-words.ar.json"
@@ -14,8 +13,11 @@ import type notifying from "@/features/notifications/page-words.ar.json"
 import type outcomes from "@/features/payments/outcome-words.ar.json"
 import type paying from "@/features/payments/pay-words.ar.json"
 import type payments from "@/features/payments/payment-words.ar.json"
+import type scanning from "@/features/payments/scan/scan-words.ar.json"
+import type mine from "@/features/receive/my-code-words.ar.json"
 import type first from "@/features/sign-in/first-screen/first-words.ar.json"
 import ar from "./ar.json"
+import type codes from "./qr-words.ar.json"
 import type customer from "./customer-words.ar.json"
 import type steps from "./step-words.ar.json"
 
@@ -26,7 +28,6 @@ type AllWords = typeof ar &
   typeof accounts &
   typeof managing &
   typeof linking &
-  typeof waiting &
   typeof installing &
   typeof guiding &
   typeof me &
@@ -37,6 +38,9 @@ type AllWords = typeof ar &
   typeof outcomes &
   typeof paying &
   typeof payments &
+  typeof codes &
+  typeof scanning &
+  typeof mine &
   typeof security &
   typeof first
 

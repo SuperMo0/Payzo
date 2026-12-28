@@ -5,7 +5,9 @@ using Payzo.Server.Database;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Payments.Paying;
+using Payzo.Server.Modules.Payments.QrCodes;
 using Payzo.Server.Operations;
+using Payzo.Server.Security;
 
 namespace Payzo.Server.Modules.Payments.Recipients;
 
@@ -32,15 +34,17 @@ internal readonly record struct SearchResult(Recipient? Recipient, IResult? Refu
 }
 
 /// <summary>
-/// The only way from a phone number to a name. Everything that turns one into the other goes through here, so all of it
+/// The only way from a phone number or a QR code to a name. Everything that turns a number into a name goes through here, so all of it
 /// counts together, and nobody collects the names behind phone numbers.
 /// </summary>
 internal sealed class RecipientSearch(
     IPhoneBook phones, IPaymentAccounts accounts, ICustomerProfile profile, CurrentCustomer customer, RateLimits limits, IOptions<PaymentsSettings> settings,
-    PaymentsDbContext database, Seals seals, PaymentStore payments)
+    PaymentsDbContext database, Seals seals, PaymentStore payments, QrCodeStore codes, KeyedHash hash)
 {
     /// <summary>What the headers with the rest of the limit call it.</summary>
     private const string LimitName = "new-people";
+
+    private const string LimitOfCodes = "new-codes";
 
     public async Task<SearchResult> FindAsync(string typed, HttpContext context, CancellationToken cancellationToken)
     {
@@ -72,6 +76,40 @@ internal sealed class RecipientSearch(
             && await accounts.FindReceivingAsync(person, cancellationToken) is { } account
                 ? new(new(person, account), Refusal: null)
                 : Refuse(PaymentProblems.NotOnPayzo);
+    }
+
+    /// <summary>
+    /// The person whose QR code this is. It doesn't count as one of the new people of the day: those keep somebody from trying phone
+    /// numbers one after the other, and nobody can try 128 random bits. Whoever has a code got it from somebody. It has a limit of its own
+    /// for different codes, so that nobody tries for long. The same code again costs nothing, as with a phone number.
+    /// </summary>
+    /// <param name="text">What the camera has read. It can be anything, so it is never logged or sent back.</param>
+    public async Task<SearchResult> FindByCodeAsync(string text, HttpContext context, CancellationToken cancellationToken)
+    {
+        switch (QrCodeText.Read(text, out var code))
+        {
+            case QrCodeKind.NotOurs: return Refuse(PaymentProblems.NotPayzoCode);
+            case QrCodeKind.Damaged: return Refuse(PaymentProblems.DamagedCode);
+            case QrCodeKind.Person: break;
+            default: throw new InvalidOperationException("There is another kind of code, and nobody has said whom it leads to.");
+        }
+
+        if (!await accounts.HasAnyAsync(cancellationToken))
+        {
+            return Refuse(PaymentProblems.NoLinkedAccount);
+        }
+
+        var limit = await limits.TakeOnceAsync(new($"{LimitOfCodes}:{customer.Id}", settings.Value.MostNewCodesADay, TimeSpan.FromDays(1)), hash.Of("scanned-code", $"{code}"));
+        limit.TellSignedInPerson(context, LimitOfCodes);
+        if (!limit.IsAllowed)
+        {
+            return Refuse(PaymentProblems.TooManyQrCodes(context, limit.EndsIn));
+        }
+
+        return await codes.FindCustomerAsync(code, cancellationToken) is not { } person ? Refuse(PaymentProblems.UnknownCode)
+            : person == customer.Id ? Refuse(PaymentProblems.OwnCode)
+            : await accounts.FindReceivingAsync(person, cancellationToken) is { } account ? new(new(person, account), Refusal: null)
+            : Refuse(PaymentProblems.CannotReceive);
     }
 
     /// <summary>

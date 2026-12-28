@@ -4,11 +4,13 @@ import { currencySign, formatAmount } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
 import { Sheet } from "@payzo/ui/sheet"
 import { Download, Share } from "lucide-react"
-import { useEffect, useEffectEvent, useRef, useState } from "react"
+import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 import type { PaymentDetails } from "@/shared/api/generated/model"
 import { useMoney } from "@/shared/money"
+import { canShare, fileOf } from "@/shared/picture"
 import { recordError } from "@/shared/telemetry/record-error"
+import { usePicture } from "@/shared/use-picture"
 import { drawReceipt, type Receipt } from "./receipt"
 import "./outcome-words"
 
@@ -39,39 +41,11 @@ function Preview({ payment, payer }: ReceiptProps) {
   const { t } = useTranslation()
   const receipt = useReceipt(payment, payer)
   const canvas = useRef<HTMLCanvasElement>(null)
-  /** Ready before the tap: a browser lets a page share only right after one. */
-  const [file, setFile] = useState<File>()
-  const [failed, setFailed] = useState(false)
-
-  const draw = async () => {
-    try {
-      await drawReceipt(canvas.current!, receipt)
-      const picture = await new Promise<Blob | null>((done) => {
-        canvas.current?.toBlob(done, "image/png")
-      })
-      if (!picture) throw new Error("The browser made no picture")
-      setFile(new File([picture], FILE, { type: picture.type }))
-    } catch (error) {
-      recordError(error)
-      setFailed(true)
-    }
-  }
-  const drawFirst = useEffectEvent(draw)
-  useEffect(() => void drawFirst(), [])
-
-  const canShare = !!file && canShareFiles(file)
-  const share = async () => {
-    setFailed(false)
-    if (!file) return draw() // it failed before
-    try {
-      if (canShare) await navigator.share({ files: [file] })
-      else save(file)
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return // they changed their mind
-      recordError(error)
-      setFailed(true)
-    }
-  }
+  const { share, isBusy, hasFailed } = usePicture(async () => {
+    await drawReceipt(canvas.current!, receipt)
+    return fileOf(canvas.current!, FILE)
+  })
+  const isShareable = canShare()
 
   return (
     <>
@@ -82,35 +56,21 @@ function Preview({ payment, payer }: ReceiptProps) {
         className="w-full rounded-field border border-line"
       />
       <p className="mt-3 px-1 text-sm text-muted">{t("receipt.hidden")}</p>
-      {failed ? (
+      {hasFailed ? (
         <p role="alert" className="mt-2 px-1 font-bold text-danger">
           {t("receipt.failed")}
         </p>
       ) : null}
-      <Button wide className="mt-4" onClick={() => void share()}>
-        {canShare ? <Share aria-hidden /> : <Download aria-hidden />}
-        {t(canShare ? "receipt.share" : "receipt.save")}
+      <Button wide className="mt-4" busy={isBusy} onClick={() => void share()}>
+        {isBusy ? null : isShareable ? (
+          <Share aria-hidden />
+        ) : (
+          <Download aria-hidden />
+        )}
+        {t(isShareable ? "receipt.share" : "receipt.save")}
       </Button>
     </>
   )
-}
-
-/** Not in every browser, although the types say so. */
-function canShareFiles(file: File) {
-  const { canShare } = navigator as Partial<Navigator>
-  return canShare?.call(navigator, { files: [file] }) ?? false
-}
-
-/** For a browser that has nothing to share with, such as one on a computer. */
-function save(file: File) {
-  const link = document.createElement("a")
-  link.href = URL.createObjectURL(file)
-  link.download = file.name
-  link.click()
-  // The browser has begun to save it by then.
-  setTimeout(() => {
-    URL.revokeObjectURL(link.href)
-  }, 10_000)
 }
 
 /** Everything on it. Not the note, and nothing about a bank: it goes to people whom that is no business of. */

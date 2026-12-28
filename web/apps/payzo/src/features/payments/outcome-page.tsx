@@ -37,7 +37,7 @@ export type Approved = {
 type OutcomeProps = {
   /** Right after sending. Later there is a way back instead of "Done". */
   isNow?: boolean
-  back?: "/" | "/activity"
+  back?: "/" | "/receive" | "/activity"
 }
 
 /** What became of a payment, and where the money is. Everything on it comes from the server. */

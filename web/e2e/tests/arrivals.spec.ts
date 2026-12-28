@@ -1261,3 +1261,159 @@ test("two people: money lands on Home with the bank's balance, and on another sc
   await expect(title(page)).toContainText(payer.name)
   await expect(main(page)).toContainText("والباقي")
 })
+
+/** Somebody shows their code. Nobody has it: the server doesn't know them. */
+const openCode = async (page: Page, ...before: Change[]) => {
+  const ready = await prepare(page, ...before)
+  await withAccounts(page)
+  await page.route("**/api/v1/qr-code", (route) =>
+    route.fulfill({ json: { text: "a code", name: "رامي الخطيب" } }),
+  )
+  await page.goto("/receive")
+  await expect(myCode(page)).toBeVisible()
+  await expect.poll(() => ready.asked.times).toBe(1)
+  return ready
+}
+const myCode = (page: Page) => page.locator("main [data-part=code]")
+
+test("money that arrives while my code shows opens its page, after as short a time as on Home", async ({
+  page,
+}) => {
+  await noteMovements(page)
+  const { arrive, ask } = await openCode(page, {})
+  const { id } = arrive({ note: "حصتي من العشاء" })
+  await ask(HOME_ASKS_MS)
+
+  await expect(page).toHaveURL(`/activity/${id}`)
+  await expect(title(page)).toHaveText(new RegExp(`^وصلتك من\\s*${YAZAN}$`))
+  await expect(main(page)).toContainText("+750")
+  await expect(main(page)).toContainText("حصتي من العشاء")
+  await expect(heard(page)).toHaveCount(1)
+  await expect(main(page)).toBeFocused()
+  await expect(message(page)).toHaveCount(0)
+  // The money has fallen on my code, light blue has covered it, and six small balls have jumped to the amount.
+  expect(await moved(page)).toEqual(
+    expect.arrayContaining(["code-before", "ground", "money", "sign"]),
+  )
+  await expect(page.locator("[data-part=code-before]")).toHaveCount(0)
+  await expect(page.locator("[data-flying]")).toHaveCount(0)
+
+  await page.reload()
+  await expect(title(page)).toBeVisible()
+  await backLink(page).tap()
+  await expect(myCode(page)).toBeVisible()
+})
+
+test("a tap ends the movement on my code, and everything is in its place", async ({
+  page,
+}) => {
+  const { arrive, ask } = await openCode(page, {})
+  arrive()
+  await ask(HOME_ASKS_MS)
+  await expect(title(page)).toHaveText(new RegExp(YAZAN))
+
+  await title(page).tap()
+
+  await expect(page.locator("[data-part=code-before]")).toHaveCount(0)
+  await expect(page.locator("[data-flying]")).toHaveCount(0)
+  expect(
+    await page.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter(({ playState }) => playState === "running").length,
+    ),
+  ).toBe(0)
+})
+
+test("without motion the page of the money is just there, and nothing of my code stays on it", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await noteMovements(page)
+  const { arrive, ask } = await openCode(page, {})
+  arrive()
+  await ask(HOME_ASKS_MS)
+
+  await expect(title(page)).toHaveText(new RegExp(YAZAN))
+  await expect(page.locator("[data-part^=code]")).toHaveCount(0)
+  expect(await moved(page)).toEqual([])
+})
+
+test("money that is only on its way doesn't take my code away", async ({
+  page,
+}) => {
+  const { arrive, ask, payments } = await openCode(page, {})
+  arrive({ state: "settled" })
+  await ask(HOME_ASKS_MS)
+
+  await expect(message(page)).toContainText("في الطريق إليك")
+  await expect(myCode(page)).toBeVisible()
+  await expect(page).toHaveURL("/receive")
+
+  payments[0] = {
+    ...payments[0]!,
+    state: "completed",
+    changedAt: new Date(Date.now() + 1_000).toISOString(),
+  }
+  await ask(HOME_ASKS_MS)
+  await expect(title(page)).toHaveText(new RegExp(YAZAN))
+})
+
+test("two payments at my code at the same moment are both said", async ({
+  page,
+}) => {
+  const { arrive, ask } = await openCode(page, {})
+  arrive({ person: "لمى حداد" })
+  const { id } = arrive()
+  await ask(HOME_ASKS_MS)
+
+  await expect(page).toHaveURL(`/activity/${id}`)
+  await expect(title(page)).toHaveText(new RegExp(YAZAN))
+  await expect(message(page)).toContainText("لمى حداد")
+})
+
+test("whoever has seen the money on Home meanwhile isn't taken to its page as well", async ({
+  page,
+}) => {
+  const { arrive, ask } = await openCode(page, {})
+  const { id } = arrive()
+  const address = `**/api/v1/payments/${id}`
+  let answer = () => {}
+  const slowly = new Promise<void>((resolve) => (answer = resolve))
+  await page.route(address, async (route) => {
+    await slowly
+    await route.fallback()
+  })
+  const asking = page.waitForRequest(address)
+  await ask(HOME_ASKS_MS)
+  await asking
+
+  await page.getByRole("link", { name: "الرئيسية" }).tap()
+  await expect(heard(page)).toHaveCount(1)
+  await page.getByRole("link", { name: "استلام" }).tap()
+  await expect(myCode(page)).toBeVisible()
+  const answered = page.waitForResponse(address)
+  answer()
+  await (await answered).finished()
+  await settle(page)
+
+  await expect(page).toHaveURL("/receive")
+  await expect(myCode(page)).toBeVisible()
+})
+
+test("while somebody scans, a message waits until they are done", async ({
+  page,
+}) => {
+  const ready = await prepare(page, {})
+  await withAccounts(page)
+  await page.goto("/scan")
+  await expect.poll(() => ready.asked.times).toBe(1)
+  ready.arrive()
+  await ready.ask()
+  await expect(message(page)).toHaveCount(0)
+
+  await page.getByRole("link", { name: "ملفي" }).tap()
+
+  await expect(message(page)).toContainText(YAZAN)
+})

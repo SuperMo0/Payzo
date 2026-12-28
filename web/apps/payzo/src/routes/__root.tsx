@@ -36,13 +36,14 @@ function Root() {
     select: ({ status }) => status === "success",
   })
   const locked = useLock(({ locked }) => locked)
-  // Whoever pays, or looks at a payment, does nothing else.
+  // Whoever pays, or looks at a payment, does nothing else. Scan is the first step of a payment, and stays one of the places in the bar.
   const isPaying = useMatch({ from: "/_signed-in/_paying", ...IS_THERE })
+  const isScan = useMatch({ from: "/_signed-in/_paying/scan", ...IS_THERE })
   const isPayment = useMatch({
     from: "/_signed-in/activity_/$payment",
     ...IS_THERE,
   })
-  const hasNoBar = isPaying === true || isPayment === true
+  const hasNoBar = isPaying !== isScan || isPayment === true
   // The lock screen has the way out of it, and nothing else.
   const hasTabs = signedIn === true && !locked && !hasNoBar
   // On the steps of the sign-in, the first screen has shrunk to a bar that has no places yet.

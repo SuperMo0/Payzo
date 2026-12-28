@@ -4,18 +4,19 @@ One query that forgets its filter would show somebody else's data. So PostgreSQL
 
 EF Core sets the customer when a transaction starts, and refuses a query outside one, because that query would see nothing and nobody would know why.
 
-## The three other doors
+## The four other doors
 
-Two questions come before anybody knows who the customer is. Each has a policy that shows one row, for reading only, to a transaction that already knows a secret about it. Neither can list anything.
+Two questions come before anybody knows who the customer is, and a third is about somebody else. Each has a policy that shows one row, for reading only, to a transaction that already knows a secret about it. None of them can list anything.
 
 - **Who has this number?** `sign_in` on `customers` shows the row with the keyed hash in `payzo.phone_lookup`.
 - **Whose cookie is this?** `session_key` on `sessions` shows the row with the hash in `payzo.session_key_hash`.
+- **Whose QR code is this?** `shown_code` on `qr_codes` shows the row whose id is in `payzo.shown_code`. Whoever scans a code belongs to another customer, and the id is 128 random bits that only stand in the code (ADR 0012). `QrCodeStore` is the only place that uses it.
 
-The third one can list, because somebody has to take care of payments that have no ending yet, whoever they belong to. `unfinished` on `payments` shows those, for reading only, to a transaction that says so (`payzo.looks_for_unfinished`). It is used in one place (`CarryPayments`), which takes only their ids, their payers and their banks from it, and how many there are. Everything else is done as the payer.
+The fourth one can list, because somebody has to take care of payments that have no ending yet, whoever they belong to. `unfinished` on `payments` shows those, for reading only, to a transaction that says so (`payzo.looks_for_unfinished`). It is used in one place (`CarryPayments`), which takes only their ids, their payers and their banks from it, and how many there are. Everything else is done as the payer.
 
 ## The worker has a user of its own
 
-The servers answer the internet, and the worker doesn't. It tells people what became of a payment (ADR 0011), and for that it has to find out whose payment an event is about. No server needs to. So the worker signs in as `payzo_worker`, and the fourth door is only for that user: **`announced` on `payments` shows the one payment whose id the transaction names,** for reading only, and of it nothing but the ids of the two people. This door can't list anything either. But the worker also reads `events.published`, where the ids of all payments of the last days stand: see "What stays" below. Then it goes on in a transaction for each of the two, like everybody else.
+The servers answer the internet, and the worker doesn't. It tells people what became of a payment (ADR 0011), and for that it has to find out whose payment an event is about. No server needs to. So the worker signs in as `payzo_worker`, and the fifth door is only for that user: **`announced` on `payments` shows the one payment whose id the transaction names,** for reading only, and of it nothing but the ids of the two people. This door can't list anything either. But the worker also reads `events.published`, where the ids of all payments of the last days stand: see "What stays" below. Then it goes on in a transaction for each of the two, like everybody else.
 
 This is all that `payzo_worker` can do. `RowLevelSecurityTests` compares it with the database, table by table and column by column, and turns red if there is more:
 
@@ -36,7 +37,7 @@ This is all that `payzo_worker` can do. `RowLevelSecurityTests` compares it with
 
 So it reaches no PIN, no cookie, no phone number, no ledger, and of a bank account only the last digits in a record, and changes nothing about a payment. The servers, for their part, can only add events, and can't read them or see whom the worker told what.
 
-**The fifth door is only for deleting.** An email address that nobody has confirmed goes after a day, whoever it belongs to. `unconfirmed_for_a_day` on `new_emails` lets the worker delete those, and counts by the database's own clock. PostgreSQL asks for the right to see a row as soon as a `delete` names one of its columns, and the worker has none for these. So `ForgetNewEmails` says only `delete from notifications.new_emails`, which looks like all of them and deletes the old ones.
+**The sixth door is only for deleting.** An email address that nobody has confirmed goes after a day, whoever it belongs to. `unconfirmed_for_a_day` on `new_emails` lets the worker delete those, and counts by the database's own clock. PostgreSQL asks for the right to see a row as soon as a `delete` names one of its columns, and the worker has none for these. So `ForgetNewEmails` says only `delete from notifications.new_emails`, which looks like all of them and deletes the old ones.
 
 **What stays: whoever takes the worker over can read a lot.** The events of the last 7 days have the ids of their payments, each of these leads to two people, and the worker can name any customer. So one after the other they can read all records of everybody who paid or was paid in that week: who, how much, when, the note and the last digits of the account. The worker has the certificate that opens these names and notes, because it writes the messages. It can also read the email address of anybody who has added one, and send notifications and emails to those people. A server that was taken over reads as much of anybody who uses it. What protects the worker is that nobody can talk to it: it has no endpoints and takes only events and the short answers of four push services and of the provider that sends our emails. And it gets no key for banks, so it can neither pay nor speak in Payzo's name to a bank (`Keys.Validator`).
 

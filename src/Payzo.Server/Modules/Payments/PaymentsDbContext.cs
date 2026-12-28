@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Payzo.Server.Modules.Payments.Activity;
 using Payzo.Server.Modules.Payments.Intents;
 using Payzo.Server.Modules.Payments.Paying;
+using Payzo.Server.Modules.Payments.QrCodes;
 using Payzo.Server.Modules.Payments.Repeats;
 
 namespace Payzo.Server.Modules.Payments;
@@ -39,6 +40,8 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
 
     public DbSet<PaymentReport> Reports => Set<PaymentReport>();
 
+    public DbSet<QrCode> QrCodes => Set<QrCode>();
+
     public DbSet<FirstResult> FirstResults => Set<FirstResult>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -49,6 +52,7 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
         modelBuilder.ApplyConfiguration(new PaymentStep.Configuration());
         modelBuilder.ApplyConfiguration(new PaymentRecord.Configuration());
         modelBuilder.ApplyConfiguration(new PaymentReport.Configuration());
+        modelBuilder.ApplyConfiguration(new QrCode.Configuration());
         modelBuilder.ApplyConfiguration(new FirstResult.Configuration());
     }
 }

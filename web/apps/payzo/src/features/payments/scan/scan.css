@@ -1,0 +1,15 @@
+/* What the camera sees, and over it the corners of a frame to aim at. Before the camera is on, it is night blue in both themes. */
+[data-viewfinder] {
+  min-block-size: 11rem;
+  overflow: clip;
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+  background: #141b4d;
+
+  > * {
+    position: absolute;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+}

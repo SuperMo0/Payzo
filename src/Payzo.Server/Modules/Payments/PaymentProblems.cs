@@ -90,6 +90,31 @@ internal static class PaymentProblems
     public static ProblemHttpResult UnknownPayment =>
         Problems.Problem("unknown-payment", "The person has no such payment.", StatusCodes.Status404NotFound);
 
+    /// <summary>A QR code of something else, such as a link or another payment service.</summary>
+    public static ProblemHttpResult NotPayzoCode => Problems.Problem("not-a-payzo-code", "This is not a code of Payzo.");
+
+    /// <summary>It says that it is a code of Payzo, and Payzo never wrote it like that.</summary>
+    public static ProblemHttpResult DamagedCode => Problems.Problem("damaged-code", "This code of Payzo is damaged, or somebody has edited it.");
+
+    /// <summary>The same for a code that somebody has replaced, so nobody learns that it was good once.</summary>
+    public static ProblemHttpResult UnknownCode => Problems.Problem("unknown-code", "This code leads to nobody.", StatusCodes.Status404NotFound);
+
+    public static ProblemHttpResult OwnCode => Problems.Problem("own-code", "This is the person's own code.");
+
+    /// <summary>
+    /// The one whose code it is has no account where money can arrive now. That they are on Payzo is no secret here: they have shown their
+    /// code.
+    /// </summary>
+    public static ProblemHttpResult CannotReceive =>
+        Problems.Problem("cannot-receive", "The person with this code can't get money now.", StatusCodes.Status409Conflict);
+
+    /// <summary>The same about the person who asks, for their own code. They have to choose or link another account.</summary>
+    public static ProblemHttpResult NoReceivingAccount =>
+        Problems.Problem("no-receiving-account", "The person has no account where money can arrive now.", StatusCodes.Status409Conflict);
+
+    public static ProblemHttpResult TooManyQrCodes(HttpContext context, TimeSpan wait) =>
+        Problems.TooMany(context, "too-many-qr-codes", "The person asked about too many QR codes.", wait);
+
     public static ProblemHttpResult TooManyPeople(HttpContext context, TimeSpan wait) =>
         Problems.TooMany(context, "too-many-people", "The person looked up too many people today.", wait);
 }

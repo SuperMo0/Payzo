@@ -21,7 +21,8 @@ import { isInFront, type PushedNotification, tellIn } from "./tell-arrivals"
 
 const LAST_FEW = 5
 
-const ON_HOME_MS = 5_000
+/** On Home and beside my own code, people wait for it. */
+const WAITING_MS = 5_000
 const ELSEWHERE_MS = 15_000
 /** So that not every open app goes on asking every few seconds while our server is in trouble. */
 const IN_TROUBLE_MS = 60_000
@@ -65,8 +66,9 @@ function listen(router: RegisteredRouter) {
     }
   }
   const askAgainAfter = (error: Error | null) => {
-    const usual =
-      router.state.location.pathname === "/" ? ON_HOME_MS : ELSEWHERE_MS
+    const usual = ["/", "/receive"].includes(router.state.location.pathname)
+      ? WAITING_MS
+      : ELSEWHERE_MS
     if (!error || lost < LOST_ARE_TROUBLE) return usual
     const asTold = error instanceof ServerError && error.retryAfterSeconds
     return asTold ? Math.max(usual, asTold * 1000) : IN_TROUBLE_MS
@@ -127,7 +129,7 @@ function listen(router: RegisteredRouter) {
     queryClient.getQueryCache().subscribe(({ type, query }) => {
       if (type === "removed" && query === asking.getCurrentQuery()) stop()
     }),
-    // On Home it asks more often than elsewhere.
+    // On some screens it asks more often than on others.
     router.subscribe("onRendered", () => {
       asking.setOptions(options())
     }),

@@ -1,4 +1,5 @@
-import { type Drawing, wordmarks } from "@payzo/ui/logo/drawing"
+import { wordmarks } from "@payzo/ui/logo/drawing"
+import { drawLogo, fontsFor, INK, inLines } from "@/shared/picture"
 
 /*
  * Draws a receipt as a picture, because that is what people send each other. It leaves the app, so its colours don't follow the
@@ -36,23 +37,12 @@ const EDGE = 24
 const LINE = 24
 
 const PAPER = "#ffffff"
-const INK = "#141b4d"
 const MUTED = "#3a4585"
 const FIELD = "#dce5ff"
 const HAIRLINE = "#141b4d2e"
-const ORANGE = "#f26a21"
 
 export async function drawReceipt(canvas: HTMLCanvasElement, receipt: Receipt) {
-  const { fontFamily } = getComputedStyle(document.body)
-  const font = (size: number, weight: 500 | 700) =>
-    `${weight} ${size}px ${fontFamily}`
-  // A canvas doesn't wait for letters that the page hasn't needed yet.
-  const text = JSON.stringify(receipt)
-  await Promise.all(
-    ([500, 700] as const).map((weight) =>
-      document.fonts.load(font(16, weight), text),
-    ),
-  )
+  const font = await fontsFor(JSON.stringify(receipt))
 
   const context = canvas.getContext("2d")!
   const isRtl = receipt.language === "ar"
@@ -177,49 +167,4 @@ export async function drawReceipt(canvas: HTMLCanvasElement, receipt: Receipt) {
     }
     y += 16
   }
-}
-
-function drawLogo(
-  context: CanvasRenderingContext2D,
-  { ink, dot, height }: Drawing,
-  x: number,
-  y: number,
-  size: number,
-) {
-  context.save()
-  context.translate(x, y)
-  context.scale(size / height, size / height)
-  context.fillStyle = INK
-  for (const path of ink) context.fill(new Path2D(path), "evenodd")
-  context.fillStyle = ORANGE
-  if (dot) context.fill(new Path2D(dot))
-  context.restore()
-}
-
-/** Breaks a long name between its words, and a word that is wider than the line between its letters. */
-function inLines(text: string, fits: (line: string) => boolean) {
-  const lines: string[] = []
-  for (const word of text.split(" ")) {
-    const last = lines.at(-1)
-    if (last !== undefined && fits(`${last} ${word}`))
-      lines[lines.length - 1] = `${last} ${word}`
-    else lines.push(...(fits(word) ? [word] : inPieces(word, fits)))
-  }
-  return lines
-}
-
-/** Knows what people see as one letter, such as one with its marks. */
-const LETTERS = new Intl.Segmenter()
-
-function inPieces(word: string, fits: (line: string) => boolean) {
-  const pieces: string[] = []
-  let piece = ""
-  for (const { segment } of LETTERS.segment(word)) {
-    if (piece && !fits(piece + segment)) {
-      pieces.push(piece)
-      piece = ""
-    }
-    piece += segment
-  }
-  return [...pieces, piece]
 }

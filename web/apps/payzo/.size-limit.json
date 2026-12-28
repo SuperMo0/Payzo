@@ -60,7 +60,8 @@
       "!dist/assets/{link,bank-link,me_.account}[-.]*",
       "!dist/assets/{banks,bank-links,finish-link,words}-*",
       "!dist/assets/{pay_.phone,pay_.amount,pay_.again,pay_.note}[-.]*",
-      "!dist/assets/{step-words,amount-screen,choose-account,same-payment,receipt-sheet,sheet,confirm-dialog,DialogViewport}-*"
+      "!dist/assets/{step-words,amount-screen,choose-account,same-payment,receipt-sheet,sheet,confirm-dialog,DialogViewport}-*",
+      "!dist/assets/{scanner,qr-reader,my-code,use-picture,use-document-visibility}-*"
     ],
     "limit": "280 kB"
   }

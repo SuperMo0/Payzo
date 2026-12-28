@@ -22,7 +22,7 @@ export default defineConfig({
     // these copies, such as `index.js.br`. They are a sixth smaller than what it makes itself.
     compression({
       algorithms: ["brotliCompress"],
-      include: /\.(html|js|css|svg|webmanifest)$/,
+      include: /\.(html|js|css|svg|webmanifest|wasm)$/,
       logLevel: "silent",
     }),
   ],
@@ -69,6 +69,20 @@ export default defineConfig({
               test: /shared\/notifications\/|features\/notifications\/(in-step|seen|use-switch-here|here-words|offer-words|notifications-offer|arrivals|arrivals-on-screen|arrival-words|tell-arrivals)\.|generated\/(notifications|arrivals|model\/(notifications|email|newEmail|arrivals)Response)\./,
               priority: 1,
             },
+            // What stands in place of a screen that needs a bank account, a connection or a file that comes later.
+            {
+              name: "needs-bank",
+              includeDependenciesRecursively: false,
+              test: /banks\/needs-bank\.|shared\/late-part\.|i18n\/qr-words\./,
+              priority: 1,
+            },
+            // What several ways to somebody share: their name, or why there is nobody.
+            {
+              name: "pay-words",
+              includeDependenciesRecursively: false,
+              test: /payments\/(pay-words|answer)\.|icons\/smartphone\.m?js/,
+              priority: 1,
+            },
             // The field for a code, for the sign-in and for an email address.
             {
               name: "received-code",
@@ -83,6 +97,12 @@ export default defineConfig({
             {
               name: "home-icons",
               test: /icons\/(arrow-(down-left|up-right)|landmark|ellipsis|x|clock|undo-2|octagon-exclamation-point|eye|eye-off|scan-face|delete|chevron-right)\.m?js/,
+              priority: 1,
+            },
+            // Small ones that the page of a payment shares with others. Each would cost more by its name than it weighs.
+            {
+              name: "icons",
+              test: /icons\/(copy|share|check)\.m?js/,
               priority: 1,
             },
             {

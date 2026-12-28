@@ -29,7 +29,8 @@ import {
 } from './model';
 import type {
   FindRecipientRequest,
-  ProblemDetails
+  ProblemDetails,
+  ScanCodeRequest
 } from './model';
 
 import { request } from '../request';
@@ -76,7 +77,79 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getFindRecipientUrl = () => {
+export const getScanCodeUrl = () => {
+
+
+
+
+  return `/api/v1/recipients/scan`
+}
+
+/**
+ * @summary Says whose QR code this is, for somebody who wants to pay them.
+ */
+export const scanCode = async (scanCodeRequest: ScanCodeRequest, options?: Parameters<typeof request>[1]): Promise<RecipientResponse> => {
+
+  return request<RecipientResponse>(getScanCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(scanCodeRequest),
+    schema: RecipientResponse
+  }
+);}
+
+
+
+
+
+export const getScanCodeMutationKey = () => ['scanCode'] as const;
+
+export const getScanCodeMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof scanCode>>, TError,ScanCodeMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof scanCode>>, TError,ScanCodeMutationVariables, TContext> => {
+
+const mutationKey = getScanCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof scanCode>>, ScanCodeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  scanCode(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ScanCodeMutationResult = NonNullable<Awaited<ReturnType<typeof scanCode>>>
+    export type ScanCodeMutationBody = ScanCodeRequest
+    export type ScanCodeMutationError = ErrorType<ProblemDetails>
+    export type ScanCodeMutationVariables = {data: ScanCodeRequest}
+
+    /** @summary Says whose QR code this is, for somebody who wants to pay them. */
+export const useScanCode = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof scanCode>>, TError,ScanCodeMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof scanCode>>,
+        TError,
+        ScanCodeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getScanCodeMutationOptions(options), queryClient);
+    }
+    export const getFindRecipientUrl = () => {
 
 
 
