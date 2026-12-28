@@ -42,8 +42,19 @@ internal static class TakeBankMessage
                         }
                     }
 
-                    using var body = new StreamReader(context.Request.Body);
-                    var (outcome, wait) = await bank.TakeMessageAsync(await body.ReadToEndAsync(cancellationToken), cancellationToken);
+                    string message;
+                    try
+                    {
+                        using var body = new StreamReader(context.Request.Body);
+                        message = await body.ReadToEndAsync(cancellationToken);
+                    }
+                    catch (IOException error)
+                    {
+                        // It is too large, or the connection broke. That is no mistake of ours.
+                        return Results.StatusCode((error as BadHttpRequestException)?.StatusCode ?? StatusCodes.Status400BadRequest);
+                    }
+
+                    var (outcome, wait) = await bank.TakeMessageAsync(message, cancellationToken);
                     isFalse = outcome is MessageOutcome.NotFromThisBank or MessageOutcome.WrongTime or MessageOutcome.TryAgain;
                     log.Came(connection, outcome);
                     return outcome switch
@@ -55,10 +66,6 @@ internal static class TakeBankMessage
                         MessageOutcome.TooMany => TooMany(wait),
                         _ => TryAgain(wait),
                     };
-                }
-                catch (BadHttpRequestException error)
-                {
-                    return Results.StatusCode(error.StatusCode); // it is too large, for example
                 }
                 catch (Exception error) when (!cancellationToken.IsCancellationRequested)
                 {
