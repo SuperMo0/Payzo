@@ -28,6 +28,7 @@ Payzo moves money between bank accounts and never holds any. The spec is `docs/s
 - A payment ends as **completed**, **refused** or **returned**. Without a clear answer from the bank it is **checking**: keep asking, then open a staff case. When the money left but nobody confirms that it arrived, it is **settled**, perhaps for good. That is never shown or counted as completed. Only the bank's answer to our question ends it, or two staff members who copy it from a document of the bank that says it is the end. Only they can set **stopped** (ADR 0005).
 - While a payment is sending or checking, the app blocks a second one of the same amount to the same person, and the server refuses it. After **settled**, or when it arrived a moment ago, the app asks first. The server says which (`samePayment`). An answer counts only for what was asked: the server refuses an intent that was made before the first payment was approved (ADR 0005).
 - A message from a bank never ends a payment and books nothing, it only makes Payzo ask. So messages can arrive twice, late or in any order, and the result stays the same. One thing stays of it: once a bank has named a payment, nobody believes that the payer's bank never had it, and the payment stays checking instead of refused (ADR 0005).
+- Money that comes back after **completed** changes no ending. It is booked in two halves, each on the word of its own bank and once for each of its references, and a person reads only the half that is theirs. Whether it fits, only the ledger says (ADR 0005).
 
 ## Control
 

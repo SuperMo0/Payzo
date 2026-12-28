@@ -25,6 +25,7 @@ This is all that `payzo_worker` can do. `RowLevelSecurityTests` compares it with
 |---|---|
 | `payments.payments` | Read `id`, `customer_id` and `recipient_id` of that one payment |
 | `payments.records` | Read those of the customer that its transaction is for: what this person sees of a payment. Names, note and the end of the account number are encrypted, and it needs the whole row to check the seal |
+| `payments.money_back` | Read those of the customer that its transaction is for: how much of a completed payment went back, when, and for the payer why |
 | `accounts.sessions` | Read `id`, `customer_id`, `signed_in_at` and `last_used_at` of that customer's |
 | `notifications.choices` | Read that customer's |
 | `notifications.phones`, `phone_addresses` | Read and delete, of phones only that customer's |

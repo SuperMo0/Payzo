@@ -13,6 +13,8 @@ When money arrives, a phone shows it. That takes three steps, and each can fail 
 
 **An event about a payment says which one and which step,** and nothing else. Whoever steals Kafka's disk learns that something happened to a payment, and nothing about anybody. Names and amounts come from the database when a message goes out. So an event can come late, twice or in any order: the worker asks how the payment stands now, and if it has gone on since, another event tells the person about that.
 
+**Money that goes back after `completed` has an event of its own,** `payments.money-back`, because the payment stays `completed` (ADR 0005), and its state says nothing new. It can go back in several parts, on different days, and each is news. So each part has a row in `payments.money_back`, one for each of the two people, made when their half is booked. The event names the payment and that row, and nothing else. A row never changes, so an event about it is true however late it comes. If the worker was away for a day and a payment arrived and went back meanwhile, nobody hears any more that all of it is there. The message about the part says all of it: how much, out of how much, and from or to whom.
+
 ## CAP, and not Wolverine
 
 The ticket left these two. Both were tried on 23 December 2026 with .NET 11, EF Core 11, PostgreSQL 18 and Kafka 4.4, signed in as `payzo_app`, which can't make tables.
@@ -44,7 +46,7 @@ All of this is in `src/Payzo.Server/Events`, and each has a reason that we found
 
 ## Once, and not twice
 
-Kafka promises to bring an event at least once, and we send kept events again on purpose. So the worker remembers whom it has told what: `notifications.notices` has one row for each person, payment and step, and the messages for that person's phones are made in the same transaction. Whoever finds the row makes no new messages. So an event that comes a week later says nothing to a phone that was added yesterday.
+Kafka promises to bring an event at least once, and we send kept events again on purpose. So the worker remembers whom it has told what: `notifications.notices` has one row for each person, payment and step (or for the part that went back), and the messages for that person's phones are made in the same transaction. Whoever finds the row makes no new messages. So an event that comes a week later says nothing to a phone that was added yesterday.
 
 Before a message goes out, the worker takes it for 30 seconds, so that no other worker sends it at that moment. **What stays:** if the worker dies in the second between Google's answer and our note of it, the message goes out again. The phone then shows it once, because both have the same tag. Notices older than 60 days are deleted when the person is told something new. That is longer than any event is kept.
 
@@ -81,6 +83,7 @@ They follow RFC 8030, 8291 and 8292, through `Lib.Net.Http.WebPush`. It uses .NE
 - **A tap on one leads to the page of a payment** and nowhere else, whatever stands in the message. Safari opens the address by itself, and there only what we encrypt decides.
 - **A message that the app can't read** still shows a sentence, in both languages. Browsers take the permission away from an app that is woken up and shows nothing.
 - **On a locked screen others read along.** So a notification has the amount and the other person's full name, and never a balance, an account or the note, which somebody else wrote. It begins with "test money" while the money isn't real, where no phone cuts it off.
+- **What goes back after `completed`** is told like a payment that comes back: to the payer under "money comes back", and to the recipient under "money arrives". Each part has a tag and a topic of its own, so it takes the place neither of "you got it" nor of another part.
 - **"You got it" is only for `completed`.** For `settled` it says that the money is on its way and their bank is adding it. If that goes back, both people hear of it. The one who was waiting reads that it went back to the sender, and never that it didn't arrive: it can have been there for a moment (ADR 0005).
 
 **Our key** is `Keys:Push` (ADR 0002). A browser takes notifications only with the key that it was given when they were switched on. So a new key waits behind the old one for a release and then goes in front of it, and each app switches over the next time it opens.
@@ -92,6 +95,7 @@ Notifications are for an app that is closed. In an open one, the person sees mon
 **The app asks.** `GET /arrivals` gives the last five payments that came, are on their way or went back, whatever changed last first. The app asks every 5 seconds on Home and every 15 elsewhere (`arrivals.ts`), but only while it is in front, unlocked and has a connection. So on a phone that nobody uses it ends after five minutes.
 
 - **What is news** the app decides. The first answer after opening or unlocking is where it starts: what is in it was there before. After that, each payment is news once for each state, so money on its way and the same money once it is there are two pieces of news. Neither the server nor the phone remembers any of this. Money can come in the moment after Home has asked for its list and before this first answer. The app sees it by the server's times, `changedAt`, and asks for list and balance once more, without a message.
+- **What goes back after `completed`** is a list of its own in the same answer, `back`: the last five parts, each with its id, by which the app knows whether it is news. Such a payment isn't in `arrivals` any more. An app from before this list knows a payment by its id and its state, and `completed` means "you got it" there. So it would say that once more when money goes back, also to the payer.
 - **It doesn't count as using the app,** so the lock after five minutes comes as before. If a question gets lost, as on a slow line, or only our gateway answers, as for a moment while the servers start again, the app asks again as usual, and after three in a row once a minute. It does that at once if our server has an error, or waits as long as `Retry-After` says. After a 401, 403 or 404 it stops.
 - **The message waits** while somebody types a PIN, answers a question or is about to pay, and while nobody sees the app. Then it comes, or on Home the row in the list. If the app locks first, it says nothing.
 - **The balance** is asked for once more, on average at most every 10 seconds, however many payments come. For money that comes that is the main account. Money that came back is in the one that paid, and the answer doesn't say which, so the app asks for each that Home shows. If the bank says nothing, the old number stays, and isn't called the one from now. An answer to an older question never takes the place of a newer one. The app never adds anything up.
@@ -121,7 +125,11 @@ PostgreSQL finds the five in an index that has only such payments, also for some
 
 ## Receipts by email
 
-Whoever wants to can add an email address, and gets a receipt there when a payment of theirs is `completed`: the one who paid and the one who got it, each in their language. One more email goes out when money that somebody sent came back. For `settled` there is none, because a receipt says what is done. **Alerts by email,** for example about a new phone, would fit in here later. The first one to build is "Your receipts now go somewhere else", to the address before and to the phones (#43): today nobody is told that (WEB-23).
+Whoever wants to can add an email address, and gets a receipt there when a payment of theirs is `completed`: the one who paid and the one who got it, each in their language. One more email goes out when money that somebody sent came back. For `settled` there is none, because a receipt says what is done.
+
+**If money goes back after `completed`, the receipt isn't the whole truth any more.** So whoever got one gets another email for each part, with how much, out of how much, when, and for the payer why. The payer gets it also without a receipt, as for a payment that comes back. A recipient without a receipt gets none. After 60 days Payzo has forgotten whom it told what, and so who has a receipt. Then only the payer gets an email, and the recipient hears of it on the phone.
+
+**Alerts by email,** for example about a new phone, would fit in here later. The first one to build is "Your receipts now go somewhere else", to the address before and to the phones (#43): today nobody is told that (WEB-23).
 
 A receipt says which way the money went, how much, the other person's full name, when (in Syrian time), the payment's number and where to find it in the app. It never has a balance, an account or the note. Its subject and its text say "test money" while the money isn't real.
 
@@ -138,7 +146,7 @@ Switching receipts off and taking an address away need no PIN. A new address tha
 |---|---|---|---|
 | `notifications.emails` | The confirmed address of each person who has one, whether they want receipts, and when it was refused for good | Read, add, change, delete | Read, and change `refused_at` |
 | `notifications.new_emails` | An address that nobody has confirmed yet, with the id, the state, the hash, the end and the tries of its code | Read, add, change, delete | Read, change `state`, `code_hash` and `code_ends_at`, and delete those older than a day, of all customers, without seeing them |
-| `notifications.notices` | As for phones. `about_id` is the payment or the code, and `channel` says whether it is for the phones or for the email | Nothing | As for phones |
+| `notifications.notices` | As for phones. `about_id` is the payment, the part of it that went back, or the code, and `channel` says whether it is for the phones or for the email | Nothing | As for phones |
 | `notifications.messages` | As for phones. An email has no `phone_id` | Nothing | As for phones |
 
 Both addresses are encrypted for their customer (ADR 0002), and both tables show each customer only their own row (ADR 0001). **Nothing in the database says that two people have the same address,** and nothing in Redis, where the limits are counted. A family can share one, and nobody is told.
