@@ -24,10 +24,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
     /// <summary>However many messages a bank sends about one payment, nobody asks about it more often than this.</summary>
     private static readonly TimeSpan QuietFor = TimeSpan.FromSeconds(2);
 
-    /// <summary>
-    /// How long a bank that has said something, and then answers nothing, is asked what it meant. A payment without an ending is asked about after
-    /// that too, as if the bank had said nothing.
-    /// </summary>
+    /// <summary>How long Payzo remembers that a bank has said something, if the banks then don't answer.</summary>
     private static readonly TimeSpan AskWhatItMeantFor = TimeSpan.FromDays(7);
 
     /// <param name="place">Where this turn waits: first at the payer's bank, and then at the recipient's.</param>
@@ -56,7 +53,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             await ReportIfLateAsync(now, now.State, cancellationToken);
             // And nobody asks more often than usual because of it. If that is already over, because even the step to "checking" fails, the time
             // for which this turn took the payment stays.
-            if (NextOf(now, now.State, began) is var next && next.At > time.GetUtcNow())
+            if (NextOf(now, now.State, began, isAnswered: false) is var next && next.At > time.GetUtcNow())
             {
                 await payments.SetNextAsync(id, next, cancellationToken);
             }
@@ -135,7 +132,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         var state = payment.Row.State;
         // "Not done yet" is no news in the first seconds.
         var next = verdict is not { } found || (found.State == PaymentState.Checking && state == PaymentState.Sending) ? state : found.State;
-        var nextTurn = NextOf(row, next, began, isAnswered || IsTooLongAgo(row));
+        var nextTurn = NextOf(row, next, began, isAnswered);
         if (next == state)
         {
             await payments.SetNextAsync(row.Id, nextTurn, cancellationToken);
@@ -161,7 +158,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
 
     /// <summary>
     /// A bank has said something about a payment that has ended. So both are asked how it stands, and nothing is ever sent. What they say changes
-    /// neither the ending nor the books. As long as one of them doesn't answer, they are asked again and again, as about any other payment.
+    /// neither the ending nor the books. If one of them doesn't answer, both are asked again, but not often: nobody is waiting for it.
     /// </summary>
     private async Task AskAfterTheEndAsync(OpenPayment payment, DateTimeOffset began, BankPlaces.Place place, CancellationToken cancellationToken)
     {
@@ -176,13 +173,13 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             await payments.ReportAsync(row, reason, cancellationToken);
         }
 
-        var (isAnswered, isTooLongAgo) = (here is not null && (there is not null || !canSay), IsTooLongAgo(row));
-        if (!isAnswered && isTooLongAgo)
+        var isAnswered = here is not null && (there is not null || !canSay);
+        if (!isAnswered)
         {
-            await payments.ReportAsync(row, ReportReason.NoAnswerAfterTheEnd, cancellationToken);
+            await ReportIfLateAsync(row, row.State, cancellationToken);
         }
 
-        await payments.SetNextAsync(row.Id, NextOf(row, row.State, began, isAnswered || isTooLongAgo), cancellationToken);
+        await payments.SetNextAsync(row.Id, NextOf(row, row.State, began, isAnswered), cancellationToken);
     }
 
     /// <returns>The bank's answer, if there is one that counts.</returns>
@@ -203,17 +200,22 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
     /// <param name="state">How the payment stands now.</param>
     /// <param name="began">When this turn began.</param>
     /// <param name="isAnswered">Whether the banks have answered what they were asked.</param>
-    private NextTurn NextOf(Payment row, PaymentState state, DateTimeOffset began, bool isAnswered = false)
+    private NextTurn NextOf(Payment row, PaymentState state, DateTimeOffset began, bool isAnswered)
     {
-        var (at, now) = (NextAt(row, state), time.GetUtcNow());
-        if (row.ToldAt is { } told && !isAnswered)
+        var (at, now, times) = (NextAt(row, state), time.GetUtcNow(), banks.TimesOf(row.FromBank));
+        if (state.IsEnding())
         {
-            // As patient as with a payment that was approved at the moment in which the bank said it.
-            var again = now + banks.TimesOf(row.FromBank).WaitAt(now - told);
-            at = state.IsEnding() ? again : Earlier(at, again);
+            return new(now + times.AskAfterADayEvery, now + PaymentStore.GathersFor, row.ToldAt, isAnswered || IsTooLongAgo(row));
         }
 
-        return new(at, began + QuietFor, row.ToldAt, isAnswered);
+        if (!isAnswered && now - row.ToldAt < times.AtFirstFor)
+        {
+            // Something has just happened, so perhaps the bank only needs a moment. After that, it is asked as often as if it had said nothing: the
+            // other bank is asked each time too, and has answered long ago.
+            at = Earlier(at, now + times.AskAtFirstEvery);
+        }
+
+        return new(at, began + QuietFor, row.ToldAt, isAnswered || IsTooLongAgo(row));
     }
 
     /// <summary>When it is time to look at a payment again, if no bank says anything before.</summary>
@@ -234,13 +236,18 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
 
     /// <summary>
     /// Tells people about a payment that has no clear answer for too long, and about money that left and isn't there by the usual
-    /// time, although the recipient's bank could say so. From any other bank, the daily reports have to say it (#55).
+    /// time, although the recipient's bank could say so. From any other bank, the daily reports have to say it (#55). And about one that had ended, and
+    /// of which a bank has said something since, but doesn't say what it meant.
     /// </summary>
     /// <param name="state">How the payment stands now.</param>
     private async Task ReportIfLateAsync(Payment row, PaymentState state, CancellationToken cancellationToken)
     {
         var (times, now) = (banks.TimesOf(row.FromBank), time.GetUtcNow());
-        if (state is PaymentState.Sending or PaymentState.Checking && now - row.ApprovedAt >= times.ReportAfter)
+        if (row.State.IsEnding() && IsTooLongAgo(row))
+        {
+            await payments.ReportAsync(row, ReportReason.NoAnswerAfterTheEnd, cancellationToken);
+        }
+        else if (state is PaymentState.Sending or PaymentState.Checking && now - row.ApprovedAt >= times.ReportAfter)
         {
             await payments.ReportAsync(row, ReportReason.NoAnswer, cancellationToken);
         }

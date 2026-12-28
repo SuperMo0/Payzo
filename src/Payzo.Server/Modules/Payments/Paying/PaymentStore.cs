@@ -57,6 +57,12 @@ internal sealed class PaymentStore(
     PaymentLog log, SendingLimits limits, IOptions<PaymentsSettings> settings, TimeProvider time)
 {
     /// <summary>
+    /// Nobody waits for a payment that has ended. And each bank may tell us of every payment, in two or three messages. So those have this time to
+    /// come together, and then Payzo asks about all of them at once.
+    /// </summary>
+    public static readonly TimeSpan GathersFor = TimeSpan.FromMinutes(1);
+
+    /// <summary>
     /// Turns an approved intent into a payment, once. Whoever approves the same intent again gets the payment that it has
     /// become.
     /// </summary>
@@ -321,12 +327,13 @@ internal sealed class PaymentStore(
             }
         }
 
-        // Of a payment that has ended, the time of its last turn is long over and means nothing.
+        // Of a payment that has ended, the time of its next turn means something only if a bank has spoken before.
         await database.Database.ExecuteSqlAsync(
             $"""
             update payments.payments set
               told_at = greatest({now}, told_at + interval '1 microsecond'),
-              next_at = case when state in ('sending', 'checking', 'settled') or told_at is not null then least(next_at, greatest({now}, quiet_until)) else greatest({now}, quiet_until) end
+              next_at = case when state in ('sending', 'checking', 'settled') then least(next_at, greatest({now}, quiet_until))
+                else least(case when told_at is not null then next_at end, {now + GathersFor}) end
             where id = {id}
             """,
             cancellationToken);
