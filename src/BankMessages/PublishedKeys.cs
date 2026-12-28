@@ -52,7 +52,7 @@ public sealed class PublishedKeys(TimeProvider time, bool isForAnybody = false)
                 return side.Keys;
             }
 
-            var willDo = counts;
+            var willDo = counts && (isThere || !isForAnybody);
             var wait = side.AskedAt + AskAtMostEvery - now;
             if (wait > TimeSpan.Zero && (willDo || isForAnybody))
             {

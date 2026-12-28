@@ -43,7 +43,7 @@ internal static class AfterTheEnd
     public static ReportReason? Of(Payment payment, PaymentAtBank payer) => (payment.State, payer) switch
     {
         // It never had the payment, by its own word or because nothing was ever sent. And still a bank knows of it. One that had it may forget it.
-        (PaymentState.Refused, { IsKnown: false }) when payment.HeardAt is null => null,
+        (PaymentState.Refused, { IsKnown: false }) when payment.HeardAt is null => ReportReason.Contradiction,
         (_, { IsKnown: false }) => null,
         (PaymentState.Refused, { Says: not BankSays.Refused }) or (PaymentState.Completed, { Says: BankSays.Refused }) => ReportReason.Contradiction,
         (PaymentState.Completed, { Says: BankSays.Blocked }) => ReportReason.Blocked,

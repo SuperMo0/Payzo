@@ -78,7 +78,6 @@ internal sealed partial class GatewayConnection
             }
 
             payment = told.Order.Id;
-            await payments.WakeAsync(told, [], cancellationToken);
             await payments.WakeAsync(told, NewsMessages.LinesOf(kind, text, told.Order, bank => Banks.Any(one => one.Id == bank)), cancellationToken);
             return (payment, null);
         }

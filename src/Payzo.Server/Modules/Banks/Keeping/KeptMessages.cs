@@ -86,7 +86,7 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
         var fingerprint = new AuditFingerprint(message.CheckedWith.ComputeJwkThumbprint());
         var isNew = await database.Database.ExecuteSqlAsync(
             $"insert into banks.seen_keys (connection, fingerprint, seen_at) values ({message.Connection}, {fingerprint.ToString()}, {time.GetUtcNow()}) on conflict do nothing",
-            cancellationToken) >= 0;
+            cancellationToken) == 1;
         if (isNew)
         {
             await audit.AddAsync(
