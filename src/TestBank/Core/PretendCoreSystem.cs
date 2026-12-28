@@ -126,13 +126,11 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
                 || cameBack.Any(one => one.Bank == line.Bank && one.Partner == line.Partner && one.Reference == line.Reference))
             .OrderBy(line => line.BookedAt).ThenBy(line => line.Id)
             .ToListAsync(cancellationToken);
-        var bookings = new List<Booking>();
-        foreach (var line in lines)
-        {
-            bookings.Add(await ToBookingAsync(line, cancellationToken));
-        }
-
-        return bookings;
+        // For all lines in one question, because the gateway reads whole days every few minutes.
+        string[] references = [.. lines.Select(line => line.Reference)];
+        var returns = (await books.Returns.AsNoTracking().Where(one => references.Contains(one.Reference)).ToListAsync(cancellationToken))
+            .ToLookup(one => (one.Bank, one.Partner, one.Reference));
+        return [.. lines.Select(line => ToBooking(line, returns[(line.Bank, line.Partner, line.Reference)]))];
     }
 
     public async Task EndLinkAsync(string link, CancellationToken cancellationToken)
@@ -167,14 +165,16 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
         return moved + cameBack - wentAgain;
     }
 
+    private async Task<Booking> ToBookingAsync(BookedLine line, CancellationToken cancellationToken) => ToBooking(
+        line,
+        await books.Returns.AsNoTracking().Where(one => one.Bank == line.Bank && one.Partner == line.Partner && one.Reference == line.Reference).ToListAsync(cancellationToken));
+
     /// <summary>The pretend banks book both sides at once. So what has left has also arrived, unless the other bank couldn't add it.</summary>
-    private async Task<Booking> ToBookingAsync(BookedLine line, CancellationToken cancellationToken)
+    /// <param name="cameBack">All that came back of it, or will.</param>
+    private Booking ToBooking(BookedLine line, IEnumerable<ReturnedMoney> cameBack)
     {
         var now = time.GetUtcNow();
-        var returns = await books.Returns.AsNoTracking()
-            .Where(one => one.Bank == line.Bank && one.Partner == line.Partner && one.Reference == line.Reference)
-            .OrderBy(one => one.BookedAt).ThenBy(one => one.Id)
-            .ToListAsync(cancellationToken);
+        var returns = cameBack.OrderBy(one => one.BookedAt).ThenBy(one => one.Id).ToList();
         var (isHere, isThere, hasArrived) = (line.Bank == bank, line.ToBank == bank, returns.All(one => one.WasCredited));
         return new(
             line.Partner, line.Reference, line.Bank, line.FromAccount, line.ToBank, line.ToAccount, line.Amount, Lira,
