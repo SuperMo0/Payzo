@@ -49,22 +49,29 @@ internal sealed partial class PaymentNews(
     /// <summary>Looks at those payments whose time has come.</summary>
     public async Task LookAsync(string[] partners, CancellationToken cancellationToken)
     {
-        var now = time.GetUtcNow();
-        List<PaymentOrder> due;
-        await using (var scope = scopes.CreateAsyncScope())
+        while (await TakeAsync(partners, cancellationToken) is [_, ..] due)
         {
-            due = await scope.ServiceProvider.GetRequiredService<GatewayDbContext>().PaymentOrders.FromSql(
-                $"""
-                with due as materialized (
-                  select partner, reference from gateway.payment_orders
-                  where look_at <= {now} and partner = any({partners}) order by look_at limit {MostAtOnce} for update skip locked)
-                update gateway.payment_orders one set look_at = {now + Reserved}
-                from due where one.partner = due.partner and one.reference = due.reference
-                returning one.*
-                """).AsNoTracking().ToListAsync(cancellationToken);
+            await Task.WhenAll(due.Select(order => LookAtAsync(order, cancellationToken)));
+            if (due.Count < MostAtOnce)
+            {
+                return;
+            }
         }
+    }
 
-        await Task.WhenAll(due.Select(order => LookAtAsync(order, cancellationToken)));
+    private async Task<List<PaymentOrder>> TakeAsync(string[] partners, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<GatewayDbContext>().PaymentOrders.FromSql(
+            $"""
+            with due as materialized (
+              select partner, reference from gateway.payment_orders
+              where look_at <= {now} and partner = any({partners}) order by look_at limit {MostAtOnce} for update skip locked)
+            update gateway.payment_orders one set look_at = {now + Reserved}
+            from due where one.partner = due.partner and one.reference = due.reference
+            returning one.*
+            """).AsNoTracking().ToListAsync(cancellationToken);
     }
 
     private async Task LookAtAsync(PaymentOrder order, CancellationToken cancellationToken)
