@@ -60,7 +60,7 @@ export async function openCamera(
   }
 }
 
-/** What the camera sees now, as far as it is on the screen: the square in the middle. */
+/** The square in the middle of what the camera sees now. There is the frame. */
 export function takePicture(video: HTMLVideoElement) {
   const { videoWidth: width, videoHeight: height } = video
   const side = Math.min(width, height)

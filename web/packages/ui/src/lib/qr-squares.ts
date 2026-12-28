@@ -8,7 +8,7 @@ export const FREE = 4
  * draw the same.
  *
  * Level M can lose about a seventh of the squares, such as to glare. `uqr` writes a text that has small letters byte by byte, as
- * EMVCo wants it for payments. The package that is downloaded most, `qrcode`, would mix in shorter ways to write digits, which they forbid.
+ * EMVCo wants it for payments.
  */
 export function qrSquares(text: string) {
   const { data, size } = encode(text, { ecc: "M", border: 0 })

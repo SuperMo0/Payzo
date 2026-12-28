@@ -1,3 +1,4 @@
+import { recordError } from "@/shared/telemetry/record-error"
 import { CameraError, openCamera, takePicture } from "./camera"
 import { openReader } from "./reader"
 
@@ -60,15 +61,37 @@ export async function lookForCodes(
   }
 }
 
-/** The texts of the codes in a picture from the phone. It stays there. */
+/** The texts of the codes in a picture from the phone. It stays there. Undefined if the phone can do nothing with the picture. */
 export async function readPicture(file: File, signal: AbortSignal) {
   const ending = new AbortController()
   try {
-    const picture = await createImageBitmap(file).catch(() => undefined)
+    const picture = await openPicture(file).catch(() => undefined)
     if (!picture) return undefined
     const reader = await openReader(AbortSignal.any([signal, ending.signal]))
-    return await reader.read(picture)
+    return await reader.read(picture).catch((error: unknown) => {
+      signal.throwIfAborted()
+      recordError(error)
+      return undefined // the reader is there, so it is the picture
+    })
   } finally {
     ending.abort()
+  }
+}
+
+/** In pixels. A photograph can have many more, which help no reader, and which an older iPhone refuses to give it. */
+const LONGEST_SIDE = 3_000
+
+async function openPicture(file: File) {
+  const picture = await createImageBitmap(file)
+  const scale = LONGEST_SIDE / Math.max(picture.width, picture.height)
+  if (scale >= 1) return picture
+  try {
+    return await createImageBitmap(picture, {
+      resizeWidth: Math.round(picture.width * scale),
+      resizeHeight: Math.round(picture.height * scale),
+      resizeQuality: "high",
+    })
+  } finally {
+    picture.close()
   }
 }

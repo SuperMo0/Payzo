@@ -39,7 +39,7 @@ Everybody has one code of their own. Somebody scans it, sees the full name that 
 
 - Level L reads a little better from far away, but loses more to a strong glare, and a printed code gets dirty.
 - **A logo in the middle, or round dots, cost readers.** Both need a higher level and so smaller squares. In 180 such pictures ZXing-C++ found 153 codes without a logo and 142 with one, OpenCV 106 and 79. With dots, ZXing for JavaScript went from 122 to 95.
-- **Capitals would make it smaller,** because QR has a shorter way to write them. EMVCo forbids it (4.12.1.1): byte mode only. The `qrcode` package, which most people use, mixes the ways by itself. `uqr` doesn't, and it is small (3.5 kB).
+- **Capitals would make it smaller,** because QR has a shorter way to write them. EMVCo forbids it (4.12.1.1): byte mode only. `uqr` does that by itself with a text like ours, and is small (3.5 kB). The `qrcode` package, which more people know, does it only when it is told to.
 
 **We couldn't try it with real cheap phones.** The first person who holds one should.
 
@@ -56,6 +56,7 @@ Everybody has one code of their own. Somebody scans it, sees the full name that 
 
 - **It is WebAssembly,** which our content policy refuses. We didn't open that for the whole app. The reader runs in a worker, and a worker has the policy that comes with its own file: `web/Caddyfile` lets this one file run WebAssembly and fetch it from our address, and nothing else. Safari does the same (`Worker::didReceiveResponse` in WebKit, also in the version of Safari 16.4), and `journeys.spec.ts` shows it in WebKit.
 - **By itself the library fetches its other half from a public address.** Ours comes from our own, and `scan.spec.ts` looks at every address that Scan asks.
+- **A picture from the phone is made smaller first,** to 3,000 pixels on its longer side. An older iPhone can't give the reader more, and nobody needs more to read a code.
 - **It comes only with Scan,** and only for a phone that needs it. The phone doesn't keep it for later without a connection, because then nobody can say whose code it is.
 
 **A text that isn't a code of Payzo never leaves the phone.** The app only looks whether our name stands in it. A code for a Wi-Fi network has its password in it, and a link can lead anywhere, so the app opens nothing, shows nothing of it, and asks nobody. The server decides everything else.

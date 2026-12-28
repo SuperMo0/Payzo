@@ -58,6 +58,8 @@ async function ownDetector() {
 
 /** On a very slow line it takes this long to arrive. After that something is wrong, and nobody should go on waiting. */
 const LONGEST_WAIT_MS = 60_000
+/** A large picture takes a slow phone a few seconds. */
+const LONGEST_READ_MS = 20_000
 
 /** The same as the browser's reader, in a worker of its own. */
 function startLibrary(signal: AbortSignal) {
@@ -65,20 +67,22 @@ function startLibrary(signal: AbortSignal) {
     type: "module",
   })
   let answer: (texts: string[]) => void
-  let fail: (error: unknown) => void
-  const next = () =>
+  let fail: (error: Error) => void
+  const next = (longest: number) =>
     new Promise<string[]>((resolve, reject) => {
-      answer = resolve
-      fail = reject
+      const tooLate = setTimeout(() => {
+        reject(new Error("The reader for codes took too long"))
+      }, longest)
+      answer = (texts) => {
+        clearTimeout(tooLate)
+        resolve(texts)
+      }
+      fail = (error) => {
+        clearTimeout(tooLate)
+        reject(error)
+      }
     })
-  const isReady = next()
-  const tooLate = setTimeout(() => {
-    fail(new Error("The reader for codes took too long"))
-  }, LONGEST_WAIT_MS)
-  const isOver = () => {
-    clearTimeout(tooLate)
-  }
-  isReady.then(isOver, isOver) // whoever waits for it hears of it too
+  const isReady = next(LONGEST_WAIT_MS)
   worker.addEventListener("message", ({ data }: MessageEvent<ReaderAnswer>) => {
     if ("texts" in data) answer(data.texts)
     else fail(new Error(`The reader for codes failed: ${data.failed}`))
@@ -88,14 +92,15 @@ function startLibrary(signal: AbortSignal) {
   })
   const stop = () => {
     worker.terminate()
-    fail(signal.reason)
+    fail(signal.reason as Error)
   }
   signal.addEventListener("abort", stop, { once: true })
   if (signal.aborted) stop()
   return {
     isReady,
     read(picture: ImageBitmap) {
-      const texts = next()
+      signal.throwIfAborted() // nobody is there any more to answer
+      const texts = next(LONGEST_READ_MS)
       worker.postMessage(picture, [picture])
       return texts
     },

@@ -137,8 +137,14 @@ export function tellIn(router: RegisteredRouter) {
     isOpening = false
     if (isOver) return
     const { pathname } = router.state.location
+    // None, if Home or the phone has said it meanwhile.
     const news = waiting.filter((one) => one.id === id)
-    if (pathname === "/receive" && !isBusy(pathname) && isInFront()) {
+    if (
+      news.length > 0 &&
+      pathname === "/receive" &&
+      !isBusy(pathname) &&
+      isInFront()
+    ) {
       say(news)
       tickOff(news)
       leaveCode()

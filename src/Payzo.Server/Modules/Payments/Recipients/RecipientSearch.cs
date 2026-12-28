@@ -80,8 +80,8 @@ internal sealed class RecipientSearch(
 
     /// <summary>
     /// The person whose QR code this is. It doesn't count as one of the new people of the day: those keep somebody from trying phone
-    /// numbers one after the other, and nobody can try 128 random bits. Whoever has a code got it from somebody. It has a limit of its own,
-    /// so that nobody keeps us busy with it.
+    /// numbers one after the other, and nobody can try 128 random bits. Whoever has a code got it from somebody. It has a limit of its own
+    /// for different codes, so that nobody tries for long. The same code again costs nothing, as with a phone number.
     /// </summary>
     /// <param name="text">What the camera has read. It can be anything, so it is never logged or sent back.</param>
     public async Task<SearchResult> FindByCodeAsync(string text, HttpContext context, CancellationToken cancellationToken)
