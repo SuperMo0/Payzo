@@ -395,7 +395,7 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
         Assert.Equal(came, Count());
 
         partner.Answers = _ => Task.FromResult(Results.NoContent());
-        await RunForAsync(bank, clock, 4 * Second);
+        await RunForAsync(bank, clock, 6 * Second);
         Assert.Equal(came + (7 * 3), Count());
         Assert.All(payments, payment => Assert.Equal(3, partner.About(payment.Reference).Select(one => one.Number).Distinct().Count()));
         Assert.DoesNotContain(Log.All, line => line.Contains("isn't sent to partner", StringComparison.Ordinal));
@@ -407,6 +407,42 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
             payments.Add(await ToCloudAsync(payer));
             Assert.Equal("ACCC", (await OrderAsync(client, payer.Token, payments[^1], clock)).Status);
         }
+    }
+
+    /// <summary>
+    /// Payzo was away for a while, and much has piled up. Nobody watches those payments any more, but somebody watches the one that was approved just now.
+    /// So its messages go first, and the old ones come slowly after them. Otherwise they would use up what Payzo takes in a minute.
+    /// </summary>
+    [Fact]
+    public async Task What_has_piled_up_holds_up_no_new_message()
+    {
+        await using var partner = await PretendPartner.StartAsync();
+        var clock = Waiting.InMinutes(0);
+        await using var bank = await StartAsync(partner, clock);
+        using var client = bank.NewClient(Ours);
+        var payer = await LinkHereAsync();
+        partner.Answers = _ => Task.FromResult(Results.StatusCode(502));
+        var old = new List<Payment>();
+        for (var i = 0; i < 5; i++)
+        {
+            old.Add(await ToCloudAsync(payer));
+            await OrderAsync(client, payer.Token, old[^1], clock);
+        }
+
+        await bank.RunAsync(Tell);
+        Assert.Equal(15, Count()); // each was tried once, and all of them are due again
+        clock.Advance(4 * Minute);
+        partner.Answers = _ => Task.FromResult(Results.NoContent());
+        var latest = await ToCloudAsync(payer);
+        await OrderAsync(client, payer.Token, latest, clock);
+        await bank.RunAsync(Tell);
+        Assert.Equal(3, partner.About(latest.Reference).Length);
+        Assert.InRange(Count(), 16, 19);
+
+        await RunForAsync(bank, clock, 4 * Second);
+        Assert.Equal(30, Count());
+
+        int Count() => old.Sum(payment => partner.About(payment.Reference).Length);
     }
 
     /// <summary>
