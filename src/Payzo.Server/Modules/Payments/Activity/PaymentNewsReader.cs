@@ -27,7 +27,7 @@ internal sealed class PaymentNewsReader(PaymentsDbContext database, Seals seals,
             return null;
         }
 
-        var step = record.State.ToText();
+        var step = record is { State: PaymentState.Completed, AmountBack: not null } ? PaymentSteps.CompletedAndBack : record.State.ToText();
         return new(step, record.IsIncoming, open.Person, record.Amount, record.Number, record.ApprovedAt, record.BackAt);
     }
 

@@ -68,7 +68,7 @@ internal static class EntryLines
     public static Fit FitOf(LedgerStep.Moved move, SoFar before) => move switch
     {
         LedgerStep.CameBack when before.Missing > 0 => move.Amount <= before.Missing ? Fit.Now : Fit.TooMuch,
-        LedgerStep.CameBack => move.Amount <= before.Kept ? Fit.Now : Fit.TooMuch,
+        LedgerStep.CameBack => move.Amount <= before.Kept - before.Waiting ? Fit.Now : Fit.TooMuch,
         _ => move.Amount <= before.Waiting ? Fit.Now : move.Amount <= before.Kept ? Fit.NotYet : Fit.TooMuch,
     };
 

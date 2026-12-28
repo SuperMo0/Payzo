@@ -30,7 +30,7 @@ public partial class _20261228221915_AddMoneyBack : Migration
           if exists (select from payments.reports where reason = 'CameBackAfterTheEnd') then
             alter table payments.payments no force row level security;
             update payments.payments set told_at = now(), next_at = now() + interval '15 minutes'
-            where state = 'completed' and id in (select payment_id from payments.reports where reason = 'CameBackAfterTheEnd');
+            where state = 'completed' and told_at is null and id in (select payment_id from payments.reports where reason = 'CameBackAfterTheEnd');
             alter table payments.payments force row level security;
           end if;
           alter table payments.reports force row level security;
