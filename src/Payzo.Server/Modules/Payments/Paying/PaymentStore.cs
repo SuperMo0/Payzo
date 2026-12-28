@@ -408,7 +408,7 @@ internal sealed class PaymentStore(
     /// <returns>Whether all of it fits into what is left, and whether one half is missing.</returns>
     private async Task<(bool Fits, bool IsHalf)> BookAsync(Payment payment, IEnumerable<SeenLine> lines, CancellationToken cancellationToken)
     {
-        var tellsUs = banks.All.Any();
+        var tellsUs = banks.CanSayWhatArrived(payment.ToBank);
         // A bank can also show one line twice in one answer.
         var moves = lines.DistinctBy(MoveOf).ToDictionary(MoveOf, seen => seen.Line);
         var (added, doNotFit, isHalf) = await ledger.AddMovedAsync(database.Database, ToLedger(payment), [.. moves.Keys], AuditActor.Payzo, cancellationToken);

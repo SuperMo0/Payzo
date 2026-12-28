@@ -32,7 +32,7 @@ internal sealed class Ledger(IAuditLog audit, TimeProvider time) : ILedger
         var (added, doNotFit, isHalf) = (new List<LedgerStep.Moved>(), new List<LedgerStep.Moved>(), false);
         foreach (var move in moves.OrderBy(move => move is LedgerStep.LeftAgain)) // it keeps the order of each bank
         {
-            if (await FindAsync(transaction, payment, move, cancellationToken) is { } there && there.Step == "never")
+            if (await FindAsync(transaction, payment, move, cancellationToken) is { } there)
             {
                 if ((there.PaymentId, there.Amount, there.Step == "left-again") != (payment.Id, move.Amount, move is LedgerStep.LeftAgain))
                 {
