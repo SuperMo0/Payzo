@@ -309,7 +309,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             var neverHadIt = !hasHeard && row.LeftAt is null && age >= times.UnknownCountsAfter && age < times.RemembersFor && banks.IsFitForPayments(row.FromBank);
             Verdict? denied = !neverHadIt ? null
                 // One of the two banks has named it by itself, and could know it only from there. So nobody tells the person that no money left.
-                : row.FirstToldAt is not null && row.FirstToldAt is null ? new(PaymentState.Checking, Report: ReportReason.Contradiction)
+                : row.FirstToldAt is not null ? new(PaymentState.Checking, Report: ReportReason.Contradiction)
                 : new(PaymentState.Refused, row.ForbiddenAt is null ? PaymentReason.BankNotReached : PaymentReason.LinkEnded);
             return (denied, answer, null, isAnswered);
         }
