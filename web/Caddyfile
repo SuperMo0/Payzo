@@ -72,6 +72,13 @@
 	@https header X-Forwarded-Proto https
 	header @https Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
+	# A slash in disguise (%2F): Caddy takes it for a slash and the servers don't. So with a "/../" behind it, the two would read different addresses,
+	# and somebody could get past what stands here. No address of ours has one.
+	@disguised expression `{http.request.uri}.matches("(?i)^[^?]*%2f")`
+	handle @disguised {
+		respond 404
+	}
+
 	# The door for banks is below, at a port of its own. People have no business there, so it isn't at their address.
 	handle /api/v1/bank-messages/* {
 		header Content-Type application/problem+json
@@ -144,9 +151,11 @@
 :8081 {
 	@message {
 		method POST
-		path /api/v1/bank-messages/*
+		path_regexp connection ^/api/v1/bank-messages/([A-Za-z0-9-]+)$
 	}
 	handle @message {
+		# Written anew, so that the servers read the same address that was looked at here.
+		rewrite * /api/v1/bank-messages/{re.connection.1}
 		# The server has the same limit (TakeBankMessage.cs).
 		request_body {
 			max_size 64KiB
