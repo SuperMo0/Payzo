@@ -38,6 +38,8 @@ public sealed class MoneyBackTests(PayzoServer server)
         stage.Clock.Advance(TimeSpan.FromDays(3));
         await stage.SendBackAsync(payment, 300, "AC04");
         var backAt = stage.Clock.GetUtcNow();
+        await payer.Browser.UnlockAsync();
+        await recipient.Browser.UnlockAsync();
         Assert.Equal(("completed", null, null), await SeesAsync(payer, payment)); // nobody has asked yet
 
         for (var i = 0; i < 3; i++) // however often the bank says it
@@ -82,6 +84,8 @@ public sealed class MoneyBackTests(PayzoServer server)
 
             sum += lira * 100;
             parts.Insert(0, lira * 100);
+            await payer.Browser.UnlockAsync();
+            await recipient.Browser.UnlockAsync();
             Assert.Equal(("completed", sum, why), await SeesAsync(payer, payment)); // the last reason
             Assert.Equal(("completed", sum, null), await SeesAsync(recipient, payment));
             Assert.Equal([backAt, backAt], [await BackAtAsync(payer, payment), await BackAtAsync(recipient, payment)]);
@@ -215,15 +219,13 @@ public sealed class MoneyBackTests(PayzoServer server)
         var seen = new List<(string, string)>();
         foreach (var (what, here, there, hereLater, thereLater, _) in cases)
         {
-            // Each bank has its own names for its lines, and never the same one for two payments.
-            var own = $"{Guid.NewGuid():N}";
-            Answer(banks, Named(here), Named(there));
+            Answer(banks, here, there);
             await payer.Browser.UnlockAsync();
             await recipient.Browser.UnlockAsync();
             var payment = await payer.PayAsync(recipient, 75_000);
             await stage.TurnAsync(payment);
             await stage.AskedForAsync(payment, 2 * Minute); // so that a part that was there from the start has both halves
-            Answer(banks, Named(hereLater), Named(thereLater));
+            Answer(banks, hereLater, thereLater);
             for (var i = 0; i < 2; i++)
             {
                 await SaySomethingAsync(stage, payment, payer, recipient);
@@ -234,8 +236,6 @@ public sealed class MoneyBackTests(PayzoServer server)
                 $"select string_agg(step || ' ' || amount, ', ' order by number) from ledger.entries where payment_id = '{payment}' and step not in ('sending', 'completed')");
             var (mine, theirs) = ((await SeesAsync(payer, payment)).AmountBack, (await SeesAsync(recipient, payment)).AmountBack);
             seen.Add((what, $"{booked} | {mine?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-"} {theirs?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-"} | {await stage.ReportsAsync(payment)}"));
-
-            LineAtBank[] Named(LineAtBank[] lines) => [.. lines.Select(line => line with { Reference = $"{line.Reference}-{own}" })];
         }
 
         Assert.Equal(cases.Select(one => (one.What, one.Seen)), seen);
@@ -276,8 +276,7 @@ public sealed class MoneyBackTests(PayzoServer server)
         Answer(banks, [Left], [Arrived]);
         var payment = await payer.PayAsync(recipient, 75_000);
         await stage.TurnAsync(payment);
-        var name = $"{Guid.NewGuid():N}";
-        Answer(banks, [Left, new(name, 30_000)], [Arrived, new(name, -30_000)]);
+        Answer(banks, [Left, new("same", 30_000)], [Arrived, new("same", -30_000)]);
         await SaySomethingAsync(stage, payment, payer, recipient, to: "jasmine");
         await stage.TurnAsync(payment, Minute);
 
@@ -306,7 +305,8 @@ public sealed class MoneyBackTests(PayzoServer server)
         await payer.Browser.UnlockAsync();
         await recipient.Browser.UnlockAsync();
         Assert.Equal((("completed", 30_000, "accountNotUsable"), ("completed", 30_000, null)), (await SeesAsync(payer, payment), await SeesAsync(recipient, payment)));
-        Assert.Equal(([$"{payment} out {recipient.Name} 30000 SYP"], [$"{payment} in {payer.Name} 30000 SYP"]), (await BackAsync(payer), await BackAsync(recipient)));
+        Assert.Equal([$"{payment} out {recipient.Name} 30000 SYP"], await BackAsync(payer));
+        Assert.Equal([$"{payment} in {payer.Name} 30000 SYP"], await BackAsync(recipient));
         Assert.Equal(("", ""), (await stage.ReportsAsync(payment), await stage.ReadAsync(payment, "told_at")));
     }
 
@@ -345,11 +345,13 @@ public sealed class MoneyBackTests(PayzoServer server)
         await using var second = stage.StartAgain(banks);
         var (payer, recipient, payment) = await CompletedAsync(stage, banks);
         var (waiting, both) = (0, new TaskCompletionSource());
-        banks.Asks = async (_, side) =>
+        Answer(banks, [Left, new("back", 30_000)], [Arrived, new("away", -30_000)]);
+        var answer = banks.Asks!;
+        banks.Asks = async (order, side) =>
         {
             if (side == PaymentSide.Payer)
             {
-                return new(Says(BankSays.Arrived, Left, new("back", 30_000)));
+                return await answer(order, side);
             }
 
             if (Interlocked.Increment(ref waiting) == 2)
@@ -358,7 +360,7 @@ public sealed class MoneyBackTests(PayzoServer server)
             }
 
             await both.Task.WaitAsync(30 * Second, TestContext.Current.CancellationToken);
-            return new(Says(BankSays.NotDone, Arrived, new("away", -30_000)));
+            return await answer(order, side);
         };
         await SaySomethingAsync(stage, payment, payer, recipient);
 
@@ -445,14 +447,13 @@ public sealed class MoneyBackTests(PayzoServer server)
         return (payer, recipient, payment);
     }
 
-    /// <summary>What the two banks show from now on.</summary>
-    private static void Answer(BanksInBetween banks, LineAtBank[] here, LineAtBank[] there, Action? isAsked = null) => banks.Asks = (_, side) =>
+    /// <summary>What the two banks show from now on. No bank gives two payments a line with the same name, so each has that of its payment in it.</summary>
+    private static void Answer(BanksInBetween banks, LineAtBank[] here, LineAtBank[] there, Action? isAsked = null) => banks.Asks = (order, side) =>
     {
         isAsked?.Invoke();
-        return Task.FromResult<BankReply>(new(side == PaymentSide.Payer ? Says(BankSays.Arrived, here) : Says(BankSays.NotDone, there)));
+        var lines = (side == PaymentSide.Payer ? here : there).Select(line => line with { Reference = $"{line.Reference}-{order.Id}" });
+        return Task.FromResult<BankReply>(new(new PaymentAtBank(IsKnown: true, side == PaymentSide.Payer ? BankSays.Arrived : BankSays.NotDone, WhyRefused.Other, Code: null, [.. lines])));
     };
-
-    private static PaymentAtBank Says(BankSays says, params LineAtBank[] lines) => new(IsKnown: true, says, WhyRefused.Other, Code: null, lines);
 
     /// <summary>Something true that isn't about money. It only makes Payzo ask.</summary>
     private async Task SaySomethingAsync(Stage stage, Guid payment, Person payer, Person recipient, string to = "cloud") => Assert.Equal(

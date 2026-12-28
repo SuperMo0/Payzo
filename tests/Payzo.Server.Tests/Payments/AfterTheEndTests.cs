@@ -278,7 +278,12 @@ public sealed class AfterTheEndTests(PayzoServer server)
 
         Assert.Equal(cases.Select(one => (one.What, one.Seen)), seen);
 
-        void Answer(PaymentAtBank here, LineAtBank[] there) => banks.Asks = (_, side) => Task.FromResult<BankReply>(new(side == PaymentSide.Payer ? here : Says(BankSays.NotDone, there)));
+        // No bank gives two payments a line with the same name.
+        void Answer(PaymentAtBank here, LineAtBank[] there) => banks.Asks = (order, side) =>
+        {
+            var answer = side == PaymentSide.Payer ? here : Says(BankSays.NotDone, there);
+            return Task.FromResult<BankReply>(new(answer with { Lines = [.. answer.Lines.Select(line => line with { Reference = $"{line.Reference}-{order.Id}" })] }));
+        };
 
         static PaymentAtBank Says(BankSays says, params LineAtBank[] lines) => new(IsKnown: true, says, WhyRefused.Other, Code: null, lines);
     }

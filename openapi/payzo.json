@@ -2533,7 +2533,7 @@
         "tags": [
           "Payments"
         ],
-        "summary": "The last few payments that came to the person, are on their way to them or went back, what changed last first. An open app asks this every few seconds.",
+        "summary": "The last few payments that came to the person, are on their way to them or went back, what changed last first. And beside them, what went back after its payment was completed. An open app asks this every few seconds.",
         "operationId": "getArrivals",
         "parameters": [
           {

@@ -158,7 +158,7 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         await _stage.AskAsync(
             $"""
             insert into events.published ("Id", "Version", "Name", "Content", "Retries", "Added", "StatusName")
-            select "Id" + 1, "Version", "Name", "Content", 0, "Added", 'Scheduled' from events.published where "Name" like '%payments.money-back' and "Content" like '%{payment}%'
+            select "Id" + (1::bigint << 40), "Version", "Name", "Content", 0, "Added", 'Scheduled' from events.published where "Name" like '%payments.money-back' and "Content" like '%{payment}%'
             """);
         await _stage.IsBackHandledAsync(payment, 8);
         Assert.Equal((2, 3), (phoneOfPayer.Got.Length, phone.Got.Length));

@@ -75,7 +75,7 @@ internal static class GetArrivals
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .WithName("getArrivals")
             .WithTags("Payments")
-            .WithSummary("The last few payments that came to the person, are on their way to them or went back, what changed last first. An open app asks this every few seconds.");
+            .WithSummary("The last few payments that came to the person, are on their way to them or went back, what changed last first. And beside them, what went back after its payment was completed. An open app asks this every few seconds.");
 
     private static PaymentDirection DirectionOf(OpenRecord open) => open.Row.IsIncoming ? PaymentDirection.In : PaymentDirection.Out;
 }

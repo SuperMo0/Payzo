@@ -67,7 +67,7 @@ export const getGetArrivalsUrl = (params?: GetArrivalsParams,) => {
 }
 
 /**
- * @summary The last few payments that came to the person, are on their way to them or went back, what changed last first. An open app asks this every few seconds.
+ * @summary The last few payments that came to the person, are on their way to them or went back, what changed last first. And beside them, what went back after its payment was completed. An open app asks this every few seconds.
  */
 export const getArrivals = async (params?: GetArrivalsParams, options?: Parameters<typeof request>[1]): Promise<ArrivalsResponse> => {
 
@@ -115,7 +115,7 @@ export type GetArrivalsQueryResult = NonNullable<Awaited<ReturnType<typeof getAr
 export type GetArrivalsQueryError = ErrorType<ProblemDetails>
 
 
-/** @summary The last few payments that came to the person, are on their way to them or went back, what changed last first. An open app asks this every few seconds. */
+/** @summary The last few payments that came to the person, are on their way to them or went back, what changed last first. And beside them, what went back after its payment was completed. An open app asks this every few seconds. */
 export function useGetArrivals<TData = Awaited<ReturnType<typeof getArrivals>>, TError = ErrorType<ProblemDetails>>(
  params: undefined |  GetArrivalsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getArrivals>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -126,7 +126,7 @@ export function useGetArrivals<TData = Awaited<ReturnType<typeof getArrivals>>, 
       >, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getArrivals>>, TError> }
-/** @summary The last few payments that came to the person, are on their way to them or went back, what changed last first. An open app asks this every few seconds. */
+/** @summary The last few payments that came to the person, are on their way to them or went back, what changed last first. And beside them, what went back after its payment was completed. An open app asks this every few seconds. */
 export function useGetArrivals<TData = Awaited<ReturnType<typeof getArrivals>>, TError = ErrorType<ProblemDetails>>(
  params?: GetArrivalsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getArrivals>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -137,12 +137,12 @@ export function useGetArrivals<TData = Awaited<ReturnType<typeof getArrivals>>, 
       >, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getArrivals>>, TError> }
-/** @summary The last few payments that came to the person, are on their way to them or went back, what changed last first. An open app asks this every few seconds. */
+/** @summary The last few payments that came to the person, are on their way to them or went back, what changed last first. And beside them, what went back after its payment was completed. An open app asks this every few seconds. */
 export function useGetArrivals<TData = Awaited<ReturnType<typeof getArrivals>>, TError = ErrorType<ProblemDetails>>(
  params?: GetArrivalsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getArrivals>>, TError, TData>>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getArrivals>>, TError> }
-/** @summary The last few payments that came to the person, are on their way to them or went back, what changed last first. An open app asks this every few seconds. */
+/** @summary The last few payments that came to the person, are on their way to them or went back, what changed last first. And beside them, what went back after its payment was completed. An open app asks this every few seconds. */
 export function useGetArrivals<TData = Awaited<ReturnType<typeof getArrivals>>, TError = ErrorType<ProblemDetails>>(
  params?: GetArrivalsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getArrivals>>, TError, TData>>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient

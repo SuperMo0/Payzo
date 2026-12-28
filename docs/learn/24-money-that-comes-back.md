@@ -37,7 +37,7 @@ And because each half belongs to one person, it also decides who reads what. Lam
 
 The first idea is: "Is this message new? Then book it." That goes wrong with every one of the three. The message is new and the money isn't, or the line is old and nobody has booked it. The right question is: "Is this money in the books already?" And only the books can answer that. So the check and the writing are in the same place, and only one at a time may go in there. Whenever something must happen once, ask whoever does it, not whoever talks about it.
 
-**Two people who both check.** At first two parts of the program knew the rule "no more can come back than there is". That sounds twice as safe. But they look at different moments: the first one looks, then somebody else books something, and then the second one looks. And one day somebody changes the rule in one place. So there is one that decides, and all others ask it.
+**Two people who both check.** The part of the program that asks the banks could also look whether more comes back than there is, before it goes to the books. That sounds twice as safe. But the two look at different moments: the first one looks, then somebody else books something, and then the second one looks. And one day somebody changes the rule in one place only. So there is one that decides, the books, and all others ask it.
 
 **News without a change.** Our program that sends messages had a simple rule: "tell people how the payment stands now, once for each state". It is a good rule for messages that come late or twice. But here the state stays "completed". And if 300 comes back on Monday and 100 on Thursday, that's two pieces of news.
 

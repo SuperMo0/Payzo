@@ -366,7 +366,8 @@ internal sealed class PaymentStore(
     /// <returns>What people don't know yet, for the log, and whether one half of what went back is missing.</returns>
     private async Task<(List<ReportReason> Reports, bool IsHalf)> AddLinesAsync(Payment payment, PaymentState ending, IReadOnlyList<SeenLine> lines, CancellationToken cancellationToken)
     {
-        foreach (var (side, line, _, _) in lines)
+        // Always in the same order. Two copies of the server can do this at the same moment, and in two orders each would wait for the other.
+        foreach (var (side, line, _, _) in lines.OrderBy(seen => seen.Side).ThenBy(seen => seen.Line.Reference, StringComparer.Ordinal))
         {
             await database.Database.ExecuteSqlAsync(
                 $"""
@@ -409,7 +410,7 @@ internal sealed class PaymentStore(
     {
         var tellsUs = banks.CanSayWhatArrived(payment.ToBank);
         // A bank can also show one line twice in one answer.
-        var moves = lines.Distinct().Select(seen => (seen.Line, Move: MoveOf(seen))).DistinctBy(one => one.Move).ToDictionary(one => one.Move, one => one.Line);
+        var moves = lines.DistinctBy(MoveOf).ToDictionary(MoveOf, seen => seen.Line);
         var (added, doNotFit, isHalf) = await ledger.AddMovedAsync(database.Database, ToLedger(payment), [.. moves.Keys], AuditActor.Payzo, cancellationToken);
         foreach (var move in added)
         {
