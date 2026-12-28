@@ -42,7 +42,7 @@ internal sealed class PaymentNewsReader(PaymentsDbContext database, Seals seals,
 
         return new(
             record.IsIncoming, open.Person, part.Amount, record.Amount, record.Number, record.ApprovedAt, part.BackAt,
-            IsAccountNotUsable: part.Reason == PaymentReason.LinkEnded);
+            IsAccountNotUsable: part.Reason == PaymentReason.AccountNotUsable);
     }
 
     /// <returns>What the current customer sees of a payment. Null if there is nothing, or if somebody has changed it.</returns>

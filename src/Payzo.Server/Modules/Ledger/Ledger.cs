@@ -36,6 +36,7 @@ internal sealed class Ledger(IAuditLog audit, TimeProvider time) : ILedger
             {
                 if ((there.PaymentId, there.Amount, there.Step == "left-again") != (payment.Id, move.Amount, move is LedgerStep.LeftAgain))
                 {
+                    doNotFit.Add(move);
                 }
 
                 continue;
@@ -71,7 +72,7 @@ internal sealed class Ledger(IAuditLog audit, TimeProvider time) : ILedger
             throw new InvalidOperationException("An entry belongs into the transaction of its step.");
         }
 
-        await Task.CompletedTask;
+        await transaction.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({$"ledger/{payment}"}, 0))", cancellationToken);
     }
 
     private static Task<List<PastEntry>> ReadAsync(DatabaseFacade transaction, Guid payment, CancellationToken cancellationToken) =>
