@@ -202,7 +202,7 @@ internal sealed partial class NewsSender(
 
         if (answer is { ClosesRoad: true, Wait: { } closed })
         {
-            road.IsClosedUntil = now + closed;
+            road.IsClosedUntil = closed > TimeSpan.Zero ? default : now;
         }
 
         var next = now + (answer.Wait ?? BackOff(item.Tries));
