@@ -131,47 +131,41 @@ public sealed class BankNewsTests(PayzoServer server)
     /// What isn't about one of our payments, or not about this one, makes nobody ask. The bank hears the same as always: neither an error, because
     /// sending it again wouldn't help, nor a word that says whether there is such a payment. People find it beside the message.
     /// </summary>
-    [Theory]
-    [InlineData("an unknown payment", "UnknownPayment")]
-    [InlineData("another reference", "DoesNotFit")]
-    [InlineData("another amount", "DoesNotFit")]
-    [InlineData("too much back", "DoesNotFit")]
-    [InlineData("another currency", "DoesNotFit")]
-    [InlineData("another account", "DoesNotFit")]
-    [InlineData("the payer's account at the recipient's bank", "DoesNotFit")]
-    [InlineData("a bank of somebody else", "DoesNotFit")]
-    [InlineData("two payments", "Unreadable")]
-    [InlineData("a status with another amount", "DoesNotFit")]
-    [InlineData("a status of an unknown payment", "UnknownPayment")]
-    public async Task What_does_not_fit_makes_nobody_ask_and_is_kept_with_the_reason(string what, string report)
+    [Fact]
+    public async Task What_does_not_fit_makes_nobody_ask_and_is_kept_with_the_reason()
     {
         await using var stage = Stage.Build(server, controls: true);
         var (payer, recipient, payment) = await SettledAsync(stage);
         await stage.TurnAsync(payment, 2 * Minute);
         var (asked, right) = (stage.Messenger.AllQuestions.Length, await stage.ArrivedAsync(server, payment, recipient));
+        var doesNotFit = $"DoesNotFit {payment}";
+        (string What, string Text, string Report)[] cases =
+        [
+            ("an unknown payment", BankNews.Write(right with { Uetr = $"{Guid.NewGuid()}" }), "UnknownPayment"),
+            ("another reference", BankNews.Write(right with { Reference = $"{Guid.NewGuid():N}" }), doesNotFit),
+            ("another amount", BankNews.Write(right with { Amount = "751.00" }), doesNotFit),
+            ("too much back", BankNews.Write(right with { Bank = "jasmine", Account = payer.AccountNumber, Amount = "750.01", WhyBack = "AC04" }), doesNotFit),
+            ("another currency", BankNews.Write(right with { Currency = "USD" }), doesNotFit),
+            ("another account", BankNews.Write(right with { Account = "100000000001" }), doesNotFit),
+            ("the payer's account at the recipient's bank", BankNews.Write(right with { Account = payer.AccountNumber }), doesNotFit),
+            ("a bank of somebody else", BankNews.Write(right with { Bank = "palm" }), doesNotFit),
+            ("two payments", BankNews.Write(right, right with { Uetr = $"{Guid.NewGuid()}" }), "Unreadable"),
+            ("a status with another amount", await stage.StatusOfAsync(payment, payer, recipient, "ACCC", amount: "751.00"), doesNotFit),
+            ("a status of an unknown payment", await stage.StatusOfAsync(payment, payer, recipient, "ACCC", uetr: $"{Guid.NewGuid()}"), "UnknownPayment"),
+        ];
 
-        var message = what.StartsWith("a status", StringComparison.Ordinal)
-            ? stage.Sign(server, BankNews.Status, what == "a status with another amount"
-                ? await stage.StatusOfAsync(payment, payer, recipient, "ACCC", amount: "751.00")
-                : await stage.StatusOfAsync(payment, payer, recipient, "ACCC", uetr: $"{Guid.NewGuid()}"))
-            : stage.Sign(server, BankNews.MoneyMoved, BankNews.Write(what switch
-            {
-                "an unknown payment" => [right with { Uetr = $"{Guid.NewGuid()}" }],
-                "another reference" => [right with { Reference = $"{Guid.NewGuid():N}" }],
-                "another amount" => [right with { Amount = "751.00" }],
-                "too much back" => [right with { Bank = "jasmine", Account = payer.AccountNumber, Amount = "750.01", WhyBack = "AC04" }],
-                "another currency" => [right with { Currency = "USD" }],
-                "another account" => [right with { Account = "100000000001" }],
-                "the payer's account at the recipient's bank" => [right with { Account = payer.AccountNumber }],
-                "a bank of somebody else" => [right with { Bank = "palm" }],
-                _ => [right, right with { Uetr = $"{Guid.NewGuid()}" }],
-            }));
+        var kept = new List<(string, string)>();
+        foreach (var (what, text, _) in cases)
+        {
+            var message = stage.Sign(server, what.StartsWith("a status", StringComparison.Ordinal) ? BankNews.Status : BankNews.MoneyMoved, text);
+            Assert.Equal((what, new(HttpStatusCode.NoContent, "", null)), (what, await stage.Http.TellAsync(message)));
+            kept.Add((what, await stage.KeptOfAsync(message)));
+        }
 
-        Assert.Equal(new(HttpStatusCode.NoContent, "", null), await stage.Http.TellAsync(message));
-
-        Assert.Equal(report == "DoesNotFit" ? $"{report} {payment}" : report, await stage.KeptOfAsync(message));
+        Assert.Equal(cases.Select(one => (one.What, one.Report)), kept);
         Assert.Equal("settled", await stage.TurnAsync(payment, 2 * Second));
         Assert.Equal(asked, stage.Messenger.AllQuestions.Length);
+        Assert.Equal("", await stage.ReadAsync(payment, "first_told_at")); // no bank has named this payment, as far as anybody can tell
         Assert.DoesNotContain(stage.Log.All, line => line.Contains(recipient.AccountNumber, StringComparison.Ordinal) || line.Contains(right.Uetr, StringComparison.Ordinal));
     }
 

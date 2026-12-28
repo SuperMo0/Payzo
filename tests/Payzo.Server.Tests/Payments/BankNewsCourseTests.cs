@@ -74,17 +74,19 @@ public sealed class BankNewsCourseTests(PayzoServer server)
         var core = new SlowCore();
         // Fewer questions than usual in the first minute, or this would take a few minutes.
         await using var stage = Stage.Build(server, slow: core, controls: true, settings: ("Banks:Gateways:0:Times:AskAtFirstEvery", "00:00:15"));
-        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
-        await WakeUpAsync(stage, core, await payer.PayAsync(recipient, Amount / 2));
+        await WakeUpAsync(stage, core, await (await stage.NewPersonAsync()).PayAsync(await stage.NewPersonAsync("cloud"), Amount));
 
         await Randomly.CheckAsync(
             Courses,
             smaller: course => Randomly.WithoutOne(course.Messages).Select(messages => course with { Messages = messages }),
             holds: async course =>
             {
-                var (state, ledger) = await FollowAsync(course, stage, core, payer, recipient);
-                Assert.Equal(await FollowAsync(course with { Messages = [] }, stage, core, payer, recipient), (state, ledger));
-                Assert.Equal(course.Fate switch { Fate.NeverStarts => "refused", Fate.ComesBack => "returned", _ => "completed" }, state);
+                // New people each time, and first in silence. So when a course fails, it is because of its messages, and not because an earlier one has left
+                // a payment open between the same two.
+                var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
+                var silent = await FollowAsync(course with { Messages = [] }, stage, core, payer, recipient);
+                Assert.Equal(course.Fate switch { Fate.NeverStarts => "refused", Fate.ComesBack => "returned", _ => "completed" }, silent.State);
+                Assert.Equal(silent, await FollowAsync(course, stage, core, payer, recipient));
             },
             count: 12);
     }
@@ -106,6 +108,9 @@ public sealed class BankNewsCourseTests(PayzoServer server)
     /// <returns>How the payment ended, and what is in the books. How many entries that took depends on how often Payzo has asked, and the sums don't.</returns>
     private async Task<(string State, string Ledger)> FollowAsync(Course course, Stage stage, SlowCore core, Person payer, Person recipient)
     {
+        // An earlier course can have failed in the middle.
+        core.Queue.Clear();
+        stage.Messenger.Changes = null;
         await payer.Browser.UnlockAsync(); // time has passed for this phone too
         var payment = await payer.PayAsync(recipient, Amount);
         var approvedAt = stage.Clock.GetUtcNow();
@@ -145,8 +150,7 @@ public sealed class BankNewsCourseTests(PayzoServer server)
             await happens();
         }
 
-        await UntilAsync(End);
-        core.Queue.Clear();
+        await UntilAsync(End + 120); // so that Payzo has asked about the last message too
         return (await stage.StateAsync(payment), await stage.AskAsync(
             $"""
             select string_agg(account || ' ' || total, ', ' order by account) from (
@@ -167,19 +171,7 @@ public sealed class BankNewsCourseTests(PayzoServer server)
             await core.WorkAsync(stage.Bank, order);
         }
 
-        // Payzo looks whenever it wants to until then, as its own loop would.
-        async Task UntilAsync(int at)
-        {
-            while (await stage.NextAsync(payment) is var next && next <= approvedAt.AddSeconds(at) && await IsLookedForAsync())
-            {
-                await stage.TurnAsync(payment, next > stage.Clock.GetUtcNow() ? next - stage.Clock.GetUtcNow() : TimeSpan.Zero);
-            }
-
-            stage.Clock.Advance(approvedAt.AddSeconds(at) - stage.Clock.GetUtcNow());
-        }
-
-        async Task<bool> IsLookedForAsync() =>
-            await stage.AskAsync($"select state in ('sending', 'checking', 'settled') or told_at is not null from payments.payments where id = '{payment}'") == "True";
+        Task UntilAsync(int at) => stage.AskedForAsync(payment, approvedAt.AddSeconds(at) - stage.Clock.GetUtcNow());
 
         IEnumerable<(int, Func<Task>)> Brought(Message message)
         {
