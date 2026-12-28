@@ -34,7 +34,7 @@ internal static class NewsMessages
         var uetr = OnlyOne(IsoMessages.Read(IsoMessages.PaymentStatus, text).Descendants(Status + "TxInfAndSts").Select(transfer => transfer.Element(Status + "OrgnlUETR")?.Value));
         return (uetr, payment =>
         {
-            MustFit("the bank that speaks", true); // only the payer's bank can know how it stands
+            MustFit("the bank that speaks", isOfConnection(payment.From.Bank)); // only the payer's bank can know how it stands
             _ = PaymentMessages.ReadStatus(text, payment);
             return [];
         }
@@ -57,7 +57,7 @@ internal static class NewsMessages
             var account = notice.Element(Moved + "Acct")!;
             var number = (account.Element(Moved + "Id")!.Element(Moved + "IBAN") ?? account.Element(Moved + "Id")!.Element(Moved + "Othr")?.Element(Moved + "Id"))?.Value;
             var bank = account.Element(Moved + "Svcr")?.Element(Moved + "FinInstnId")!.Element(Moved + "Othr")?.Element(Moved + "Id")!.Value;
-            MustFit("the bank that speaks", bank is not null);
+            MustFit("the bank that speaks", bank is not null && isOfConnection(bank));
             var side = (bank, number) == (payment.From.Bank, payment.From.Number) ? PaymentSide.Payer
                 : (bank, number) == (payment.To.Bank, payment.To.Number) ? PaymentSide.Recipient
                 : throw new AnswerDoesNotFitException("the account");
