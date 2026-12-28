@@ -37,7 +37,7 @@ internal sealed partial class SeenKeys(IServiceScopeFactory scopes, TimeProvider
                 var isNew = await database.Database.ExecuteSqlAsync(
                     $"insert into banks.seen_keys (connection, fingerprint, seen_at) values ({connection}, {fingerprint.ToString()}, {time.GetUtcNow()}) on conflict do nothing",
                     cancellationToken) == 1;
-                if (isNew || keys.Count > 0)
+                if (isNew)
                 {
                     await audit.AddAsync(
                         database.Database, new(AuditActor.Payzo, PaymentId: null, LedgerEntryId: null, new AuditDetails.BankKeySeen(new(connection), fingerprint)), cancellationToken);

@@ -65,7 +65,7 @@ internal static class TakeBankMessage
                     // Whatever it was: nobody has kept the message, so the bank mustn't believe that we have it.
                     isFalse = false;
                     log.Failed(connection, error);
-                    return Results.NoContent();
+                    return TryAgain(InAMoment);
                 }
                 finally
                 {

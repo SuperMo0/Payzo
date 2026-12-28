@@ -84,7 +84,7 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
             return null;
         }
 
-        var isSame = known.Fingerprint != "";
+        var isSame = known.Fingerprint == FingerprintOf(envelope, text);
         if (!isSame)
         {
             NumberUsedTwice(envelope.Kind, paymentId: null, envelope.Sender);

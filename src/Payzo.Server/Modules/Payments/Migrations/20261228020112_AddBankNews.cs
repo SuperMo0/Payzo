@@ -81,7 +81,7 @@ public partial class _20261228020112_AddBankNews : Migration
 
             -- The door for a bank that names a payment: it shows the one with exactly this UETR, and nothing can list them (ToldPayments).
             create policy by_reference on payments.payments for select to payzo_app
-              using ((select nullif(current_setting('payzo.payment_uetr', true), '')) is not null);
+              using (uetr = (select nullif(current_setting('payzo.payment_uetr', true), '')::uuid));
             """);
     }
 
