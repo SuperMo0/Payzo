@@ -61,6 +61,7 @@ internal sealed partial class GatewayConnection
         if (report is { } reason)
         {
             NeedsPeople(kind, gateway.Id, reason, payment);
+            return new(MessageOutcome.NotFromThisBank);
         }
 
         return new(MessageOutcome.Taken);

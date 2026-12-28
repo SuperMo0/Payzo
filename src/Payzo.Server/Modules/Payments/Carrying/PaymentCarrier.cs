@@ -22,7 +22,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
     private static readonly TimeSpan LookAtBadSealAgainAfter = TimeSpan.FromDays(1);
 
     /// <summary>However many messages a bank sends about one payment, nobody asks about it more often than this.</summary>
-    private static readonly TimeSpan QuietFor = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan QuietFor = TimeSpan.Zero;
 
     /// <summary>
     /// How long a bank that has said something, and then answers nothing, is asked what it meant. A payment without an ending is asked about after
@@ -79,6 +79,11 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         if (await OpenAsync(row, cancellationToken) is not { } payment)
         {
             return;
+        }
+
+        if (row.State.IsEnding() && row.SentAt is null)
+        {
+            await banks.SendAsync(payment.ToOrder(), row.FromAccountId, _ => Task.FromResult(true), cancellationToken);
         }
 
         if (row.State.IsEnding())
