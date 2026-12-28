@@ -6,8 +6,8 @@ namespace Payzo.Server.Modules.Payments.Contracts;
 internal interface IToldPayments
 {
     /// <summary>
-    /// Finds the payment that a bank names, and sees to it that Payzo soon asks its banks how it stands. That is all that a message can do: it ends
-    /// nothing and books nothing. Only the banks' answers to that question count (ADR 0005).
+    /// Finds the payment that a bank names, and sees to it that Payzo soon asks its banks how it stands. It ends nothing and books nothing. Only the
+    /// banks' answers to that question count (ADR 0005). All that stays of the message is that a bank knows this payment.
     /// </summary>
     /// <param name="uetr">The reference that goes from bank to bank.</param>
     /// <param name="read">

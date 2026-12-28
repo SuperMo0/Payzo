@@ -88,6 +88,12 @@ internal sealed class Payment
     public DateTimeOffset? ToldAt { get; init; }
 
     /// <summary>
+    /// When one of its two banks first said something about it by itself. That stays for good. A bank can know a payment only if the payer's bank got it,
+    /// so from then on, "I don't know it" doesn't prove any more that it never did. It proves nothing else: the bank's answer still has to say how it stands.
+    /// </summary>
+    public DateTimeOffset? FirstToldAt { get; init; }
+
+    /// <summary>
     /// Until then no message makes anybody ask: while a copy of the server takes care of the payment, and for a moment after it has asked.
     /// </summary>
     public DateTimeOffset? QuietUntil { get; init; }

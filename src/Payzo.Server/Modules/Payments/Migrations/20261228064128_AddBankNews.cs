@@ -7,7 +7,7 @@ using Payzo.Server.Database;
 namespace Payzo.Server.Modules.Payments.Migrations;
 
 /// <inheritdoc />
-public partial class _20261228020112_AddBankNews : Migration
+public partial class _20261228064128_AddBankNews : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -16,6 +16,13 @@ public partial class _20261228020112_AddBankNews : Migration
             name: "ix_payments_next_at",
             schema: "payments",
             table: "payments");
+
+        migrationBuilder.AddColumn<DateTimeOffset>(
+            name: "first_told_at",
+            schema: "payments",
+            table: "payments",
+            type: "timestamp with time zone",
+            nullable: true);
 
         migrationBuilder.AddColumn<DateTimeOffset>(
             name: "quiet_until",
@@ -73,7 +80,7 @@ public partial class _20261228020112_AddBankNews : Migration
         migrationBuilder.Sql(
             """
             grant select on payments.lines to payzo_app;
-            grant update (told_at, quiet_until) on payments.payments to payzo_app;
+            grant update (told_at, first_told_at, quiet_until) on payments.payments to payzo_app;
 
             -- The door for whoever takes care of payments also shows one that has ended, as long as nobody has asked what its bank meant.
             alter policy unfinished on payments.payments
@@ -101,6 +108,11 @@ public partial class _20261228020112_AddBankNews : Migration
 
         migrationBuilder.DropIndex(
             name: "ix_payments_next_at",
+            schema: "payments",
+            table: "payments");
+
+        migrationBuilder.DropColumn(
+            name: "first_told_at",
             schema: "payments",
             table: "payments");
 

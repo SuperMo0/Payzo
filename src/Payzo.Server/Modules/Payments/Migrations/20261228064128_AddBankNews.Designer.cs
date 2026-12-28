@@ -12,8 +12,8 @@ using Payzo.Server.Modules.Payments;
 namespace Payzo.Server.Modules.Payments.Migrations;
 
 [DbContext(typeof(PaymentsDbContext))]
-[Migration("20261228020112_AddBankNews")]
-partial class _20261228020112_AddBankNews
+[Migration("20261228064128_AddBankNews")]
+partial class _20261228064128_AddBankNews
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -258,6 +258,10 @@ partial class _20261228020112_AddBankNews
                 b.Property<long>("Fee")
                     .HasColumnType("bigint")
                     .HasColumnName("fee");
+
+                b.Property<DateTimeOffset?>("FirstToldAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("first_told_at");
 
                 b.Property<DateTimeOffset?>("ForbiddenAt")
                     .HasColumnType("timestamp with time zone")

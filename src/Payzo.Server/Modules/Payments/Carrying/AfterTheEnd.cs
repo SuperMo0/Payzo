@@ -37,13 +37,17 @@ internal static class AfterTheEnd
     /// The lines alone don't say everything: a bank that had refused a payment can say that it is at it now, before any money has moved, and by then
     /// the payer may have paid again.
     /// </summary>
-    /// <param name="says">How the payer's bank says that the payment stands now. It has to know the payment.</param>
-    /// <returns>What is wrong with that, if anything is. After a return, a bank can say any of these.</returns>
-    public static ReportReason? Of(PaymentState ending, BankSays says) => (ending, says) switch
+    /// <param name="payment">A bank has said something about it since it ended, or nobody would ask.</param>
+    /// <param name="payer">What the payer's bank says now.</param>
+    /// <returns>What is wrong with that, if anything is. After a return, a bank can say anything.</returns>
+    public static ReportReason? Of(Payment payment, PaymentAtBank payer) => (payment.State, payer) switch
     {
-        (PaymentState.Refused, not BankSays.Refused) or (PaymentState.Completed, BankSays.Refused) => ReportReason.Contradiction,
-        (PaymentState.Completed, BankSays.Blocked) => ReportReason.Blocked,
-        (PaymentState.Completed, BankSays.Unknown) => ReportReason.UnknownCode,
+        // It never had the payment, by its own word or because nothing was ever sent. And still a bank knows of it. One that had it may forget it.
+        (PaymentState.Refused, { IsKnown: false }) when payment.HeardAt is null => ReportReason.Contradiction,
+        (_, { IsKnown: false }) => null,
+        (PaymentState.Refused, { Says: not BankSays.Refused }) or (PaymentState.Completed, { Says: BankSays.Refused }) => ReportReason.Contradiction,
+        (PaymentState.Completed, { Says: BankSays.Blocked }) => ReportReason.Blocked,
+        (PaymentState.Completed, { Says: BankSays.Unknown }) => ReportReason.UnknownCode,
         _ => null,
     };
 }

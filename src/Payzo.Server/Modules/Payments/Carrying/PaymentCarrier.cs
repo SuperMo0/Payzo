@@ -168,7 +168,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         var there = canSay && place.TryMoveTo(row.ToBank) ? await AskOneAsync(order, PaymentSide.Recipient, row, cancellationToken) : null;
 
         await payments.NoteLinesAsync(row, AfterTheEnd.Of(row.State, row.Amount, here?.Lines, there?.Lines), cancellationToken);
-        if (here is { IsKnown: true } && AfterTheEnd.Of(row.State, here.Says) is { } reason)
+        if (here is not null && AfterTheEnd.Of(row, here) is { } reason)
         {
             await payments.ReportAsync(row, reason, cancellationToken);
         }
@@ -307,7 +307,11 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             // while it still has to remember. From a bank that was stopped it proves nothing: perhaps that is why it was stopped.
             var age = askedAt - row.ApprovedAt;
             var neverHadIt = !hasHeard && row.LeftAt is null && age >= times.UnknownCountsAfter && age < times.RemembersFor && banks.IsFitForPayments(row.FromBank);
-            return (neverHadIt ? new Verdict(PaymentState.Refused, row.ForbiddenAt is null ? PaymentReason.BankNotReached : PaymentReason.LinkEnded) : null, answer, null, isAnswered);
+            Verdict? denied = !neverHadIt ? null
+                // One of the two banks has named it by itself, and could know it only from there. So nobody tells the person that no money left.
+                : row.FirstToldAt is not null ? new(PaymentState.Checking, Report: ReportReason.Contradiction)
+                : new(PaymentState.Refused, row.ForbiddenAt is null ? PaymentReason.BankNotReached : PaymentReason.LinkEnded);
+            return (denied, answer, null, isAnswered);
         }
 
         PaymentAtBank? there = null;

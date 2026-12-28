@@ -21,7 +21,7 @@ namespace Payzo.Server.Modules.Payments.Paying;
 /// <param name="BankCode">What the bank wrote, for the record.</param>
 /// <param name="IsWordOfBank">Whether a bank's signed answer led to it, and not only the time.</param>
 /// <param name="OnlyIfUnsent">Whether it counts only if no instruction has ever gone out.</param>
-/// <param name="OnlyIfUnheard">Whether it counts only if the payer's bank has never shown that it knows the payment.</param>
+/// <param name="OnlyIfUnheard">Whether it counts only if no bank has ever shown that it knows the payment: in an answer, or by itself.</param>
 /// <param name="LeftAt">When the money left, by the bank's books.</param>
 /// <param name="BackAt">When it came back.</param>
 /// <param name="Lines">What the banks have booked, if this is an ending.</param>
@@ -226,7 +226,7 @@ internal sealed class PaymentStore(
         var (row, from, now) = (payment.Row, payment.Row.State, Seals.Moment(time.GetUtcNow()));
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var changed = await database.Payments
-            .Where(one => one.Id == row.Id && one.State == from && (!onlyIfUnsent || one.SentAt == null) && (!onlyIfUnheard || one.HeardAt == null))
+            .Where(one => one.Id == row.Id && one.State == from && (!onlyIfUnsent || one.SentAt == null) && (!onlyIfUnheard || (one.HeardAt == null && one.FirstToldAt == null)))
             .ExecuteUpdateAsync(
                 one => Set(one, next).SetProperty(it => it.State, to).SetProperty(it => it.LeftAt, it => it.LeftAt ?? (to == PaymentState.Settled ? now : null)),
                 cancellationToken);
@@ -308,8 +308,9 @@ internal sealed class PaymentStore(
     }
 
     /// <summary>
-    /// Notes that a bank has said something about a payment by itself, so that somebody asks the banks soon. Nothing else follows from it. Two
-    /// messages at the same moment count one after the other, so whoever is just asking notices both.
+    /// Notes that a bank has said something about a payment by itself, so that somebody asks the banks soon. Nothing else follows from it, but that
+    /// nobody believes any more that the payer's bank never got the payment. Two messages at the same moment count one after the other, so whoever is
+    /// just asking notices both.
     /// </summary>
     /// <param name="payment">As it was a moment ago.</param>
     /// <param name="lines">What the message says that was booked. Empty if it says something else.</param>
@@ -331,7 +332,7 @@ internal sealed class PaymentStore(
         await database.Database.ExecuteSqlAsync(
             $"""
             update payments.payments set
-              told_at = greatest({now}, told_at + interval '1 microsecond'),
+              told_at = greatest({now}, told_at + interval '1 microsecond'), first_told_at = coalesce(first_told_at, {now}),
               next_at = case when state in ('sending', 'checking', 'settled') then least(next_at, greatest({now}, quiet_until))
                 else least(case when told_at is not null then next_at end, {now + GathersFor}) end
             where id = {id}
