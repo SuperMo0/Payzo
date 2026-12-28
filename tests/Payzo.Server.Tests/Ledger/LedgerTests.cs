@@ -306,6 +306,65 @@ public sealed class LedgerTests(PayzoServer server)
     }
 
     /// <summary>
+    /// Two copies of the server hear the same from both banks at the same moment, and one of them hears of another part too. Each half and each part is booked
+    /// once, and each copy knows what it has booked itself, because it tells people of that.
+    /// </summary>
+    [Fact]
+    public async Task What_two_copies_hear_at_the_same_moment_is_booked_by_one_of_them()
+    {
+        var payment = new LedgerPayment(Guid.CreateVersion7(), "a", "b", 500);
+        await AddAsync(payment, new LedgerStep.Sending());
+        await AddAsync(payment, new LedgerStep.Completed());
+        var (back, away, more) = (
+            new LedgerStep.CameBack($"{Guid.NewGuid():N}", 100, RecipientBankTellsUs: true), new LedgerStep.LeftAgain($"{Guid.NewGuid():N}", 100),
+            new LedgerStep.CameBack($"{Guid.NewGuid():N}", 300, RecipientBankTellsUs: true));
+
+        var booked = await Task.WhenAll(Enumerable.Range(0, 8).Select(i => AddMovedAsync(payment, i % 2 == 0 ? [away, back] : [back, away, more])));
+
+        Assert.Equal([back, away, more], booked.SelectMany(one => one.Added).OrderBy(move => move == more).ThenBy(move => move == away));
+        Assert.All(booked, one => Assert.Empty(one.DoNotFit));
+        Assert.Equal("bank/a/final=-100 bank/b/final=400 bank/b/pending=-300", await SumsAsync(payment.Id));
+        Assert.True((await AddMovedAsync(payment, [])).IsHalf); // the other half of the last part is missing, also if nobody shows anything now
+    }
+
+    /// <summary>
+    /// A reference that this bank has used for something else says nothing that anybody could book: for another payment, another amount, or the other half. And
+    /// before a payment has ended, or after it was refused or came back, nothing of it can go back.
+    /// </summary>
+    [Fact]
+    public async Task What_the_books_cannot_say_is_given_back_and_not_booked()
+    {
+        var (payment, other, open, returned) = (NewPayment("a"), NewPayment("b"), NewPayment("b"), NewPayment("b"));
+        foreach (var one in (LedgerPayment[])[payment, other, open, returned])
+        {
+            await AddAsync(one, new LedgerStep.Sending());
+        }
+
+        await AddAsync(payment, new LedgerStep.Completed());
+        await AddAsync(other, new LedgerStep.Completed());
+        await AddAsync(returned, new LedgerStep.Returned());
+        var first = new LedgerStep.CameBack($"{Guid.NewGuid():N}", 100, RecipientBankTellsUs: true);
+        Assert.Equal([first], (await AddMovedAsync(payment, [first])).Added);
+
+        foreach (var (where, move) in (IEnumerable<(LedgerPayment, LedgerStep.Moved)>)[
+            (payment, first with { Amount = 101 }), (other, first), (payment, new LedgerStep.LeftAgain(first.BankReference, 100)), (payment, Back(401)),
+            (payment, new LedgerStep.LeftAgain($"{Guid.NewGuid():N}", 501)), (returned, Back(1)), (open, Back(1))])
+        {
+            var moved = await AddMovedAsync(where, [move]);
+            Assert.Equal((move, 0, 1), (move, moved.Added.Count, moved.DoNotFit.Count));
+        }
+
+        // Both banks may have changed what they can say meanwhile. It is the same line all the same.
+        var again = await AddMovedAsync(payment, [first with { RecipientBankTellsUs = false }, new LedgerStep.LeftAgain($"{Guid.NewGuid():N}", 101)]);
+        Assert.Equal((0, 0, true), (again.Added.Count, again.DoNotFit.Count, again.IsHalf)); // the second one can still come
+        Assert.Equal("sending completed came-back", await StepsAsync(payment.Id));
+
+        static LedgerPayment NewPayment(string recipientBank) => new(Guid.CreateVersion7(), "a", recipientBank, 500);
+
+        static LedgerStep.CameBack Back(long amount) => new($"{Guid.NewGuid():N}", amount, RecipientBankTellsUs: true);
+    }
+
+    /// <summary>
     /// The ids begin with a time. Two servers' clocks differ, so an id says nothing about what came first. Here each entry gets
     /// an earlier one than the entry before it.
     /// </summary>
@@ -344,10 +403,14 @@ public sealed class LedgerTests(PayzoServer server)
 
     private async Task IsRightAsync(Course course, NpgsqlConnection connection)
     {
-        var money = new Money(course.Payment);
+        var (money, isOften) = (new Money(course.Payment), false);
         foreach (var step in course.Steps)
         {
-            var isBooked = await TryAddAsync(course.Payment, step);
+            // Every second one the way that the server goes with what two banks show: all of it, and more than once.
+            isOften = !isOften;
+            var isBooked = step is LedgerStep.Moved move && isOften
+                ? (await AddMovedAsync(course.Payment, [move, move])).Added is [_] && (await AddMovedAsync(course.Payment, [move])).Added is []
+                : await TryAddAsync(course.Payment, step);
             Assert.True(isBooked == money.CanBook(step), $"After \"{money.Story}\", {step} was {(isBooked ? "booked" : "refused")}.");
             if (isBooked)
             {
@@ -510,6 +573,13 @@ public sealed class LedgerTests(PayzoServer server)
         var isBooked = false;
         await WithLedgerAsync(async (ledger, database) => isBooked = await ledger.AddAsync(database.Database, payment, step, AuditActor.Payzo, Cancelled));
         return isBooked;
+    }
+
+    private async Task<MovedMoney> AddMovedAsync(LedgerPayment payment, IReadOnlyList<LedgerStep.Moved> moves)
+    {
+        MovedMoney? moved = null;
+        await WithLedgerAsync(async (ledger, database) => moved = await ledger.AddMovedAsync(database.Database, payment, moves, AuditActor.Payzo, Cancelled));
+        return moved!;
     }
 
     private async Task WithLedgerAsync(Func<ILedger, LedgerDbContext, Task> run)

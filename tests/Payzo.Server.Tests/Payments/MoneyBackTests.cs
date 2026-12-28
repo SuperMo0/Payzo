@@ -1,6 +1,9 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
+using Npgsql;
 using Payzo.Server.Modules.Banks.Contracts;
+using Payzo.Server.Modules.Payments.Migrations;
 using Payzo.Server.Tests.Accounts;
 using static Payzo.Server.Tests.Payments.Keeping;
 
@@ -19,6 +22,8 @@ public sealed class MoneyBackTests(PayzoServer server)
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
+    private static CancellationToken Cancelled => TestContext.Current.CancellationToken;
+
     private static readonly LineAtBank Left = new("left", -75_000);
     private static readonly LineAtBank Arrived = new("arrived", 75_000);
 
@@ -370,6 +375,65 @@ public sealed class MoneyBackTests(PayzoServer server)
         Assert.Equal((("completed", 30_000, "other"), ("completed", 30_000, null)), (await SeesAsync(payer, payment), await SeesAsync(recipient, payment)));
         Assert.Equal((1, 1), ((await BackAsync(payer)).Length, (await BackAsync(recipient)).Length));
         Assert.Equal("2", await stage.AskAsync($"""select count(*) from events.published where "Name" like '%payments.money-back' and "Content" like '%{payment}%'"""));
+    }
+
+    /// <summary>
+    /// Money came back while the release before this one ran. That one noted the line and told people, and booked nothing. Its update wakes such a payment, and
+    /// Payzo asks the banks once more. It does that as the owner of the tables, whom the database shows no rows of customers.
+    /// </summary>
+    [Fact]
+    public async Task What_the_release_before_only_reported_is_booked_after_the_update()
+    {
+        const string name = "payzo_back_before_update";
+        await using var stage = Stage.Build(server, controls: true, database: await server.NewDatabaseAsync(name));
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
+        var (reported, other) = (await payer.PayAsync(recipient, 75_000), await payer.PayAsync(recipient, 100));
+        await stage.TurnAsync(reported);
+        await stage.TurnAsync(other);
+        await stage.SendBackAsync(reported, 300);
+        var line = await stage.CameBackAsync(server, reported, payer);
+        await stage.AskAsync(
+            $"""
+            insert into payments.lines (payment_id, side, reference, amount, customer_id, seen_at)
+            select id, 'Payer', '{line.Line}', 30000, customer_id, now() from payments.payments where id = '{reported}';
+            insert into payments.reports (payment_id, reason, customer_id, at) select id, 'CameBackAfterTheEnd', customer_id, now() from payments.payments where id = '{reported}';
+            """);
+
+        await using var owner = new NpgsqlConnection(server.ConnectionOfOwner(name));
+        await owner.OpenAsync(Cancelled);
+        // Somebody is paying at this very moment. Nobody waits for the update longer than it has to wait for them.
+        await using (var paying = new NpgsqlConnection(server.ConnectionOfOwner(name)))
+        {
+            await paying.OpenAsync(Cancelled);
+            await using var transaction = await paying.BeginTransactionAsync(Cancelled);
+            await RunAsync(paying, "lock table payments.payments in row exclusive mode");
+            var watch = Stopwatch.StartNew();
+            await RunAsync(owner, _20261228221915_AddMoneyBack.WakeThoseWithMoneyBack);
+            Assert.InRange(watch.Elapsed, TimeSpan.Zero, 5 * Second); // it gives up after half a second
+            Assert.Equal((" ", "True"), (await WokenAsync(), await IsProtectedAsync()));
+        }
+
+        await RunAsync(owner, _20261228221915_AddMoneyBack.WakeThoseWithMoneyBack);
+        var woken = await WokenAsync();
+        Assert.Equal(("True", "True"), (await stage.AskAsync($"select next_at = told_at + interval '15 minutes' from payments.payments where id = '{reported}'"), await IsProtectedAsync()));
+        await RunAsync(owner, _20261228221915_AddMoneyBack.WakeThoseWithMoneyBack);
+        Assert.Equal(woken, await WokenAsync()); // it changes nothing any more
+        Assert.Equal("", await stage.ReadAsync(other, "told_at"));
+
+        await stage.TurnAsync(reported, 16 * Minute);
+        Assert.Equal(["came-back", "left-again"], (await stage.LedgerAsync(reported))[2..].Select(entry => entry.Split(':')[0]));
+        await payer.Browser.UnlockAsync();
+        Assert.Equal(("completed", 30_000, "accountNotUsable"), await SeesAsync(payer, reported));
+
+        Task<string> WokenAsync() => stage.AskAsync($"select coalesce(told_at::text, '') || ' ' || case when told_at is null then '' else next_at::text end from payments.payments where id = '{reported}'");
+
+        Task<string> IsProtectedAsync() => stage.AskAsync("select bool_and(relforcerowsecurity) from pg_class where oid in ('payments.payments'::regclass, 'payments.reports'::regclass)");
+
+        static async Task RunAsync(NpgsqlConnection connection, string sql)
+        {
+            await using var command = new NpgsqlCommand(sql, connection);
+            await command.ExecuteNonQueryAsync(Cancelled);
+        }
     }
 
     private static async Task<(Person Payer, Person Recipient, Guid Payment)> CompletedAsync(Stage stage, BanksInBetween banks)

@@ -4036,7 +4036,8 @@
       },
       "ArrivalsResponse": {
         "required": [
-          "arrivals"
+          "arrivals",
+          "back"
         ],
         "type": "object",
         "properties": {
@@ -4044,6 +4045,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ArrivalResponse"
+            }
+          },
+          "back": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MoneyBackResponse"
             }
           }
         }
@@ -4537,6 +4544,45 @@
           "ar",
           "en"
         ]
+      },
+      "MoneyBackResponse": {
+        "required": [
+          "id",
+          "payment",
+          "direction",
+          "person",
+          "amount",
+          "currency",
+          "changedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payment": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/PaymentDirection"
+          },
+          "person": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       },
       "NewEmailResponse": {
         "required": [

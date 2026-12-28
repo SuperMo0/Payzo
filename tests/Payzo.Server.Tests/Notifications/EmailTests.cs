@@ -153,6 +153,25 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
         Assert.Equal((6, 1), (_stage.Mail.To(address).Length, _stage.Mail.To(third).Length));
     }
 
+    /// <summary>
+    /// After sixty days Payzo has forgotten whom it has told what (<see cref="TroubleTests"/>), and with that who has a receipt. So the recipient gets no email, and
+    /// hears of it on the phone all the same.
+    /// </summary>
+    [Fact]
+    public async Task Once_nobody_knows_who_has_a_receipt_only_the_payer_gets_an_email()
+    {
+        var (payer, recipient, phone) = await _stage.NewPairAsync();
+        var (address, other) = (await _stage.GetReceiptsAsync(payer.Browser), await _stage.GetReceiptsAsync(recipient.Browser));
+        var payment = await _stage.PayAsync(payer, recipient, 75_000);
+        await _stage.IsHandledAsync(payment);
+        await _stage.AskAsync($"delete from notifications.notices where about_id = '{payment}'");
+
+        await _stage.GoesBackAsync(payment, 30_000);
+        await _stage.IsBackHandledAsync(payment, 2);
+
+        Assert.Equal((3, 2, 2), (_stage.Mail.To(address).Length, _stage.Mail.To(other).Length, phone.Got.Length));
+    }
+
     /// <summary>What programs that read emails look at, and what keeps others from answering us (RFC 5322, 2045, 3834).</summary>
     [Fact]
     public async Task An_email_follows_the_standards_and_brings_nothing_along()

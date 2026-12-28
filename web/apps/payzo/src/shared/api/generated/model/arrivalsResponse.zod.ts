@@ -15,6 +15,15 @@ export const ArrivalsResponse = /*#__PURE__*/ zod.object({
   "amount": /*#__PURE__*/ zod.int(),
   "currency": /*#__PURE__*/ zod.string(),
   "changedAt": /*#__PURE__*/ zod.string()
+})),
+  "back": /*#__PURE__*/ zod.array(/*#__PURE__*/ zod.object({
+  "id": /*#__PURE__*/ zod.uuid(),
+  "payment": /*#__PURE__*/ zod.uuid(),
+  "direction": /*#__PURE__*/ zod.enum(['out', 'in']),
+  "person": /*#__PURE__*/ zod.string(),
+  "amount": /*#__PURE__*/ zod.int(),
+  "currency": /*#__PURE__*/ zod.string(),
+  "changedAt": /*#__PURE__*/ zod.string()
 }))
 })
 

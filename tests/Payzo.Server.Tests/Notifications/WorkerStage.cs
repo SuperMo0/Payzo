@@ -255,7 +255,7 @@ internal sealed class WorkerStage : IAsyncDisposable
             var way = side == PaymentSide.Payer ? -1 : 1;
             LineAtBank[] lines = [new($"own-{payment}", way * open.Row.Amount), new($"{Guid.NewGuid():N}", -way * amount, DateTimeOffset.UtcNow, side == PaymentSide.Payer ? why : WhyRefused.Other)];
             await store.NoteLinesAsync(
-                open.Row, AfterTheEnd.Of(open.Row.State, open.Row.Amount, side == PaymentSide.Payer ? lines : null, side == PaymentSide.Recipient ? lines : null), TestContext.Current.CancellationToken);
+                open, AfterTheEnd.Of(open.Row.State, open.Row.Amount, side == PaymentSide.Payer ? lines : null, side == PaymentSide.Recipient ? lines : null), TestContext.Current.CancellationToken);
         }
     }
 

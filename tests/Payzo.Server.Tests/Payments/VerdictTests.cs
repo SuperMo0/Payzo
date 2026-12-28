@@ -79,16 +79,21 @@ public sealed class VerdictTests
     }
 
     /// <summary>
-    /// A bank is asked once more about a payment that has ended. What moved since, and what contradicts the ending, is for people. The rest is what the
-    /// ending was booked with.
+    /// A bank is asked once more about a payment that has ended. What contradicts the ending is for people, and what goes back after a payment was completed is
+    /// for the ledger. The rest is what the ending was booked with.
     /// </summary>
     /// <param name="here">The lines at the payer's bank.</param>
     /// <param name="there">Those at the recipient's. Null if it gave no answer.</param>
-    /// <param name="wrong">What is wrong with each of these lines, in the same order.</param>
+    /// <param name="wrong">What is wrong with each of these lines, in the same order, or whether it goes back.</param>
     [Theory]
     [InlineData("completed", "-75000", "75000", "- -")]
     [InlineData("completed", "-75000", null, "-")]
-    [InlineData("completed", "-75000 30000 10000", "75000 -40000", "- CameBackAfterTheEnd CameBackAfterTheEnd - CameBackAfterTheEnd")]
+    [InlineData("completed", "-75000 30000 10000", "75000 -40000", "- back back - back")]
+    [InlineData("completed", "-75000 80000", null, "- back")] // that this is too much, only the ledger says
+    [InlineData("completed", "30000", "-30000", "back back")] // a bank can forget the first line
+    [InlineData("completed", "-75000 -75000 75000", "75000", "Contradiction Contradiction Contradiction -")] // it can be the correction of the second one
+    [InlineData("completed", "-74000 1000", "75000", "Contradiction Contradiction -")]
+    [InlineData("stopped", "-75000 74000", "", "- CameBackAfterTheEnd")] // #48 books that
     [InlineData("completed", "-75000 -75000", "75000 75000", "Contradiction Contradiction Contradiction Contradiction")] // it moved twice
     [InlineData("completed", "-74000", "", "Contradiction")]
     [InlineData("refused", "", "", "")]
@@ -102,7 +107,7 @@ public sealed class VerdictTests
     {
         var lines = AfterTheEnd.Of(PaymentStates.Read(ending), Amount, LinesOf(here), there is null ? null : LinesOf(there));
 
-        Assert.Equal(wrong, string.Join(' ', lines.Select(line => line.Report?.ToString() ?? "-")));
+        Assert.Equal(wrong, string.Join(' ', lines.Select(line => line.GoesBack ? "back" : line.Report?.ToString() ?? "-")));
     }
 
     /// <summary>
