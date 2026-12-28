@@ -97,17 +97,19 @@ internal sealed partial class PaymentNews(
         string[] banks = [.. ((string[])[payment.FromBank, payment.ToBank]).Distinct().Where(bank => settings.Value.Banks.Any(one => one.Id == bank))];
         var asked = await Task.WhenAll(banks.Select(async bank => (Bank: bank, Standing: await AskAsync(order.Partner, payment, bank, cancellationToken))));
 
-        var (now, hasEnded, news) = (time.GetUtcNow(), false, new List<(string Topic, string Kind, Func<string> Write)>());
+        var (now, news) = (time.GetUtcNow(), new List<(string Topic, string Kind, Func<string> Write)>());
+        var (status, showsArrival) = ((string?)null, !banks.Contains(payment.ToBank));
         foreach (var (bank, standing) in asked)
         {
             foreach (var line in standing?.Booking is { } booking ? AccountLine.Of(bank, booking) : [])
             {
+                showsArrival |= !line.IsPayers;
                 news.Add((NewsItem.TopicOf(bank, line.Reference), IsoMessages.MoneyMoved, () => PaymentMessages.WriteMoved(bank, payment, line, now)));
             }
 
+            status ??= standing?.Status; // only the payer's bank says one
             if (standing?.Status is "ACCC" or "RJCT") // these two never change any more
             {
-                hasEnded = true;
                 news.Add((NewsItem.Ending, IsoMessages.PaymentStatus, () => PaymentMessages.WriteStatus(payment, standing.Status, standing.Reason, now)));
             }
         }
@@ -128,8 +130,10 @@ internal sealed partial class PaymentNews(
                 cancellationToken);
         }
 
+        // If the recipient's bank is here too, its own line belongs to "it has arrived". The money can be booked right between the two answers.
+        var hasEnded = status == "RJCT" || (status == "ACCC" && showsArrival);
         var isOver = asked.All(one => one.Standing is not null) && (hasEnded || now - order.ReceivedAt >= LooksFor);
-        await LookAgainAsync(database, order, NextLook(order, hasLeft: asked.Any(one => one.Standing?.Status == "ACSC"), isOver), cancellationToken);
+        await LookAgainAsync(database, order, NextLook(order, hasLeft: status is "ACSC" or "ACCC", isOver), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return fresh is not [];
     }
