@@ -625,7 +625,7 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
         var clock = Waiting.InMinutes(0);
         await using var bank = await StartAsync(partner, clock, database: "test_bank_gateway_days");
         using var client = bank.NewClient(Ours);
-        var payer = await LinkForDaysAsync();
+        var payer = await LinkHereAsync("test_bank_gateway_days");
         var payment = await ToCloudAsync(payer);
         await bank.RunAsync(LookThroughDays); // from now on
         await OrderAsync(client, payer.Token, payment, clock);
@@ -655,7 +655,7 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
         var clock = Waiting.InMinutes(0);
         await using var bank = await StartAsync(partner, clock, database: "test_bank_gateway_days", settings: Controls);
         using var client = bank.NewClient(Ours);
-        var payer = await LinkForDaysAsync();
+        var payer = await LinkHereAsync("test_bank_gateway_days");
         var payment = await ToCloudAsync(payer);
         await SayAsync(new(SaysArrived: false));
         await bank.RunAsync(LookThroughDays);
@@ -731,7 +731,7 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
                 new Breaks(ActivatorUtilities.CreateInstance<PretendCoreSystem>(provider, "jasmine"), () => isBroken)),
             database: "test_bank_gateway_days");
         using var client = bank.NewClient(Ours);
-        var payer = await LinkForDaysAsync();
+        var payer = await LinkHereAsync("test_bank_gateway_days");
         var (inside, toCloud) = (new Payment(payer.Account, await OpenAsync(), "100.00"), await ToCloudAsync(payer));
         await bank.RunAsync(LookThroughDays);
         foreach (var payment in (Payment[])[inside, toCloud])
@@ -778,20 +778,17 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
             [Bank.ItsName, .. partner is null ? Array.Empty<(string, string)>() : [("Gateway:Partners:0:MessagesAddress", partner.Address)], .. settings]);
     }
 
-    /// <summary>Somebody who links an account at this gateway. The bank's page knows only the real time.</summary>
+    /// <summary>
+    /// Somebody who links an account at this gateway. The bank's page knows only the real time. Every test begins with this. What an earlier one has left
+    /// waiting is gone then, or it would go out first.
+    /// </summary>
     private async Task<LinkedPayer> LinkHereAsync(string database = Database)
     {
         await Server.FirstPayment;
         Bank = await Server.BankOfItsOwnAsync(database);
+        await Server.AskAsync("delete from gateway.news; delete from gateway.day_looks; update gateway.payment_orders set look_at = null where look_at is not null", database);
         using var client = Bank.NewClient(Ours);
         return await LinkAsync(client);
-    }
-
-    /// <summary>At the gateway of the tests that move the clock by days. It hasn't looked at any day yet.</summary>
-    private async Task<LinkedPayer> LinkForDaysAsync()
-    {
-        await Server.AskAsync("delete from gateway.day_looks", "test_bank_gateway_days");
-        return await LinkHereAsync("test_bank_gateway_days");
     }
 
     private async Task<Payment> ToCloudAsync(LinkedPayer payer, string amount = "100.00") => new(payer.Account, await OpenAsync("cloud"), amount, ToBank: "cloud");
