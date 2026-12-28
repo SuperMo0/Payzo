@@ -177,7 +177,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             await ReportIfLateAsync(row, row.State, cancellationToken);
         }
 
-        if (isHalf && IsTooLongAgo(row))
+        if (isHalf && IsTooLongAgo(row) && began == default)
         {
             await payments.ReportAsync(row, ReportReason.CameBackAfterTheEnd, cancellationToken);
         }

@@ -25,7 +25,6 @@ public partial class _20261228221915_AddMoneyBack : Migration
         declare
           patience text := current_setting('lock_timeout');
         begin
-          perform set_config('lock_timeout', '500ms', true);
           alter table payments.reports no force row level security;
           if exists (select from payments.reports where reason = 'CameBackAfterTheEnd') then
             alter table payments.payments no force row level security;

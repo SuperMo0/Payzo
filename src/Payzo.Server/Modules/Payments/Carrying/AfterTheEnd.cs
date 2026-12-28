@@ -33,7 +33,7 @@ internal static class AfterTheEnd
                 (PaymentState.Refused, _) => new(side, line, ReportReason.Contradiction),
                 (PaymentState.Returned, _) => new(side, line, isAllBack ? null : ReportReason.Contradiction),
                 // If the payment itself was booked twice there, a line back can be the correction of that. (A bank can forget the first line.)
-                (PaymentState.Completed, Goes: -1) when isOnce || own is [] => new(side, line, GoesBack: true),
+                (PaymentState.Completed, Goes: -1) => new(side, line, GoesBack: true),
                 (PaymentState.Stopped, Goes: -1) => new(side, line, ReportReason.CameBackAfterTheEnd), // #48 books that
                 _ => new SeenLine(side, line, isOnce ? null : ReportReason.Contradiction),
             });

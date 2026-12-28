@@ -273,7 +273,7 @@ internal sealed class PaymentStore(
             },
             cancellationToken);
         var (reports, isHalf) = await AddLinesAsync(row, to, lines ?? [], cancellationToken);
-        if (isHalf)
+        if (isHalf && now == default)
         {
             // Money is back already, and the other bank hasn't shown its half. Perhaps nobody has asked it. So this payment goes on as if a bank had just spoken.
             await database.Payments.Where(one => one.Id == row.Id)
@@ -420,7 +420,7 @@ internal sealed class PaymentStore(
                 await AddPartAsync(payment.CustomerId, line, Verdict.ReasonOf(line.WhyBack));
             }
 
-            if (move is LedgerStep.LeftAgain or LedgerStep.CameBack { RecipientBankTellsUs: false })
+            if (move is LedgerStep.LeftAgain or LedgerStep.CameBack)
             {
                 await database.Database.AsCustomerAsync(payment.RecipientId, customer, () => AddPartAsync(payment.RecipientId, line, reason: null), cancellationToken);
             }
@@ -448,8 +448,8 @@ internal sealed class PaymentStore(
                 BookedAt = now,
             };
             await database.Records.Where(record => record.PaymentId == payment.Id).ExecuteUpdateAsync(
-                record => record.SetProperty(it => it.AmountBack, it => (it.AmountBack ?? 0) + amount).SetProperty(it => it.BackAt, it => it.BackAt > part.BackAt ? it.BackAt : part.BackAt)
-                    .SetProperty(it => it.Reason, reason).SetProperty(it => it.ChangedAt, now),
+                record => record.SetProperty(it => it.AmountBack, it => (it.AmountBack ?? 0) + amount).SetProperty(it => it.BackAt, part.BackAt)
+                    .SetProperty(it => it.Reason, reason),
                 cancellationToken);
             database.Add(part);
             await database.SaveChangesAsync(cancellationToken);
