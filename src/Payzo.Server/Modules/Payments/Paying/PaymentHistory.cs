@@ -94,6 +94,12 @@ internal enum ReportReason
     /// <summary>The bank says that no money left, or that it was refused, after it had said that the money left.</summary>
     Contradiction,
 
-    /// <summary>The payment ended, and by then a part of the money had come back. #36 books that.</summary>
+    /// <summary>Money of a payment that had ended came back, or left the recipient's account again. #36 books that.</summary>
     CameBackAfterTheEnd,
+
+    /// <summary>
+    /// A bank said by itself that something happened to a payment that had ended, and then answered no question about it for a week. Payzo
+    /// asks again only if a bank says something new.
+    /// </summary>
+    NoAnswerAfterTheEnd,
 }

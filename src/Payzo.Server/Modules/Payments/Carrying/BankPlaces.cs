@@ -21,30 +21,39 @@ internal sealed class BankPlaces(IOptions<PaymentsSettings> settings, PaymentSig
     /// </summary>
     private int MostForOthers => Most - settings.Value.KeptForNewPayments;
 
+    /// <summary>
+    /// A payment that has ended, and of which a bank has said something since, finds a place only while at least half of those are free. A bank can
+    /// say that about any number of old payments at once, and somebody else is paying now.
+    /// </summary>
+    private int MostForEnded => Math.Max(1, MostForOthers / 2);
+
     /// <param name="isNew">Whether it is such a payment.</param>
+    /// <param name="hasEnded">Whether it has an ending already.</param>
     /// <returns>Null if there is none left.</returns>
-    public Place? TryTake(string bank, bool isNew)
+    public Place? TryTake(string bank, bool isNew, bool hasEnded = false)
     {
         lock (_lock)
         {
             var taken = _taken.GetValueOrDefault(bank);
-            if (taken >= (isNew ? Most : MostForOthers))
+            if (taken >= (isNew ? Most : hasEnded ? MostForEnded : MostForOthers))
             {
                 return null;
             }
 
             _taken[bank] = taken + 1;
-            return new(this, bank);
+            return new(this, bank, hasEnded);
         }
     }
 
-    /// <summary>The banks where nobody finds a place now, and those where only a new payment does.</summary>
-    public (string[] Full, string[] OnlyForNew) Look()
+    /// <summary>The banks where nobody finds a place now, those where only a new payment does, and those where only one without an ending does.</summary>
+    public (string[] Full, string[] OnlyForNew, string[] NotForEnded) Look()
     {
         lock (_lock)
         {
-            return ([.. _taken.Where(bank => bank.Value >= Most).Select(bank => bank.Key)], [.. _taken.Where(bank => bank.Value >= MostForOthers).Select(bank => bank.Key)]);
+            return (With(Most), With(MostForOthers), With(MostForEnded));
         }
+
+        string[] With(int taken) => [.. _taken.Where(bank => bank.Value >= taken).Select(bank => bank.Key)];
     }
 
     private void GiveBack(string bank)
@@ -62,7 +71,7 @@ internal sealed class BankPlaces(IOptions<PaymentsSettings> settings, PaymentSig
     }
 
     /// <summary>One place at one bank at a time. Give it back when nobody waits for that bank any more.</summary>
-    internal sealed class Place(BankPlaces places, string bank) : IDisposable
+    internal sealed class Place(BankPlaces places, string bank, bool hasEnded) : IDisposable
     {
         private string? _bank = bank;
 
@@ -75,7 +84,7 @@ internal sealed class BankPlaces(IOptions<PaymentsSettings> settings, PaymentSig
                 return true;
             }
 
-            if (places.TryTake(other, isNew: false) is null)
+            if (places.TryTake(other, isNew: false, hasEnded) is null)
             {
                 return false;
             }

@@ -23,10 +23,10 @@ public sealed class BankPlacesTests
     public void The_last_places_are_for_payments_that_were_never_sent()
     {
         Assert.Equal((true, true, false), (IsFree("jasmine"), IsFree("jasmine"), IsFree("jasmine")));
-        Assert.Equal(("", "jasmine"), Look());
+        Assert.Equal(("", "jasmine", "jasmine"), Look());
 
         Assert.True(IsFree("jasmine", isNew: true));
-        Assert.Equal(("jasmine", "jasmine"), Look());
+        Assert.Equal(("jasmine", "jasmine", "jasmine"), Look());
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public sealed class BankPlacesTests
         Assert.True(IsFree("cloud"));
 
         Assert.True(first.TryMoveTo("cloud"));
-        Assert.Equal(("", "cloud"), Look());
+        Assert.Equal(("", "cloud", "jasmine cloud"), Look());
         Assert.False(second.TryMoveTo("cloud")); // the last one there is for a new payment
         Assert.True(IsFree("jasmine")); // so the second is still here, and only the first has left
 
@@ -47,11 +47,34 @@ public sealed class BankPlacesTests
         Assert.Equal((true, false), (IsFree("cloud"), IsFree("cloud")));
     }
 
+    /// <summary>
+    /// A bank can say something about any number of payments that ended long ago. Each finds a place only while half of those for ordinary payments
+    /// are free, also when it goes on to the recipient's bank.
+    /// </summary>
+    [Fact]
+    public void Payments_that_have_ended_leave_room_for_those_that_have_not()
+    {
+        var places = new BankPlaces(Options.Create(new PaymentsSettings { AtOnceAtOneBank = 8, KeptForNewPayments = 2 }), new PaymentSignal());
+        var ended = Enumerable.Range(0, 5).Select(_ => places.TryTake("jasmine", isNew: false, hasEnded: true)).ToList();
+
+        Assert.Equal([true, true, true, false, false], ended.Select(place => place is not null));
+        Assert.Equal(["jasmine"], places.Look().NotForEnded);
+        Assert.Equal([true, true, true, false], Enumerable.Range(0, 4).Select(_ => places.TryTake("jasmine", isNew: false) is not null));
+
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.NotNull(places.TryTake("cloud", isNew: false));
+        }
+
+        Assert.False(ended[0]!.TryMoveTo("cloud"));
+        Assert.True(places.TryTake("damascus", isNew: false)!.TryMoveTo("cloud"));
+    }
+
     private bool IsFree(string bank, bool isNew = false) => _places.TryTake(bank, isNew) is not null;
 
-    private (string Full, string OnlyForNew) Look()
+    private (string Full, string OnlyForNew, string NotForEnded) Look()
     {
-        var (full, onlyForNew) = _places.Look();
-        return (string.Join(' ', full), string.Join(' ', onlyForNew));
+        var (full, onlyForNew, notForEnded) = _places.Look();
+        return (string.Join(' ', full), string.Join(' ', onlyForNew), string.Join(' ', notForEnded));
     }
 }

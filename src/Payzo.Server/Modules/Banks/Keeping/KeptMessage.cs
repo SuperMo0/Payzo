@@ -68,4 +68,7 @@ internal enum MessageReport
 
     /// <summary>It answers another question than the one it came for, or none.</summary>
     AnotherQuestion,
+
+    /// <summary>A bank has sent it by itself, about a payment that isn't one of ours.</summary>
+    UnknownPayment,
 }

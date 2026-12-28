@@ -26,7 +26,7 @@ internal sealed class PaymentSignal
 }
 
 /// <summary>
-/// Takes care of every payment that has no ending yet, on each copy of the server. All it knows is in the database, so it goes
+/// Takes care of every payment that has no ending yet, and of those with an ending of which a bank has said something since, on each copy of the server. All it knows is in the database, so it goes
 /// on after a restart where it was. The copies share the work: whoever takes a payment moves its time a little ahead.
 /// </summary>
 /// <remarks>
@@ -37,7 +37,7 @@ internal sealed partial class CarryPayments(
     IServiceScopeFactory scopes, BankPlaces places, PaymentSignal signal, PaymentLog log, TimeProvider time, ILogger<CarryPayments> logger) : BackgroundService
 {
     /// <summary>
-    /// Shows this transaction which payments aren't finished, whoever they belong to (the policy <c>unfinished</c>). Nothing
+    /// Shows this transaction which payments somebody has to take care of, whoever they belong to (the policy <c>unfinished</c>). Nothing
     /// but their ids, their payers and their banks is read that way, and how many there are. Everything else is done in a scope
     /// for the payer.
     /// </summary>
@@ -48,6 +48,10 @@ internal sealed partial class CarryPayments(
 
     private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan CountEvery = TimeSpan.FromSeconds(30);
+
+    /// <summary>With the same words as the table's index, so that PostgreSQL uses it (<see cref="Payment.NeedsCare"/>).</summary>
+    private static readonly Expression<Func<Payment, bool>> NeedsCare =
+        payment => payment.State == PaymentState.Sending || payment.State == PaymentState.Checking || payment.State == PaymentState.Settled || payment.ToldAt != null;
 
     private static readonly Expression<Func<Payment, bool>> IsUnfinished =
         payment => payment.State == PaymentState.Sending || payment.State == PaymentState.Checking || payment.State == PaymentState.Settled;
@@ -63,7 +67,7 @@ internal sealed partial class CarryPayments(
                 var isAnyLeft = false;
                 foreach (var payment in await TryAsync(FindDueAsync, stoppingToken) ?? [])
                 {
-                    if (places.TryTake(payment.Bank, payment.IsNew) is { } place)
+                    if (places.TryTake(payment.Bank, payment.IsNew, payment.HasEnded) is { } place)
                     {
                         running.Add(CarryAsync(payment, place, stoppingToken));
                     }
@@ -104,7 +108,7 @@ internal sealed partial class CarryPayments(
             var database = scope.ServiceProvider.GetRequiredService<PaymentsDbContext>();
             await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
             await database.Database.ExecuteSqlAsync($"select set_config({LooksForUnfinishedSetting}, 'yes', true)", cancellationToken);
-            return await look(database.Payments.Where(IsUnfinished), scope.ServiceProvider.GetRequiredService<IBankPayments>(), cancellationToken);
+            return await look(database.Payments, scope.ServiceProvider.GetRequiredService<IBankPayments>(), cancellationToken);
         }
         catch (Exception error) when (!cancellationToken.IsCancellationRequested)
         {
@@ -113,14 +117,14 @@ internal sealed partial class CarryPayments(
         }
     }
 
-    private async Task<IReadOnlyList<DuePayment>> FindDueAsync(IQueryable<Payment> unfinished, IBankPayments banks, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<DuePayment>> FindDueAsync(IQueryable<Payment> payments, IBankPayments banks, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        var (full, onlyForNew) = places.Look();
+        var (full, onlyForNew, notForEnded) = places.Look();
         // Only what was approved after this can still be sent (PaymentCarrier). Each connection has its own time for that.
         string[] all = [.. banks.All];
         DateTimeOffset[] sendsSince = [.. all.Select(bank => now - banks.TimesOf(bank).SendFor)];
-        return await unfinished
+        return await payments.Where(NeedsCare)
             .Where(payment => payment.NextAt <= now && !full.Contains(payment.FromBank))
             .Select(payment => new
             {
@@ -129,13 +133,16 @@ internal sealed partial class CarryPayments(
                 payment.FromBank,
                 payment.NextAt,
                 WasSent = payment.SentAt != null,
-                IsNew = payment.HeardAt == null && all.Contains(payment.FromBank) && payment.ApprovedAt > sendsSince[Array.IndexOf(all, payment.FromBank)],
+                HasEnded = payment.State != PaymentState.Sending && payment.State != PaymentState.Checking && payment.State != PaymentState.Settled,
+                IsNew = (payment.State == PaymentState.Sending || payment.State == PaymentState.Checking) && payment.HeardAt == null && all.Contains(payment.FromBank) && payment.ApprovedAt > sendsSince[Array.IndexOf(all, payment.FromBank)],
             })
             .Where(payment => payment.IsNew || !onlyForNew.Contains(payment.FromBank))
+            .Where(payment => !payment.HasEnded || !notForEnded.Contains(payment.FromBank))
             // Of the new ones, those that never went out come first: a bank that is only slow may have the others already.
-            .OrderBy(payment => !payment.IsNew).ThenBy(payment => payment.IsNew && payment.WasSent).ThenBy(payment => payment.NextAt)
+            // Those that have ended come last: whatever a bank says about them, nobody is waiting for it.
+            .OrderBy(payment => !payment.IsNew).ThenBy(payment => payment.HasEnded).ThenBy(payment => payment.IsNew && payment.WasSent).ThenBy(payment => payment.NextAt)
             .Take(InOneLook)
-            .Select(payment => new DuePayment(payment.Id, payment.CustomerId, payment.FromBank, payment.IsNew))
+            .Select(payment => new DuePayment(payment.Id, payment.CustomerId, payment.FromBank, payment.IsNew, payment.HasEnded))
             .ToListAsync(cancellationToken);
     }
 
@@ -153,8 +160,8 @@ internal sealed partial class CarryPayments(
         }
     }
 
-    private static async Task<IReadOnlyList<UnfinishedPayments>> CountUnfinishedAsync(IQueryable<Payment> unfinished, IBankPayments banks, CancellationToken cancellationToken) =>
-        await unfinished
+    private static async Task<IReadOnlyList<UnfinishedPayments>> CountUnfinishedAsync(IQueryable<Payment> payments, IBankPayments banks, CancellationToken cancellationToken) =>
+        await payments.Where(IsUnfinished)
             .GroupBy(payment => new { payment.State, payment.FromBank })
             .Select(some => new UnfinishedPayments(some.Key.State, some.Key.FromBank, some.LongCount(), some.Min(payment => payment.ApprovedAt)))
             .ToListAsync(cancellationToken);
@@ -180,7 +187,8 @@ internal sealed partial class CarryPayments(
     }
 
     /// <param name="IsNew">Whether it can still be sent, and its bank has never shown that it has it.</param>
-    private sealed record DuePayment(Guid Id, Guid Payer, string Bank, bool IsNew);
+    /// <param name="HasEnded">Whether it has an ending, and is here only because a bank has said something about it since.</param>
+    private sealed record DuePayment(Guid Id, Guid Payer, string Bank, bool IsNew, bool HasEnded);
 
     [LoggerMessage(LogLevel.Error, "Couldn't look for payments that have to be sent or asked about.")]
     private partial void CannotLook(Exception error);

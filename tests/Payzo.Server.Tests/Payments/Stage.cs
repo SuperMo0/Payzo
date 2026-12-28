@@ -253,7 +253,7 @@ internal sealed class Stage : IAsyncDisposable
     public Task<bool> RefuseUnsentAsync(Guid payment) => WithStoreAsync(payment, async (store, seals) =>
     {
         Assert.True(seals.TryOpen(await store.FindAsync(payment, TestContext.Current.CancellationToken), out var open));
-        return await store.StepAsync(open, new(PaymentState.Refused, PaymentReason.LinkEnded, OnlyIfUnsent: true), Clock.GetUtcNow(), TestContext.Current.CancellationToken);
+        return await store.StepAsync(open, new(PaymentState.Refused, PaymentReason.LinkEnded, OnlyIfUnsent: true), NextTurn.NotBefore(Clock.GetUtcNow()), TestContext.Current.CancellationToken);
     });
 
     /// <summary>What it does when the bank has shown that it knows the payment.</summary>

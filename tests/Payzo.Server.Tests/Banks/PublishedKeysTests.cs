@@ -75,10 +75,46 @@ public sealed class PublishedKeysTests : IDisposable
         await Assert.ThrowsAsync<UnreadableKeysException>(() => KnownAsync(key));
     }
 
+    /// <summary>
+    /// Anybody can bring a message that names an invented key. If that used up the only question in five minutes, the answer to our own question
+    /// would be refused although its key is there, and a payment would wait.
+    /// </summary>
+    [Fact]
+    public async Task What_anybody_brings_never_uses_up_the_question_for_our_own_answers()
+    {
+        var (first, second) = (NewKey(), NewKey());
+        _bank.Publish(first);
+        Assert.Equal([first.KeyId], await KnownAsync("invented", isFromAnybody: true));
+        _bank.Publish(first, second);
+
+        Assert.Equal([first.KeyId], await KnownAsync(second.KeyId, isFromAnybody: true));
+        Assert.Equal(1, _bank.Asked);
+        Assert.Equal([first.KeyId, second.KeyId], await KnownAsync(second.KeyId));
+        Assert.Equal(2, _bank.Asked);
+
+        // And whoever comes to the door has the new one now too.
+        Assert.Equal([first.KeyId, second.KeyId], await KnownAsync(second.KeyId, isFromAnybody: true));
+        Assert.Equal(2, _bank.Asked);
+    }
+
+    /// <summary>Somebody who hangs up each time would otherwise use up the question every five minutes, and nobody at the door would ever get an answer.</summary>
+    [Fact]
+    public async Task Whoever_hangs_up_does_not_stop_the_question()
+    {
+        var key = _bank.Publish();
+        using var hangsUp = new CancellationTokenSource();
+        _bank.WhenAsked = hangsUp.Cancel;
+
+        await _keys.OfAsync(Address, "invented", _http, hangsUp.Token, isFromAnybody: true);
+
+        Assert.Equal([key], await KnownAsync(key, isFromAnybody: true));
+        Assert.Equal(1, _bank.Asked);
+    }
+
     private static ECDsaSecurityKey NewKey() => MessageKeys.Of(ECDsa.Create(ECCurve.NamedCurves.nistP256));
 
-    private async Task<IEnumerable<string>> KnownAsync(string wanted) =>
-        (await _keys.OfAsync(Address, wanted, _http, TestContext.Current.CancellationToken)).Select(key => key.KeyId);
+    private async Task<IEnumerable<string>> KnownAsync(string wanted, bool isFromAnybody = false) =>
+        (await _keys.OfAsync(Address, wanted, _http, TestContext.Current.CancellationToken, isFromAnybody)).Select(key => key.KeyId);
 
     private sealed class OtherSide : HttpMessageHandler
     {
@@ -87,6 +123,8 @@ public sealed class PublishedKeysTests : IDisposable
         public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
 
         public string Says { get; set; } = "";
+
+        public Action? WhenAsked { get; set; }
 
         public string Publish()
         {
@@ -101,6 +139,8 @@ public sealed class PublishedKeysTests : IDisposable
         {
             Assert.Equal(Address, request.RequestUri);
             Asked++;
+            WhenAsked?.Invoke();
+            cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent(Says) });
         }
     }

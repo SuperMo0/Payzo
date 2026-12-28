@@ -1,6 +1,9 @@
 using System.Globalization;
 using System.Net;
 using System.Security.Cryptography.X509Certificates;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Banks;
 using TestBank.Controls;
@@ -149,12 +152,12 @@ public sealed class BankNewsTests(PayzoServer server)
             Assert.Equal("completed", await stage.TurnAsync(payment, 2 * Second));
         }
 
-        Assert.Equal(1, Reported());
+        Assert.Equal(2, Reported()); // at each of the two banks it is a line of its own
         await stage.SendBackAsync(payment, 100);
         await SayThatItCameBackAsync(stage, payment, payer);
         Assert.Equal("completed", await stage.TurnAsync(payment, 2 * Second));
 
-        Assert.Equal(2, Reported());
+        Assert.Equal(4, Reported());
         Assert.Equal(ledger, await stage.LedgerAsync(payment));
         Assert.Equal("sending completed", await stage.StepsAsync(payment));
         await payer.Browser.UnlockAsync();
@@ -212,6 +215,72 @@ public sealed class BankNewsTests(PayzoServer server)
     }
 
     /// <summary>
+    /// Later, what stands in this table is booked. So it holds only what a bank has answered to our own question. A bank that says "300 lira came back"
+    /// by itself, however well it signs that, has written nothing into it, and neither can the server change what is there.
+    /// </summary>
+    [Fact]
+    public async Task A_message_never_writes_a_line_and_only_an_answer_does()
+    {
+        await using var stage = Stage.Build(server, controls: true);
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
+        await stage.TellBankAsync(payer, NeverSaysThatMoneyArrived);
+        var payment = await payer.PayAsync(recipient, 75_000);
+        await stage.TurnAsync(payment);
+        var before = await LinesAsync();
+        Assert.Equal("Payer -75000, Recipient 75000", before);
+
+        var invented = await stage.ArrivedAsync(server, payment, recipient) with { Bank = "jasmine", Account = payer.AccountNumber, Amount = "300.00", Line = "invented", WhyBack = "AC04" };
+        Assert.Equal(HttpStatusCode.NoContent, (await stage.Http.TellAsync(stage.Sign(server, BankNews.MoneyMoved, BankNews.Write(invented)))).Status);
+        Assert.Equal(before, await LinesAsync());
+        await stage.TurnAsync(payment, 2 * Second);
+
+        Assert.Equal(before, await LinesAsync());
+        Assert.Equal("", await stage.ReportsAsync(payment));
+        await using var connection = new NpgsqlConnection(server.AppDatabase);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var question = new NpgsqlCommand(
+            "select concat_ws(' ', has_table_privilege('payments.lines', 'INSERT'), has_any_column_privilege('payments.lines', 'UPDATE'), has_table_privilege('payments.lines', 'DELETE'))", connection);
+        Assert.Equal("t f f", await question.ExecuteScalarAsync(TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<PostgresException>(() => stage.AskAsync($"delete from payments.lines where payment_id = '{payment}'")); // also for the owner
+
+        Task<string> LinesAsync() => stage.AskAsync($"select string_agg(side || ' ' || amount, ', ' order by side, amount) from payments.lines where payment_id = '{payment}'");
+    }
+
+    /// <summary>
+    /// A bank says something about payments that ended long ago, perhaps about thousands. Meanwhile somebody else is paying, and waits for the same
+    /// bank. When there are few places left there, those that have ended wait.
+    /// </summary>
+    [Fact]
+    public async Task Payments_without_an_ending_come_before_those_that_have_ended()
+    {
+        const string name = "payzo_ended_wait";
+        var database = await server.NewDatabaseAsync(name);
+        await using var copy = server.StartCarrying(database, settings: [("Payments:AtOnceAtOneBank", "4"), ("Payments:KeptForNewPayments", "1")]);
+        var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
+        var (ended, open) = (await payer.PayAsync(recipient, 100), await payer.PayAsync(recipient, 200));
+        await payer.UntilAsync(ended, "completed");
+        await payer.UntilAsync(open, "completed");
+        var place = copy.Services.GetRequiredService<BankPlaces>().TryTake("jasmine", isNew: false)!; // somebody waits there, and there is room for two more
+
+        await server.AskAsync($"update payments.payments set told_at = now(), next_at = approved_at where id = '{ended}'", name);
+        await server.AskAsync($"update payments.payments set state = 'checking', next_at = approved_at where id = '{open}'", name);
+        await UntilAsync($"select next_at > approved_at from payments.payments where id = '{open}'");
+        Assert.Equal("True", await server.AskAsync($"select next_at = approved_at and told_at is not null from payments.payments where id = '{ended}'", name));
+
+        place.Dispose();
+        await UntilAsync($"select told_at is null from payments.payments where id = '{ended}'");
+
+        async Task UntilAsync(string isSo)
+        {
+            for (var i = 0; await server.AskAsync(isSo, name) != "True"; i++)
+            {
+                Assert.True(i < 400, isSo);
+                await Task.Delay(50, TestContext.Current.CancellationToken);
+            }
+        }
+    }
+
+    /// <summary>
     /// A bank that tells us of every payment would make Payzo ask about each once more, for nothing. So a line that the ending was booked with
     /// asks nothing. Anything else does: the same money under another reference could be there a second time.
     /// </summary>
@@ -243,10 +312,10 @@ public sealed class BankNewsTests(PayzoServer server)
 
     /// <summary>
     /// The bank says that something happened, and then answers nothing. Payzo doesn't forget that it has to ask. But it asks as often as about any
-    /// other payment, less and less, and doesn't call people because an ending that they have already has no answer.
+    /// other payment, less and less, and gives up after a week. Then people hear of it. A new message begins all of that anew.
     /// </summary>
     [Fact]
-    public async Task While_the_bank_is_silent_Payzo_goes_on_asking_about_an_ended_payment_less_and_less()
+    public async Task While_the_bank_is_silent_Payzo_asks_about_an_ended_payment_less_and_less_and_for_a_week()
     {
         await using var stage = Stage.Build(server, controls: true, settings:
             [("Banks:Gateways:0:Times:AskAtFirstEvery", "00:00:10"), ("Banks:Gateways:0:Times:AskThenEvery", "00:30:00")]);
@@ -264,17 +333,20 @@ public sealed class BankNewsTests(PayzoServer server)
         Assert.InRange(await AskedForAsync(TimeSpan.FromHours(10)), 9, 11); // every hour
         Assert.Equal(("completed", ""), (await stage.StateAsync(payment), await stage.ReportsAsync(payment)));
 
+        await AskedForAsync(TimeSpan.FromDays(6));
+        Assert.Equal("NoAnswerAfterTheEnd", await stage.ReportsAsync(payment));
+        Assert.Equal(0, await AskedForAsync(TimeSpan.FromDays(3)));
+
+        await SayThatItCameBackAsync(stage, payment, payer);
+        Assert.InRange(await AskedForAsync(Minute), 5, 7);
         stage.Messenger.Questions = Messenger.Through;
-        Assert.Equal("completed", await stage.TurnAsync(payment, TimeSpan.FromHours(1)));
-        Assert.Equal("CameBackAfterTheEnd", await stage.ReportsAsync(payment));
-        var asked = stage.Messenger.AllQuestions.Length;
-        await stage.TurnAsync(payment, TimeSpan.FromDays(1));
-        Assert.Equal(asked, stage.Messenger.AllQuestions.Length); // now it is over
+        Assert.InRange(await AskedForAsync(TimeSpan.FromDays(1)), 2, 2); // both banks have answered, so now it is over
+        Assert.Equal(("completed", "NoAnswerAfterTheEnd CameBackAfterTheEnd"), (await stage.StateAsync(payment), await stage.ReportsAsync(payment)));
 
         async Task<int> AskedForAsync(TimeSpan time)
         {
             var (before, ends) = (stage.Messenger.AllQuestions.Length, stage.Clock.GetUtcNow() + time);
-            while (await stage.NextAsync(payment) is var next && next < ends)
+            while (await stage.ReadAsync(payment, "told_at") != "" && await stage.NextAsync(payment) is var next && next < ends)
             {
                 await stage.TurnAsync(payment, next > stage.Clock.GetUtcNow() ? next - stage.Clock.GetUtcNow() : TimeSpan.Zero);
             }

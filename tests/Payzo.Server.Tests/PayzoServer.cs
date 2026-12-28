@@ -59,6 +59,8 @@ public sealed class PayzoServer : IAsyncLifetime
         // A sum that takes no time. BotCheckTests has the real one.
         ("SignIn:BotCheck:Tries", "2"),
         ("SignIn:BotCheck:Rounds", "1"),
+        // Enough for all tests of a minute together. BankDoorTests has small ones.
+        ("Banks:MostMessagesAMinute", "1000000"),
         .. Bank.Settings,
     ];
 

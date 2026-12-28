@@ -38,6 +38,12 @@
 	@https header X-Forwarded-Proto https
 	header @https Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
+	# The door for banks (docs/adr/0004-bank-connection.md). People have no business there, so it isn't at their address.
+	handle /api/v1/bank-messages/* {
+		header Content-Type application/problem+json
+		respond `{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.5","title":"Not Found","status":404}` 404
+	}
+
 	handle /api/* {
 		# Answers can hold personal data.
 		header Cache-Control "no-store"

@@ -1,5 +1,7 @@
 using System.Net;
+using System.Net.Sockets;
 using Microsoft.AspNetCore.HttpOverrides;
+using Payzo.Server.Security;
 using IPNetwork = System.Net.IPNetwork;
 
 namespace Payzo.Server.Operations;
@@ -30,5 +32,21 @@ internal static class ClientAddress
         var address = context.Connection.RemoteIpAddress;
         address = address is { IsIPv4MappedToIPv6: true } ? address.MapToIPv4() : address;
         return address is null || IPAddress.IsLoopback(address) || PrivateNetworks.Any(network => network.Contains(address)) ? null : address;
+    }
+
+    /// <summary>
+    /// The part of the internet that the request comes from, as a hash. In Syria many people share one address, so it says
+    /// little about a person. There is none for a private address, such as that of a computer's own.
+    /// </summary>
+    public static string? NetworkOf(this HttpContext context, KeyedHash hash)
+    {
+        if (context.InternetAddress() is not { } address)
+        {
+            return null;
+        }
+
+        // One customer of an IPv6 provider usually gets a whole network of 56 bits.
+        var bytes = address.GetAddressBytes();
+        return hash.Of("network", Convert.ToHexString(address.AddressFamily == AddressFamily.InterNetworkV6 ? bytes.AsSpan(0, 7) : bytes));
     }
 }

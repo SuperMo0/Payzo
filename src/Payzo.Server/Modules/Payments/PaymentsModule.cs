@@ -37,6 +37,7 @@ internal sealed class PaymentsModule : IModule
         builder.Services.AddScoped<PaymentStore>();
         builder.Services.AddScoped<Records>();
         builder.Services.AddScoped<IPaymentsUnderway, PaymentsUnderway>();
+        builder.Services.AddScoped<IToldPayments, ToldPayments>();
 
         builder.Services.AddSingleton<PaymentSignal>();
         builder.Services.AddSingleton<BankPlaces>();

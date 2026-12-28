@@ -1,0 +1,101 @@
+using BankMessages;
+using Payzo.Server.Modules.Banks.Keeping;
+using Payzo.Server.Operations;
+
+namespace Payzo.Server.Modules.Banks.Connections.Gateway;
+
+/// <content>What the bank says by itself.</content>
+internal sealed partial class GatewayConnection
+{
+    private static readonly TimeSpan OneMinute = TimeSpan.FromMinutes(1);
+
+    /// <remarks>
+    /// The order matters. Before the signature is checked, nothing here costs much or changes anything, because anybody can get that far. After it, the
+    /// payment is woken first and the message is kept last: if this server stops in between, the bank sends it again, and waking twice does no harm.
+    /// </remarks>
+    public async Task<TakenMessage> TakeMessageAsync(string message, CancellationToken cancellationToken)
+    {
+        if (SignedMessages.KindOf(message) is not { } kind || !NewsMessages.IsKnown(kind))
+        {
+            return new(MessageOutcome.NotFromThisBank);
+        }
+
+        OpenedMessage opened;
+        try
+        {
+            var theirKeys = await bankKeys.OfAsync(KeysAddress, SignedMessages.KeyIdOf(message), http.CreateClient(HttpClientFor(gateway.Id)), cancellationToken, isFromAnybody: true);
+            await seenKeys.NoteAsync(gateway.Id, theirKeys, cancellationToken);
+            opened = await messages.OpenAsync(message, kind, sender: Issuer, receiver: gateway.ClientId, theirKeys);
+        }
+        catch (UncountedMessageException)
+        {
+            return new(MessageOutcome.WrongTime);
+        }
+        catch (BadMessageException)
+        {
+            return new(MessageOutcome.NotFromThisBank);
+        }
+        catch (UnreadableKeysException)
+        {
+            return new(MessageOutcome.TryAgain, OneMinute);
+        }
+
+        // Only now, or somebody else could use up what is for the bank.
+        if (await limits.TakeAsync($"bank-messages/{gateway.Id}", settings.Value.MostMessagesAMinute, OneMinute) is { IsAllowed: false } limit)
+        {
+            return new(MessageOutcome.TooMany, limit.EndsIn);
+        }
+
+        var envelope = new Envelope(kind, opened.Id, Sender: Issuer, Receiver: gateway.ClientId);
+        if (await kept.IsRepeatAsync(envelope, opened.Text, cancellationToken) is { } isSame)
+        {
+            return new(isSame ? MessageOutcome.Taken : MessageOutcome.NumberUsed);
+        }
+
+        var (payment, report) = await WakeAsync(kind, opened.Text, cancellationToken);
+        if (!await kept.KeepAsync(new(gateway.Id, envelope, opened.Text, opened.Jwt, opened.CheckedWith, payment, report), cancellationToken))
+        {
+            return new(MessageOutcome.NumberUsed); // since a moment ago
+        }
+
+        if (report is { } reason)
+        {
+            NeedsPeople(kind, gateway.Id, reason, payment);
+        }
+
+        return new(MessageOutcome.Taken);
+    }
+
+    /// <returns>The payment that the message names, if it is one of ours, and what is wrong with the message.</returns>
+    private async Task<(Guid? Payment, MessageReport? Report)> WakeAsync(string kind, string text, CancellationToken cancellationToken)
+    {
+        Guid? payment = null;
+        try
+        {
+            var (uetr, read) = NewsMessages.Open(kind, text, bank => Banks.Any(one => one.Id == bank));
+            var isOurs = await payments.TellAsync(
+                uetr,
+                order =>
+                {
+                    payment = order.Id;
+                    return read(order);
+                },
+                cancellationToken);
+            return (payment, isOurs ? null : MessageReport.UnknownPayment);
+        }
+        catch (AnswerDoesNotFitException)
+        {
+            return (payment, MessageReport.DoesNotFit);
+        }
+        catch (BadMessageException)
+        {
+            return (payment, MessageReport.Unreadable);
+        }
+    }
+
+    /// <remarks>Nothing of what the bank wrote stands in here, because it can be anything.</remarks>
+    [LoggerMessage(
+        LogLevel.Error, "A {Kind} that {Connection} has sent by itself needs people to look at it: {Report}. It is kept, and nothing follows from it. It names payment {PaymentId}.",
+        EventName = "BankMessageNeedsPeople")]
+    private partial void NeedsPeople(string kind, string connection, MessageReport report, Guid? paymentId);
+}

@@ -36,6 +36,8 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
 
     public DbSet<PaymentStep> Steps => Set<PaymentStep>();
 
+    public DbSet<PaymentLine> Lines => Set<PaymentLine>();
+
     public DbSet<PaymentRecord> Records => Set<PaymentRecord>();
 
     public DbSet<PaymentReport> Reports => Set<PaymentReport>();
@@ -50,6 +52,7 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
         modelBuilder.ApplyConfiguration(new Intent.Configuration());
         modelBuilder.ApplyConfiguration(new Payment.Configuration());
         modelBuilder.ApplyConfiguration(new PaymentStep.Configuration());
+        modelBuilder.ApplyConfiguration(new PaymentLine.Configuration());
         modelBuilder.ApplyConfiguration(new PaymentRecord.Configuration());
         modelBuilder.ApplyConfiguration(new PaymentReport.Configuration());
         modelBuilder.ApplyConfiguration(new QrCode.Configuration());

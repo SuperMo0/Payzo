@@ -312,7 +312,9 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
     [Fact]
     public void Only_five_places_look_beyond_the_current_customer()
     {
-        Assert.Equal(["ToldPayments"], ServerCode.TypesThat((_, instruction) => instruction.Operand is string text && text.Contains("payzo.payment_uetr", StringComparison.Ordinal)));
+        Assert.Equal(
+            [nameof(ToldPayments)],
+            ServerCode.TypesThat((_, instruction) => instruction.Operand is string text && text.Contains(ToldPayments.UetrSetting, StringComparison.Ordinal)));
         Assert.Equal(
             [nameof(QrCodeStore)],
             ServerCode.TypesThat((_, instruction) => instruction.Operand is string text && text.Contains(QrCodeStore.ShownCodeSetting, StringComparison.Ordinal)));

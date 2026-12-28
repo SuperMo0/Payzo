@@ -33,6 +33,7 @@ public sealed class BankDoorTests(PayzoServer server)
     [InlineData("without a number", HttpStatusCode.BadRequest, "not-from-this-bank")]
     [InlineData("with a number that is too long", HttpStatusCode.BadRequest, "not-from-this-bank")]
     [InlineData("nonsense", HttpStatusCode.BadRequest, "not-from-this-bank")]
+    [InlineData("with a strange header", HttpStatusCode.BadRequest, "not-from-this-bank")]
     [InlineData("nothing", HttpStatusCode.BadRequest, "not-from-this-bank")]
     [InlineData("from ten minutes ago", HttpStatusCode.BadRequest, "wrong-time")]
     [InlineData("from the future", HttpStatusCode.BadRequest, "wrong-time")]
@@ -57,6 +58,7 @@ public sealed class BankDoorTests(PayzoServer server)
             "without a number" => With((_, claims) => claims.Remove("jti")),
             "with a number that is too long" => With((_, claims) => claims["jti"] = new string('1', 65)),
             "nonsense" => "a.b.c",
+            "with a strange header" => With((header, _) => (header["kid"], header["typ"]) = (5, 7)),
             "nothing" => "",
             "from ten minutes ago" => With((_, claims) => Move(claims, -10)),
             "from the future" => With((_, claims) => Move(claims, 1)),

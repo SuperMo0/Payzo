@@ -45,9 +45,7 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
     public async Task<bool> KeepAsync(BankMessage message, CancellationToken cancellationToken)
     {
         var envelope = message.Envelope;
-        // Not of the signed message: whoever sends one again signs it anew. And with a key, because somebody who knows the payment could
-        // otherwise try account numbers until the hash is right. Ours need none, so there is nothing to try.
-        var fingerprint = message.IsOurs ? null : hash.Of("bank-message", $"{envelope.Kind}\n{envelope.AnswerTo}\n{message.Text}");
+        var fingerprint = message.IsOurs ? null : FingerprintOf(envelope, message.Text); // ours need none, so there is nothing to try
         var checkedWith = JsonSerializer.Serialize(MessageKeys.PublicHalfOf(message.CheckedWith));
         var locked = Handler.EncryptToken(message.Signed, new EncryptingCredentials(keys.Archive, SecurityAlgorithms.RsaOAEP, SecurityAlgorithms.Aes256CbcHmacSha512));
 
@@ -71,6 +69,35 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
 
         return isKept;
     }
+
+    /// <summary>
+    /// Whether a bank has sent this message before. It says so only for the moment: another copy of the server can be keeping it just now, and
+    /// <see cref="KeepAsync"/> finds that.
+    /// </summary>
+    /// <returns>Null if its number is new. Otherwise whether it is the same message, and not another one under this number.</returns>
+    public async Task<bool?> IsRepeatAsync(Envelope envelope, string text, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var known = await database.KeptMessages.Where(one => one.Sender == envelope.Sender && one.Number == envelope.Id).Select(one => new { one.Fingerprint }).SingleOrDefaultAsync(cancellationToken);
+        if (known is null)
+        {
+            return null;
+        }
+
+        var isSame = known.Fingerprint == FingerprintOf(envelope, text);
+        if (!isSame)
+        {
+            NumberUsedTwice(envelope.Kind, paymentId: null, envelope.Sender);
+        }
+
+        return isSame;
+    }
+
+    /// <summary>
+    /// Not of the signed message: whoever sends one again signs it anew. And with a key, because somebody who knows the payment could
+    /// otherwise try account numbers until the hash is right.
+    /// </summary>
+    private string FingerprintOf(Envelope envelope, string text) => hash.Of("bank-message", $"{envelope.Kind}\n{envelope.AnswerTo}\n{text}");
 
     [LoggerMessage(LogLevel.Error, "A {Kind} about payment {PaymentId} has the number of another message from {Sender}. It isn't kept, and counts for nothing.")]
     private partial void NumberUsedTwice(string kind, Guid? paymentId, string sender);
