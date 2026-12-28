@@ -36,7 +36,10 @@ internal sealed class BanksSettings
     [Range(1, 1_000_000)]
     public int MostMessagesAMinute { get; init; } = 600;
 
-    /// <summary>How many messages in a minute can come from one address on the internet that aren't the word of the bank they claim to be from.</summary>
+    /// <summary>
+    /// How many messages in a minute can come from one address on the internet that aren't the word of the bank they claim to be from, or of which
+    /// nobody can say it now.
+    /// </summary>
     [Range(1, 1_000_000)]
     public int MostFalseMessagesAMinute { get; init; } = 30;
 

@@ -44,7 +44,7 @@ internal static class TakeBankMessage
 
                     using var body = new StreamReader(context.Request.Body);
                     var (outcome, wait) = await bank.TakeMessageAsync(await body.ReadToEndAsync(cancellationToken), cancellationToken);
-                    isFalse = outcome is MessageOutcome.NotFromThisBank or MessageOutcome.WrongTime;
+                    isFalse = outcome is MessageOutcome.NotFromThisBank or MessageOutcome.WrongTime or MessageOutcome.TryAgain;
                     log.Came(connection, outcome);
                     return outcome switch
                     {

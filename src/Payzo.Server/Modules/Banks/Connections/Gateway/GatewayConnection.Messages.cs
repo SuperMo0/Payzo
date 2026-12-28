@@ -7,7 +7,8 @@ namespace Payzo.Server.Modules.Banks.Connections.Gateway;
 /// <content>What the bank says by itself.</content>
 internal sealed partial class GatewayConnection
 {
-    private static readonly TimeSpan OneMinute = TimeSpan.FromMinutes(1);
+    /// <summary>The name of the <see cref="PublishedKeys"/> for what anybody can have brought. The answers to our own questions have others.</summary>
+    public const string AtTheDoor = "at-the-door";
 
     /// <remarks>
     /// The order matters. Before the signature is checked, nothing here costs much or changes anything, because anybody can get that far. After it, the
@@ -23,7 +24,7 @@ internal sealed partial class GatewayConnection
         OpenedMessage opened;
         try
         {
-            var theirKeys = await bankKeys.OfAsync(KeysAddress, SignedMessages.KeyIdOf(message), http.CreateClient(HttpClientFor(gateway.Id)), cancellationToken, isFromAnybody: true);
+            var theirKeys = await keysAtTheDoor.OfAsync(KeysAddress, SignedMessages.KeyIdOf(message), http.CreateClient(HttpClientFor(gateway.Id)), cancellationToken);
             await seenKeys.NoteAsync(gateway.Id, theirKeys, cancellationToken);
             opened = await messages.OpenAsync(message, kind, sender: Issuer, receiver: gateway.ClientId, theirKeys);
         }
@@ -35,13 +36,13 @@ internal sealed partial class GatewayConnection
         {
             return new(MessageOutcome.NotFromThisBank);
         }
-        catch (UnreadableKeysException)
+        catch (UnreadableKeysException error)
         {
-            return new(MessageOutcome.TryAgain, OneMinute);
+            return new(MessageOutcome.TryAgain, error.AskAgainAfter);
         }
 
         // Only now, or somebody else could use up what is for the bank.
-        if (await limits.TakeAsync($"bank-messages/{gateway.Id}", settings.Value.MostMessagesAMinute, OneMinute) is { IsAllowed: false } limit)
+        if (await limits.TakeAsync($"bank-messages/{gateway.Id}", settings.Value.MostMessagesAMinute, TimeSpan.FromMinutes(1)) is { IsAllowed: false } limit)
         {
             return new(MessageOutcome.TooMany, limit.EndsIn);
         }

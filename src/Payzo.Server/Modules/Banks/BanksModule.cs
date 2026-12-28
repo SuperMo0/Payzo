@@ -32,6 +32,7 @@ internal sealed partial class BanksModule : IModule
         builder.Services.AddSingleton<IBankingKeys, BankingKeysFromSettings>();
         builder.Services.AddSingleton<SignedMessages>();
         builder.Services.AddSingleton<PublishedKeys>();
+        builder.Services.AddKeyedSingleton(GatewayConnection.AtTheDoor, (provider, _) => new PublishedKeys(provider.GetRequiredService<TimeProvider>(), isForAnybody: true));
         builder.Services.AddSingleton<SeenKeys>();
         builder.Services.AddSingleton<BankMessageLog>();
         builder.AddGateways();

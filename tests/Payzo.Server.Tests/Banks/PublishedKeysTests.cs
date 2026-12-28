@@ -17,8 +17,9 @@ public sealed class PublishedKeysTests : IDisposable
     private readonly OtherSide _bank = new();
     private readonly HttpClient _http;
     private readonly PublishedKeys _keys;
+    private readonly PublishedKeys _keysForAnybody;
 
-    public PublishedKeysTests() => (_http, _keys) = (new(_bank), new(_clock));
+    public PublishedKeysTests() => (_http, _keys, _keysForAnybody) = (new(_bank), new(_clock), new(_clock, isForAnybody: true));
 
     public void Dispose() => _http.Dispose();
 
@@ -77,24 +78,24 @@ public sealed class PublishedKeysTests : IDisposable
     }
 
     /// <summary>
-    /// Anybody can bring a message that names an invented key. If that used up the only question in five minutes, the answer to our own question
-    /// would be refused although its key is there, and a payment would wait.
+    /// Anybody can bring a message that names an invented key. That asks once in five minutes too. Until then nobody knows whether a key that we don't
+    /// know is a new one, so nobody says that it is wrong. What we know already goes on counting.
     /// </summary>
     [Fact]
-    public async Task What_anybody_brings_never_uses_up_the_question_for_our_own_answers()
+    public async Task At_the_door_a_key_that_may_be_new_is_not_called_wrong()
     {
         var (first, second) = (NewKey(), NewKey());
         _bank.Publish(first);
-        Assert.Equal([first.KeyId], await KnownAsync("invented", isFromAnybody: true));
+        Assert.Equal([first.KeyId], await KnownAsync("invented", isForAnybody: true)); // the bank has just said which it has
         _bank.Publish(first, second);
 
-        Assert.Equal([first.KeyId], await KnownAsync(second.KeyId, isFromAnybody: true));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal([first.KeyId], await KnownAsync(first.KeyId, isForAnybody: true));
+        Assert.Equal(TimeSpan.FromMinutes(4), (await Assert.ThrowsAsync<UnreadableKeysException>(() => KnownAsync(second.KeyId, isForAnybody: true))).AskAgainAfter);
         Assert.Equal(1, _bank.Asked);
-        Assert.Equal([first.KeyId, second.KeyId], await KnownAsync(second.KeyId));
-        Assert.Equal(2, _bank.Asked);
 
-        // And whoever comes to the door has the new one now too.
-        Assert.Equal([first.KeyId, second.KeyId], await KnownAsync(second.KeyId, isFromAnybody: true));
+        _clock.Advance(TimeSpan.FromMinutes(4));
+        Assert.Equal([first.KeyId, second.KeyId], await KnownAsync(second.KeyId, isForAnybody: true));
         Assert.Equal(2, _bank.Asked);
     }
 
@@ -106,9 +107,9 @@ public sealed class PublishedKeysTests : IDisposable
         using var hangsUp = new CancellationTokenSource();
         _bank.WhenAsked = hangsUp.Cancel;
 
-        await _keys.OfAsync(Address, "invented", _http, hangsUp.Token, isFromAnybody: true);
+        await _keysForAnybody.OfAsync(Address, "invented", _http, hangsUp.Token);
 
-        Assert.Equal([key], await KnownAsync(key, isFromAnybody: true));
+        Assert.Equal([key], await KnownAsync(key, isForAnybody: true));
         Assert.Equal(1, _bank.Asked);
     }
 
@@ -119,18 +120,18 @@ public sealed class PublishedKeysTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task An_answer_that_never_ends_holds_nobody_up_for_long(bool isFromAnybody)
+    public async Task An_answer_that_never_ends_holds_nobody_up_for_long(bool isForAnybody)
     {
         var key = _bank.Publish();
         _bank.StopsInTheMiddle = true;
-        var stuck = _keys.OfAsync(Address, key, _http, CancellationToken.None, isFromAnybody);
+        var stuck = (isForAnybody ? _keysForAnybody : _keys).OfAsync(Address, key, _http, CancellationToken.None);
 
         _clock.Advance(TimeSpan.FromSeconds(10));
         await Assert.ThrowsAsync<UnreadableKeysException>(() => stuck.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
 
         _bank.StopsInTheMiddle = false;
         _clock.Advance(TimeSpan.FromMinutes(5));
-        Assert.Equal([key], await KnownAsync(key, isFromAnybody));
+        Assert.Equal([key], await KnownAsync(key, isForAnybody));
     }
 
     /// <summary>Nobody needs so many. Each could sign a message, and each of those that do goes into the audit log for good.</summary>
@@ -150,8 +151,8 @@ public sealed class PublishedKeysTests : IDisposable
 
     private static ECDsaSecurityKey NewKey() => MessageKeys.Of(ECDsa.Create(ECCurve.NamedCurves.nistP256));
 
-    private async Task<IEnumerable<string>> KnownAsync(string wanted, bool isFromAnybody = false) =>
-        (await _keys.OfAsync(Address, wanted, _http, TestContext.Current.CancellationToken, isFromAnybody)).Select(key => key.KeyId);
+    private async Task<IEnumerable<string>> KnownAsync(string wanted, bool isForAnybody = false) =>
+        (await (isForAnybody ? _keysForAnybody : _keys).OfAsync(Address, wanted, _http, TestContext.Current.CancellationToken)).Select(key => key.KeyId);
 
     private sealed class OtherSide : HttpMessageHandler
     {

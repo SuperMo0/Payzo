@@ -157,7 +157,7 @@ internal enum MessageOutcome
     /// <summary>The bank has sent too many in this minute.</summary>
     TooMany,
 
-    /// <summary>Nobody can check or keep it now.</summary>
+    /// <summary>Nobody can check now whether it is from this bank. Or something of ours doesn't work.</summary>
     TryAgain,
 }
 
