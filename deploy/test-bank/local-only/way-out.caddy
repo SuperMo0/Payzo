@@ -1,9 +1,13 @@
 # On one computer, the gateway has no way to Payzo's servers, and they have none around the certificate check. So the
-# gateway fetches Payzo's public keys through here. In the cloud, it asks at Payzo's own address.
+# gateway fetches Payzo's public keys through here, and brings Payzo what it says by itself. In the cloud, it goes to Payzo's own addresses.
 :8091 {
 	handle /keys-of-payzo {
 		rewrite * /api/v1/bank-keys
 		reverse_proxy {$PAYZO}
+	}
+	handle /bank-messages/* {
+		rewrite * /api/v1{uri}
+		reverse_proxy {$PAYZO_DOOR_FOR_BANKS}
 	}
 	handle {
 		respond 404
