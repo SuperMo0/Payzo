@@ -308,7 +308,7 @@ withServer(
     await openAndKeep(page, server.url)
     await expect(page.getByRole("link", { name: "استلام" })).toBeVisible()
     server.reachable = false
-    await page.route(MY_CODE, (route) => route.abort())
+    await page.unrouteAll() // an answer that the test plays would tell the app that it is online
 
     await page.getByRole("link", { name: "استلام" }).tap()
     await expect(
