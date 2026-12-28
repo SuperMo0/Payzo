@@ -62,7 +62,7 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
             cancellationToken) == 1;
         var isKept = isNew || (fingerprint is not null && await database.KeptMessages.AnyAsync(
             one => one.Sender == envelope.Sender && one.Number == envelope.Id && one.Fingerprint == fingerprint, cancellationToken));
-        if (isNew && !message.IsOurs)
+        if (isNew && !message.IsOurs && message.Report is null)
         {
             await NoteKeyAsync(message, cancellationToken);
         }

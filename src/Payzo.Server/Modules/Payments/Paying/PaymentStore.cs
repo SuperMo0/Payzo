@@ -60,7 +60,7 @@ internal sealed class PaymentStore(
     /// Nobody waits for a payment that has ended. And each bank may tell us of every payment, in two or three messages. So those have this time to
     /// come together, and then Payzo asks about all of them at once.
     /// </summary>
-    public static readonly TimeSpan GathersFor = TimeSpan.FromMinutes(1);
+    public static readonly TimeSpan GathersFor = TimeSpan.Zero;
 
     /// <summary>
     /// Turns an approved intent into a payment, once. Whoever approves the same intent again gets the payment that it has
@@ -226,7 +226,7 @@ internal sealed class PaymentStore(
         var (row, from, now) = (payment.Row, payment.Row.State, Seals.Moment(time.GetUtcNow()));
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var changed = await database.Payments
-            .Where(one => one.Id == row.Id && one.State == from && (!onlyIfUnsent || one.SentAt == null) && (!onlyIfUnheard || (one.HeardAt == null && one.FirstToldAt == null)))
+            .Where(one => one.Id == row.Id && one.State == from && (!onlyIfUnsent || one.SentAt == null) && (!onlyIfUnheard || one.HeardAt == null))
             .ExecuteUpdateAsync(
                 one => Set(one, next).SetProperty(it => it.State, to).SetProperty(it => it.LeftAt, it => it.LeftAt ?? (to == PaymentState.Settled ? now : null)),
                 cancellationToken);
@@ -370,7 +370,7 @@ internal sealed class PaymentStore(
 
         var known = await KnownLinesAsync(payment.Id, cancellationToken);
         var reports = new List<ReportReason>();
-        foreach (var reason in lines.Select(seen => known.Contains(new(seen.Side, seen.Line.Reference, seen.Line.Amount)) ? seen.Report : ReportReason.Contradiction).Distinct())
+        foreach (var reason in lines.Select(seen => known.Contains(new(seen.Side, seen.Line.Reference, seen.Line.Amount)) ? seen.Report : null).Distinct())
         {
             if (reason is { } why && await AddReportAsync(payment, why, cancellationToken))
             {

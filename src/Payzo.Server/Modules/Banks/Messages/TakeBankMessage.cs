@@ -48,14 +48,14 @@ internal static class TakeBankMessage
                         using var body = new StreamReader(context.Request.Body);
                         message = await body.ReadToEndAsync(cancellationToken);
                     }
-                    catch (IOException error)
+                    catch (BadHttpRequestException error)
                     {
                         // It is too large, or the connection broke. That is no mistake of ours.
                         return Results.StatusCode((error as BadHttpRequestException)?.StatusCode ?? StatusCodes.Status400BadRequest);
                     }
 
                     var (outcome, wait) = await bank.TakeMessageAsync(message, cancellationToken);
-                    isFalse = outcome is MessageOutcome.NotFromThisBank or MessageOutcome.WrongTime or MessageOutcome.TryAgain;
+                    isFalse = outcome is MessageOutcome.NotFromThisBank or MessageOutcome.WrongTime;
                     log.Came(connection, outcome);
                     return outcome switch
                     {

@@ -53,7 +53,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             await ReportIfLateAsync(now, now.State, cancellationToken);
             // And nobody asks more often than usual because of it. If that is already over, because even the step to "checking" fails, the time
             // for which this turn took the payment stays.
-            if (NextOf(now, now.State, began, isAnswered: false) is var next && next.At > time.GetUtcNow())
+            if (!now.State.IsEnding() && NextOf(now, now.State, began, isAnswered: false) is var next && next.At > time.GetUtcNow())
             {
                 await payments.SetNextAsync(id, next, cancellationToken);
             }
@@ -208,7 +208,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             return new(now + times.AskAfterADayEvery, now + PaymentStore.GathersFor, row.ToldAt, isAnswered || IsTooLongAgo(row));
         }
 
-        if (!isAnswered && now - row.ToldAt < times.AtFirstFor)
+        if (!isAnswered && row.ToldAt is not null)
         {
             // Something has just happened, so perhaps the bank only needs a moment. After that, it is asked as often as if it had said nothing: the
             // other bank is asked each time too, and has answered long ago.
