@@ -1,5 +1,4 @@
 using System.Buffers.Text;
-using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Payzo.Server.Modules.Accounts.Customers;
@@ -51,21 +50,8 @@ internal sealed partial class Devices(KeyedHash hash)
         Keep(context, device with { Marks = [mark, .. device.Marks.Where(other => other != mark).Take(MostNumbers - 1)] });
     }
 
-    /// <summary>
-    /// The part of the internet that the request comes from, as a hash. In Syria many people share one address, so it says
-    /// little about a person. There is none for a private address, such as that of a computer's own.
-    /// </summary>
-    public string? NetworkOf(HttpContext context)
-    {
-        if (context.InternetAddress() is not { } address)
-        {
-            return null;
-        }
-
-        // One customer of an IPv6 provider usually gets a whole network of 56 bits.
-        var bytes = address.GetAddressBytes();
-        return hash.Of("network", Convert.ToHexString(address.AddressFamily == AddressFamily.InterNetworkV6 ? bytes.AsSpan(0, 7) : bytes));
-    }
+    /// <inheritdoc cref="ClientAddress.NetworkOf" />
+    public string? NetworkOf(HttpContext context) => context.NetworkOf(hash);
 
     private static void Keep(HttpContext context, Device device) =>
         Cookie.Set(context, string.Join('.', [device.Id, .. device.Marks]), Lifetime);

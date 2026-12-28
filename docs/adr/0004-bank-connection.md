@@ -13,7 +13,7 @@ Payzo isn't a bank, so it uses the messages between a customer and a bank (`pain
 | Send a payment, or collect the monthly shop fee | `pain.001` |
 | Hear how it went | `pain.002` |
 | Ask how a payment stands | A question of our own, then `pain.002` and `camt.052` |
-| Hear that money came back | `camt.054` |
+| Hear by itself that something happened to a payment | `camt.054`, `pain.002` |
 | Ask for a recall, and get the answer | `camt.055`, then `camt.029` |
 | Read a balance | `camt.060`, then `camt.052` |
 | Find the name for an account number | `acmt.023`, then `acmt.024` |
@@ -22,7 +22,7 @@ Payzo isn't a bank, so it uses the messages between a customer and a bank (`pain
 - **Asking how a payment stands.** We found no ISO message for a customer who asks that (`pacs.028` is between banks). So our question is a signed JWT with the payment's two references. The bank's signed answer has the status now and the lines it booked for this payment, or says that it doesn't know the reference. It names the question's `jti`, and counts only as the reply to that question. Both are JSON (`src/BankMessages/PaymentQuestions.cs`), and the answer has the two ISO messages in it as text.
 - **An HTTP status never says how a payment ended,** whatever it is. Something between us and the bank can send one, and the bank itself can fail after it has booked. So everything but the signed answer to our question is "we don't know".
 - **The bank's books** come as one report for each bank, with only the lines of Payzo's payments, never a customer's whole statement.
-- A message about a payment we don't know opens a case.
+- **A bank can also speak first,** but that is only a hint (see below). A message about a payment we don't know opens a case.
 - The bank sends the full name, because the payer sees it before approving. Payzo stores it only with a payment. (The name of a customer comes with the link of their account, and stays with it: see below.) A bank may send only a part of it, and then the app shows that.
 - Messages are checked against ISO's schemas, with DTDs and external entities off. We use one version of each (`IsoMessages`). They become settings when a bank needs another one.
 - **An answer about a payment has no balance in it.** ISO allows one there (`Bal` in `camt.052`). But Payzo keeps these answers as proof (ADR 0010), and never stores a balance. So no connection may send one, and #59 looks for it before a bank is used.
@@ -124,6 +124,38 @@ Every message, in both directions, travels inside a signed JWT (RFC 7519, signed
 **A bank can only speak about its own accounts.** The payer's bank says what left and what came back, and the recipient's bank says what arrived. Payzo compares the connection, the bank, both references, the amount and the currency with the payment. If one of them differs, nothing changes and a case opens.
 
 Payzo keeps every message about a payment as it came, encrypted, with the public key that checked it, as proof of who said what. ADR 0010 says how, who can open one, and for how long.
+
+## When a bank speaks first
+
+A bank that has news of a payment tells Payzo, so that nobody has to wait for Payzo's next question: money left, arrived or came back (`camt.054`), or the payment has another status now (`pain.002`). **The message ends nothing and books nothing. It only makes Payzo ask,** and only the answer to that question counts (ADR 0005). So a message that is false, late, twice, never there or in the wrong order can't lead to an ending or to an entry in the books. One thing stays of it: a bank knows this payment. So nobody believes any more that the payer's bank never had it, and Payzo doesn't say "not sent" because of that (ADR 0005).
+
+It is the same signed JWT as every other message, sent with `POST` to `/api/v1/bank-messages/{connection}` as `application/jwt`. Nobody signs in there: the signature is the proof. The people's address of the app doesn't lead there (`web/Caddyfile`). **No other address does either yet, and no test bank sends anything:** both come with the second half of this part of #36.
+
+**Each message is about one payment** and names its UETR and its `EndToEndId`. A `camt.054` also names the account, the bank that has it (`Acct/Svcr/FinInstnId/Othr/Id`, as in our settings) and a reference of the bank for each line.
+
+| Payzo answers | When | The bank then |
+|---|---|---|
+| 204 | Payzo has it. Also if it is about a payment that we don't know, doesn't fit or makes no sense: sending it again wouldn't help, so people look at it here | is done |
+| 400 | This bank hasn't signed it for Payzo, its time is wrong, or its number belongs to another message. Not if its key may be a new one that nobody has looked for yet | signs it anew, with the same number, or looks for the mistake |
+| 404, 413, 415 | The connection's name is wrong, it has more than 64 KiB, or isn't `application/jwt` | looks for the mistake |
+| 429, 503 | Too many in this minute, or Payzo can't check it now (perhaps its key is new) or can't keep it. `Retry-After` says when to come again | sends it again later |
+
+**The answer never says whether a payment exists.** 400 and not 401 for a wrong signature: 401 has to say how to sign in, and there is no such way here. The standard for sending signed JWTs to somebody's address uses 400 too (RFC 8935).
+
+**The order of the checks,** because anybody can knock at this door:
+
+1. Is there such a connection, and hasn't this address on the internet sent too much that was false, or that nobody could check? Up to here nothing has been read.
+2. The kind, the key, the signature, the sender, the receiver and the time. Up to here nothing touches the database, and nothing goes into the log.
+3. Only now the limit of the bank, 600 messages a minute (`Banks:MostMessagesAMinute`). If strangers counted too, they could use it up.
+4. Has the bank used this number before? The same message gets 204 again, and nothing happens. Another one gets 400.
+5. Which payment is it, and does everything fit? The bank has to be one of this connection, and speaks only about its own account.
+6. The payment is woken, and then the message is kept, together with the fingerprint of its key if that one is new (ADR 0010). In this order, because if the server stops in between, the bank sends it again, and waking twice does no harm.
+
+**Strangers and the bank's keys.** A stranger can write any key id into a message, and Payzo then looks whether the bank has a new key. That happens at most once in 5 minutes, for all strangers together. **The door has a list of keys of its own** (`PublishedKeys`, twice), so nothing that happens there touches the answers to our own questions, and a payment never waits because of strangers. At the door itself, they can delay a key that is really new by 5 minutes. The bank gets 503 meanwhile, with the time that is left, and its message is taken when it comes again.
+
+**Every look for keys ends after 5 seconds,** also if the connection dies in the middle of the answer. Whoever needs keys of the same bank meanwhile waits behind it, and shares what it brings, also if that is nothing. A set with more than 20 keys doesn't count, as if the bank had said nothing.
+
+**Which keys a bank has signed with** goes into the audit log (ADR 0006): the fingerprint of each (RFC 7638), together with the first message that it has checked. Then a bank can't say years later that a key was never its own.
 
 ## Keys
 

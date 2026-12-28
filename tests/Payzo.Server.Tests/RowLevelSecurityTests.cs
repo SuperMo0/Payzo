@@ -32,6 +32,7 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         "accounts.sent_messages", // what became of each code, with a masked number and no customer
         "banks.unused_permissions", // encrypted, and nobody's any more: it doesn't say whose it was
         "banks.kept_messages", // encrypted for a key that no server has, and the server reads only a sender, a number and a hash
+        "banks.seen_keys", // the public keys of banks
         "admin.audit_records", "admin.__ef_migrations_history", // ids, amounts and reasons, for staff and for whoever checks the books
         "ledger.entries", "ledger.lines", "ledger.__ef_migrations_history", // which banks, never which person
         "events.published", "events.received", "events.__ef_migrations_history", // that something happened to a payment, and not whose it is, or that a customer adds an email address, and not which one
@@ -57,6 +58,7 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         "notifications.notices: own_rows_for_worker (ALL) payzo_worker",
         "notifications.phones: own_rows_for_worker (ALL) payzo_worker",
         "payments.payments: announced (SELECT) payzo_worker",
+        "payments.payments: by_reference (SELECT) payzo_app",
         "payments.payments: unfinished (SELECT) payzo_app",
         "payments.qr_codes: shown_code (SELECT) payzo_app",
         "payments.records: own_rows_for_worker (ALL) payzo_worker",
@@ -197,21 +199,49 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
         var database = await server.NewDatabaseAsync(name);
         await using var copy = server.Start(settings: database);
         var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
-        var (open, over) = (await payer.PayAsync(recipient, 100), await payer.PayAsync(recipient, 200));
-        await server.AskAsync($"update payments.payments set state = 'completed' where id = '{over}'", name);
+        var (open, over, told) = (await payer.PayAsync(recipient, 100), await payer.PayAsync(recipient, 200), await payer.PayAsync(recipient, 300));
+        await server.AskAsync($"update payments.payments set state = 'completed' where id in ('{over}', '{told}')", name);
+        await server.AskAsync($"update payments.payments set told_at = now() where id = '{told}'", name); // its bank has said something since
         await using var connection = await OpenAsync(new NpgsqlConnectionStringBuilder(server.AppDatabase) { Database = name }.ConnectionString);
         await using (await connection.BeginTransactionAsync(Cancelled))
         {
             Assert.Equal("0", await AskAsync(connection, "select count(*) from payments.payments"));
             await RunAsync(connection, "select set_config('payzo.looks_for_unfinished', 'yes', true)");
 
-            Assert.Equal(open.ToString(), await AskAsync(connection, "select string_agg(id::text, ',') from payments.payments"));
+            Assert.Equal($"{open},{told}", await AskAsync(connection, "select string_agg(id::text, ',' order by amount) from payments.payments"));
             foreach (var table in (string[])["payments.records", "payments.intents", "payments.reports", "accounts.customers", "banks.linked_accounts"])
             {
                 Assert.Equal((table, "0"), (table, await AskAsync(connection, $"select count(*) from {table}")));
             }
 
             Assert.Equal(0, await RunAsync(connection, "update payments.payments set next_at = now()"));
+        }
+
+        Assert.Equal("0", await AskAsync(connection, "select count(*) from payments.payments"));
+    }
+
+    /// <summary>A bank names a payment, and Payzo has to find out whose it is. It sees that one row, and only if it knows the whole reference.</summary>
+    [Fact]
+    public async Task The_door_for_a_reference_shows_one_payment_and_lets_nobody_change_it()
+    {
+        var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
+        var (payment, _) = (await payer.PayAsync(recipient, 100), await payer.PayAsync(recipient, 200));
+        var reference = await server.AskAsync($"select uetr from payments.payments where id = '{payment}'");
+        await using var connection = await OpenAsync(server.AppDatabase);
+        await using (await connection.BeginTransactionAsync(Cancelled))
+        {
+            Assert.Equal("0", await AskAsync(connection, "select count(*) from payments.payments"));
+            await RunAsync(connection, $"select set_config('payzo.payment_uetr', '{reference}', true)");
+
+            Assert.Equal(payment.ToString(), await AskAsync(connection, "select string_agg(id::text, ',') from payments.payments"));
+            foreach (var table in (string[])["payments.records", "payments.lines", "payments.reports", "accounts.customers", "banks.linked_accounts"])
+            {
+                Assert.Equal((table, "0"), (table, await AskAsync(connection, $"select count(*) from {table}")));
+            }
+
+            Assert.Equal(0, await RunAsync(connection, "update payments.payments set told_at = now()"));
+            await RunAsync(connection, $"select set_config('payzo.payment_uetr', '{Guid.NewGuid()}', true)");
+            Assert.Equal("0", await AskAsync(connection, "select count(*) from payments.payments"));
         }
 
         Assert.Equal("0", await AskAsync(connection, "select count(*) from payments.payments"));
@@ -275,13 +305,16 @@ public sealed class RowLevelSecurityTests(PayzoServer server)
     }
 
     /// <summary>
-    /// Four things can show somebody the rows of others: the door for unfinished payments, the one for whoever tells people about a
-    /// payment, the one for a code that was scanned, and a transaction that changes its customer in the middle. Each has one place that
-    /// needs it.
+    /// Five things can show somebody the rows of others: the door for unfinished payments, the one for whoever tells people about a
+    /// payment, the one for a payment that a bank names, the one for a code that was scanned, and a transaction that changes its customer in
+    /// the middle. Each has one place that needs it.
     /// </summary>
     [Fact]
-    public void Only_four_places_look_beyond_the_current_customer()
+    public void Only_five_places_look_beyond_the_current_customer()
     {
+        Assert.Equal(
+            [nameof(ToldPayments)],
+            ServerCode.TypesThat((_, instruction) => instruction.Operand is string text && text.Contains(ToldPayments.UetrSetting, StringComparison.Ordinal)));
         Assert.Equal(
             [nameof(QrCodeStore)],
             ServerCode.TypesThat((_, instruction) => instruction.Operand is string text && text.Contains(QrCodeStore.ShownCodeSetting, StringComparison.Ordinal)));

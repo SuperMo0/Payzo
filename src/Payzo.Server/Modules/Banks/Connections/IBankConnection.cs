@@ -85,6 +85,17 @@ internal interface IBankConnection
     /// </exception>
     Task<BankReply> AskPaymentAsync(PaymentOrder payment, PaymentSide side, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Takes a message that somebody has brought to the door of this connection and that is said to be from its bank. If it really is, and is about a
+    /// payment of this bank, Payzo soon asks how that stands. Nothing else follows from it. The bank never hears whether there is such a
+    /// payment.
+    /// </summary>
+    /// <param name="message">Anybody can have written it.</param>
+    /// <returns>
+    /// What became of the message. If this throws, for example because the database doesn't answer, nobody has kept it, and it has to come again.
+    /// </returns>
+    Task<TakenMessage> TakeMessageAsync(string message, CancellationToken cancellationToken);
+
     /// <summary>Tells the bank that Payzo doesn't use its permission, so that the bank forgets it.</summary>
     Task GiveBackAsync(string access, CancellationToken cancellationToken);
 }
@@ -124,6 +135,31 @@ internal sealed record LinkReturn(string? Code, string? State, string? Issuer, s
 /// <param name="Access">What the connection needs to use the account later. Only the connection can read it. It is a secret.</param>
 internal sealed record LinkedAtBank(
     Bank Bank, string PersonReference, string Name, bool? IsAdult, bool PhoneMatches, string AccountNumber, string Access);
+
+/// <param name="ComesAgainAfter">When it makes sense to bring the message again. Zero if it doesn't.</param>
+internal readonly record struct TakenMessage(MessageOutcome Outcome, TimeSpan ComesAgainAfter = default);
+
+/// <summary>What became of a message that a bank has sent by itself. The names are in the metrics, so they never change.</summary>
+internal enum MessageOutcome
+{
+    /// <summary>It is kept, also if it makes no sense. Whoever sends it again gets the same answer.</summary>
+    Taken,
+
+    /// <summary>It isn't a message, or not one that this bank has signed for Payzo.</summary>
+    NotFromThisBank,
+
+    /// <summary>The bank has signed it, and it is too old or from the future. Somebody may have recorded it.</summary>
+    WrongTime,
+
+    /// <summary>The bank has used its number for another message.</summary>
+    NumberUsed,
+
+    /// <summary>The bank has sent too many in this minute.</summary>
+    TooMany,
+
+    /// <summary>Nobody can check now whether it is from this bank. Or something of ours doesn't work.</summary>
+    TryAgain,
+}
 
 /// <remarks>
 /// Where money moves, <see cref="NoAnswer"/> and <see cref="Unclear"/> both mean that the bank may have done what it was

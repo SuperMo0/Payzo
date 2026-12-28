@@ -12,9 +12,9 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | What people write is plain text, never HTML | 1.2.1, 1.3.1 | #34, #38, #39, #40 | `PayTests.cs`, for notes; `EmailTests.cs`, for names in emails |
 | Nobody can add a header, another recipient or a command to an email | 1.3.11 | #39 | `EmailTests.cs` |
 | QR codes are read strictly: format, checksum, length, and nothing in them that we don't write | 1.3.3, 2.2.1 | #41 | `QrCodeFormatTests.cs`, with EMVCo's own example; `QrCodeTests.cs`; `scan.spec.ts`: other codes open nothing and never leave the phone |
-| Bank messages are checked against their schema, with external entities off | 1.5.1 | #32, #34, #36 | `BalanceMessageTests.cs`, for balances; `PaymentCodeTests.cs` and `PaymentGatewayTests.cs`, for payments |
+| Bank messages are checked against their schema, with external entities off | 1.5.1 | #32, #34, #36 | `BalanceMessageTests.cs`, for balances; `PaymentCodeTests.cs` and `PaymentGatewayTests.cs`, for payments; `BankDoorTests.cs`, for what a bank says by itself, also with a DTD |
 | The server checks every field again, and refuses fields it doesn't know | 2.2.1, 2.2.2, 15.3.3 | every ticket | `ErrorTests.cs`, and the tests of each endpoint |
-| A payment's steps happen in order, and each once | 2.3.1 | #34, #36 | `VerdictTests.cs`, `SlowPaymentTests.cs`, `EndingTests.cs`, `LedgerTests.cs`, `unanswered.spec.ts` |
+| A payment's steps happen in order, and each once | 2.3.1 | #34, #36 | `BankNewsCourseTests.cs`, for messages of banks in any order; `VerdictTests.cs`, `SlowPaymentTests.cs`, `EndingTests.cs`, `LedgerTests.cs`, `unanswered.spec.ts` |
 | Limits hold, also for 50 payments at the same moment | 2.3.2, 2.3.4, 15.4.2 | #37 | `SendingLimitTests.cs` |
 | A payment is saved whole or not at all | 2.3.3 | #34 | `PayTests.cs`, `CarryingTests.cs` |
 | Money moves in entries that add up to zero, one after the other, and the database refuses to change one | 2.3.3, 15.4.2 | #34 | `LedgerTests.cs`, `LedgerExampleTests.cs` |
@@ -37,7 +37,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
 | Plain HTTP is refused, not redirected | 4.1.2 | #58 | |
-| Bank messages are signed one by one | 4.1.5 | #32, #34, #36 | `SignedQuestionTests.cs`, `SignedMessageTests.cs`, for balances; `SignedPaymentTests.cs`, for orders and questions |
+| Bank messages are signed one by one | 4.1.5 | #32, #34, #36 | `SignedQuestionTests.cs`, `SignedMessageTests.cs`, for balances; `SignedPaymentTests.cs`, for orders and questions; `BankDoorTests.cs`, for what a bank says by itself |
 | A proxy in front can't be fooled about who is asking | 4.1.3, 15.3.4 | #29, #30, #58 | `ClientAddress.cs`, `web/Caddyfile`, `CodeLimitTests.cs` |
 
 ## Files (V5)
@@ -85,7 +85,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| Signature, algorithm, sender, receiver, type and time are checked, for staff and for banks | 9.1.1 to 9.2.4 | #32, #36, #45 | `SignedQuestionTests.cs`, `SignedMessageTests.cs` and `PublishedKeysTests.cs`, for banks |
+| Signature, algorithm, sender, receiver, type and time are checked, for staff and for banks | 9.1.1 to 9.2.4 | #32, #36, #45 | `SignedQuestionTests.cs`, `SignedMessageTests.cs`, `PublishedKeysTests.cs` and `BankDoorTests.cs`, for banks |
 | Keys come only from the address in our settings | 9.1.3 | #36, #45 | |
 | Linking a bank follows FAPI 2.0 (ADR 0004) | 10.1.1 to 10.2.3, 10.5.1 to 10.5.4 | #32 | `LinkTests.cs`, `web/e2e/tests/link.spec.ts` |
 | The test bank's server: exact return addresses, codes for one minute, pushed requests, bound tokens | 10.4.1 to 10.4.16 | #32, #34 | `GatewayTests.cs`; `PaymentGatewayTests.cs`, for the token that stands for no person |
@@ -122,7 +122,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
 | Packages are locked, checked for weaknesses, and listed for each image | 15.1.1, 15.1.2, 15.2.1 | #26 | `.github/workflows/security.yml`, `release.yml` |
-| Costly work is limited, such as checking a PIN | 15.1.3, 15.2.2 | #29, #58 | `PinTests.cs` |
+| Costly work is limited, such as checking a PIN | 15.1.3, 15.2.2 | #29, #36, #58 | `PinTests.cs`; `BankDoorTests.cs` and `BankNewsTests.cs`, for banks that send too much |
 | The test bank's failure controls aren't in what the public uses | 15.2.3 | #36, #58, #61 | `ControlTests.cs`; `bank-door.spec.ts`, from outside the running stack |
 
 ## Logs and errors (V16)

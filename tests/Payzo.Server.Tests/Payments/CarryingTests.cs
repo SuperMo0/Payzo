@@ -791,7 +791,7 @@ public sealed class CarryingTests(PayzoServer server)
         var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
         var places = copy.Services.GetRequiredService<BankPlaces>();
         var others = new List<BankPlaces.Place>();
-        while (places.TryTake("jasmine", isNew: false) is { } place)
+        while (places.TryTake("jasmine", PlaceFor.Open) is { } place)
         {
             others.Add(place);
         }
@@ -892,7 +892,7 @@ public sealed class CarryingTests(PayzoServer server)
         var (payer, recipient) = (await server.NewPersonAsync(copy: copy.Http), await server.NewPersonAsync(copy: copy.Http));
         var places = copy.Services.GetRequiredService<BankPlaces>();
         var others = new Stack<BankPlaces.Place>();
-        while (places.TryTake("jasmine", isNew: true) is { } place)
+        while (places.TryTake("jasmine", PlaceFor.New) is { } place)
         {
             others.Push(place);
         }

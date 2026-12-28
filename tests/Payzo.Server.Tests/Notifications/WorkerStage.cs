@@ -236,7 +236,7 @@ internal sealed class WorkerStage : IAsyncDisposable
         await using var scope = Server.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(Guid.Parse(await AskAsync($"select customer_id from payments.payments where id = '{payment}'")));
         var store = scope.ServiceProvider.GetRequiredService<PaymentStore>();
         Assert.True(scope.ServiceProvider.GetRequiredService<Seals>().TryOpen(await store.FindAsync(payment, TestContext.Current.CancellationToken), out var open));
-        Assert.True(await store.StepAsync(open, new(to, LeftAt: DateTimeOffset.UtcNow), DateTimeOffset.UtcNow, TestContext.Current.CancellationToken));
+        Assert.True(await store.StepAsync(open, new(to, LeftAt: DateTimeOffset.UtcNow), NextTurn.NotBefore(DateTimeOffset.UtcNow), TestContext.Current.CancellationToken));
     }
 
     /// <summary>Waits until the worker has nothing more to do about a step of a payment.</summary>

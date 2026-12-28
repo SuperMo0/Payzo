@@ -79,6 +79,33 @@ public sealed class VerdictTests
     }
 
     /// <summary>
+    /// A bank is asked once more about a payment that has ended. What moved since, and what contradicts the ending, is for people. The rest is what the
+    /// ending was booked with.
+    /// </summary>
+    /// <param name="here">The lines at the payer's bank.</param>
+    /// <param name="there">Those at the recipient's. Null if it gave no answer.</param>
+    /// <param name="wrong">What is wrong with each of these lines, in the same order.</param>
+    [Theory]
+    [InlineData("completed", "-75000", "75000", "- -")]
+    [InlineData("completed", "-75000", null, "-")]
+    [InlineData("completed", "-75000 30000 10000", "75000 -40000", "- CameBackAfterTheEnd CameBackAfterTheEnd - CameBackAfterTheEnd")]
+    [InlineData("completed", "-75000 -75000", "75000 75000", "Contradiction Contradiction Contradiction Contradiction")] // it moved twice
+    [InlineData("completed", "-74000", "", "Contradiction")]
+    [InlineData("refused", "", "", "")]
+    [InlineData("refused", "-75000", "75000", "Contradiction Contradiction")]
+    [InlineData("refused", "-75000 75000", "", "Contradiction Contradiction")] // no money ever left, the person has read
+    [InlineData("returned", "-75000 75000", "", "- -")]
+    [InlineData("returned", "-75000 75000", "75000 -75000", "- - - -")] // it was there for a while
+    [InlineData("returned", "-75000 75000", "75000", "- - Contradiction")]
+    [InlineData("returned", "-75000", "", "Contradiction")]
+    public void After_the_end_people_hear_of_every_line_that_should_not_be_there(string ending, string here, string? there, string wrong)
+    {
+        var lines = AfterTheEnd.Of(PaymentStates.Read(ending), Amount, LinesOf(here), there is null ? null : LinesOf(there));
+
+        Assert.Equal(wrong, string.Join(' ', lines.Select(line => line.Report?.ToString() ?? "-")));
+    }
+
+    /// <summary>
     /// The banks from which ADR 0005 was worked out: they confirm late, refuse and pay all the same, send back in parts, get
     /// stuck, and hide how it stands behind a refused repeat. Payzo asks whenever it likes, or hardly ever. Whatever it says is
     /// true at that moment, an ending never has to be taken back, and the books are right after every step.

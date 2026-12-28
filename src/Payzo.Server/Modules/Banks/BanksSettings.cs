@@ -30,6 +30,20 @@ internal sealed class BanksSettings
     public int MostBalancesAnHour { get; init; } = 300;
 
     /// <summary>
+    /// How many messages a bank can bring by itself in a minute, through each connection. Every one of them is kept, and the bank sends what was
+    /// too much again later. Only messages with its signature count, so nobody else can use this up.
+    /// </summary>
+    [Range(1, 1_000_000)]
+    public int MostMessagesAMinute { get; init; } = 600;
+
+    /// <summary>
+    /// How many messages in a minute can come from one address on the internet that aren't the word of the bank they claim to be from, or of which
+    /// nobody can say it now.
+    /// </summary>
+    [Range(1, 1_000_000)]
+    public int MostFalseMessagesAMinute { get; init; } = 30;
+
+    /// <summary>
     /// How long a bank has to answer everything that one tap of a person needs. The app itself waits ten seconds, and
     /// Payzo needs a little of that too.
     /// </summary>
@@ -64,6 +78,7 @@ internal sealed class BanksSettings
                    where gateway.Certificate.Length > 0 && WhatIsWrong(gateway.Certificate) is not null
                    select $"Gateways: the Certificate of {gateway.Id} {WhatIsWrong(gateway.Certificate)}",
                 .. options.Gateways.CountBy(gateway => gateway.Id).Where(id => id.Value > 1 || id.Key.Length == 0).Select(id => $"Gateways: the Id \"{id.Key}\" is missing or used twice"),
+                .. options.Gateways.Where(gateway => gateway.Id.Length > 0 && (!AuditWord.IsOurs(gateway.Id) || gateway.Id.Contains('/', StringComparison.Ordinal))).Select(gateway => $"Gateways: \"{gateway.Id}\" needs an Id of small letters, hyphens and at most four digits, because it stands in addresses, and in the audit log for good"),
                 .. banks.CountBy(bank => bank.Id).Where(id => id.Value > 1 || id.Key.Length == 0).Select(id => $"Gateways: the bank \"{id.Key}\" is missing or there twice"),
                 .. from gateway in options.Gateways
                    from problem in WhatIsWrong(gateway.Times)

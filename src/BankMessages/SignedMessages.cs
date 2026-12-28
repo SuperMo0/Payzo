@@ -40,17 +40,27 @@ public sealed class SignedMessages(TimeProvider time)
     private const string TextClaim = "message";
     private const string AnswerToClaim = "in_reply_to";
 
+    /// <summary>What the type of every message ends with (RFC 8725, section 3.11).</summary>
+    private const string Ending = "+jwt";
+
     private static readonly JsonWebTokenHandler Handler = new() { SetDefaultTimesOnTokenCreation = false, MapInboundClaims = false };
 
     /// <summary>Which key a message says it is signed with. Nothing about it is checked yet.</summary>
     /// <returns>Null if it names none, or isn't a JWT at all. Opening it then says so.</returns>
-    public static string? KeyIdOf(string jwt)
+    public static string? KeyIdOf(string jwt) => Peek(jwt, token => token.Kid);
+
+    /// <summary>What a message says it is, such as <see cref="IsoMessages.MoneyMoved"/>. Nothing about it is checked yet, so opening it needs the same kind.</summary>
+    /// <returns>Null if it says nothing, or something that isn't a message like ours.</returns>
+    public static string? KindOf(string jwt) => Peek(jwt, token => token.Typ) is { } type && type.EndsWith(Ending, StringComparison.Ordinal) ? type[..^Ending.Length] : null;
+
+    /// <summary>Looks at the header of something that anybody can have written.</summary>
+    private static string? Peek(string jwt, Func<JsonWebToken, string> look)
     {
         try
         {
-            return Handler.CanReadToken(jwt) ? Handler.ReadJsonWebToken(jwt).Kid : null;
+            return Handler.CanReadToken(jwt) ? look(Handler.ReadJsonWebToken(jwt)) : null;
         }
-        catch (ArgumentException) // CanReadToken looks only at the dots and letters
+        catch (Exception) // CanReadToken looks only at the dots and letters, and behind them can be anything
         {
             return null;
         }
@@ -79,7 +89,7 @@ public sealed class SignedMessages(TimeProvider time)
         });
     }
 
-    /// <summary>Opens a question.</summary>
+    /// <summary>Opens a question, or a message that somebody sends without being asked.</summary>
     /// <param name="jwt">What came.</param>
     /// <param name="kind">What it has to be.</param>
     /// <param name="sender">Who has to have sent it.</param>
@@ -109,7 +119,7 @@ public sealed class SignedMessages(TimeProvider time)
     }
 
     /// <summary>No other token passes for a message, and no message for one of another kind (RFC 8725, section 3.11).</summary>
-    private static string TypeOf(string kind) => $"{kind}+jwt";
+    private static string TypeOf(string kind) => $"{kind}{Ending}";
 
     /// <returns>A message that is really from the sender, and whether it counts now. That is said apart, because it is their word also if it doesn't.</returns>
     private async Task<(OpenedMessage Message, bool IsCurrent)> CheckAsync(

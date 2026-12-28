@@ -5,12 +5,14 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using BankMessages;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 using OpenIddict.Client;
 using OpenIddict.Client.AspNetCore;
 using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Banks.Keeping;
 using Payzo.Server.Modules.Banks.Keys;
+using Payzo.Server.Modules.Payments.Contracts;
 using Payzo.Server.Operations;
 using Polly;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -29,8 +31,8 @@ namespace Payzo.Server.Modules.Banks.Connections.Gateway;
 /// </remarks>
 internal sealed partial class GatewayConnection(
     GatewaySettings gateway, IOpenIddictClientFactory transactions, IOpenIddictClientDispatcher dispatcher, OpenIddictClientService client,
-    IHttpClientFactory http, IBankingKeys keys, PublishedKeys bankKeys, SignedMessages messages, KeptMessages kept, TimeProvider time,
-    ILogger<GatewayConnection> logger) : IBankConnection
+    IHttpClientFactory http, IBankingKeys keys, PublishedKeys bankKeys, [FromKeyedServices(GatewayConnection.AtTheDoor)] PublishedKeys keysAtTheDoor,
+    SignedMessages messages, KeptMessages kept, IToldPayments payments, RateLimits limits, IOptions<BanksSettings> settings, TimeProvider time, ILogger<GatewayConnection> logger) : IBankConnection
 {
     /// <summary>The permission to see the account and to read its balance.</summary>
     public const string AccountPermission = "account";
@@ -50,6 +52,9 @@ internal sealed partial class GatewayConnection(
 
     /// <summary>What the gateway calls itself on its messages.</summary>
     private string Issuer => gateway.Issuer!.AbsoluteUri;
+
+    /// <summary>Where it publishes the keys that check its signatures. An address in a message is never followed.</summary>
+    private Uri KeysAddress => new(gateway.ServerAddress!, ".well-known/jwks");
 
     public IReadOnlyList<Bank> Banks { get; } = [.. gateway.Banks.Select(bank => new Bank(bank.Id, bank.ArabicName, bank.EnglishName, bank.Abilities ?? []))];
 
@@ -477,7 +482,7 @@ internal sealed partial class GatewayConnection(
             }
 
             var signed = await response.Content.ReadAsStringAsync(cancellationToken);
-            var theirKeys = await bankKeys.OfAsync(new Uri(gateway.ServerAddress!, ".well-known/jwks"), SignedMessages.KeyIdOf(signed), bankClient, cancellationToken);
+            var theirKeys = await bankKeys.OfAsync(KeysAddress, SignedMessages.KeyIdOf(signed), bankClient, cancellationToken);
             return await messages.OpenAnswerAsync(signed, question.Envelope.Id, answerKind, sender: Issuer, receiver: gateway.ClientId, theirKeys);
         }
         catch (HttpRequestException error) when (error.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)

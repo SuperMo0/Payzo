@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.Extensions.Options;
 using Payzo.Server.Database;
 using Payzo.Server.Events;
@@ -20,12 +21,32 @@ namespace Payzo.Server.Modules.Payments.Paying;
 /// <param name="BankCode">What the bank wrote, for the record.</param>
 /// <param name="IsWordOfBank">Whether a bank's signed answer led to it, and not only the time.</param>
 /// <param name="OnlyIfUnsent">Whether it counts only if no instruction has ever gone out.</param>
-/// <param name="OnlyIfUnheard">Whether it counts only if the payer's bank has never shown that it knows the payment.</param>
+/// <param name="OnlyIfUnheard">Whether it counts only if no bank has ever shown that it knows the payment: in an answer, or by itself.</param>
 /// <param name="LeftAt">When the money left, by the bank's books.</param>
 /// <param name="BackAt">When it came back.</param>
+/// <param name="Lines">What the banks have booked, if this is an ending.</param>
 internal sealed record NextStep(
     PaymentState To, PaymentReason? Reason = null, AuditCode? BankCode = null, bool IsWordOfBank = false, bool OnlyIfUnsent = false,
-    bool OnlyIfUnheard = false, DateTimeOffset? LeftAt = null, DateTimeOffset? BackAt = null);
+    bool OnlyIfUnheard = false, DateTimeOffset? LeftAt = null, DateTimeOffset? BackAt = null, IReadOnlyList<SeenLine>? Lines = null);
+
+/// <summary>A line that a bank has shown in its answer to our own question.</summary>
+/// <param name="Side">Which bank, and so in whose account it is.</param>
+/// <param name="Report">Why people have to look at it, if they have to.</param>
+internal readonly record struct SeenLine(PaymentSide Side, LineAtBank Line, ReportReason? Report = null);
+
+/// <summary>When somebody has to take care of a payment again, and what becomes of a message that a bank has sent by itself.</summary>
+/// <param name="At">When it is time, if no bank says anything before.</param>
+/// <param name="QuietUntil">Before this, no message makes anybody ask.</param>
+/// <param name="ToldAt">What stood in <see cref="Payment.ToldAt"/> when this turn began.</param>
+/// <param name="IsAnswered">
+/// Whether the banks have answered what they were asked since. Then that message is done with. One that came during the turn never is, because
+/// what the banks have answered may be from before it.
+/// </param>
+internal readonly record struct NextTurn(DateTimeOffset At, DateTimeOffset QuietUntil, DateTimeOffset? ToldAt = null, bool IsAnswered = false)
+{
+    /// <summary>Nobody else takes care of it until then, whatever a bank says.</summary>
+    public static NextTurn NotBefore(DateTimeOffset at) => new(at, at);
+}
 
 /// <summary>
 /// Saves payments, step by step. Each step is one transaction: the payment, its step, the ledger, the audit log, the event and
@@ -35,6 +56,12 @@ internal sealed class PaymentStore(
     PaymentsDbContext database, CurrentCustomer customer, Seals seals, Records records, IPaymentAccounts accounts, IBankPayments banks, ILedger ledger, IAuditLog audit, Outbox outbox,
     PaymentLog log, SendingLimits limits, IOptions<PaymentsSettings> settings, TimeProvider time)
 {
+    /// <summary>
+    /// Nobody waits for a payment that has ended. And each bank may tell us of every payment, in two or three messages. So those have this time to
+    /// come together, and then Payzo asks about all of them at once.
+    /// </summary>
+    public static readonly TimeSpan GathersFor = TimeSpan.FromMinutes(1);
+
     /// <summary>
     /// Turns an approved intent into a payment, once. Whoever approves the same intent again gets the payment that it has
     /// become.
@@ -188,20 +215,20 @@ internal sealed class PaymentStore(
 
     /// <summary>Takes the next step, because the banks said so or because time has passed.</summary>
     /// <param name="payment">As it was when the decision was made.</param>
-    /// <param name="nextAt">When somebody has to take care of it again. An ending needs nobody any more.</param>
+    /// <param name="next">When somebody has to take care of it again. An ending needs nobody any more, unless a bank has said something since.</param>
     /// <returns>
     /// False if the payment isn't in that state any more, or if it was sent, or its bank was heard, although the step says that it
     /// wasn't. Then somebody else has done something, and this step is void.
     /// </returns>
-    public async Task<bool> StepAsync(OpenPayment payment, NextStep step, DateTimeOffset nextAt, CancellationToken cancellationToken)
+    public async Task<bool> StepAsync(OpenPayment payment, NextStep step, NextTurn next, CancellationToken cancellationToken)
     {
-        var (to, reason, bankCode, isWordOfBank, onlyIfUnsent, onlyIfUnheard, leftAt, backAt) = step;
+        var (to, reason, bankCode, isWordOfBank, onlyIfUnsent, onlyIfUnheard, leftAt, backAt, lines) = step;
         var (row, from, now) = (payment.Row, payment.Row.State, Seals.Moment(time.GetUtcNow()));
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var changed = await database.Payments
-            .Where(one => one.Id == row.Id && one.State == from && (!onlyIfUnsent || one.SentAt == null) && (!onlyIfUnheard || one.HeardAt == null))
+            .Where(one => one.Id == row.Id && one.State == from && (!onlyIfUnsent || one.SentAt == null) && (!onlyIfUnheard || (one.HeardAt == null && one.FirstToldAt == null)))
             .ExecuteUpdateAsync(
-                one => one.SetProperty(it => it.State, to).SetProperty(it => it.NextAt, nextAt).SetProperty(it => it.LeftAt, it => it.LeftAt ?? (to == PaymentState.Settled ? now : null)),
+                one => Set(one, next).SetProperty(it => it.State, to).SetProperty(it => it.LeftAt, it => it.LeftAt ?? (to == PaymentState.Settled ? now : null)),
                 cancellationToken);
         if (changed == 0)
         {
@@ -210,6 +237,7 @@ internal sealed class PaymentStore(
 
         database.Add(StepOf(row, to, reason, bankCode, now));
         await database.SaveChangesAsync(cancellationToken);
+        var reports = await AddLinesAsync(row, lines ?? [], cancellationToken);
         LedgerStep? entry = to switch
         {
             PaymentState.Settled => new LedgerStep.Settled(),
@@ -246,6 +274,7 @@ internal sealed class PaymentStore(
             cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         log.Stepped(row, to, reason);
+        reports.ForEach(why => log.Reported(row, why));
         return true;
 
         // Of whomever the transaction is for.
@@ -265,17 +294,95 @@ internal sealed class PaymentStore(
     {
         var now = time.GetUtcNow();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        if (await database.Payments.AsNoTracking().SingleOrDefaultAsync(one => one.Id == id && one.NextAt <= now, cancellationToken) is not { } payment || payment.State.IsEnding())
+        if (await database.Payments.AsNoTracking().SingleOrDefaultAsync(one => one.Id == id && one.NextAt <= now, cancellationToken) is not { } payment
+            || (payment.State.IsEnding() && payment.ToldAt is null))
         {
             return null;
         }
 
         var (seen, next) = (payment.NextAt, until(payment));
         var taken = await database.Payments.Where(one => one.Id == id && one.NextAt == seen && one.State == payment.State)
-            .ExecuteUpdateAsync(one => one.SetProperty(it => it.NextAt, next), cancellationToken);
+            .ExecuteUpdateAsync(one => Set(one, NextTurn.NotBefore(next)), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return taken == 1 ? payment : null;
     }
+
+    /// <summary>
+    /// Notes that a bank has said something about a payment by itself, so that somebody asks the banks soon. Nothing else follows from it, but that
+    /// nobody believes any more that the payer's bank never got the payment. Two messages at the same moment count one after the other, so whoever is
+    /// just asking notices both.
+    /// </summary>
+    /// <param name="lines">What the message says that was booked. Empty if it says something else.</param>
+    /// <returns>False if it says nothing new about a payment that has ended: only what its ending was booked with. When in doubt, it is new.</returns>
+    public async Task<bool> WakeAsync(Guid id, IReadOnlyList<ToldLine> lines, CancellationToken cancellationToken)
+    {
+        var now = Seals.Moment(time.GetUtcNow());
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        // Money on its way back is always new. It goes the other way than the payment. And as long as a payment has no ending, no line of it is known.
+        if (lines is not [] && lines.All(line => line.Side == PaymentSide.Payer ? line.Amount < 0 : line.Amount > 0)
+            && lines.All((await KnownLinesAsync(id, cancellationToken)).Contains))
+        {
+            return false;
+        }
+
+        // Of a payment that has ended, the time of its next turn means something only if a bank has spoken before.
+        await database.Database.ExecuteSqlAsync(
+            $"""
+            update payments.payments set
+              told_at = greatest({now}, told_at + interval '1 microsecond'), first_told_at = coalesce(first_told_at, {now}),
+              next_at = case when state in ('sending', 'checking', 'settled') then least(next_at, greatest({now}, quiet_until))
+                else least(case when told_at is not null then next_at end, {now + GathersFor}) end
+            where id = {id}
+            """,
+            cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>Notes what the banks have booked for a payment that has ended, and tells people what is wrong with it.</summary>
+    public async Task NoteLinesAsync(Payment payment, IReadOnlyList<SeenLine> lines, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var reports = await AddLinesAsync(payment, lines, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        reports.ForEach(reason => log.Reported(payment, reason));
+    }
+
+    /// <summary>Notes each line once. One that is there already with another amount contradicts what the bank has said before.</summary>
+    /// <returns>What people don't know yet, for the log.</returns>
+    private async Task<List<ReportReason>> AddLinesAsync(Payment payment, IReadOnlyList<SeenLine> lines, CancellationToken cancellationToken)
+    {
+        if (lines is [])
+        {
+            return [];
+        }
+
+        foreach (var (side, line, _) in lines)
+        {
+            await database.Database.ExecuteSqlAsync(
+                $"""
+                insert into payments.lines (payment_id, side, reference, amount, customer_id, seen_at)
+                values ({payment.Id}, {side.ToString()}, {line.Reference}, {line.Amount}, {customer.Id}, {time.GetUtcNow()})
+                on conflict do nothing
+                """,
+                cancellationToken);
+        }
+
+        var known = await KnownLinesAsync(payment.Id, cancellationToken);
+        var reports = new List<ReportReason>();
+        foreach (var reason in lines.Select(seen => known.Contains(new(seen.Side, seen.Line.Reference, seen.Line.Amount)) ? seen.Report : ReportReason.Contradiction).Distinct())
+        {
+            if (reason is { } why && await AddReportAsync(payment, why, cancellationToken))
+            {
+                reports.Add(why);
+            }
+        }
+
+        return reports;
+    }
+
+    private Task<List<ToldLine>> KnownLinesAsync(Guid payment, CancellationToken cancellationToken) =>
+        database.Lines.Where(line => line.PaymentId == payment).Select(line => new ToldLine(line.Side, line.Reference, line.Amount)).ToListAsync(cancellationToken);
 
     /// <summary>A payment of the current customer, as it is now.</summary>
     public async Task<Payment> FindAsync(Guid id, CancellationToken cancellationToken)
@@ -284,11 +391,27 @@ internal sealed class PaymentStore(
         return await database.Payments.AsNoTracking().SingleAsync(one => one.Id == id, cancellationToken);
     }
 
-    public async Task SetNextAsync(Guid id, DateTimeOffset nextAt, CancellationToken cancellationToken)
+    public async Task SetNextAsync(Guid id, NextTurn next, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        await database.Payments.Where(one => one.Id == id).ExecuteUpdateAsync(one => one.SetProperty(it => it.NextAt, nextAt), cancellationToken);
+        await database.Payments.Where(one => one.Id == id).ExecuteUpdateAsync(one => Set(one, next), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Ends a turn, in one statement with everything else that it changes. A message that came since the turn began waits in
+    /// <see cref="Payment.ToldAt"/>, which is another one by then. It stays there, and the next turn comes soon.
+    /// </summary>
+    private UpdateSettersBuilder<Payment> Set(UpdateSettersBuilder<Payment> one, NextTurn next)
+    {
+        var (at, quietUntil, toldAt, isAnswered) = next;
+        var now = time.GetUtcNow();
+        var soon = quietUntil > now ? quietUntil : now;
+        var sooner = soon < at ? soon : at;
+        return one
+            .SetProperty(it => it.NextAt, it => it.ToldAt != null && it.ToldAt != toldAt ? sooner : at)
+            .SetProperty(it => it.ToldAt, it => isAnswered && it.ToldAt == toldAt ? null : it.ToldAt)
+            .SetProperty(it => it.QuietUntil, quietUntil);
     }
 
     /// <summary>Written down before each instruction goes out, because from then on the money may have moved.</summary>
@@ -337,18 +460,20 @@ internal sealed class PaymentStore(
     public async Task ReportAsync(Payment payment, ReportReason reason, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var isNew = await database.Database.ExecuteSqlAsync(
-            $"""
-            insert into payments.reports (payment_id, reason, customer_id, at) values ({payment.Id}, {reason.ToString()}, {customer.Id}, {time.GetUtcNow()})
-            on conflict do nothing
-            """,
-            cancellationToken) == 1;
+        var isNew = await AddReportAsync(payment, reason, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         if (isNew)
         {
             log.Reported(payment, reason);
         }
     }
+
+    private async Task<bool> AddReportAsync(Payment payment, ReportReason reason, CancellationToken cancellationToken) => await database.Database.ExecuteSqlAsync(
+        $"""
+        insert into payments.reports (payment_id, reason, customer_id, at) values ({payment.Id}, {reason.ToString()}, {customer.Id}, {time.GetUtcNow()})
+        on conflict do nothing
+        """,
+        cancellationToken) == 1;
 
     private static LedgerPayment ToLedger(Payment payment) => new(payment.Id, payment.FromBank, payment.ToBank, payment.Amount);
 

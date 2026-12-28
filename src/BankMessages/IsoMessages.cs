@@ -26,6 +26,9 @@ public static class IsoMessages
     /// <summary>The bank says what it booked for a payment. It is the same message as for a balance.</summary>
     public const string PaymentLines = BalanceAnswer;
 
+    /// <summary>The bank says by itself that money has moved in an account.</summary>
+    public const string MoneyMoved = "camt.054.001.08";
+
     /// <summary>In ISO's list of balances: what can be spent now (interim available).</summary>
     public const string AvailableNow = "ITAV";
 

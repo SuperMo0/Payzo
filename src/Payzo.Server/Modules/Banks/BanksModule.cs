@@ -8,6 +8,7 @@ using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Banks.Keeping;
 using Payzo.Server.Modules.Banks.Keys;
 using Payzo.Server.Modules.Banks.Linking;
+using Payzo.Server.Modules.Banks.Messages;
 using Payzo.Server.Modules.Banks.Paying;
 using Payzo.Server.Operations;
 using Quartz;
@@ -31,6 +32,8 @@ internal sealed partial class BanksModule : IModule
         builder.Services.AddSingleton<IBankingKeys, BankingKeysFromSettings>();
         builder.Services.AddSingleton<SignedMessages>();
         builder.Services.AddSingleton<PublishedKeys>();
+        builder.Services.AddKeyedSingleton(GatewayConnection.AtTheDoor, (provider, _) => new PublishedKeys(provider.GetRequiredService<TimeProvider>(), isForAnybody: true));
+        builder.Services.AddSingleton<BankMessageLog>();
         builder.AddGateways();
         builder.Services.AddScoped<KeptMessages>();
         builder.Services.AddScoped<BankConnections>();
@@ -61,6 +64,7 @@ internal sealed partial class BanksModule : IModule
         api.MapRemoveAccount();
         api.MapGetBalance();
         api.MapGetBankKeys();
+        api.MapTakeBankMessage();
     }
 
     /// <summary>

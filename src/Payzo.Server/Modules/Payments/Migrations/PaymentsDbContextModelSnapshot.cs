@@ -16,7 +16,7 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227192459_AddQrCodes";
+    public override string LastMigrationId => "20261228064128_AddBankNews";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -261,6 +261,10 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("fee");
 
+                b.Property<DateTimeOffset?>("FirstToldAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("first_told_at");
+
                 b.Property<DateTimeOffset?>("ForbiddenAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("forbidden_at");
@@ -310,6 +314,10 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("payer_name");
 
+                b.Property<DateTimeOffset?>("QuietUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("quiet_until");
+
                 b.Property<Guid>("RecipientId")
                     .HasColumnType("uuid")
                     .HasColumnName("recipient_id");
@@ -338,6 +346,10 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("to_bank");
 
+                b.Property<DateTimeOffset?>("ToldAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("told_at");
+
                 b.Property<Guid>("Uetr")
                     .HasColumnType("uuid")
                     .HasColumnName("uetr");
@@ -351,7 +363,7 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("NextAt")
                     .HasDatabaseName("ix_payments_next_at")
-                    .HasFilter("state in ('sending', 'checking', 'settled')");
+                    .HasFilter("state in ('sending', 'checking', 'settled') or told_at is not null");
 
                 b.HasIndex("Uetr")
                     .IsUnique()
@@ -371,6 +383,41 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_payments_state", "state in ('sending', 'checking', 'settled', 'completed', 'refused', 'returned', 'stopped')");
                     });
+            });
+
+        modelBuilder.Entity("Payzo.Server.Modules.Payments.Paying.PaymentLine", b =>
+            {
+                b.Property<Guid>("PaymentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("payment_id");
+
+                b.Property<string>("Side")
+                    .HasColumnType("text")
+                    .HasColumnName("side");
+
+                b.Property<string>("Reference")
+                    .HasColumnType("text")
+                    .HasColumnName("reference");
+
+                b.Property<long>("Amount")
+                    .HasColumnType("bigint")
+                    .HasColumnName("amount");
+
+                b.Property<Guid>("CustomerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("customer_id");
+
+                b.Property<DateTimeOffset>("SeenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("seen_at");
+
+                b.HasKey("PaymentId", "Side", "Reference")
+                    .HasName("pk_lines");
+
+                b.HasIndex("CustomerId")
+                    .HasDatabaseName("ix_lines_customer_id");
+
+                b.ToTable("lines", "payments");
             });
 
         modelBuilder.Entity("Payzo.Server.Modules.Payments.Paying.PaymentReport", b =>
@@ -522,6 +569,16 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_payments_intents_intent_id");
+            });
+
+        modelBuilder.Entity("Payzo.Server.Modules.Payments.Paying.PaymentLine", b =>
+            {
+                b.HasOne("Payzo.Server.Modules.Payments.Paying.Payment", null)
+                    .WithMany()
+                    .HasForeignKey("PaymentId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_lines_payments_payment_id");
             });
 
         modelBuilder.Entity("Payzo.Server.Modules.Payments.Paying.PaymentStep", b =>

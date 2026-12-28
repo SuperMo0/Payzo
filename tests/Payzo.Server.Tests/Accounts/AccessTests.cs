@@ -21,6 +21,7 @@ public sealed class AccessTests(PayzoServer server)
         "GET /api/v1/sign-in",
         "GET /api/v1/sign-in/bot-check",
         "GET /api/v1/welcome",
+        "POST /api/v1/bank-messages/{connection}", // counts only with the signature of this bank
         "POST /api/v1/sign-in",
         "POST /api/v1/sign-in/code",
         "POST /api/v1/sign-in/code/check",
@@ -51,6 +52,7 @@ public sealed class AccessTests(PayzoServer server)
         { "POST", "/approvals/options", """{ "for": "changePin" }""" },
         { "POST", "/bank-links", """{ "bankId": "jasmine" }""" },
         { "POST", "/bank-links/answer", """{ "connection": "test-banks", "code": "a", "state": "b", "iss": "c" }""" },
+        { "POST", "/bank-messages/{connection}", "a.b.c" },
         { "POST", "/me/passkey", """{ "passkey": {} }""" },
         { "POST", "/me/passkey/options", null },
         { "POST", "/notifications/email/code/check", """{ "code": "123456" }""" },

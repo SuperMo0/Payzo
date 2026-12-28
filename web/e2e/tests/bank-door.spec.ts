@@ -115,6 +115,29 @@ test("no door of the bank leads to the controls that make it difficult", () => {
   ])
 })
 
+test("the address of the app doesn't lead to the door at which banks bring messages", async ({
+  request,
+}) => {
+  // The server behind it has that door: it would say that this isn't a message.
+  for (const path of [
+    "/api/v1/bank-messages/test-banks",
+    "/api/v1/bank-messages/test-banks/",
+    "/API/V1/Bank-Messages/test-banks",
+    "/api/v1/%62ank-messages/test-banks",
+    "/api/v1/bank-messages%2Ftest-banks",
+    "/api/v1//bank-messages/test-banks",
+    "/api/v1/x/../bank-messages/test-banks",
+    "/api/v1/bank-links/%2e%2e/bank-messages/test-banks",
+  ]) {
+    const answer = await request.post(path, {
+      data: "a.b.c",
+      headers: { "Content-Type": "application/jwt" },
+    })
+    expect(answer.status(), path).toBe(404)
+    expect(await answer.text(), path).not.toContain("/problems/")
+  }
+})
+
 test("a control for an account that nobody has says so", () => {
   expect(() => {
     tellBank({ bank: "jasmine", number: "1" }, {})

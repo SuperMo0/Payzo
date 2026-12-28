@@ -16,7 +16,7 @@ partial class BanksDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223140326_AddKeptMessages";
+    public override string LastMigrationId => "20261228020118_AddSeenKeys";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -81,6 +81,26 @@ partial class BanksDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_kept_messages_payment_id");
 
                 b.ToTable("kept_messages", "banks");
+            });
+
+        modelBuilder.Entity("Payzo.Server.Modules.Banks.Keys.SeenKey", b =>
+            {
+                b.Property<string>("Connection")
+                    .HasColumnType("text")
+                    .HasColumnName("connection");
+
+                b.Property<string>("Fingerprint")
+                    .HasColumnType("text")
+                    .HasColumnName("fingerprint");
+
+                b.Property<DateTimeOffset>("SeenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("seen_at");
+
+                b.HasKey("Connection", "Fingerprint")
+                    .HasName("pk_seen_keys");
+
+                b.ToTable("seen_keys", "banks");
             });
 
         modelBuilder.Entity("Payzo.Server.Modules.Banks.Linking.BankCustomer", b =>

@@ -219,7 +219,7 @@ internal sealed class Stage : IAsyncDisposable
         var (seen, began) = (new List<(TimeSpan, string)>(), DateTimeOffset.Parse(await ReadAsync(payment, "approved_at"), System.Globalization.CultureInfo.InvariantCulture));
         while (true)
         {
-            var next = DateTimeOffset.Parse(await ReadAsync(payment, "next_at"), System.Globalization.CultureInfo.InvariantCulture);
+            var next = await NextAsync(payment);
             if (next - began > until || (seen is [.., var (_, last)] && last is "completed" or "refused" or "returned"))
             {
                 return seen;
@@ -230,12 +230,15 @@ internal sealed class Stage : IAsyncDisposable
         }
     }
 
+    /// <summary>When Payzo wants to look at the payment again.</summary>
+    public async Task<DateTimeOffset> NextAsync(Guid payment) => DateTimeOffset.Parse(await ReadAsync(payment, "next_at"), System.Globalization.CultureInfo.InvariantCulture);
+
     /// <param name="stopping">Says when this copy of the server is stopped, as for a new release.</param>
     public async Task CarryAsync(Guid payment, CancellationToken? stopping = null)
     {
         var payer = Guid.Parse(await ReadAsync(payment, "customer_id"));
         await using var scope = _payzo.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(payer);
-        using var place = _payzo.Services.GetRequiredService<BankPlaces>().TryTake(await ReadAsync(payment, "from_bank"), isNew: true)!;
+        using var place = _payzo.Services.GetRequiredService<BankPlaces>().TryTake(await ReadAsync(payment, "from_bank"), PlaceFor.New)!;
         await scope.ServiceProvider.GetRequiredService<PaymentCarrier>().CarryAsync(payment, place, stopping ?? TestContext.Current.CancellationToken);
     }
 
@@ -250,7 +253,7 @@ internal sealed class Stage : IAsyncDisposable
     public Task<bool> RefuseUnsentAsync(Guid payment) => WithStoreAsync(payment, async (store, seals) =>
     {
         Assert.True(seals.TryOpen(await store.FindAsync(payment, TestContext.Current.CancellationToken), out var open));
-        return await store.StepAsync(open, new(PaymentState.Refused, PaymentReason.LinkEnded, OnlyIfUnsent: true), Clock.GetUtcNow(), TestContext.Current.CancellationToken);
+        return await store.StepAsync(open, new(PaymentState.Refused, PaymentReason.LinkEnded, OnlyIfUnsent: true), NextTurn.NotBefore(Clock.GetUtcNow()), TestContext.Current.CancellationToken);
     });
 
     /// <summary>What it does when the bank has shown that it knows the payment.</summary>

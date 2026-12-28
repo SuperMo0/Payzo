@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -33,6 +34,13 @@ internal abstract record AuditDetails([property: JsonIgnore] AuditWord What)
     /// <summary>A customer took a linked account away, so Payzo can't pay from it any more.</summary>
     /// <param name="Account">The id that it had.</param>
     public sealed record AccountRemoved(Guid Account, AuditWord Bank) : AuditDetails(new AuditWord("account-removed"));
+
+    /// <summary>
+    /// A public key that a bank publishes has checked one of its messages, for the first time. The date of this record is what a bank can't deny years
+    /// later (BANK-7).
+    /// </summary>
+    /// <param name="Connection">The id of the connection in the settings.</param>
+    public sealed record BankKeySeen(AuditWord Connection, AuditFingerprint Key) : AuditDetails(new AuditWord("bank-key-seen"));
 
     /// <summary>A customer approved a payment, so it was saved.</summary>
     /// <param name="Intent">What they saw.</param>
@@ -77,6 +85,29 @@ internal readonly record struct AuditHash
         public override AuditHash Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => throw new NotSupportedException();
 
         public override void Write(Utf8JsonWriter writer, AuditHash value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
+    }
+}
+
+/// <summary>
+/// The fingerprint of a public key (RFC 7638): 32 bytes, written as everybody writes them, so that people can compare them with what a bank says. We
+/// work it out ourselves. What a bank calls its key can be any text.
+/// </summary>
+[JsonConverter(typeof(Converter))]
+internal readonly record struct AuditFingerprint
+{
+    private readonly string? _text;
+
+    /// <param name="hash">The SHA-256 itself.</param>
+    public AuditFingerprint(ReadOnlySpan<byte> hash) =>
+        _text = hash.Length == SHA256.HashSizeInBytes ? Base64Url.EncodeToString(hash) : throw new ArgumentException("It isn't a fingerprint.", nameof(hash));
+
+    public override string ToString() => _text ?? "";
+
+    private sealed class Converter : JsonConverter<AuditFingerprint>
+    {
+        public override AuditFingerprint Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => throw new NotSupportedException();
+
+        public override void Write(Utf8JsonWriter writer, AuditFingerprint value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
     }
 }
 

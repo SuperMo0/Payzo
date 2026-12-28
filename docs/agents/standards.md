@@ -55,6 +55,7 @@ This is what Payzo and our gateway speak (ADR 0004). A bank's own interface may 
 - **Signatures on messages:** each message travels in a signed JWT (RFC 7519, RFC 7515, ES256), and public keys come as a key set (RFC 7517) or are handed over in person, with their fingerprint (RFC 7638). What is kept of them is a nested JWT: the signed one inside an encrypted one (RFC 7516, ADR 0010).
 - **Linking an account:** the [FAPI 2.0 Security Profile](https://openid.net/specs/fapi-security-profile-2_0-final.html), with OpenIddict on both sides: its server in the gateway, and its client in Payzo. **Giving the permission back:** RFC 7009.
 - **Asking how a payment stands:** a token that stands for no person, from OAuth's client credentials (RFC 6749, section 4.4), bound to Payzo's certificate like the others.
+- **What a bank says by itself:** the same signed JWTs, brought with `POST`. RFC 8935 is the standard for that way of sending them, and we follow it in what is refused with 400. We answer 204 where it has 202, and in problem documents like everywhere else.
 - **References:** the payment's id as `EndToEndId`, and a `UETR`, which is a UUID of version 4 (RFC 9562).
 
 ## QR codes
