@@ -263,10 +263,17 @@ public sealed class BankNewsTests(PayzoServer server)
     public async Task Once_a_bank_has_named_a_payment_nobody_believes_that_it_never_had_it()
     {
         await using var stage = Stage.Build(server);
-        var seen = new List<(string, string)>();
+        var recipient = await stage.NewPersonAsync("cloud");
+        Dictionary<string, Person> payers = [];
         foreach (var speaks in (string[])["nobody", "jasmine", "cloud"])
         {
-            var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
+            payers[speaks] = await stage.NewPersonAsync(); // all of them now: nobody links an account once the clock has moved
+        }
+
+        var seen = new List<(string, string)>();
+        foreach (var (speaks, payer) in payers)
+        {
+            await payer.Browser.UnlockAsync();
             var payment = await payer.PayAsync(recipient, 75_000);
             (stage.Messenger.Orders, stage.Messenger.Questions) = (Messenger.AnswerLost, Messenger.Lost);
             Assert.Equal("sending", await stage.TurnAsync(payment));

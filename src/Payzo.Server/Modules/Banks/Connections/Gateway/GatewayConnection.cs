@@ -31,8 +31,8 @@ namespace Payzo.Server.Modules.Banks.Connections.Gateway;
 /// </remarks>
 internal sealed partial class GatewayConnection(
     GatewaySettings gateway, IOpenIddictClientFactory transactions, IOpenIddictClientDispatcher dispatcher, OpenIddictClientService client,
-    IHttpClientFactory http, IBankingKeys keys, PublishedKeys bankKeys, [FromKeyedServices(GatewayConnection.AtTheDoor)] PublishedKeys keysAtTheDoor, SignedMessages messages, KeptMessages kept, IToldPayments payments,
-    RateLimits limits, IOptions<BanksSettings> settings, TimeProvider time, ILogger<GatewayConnection> logger) : IBankConnection
+    IHttpClientFactory http, IBankingKeys keys, PublishedKeys bankKeys, [FromKeyedServices(GatewayConnection.AtTheDoor)] PublishedKeys keysAtTheDoor,
+    SignedMessages messages, KeptMessages kept, IToldPayments payments, RateLimits limits, IOptions<BanksSettings> settings, TimeProvider time, ILogger<GatewayConnection> logger) : IBankConnection
 {
     /// <summary>The permission to see the account and to read its balance.</summary>
     public const string AccountPermission = "account";

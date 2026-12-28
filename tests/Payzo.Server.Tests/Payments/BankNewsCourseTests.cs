@@ -73,8 +73,11 @@ public sealed class BankNewsCourseTests(PayzoServer server)
     public async Task Whatever_a_bank_says_by_itself_the_payment_ends_the_same_as_in_silence()
     {
         var core = new SlowCore();
+        var database = await server.NewDatabaseAsync("payzo_news_courses");
         // Fewer questions than usual in the first minute, or this would take a few minutes.
-        await using var stage = Stage.Build(server, slow: core, controls: true, settings: ("Banks:Gateways:0:Times:AskAtFirstEvery", "00:00:15"));
+        await using var stage = Stage.Build(server, slow: core, controls: true, database: database, settings: ("Banks:Gateways:0:Times:AskAtFirstEvery", "00:00:15"));
+        // The page of the bank knows only the real time. So everybody signs up at a copy of Payzo that does too, and then goes on at this one.
+        await using var today = server.Start(settings: database);
         await WakeUpAsync(stage, core, await (await stage.NewPersonAsync()).PayAsync(await stage.NewPersonAsync("cloud"), Amount));
 
         await Randomly.CheckAsync(
@@ -84,7 +87,7 @@ public sealed class BankNewsCourseTests(PayzoServer server)
             {
                 // New people each time, and first in silence. So when a course fails, it is because of its messages, and not because an earlier one has left
                 // a payment open between the same two.
-                var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
+                var (payer, recipient) = (stage.Here(await server.NewPersonAsync(copy: today.Http)), stage.Here(await server.NewPersonAsync("cloud", today.Http)));
                 var silent = await FollowAsync(course with { Messages = [] }, stage, core, payer, recipient);
                 Assert.Equal(course.Fate switch { Fate.NeverStarts => "refused", Fate.ComesBack => "returned", _ => "completed" }, silent.State);
                 Assert.Equal(silent, await FollowAsync(course, stage, core, payer, recipient));

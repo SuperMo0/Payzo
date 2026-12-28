@@ -58,7 +58,8 @@ public sealed class BankPlacesTests
         var ended = Enumerable.Range(0, 5).Select(_ => places.TryTake("jasmine", PlaceFor.Ended)).ToList();
 
         Assert.Equal([true, true, true, false, false], ended.Select(place => place is not null));
-        Assert.Equal((["jasmine"], []), (places.FullFor(PlaceFor.Ended), places.FullFor(PlaceFor.Open)));
+        Assert.Equal(["jasmine"], places.FullFor(PlaceFor.Ended));
+        Assert.Empty(places.FullFor(PlaceFor.Open));
         Assert.Equal([true, true, true, false], Enumerable.Range(0, 4).Select(_ => places.TryTake("jasmine", PlaceFor.Open) is not null));
 
         for (var i = 0; i < 3; i++)

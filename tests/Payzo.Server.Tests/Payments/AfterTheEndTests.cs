@@ -261,6 +261,7 @@ public sealed class AfterTheEndTests(PayzoServer server)
         foreach (var (what, here, there, hereLater, thereLater, _) in cases)
         {
             Answer(here, there);
+            await payer.Browser.UnlockAsync(); // time has passed since the one before
             var payment = await payer.PayAsync(recipient, 75_000);
             await stage.TurnAsync(payment);
             Answer(hereLater, thereLater);
