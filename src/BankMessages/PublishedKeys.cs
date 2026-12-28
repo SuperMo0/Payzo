@@ -41,7 +41,8 @@ public sealed class PublishedKeys(TimeProvider time, bool isForAnybody = false)
     public async Task<IReadOnlyList<SecurityKey>> OfAsync(Uri address, string? keyId, HttpClient http, CancellationToken cancellationToken)
     {
         var side = _sides.GetOrAdd(address, _ => new());
-        // One after the other: whoever has waited here usually finds what the one before them has brought.
+        // One after the other: whoever has waited here finds what the one before them has brought, also if that is nothing.
+        var failed = side.Failed;
         await side.Turn.WaitAsync(cancellationToken);
         try
         {
@@ -54,7 +55,7 @@ public sealed class PublishedKeys(TimeProvider time, bool isForAnybody = false)
 
             var willDo = counts && (isThere || !isForAnybody);
             var wait = side.AskedAt + AskAtMostEvery - now;
-            if (wait > TimeSpan.Zero && (willDo || isForAnybody))
+            if (wait > TimeSpan.Zero && (willDo || isForAnybody || side.Failed != failed))
             {
                 return willDo ? side.Keys : throw new UnreadableKeysException(address, wait);
             }
@@ -68,7 +69,7 @@ public sealed class PublishedKeys(TimeProvider time, bool isForAnybody = false)
             }
             catch (Exception error) when (isForAnybody || !cancellationToken.IsCancellationRequested)
             {
-                side.AskedAt = now;
+                (side.AskedAt, side.Failed) = (now, side.Failed + 1);
                 if (!willDo)
                 {
                     throw new UnreadableKeysException(address, AskAtMostEvery, error);
@@ -83,7 +84,7 @@ public sealed class PublishedKeys(TimeProvider time, bool isForAnybody = false)
         }
     }
 
-    /// <summary>What we know of one other side. Only whoever has the turn reads or changes it.</summary>
+    /// <summary>What we know of one other side. Only whoever has the turn changes it.</summary>
     private sealed class OtherSide
     {
         public SemaphoreSlim Turn { get; } = new(1);
@@ -95,5 +96,8 @@ public sealed class PublishedKeys(TimeProvider time, bool isForAnybody = false)
 
         /// <summary>When we last asked, also in vain.</summary>
         public DateTimeOffset AskedAt { get; set; }
+
+        /// <summary>How many of our questions were in vain. Whoever waits for the turn sees from it whether the one before them was.</summary>
+        public int Failed { get; set; }
     }
 }

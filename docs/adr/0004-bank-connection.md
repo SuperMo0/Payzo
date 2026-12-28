@@ -153,7 +153,7 @@ It is the same signed JWT as every other message, sent with `POST` to `/api/v1/b
 
 **Strangers and the bank's keys.** A stranger can write any key id into a message, and Payzo then looks whether the bank has a new key. That happens at most once in 5 minutes, for all strangers together. **The door has a list of keys of its own** (`PublishedKeys`, twice), so nothing that happens there touches the answers to our own questions, and a payment never waits because of strangers. At the door itself, they can delay a key that is really new by 5 minutes. The bank gets 503 meanwhile, with the time that is left, and its message is taken when it comes again.
 
-**Every look for keys ends after 5 seconds,** also if the connection dies in the middle of the answer: others wait behind it. A set with more than 20 keys doesn't count, as if the bank had said nothing.
+**Every look for keys ends after 5 seconds,** also if the connection dies in the middle of the answer. Whoever needs keys of the same bank meanwhile waits behind it, and shares what it brings, also if that is nothing. A set with more than 20 keys doesn't count, as if the bank had said nothing.
 
 **Which keys a bank has signed with** goes into the audit log (ADR 0006): the fingerprint of each (RFC 7638), together with the first message that it has checked. Then a bank can't say years later that a key was never its own.
 
