@@ -86,7 +86,7 @@ internal sealed partial class PaymentNews(
             return;
         }
 
-        await sender.SendDueAsync(settings.Value.FindPartner(order.Partner), cancellationToken); // at once, because somebody may be watching
+        await sender.SendDueAsync(settings.Value.FindPartner(order.Partner), alsoAgain: false, cancellationToken); // at once, because somebody may be watching
     }
 
     /// <returns>Whether there is something new.</returns>

@@ -81,7 +81,7 @@ There is a `camt.054` for each line in an account at your bank, for money that l
 | 400 or 413 | never sends it again, and writes an error into its log. Only if the type of the problem (RFC 9457) ends with `wrong-time`, it goes on as below: look at your server's clock |
 | Anything else, or nothing within 10 seconds | sends it again after one second, two, four and so on, at most an hour |
 
-After a week it gives up, with an error in the log. A partner has asked by itself long before that. **So look for errors of `BankGateway.News` in your log.** They name the message and the partner's reference of the payment, and nothing about a person.
+New messages go first. If many have piled up while a partner was away, they follow at most four in a second. After a week it gives up, with an error in the log. A partner has asked by itself long before that. **So look for errors of `BankGateway.News` in your log.** They name the message and the partner's reference of the payment, and nothing about a person.
 
 Messages can come twice and in any order, and a partner has to live with that. If you have taken out a stolen signing key, a partner may need some minutes until it knows the new one. It says 503 meanwhile, and the messages wait.
 

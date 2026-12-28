@@ -25,6 +25,12 @@ internal sealed partial class NewsSender(
     /// <summary>How many messages one copy of the gateway brings to a partner at the same moment.</summary>
     private const int MostAtOnce = 10;
 
+    /// <summary>
+    /// How many of these at most were sent before, once a second. After a day on which a partner was away, thousands can wait. They come slowly, so that
+    /// they don't use up what the partner takes in a minute, and hold up nothing new: somebody may be watching that payment.
+    /// </summary>
+    private const int MostAgainAtOnce = 4;
+
     /// <summary>For all of the answer.</summary>
     public static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
@@ -39,38 +45,55 @@ internal sealed partial class NewsSender(
     private readonly ConcurrentDictionary<string, Road> _roads = new();
 
     /// <summary>
-    /// Sends what is due, the oldest first. A message that doesn't get there holds up no other one, so partners can't rely on the order.
+    /// Sends what is due, first what is new, and the oldest of it first. A message that doesn't get there holds up no other one, so partners can't rely on
+    /// the order.
     /// </summary>
-    public async Task SendDueAsync(PartnerSettings partner, CancellationToken cancellationToken)
+    /// <param name="alsoAgain">Whether those come along too that didn't get there before.</param>
+    public async Task SendDueAsync(PartnerSettings partner, bool alsoAgain, CancellationToken cancellationToken)
     {
         var road = _roads.GetOrAdd(partner.Id, _ => new());
-        if (!await road.Turn.WaitAsync(TimeSpan.Zero, cancellationToken))
+        var calls = Interlocked.Increment(ref road.Calls);
+        do
         {
-            return; // whoever is at it takes this along
-        }
-
-        try
-        {
-            while (time.GetUtcNow() >= road.IsClosedUntil && await SendSomeAsync(partner, road, cancellationToken))
+            if (!await road.Turn.WaitAsync(TimeSpan.Zero, cancellationToken))
             {
+                return; // whoever is at it sees that somebody has called, and takes this along
+            }
+
+            try
+            {
+                calls = Volatile.Read(ref road.Calls);
+                var isAnyLeft = true;
+                while (isAnyLeft && time.GetUtcNow() >= road.IsClosedUntil)
+                {
+                    isAnyLeft = await SendSomeAsync(partner, road, alsoAgain ? MostAgainAtOnce : 0, cancellationToken);
+                    alsoAgain = false; // the others of them a second later
+                }
+            }
+            finally
+            {
+                road.Turn.Release();
             }
         }
-        finally
-        {
-            road.Turn.Release();
-        }
+        while (calls != Volatile.Read(ref road.Calls));
     }
 
+    /// <param name="again">How many of those at most that were sent before.</param>
     /// <returns>False if nothing was due.</returns>
-    private async Task<bool> SendSomeAsync(PartnerSettings partner, Road road, CancellationToken cancellationToken)
+    private async Task<bool> SendSomeAsync(PartnerSettings partner, Road road, int again, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var (database, now) = (scope.ServiceProvider.GetRequiredService<GatewayDbContext>(), time.GetUtcNow());
         var due = await database.News.FromSql(
             $"""
-            with due as materialized (
-              select id from gateway.news where partner = {partner.Id} and try_at <= {now} order by try_at, id limit {MostAtOnce} for update skip locked)
-            update gateway.news one set tries = one.tries + 1, try_at = {now + Reserved} from due where one.id = due.id
+            with fresh as materialized (
+              select id from gateway.news where partner = {partner.Id} and try_at <= {now} and tries = 0
+              order by try_at, id limit {MostAtOnce - again} for update skip locked),
+            again as materialized (
+              select id from gateway.news where partner = {partner.Id} and try_at <= {now} and tries > 0
+              order by try_at, id limit {again} for update skip locked)
+            update gateway.news one set tries = one.tries + 1, try_at = {now + Reserved}
+            where one.id in (select id from fresh union all select id from again)
             returning one.*
             """).AsNoTracking().ToListAsync(cancellationToken);
         var later = new List<string>();
@@ -199,6 +222,9 @@ internal sealed partial class NewsSender(
     /// <summary>The way to one partner. A partner that is silent holds up only what is for itself.</summary>
     private sealed class Road
     {
+        /// <summary>How often somebody has wanted to send something. Whoever has the turn sees from it whether anybody came meanwhile.</summary>
+        public int Calls;
+
         /// <summary>One at a time sends to this partner, some messages together.</summary>
         public SemaphoreSlim Turn { get; } = new(1);
 

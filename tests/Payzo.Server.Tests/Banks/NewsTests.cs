@@ -437,7 +437,7 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
         await OrderAsync(client, payer.Token, latest, clock);
         await bank.RunAsync(Tell);
         Assert.Equal(3, partner.About(latest.Reference).Length);
-        Assert.InRange(Count(), 16, 19);
+        Assert.InRange(Count(), 15, 19);
 
         await RunForAsync(bank, clock, 4 * Second);
         Assert.Equal(30, Count());

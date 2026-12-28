@@ -30,7 +30,7 @@ internal sealed class TellPartners(GatewayDbContext database, PaymentNews news, 
         await Task.WhenAll(
         [
             .. due.Orders ? [news.LookAsync(partners, cancellationToken)] : Array.Empty<Task>(),
-            .. due.News ? partners.Select(partner => sender.SendDueAsync(settings.Value.FindPartner(partner), cancellationToken)) : [],
+            .. due.News ? partners.Select(partner => sender.SendDueAsync(settings.Value.FindPartner(partner), alsoAgain: true, cancellationToken)) : [],
         ]);
     }
 
