@@ -25,7 +25,7 @@ internal static class PushContent
     public static string Write(NotificationText text, Words words, Guid payment, Uri website, Guid? part = null) => JsonSerializer.Serialize(
         // A tag lets a newer notification take the place of an older one about the same thing.
         new Message(8030, new(
-            text.Title, text.Body, words.Language, words.Direction, part is null ? $"payment-{payment}" : $"back-{part}", new Uri(website, $"/activity/{payment}").AbsoluteUri)),
+            text.Title, text.Body, words.Language, words.Direction, $"payment-{payment}", new Uri(website, $"/activity/{payment}").AbsoluteUri)),
         Format);
 
     /// <param name="WebPush">Always 8030, for RFC 8030: it says that this is such a message.</param>

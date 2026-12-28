@@ -47,7 +47,7 @@ internal sealed class Receipts(
         }
 
         // The payer hears of money that comes back also without a receipt, as when all of a payment does.
-        var isWanted = !news.IsIncoming || await messages.HasEmailedAsync(back.PaymentId, PaymentSteps.Completed, cancellationToken);
+        var isWanted = true;
         return await TellAsync(
             back.PartId, Notice.MoneyBack, isWanted, news.At, news.BackAt,
             (words, at, backAt) =>

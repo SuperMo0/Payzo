@@ -47,7 +47,6 @@ internal static class GetArrivals
         database.Records.AsNoTracking()
             .Where(record => record.State == PaymentState.Returned
                 || (record.IsIncoming && (record.State == PaymentState.Settled || record.State == PaymentState.Completed)))
-            .Where(record => record.State == PaymentState.Returned || record.AmountBack == null)
             .OrderByDescending(record => record.ChangedAt)
             .Take(most);
 

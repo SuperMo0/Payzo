@@ -137,7 +137,7 @@ internal sealed class Records(PaymentsDbContext database, Seals seals, IPaymentA
         var settledAt = record.State == PaymentState.Settled ? record.LeftAt : null;
         return new(
             record.PaymentId, record.Number, record.IsIncoming ? PaymentDirection.In : PaymentDirection.Out, record.State,
-            record.IsIncoming ? null : record.Reason, // it could say something about the payer
+            record.Reason, // it could say something about the payer
             open.Person, record.Amount,
             record.Currency, record.IsIncoming ? null : record.Fee, open.Note,
             new(accounts.NameOf(record.Bank), open.AccountEnding), record.ApprovedAt, record.ChangedAt, record.LeftAt, record.BackAt, record.AmountBack,
