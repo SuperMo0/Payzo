@@ -146,8 +146,9 @@ public sealed class MoneyBackTests(PayzoServer server)
         Assert.Equal([Out, Completed], await stage.LedgerAsync(payment));
         Assert.Equal((("completed", null, null), ("completed", null, null), ""), (await SeesAsync(payer, payment), await SeesAsync(recipient, payment), await stage.ReportsAsync(payment)));
 
-        // In two parts there, and in one here. They are the same money all the same.
-        Answer(banks, [Left, new("back", 50_000)], [Arrived, new("away", -30_000), new("too", -20_000)]);
+        // In two parts there, and in one here. They are the same money all the same. The bank names the later one first.
+        var backAt = stage.Clock.GetUtcNow();
+        Answer(banks, [Left, new("back", 50_000)], [Arrived, new("away", -30_000, backAt), new("too", -20_000, backAt - Minute)]);
         await stage.TurnAsync(payment, Hour);
 
         Assert.Equal(
@@ -159,6 +160,7 @@ public sealed class MoneyBackTests(PayzoServer server)
         await payer.Browser.UnlockAsync();
         await recipient.Browser.UnlockAsync();
         Assert.Equal((("completed", 50_000, "other"), ("completed", 50_000, null), ""), (await SeesAsync(payer, payment), await SeesAsync(recipient, payment), await stage.ReportsAsync(payment)));
+        Assert.Equal([stage.Clock.GetUtcNow(), backAt], [await BackAtAsync(payer, payment), await BackAtAsync(recipient, payment)]); // the payer's bank says no time, so it is now
         Assert.Equal("", await stage.ReadAsync(payment, "told_at"));
     }
 
@@ -210,7 +212,9 @@ public sealed class MoneyBackTests(PayzoServer server)
             ("a part has another amount now", [Left, new("a", 10_000)], [Arrived, new("c", -10_000)], [Left, new("a", 20_000)], [Arrived, new("c", -10_000)],
                 "came-back 10000, left-again 10000 | 10000 10000 | Contradiction"),
             ("money has left twice, and one of them is back", [Left], [Arrived], [Left, new("again", -75_000), new("a", 75_000)], [Arrived], " | - - | Contradiction"),
-            ("the bank gives two lines one name", [Left], [Arrived], [Left, new("same", 10_000)], [Arrived, new("same", -10_000)], "came-back 10000, left-again 10000 | 10000 10000 | "),
+            ("each bank shows a line twice", [Left], [Arrived], [Left, new("a", 10_000), new("a", 10_000)], [Arrived, new("c", -10_000), new("c", -10_000)],
+                "came-back 10000, left-again 10000 | 10000 10000 | "),
+            ("both banks have the same name for their half", [Left], [Arrived], [Left, new("same", 10_000)], [Arrived, new("same", -10_000)], "came-back 10000, left-again 10000 | 10000 10000 | "),
         ];
         var banks = new BanksInBetween { Sends = _ => Task.FromResult(SendOutcome.Taken) };
         await using var stage = Stage.Build(server, banks: banks);
