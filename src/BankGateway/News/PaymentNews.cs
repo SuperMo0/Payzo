@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using BankGateway.CoreSystem;
 using BankGateway.Database;
 using BankGateway.Messages;
@@ -31,10 +32,16 @@ internal sealed partial class PaymentNews(
     /// <summary>How many one copy of the gateway takes at a time. It looks at all of them together, so that one without an answer holds up no other.</summary>
     private const int MostAtOnce = 20;
 
+    /// <summary>How many questions one copy asks the system of a bank at the same moment. If that hangs, people's own orders wait there too.</summary>
+    private const int MostQuestions = 10;
+
     /// <summary>How long a core system has to answer when nobody waits for it.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
 
-    /// <summary>So long another copy leaves a payment alone. If this one stops in the middle, the payment comes again then.</summary>
+    /// <summary>
+    /// So long another copy leaves a payment alone. If this one stops in the middle, or waits longer for a bank, the payment comes again then. Two that look
+    /// at the same one write each message down once.
+    /// </summary>
     private static readonly TimeSpan Reserved = TimeSpan.FromSeconds(30);
 
     private static readonly TimeSpan ShortestWait = TimeSpan.FromSeconds(1);
@@ -45,6 +52,8 @@ internal sealed partial class PaymentNews(
     /// <see cref="LookThroughDays"/>.
     /// </summary>
     private static readonly TimeSpan LooksFor = TimeSpan.FromHours(1);
+
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _questions = new();
 
     /// <summary>Looks at those payments whose time has come.</summary>
     public async Task LookAsync(string[] partners, CancellationToken cancellationToken)
@@ -100,7 +109,7 @@ internal sealed partial class PaymentNews(
     private async Task<bool> NoteAsync(PaymentOrder order, GatewayDbContext database, CancellationToken cancellationToken)
     {
         var payment = order.Open(protection);
-        // One of the two can be at a bank with another gateway. That one speaks for itself.
+        // One of the two can be at a bank with a gateway of its own. That one never saw the order, so nobody hears yet what is booked there (#59).
         string[] banks = [.. ((string[])[payment.FromBank, payment.ToBank]).Distinct().Where(bank => settings.Value.Banks.Any(one => one.Id == bank))];
         var asked = await Task.WhenAll(banks.Select(async bank => (Bank: bank, Standing: await AskAsync(order.Partner, payment, bank, cancellationToken))));
 
@@ -139,8 +148,9 @@ internal sealed partial class PaymentNews(
 
         // If the recipient's bank is here too, its own line belongs to "it has arrived". The money can be booked right between the two answers.
         var hasEnded = status == "RJCT" || (status == "ACCC" && showsArrival);
-        var isOver = asked.All(one => one.Standing is not null) && (hasEnded || now - order.ReceivedAt >= LooksFor);
-        await LookAgainAsync(database, order, NextLook(order, hasLeft: status is "ACSC" or "ACCC", isOver), cancellationToken);
+        var hasLeft = status is "ACSC" or "ACCC";
+        var isOver = asked.All(one => one.Standing is not null) && (hasEnded || (hasLeft && now - order.ReceivedAt >= LooksFor));
+        await LookAgainAsync(database, order, NextLook(order, hasLeft, isOver), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return fresh is not [];
     }
@@ -148,11 +158,13 @@ internal sealed partial class PaymentNews(
     /// <returns>What this bank says to a partner that asks now. Null if there is no answer.</returns>
     private async Task<PaymentStanding?> AskAsync(string partner, PaymentInstruction payment, string bank, CancellationToken cancellationToken)
     {
-        using var enough = new CancellationTokenSource(Patience, time);
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(enough.Token, cancellationToken);
-        await using var scope = scopes.CreateAsyncScope();
+        var questions = _questions.GetOrAdd(bank, _ => new(MostQuestions));
+        await questions.WaitAsync(cancellationToken);
         try
         {
+            using var enough = new CancellationTokenSource(Patience, time);
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(enough.Token, cancellationToken);
+            await using var scope = scopes.CreateAsyncScope();
             return await scope.ServiceProvider.GetRequiredService<PaymentOrders>().FindAsync(
                 partner, new(bank, payment.EndToEndId, payment.Uetr), other => scope.ServiceProvider.GetRequiredKeyedService<ICoreSystem>(other), stop.Token);
         }
@@ -160,6 +172,10 @@ internal sealed partial class PaymentNews(
         {
             NoAnswer(bank, payment.Uetr, partner, error.GetType().Name);
             return null;
+        }
+        finally
+        {
+            questions.Release();
         }
     }
 

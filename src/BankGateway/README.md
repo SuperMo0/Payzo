@@ -64,13 +64,13 @@ The gateway writes down each order before it calls `BookAsync`. After that the b
 
 ## Telling the partner by itself
 
-If a partner has a `MessagesAddress`, the gateway tells it what happens to its payments, so that people needn't wait for the partner's next question. **You write nothing for this.** It only needs a way out: your servers have to be allowed to reach that address over HTTPS, and to trust its certificate. If they reach the internet through a proxy, set it on the HTTP client `GatewayExtensions.MessagesClient`.
+If a partner has a `MessagesAddress`, the gateway tells it what happens to its payments, so that people needn't wait for the partner's next question. **You write nothing for this.** It only needs a way out: your servers have to be allowed to reach that address over HTTPS, and to trust its certificate. If they reach the internet through a proxy, name it in the environment variable `HTTPS_PROXY`, and what needs none in `NO_PROXY`.
 
-There is a `camt.054` for each line in an account at your bank, for money that left, arrived or came back, and a `pain.002` once a payment has its last answer (`ACCC` or `RJCT`). Each is signed like every answer and sent with `POST` as `application/jwt`.
+For payments that were ordered through this gateway, there is a `camt.054` for each line in an account at your bank, for money that left, arrived or came back, and a `pain.002` once a payment has its last answer (`ACCC` or `RJCT`). It says nothing yet about money that arrives from a bank with a gateway of its own, because it never saw that order. Each is signed like every answer and sent with `POST` as `application/jwt`.
 
-**How the gateway finds out.** It asks `FindBookingAsync` about each new payment every second at first, and then less and less often. It stops when the payment has its last answer, which is nearly always after the first question. If you know only that the money has left, it asks about 70 times in all, and stops after an hour. No order waits for this. What happens later, such as money that comes back after days, stands in `ListDayAsync`. Every five minutes the gateway reads the lists of yesterday, today and tomorrow, because it doesn't know when your day begins, and those of all days on which it wasn't running, up to a week.
+**How the gateway finds out.** It asks `FindBookingAsync` about each new payment every second at first, and then less and less often. It stops when the payment has its last answer, which is nearly always after the first question. If you know only that the money has left, it asks about 70 times in all, and stops after an hour. No order waits for this. What happens later stands in `ListDayAsync`: money that comes back after days, or that has arrived, if you learn that only then. Every five minutes the gateway reads the lists of yesterday, today and tomorrow, because it doesn't know when your day begins, and those of all days on which it wasn't running, up to a week. So if you learn more than a day or two after the booking that the money has arrived, the partner hears it only when it asks.
 
-**What that costs you.** Your system makes these lists again and again, and with 100,000 payments a day that is up to 200,000 bookings every five minutes. If this is too much, tell us. What would help is a method that gives only what you have booked since a certain moment. The gateway doesn't have it yet.
+**What that costs you.** Your system makes these lists again and again, and with 100,000 payments a day that is up to 200,000 bookings every five minutes. It has a minute for each list. About single payments, each copy of the gateway asks at most ten questions at the same moment. If this is too much, tell us. What would help is a method that gives only what you have booked since a certain moment. The gateway doesn't have it yet.
 
 **It writes each message down before it sends it,** so none is lost when the program stops or the partner is away. It signs it anew for every try, and keeps its number and its text:
 
@@ -79,9 +79,9 @@ There is a `camt.054` for each line in an account at your bank, for money that l
 | 204, or anything else that begins with 2 | is done with it |
 | 429 or 503 with `Retry-After` | sends this partner nothing more until then |
 | 400 or 413 | never sends it again, and writes an error into its log. Only if the type of the problem (RFC 9457) ends with `wrong-time`, it goes on as below: look at your server's clock |
-| Anything else, or nothing within 10 seconds | sends it again after one second, two, four and so on, at most an hour |
+| Anything else, or nothing within 10 seconds | sends it again after one second, two, four and so on, at most an hour, or when `Retry-After` says |
 
-New messages go first. If many have piled up while a partner was away, they follow at most four in a second. After a week it gives up, with an error in the log. A partner has asked by itself long before that. **So look for errors of `BankGateway.News` in your log.** They name the message and the partner's reference of the payment, and nothing about a person.
+New messages go first. If many have piled up while a partner was away, they follow at most four in a second from each copy of the gateway. After a week it gives up, with an error in the log. A partner has asked by itself long before that. **So look for errors of `BankGateway.News` in your log.** They name the message and the partner's reference of the payment, and nothing about a person. **And after you have set an address, look for the warning that messages didn't get to the partner.** A wrong address, a closed firewall or a certificate that your servers don't trust gives nothing else for a week.
 
 Messages can come twice and in any order, and a partner has to live with that. If you have taken out a stolen signing key, a partner may need some minutes until it knows the new one. It says 503 meanwhile, and the messages wait.
 
@@ -113,7 +113,7 @@ openssl req -x509 -newkey rsa:3072 -nodes -days 730 -subj "/CN=our bank, encrypt
 
 ## The two doors
 
-Customers and partners' servers come in through different addresses. The second one lets nobody in without a certificate. A program in front, such as Caddy, checks it and passes it on in the header that you name in `ClientCertificateHeader`. It has to throw away such a header from outside, and nobody may reach the gateway around it. `deploy/test-bank/Caddyfile` does both.
+Customers and partners' servers come in through different addresses. The second one lets nobody in without a certificate. A program in front, such as Caddy, checks it and passes it on in the header that you name in `ClientCertificateHeader`. It has to throw away such a header from outside, and to refuse every path with `%2F` in it: a program in front can read that as a slash, and the gateway doesn't, so somebody could get from the customers' address to what is only for servers. And nobody may reach the gateway around it. `deploy/test-bank/Caddyfile` shows all of this.
 
 ## What it writes down
 

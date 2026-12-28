@@ -12,7 +12,7 @@ namespace BankGateway.News;
 
 /// <summary>
 /// Finds what a bank has booked for a payment after the gateway has stopped looking at it, above all money that comes back days later. It reads the
-/// bank's list of each day since the last look, and lets <see cref="PaymentNews"/> look again at each payment with a line that nobody was told about.
+/// bank's list of each day since the last look, and lets <see cref="PaymentNews"/> look again at each payment of which nobody has told everything.
 /// </summary>
 /// <remarks>What was booked before the gateway began with this is no news, so the first look after an update tells nobody anything.</remarks>
 [DisallowConcurrentExecution]
@@ -23,6 +23,8 @@ internal sealed partial class LookThroughDays(
     public static readonly TimeSpan Every = TimeSpan.FromMinutes(1);
 
     private static readonly TimeSpan LookEvery = TimeSpan.FromMinutes(5);
+
+    /// <summary>For each list.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(1);
 
     public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
@@ -57,36 +59,50 @@ internal sealed partial class LookThroughDays(
             return;
         }
 
-        using var enough = new CancellationTokenSource(Patience, time);
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(enough.Token, cancellationToken);
         var core = services.GetRequiredKeyedService<ICoreSystem>(bank);
         // Each bank has a calendar of its own, whose days can begin up to 14 hours before or after ours.
         var from = look.LookedAt > now - NewsItem.CountsFor ? look.LookedAt : now - NewsItem.CountsFor;
         var (day, last) = (DateOnly.FromDateTime(from.UtcDateTime).AddDays(-1), DateOnly.FromDateTime(now.UtcDateTime).AddDays(1));
         for (; day <= last; day = day.AddDays(1))
         {
-            var lines =
+            using var enough = new CancellationTokenSource(Patience, time);
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(enough.Token, cancellationToken);
+            var news =
                 from booking in await core.ListDayAsync(day, stop.Token)
                 where partners.Contains(booking.Partner)
-                from line in AccountLine.Of(bank, booking)
-                where line.BookedAt >= look.Began
-                select (booking.Partner, booking.Reference, Topic: NewsItem.TopicOf(bank, line.Reference));
-            await LookAgainAsync([.. lines], now, stop.Token);
+                from topic in TopicsOf(bank, booking, since: look.Began)
+                select (booking.Partner, booking.Reference, topic);
+            await LookAgainAsync([.. news], now, stop.Token);
         }
 
         await database.DayLooks.Where(one => one.Bank == bank && one.LookedAt < now).ExecuteUpdateAsync(one => one.SetProperty(it => it.LookedAt, now), cancellationToken);
     }
 
-    /// <summary>For those that the gateway is looking at already, there is nothing to do.</summary>
-    private Task<int> LookAgainAsync((string Partner, string Reference, string Topic)[] lines, DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>What a partner should have heard about it by now.</summary>
+    private static IEnumerable<string> TopicsOf(string bank, Booking booking, DateTimeOffset since)
     {
-        string[] partners = [.. lines.Select(line => line.Partner)], references = [.. lines.Select(line => line.Reference)], topics = [.. lines.Select(line => line.Topic)];
-        return lines is [] ? Task.FromResult(0) : database.Database.ExecuteSqlAsync(
+        foreach (var line in AccountLine.Of(bank, booking).Where(line => line.BookedAt >= since))
+        {
+            yield return NewsItem.TopicOf(bank, line.Reference);
+        }
+
+        // The payer's bank can learn this hours later, and it adds no line.
+        if (booking.HasArrived && booking.FromBank == bank && booking.BookedAt >= since)
+        {
+            yield return NewsItem.Ending;
+        }
+    }
+
+    /// <summary>For those that the gateway is looking at already, there is nothing to do.</summary>
+    private Task<int> LookAgainAsync((string Partner, string Reference, string Topic)[] news, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        string[] partners = [.. news.Select(one => one.Partner)], references = [.. news.Select(one => one.Reference)], topics = [.. news.Select(one => one.Topic)];
+        return news is [] ? Task.FromResult(0) : database.Database.ExecuteSqlAsync(
             $"""
             update gateway.payment_orders one set look_at = {now}
             where look_at is null and (partner, reference) in (
-              select line.partner, line.reference from unnest({partners}, {references}, {topics}) as line (partner, reference, topic)
-              where not exists (select from gateway.news known where (known.partner, known.reference, known.topic) = (line.partner, line.reference, line.topic)))
+              select fresh.partner, fresh.reference from unnest({partners}, {references}, {topics}) as fresh (partner, reference, topic)
+              where not exists (select from gateway.news known where (known.partner, known.reference, known.topic) = (fresh.partner, fresh.reference, fresh.topic)))
             """, cancellationToken);
     }
 

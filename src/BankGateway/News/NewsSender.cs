@@ -46,7 +46,7 @@ internal sealed partial class NewsSender(
 
     /// <summary>
     /// Sends what is due, first what is new, and the oldest of it first. A message that doesn't get there holds up no other one, so partners can't rely on
-    /// the order.
+    /// the order. Only one without any answer does, for as long as <see cref="Patience"/>.
     /// </summary>
     /// <param name="alsoAgain">Whether those come along too that didn't get there before.</param>
     public async Task SendDueAsync(PartnerSettings partner, bool alsoAgain, CancellationToken cancellationToken)
@@ -57,7 +57,7 @@ internal sealed partial class NewsSender(
         {
             if (!await road.Turn.WaitAsync(TimeSpan.Zero, cancellationToken))
             {
-                return; // whoever is at it sees that somebody has called, and takes this along
+                return; // whoever is at it sees that somebody has called, and takes along what is new. The rest waits for the next second.
             }
 
             try

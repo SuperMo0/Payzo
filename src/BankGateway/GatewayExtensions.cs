@@ -35,8 +35,8 @@ public static class GatewayExtensions
     internal const string Audience = "bank";
 
     /// <summary>
-    /// The name of the HTTP client that brings partners what the gateway tells them by itself. A bank whose servers reach the internet only through
-    /// a program of its own sets that here: <c>services.AddHttpClient(GatewayExtensions.MessagesClient)</c>.
+    /// The name of the HTTP client that brings partners what the gateway tells them by itself. A program can put handlers around it, as the test bank
+    /// does. It must never replace the one inside, which follows no redirects: these messages have account numbers in them.
     /// </summary>
     public const string MessagesClient = "messages-to-partners";
 
