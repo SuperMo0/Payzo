@@ -36,8 +36,8 @@ internal abstract record AuditDetails([property: JsonIgnore] AuditWord What)
     public sealed record AccountRemoved(Guid Account, AuditWord Bank) : AuditDetails(new AuditWord("account-removed"));
 
     /// <summary>
-    /// Payzo saw a public key of a bank for the first time, among those that the bank publishes. The date of this record is what a bank can't deny
-    /// years later (BANK-7).
+    /// A public key that a bank publishes has checked one of its messages, for the first time. The date of this record is what a bank can't deny years
+    /// later (BANK-7).
     /// </summary>
     /// <param name="Connection">The id of the connection in the settings.</param>
     public sealed record BankKeySeen(AuditWord Connection, AuditFingerprint Key) : AuditDetails(new AuditWord("bank-key-seen"));

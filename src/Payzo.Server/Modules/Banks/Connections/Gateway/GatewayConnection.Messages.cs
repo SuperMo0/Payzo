@@ -25,7 +25,6 @@ internal sealed partial class GatewayConnection
         try
         {
             var theirKeys = await keysAtTheDoor.OfAsync(KeysAddress, SignedMessages.KeyIdOf(message), http.CreateClient(HttpClientFor(gateway.Id)), cancellationToken);
-            await seenKeys.NoteAsync(gateway.Id, theirKeys, cancellationToken);
             opened = await messages.OpenAsync(message, kind, sender: Issuer, receiver: gateway.ClientId, theirKeys);
         }
         catch (UncountedMessageException)

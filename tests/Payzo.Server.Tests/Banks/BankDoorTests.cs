@@ -270,11 +270,11 @@ public sealed class BankDoorTests(PayzoServer server)
     }
 
     /// <summary>
-    /// A bank could say years later that a key was never its own, because only Payzo has written down which keys it showed. So the first time that
-    /// Payzo sees one, that goes into the audit log, whose checkpoints give it a date (BANK-7).
+    /// A bank could say years later that a key was never its own, because only Payzo has written down which keys it had. So the first message that a key
+    /// has checked takes it into the audit log, whose checkpoints give it a date (BANK-7). A key that has checked nothing proves nothing.
     /// </summary>
     [Fact]
-    public async Task A_key_of_a_bank_goes_into_the_audit_log_when_Payzo_first_sees_it()
+    public async Task A_key_of_a_bank_goes_into_the_audit_log_with_the_first_message_that_it_has_checked()
     {
         const string name = "payzo_seen_keys";
         var database = await server.NewDatabaseAsync(name);
@@ -282,19 +282,20 @@ public sealed class BankDoorTests(PayzoServer server)
         await using var signpost = await keys.StartAsync(server.Bank);
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var (first, second) = (keys.New(), keys.New());
-        keys.Published = [first];
+        keys.Published = [first, second];
 
-        foreach (var published in (ECDsa[][])[[first], [first], [first, second]]) // and each time a server that has just started
+        var noted = new List<string>();
+        foreach (var key in (ECDsa[])[first, first, second]) // and each time a server that has just started
         {
-            keys.Published = published;
             await using var payzo = server.Start(clock, signpost.Setting, server.RedisOfItsOwn, database);
             Assert.Equal(HttpStatusCode.NoContent, (await payzo.Http.TellAsync(
-                BankNews.Sign(first, server.Bank.Address.AbsoluteUri, clock.GetUtcNow(), BankNews.MoneyMoved, About()))).Status);
+                BankNews.Sign(key, server.Bank.Address.AbsoluteUri, clock.GetUtcNow(), BankNews.MoneyMoved, About()))).Status);
+            noted.Add(await server.AskAsync("select string_agg(who || ' ' || details, ';' order by id) from admin.audit_records where what = 'bank-key-seen'", name));
         }
 
-        var records = (await server.AskAsync("select string_agg(who || ' ' || details, ';' order by id) from admin.audit_records where what = 'bank-key-seen'", name)).Split(';');
-        Assert.Equal(
-            [$$"""payzo {"connection":"test-banks","key":"{{MessageKeys.Of(first).KeyId}}"}""", $$"""payzo {"connection":"test-banks","key":"{{MessageKeys.Of(second).KeyId}}"}"""], records);
+        Assert.Equal([Record(first), Record(first), $"{Record(first)};{Record(second)}"], noted);
+
+        static string Record(ECDsa key) => $$"""payzo {"connection":"test-banks","key":"{{MessageKeys.Of(key).KeyId}}"}""";
     }
 
     /// <summary>Without its database Payzo can't keep the message, so the bank mustn't believe that Payzo has it.</summary>

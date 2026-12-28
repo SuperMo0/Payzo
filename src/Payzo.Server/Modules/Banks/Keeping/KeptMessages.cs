@@ -3,6 +3,7 @@ using BankMessages;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Payzo.Server.Modules.Admin.Contracts;
 using Payzo.Server.Modules.Banks.Keys;
 using Payzo.Server.Security;
 
@@ -30,7 +31,7 @@ internal sealed record BankMessage(
 /// Keeps the messages between Payzo and banks about payments, each locked so that nobody can open it on a server
 /// (docs/adr/0010-kept-messages.md). Never give it one about a balance: that is shown and forgotten.
 /// </summary>
-internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys keys, KeyedHash hash, TimeProvider time, ILogger<KeptMessages> logger)
+internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys keys, KeyedHash hash, IAuditLog audit, TimeProvider time, ILogger<KeptMessages> logger)
 {
     private static readonly JsonWebTokenHandler Handler = new();
 
@@ -50,7 +51,7 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
         var locked = Handler.EncryptToken(message.Signed, new EncryptingCredentials(keys.Archive, SecurityAlgorithms.RsaOAEP, SecurityAlgorithms.Aes256CbcHmacSha512));
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        var isKept = await database.Database.ExecuteSqlAsync(
+        var isNew = await database.Database.ExecuteSqlAsync(
             $"""
             insert into banks.kept_messages (sender, number, fingerprint, connection, kind, payment_id, report, checked_with, message, kept_at)
             values (
@@ -58,9 +59,14 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
               {checkedWith}::jsonb, {locked}, {time.GetUtcNow()})
             on conflict do nothing
             """,
-            cancellationToken) == 1
-            || (fingerprint is not null && await database.KeptMessages.AnyAsync(
-                one => one.Sender == envelope.Sender && one.Number == envelope.Id && one.Fingerprint == fingerprint, cancellationToken));
+            cancellationToken) == 1;
+        var isKept = isNew || (fingerprint is not null && await database.KeptMessages.AnyAsync(
+            one => one.Sender == envelope.Sender && one.Number == envelope.Id && one.Fingerprint == fingerprint, cancellationToken));
+        if (isNew && !message.IsOurs)
+        {
+            await NoteKeyAsync(message, cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
         if (!isKept)
         {
@@ -68,6 +74,24 @@ internal sealed partial class KeptMessages(BanksDbContext database, IBankingKeys
         }
 
         return isKept;
+    }
+
+    /// <summary>
+    /// The first message that a key of a bank has checked takes that key into the audit log, whose checkpoints give it a date. So a bank can't say
+    /// years later that the key was never its own (BANK-7). It is in the same transaction, so no message is kept without it.
+    /// </summary>
+    private async Task NoteKeyAsync(BankMessage message, CancellationToken cancellationToken)
+    {
+        // Worked out by us, because what the bank itself calls the key can be anything.
+        var fingerprint = new AuditFingerprint(message.CheckedWith.ComputeJwkThumbprint());
+        var isNew = await database.Database.ExecuteSqlAsync(
+            $"insert into banks.seen_keys (connection, fingerprint, seen_at) values ({message.Connection}, {fingerprint.ToString()}, {time.GetUtcNow()}) on conflict do nothing",
+            cancellationToken) == 1;
+        if (isNew)
+        {
+            await audit.AddAsync(
+                database.Database, new(AuditActor.Payzo, PaymentId: null, LedgerEntryId: null, new AuditDetails.BankKeySeen(new(message.Connection), fingerprint)), cancellationToken);
+        }
     }
 
     /// <summary>

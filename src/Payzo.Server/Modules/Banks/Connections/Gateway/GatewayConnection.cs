@@ -31,7 +31,7 @@ namespace Payzo.Server.Modules.Banks.Connections.Gateway;
 /// </remarks>
 internal sealed partial class GatewayConnection(
     GatewaySettings gateway, IOpenIddictClientFactory transactions, IOpenIddictClientDispatcher dispatcher, OpenIddictClientService client,
-    IHttpClientFactory http, IBankingKeys keys, PublishedKeys bankKeys, [FromKeyedServices(GatewayConnection.AtTheDoor)] PublishedKeys keysAtTheDoor, SeenKeys seenKeys, SignedMessages messages, KeptMessages kept, IToldPayments payments,
+    IHttpClientFactory http, IBankingKeys keys, PublishedKeys bankKeys, [FromKeyedServices(GatewayConnection.AtTheDoor)] PublishedKeys keysAtTheDoor, SignedMessages messages, KeptMessages kept, IToldPayments payments,
     RateLimits limits, IOptions<BanksSettings> settings, TimeProvider time, ILogger<GatewayConnection> logger) : IBankConnection
 {
     /// <summary>The permission to see the account and to read its balance.</summary>
@@ -483,9 +483,7 @@ internal sealed partial class GatewayConnection(
 
             var signed = await response.Content.ReadAsStringAsync(cancellationToken);
             var theirKeys = await bankKeys.OfAsync(KeysAddress, SignedMessages.KeyIdOf(signed), bankClient, cancellationToken);
-            var answer = await messages.OpenAnswerAsync(signed, question.Envelope.Id, answerKind, sender: Issuer, receiver: gateway.ClientId, theirKeys);
-            await seenKeys.NoteAsync(gateway.Id, theirKeys, cancellationToken); // it throws nothing, so the answer can't get lost here
-            return answer;
+            return await messages.OpenAnswerAsync(signed, question.Envelope.Id, answerKind, sender: Issuer, receiver: gateway.ClientId, theirKeys);
         }
         catch (HttpRequestException error) when (error.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
         {
