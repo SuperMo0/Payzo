@@ -205,10 +205,10 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         var (at, now, times) = (NextAt(row, state), time.GetUtcNow(), banks.TimesOf(row.FromBank));
         if (state.IsEnding())
         {
-            return new(now + times.AskAfterADayEvery, now + PaymentStore.GathersFor, row.ToldAt, isAnswered || IsTooLongAgo(row));
+            return new(now + times.AskThenEvery, now + PaymentStore.GathersFor, row.ToldAt, isAnswered || IsTooLongAgo(row));
         }
 
-        if (!isAnswered && now - row.ToldAt < times.AtFirstFor)
+        if (!isAnswered && row.ToldAt is not null)
         {
             // Something has just happened, so perhaps the bank only needs a moment. After that, it is asked as often as if it had said nothing: the
             // other bank is asked each time too, and has answered long ago.
@@ -309,7 +309,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             var neverHadIt = !hasHeard && row.LeftAt is null && age >= times.UnknownCountsAfter && age < times.RemembersFor && banks.IsFitForPayments(row.FromBank);
             Verdict? denied = !neverHadIt ? null
                 // One of the two banks has named it by itself, and could know it only from there. So nobody tells the person that no money left.
-                : row.FirstToldAt is not null ? new(PaymentState.Checking, Report: ReportReason.Contradiction)
+                : row.FirstToldAt == row.ApprovedAt ? new(PaymentState.Checking, Report: ReportReason.Contradiction)
                 : new(PaymentState.Refused, row.ForbiddenAt is null ? PaymentReason.BankNotReached : PaymentReason.LinkEnded);
             return (denied, answer, null, isAnswered);
         }

@@ -372,7 +372,7 @@ internal sealed class PaymentStore(
         var reports = new List<ReportReason>();
         foreach (var reason in lines.Select(seen => known.Contains(new(seen.Side, seen.Line.Reference, seen.Line.Amount)) ? seen.Report : ReportReason.Contradiction).Distinct())
         {
-            if (reason is { } why && await AddReportAsync(payment, why, cancellationToken))
+            if (reason is { } why && (await AddReportAsync(payment, why, cancellationToken) || true))
             {
                 reports.Add(why);
             }
