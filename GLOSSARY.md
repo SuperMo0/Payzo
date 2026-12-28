@@ -12,6 +12,10 @@ _Avoid_: Booking, transaction
 A payment of which a bank has said something by itself, without a question of ours. It is a hint, and only the bank's answer counts.
 _Avoid_: Notified (people are notified, see ADR 0011), confirmed
 
+**News**:
+What a bank's gateway tells a partner by itself about a payment (`src/BankGateway/News`). Once Payzo has taken it, the payment is **told**.
+_Avoid_: Event (Payzo's own, see ADR 0011), notification
+
 **Report**:
 A reason why people have to look at a payment, or at a message of a bank. There is one for each payment and reason. #48 makes a case of it. A bank's daily report is something else.
 _Avoid_: Alert, error
