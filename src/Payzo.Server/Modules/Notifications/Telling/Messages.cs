@@ -66,7 +66,7 @@ internal sealed class Messages(NotificationsDbContext database, CurrentCustomer 
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         return await database.Messages.AnyAsync(
-            message => message.PhoneId == null && (message.SentAt != null || (message.Tries > 0 && message.DroppedAt == null))
+            message => message.PhoneId != null && (message.SentAt != null || (message.Tries > 0 && message.DroppedAt == null))
                 && database.Notices.Any(notice => notice.Id == message.NoticeId && notice.AboutId == about && notice.Step == step),
             cancellationToken);
     }

@@ -182,7 +182,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             await payments.ReportAsync(row, ReportReason.CameBackAfterTheEnd, cancellationToken);
         }
 
-        await payments.SetNextAsync(row.Id, NextOf(row, row.State, began, isAnswered && !isHalf), cancellationToken);
+        await payments.SetNextAsync(row.Id, NextOf(row, row.State, began, isAnswered), cancellationToken);
     }
 
     /// <returns>The bank's answer, if there is one that counts.</returns>
