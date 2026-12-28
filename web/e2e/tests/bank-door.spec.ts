@@ -141,7 +141,11 @@ test("the address of the app doesn't lead to the door at which banks bring messa
 test("the door for banks has a port of its own, which leads nowhere else and isn't published", () => {
   // From inside of the container, because nobody else reaches it.
   const knock = (path: string, method = "--post-data=a.b.c") =>
-    ask(`http://127.0.0.1:8081${path}`, method)
+    ask(
+      `http://127.0.0.1:8081${path}`,
+      "--header=Content-Type: application/jwt",
+      method,
+    )
   expect(knock("/api/v1/bank-messages/test-banks")).toContain("400 Bad Request")
   expect(knock("/api/v1/bank-messages/no-bank")).toContain("404 Not Found")
   expect(
@@ -170,7 +174,7 @@ test("false messages for the door for banks count for the address they come from
     compose(
       ...["exec", "-T", "web", "sh", "-c"],
       `for i in $(seq ${times}); do
-        wget -S -O- --header 'X-Forwarded-For: ${address}' --post-data=a.b.c http://127.0.0.1:8081/api/v1/bank-messages/test-banks 2>&1 | grep -o 'HTTP/1.1 [0-9]*' | head -1
+        wget -S -O- --header 'Content-Type: application/jwt' --header 'X-Forwarded-For: ${address}' --post-data=a.b.c http://127.0.0.1:8081/api/v1/bank-messages/test-banks 2>&1 | grep -o 'HTTP/1.1 [0-9]*' | head -1
       done`,
     ).split("\n")
   const other = () => `203.0.113.${Math.floor(Math.random() * 254) + 1}`

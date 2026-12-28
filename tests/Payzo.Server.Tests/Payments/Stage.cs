@@ -60,6 +60,9 @@ internal sealed class Stage : IAsyncDisposable
 
     private ConcurrentQueue<Said> Told { get; init; } = new();
 
+    /// <summary>The bank whose copy this one is. People see its pages, which know only the real time.</summary>
+    private TestBankServer? Home { get; init; }
+
     public HttpClient Http => _payzo.Http;
 
     public TestBankServer Bank => _bank;
@@ -125,7 +128,7 @@ internal sealed class Stage : IAsyncDisposable
             ("Banks:Gateways:1:ServerAddress", bank.Address.AbsoluteUri),
         ];
         var name = new NpgsqlConnectionStringBuilder((database ?? all.QuietDatabase).Value).Database!;
-        var stage = new Stage(all, clock, bank, messenger, Start, banks, settings, isAgain: false, name) { Log = log, Told = told };
+        var stage = new Stage(all, clock, bank, messenger, Start, banks, settings, isAgain: false, name) { Log = log, Told = told, Home = home };
         payzo = stage.Http.BaseAddress;
         return stage;
 
@@ -157,7 +160,7 @@ internal sealed class Stage : IAsyncDisposable
     /// <param name="banks">As in <see cref="Build"/>, only for the new copy.</param>
     /// <param name="settings">All that it has besides the usual ones.</param>
     public Stage StartAgain(BanksInBetween? banks = null, params (string Name, string Value)[] settings) =>
-        new(_all, Clock, _bank, Messenger, _start, banks, settings, isAgain: true, _database) { Log = Log, Told = Told };
+        new(_all, Clock, _bank, Messenger, _start, banks, settings, isAgain: true, _database) { Log = Log, Told = Told, Home = Home };
 
     /// <summary>The same person with the same phone, whose requests go to this copy.</summary>
     public Person Here(Person person) => person with { Browser = person.Browser.Copy(Http) };
@@ -193,7 +196,7 @@ internal sealed class Stage : IAsyncDisposable
     public async Task<Person> NewPersonAsync(string bank = "jasmine")
     {
         await _all.FirstPayment;
-        return await _all.NewPersonAsync(bank, Http);
+        return await _all.NewPersonAsync(bank, Http, at: Home);
     }
 
     /// <summary>

@@ -17,13 +17,15 @@ internal static class Paying
 {
     /// <summary>Signs somebody up at a copy of the server, and links an account.</summary>
     /// <param name="called">What the bank calls them, if a test wants a certain name.</param>
-    public static async Task<Person> NewPersonAsync(this PayzoServer server, string bank = "jasmine", HttpClient? copy = null, string? called = null)
+    /// <param name="at">The bank whose pages this copy of the server sends people to, if it isn't the usual one.</param>
+    public static async Task<Person> NewPersonAsync(
+        this PayzoServer server, string bank = "jasmine", HttpClient? copy = null, string? called = null, TestBankServer? at = null)
     {
         var browser = new Browser(copy ?? server.Http);
         var phone = await browser.SignUpWithNewNumberAsync();
         if (called is null)
         {
-            Assert.Equal(HttpStatusCode.NoContent, (await browser.LinkAsync(server.Bank, bank)).Status);
+            Assert.Equal(HttpStatusCode.NoContent, (await browser.LinkAsync(at ?? server.Bank, bank)).Status);
         }
         else
         {
