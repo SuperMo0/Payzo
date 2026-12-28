@@ -72,16 +72,14 @@ internal sealed partial class GatewayConnection
         Guid? payment = null;
         try
         {
-            var (uetr, read) = NewsMessages.Open(kind, text, bank => Banks.Any(one => one.Id == bank));
-            var isOurs = await payments.TellAsync(
-                uetr,
-                order =>
-                {
-                    payment = order.Id;
-                    return read(order);
-                },
-                cancellationToken);
-            return (payment, isOurs ? null : MessageReport.UnknownPayment);
+            if (await payments.FindAsync(NewsMessages.UetrOf(kind, text), cancellationToken) is not { } told)
+            {
+                return (null, MessageReport.UnknownPayment);
+            }
+
+            payment = told.Order.Id;
+            await payments.WakeAsync(told, NewsMessages.LinesOf(kind, text, told.Order, bank => Banks.Any(one => one.Id == bank)), cancellationToken);
+            return (payment, null);
         }
         catch (AnswerDoesNotFitException)
         {

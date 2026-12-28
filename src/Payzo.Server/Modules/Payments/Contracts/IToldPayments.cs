@@ -5,18 +5,21 @@ namespace Payzo.Server.Modules.Payments.Contracts;
 /// <summary>For a bank that says by itself that something happened to a payment.</summary>
 internal interface IToldPayments
 {
-    /// <summary>
-    /// Finds the payment that a bank names, and sees to it that Payzo soon asks its banks how it stands. It ends nothing and books nothing. Only the
-    /// banks' answers to that question count (ADR 0005). All that stays of the message is that a bank knows this payment.
-    /// </summary>
     /// <param name="uetr">The reference that goes from bank to bank.</param>
-    /// <param name="read">
-    /// Gets what Payzo has ordered, and says what the message says that was booked: nothing, if it is about something else. It throws if the message
-    /// doesn't fit this payment, and then nobody asks.
-    /// </param>
-    /// <returns>False if Payzo has no such payment. The bank must never hear that.</returns>
-    Task<bool> TellAsync(Guid uetr, Func<PaymentOrder, IReadOnlyList<ToldLine>> read, CancellationToken cancellationToken);
+    /// <returns>Null if Payzo has no such payment. The bank must never hear that.</returns>
+    Task<ToldPayment?> FindAsync(Guid uetr, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sees to it that Payzo soon asks the banks of this payment how it stands. That ends nothing and books nothing: only their answers to that
+    /// question count (ADR 0005). All that stays of the message is that a bank knows this payment. Compare the message with the payment first.
+    /// </summary>
+    /// <param name="lines">What the message says that was booked. Empty if it says something else.</param>
+    Task WakeAsync(ToldPayment payment, IReadOnlyList<ToldLine> lines, CancellationToken cancellationToken);
 }
+
+/// <param name="Payer">The customer whose payment it is.</param>
+/// <param name="Order">What Payzo has ordered.</param>
+internal sealed record ToldPayment(Guid Payer, PaymentOrder Order);
 
 /// <summary>A line that a bank says it has booked. Nobody has asked it, so it is only a hint.</summary>
 /// <param name="Side">In whose account.</param>

@@ -312,20 +312,17 @@ internal sealed class PaymentStore(
     /// nobody believes any more that the payer's bank never got the payment. Two messages at the same moment count one after the other, so whoever is
     /// just asking notices both.
     /// </summary>
-    /// <param name="payment">As it was a moment ago.</param>
     /// <param name="lines">What the message says that was booked. Empty if it says something else.</param>
     /// <returns>False if it says nothing new about a payment that has ended: only what its ending was booked with. When in doubt, it is new.</returns>
-    public async Task<bool> WakeAsync(OpenPayment payment, IReadOnlyList<ToldLine> lines, CancellationToken cancellationToken)
+    public async Task<bool> WakeAsync(Guid id, IReadOnlyList<ToldLine> lines, CancellationToken cancellationToken)
     {
-        var (id, now) = (payment.Row.Id, Seals.Moment(time.GetUtcNow()));
+        var now = Seals.Moment(time.GetUtcNow());
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        // Money on its way back is always new. It goes the other way than the payment.
-        if (payment.Row.State.IsEnding() && lines is not [] && lines.All(line => line.Side == PaymentSide.Payer ? line.Amount < 0 : line.Amount > 0))
+        // Money on its way back is always new. It goes the other way than the payment. And as long as a payment has no ending, no line of it is known.
+        if (lines is not [] && lines.All(line => line.Side == PaymentSide.Payer ? line.Amount < 0 : line.Amount > 0)
+            && lines.All((await KnownLinesAsync(id, cancellationToken)).Contains))
         {
-            if (lines.All((await KnownLinesAsync(id, cancellationToken)).Contains))
-            {
-                return false;
-            }
+            return false;
         }
 
         // Of a payment that has ended, the time of its next turn means something only if a bank has spoken before.

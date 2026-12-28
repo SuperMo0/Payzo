@@ -14,11 +14,11 @@ internal sealed class ToldPayments(PaymentsDbContext database, IServiceScopeFact
     /// </summary>
     public const string UetrSetting = "payzo.payment_uetr";
 
-    public async Task<bool> TellAsync(Guid uetr, Func<PaymentOrder, IReadOnlyList<ToldLine>> read, CancellationToken cancellationToken)
+    public async Task<ToldPayment?> FindAsync(Guid uetr, CancellationToken cancellationToken)
     {
-        if (await FindAsync(uetr, cancellationToken) is not var (id, payer))
+        if (await FindRowAsync(uetr, cancellationToken) is not var (id, payer))
         {
-            return false;
+            return null;
         }
 
         await using var payers = scopes.CreateScopeFor(payer);
@@ -28,18 +28,22 @@ internal sealed class ToldPayments(PaymentsDbContext database, IServiceScopeFact
         {
             // Somebody planted or changed it. Nothing in it is worth comparing with, and nobody asks a bank about it.
             await payments.ReportAsync(row, ReportReason.BadSeal, cancellationToken);
-            return false;
+            return null;
         }
 
-        if (await payments.WakeAsync(payment, read(payment.ToOrder()), cancellationToken))
+        return new(payer, payment.ToOrder());
+    }
+
+    public async Task WakeAsync(ToldPayment payment, IReadOnlyList<ToldLine> lines, CancellationToken cancellationToken)
+    {
+        await using var payers = scopes.CreateScopeFor(payment.Payer);
+        if (await payers.ServiceProvider.GetRequiredService<PaymentStore>().WakeAsync(payment.Order.Id, lines, cancellationToken))
         {
             signal.Wake();
         }
-
-        return true;
     }
 
-    private async Task<(Guid Id, Guid Payer)?> FindAsync(Guid uetr, CancellationToken cancellationToken)
+    private async Task<(Guid Id, Guid Payer)?> FindRowAsync(Guid uetr, CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await database.Database.ExecuteSqlAsync($"select set_config({UetrSetting}, {uetr.ToString()}, true)", cancellationToken);
