@@ -153,7 +153,6 @@ public sealed class EndingTests(PayzoServer server)
     {
         await using var stage = Stage.Build(server, controls: true);
         var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
-        await stage.PayOnceAsync();
         await stage.TellBankAsync(payer, new(WaitsSeconds: seconds));
         var payment = await payer.PayAsync(recipient, 75_000);
         var before = stage.Messenger.AllOrders.Length;
@@ -182,7 +181,6 @@ public sealed class EndingTests(PayzoServer server)
     {
         await using var stage = Stage.Build(server, controls: true);
         var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
-        await stage.PayOnceAsync();
         await stage.TellBankAsync(payer, new(IsSilent: true));
         var payment = await payer.PayAsync(recipient, 75_000);
         stage.Messenger.GivesUpAfter = () => UntilAsync(async () => await stage.MoneyAsync(recipient) > AllMoney);
