@@ -1,3 +1,4 @@
+using System.IO.Pipelines;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -111,6 +112,42 @@ public sealed class PublishedKeysTests : IDisposable
         Assert.Equal(1, _bank.Asked);
     }
 
+    /// <summary>
+    /// The connection to the bank dies in the middle of its answer, and nobody says so. Whoever waits behind that question would otherwise wait for good,
+    /// also when the bank is long well again.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_answer_that_never_ends_holds_nobody_up_for_long(bool isFromAnybody)
+    {
+        var key = _bank.Publish();
+        _bank.StopsInTheMiddle = true;
+        var stuck = _keys.OfAsync(Address, key, _http, CancellationToken.None, isFromAnybody);
+
+        _clock.Advance(TimeSpan.FromSeconds(10));
+        await Assert.ThrowsAsync<UnreadableKeysException>(() => stuck.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+
+        _bank.StopsInTheMiddle = false;
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal([key], await KnownAsync(key, isFromAnybody));
+    }
+
+    /// <summary>Nobody needs so many. Each could sign a message, and each of those that do goes into the audit log for good.</summary>
+    [Fact]
+    public async Task A_set_with_very_many_keys_does_not_count()
+    {
+        var key = _bank.Publish();
+        await KnownAsync(key);
+        _bank.Publish([.. Enumerable.Range(0, 20).Select(_ => NewKey())]);
+        _clock.Advance(TimeSpan.FromMinutes(16));
+        Assert.Equal(20, (await KnownAsync(key)).Count());
+
+        _bank.Publish([.. Enumerable.Range(0, 21).Select(_ => NewKey())]);
+        _clock.Advance(TimeSpan.FromMinutes(16));
+        Assert.Equal(20, (await KnownAsync(key)).Count()); // those from before, as if the bank had said nothing
+    }
+
     private static ECDsaSecurityKey NewKey() => MessageKeys.Of(ECDsa.Create(ECCurve.NamedCurves.nistP256));
 
     private async Task<IEnumerable<string>> KnownAsync(string wanted, bool isFromAnybody = false) =>
@@ -125,6 +162,8 @@ public sealed class PublishedKeysTests : IDisposable
         public string Says { get; set; } = "";
 
         public Action? WhenAsked { get; set; }
+
+        public bool StopsInTheMiddle { get; set; }
 
         public string Publish()
         {
@@ -141,7 +180,7 @@ public sealed class PublishedKeysTests : IDisposable
             Asked++;
             WhenAsked?.Invoke();
             cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent(Says) });
+            return Task.FromResult(new HttpResponseMessage(Status) { Content = StopsInTheMiddle ? new StreamContent(new Pipe().Reader.AsStream()) : new StringContent(Says) });
         }
     }
 }

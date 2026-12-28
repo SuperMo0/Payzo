@@ -106,6 +106,26 @@ internal static class BankNews
     public static async Task<string> KeptOfAsync(this Stage stage, string jwt) =>
         await stage.AskAsync($"select concat_ws(' ', coalesce(report, 'fits'), payment_id) from banks.kept_messages where number = '{NumberOf(jwt)}'") is { Length: > 0 } row ? row : "nothing";
 
+    /// <summary>
+    /// Lets some time pass, and takes care of the payment whenever Payzo wants to, as its own loop would.
+    /// </summary>
+    /// <param name="bank">Only the questions to this one count, or those to both.</param>
+    /// <returns>How often a bank was asked meanwhile.</returns>
+    public static async Task<int> AskedForAsync(this Stage stage, Guid payment, TimeSpan time, string? bank = null)
+    {
+        var (before, ends) = (Asked(), stage.Clock.GetUtcNow() + time);
+        while (await stage.AskAsync($"select state in ('sending', 'checking', 'settled') or told_at is not null from payments.payments where id = '{payment}'") == "True"
+            && await stage.NextAsync(payment) is var next && next < ends)
+        {
+            await stage.TurnAsync(payment, next > stage.Clock.GetUtcNow() ? next - stage.Clock.GetUtcNow() : TimeSpan.Zero);
+        }
+
+        stage.Clock.Advance(ends - stage.Clock.GetUtcNow());
+        return Asked() - before;
+
+        int Asked() => stage.Messenger.AllQuestions.Count(question => bank is null || PaymentQuestion.Read(question).Bank == bank);
+    }
+
     private static string Lira(long hundredths) => (hundredths / 100m).ToString("0.00", CultureInfo.InvariantCulture);
 }
 

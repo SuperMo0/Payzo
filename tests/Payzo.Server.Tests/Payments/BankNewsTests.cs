@@ -238,6 +238,82 @@ public sealed class BankNewsTests(PayzoServer server)
     }
 
     /// <summary>
+    /// The recipient's bank says that the money has arrived, and then answers nothing. Payzo doesn't forget that. But the payer's bank, which answers
+    /// everything, must not pay for it: it is asked a few times more in the first minute, and then as often as if nobody had spoken.
+    /// </summary>
+    [Fact]
+    public async Task A_bank_that_speaks_and_then_is_silent_costs_the_other_one_only_a_few_questions()
+    {
+        await using var stage = Stage.Build(server, controls: true, settings:
+            [("Banks:Gateways:0:Times:AskAtFirstEvery", "00:00:10"), ("Banks:Gateways:0:Times:AskThenEvery", "00:30:00"), ("Banks:Gateways:0:Times:AskAfterADayEvery", "06:00:00")]);
+        var (_, recipient, payment) = await SettledAsync(stage);
+        Assert.Equal("settled", await stage.TurnAsync(payment, TimeSpan.FromDays(2))); // by now, Payzo asks once a day
+        stage.Messenger.UnreachableBank = "cloud";
+        Assert.Equal(HttpStatusCode.NoContent, (await stage.Http.TellAsync(
+            stage.Sign(server, BankNews.MoneyMoved, BankNews.Write(await stage.ArrivedAsync(server, payment, recipient))))).Status);
+
+        Assert.Equal(7, await stage.AskedForAsync(payment, Minute + (10 * Second), "jasmine")); // here every ten seconds
+        Assert.Equal(6, await stage.AskedForAsync(payment, TimeSpan.FromDays(6), "jasmine"));
+        Assert.NotEqual("", await stage.ReadAsync(payment, "told_at"));
+        Assert.Equal(3, await stage.AskedForAsync(payment, TimeSpan.FromDays(3), "jasmine")); // it goes on after the week, as always
+        Assert.Equal(("settled", ""), (await stage.StateAsync(payment), await stage.ReadAsync(payment, "told_at")));
+    }
+
+    /// <summary>
+    /// The bank has the order, and none of its answers reaches Payzo. Then it loses its books, and says that it never had the payment. Payzo believes
+    /// that, and the person reads that no money left. But if one of the two banks has named this payment in a message, somebody did have it. Then nobody says
+    /// "not sent", or the person would pay again, and people look at it. That is all: Payzo sends the payment and asks about it as before.
+    /// </summary>
+    [Fact]
+    public async Task Once_a_bank_has_named_a_payment_nobody_believes_that_it_never_had_it()
+    {
+        await using var stage = Stage.Build(server);
+        var seen = new List<(string, string)>();
+        foreach (var speaks in (string[])["nobody", "jasmine", "cloud"])
+        {
+            var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
+            var payment = await payer.PayAsync(recipient, 75_000);
+            (stage.Messenger.Orders, stage.Messenger.Questions) = (Messenger.AnswerLost, Messenger.Lost);
+            Assert.Equal("sending", await stage.TurnAsync(payment));
+            await TellAsync(stage, payment, payer, recipient, speaks);
+            var (orders, questions) = (stage.Messenger.AllOrders.Length, stage.Messenger.AllQuestions.Length);
+            Assert.Equal("sending", await stage.TurnAsync(payment, 2 * Second));
+            Assert.Equal((orders + 1, questions + 1), (stage.Messenger.AllOrders.Length, stage.Messenger.AllQuestions.Length));
+
+            await ForgetAsync(server, stage, payment);
+            await stage.AskedForAsync(payment, 20 * Minute);
+            seen.Add((speaks, $"{await stage.StateAsync(payment)} {await stage.ReportsAsync(payment)}"));
+            Assert.True(stage.Log.All.Count(line => line.StartsWith($"Payment {payment} needs people", StringComparison.Ordinal)) <= 2); // each reason once
+        }
+
+        Assert.Equal([("nobody", "refused "), ("jasmine", "checking Contradiction NoAnswer"), ("cloud", "checking Contradiction NoAnswer")], seen);
+    }
+
+    /// <summary>"I don't know it" is on its way to Payzo, and at this very moment the other bank says that the money is there.</summary>
+    [Fact]
+    public async Task A_bank_that_names_a_payment_at_the_last_moment_is_heard_too()
+    {
+        await using var stage = Stage.Build(server);
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
+        var payment = await payer.PayAsync(recipient, 75_000);
+        (stage.Messenger.Orders, stage.Messenger.Questions) = (Messenger.AnswerLost, Messenger.Lost);
+        Assert.Equal("sending", await stage.TurnAsync(payment));
+        await ForgetAsync(server, stage, payment);
+        await stage.AskedForAsync(payment, 15 * Minute);
+        stage.Messenger.Questions = async (bring, _) =>
+        {
+            var answer = await bring();
+            stage.Messenger.Questions = Messenger.Through;
+            await TellAsync(stage, payment, payer, recipient, "cloud");
+            return answer;
+        };
+
+        Assert.Equal("checking", await stage.TurnAsync(payment));
+        Assert.Equal("checking", await stage.TurnAsync(payment, Minute));
+        Assert.Equal("Contradiction NoAnswer", await stage.ReportsAsync(payment));
+    }
+
+    /// <summary>
     /// This is what people get out of it. The server's own loop takes care of the payment, and would ask again only in a minute. The bank says that
     /// something happened, and a moment later the payer reads how it ended.
     /// </summary>
@@ -264,6 +340,18 @@ public sealed class BankNewsTests(PayzoServer server)
             BankNews.Sign(bankKey, server.Bank.Address.AbsoluteUri, DateTimeOffset.UtcNow, BankNews.MoneyMoved, BankNews.Write(line)))).Status);
 
         await payer.UntilAsync(payment, "completed"); // it waits for 20 seconds at most
+    }
+
+    /// <summary>One of the two banks says something true about the payment: how it stands, or that the money has arrived.</summary>
+    private async Task TellAsync(Stage stage, Guid payment, Person payer, Person recipient, string bank)
+    {
+        var message = bank switch
+        {
+            "jasmine" => stage.Sign(server, BankNews.Status, await stage.StatusOfAsync(payment, payer, recipient, "ACSC")),
+            "cloud" => stage.Sign(server, BankNews.MoneyMoved, BankNews.Write(await stage.ArrivedAsync(server, payment, recipient))),
+            _ => null,
+        };
+        Assert.True(message is null || (await stage.Http.TellAsync(message)).Status == HttpStatusCode.NoContent);
     }
 
     /// <summary>A payment whose money has left, and of which neither bank says that it arrived.</summary>

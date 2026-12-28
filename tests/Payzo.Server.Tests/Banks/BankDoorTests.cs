@@ -1,9 +1,13 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using BankMessages;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Payzo.Server.Tests.Payments;
 
@@ -185,13 +189,84 @@ public sealed class BankDoorTests(PayzoServer server)
         Assert.Equal(before + 1, keys.Asked);
 
         keys.Published = [first, second];
+        clock.Advance(2 * Minute);
         Assert.Equal(HttpStatusCode.NoContent, (await TellAsync(first)).Status);
-        Assert.Equal(HttpStatusCode.BadRequest, (await TellAsync(second)).Status);
-        clock.Advance(5 * Minute);
+        var said = await TellAsync(second); // the bank isn't told that its signature is wrong, because nobody has looked
+        Assert.Equal((HttpStatusCode.ServiceUnavailable, "try-again", 3 * Minute), (said.Status, said.Problem, said.ComesAgainAfter));
+        clock.Advance(3 * Minute);
         Assert.Equal(HttpStatusCode.NoContent, (await TellAsync(second)).Status);
         Assert.Equal(before + 2, keys.Asked);
 
         Task<Told> TellAsync(ECDsa key) => payzo.Http.TellAsync(BankNews.Sign(key, server.Bank.Address.AbsoluteUri, clock.GetUtcNow(), BankNews.MoneyMoved, About()));
+    }
+
+    /// <summary>
+    /// While the bank doesn't say which keys it has, nobody can check anything. Strangers would otherwise have no limit just then. The bank itself
+    /// hears when it makes sense to come again.
+    /// </summary>
+    [Fact]
+    public async Task What_nobody_can_check_now_counts_for_whoever_brought_it()
+    {
+        using var keys = new KeysOfBank { IsSilent = true };
+        await using var signpost = await keys.StartAsync(server.Bank);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var payzo = server.Start(clock, signpost.Setting, ("Banks:MostFalseMessagesAMinute", "3"), server.RedisOfItsOwn);
+        using var stranger = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+        var heard = new List<(HttpStatusCode, TimeSpan?)>();
+        for (var i = 0; i < 4; i++)
+        {
+            var said = await payzo.Http.TellAsync(BankNews.Sign(stranger, server.Bank.Address.AbsoluteUri, clock.GetUtcNow(), BankNews.MoneyMoved, About()), from: "203.0.113.8");
+            heard.Add((said.Status, said.Status == HttpStatusCode.ServiceUnavailable ? said.ComesAgainAfter : null));
+        }
+
+        var later = (HttpStatusCode.ServiceUnavailable, (TimeSpan?)(5 * Minute));
+        Assert.Equal([later, later, later, (HttpStatusCode.TooManyRequests, null)], heard);
+    }
+
+    /// <summary>
+    /// The connection breaks while Payzo reads the message, again and again. That is nobody's mistake but that of whoever brought it. If each of them
+    /// were an error of ours, strangers could fill the log, and would have no limit.
+    /// </summary>
+    [Fact]
+    public async Task Whoever_hangs_up_in_the_middle_leaves_no_line_in_the_log_and_uses_up_a_try()
+    {
+        const string address = "203.0.113.9";
+        await using var stage = Stage.Build(server, settings: [("Banks:MostFalseMessagesAMinute", "5"), server.RedisOfItsOwn]);
+
+        // What the bank has signed uses up no try, so it only shows whether one is left.
+        for (var i = 0; (await stage.Http.TellAsync(stage.Sign(server, BankNews.MoneyMoved, About()), from: address)).Status != HttpStatusCode.TooManyRequests; i++)
+        {
+            Assert.True(i < 20, "Whoever hangs up can try as often as they want.");
+            using var connection = new Socket(SocketType.Stream, ProtocolType.Tcp);
+            await connection.ConnectAsync(stage.Http.BaseAddress!.Host, stage.Http.BaseAddress.Port, Cancelled);
+            await connection.SendAsync(
+                Encoding.ASCII.GetBytes($"POST /api/v1/bank-messages/test-banks HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/jwt\r\nX-Forwarded-For: {address}\r\nContent-Length: 5000\r\n\r\nabc"), Cancelled);
+            await Task.Delay(100, Cancelled); // until Payzo waits for the rest
+            connection.LingerState = new(enable: true, seconds: 0); // it isn't a goodbye, but a broken connection
+        }
+
+        Assert.DoesNotContain(stage.Log.All, line => line.Contains("couldn't be taken", StringComparison.Ordinal));
+    }
+
+    /// <summary>What isn't signed by the bank costs nothing but the check of that, also while something of ours doesn't work.</summary>
+    [Fact]
+    public async Task Strangers_leave_no_line_in_the_log_also_while_the_database_is_away()
+    {
+        var log = new LogLines();
+        await using var payzo = server.StartWith(
+            services => services.AddSingleton<ILoggerProvider>(log), settings: [("ConnectionStrings:Payzo", "Host=127.0.0.1;Port=1;Database=payzo;Username=payzo_app"), server.RedisOfItsOwn]);
+        using var stranger = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var bank = Stage.BankKeyOf(server);
+
+        for (var i = 0; i < 3; i++)
+        {
+            var said = await payzo.Http.TellAsync(BankNews.Sign(
+                stranger, server.Bank.Address.AbsoluteUri, DateTimeOffset.UtcNow, BankNews.MoneyMoved, About(), change: (header, _) => header["kid"] = MessageKeys.Of(bank).KeyId));
+            Assert.Equal((HttpStatusCode.BadRequest, "not-from-this-bank"), (said.Status, said.Problem));
+        }
+
+        Assert.DoesNotContain(log.All, line => line.Contains("test-banks", StringComparison.Ordinal));
     }
 
     /// <summary>

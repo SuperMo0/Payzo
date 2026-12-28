@@ -64,6 +64,27 @@ public sealed class UncountedAnswerTests(PayzoServer server)
     }
 
     /// <summary>
+    /// It is kept as the bank's word. So the key that checked it has to be in the audit log too, or the bank could say one day that it never had such a
+    /// key (BANK-7).
+    /// </summary>
+    [Fact]
+    public async Task The_key_of_an_answer_with_the_wrong_time_is_written_down_too()
+    {
+        await using var stage = Stage.Build(server, database: await server.NewDatabaseAsync("payzo_key_with_wrong_time"));
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var payment = await payer.PayAsync(recipient, 75_000);
+        stage.Messenger.OnEnvelopes = (_, claims) => MoveTime(claims, minutes: -60);
+        Assert.Equal("0", await KeysAsync());
+
+        await stage.TurnAsync(payment);
+
+        Assert.Equal((QuestionAnswer, "WrongTime"), (await KindsAsync(stage, payment)).Last(one => one.Kind == QuestionAnswer));
+        Assert.Equal("1", await KeysAsync());
+
+        Task<string> KeysAsync() => stage.AskAsync("select count(*) from admin.audit_records where what = 'bank-key-seen'");
+    }
+
+    /// <summary>
     /// "I don't know it" with the wrong time counts for nothing at all: it doesn't end the payment, and it doesn't show that the bank has it
     /// either. Once the bank's clock is right again, the same words count.
     /// </summary>
