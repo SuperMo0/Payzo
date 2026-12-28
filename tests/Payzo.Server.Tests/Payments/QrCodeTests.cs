@@ -151,43 +151,51 @@ public sealed class QrCodeTests(PayzoServer server)
     /// The checksum has no key, so anybody can make a good one. What stands in a code beside the id is only ever what Payzo writes: an app
     /// that doesn't know what something means must not pay as if it weren't there.
     /// </summary>
-    [Theory]
-    [InlineData("5905Payzo", "5905Pazyo")] // another name
-    [InlineData("5905Payzo", "5914Sara Al-Khatib")]
-    [InlineData("5303760", "5303840")] // dollars
-    [InlineData("5802SY", "54041.505802SY")] // an amount
-    [InlineData("010211", "010212")] // for one payment only
-    [InlineData("5802SY", "5802SY5802SY")] // the same thing twice
-    [InlineData("6002SY", "6002SY6100")] // something without a value
-    [InlineData("6002SY", "6002SY9104abcd")] // something of somebody else's
-    [InlineData("000201010211", "010211000201")] // another order
-    [InlineData("2662", "2762")] // another place
-    public async Task An_edited_code_with_a_good_checksum_is_refused_too(string before, string after)
+    [Fact]
+    public async Task An_edited_code_with_a_good_checksum_is_refused_too()
     {
         var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
         var code = await recipient.Browser.QrCodeAsync();
-        Assert.Contains(before, code, StringComparison.Ordinal);
 
-        var edited = QrCodes.WithGoodChecksum(code.Replace(before, after, StringComparison.Ordinal));
-
-        var answer = await payer.Browser.ScanAsync(edited);
-        Assert.Equal((HttpStatusCode.BadRequest, "damaged-code"), (answer.Status, answer.Problem));
+        foreach (var (before, after) in ((string, string)[])
+            [
+                ("5905Payzo", "5905Pazyo"), // another name
+                ("5905Payzo", "5914Sara Al-Khatib"),
+                ("5303760", "5303840"), // dollars
+                ("5802SY", "54041.505802SY"), // an amount
+                ("010211", "010212"), // for one payment only
+                ("5802SY", "5802SY5802SY"), // the same thing twice
+                ("6002SY", "6002SY6100"), // something without a value
+                ("6002SY", "6002SY9104abcd"), // something of somebody else's
+                ("000201010211", "010211000201"), // another order
+                ("2662", "2762"), // another place
+            ])
+        {
+            Assert.Contains(before, code, StringComparison.Ordinal);
+            var answer = await payer.Browser.ScanAsync(QrCodes.WithGoodChecksum(code.Replace(before, after, StringComparison.Ordinal)));
+            Assert.Equal((after, HttpStatusCode.BadRequest, "damaged-code"), (after, answer.Status, answer.Problem));
+        }
     }
 
-    [Theory]
-    [InlineData("https://payzo.example/pay")]
-    [InlineData("WIFI:T:WPA;S:Home;P:secret;;")]
-    [InlineData("0002")]
-    [InlineData("سلمى \uD83D\uDE00")]
-    // EMVCo's own example: a good code, of another payment service.
-    [InlineData("00020101021229300012D156000000000510A93FO3230Q31280012D15600000001030812345678520441115802CN5914BEST TRANSPORT6007BEIJING64200002ZH0104最佳运输0202北京540523.7253031565502016233030412340603***0708A60086670902ME91320016A0112233449988770708123456786304A13A")]
-    public async Task A_code_of_somebody_else_than_Payzo_is_refused(string code)
+    [Fact]
+    public async Task A_code_of_somebody_else_than_Payzo_is_refused()
     {
         var payer = await server.NewPersonAsync();
 
-        foreach (var answer in (Answer[])[await payer.Browser.ScanAsync(code), await payer.PrepareWithCodeAsync(code, 100)])
+        foreach (var code in (string[])
+            [
+                "https://payzo.example/pay",
+                "WIFI:T:WPA;S:Home;P:secret;;",
+                "0002",
+                "سلمى \uD83D\uDE00",
+                // EMVCo's own example: a good code, of another payment service.
+                "00020101021229300012D156000000000510A93FO3230Q31280012D15600000001030812345678520441115802CN5914BEST TRANSPORT6007BEIJING64200002ZH0104最佳运输0202北京540523.7253031565502016233030412340603***0708A60086670902ME91320016A0112233449988770708123456786304A13A",
+            ])
         {
-            Assert.Equal((HttpStatusCode.BadRequest, "not-a-payzo-code"), (answer.Status, answer.Problem));
+            foreach (var answer in (Answer[])[await payer.Browser.ScanAsync(code), await payer.PrepareWithCodeAsync(code, 100)])
+            {
+                Assert.Equal((code, HttpStatusCode.BadRequest, "not-a-payzo-code"), (code, answer.Status, answer.Problem));
+            }
         }
     }
 

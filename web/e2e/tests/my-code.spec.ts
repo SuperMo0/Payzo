@@ -130,6 +130,33 @@ test("sharing gives the phone a picture with my code, and closing its menu is no
   await expect(other.getByRole("alert")).toHaveCount(0)
 })
 
+test("a tap before the picture is ready isn't lost", async ({ page }) => {
+  await signUp(page)
+  await withCode(page)
+  await playShareMenu(page, "takes it")
+  await page.addInitScript(() => {
+    const isReady = new Promise<FontFace[]>((resolve) => {
+      Object.assign(window, {
+        lettersCome: () => {
+          resolve([])
+        },
+      })
+    })
+    FontFaceSet.prototype.load = () => isReady
+  })
+  await page.goto("/receive")
+
+  await button(page, "مشاركة رمزي").tap()
+  await expect(button(page, "مشاركة رمزي")).toHaveAttribute("aria-busy")
+  expect(await shared(page)).toEqual([])
+  await page.evaluate(() => {
+    ;(window as unknown as { lettersCome: () => void }).lettersCome()
+  })
+
+  await expect.poll(() => shared(page)).toHaveLength(2)
+  await expect(button(page, "مشاركة رمزي")).toBeEnabled()
+})
+
 test("sharing that fails says so", async ({ page }) => {
   await signUp(page)
   await withCode(page)
@@ -240,7 +267,7 @@ test("whoever has no bank yet links one first", async ({ page }) => {
 })
 
 withServer(
-  "my code shows without a connection for as long as the app stays open, and then says what helps",
+  "my code shows without a connection for as long as the app stays open",
   async ({ page, server }) => {
     await withCode(page)
     await page.goto(`${server.url}/receive`)
@@ -271,6 +298,28 @@ withServer(
     })
     expect(kept).not.toContain("qr-code")
     expect(kept).not.toContain(SOME_CODE)
+  },
+)
+
+withServer(
+  "without a connection the first time, my code says what helps, and comes with it",
+  async ({ page, server }) => {
+    await withCode(page)
+    await page.goto(server.url)
+    await expect(page.getByRole("link", { name: "استلام" })).toBeVisible()
+    server.reachable = false
+    await page.route(MY_CODE, (route) => route.abort())
+
+    await page.getByRole("link", { name: "استلام" }).tap()
+    await expect(
+      page.getByRole("heading", { name: "يحتاج رمزك إلى الإنترنت أول مرة" }),
+    ).toBeVisible()
+    await expect(code(page)).toHaveCount(0)
+
+    server.reachable = true
+    await withCode(page)
+    await button(page, "حاول مرة أخرى").tap()
+    await expect(code(page)).toBeVisible()
   },
 )
 

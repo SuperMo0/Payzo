@@ -4,12 +4,13 @@ import { currencySign, formatAmount } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
 import { Sheet } from "@payzo/ui/sheet"
 import { Download, Share } from "lucide-react"
-import { useEffect, useEffectEvent, useRef, useState } from "react"
+import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 import type { PaymentDetails } from "@/shared/api/generated/model"
 import { useMoney } from "@/shared/money"
-import { canShare, fileOf, sharePicture } from "@/shared/picture"
+import { canShare, fileOf } from "@/shared/picture"
 import { recordError } from "@/shared/telemetry/record-error"
+import { usePicture } from "@/shared/use-picture"
 import { drawReceipt, type Receipt } from "./receipt"
 import "./outcome-words"
 
@@ -40,33 +41,11 @@ function Preview({ payment, payer }: ReceiptProps) {
   const { t } = useTranslation()
   const receipt = useReceipt(payment, payer)
   const canvas = useRef<HTMLCanvasElement>(null)
-  /** Ready before the tap: a browser lets a page share only right after one. */
-  const [file, setFile] = useState<File>()
-  const [failed, setFailed] = useState(false)
-
-  const draw = async () => {
-    try {
-      await drawReceipt(canvas.current!, receipt)
-      setFile(await fileOf(canvas.current!, FILE))
-    } catch (error) {
-      recordError(error)
-      setFailed(true)
-    }
-  }
-  const drawFirst = useEffectEvent(draw)
-  useEffect(() => void drawFirst(), [])
-
-  const isShareable = !!file && canShare(file)
-  const share = async () => {
-    setFailed(false)
-    if (!file) return draw() // it failed before
-    try {
-      await sharePicture(file)
-    } catch (error) {
-      recordError(error)
-      setFailed(true)
-    }
-  }
+  const { share, isBusy, hasFailed } = usePicture(async () => {
+    await drawReceipt(canvas.current!, receipt)
+    return fileOf(canvas.current!, FILE)
+  })
+  const isShareable = canShare()
 
   return (
     <>
@@ -77,13 +56,17 @@ function Preview({ payment, payer }: ReceiptProps) {
         className="w-full rounded-field border border-line"
       />
       <p className="mt-3 px-1 text-sm text-muted">{t("receipt.hidden")}</p>
-      {failed ? (
+      {hasFailed ? (
         <p role="alert" className="mt-2 px-1 font-bold text-danger">
           {t("receipt.failed")}
         </p>
       ) : null}
-      <Button wide className="mt-4" onClick={() => void share()}>
-        {isShareable ? <Share aria-hidden /> : <Download aria-hidden />}
+      <Button wide className="mt-4" busy={isBusy} onClick={() => void share()}>
+        {isBusy ? null : isShareable ? (
+          <Share aria-hidden />
+        ) : (
+          <Download aria-hidden />
+        )}
         {t(isShareable ? "receipt.share" : "receipt.save")}
       </Button>
     </>

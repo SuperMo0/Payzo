@@ -79,7 +79,7 @@ It's written in C++, a language that browsers don't speak. A translation called 
 
 1. Open the demo in two windows, one of them private. Sign up in both, and link a test account in each.
 2. Tap **Receive** in the first. Save the picture of your code.
-3. Tap **Scan** in the second, then **A picture**, and choose it. Whose name is there?
+3. Tap **Scan** in the second, then **From a picture**, and choose it. Whose name is there?
 4. Send something, and keep an eye on the first window.
 5. Now with your phone: open Scan on it, and aim it at the code on your computer. Then aim it at the code on a parcel or a menu.
 6. Read your own code with the normal camera of your phone. You'll see the row of drawers from above. Can you find the 760?

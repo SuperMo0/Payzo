@@ -18,4 +18,4 @@ _Avoid_: OTP, password
 
 **Scanning**:
 Reading a **QR code** with the camera, or from a picture on the phone, and asking the server whose it is.
-_Avoid_: Reading, capturing
+_Avoid_: Capturing

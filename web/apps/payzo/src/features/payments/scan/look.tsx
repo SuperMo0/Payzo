@@ -1,4 +1,5 @@
 import { Button, buttonStyle } from "@payzo/ui/button"
+import { useDocumentVisibility } from "@mantine/hooks"
 import { useFocusOnContentAfter } from "@payzo/ui/lib/focus"
 import { Link } from "@tanstack/react-router"
 import { Image, Smartphone } from "lucide-react"
@@ -14,8 +15,6 @@ import "./scan.css"
 
 type Problem = CameraError["problem"] | "noReader"
 
-const isInFront = () => document.visibilityState === "visible"
-
 /** The camera with a frame to aim at. For whoever can't use it, there are two other ways to the same person. */
 export function Look({ onCode }: { onCode: (code: string) => void }) {
   const { t } = useTranslation()
@@ -27,7 +26,12 @@ export function Look({ onCode }: { onCode: (code: string) => void }) {
   const [said, setSaid] = useState<string>()
   const [step, setStep] = useState<"asking" | "on" | "ready">("asking")
   const [problem, setProblem] = useState<Problem>()
-  const [isSeen, setSeen] = useState(isInFront)
+  const isSeen = useDocumentVisibility() === "visible"
+  const [wasSeen, setWasSeen] = useState(isSeen)
+  if (isSeen !== wasSeen) {
+    setWasSeen(isSeen)
+    if (isSeen) setProblem(undefined) // they can have allowed it meanwhile
+  }
   const isOn = isSeen && !problem
 
   const hear = (texts: string[]) => {
@@ -55,16 +59,6 @@ export function Look({ onCode }: { onCode: (code: string) => void }) {
       setStep("asking")
     }
   }, [isOn])
-  useEffect(() => {
-    const onChange = () => {
-      setSeen(isInFront())
-      if (isInFront()) setProblem(undefined) // they can have allowed it meanwhile
-    }
-    document.addEventListener("visibilitychange", onChange)
-    return () => {
-      document.removeEventListener("visibilitychange", onChange)
-    }
-  }, [])
 
   return (
     <div ref={place} className="flex grow flex-col gap-2">
@@ -134,19 +128,16 @@ const Frame = () => (
 /** Why there is no camera, and what helps, in the words of the phone. */
 function WhatHelps({ problem }: { problem: Problem }) {
   const { t } = useTranslation()
-  const isApple = isOnApplePhone()
   return (
     <>
       <h2 className="text-xl">{t(`scan.${problem}.title`)}</h2>
       <p className="mt-2 max-w-xs text-muted">
         {problem === "notAllowed"
           ? t(
-              isInstalled()
-                ? isApple
-                  ? "scan.notAllowed.inAppOnApple"
-                  : "scan.notAllowed.inApp"
-                : isApple
-                  ? "scan.notAllowed.inBrowserOnApple"
+              isOnApplePhone()
+                ? "scan.notAllowed.onApple"
+                : isInstalled()
+                  ? "scan.notAllowed.inApp"
                   : "scan.notAllowed.inBrowser",
             )
           : t(`scan.${problem}.text`)}

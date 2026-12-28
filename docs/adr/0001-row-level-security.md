@@ -6,7 +6,7 @@ EF Core sets the customer when a transaction starts, and refuses a query outside
 
 ## The four other doors
 
-Two questions come before anybody knows who the customer is, and a third is about somebody else. Each has a policy that shows one row, for reading only, to a transaction that already knows a secret about it. Neither can list anything.
+Two questions come before anybody knows who the customer is, and a third is about somebody else. Each has a policy that shows one row, for reading only, to a transaction that already knows a secret about it. None of them can list anything.
 
 - **Who has this number?** `sign_in` on `customers` shows the row with the keyed hash in `payzo.phone_lookup`.
 - **Whose cookie is this?** `session_key` on `sessions` shows the row with the hash in `payzo.session_key_hash`.

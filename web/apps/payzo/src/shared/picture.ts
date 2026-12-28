@@ -74,10 +74,11 @@ export async function fileOf(canvas: HTMLCanvasElement, name: string) {
   return new File([picture], name, { type: picture.type })
 }
 
-/** Not in every browser, although the types say so. */
-export function canShare(file: File) {
+/** Whether the phone has a menu that takes such a picture. Not every browser can say it, although the types say so. */
+export function canShare() {
   const phone = navigator as Partial<Navigator>
-  return phone.canShare?.({ files: [file] }) ?? false
+  const some = new File([], "payzo.png", { type: "image/png" })
+  return phone.canShare?.({ files: [some] }) ?? false
 }
 
 /** For a browser that has nothing to share with, such as one on a computer. */
@@ -97,7 +98,7 @@ function save(file: File) {
  * Whoever closes the menu again has only changed their mind.
  */
 export async function sharePicture(file: File) {
-  if (!canShare(file)) {
+  if (!canShare()) {
     save(file)
     return
   }

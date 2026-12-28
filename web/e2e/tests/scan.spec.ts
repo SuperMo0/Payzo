@@ -8,6 +8,7 @@ import {
 import {
   codeOf,
   drawCode,
+  drawCodes,
   NO_CODE,
   OTHER_SERVICE,
   playCamera,
@@ -151,7 +152,7 @@ test("whoever makes a new code meanwhile isn't paid at the old one, and the paye
   await button(page, "متابعة").tap()
 
   await expect(page.getByRole("alert")).toHaveText(
-    "صار لهذا الشخص رمز جديد. ارجع وامسحه.",
+    "صار لهذا الشخص رمز جديد. ارجع، ووجّه الكاميرا إلى الرمز الجديد.",
   )
   expect(sent).toMatchObject([
     { code: LAMA.code, phone: null, samePersonAs: null, amount: 10_000 },
@@ -167,13 +168,18 @@ test("a code of something else is refused in one sentence, never leaves the phon
     requests.push(`${request.url()} ${request.postData() ?? ""}`),
   )
 
-  for (const other of [
+  const others = [
     "https://payzo.example/pay?to=me",
     "WIFI:T:WPA;S:Home;P:my-secret;;",
     OTHER_SERVICE,
     "javascript:alert(1)",
-  ]) {
-    await camera.sees(drawCode(other, 6))
+  ]
+  await camera.sees(drawCode(others[0]!, 6))
+  await says(page, NOT_OURS)
+  await camera.sees()
+  for (const other of others) {
+    // As a picture, because that takes the sentence about the one before away first.
+    await fromPicture(page).setInputFiles(picture(drawCode(other)))
     await says(page, NOT_OURS)
     expect(await camera.isOn()).toBe(true)
     await expect(page.getByRole("main")).not.toContainText(other.slice(0, 12))
@@ -188,14 +194,15 @@ test("a code of something else is refused in one sentence, never leaves the phon
   expect(asked).toEqual([LAMA.code])
 })
 
-test("two codes in front of the camera at once are one question about one person", async ({
+test("three codes in one picture, two of them Payzo's, are one question about one person", async ({
   page,
 }) => {
-  const { camera, asked } = await openScan(page)
+  const { asked } = await openScan(page)
   const second = LAMA.code.replace("ABEiM0RVZneImaq7zN3u_w", "_".repeat(22))
 
-  await camera.sees(drawCode(LAMA.code))
-  await camera.sees(drawCode(second))
+  await fromPicture(page).setInputFiles(
+    picture(drawCodes("https://a.example", LAMA.code, second)),
+  )
 
   await says(page, LAMA.name)
   await expect(button(page, "متابعة")).toBeVisible()
@@ -427,13 +434,21 @@ test("how to allow the camera is said in the words of the phone", async ({
   await page.goto("/scan")
   await says(page, /في كروم.*«الأذونات»، واسمح بالكاميرا/)
 
+  // The installed app has no menu of the browser.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { value: true })
+  })
+  await page.reload()
+  await says(page, /افتح كروم.*اضغط على عنوان بايزو، واسمح بها/)
+
+  // An iPhone asks again after a tap, in the browser and in the installed app.
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "userAgent", {
       value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X)",
     })
   })
   await page.reload()
-  await says(page, /سفاري، ثم «الكاميرا»، واسمح بها/)
+  await says(page, /اضغط «حاول مرة أخرى».*اختر «السماح»/)
 })
 
 test("whoever allows it in the phone's settings and comes back finds the camera on", async ({

@@ -35,7 +35,7 @@ export async function drawCodePicture({
   const { size, path } = qrSquares(text)
   // Each square has the same whole number of pixels, so that a chat app that makes the picture smaller blurs as little as it can.
   const square = Math.floor((WIDTH * SCALE) / (size + 2 * FREE))
-  const codeTop = 72 * SCALE
+  const codeTop = 80 * SCALE
   const below = codeTop / SCALE + (size * square) / SCALE
 
   context.font = font(24, 700)

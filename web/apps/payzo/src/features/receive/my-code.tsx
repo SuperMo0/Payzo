@@ -3,11 +3,10 @@ import { Card } from "@payzo/ui/card"
 import { useLook } from "@payzo/ui/lib/look"
 import { QrCode } from "@payzo/ui/qr-code"
 import { Download, Share } from "lucide-react"
-import { useEffect, useEffectEvent, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useMoney } from "@/shared/money"
-import { canShare, fileOf, sharePicture } from "@/shared/picture"
-import { recordError } from "@/shared/telemetry/record-error"
+import { canShare, fileOf } from "@/shared/picture"
+import { usePicture } from "@/shared/use-picture"
 import { type CodePicture, drawCodePicture } from "./code-picture"
 import "./my-code-words"
 import "./my-code.css"
@@ -43,41 +42,23 @@ export function MyCode({ text, name }: { text: string; name: string }) {
 /** Gives a picture of it to somebody who isn't here. */
 function ShareCode({ picture }: { picture: CodePicture }) {
   const { t } = useTranslation()
-  /** Ready before the tap: a browser lets a page share only right after one. */
-  const [file, setFile] = useState<File>()
-  const [failed, setFailed] = useState(false)
-
-  const draw = () =>
-    drawCodePicture(picture)
-      .then((canvas) => fileOf(canvas, "payzo-code.png"))
-      .then(setFile)
-      .catch((error: unknown) => {
-        recordError(error)
-        setFailed(true)
-      })
-  const drawFirst = useEffectEvent(draw)
-  useEffect(() => void drawFirst(), [])
-
-  const share = async () => {
-    setFailed(false)
-    if (!file) return draw() // it failed before
-    try {
-      await sharePicture(file)
-    } catch (error) {
-      recordError(error)
-      setFailed(true)
-    }
-  }
-  const isShareable = !!file && canShare(file)
+  const { share, isBusy, hasFailed } = usePicture(async () =>
+    fileOf(await drawCodePicture(picture), "payzo-code.png"),
+  )
+  const isShareable = canShare()
   return (
     <div className="mt-2">
-      {failed ? (
+      {hasFailed ? (
         <p role="alert" className="mb-2 px-2 text-center font-bold text-danger">
           {t("receive.failed")}
         </p>
       ) : null}
-      <Button wide onClick={() => void share()}>
-        {isShareable ? <Share aria-hidden /> : <Download aria-hidden />}
+      <Button wide busy={isBusy} onClick={() => void share()}>
+        {isBusy ? null : isShareable ? (
+          <Share aria-hidden />
+        ) : (
+          <Download aria-hidden />
+        )}
         {t(isShareable ? "receive.share" : "receive.save")}
       </Button>
     </div>

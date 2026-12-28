@@ -44,6 +44,22 @@ export function drawCode(text: string, square = 8) {
   return PNG.sync.write(png)
 }
 
+/** Codes of these texts in one picture, one below the other and beside it. */
+export function drawCodes(...texts: string[]) {
+  const codes = texts.map((text) => PNG.sync.read(drawCode(text)))
+  const side = Math.max(...codes.map(({ width }) => width))
+  const png = new PNG({
+    width: side * codes.length,
+    height: side * codes.length,
+  })
+  png.data.fill(255)
+  for (const [i, one] of codes.entries()) {
+    const at = i * side
+    PNG.bitblt(one, png, 0, 0, one.width, one.height, at, at)
+  }
+  return PNG.sync.write(png)
+}
+
 /** A picture of something else: a white wall. */
 export const NO_CODE = (() => {
   const png = new PNG({ width: 400, height: 300 })

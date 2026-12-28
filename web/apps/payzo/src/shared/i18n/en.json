@@ -585,7 +585,7 @@
     "on": "Getting ready to read the code",
     "ready": "Point your camera at a Payzo code.",
     "foreign": "This isn’t a Payzo code. Try another one.",
-    "fromPicture": "A picture",
+    "fromPicture": "From a picture",
     "readingPicture": "Looking for the code",
     "nothingInPicture": "We can’t find a code in this picture. Choose one in which the code is large and sharp.",
     "noPicture": "We can’t open this picture. Choose another one.",
@@ -596,8 +596,7 @@
       "title": "Payzo can’t use your camera",
       "inBrowser": "In Chrome, tap ⋮, then Site controls, then Permissions, and allow the camera. In another browser, look for the permissions next to the address. If you can’t find them, allow the camera for the browser itself in your phone’s settings. Then come back here.",
       "inApp": "Open Chrome, tap ⋮, then Settings, then Site settings, then Camera. Tap Payzo’s address and allow it. Then come back here.",
-      "inBrowserOnApple": "Open your phone’s settings, then Apps if you see it, then Safari, then Camera, and allow it. Then come back here.",
-      "inAppOnApple": "Close Payzo completely, then open it again. When your phone asks about the camera, choose “Allow”."
+      "onApple": "Tap “Try again”. When your phone asks about the camera, choose “Allow”. If it doesn’t ask, allow the camera for your browser in your phone’s settings, then tap “Try again”."
     },
     "notThere": {
       "title": "Your camera isn’t available",

@@ -28,7 +28,7 @@
     "workbox-window": "^7.4.1",
     "zod": "^4.6.7",
     "zustand": "^5.1.0",
-    "zxing-wasm": "^3.1.9"
+    "zxing-wasm": "3.1.9"
   },
   "devDependencies": {
     "@size-limit/file": "^14.3.0",
