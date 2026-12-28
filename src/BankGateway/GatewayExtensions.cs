@@ -62,6 +62,8 @@ public static class GatewayExtensions
 
         // Below this, OpenIddict logs what partners ask for, and that has phone numbers in it.
         builder.Logging.AddFilter("OpenIddict", LogLevel.Warning);
+        // The gateway looks for something to tell every second, and otherwise each look would be in the log.
+        builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
 
         AddLinking(services, isDevelopment: builder.Environment.IsDevelopment());
         AddMessages(services);
