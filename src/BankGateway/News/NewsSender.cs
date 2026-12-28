@@ -157,7 +157,7 @@ internal sealed partial class NewsSender(
         return new($"{(int)response.StatusCode} {problem}".TrimEnd())
         {
             // The same message would be refused again. Only the time on it is another one at the next try, for the day on which a clock is wrong.
-            IsHopeless = false,
+            IsHopeless = response.StatusCode == HttpStatusCode.RequestEntityTooLarge || (response.StatusCode == HttpStatusCode.BadRequest && problem != "wrong-time"),
             Wait = wait is { } asked ? TimeSpan.FromTicks(Math.Clamp(asked.Ticks, TimeSpan.TicksPerSecond, LongestWait.Ticks)) : null,
             // That holds for whatever else we would bring now.
             ClosesRoad = response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable,
