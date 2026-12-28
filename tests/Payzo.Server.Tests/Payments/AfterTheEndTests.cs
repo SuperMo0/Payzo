@@ -171,7 +171,7 @@ public sealed class AfterTheEndTests(PayzoServer server)
         var (ended, open) = (await payer.PayAsync(recipient, 100), await payer.PayAsync(recipient, 200));
         await payer.UntilAsync(ended, "completed");
         await payer.UntilAsync(open, "completed");
-        var place = copy.Services.GetRequiredService<BankPlaces>().TryTake("jasmine", isNew: false)!; // somebody waits there, and there is room for two more
+        var place = copy.Services.GetRequiredService<BankPlaces>().TryTake("jasmine", PlaceFor.Open)!; // somebody waits there, and there is room for two more
 
         await server.AskAsync($"update payments.payments set told_at = now(), next_at = approved_at where id = '{ended}'", name);
         await server.AskAsync($"update payments.payments set state = 'checking', next_at = approved_at where id = '{open}'", name);

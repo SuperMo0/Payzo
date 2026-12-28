@@ -238,7 +238,7 @@ internal sealed class Stage : IAsyncDisposable
     {
         var payer = Guid.Parse(await ReadAsync(payment, "customer_id"));
         await using var scope = _payzo.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(payer);
-        using var place = _payzo.Services.GetRequiredService<BankPlaces>().TryTake(await ReadAsync(payment, "from_bank"), isNew: true)!;
+        using var place = _payzo.Services.GetRequiredService<BankPlaces>().TryTake(await ReadAsync(payment, "from_bank"), PlaceFor.New)!;
         await scope.ServiceProvider.GetRequiredService<PaymentCarrier>().CarryAsync(payment, place, stopping ?? TestContext.Current.CancellationToken);
     }
 

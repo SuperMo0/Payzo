@@ -15,7 +15,7 @@ public sealed class BankPlacesTests
     {
         foreach (var bank in Enumerable.Range(1, 100).Select(number => $"bank-{number}"))
         {
-            Assert.Equal((bank, true, true, true, false), (bank, IsFree(bank, isNew: true), IsFree(bank, isNew: true), IsFree(bank, isNew: true), IsFree(bank, isNew: true)));
+            Assert.Equal((bank, true, true, true, false), (bank, IsFree(bank, PlaceFor.New), IsFree(bank, PlaceFor.New), IsFree(bank, PlaceFor.New), IsFree(bank, PlaceFor.New)));
         }
     }
 
@@ -23,21 +23,21 @@ public sealed class BankPlacesTests
     public void The_last_places_are_for_payments_that_were_never_sent()
     {
         Assert.Equal((true, true, false), (IsFree("jasmine"), IsFree("jasmine"), IsFree("jasmine")));
-        Assert.Equal(("", "jasmine", "jasmine"), Look());
+        Assert.Equal(("", "jasmine", "jasmine"), Full());
 
-        Assert.True(IsFree("jasmine", isNew: true));
-        Assert.Equal(("jasmine", "jasmine", "jasmine"), Look());
+        Assert.True(IsFree("jasmine", PlaceFor.New));
+        Assert.Equal(("jasmine", "jasmine", "jasmine"), Full());
     }
 
     [Fact]
     public void Whoever_goes_on_to_the_other_bank_leaves_a_place_behind()
     {
-        var (first, second) = (_places.TryTake("jasmine", isNew: true)!, _places.TryTake("jasmine", isNew: true)!);
+        var (first, second) = (_places.TryTake("jasmine", PlaceFor.New)!, _places.TryTake("jasmine", PlaceFor.New)!);
         Assert.True(first.TryMoveTo("jasmine")); // it is there already
         Assert.True(IsFree("cloud"));
 
         Assert.True(first.TryMoveTo("cloud"));
-        Assert.Equal(("", "cloud", "jasmine cloud"), Look());
+        Assert.Equal(("", "cloud", "jasmine cloud"), Full());
         Assert.False(second.TryMoveTo("cloud")); // the last one there is for a new payment
         Assert.True(IsFree("jasmine")); // so the second is still here, and only the first has left
 
@@ -55,26 +55,24 @@ public sealed class BankPlacesTests
     public void Payments_that_have_ended_leave_room_for_those_that_have_not()
     {
         var places = new BankPlaces(Options.Create(new PaymentsSettings { AtOnceAtOneBank = 8, KeptForNewPayments = 2 }), new PaymentSignal());
-        var ended = Enumerable.Range(0, 5).Select(_ => places.TryTake("jasmine", isNew: false, hasEnded: true)).ToList();
+        var ended = Enumerable.Range(0, 5).Select(_ => places.TryTake("jasmine", PlaceFor.Ended)).ToList();
 
         Assert.Equal([true, true, true, false, false], ended.Select(place => place is not null));
-        Assert.Equal(["jasmine"], places.Look().NotForEnded);
-        Assert.Equal([true, true, true, false], Enumerable.Range(0, 4).Select(_ => places.TryTake("jasmine", isNew: false) is not null));
+        Assert.Equal((["jasmine"], []), (places.FullFor(PlaceFor.Ended), places.FullFor(PlaceFor.Open)));
+        Assert.Equal([true, true, true, false], Enumerable.Range(0, 4).Select(_ => places.TryTake("jasmine", PlaceFor.Open) is not null));
 
         for (var i = 0; i < 3; i++)
         {
-            Assert.NotNull(places.TryTake("cloud", isNew: false));
+            Assert.NotNull(places.TryTake("cloud", PlaceFor.Open));
         }
 
         Assert.False(ended[0]!.TryMoveTo("cloud"));
-        Assert.True(places.TryTake("damascus", isNew: false)!.TryMoveTo("cloud"));
+        Assert.True(places.TryTake("damascus", PlaceFor.Open)!.TryMoveTo("cloud"));
     }
 
-    private bool IsFree(string bank, bool isNew = false) => _places.TryTake(bank, isNew) is not null;
+    private bool IsFree(string bank, PlaceFor whom = PlaceFor.Open) => _places.TryTake(bank, whom) is not null;
 
-    private (string Full, string OnlyForNew, string NotForEnded) Look()
-    {
-        var (full, onlyForNew, notForEnded) = _places.Look();
-        return (string.Join(' ', full), string.Join(' ', onlyForNew), string.Join(' ', notForEnded));
-    }
+    private (string New, string Open, string Ended) Full() => (FullFor(PlaceFor.New), FullFor(PlaceFor.Open), FullFor(PlaceFor.Ended));
+
+    private string FullFor(PlaceFor whom) => string.Join(' ', _places.FullFor(whom));
 }

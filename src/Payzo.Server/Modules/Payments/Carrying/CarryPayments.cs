@@ -26,8 +26,9 @@ internal sealed class PaymentSignal
 }
 
 /// <summary>
-/// Takes care of every payment that has no ending yet, and of those with an ending of which a bank has said something since, on each copy of the server. All it knows is in the database, so it goes
-/// on after a restart where it was. The copies share the work: whoever takes a payment moves its time a little ahead.
+/// Takes care of every payment that has no ending yet, on each copy of the server, and of one that has ended if a bank has said something about it
+/// since. All it knows is in the database, so it goes on after a restart where it was. The copies share the work: whoever takes a payment moves its
+/// time a little ahead.
 /// </summary>
 /// <remarks>
 /// It is a loop, and not a job of Quartz.NET as other work at fixed times: each payment has its own time, and the person who
@@ -67,7 +68,7 @@ internal sealed partial class CarryPayments(
                 var isAnyLeft = false;
                 foreach (var payment in await TryAsync(FindDueAsync, stoppingToken) ?? [])
                 {
-                    if (places.TryTake(payment.Bank, payment.IsNew, payment.HasEnded) is { } place)
+                    if (places.TryTake(payment.Bank, payment.Whom) is { } place)
                     {
                         running.Add(CarryAsync(payment, place, stoppingToken));
                     }
@@ -120,7 +121,7 @@ internal sealed partial class CarryPayments(
     private async Task<IReadOnlyList<DuePayment>> FindDueAsync(IQueryable<Payment> payments, IBankPayments banks, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        var (full, onlyForNew, notForEnded) = places.Look();
+        var (full, onlyForNew, notForEnded) = (places.FullFor(PlaceFor.New), places.FullFor(PlaceFor.Open), places.FullFor(PlaceFor.Ended));
         // Only what was approved after this can still be sent (PaymentCarrier). Each connection has its own time for that.
         string[] all = [.. banks.All];
         DateTimeOffset[] sendsSince = [.. all.Select(bank => now - banks.TimesOf(bank).SendFor)];
@@ -133,16 +134,16 @@ internal sealed partial class CarryPayments(
                 payment.FromBank,
                 payment.NextAt,
                 WasSent = payment.SentAt != null,
-                HasEnded = payment.State != PaymentState.Sending && payment.State != PaymentState.Checking && payment.State != PaymentState.Settled,
-                IsNew = (payment.State == PaymentState.Sending || payment.State == PaymentState.Checking) && payment.HeardAt == null && all.Contains(payment.FromBank) && payment.ApprovedAt > sendsSince[Array.IndexOf(all, payment.FromBank)],
+                Whom = payment.State != PaymentState.Sending && payment.State != PaymentState.Checking && payment.State != PaymentState.Settled ? PlaceFor.Ended
+                    : payment.HeardAt == null && all.Contains(payment.FromBank) && payment.ApprovedAt > sendsSince[Array.IndexOf(all, payment.FromBank)] ? PlaceFor.New
+                    : PlaceFor.Open,
             })
-            .Where(payment => payment.IsNew || !onlyForNew.Contains(payment.FromBank))
-            .Where(payment => !payment.HasEnded || !notForEnded.Contains(payment.FromBank))
+            .Where(payment => payment.Whom == PlaceFor.New || !onlyForNew.Contains(payment.FromBank))
+            .Where(payment => payment.Whom != PlaceFor.Ended || !notForEnded.Contains(payment.FromBank))
             // Of the new ones, those that never went out come first: a bank that is only slow may have the others already.
-            // Those that have ended come last: whatever a bank says about them, nobody is waiting for it.
-            .OrderBy(payment => !payment.IsNew).ThenBy(payment => payment.HasEnded).ThenBy(payment => payment.IsNew && payment.WasSent).ThenBy(payment => payment.NextAt)
+            .OrderBy(payment => payment.Whom).ThenBy(payment => payment.Whom == PlaceFor.New && payment.WasSent).ThenBy(payment => payment.NextAt)
             .Take(InOneLook)
-            .Select(payment => new DuePayment(payment.Id, payment.CustomerId, payment.FromBank, payment.IsNew, payment.HasEnded))
+            .Select(payment => new DuePayment(payment.Id, payment.CustomerId, payment.FromBank, payment.Whom))
             .ToListAsync(cancellationToken);
     }
 
@@ -186,9 +187,7 @@ internal sealed partial class CarryPayments(
         }
     }
 
-    /// <param name="IsNew">Whether it can still be sent, and its bank has never shown that it has it.</param>
-    /// <param name="HasEnded">Whether it has an ending, and is here only because a bank has said something about it since.</param>
-    private sealed record DuePayment(Guid Id, Guid Payer, string Bank, bool IsNew, bool HasEnded);
+    private sealed record DuePayment(Guid Id, Guid Payer, string Bank, PlaceFor Whom);
 
     [LoggerMessage(LogLevel.Error, "Couldn't look for payments that have to be sent or asked about.")]
     private partial void CannotLook(Exception error);
