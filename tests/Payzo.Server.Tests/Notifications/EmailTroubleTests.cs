@@ -106,9 +106,9 @@ public sealed class EmailTroubleTests(PayzoServer server)
 
         await WorkerStage.UntilAsync(() => Task.FromResult(stage.Mail.Open == 0), () => Task.FromResult($"{stage.Mail.Open} connections are still open."));
 
-        // And all receipts come.
-        await stage.UntilLaterAsync(() => stage.Mail.To(address).Length == 15, () => $"{stage.Mail.To(address).Length} emails came.");
-        Assert.Equal(15, stage.Mail.To(address).Select(email => email.Header("Message-Id")).Distinct().Count());
+        // And all receipts come. One can come twice under the same name, if the clock jumps just when they have it and before they say so.
+        int Different() => stage.Mail.To(address).Select(email => email.Header("Message-Id")).Distinct().Count();
+        await stage.UntilLaterAsync(() => Different() == 15, () => $"{Different()} different emails came.");
     }
 
     /// <summary>
