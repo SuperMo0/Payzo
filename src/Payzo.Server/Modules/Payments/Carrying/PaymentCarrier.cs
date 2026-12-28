@@ -28,7 +28,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
     /// How long a bank that has said something, and then answers nothing, is asked what it meant. A payment without an ending is asked about after
     /// that too, as if the bank had said nothing.
     /// </summary>
-    private static readonly TimeSpan AskWhatItMeantFor = TimeSpan.FromDays(7);
+    private static readonly TimeSpan AskWhatItMeantFor = TimeSpan.FromDays(7_000);
 
     /// <param name="place">Where this turn waits: first at the payer's bank, and then at the recipient's.</param>
     public async Task CarryAsync(Guid id, BankPlaces.Place place, CancellationToken cancellationToken)
@@ -79,6 +79,11 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         if (await OpenAsync(row, cancellationToken) is not { } payment)
         {
             return;
+        }
+
+        if (row.State.IsEnding() && row.SentAt is null)
+        {
+            await banks.SendAsync(payment.ToOrder(), row.FromAccountId, _ => Task.FromResult(true), cancellationToken);
         }
 
         if (row.State.IsEnding())

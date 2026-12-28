@@ -27,9 +27,9 @@ internal sealed partial class GatewayConnection
             await seenKeys.NoteAsync(gateway.Id, theirKeys, cancellationToken);
             opened = await messages.OpenAsync(message, kind, sender: Issuer, receiver: gateway.ClientId, theirKeys);
         }
-        catch (UncountedMessageException)
+        catch (UncountedMessageException error)
         {
-            return new(MessageOutcome.WrongTime);
+            opened = error.Opened;
         }
         catch (BadMessageException)
         {

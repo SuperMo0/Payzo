@@ -325,6 +325,11 @@ internal sealed class PaymentStore(
             }
         }
 
+        foreach (var line in lines)
+        {
+            await AddAsync(payment.Row, new(line.Side, new(line.Reference, line.Amount)), cancellationToken);
+        }
+
         // Of a payment that has ended, the time of its last turn is long over and means nothing.
         await database.Database.ExecuteSqlAsync(
             $"""
@@ -394,7 +399,7 @@ internal sealed class PaymentStore(
         var sooner = soon < at ? soon : at;
         return one
             .SetProperty(it => it.NextAt, it => it.ToldAt != null && it.ToldAt != toldAt ? sooner : at)
-            .SetProperty(it => it.ToldAt, it => isAnswered && it.ToldAt == toldAt ? null : it.ToldAt)
+            .SetProperty(it => it.ToldAt, it => isAnswered ? null : it.ToldAt)
             .SetProperty(it => it.QuietUntil, quietUntil);
     }
 
