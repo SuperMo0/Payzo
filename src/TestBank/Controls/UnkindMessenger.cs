@@ -27,7 +27,7 @@ internal sealed class UnkindMessenger(IServiceScopeFactory scopes, TimeProvider 
         switch (await ToldAsync(message, cancellationToken))
         {
             case MessageTrouble.Never:
-                return new(HttpStatusCode.NoContent); // the gateway believes that the partner has it
+                break;
             case MessageTrouble.Late when age < Late:
                 return NotYet(Late - age);
             case MessageTrouble.MixedUp when Turn(message) * Overtaken is var wait && age < wait:
