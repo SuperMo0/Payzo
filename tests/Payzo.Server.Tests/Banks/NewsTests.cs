@@ -113,7 +113,7 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
         await RunForAsync(bank, clock, 39 * Second);
         Assert.Equal(["camt.054.001.08 jasmine DBIT 100.00"], Said(partner, payment));
 
-        await RunForAsync(bank, clock, 4 * Second);
+        await RunForAsync(bank, clock, 6 * Second);
         Assert.Equal(["camt.054.001.08 jasmine CRDT 100.00 AC04", "camt.054.001.08 jasmine DBIT 100.00", "pain.002.001.10 RJCT"], Said(partner, payment));
     }
 
@@ -136,7 +136,7 @@ public sealed class NewsTests(PayzoServer server) : PaymentsByHand(server)
         Assert.Empty(partner.About(payment.Reference));
 
         await core.WorkAsync(bank, order);
-        await RunForAsync(bank, clock, 4 * Second);
+        await RunForAsync(bank, clock, 2 * Second);
         Assert.Equal(["camt.054.001.08 jasmine CRDT 100.00", "camt.054.001.08 jasmine DBIT 100.00", "pain.002.001.10 ACCC"], Said(partner, payment));
     }
 

@@ -82,7 +82,7 @@ internal sealed partial class PaymentNews(
         {
             // It may go wrong in the same way each time, so this one waits longer and longer too.
             CannotLook(order.Partner, order.Reference, error);
-            await LookAgainAsync(database, order, NextLook(order, isOver: false), cancellationToken);
+            await LookAgainAsync(database, order, NextLook(order, hasLeft: true, isOver: false), cancellationToken);
             return;
         }
 
@@ -129,7 +129,7 @@ internal sealed partial class PaymentNews(
         }
 
         var isOver = asked.All(one => one.Standing is not null) && (hasEnded || now - order.ReceivedAt >= LooksFor);
-        await LookAgainAsync(database, order, NextLook(order, isOver), cancellationToken);
+        await LookAgainAsync(database, order, NextLook(order, hasLeft: asked.Any(one => one.Standing?.Status == "ACSC"), isOver), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return fresh is not [];
     }
@@ -153,14 +153,15 @@ internal sealed partial class PaymentNews(
     }
 
     /// <summary>
-    /// Every second at first, because the person who has paid is watching, and later never sooner than after a thirtieth of the time that it has
-    /// taken so far.
+    /// Every second at first, because the person who has paid is watching, and then less and less often: as long as the order waits in the bank, never
+    /// sooner than after a sixtieth of the time that it has taken so far.
     /// </summary>
-    private DateTimeOffset? NextLook(PaymentOrder order, bool isOver)
+    /// <param name="hasLeft">The money has left, and the bank doesn't know more. Often it never will, so a tenth of the time is soon enough.</param>
+    private DateTimeOffset? NextLook(PaymentOrder order, bool hasLeft, bool isOver)
     {
         var now = time.GetUtcNow();
         var age = now - order.ReceivedAt;
-        return isOver || age > NewsItem.CountsFor ? null : now + TimeSpan.FromTicks(Math.Clamp(age.Ticks / 30, ShortestWait.Ticks, LongestWait.Ticks));
+        return isOver || age > NewsItem.CountsFor ? null : now + TimeSpan.FromTicks(Math.Clamp(age.Ticks / (hasLeft ? 10 : 60), ShortestWait.Ticks, LongestWait.Ticks));
     }
 
     private static Task<int> LookAgainAsync(GatewayDbContext database, PaymentOrder order, DateTimeOffset? at, CancellationToken cancellationToken) =>
