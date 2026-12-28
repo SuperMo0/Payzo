@@ -114,6 +114,17 @@ public sealed class TestBankServer : WebApplicationFactory<TestBank.Program>
         await Services.MigratePretendCoreSystemAsync();
     }
 
+    /// <summary>
+    /// Does once what the bank does by itself every second or minute, such as <c>TellPartners</c>. A copy with a clock of its own does none of it
+    /// unless a test wants it to.
+    /// </summary>
+    internal async Task RunAsync(string job, CancellationToken? cancellationToken = null)
+    {
+        var type = typeof(GatewayExtensions).Assembly.GetTypes().Single(type => type.Name == job && type.IsAssignableTo(typeof(IJob)));
+        await using var scope = Services.CreateAsyncScope();
+        await ((IJob)ActivatorUtilities.CreateInstance(scope.ServiceProvider, type)).Execute(null!, cancellationToken ?? TestContext.Current.CancellationToken);
+    }
+
     /// <summary>What a bank's adapter gives to the gateway.</summary>
     internal async Task<T> AskCoreAsync<T>(Func<ICoreSystem, Task<T>> question, string bank = "jasmine")
     {

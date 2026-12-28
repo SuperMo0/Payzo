@@ -1,5 +1,6 @@
 using System.Buffers.Text;
 using System.Collections.Concurrent;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -57,6 +58,8 @@ internal sealed class Stage : IAsyncDisposable
 
     public LogLines Log { get; private init; } = new();
 
+    private ConcurrentQueue<Said> Told { get; init; } = new();
+
     public HttpClient Http => _payzo.Http;
 
     public TestBankServer Bank => _bank;
@@ -78,23 +81,39 @@ internal sealed class Stage : IAsyncDisposable
     /// <c>cloud</c>, is <c>Banks:Gateways:1</c>. Otherwise both are behind one gateway, which hears from both.
     /// </param>
     /// <param name="database">One from <see cref="PayzoServer.NewDatabaseAsync"/>, for a test that breaks something in it. Otherwise all stages share one.</param>
+    /// <param name="speaks">
+    /// A bank from <see cref="PayzoServer.BankOfItsOwnAsync"/> that tells this Payzo by itself what happens to its payments, whenever the test says
+    /// <see cref="SpeakAsync"/>.
+    /// </param>
     public static Stage Build(
         PayzoServer all, Func<ICoreSystem, ICoreSystem>? core = null, SlowCore? slow = null, BanksInBetween? banks = null, int? breaksAfter = null, SealVersions? versions = null,
-        Action<IServiceCollection>? services = null, bool controls = false, bool apart = false, (string Name, string Value)? database = null, params (string Name, string Value)[] settings)
+        Action<IServiceCollection>? services = null, bool controls = false, bool apart = false, (string Name, string Value)? database = null, TestBankServer? speaks = null,
+        params (string Name, string Value)[] settings)
     {
-        var now = DateTimeOffset.UtcNow;
+        var (now, home) = (DateTimeOffset.UtcNow, speaks ?? all.Bank);
+        Uri? payzo = null;
+        var told = new ConcurrentQueue<Said>();
         // On a whole second, so that a test can say exactly when something has to happen.
         var (clock, messenger, log) = (new StageClock(now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond))), new Messenger { BankKey = BankKeyOf(all) }, new LogLines());
-        var bank = all.Bank.Another(
+        var bank = home.Another(
             clock,
-            slow is not null ? slow.Replace : core is null ? null : ofBank =>
+            ofBank =>
             {
-                foreach (var name in (string[])["jasmine", "cloud"])
+                slow?.Replace(ofBank);
+                foreach (var name in core is null ? Array.Empty<string>() : ["jasmine", "cloud"])
                 {
-                    ofBank.AddKeyedScoped<ICoreSystem>(name, (provider, _) => core(ActivatorUtilities.CreateInstance<PretendCoreSystem>(provider, name)));
+                    ofBank.AddKeyedScoped<ICoreSystem>(name, (provider, _) => core!(ActivatorUtilities.CreateInstance<PretendCoreSystem>(provider, name)));
                 }
+
+                // The bank starts before Payzo, and its settings have to name an address by then.
+                ofBank.PostConfigure<HttpClientFactoryOptions>(BankGateway.GatewayExtensions.MessagesClient, options => options.HttpMessageHandlerBuilderActions.Add(
+                    builder => builder.AdditionalHandlers.Add(new ToPayzo(() => payzo!, told))));
             },
-            controls ? [all.Bank.ItsName, ("TestBank:ControlsPort", $"{TestBankServer.FreePort()}")] : [all.Bank.ItsName]);
+            [
+                home.ItsName,
+                .. controls ? [("TestBank:ControlsPort", $"{TestBankServer.FreePort()}")] : Array.Empty<(string, string)>(),
+                .. speaks is null ? Array.Empty<(string, string)>() : [("Gateway:Partners:0:MessagesAddress", "http://payzo.example/api/v1/bank-messages/test-banks")],
+            ]);
         (string, string)[] second = !apart ? [] :
         [
             .. from setting in all.Bank.Settings
@@ -106,7 +125,9 @@ internal sealed class Stage : IAsyncDisposable
             ("Banks:Gateways:1:ServerAddress", bank.Address.AbsoluteUri),
         ];
         var name = new NpgsqlConnectionStringBuilder((database ?? all.QuietDatabase).Value).Database!;
-        return new(all, clock, bank, messenger, Start, banks, settings, isAgain: false, name) { Log = log };
+        var stage = new Stage(all, clock, bank, messenger, Start, banks, settings, isAgain: false, name) { Log = log, Told = told };
+        payzo = stage.Http.BaseAddress;
+        return stage;
 
         PayzoServer.RunningServer Start(BanksInBetween? between, (string, string)[] own) => all.StartWith(
             ofPayzo =>
@@ -126,7 +147,7 @@ internal sealed class Stage : IAsyncDisposable
                 services?.Invoke(ofPayzo);
             },
             clock,
-            [("Banks:Gateways:0:ServerAddress", bank.Address.AbsoluteUri), database ?? all.QuietDatabase, .. second, .. own]);
+            [("Banks:Gateways:0:Issuer", home.Address.AbsoluteUri), ("Banks:Gateways:0:ServerAddress", bank.Address.AbsoluteUri), database ?? all.QuietDatabase, .. second, .. own]);
     }
 
     /// <summary>
@@ -136,7 +157,7 @@ internal sealed class Stage : IAsyncDisposable
     /// <param name="banks">As in <see cref="Build"/>, only for the new copy.</param>
     /// <param name="settings">All that it has besides the usual ones.</param>
     public Stage StartAgain(BanksInBetween? banks = null, params (string Name, string Value)[] settings) =>
-        new(_all, Clock, _bank, Messenger, _start, banks, settings, isAgain: true, _database) { Log = Log };
+        new(_all, Clock, _bank, Messenger, _start, banks, settings, isAgain: true, _database) { Log = Log, Told = Told };
 
     /// <summary>The same person with the same phone, whose requests go to this copy.</summary>
     public Person Here(Person person) => person with { Browser = person.Browser.Copy(Http) };
@@ -199,6 +220,18 @@ internal sealed class Stage : IAsyncDisposable
             ReturnOutcome.SentBack,
             await scope.ServiceProvider.GetRequiredService<TestControls>().SendBackAsync("payzo", $"{payment:N}", new(lira, reason), TestContext.Current.CancellationToken));
     }
+
+    /// <summary>The bank looks once what has happened to the payments, and tells Payzo what is new. By itself it does that every second.</summary>
+    public Task SpeakAsync() => _bank.RunAsync("TellPartners");
+
+    /// <summary>The bank looks through its days, for what came later. By itself it asks every minute whether it is time for that.</summary>
+    public Task LookThroughDaysAsync() => _bank.RunAsync("LookThroughDays");
+
+    /// <summary>
+    /// What the bank has brought to Payzo about a payment by itself, in that order, such as "camt.054.001.08 CRDT". If Payzo didn't take it, its answer
+    /// is behind it.
+    /// </summary>
+    public string[] SaidAbout(Guid payment) => [.. Told.Where(one => one.Text.Contains($"{payment:N}", StringComparison.Ordinal)).Select(one => one.ToString())];
 
     /// <summary>What is in somebody's account by the bank's own books and the clock here, in hundredths.</summary>
     public Task<long> MoneyAsync(Person person) => _all.MoneyAsync(person, Clock.GetUtcNow());
@@ -295,6 +328,31 @@ internal sealed class Stage : IAsyncDisposable
         if (!_isAgain)
         {
             await _bank.DisposeAsync();
+        }
+    }
+
+    /// <param name="Text">The ISO message.</param>
+    /// <param name="Answer">What Payzo said to it.</param>
+    private sealed record Said(string Text, HttpStatusCode Answer)
+    {
+        public override string ToString()
+        {
+            var message = XElement.Parse(Text);
+            var what = message.Descendants().First(part => part.Name.LocalName is "CdtDbtInd" or "TxSts").Value;
+            return $"{message.Name.NamespaceName.Split(':')[^1]} {what}{(Answer == HttpStatusCode.NoContent ? "" : $" {(int)Answer}")}";
+        }
+    }
+
+    /// <summary>Leads what the bank says by itself to the Payzo of this stage.</summary>
+    private sealed class ToPayzo(Func<Uri> payzo, ConcurrentQueue<Said> told) : DelegatingHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var jwt = await request.Content!.ReadAsStringAsync(cancellationToken);
+            request.RequestUri = new(payzo(), request.RequestUri!.AbsolutePath);
+            var answer = await base.SendAsync(request, cancellationToken);
+            told.Enqueue(new(JsonElement.Parse(Base64Url.DecodeFromChars(jwt.Split('.')[1])).GetProperty("message").GetString()!, answer.StatusCode));
+            return answer;
         }
     }
 

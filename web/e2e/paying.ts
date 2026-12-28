@@ -159,8 +159,11 @@ export const pinIsWanted = (page: Page) =>
   expect(page.getByRole("group", { name: "اكتب رقمك السري" })).toBeVisible()
 
 /** The page after a payment. First the bank has to answer, and while many tests run, that can take a few seconds. */
-export const endsWith = (page: Page, words: string | RegExp) =>
-  expect(title(page)).toHaveText(words, { timeout: 20_000 })
+export const endsWith = (
+  page: Page,
+  words: string | RegExp,
+  timeout = 20_000,
+) => expect(title(page)).toHaveText(words, { timeout })
 
 /** Asks the database of the test bank, which Payzo itself never can. */
 const atTheBank = (sql: string) =>

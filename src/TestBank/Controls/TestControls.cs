@@ -17,8 +17,29 @@ namespace TestBank.Controls;
 /// False if the bank never says that money has arrived. Of its payers it then says only that the money has left (ACSC). To leave a
 /// payment without an answer whether it arrived, tell both accounts, because Payzo asks both banks.
 /// </param>
+/// <param name="Messages">
+/// What goes wrong with the messages that the bank sends by itself about this account. Those about the recipient's account come from the recipient's
+/// bank, so for all messages of a payment tell both.
+/// </param>
 internal sealed record Wish(
-    [property: Range(0, 3_600)] int WaitsSeconds = 0, Refusal? Refuses = null, GivesBack? GivesBack = null, bool IsSilent = false, bool SaysArrived = true);
+    [property: Range(0, 3_600)] int WaitsSeconds = 0, Refusal? Refuses = null, GivesBack? GivesBack = null, bool IsSilent = false, bool SaysArrived = true,
+    MessageTrouble? Messages = null);
+
+/// <summary>What <c>UnkindMessenger</c> does with a message.</summary>
+internal enum MessageTrouble
+{
+    /// <summary>It comes a second time right after the first.</summary>
+    Twice,
+
+    /// <summary>What happened first is told last.</summary>
+    MixedUp,
+
+    /// <summary>It comes a minute and a half later.</summary>
+    Late,
+
+    /// <summary>It never comes, and the bank believes that it did.</summary>
+    Never,
+}
 
 /// <summary>What the bank can say no with. The app explains each to the person.</summary>
 internal enum Refusal

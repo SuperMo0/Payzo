@@ -33,6 +33,12 @@ public static class GatewayExtensions
     /// <summary>What the tokens are for. Only this gateway takes them.</summary>
     internal const string Audience = "bank";
 
+    /// <summary>
+    /// The name of the HTTP client that brings partners what the gateway tells them by itself. A bank whose servers reach the internet only through
+    /// a program of its own sets that here: <c>services.AddHttpClient(GatewayExtensions.MessagesClient)</c>.
+    /// </summary>
+    public const string MessagesClient = "messages-to-partners";
+
     /// <param name="signInScheme">
     /// The bank's own page, where a customer signs in and chooses an account: any ASP.NET Core authentication scheme that
     /// answers with the reference of the new link (<see cref="SignInRequest.LinkClaim"/>). The gateway challenges it with

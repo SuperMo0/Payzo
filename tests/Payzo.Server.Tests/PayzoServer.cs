@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 using DotNet.Testcontainers.Builders;
@@ -87,8 +88,12 @@ public sealed class PayzoServer : IAsyncLifetime
     /// <summary>Starts with the first test that needs it, because most don't.</summary>
     private readonly Lazy<Task<KafkaContainer>> _kafka = new(StartKafkaAsync);
 
+    /// <summary>The banks with a gateway's database of their own, by its name.</summary>
+    private readonly ConcurrentDictionary<string, Lazy<Task<TestBankServer>>> _banks = new();
+
     private RunningServer? _server;
     private TestBankServer? _bank;
+    private Uri? _keysOfPayzo;
     private int _redisDatabases;
 
     /// <summary>Calls the server.</summary>
@@ -96,6 +101,16 @@ public sealed class PayzoServer : IAsyncLifetime
 
     /// <summary>The test bank that the server links accounts at.</summary>
     internal TestBankServer Bank => _bank!;
+
+    /// <summary>
+    /// A test bank whose gateway has a database of its own, with the same books behind it. For tests in which banks speak by themselves: every copy
+    /// of a gateway takes what waits in its database, so two tests would take each other's messages. The same name gives the same one.
+    /// </summary>
+    internal Task<TestBankServer> BankOfItsOwnAsync(string name) => _banks.GetOrAdd(name, _ => new(async () =>
+    {
+        await AskAsync($"create database {name} owner test_bank_gateway", database: "postgres");
+        return await TestBankServer.StartAsync((user, database) => BankDatabase(user, database == "test_bank_gateway" ? name : database), _keysOfPayzo!);
+    })).Value;
 
     /// <summary>What the server is built from, for the tests of its structure.</summary>
     public IServiceProvider Services => _server!.Services;
@@ -356,7 +371,8 @@ public sealed class PayzoServer : IAsyncLifetime
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), PretendTelegram.StartAsync());
         // The two have to find each other, so the server's port is chosen before the bank starts.
         var port = TestBankServer.FreePort();
-        _bank = await TestBankServer.StartAsync(BankDatabase, keysOfPayzo: new Uri($"http://localhost:{port}/api/v1/bank-keys"));
+        _keysOfPayzo = new($"http://localhost:{port}/api/v1/bank-keys");
+        _bank = await TestBankServer.StartAsync(BankDatabase, _keysOfPayzo);
         await MigrateAsync("payzo");
         await AskAsync($"create database {Second} template payzo", database: "postgres");
         await AskAsync($"create database {Untouched} template payzo", database: "postgres");
@@ -374,6 +390,11 @@ public sealed class PayzoServer : IAsyncLifetime
         if (_bank is not null)
         {
             await _bank.DisposeAsync();
+        }
+
+        foreach (var bank in _banks.Values)
+        {
+            await (await bank.Value).DisposeAsync();
         }
 
         if (_kafka.IsValueCreated)
