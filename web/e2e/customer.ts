@@ -172,7 +172,9 @@ export const ARRIVALS = "**/api/v1/arrivals*"
  * that the server has locked it or signed it out, before whatever the test is about.
  */
 export const noArrivals = (page: Page) =>
-  page.route(ARRIVALS, (route) => route.fulfill({ json: { arrivals: [] } }))
+  page.route(ARRIVALS, (route) =>
+    route.fulfill({ json: { arrivals: [], back: [] } }),
+  )
 
 /**
  * Opens the app for somebody who is signed in, and waits until it has also asked what it asks by itself after its first screen. Until
