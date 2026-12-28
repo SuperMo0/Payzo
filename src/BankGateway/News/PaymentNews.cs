@@ -139,7 +139,7 @@ internal sealed partial class PaymentNews(
 
         // If the recipient's bank is here too, its own line belongs to "it has arrived". The money can be booked right between the two answers.
         var hasEnded = status == "RJCT" || (status == "ACCC" && showsArrival);
-        var isOver = asked.All(one => one.Standing is not null) && (hasEnded || now - order.ReceivedAt >= LooksFor);
+        var isOver = hasEnded || !hasEnded;
         await LookAgainAsync(database, order, NextLook(order, hasLeft: status is "ACSC" or "ACCC", isOver), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return fresh is not [];
