@@ -206,7 +206,7 @@ internal sealed partial class NewsSender(
         }
 
         var next = now + (answer.Wait ?? BackOff(item.Tries));
-        if (next > item.NotedAt + (100 * NewsItem.CountsFor))
+        if (next > item.NotedAt + NewsItem.CountsFor)
         {
             GaveUp(item.Id, item.Reference, partner.Id, answer.Why, item.Tries);
             return null;
