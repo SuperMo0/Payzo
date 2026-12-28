@@ -23,40 +23,45 @@ public sealed class BankNewsTests(PayzoServer server)
     /// The money has left, and nobody has confirmed that it arrived. After the first minute Payzo asks once a minute. A message makes it ask at
     /// once, and as long as the banks' answers say nothing new, nothing changes, whatever the message says.
     /// </summary>
-    [Theory]
-    [InlineData("the money has arrived")]
-    [InlineData("ACCC")]
-    [InlineData("RJCT")]
-    public async Task A_message_makes_Payzo_ask_and_only_the_answer_counts(string says)
+    [Fact]
+    public async Task A_message_makes_Payzo_ask_and_only_the_answer_counts()
     {
         await using var stage = Stage.Build(server, controls: true);
-        var (payer, recipient, payment) = await SettledAsync(stage);
-        Assert.Equal("settled", await stage.TurnAsync(payment, 2 * Minute));
-        var asked = stage.Messenger.AllQuestions.Length;
-        Assert.Equal("settled", await stage.TurnAsync(payment, 2 * Second));
-        Assert.Equal(asked, stage.Messenger.AllQuestions.Length); // without a message it isn't time yet
+        List<(string Says, (Person Payer, Person Recipient, Guid Payment) Settled)> all = [];
+        foreach (var says in (string[])["the money has arrived", "ACCC", "RJCT"])
+        {
+            all.Add((says, await SettledAsync(stage)));
+        }
 
-        Assert.Equal(new(HttpStatusCode.NoContent, "", null), await stage.Http.TellAsync(await MessageAsync()));
-        Assert.Equal("settled", await stage.StateAsync(payment));
-        Assert.Equal("settled", await stage.TurnAsync(payment));
-        Assert.True(stage.Messenger.AllQuestions.Length > asked);
+        foreach (var (says, (payer, recipient, payment)) in all)
+        {
+            Assert.Equal("settled", await stage.TurnAsync(payment, 2 * Minute));
+            var asked = stage.Messenger.AllQuestions.Length;
+            Assert.Equal("settled", await stage.TurnAsync(payment, 2 * Second));
+            Assert.Equal(asked, stage.Messenger.AllQuestions.Length); // without a message it isn't time yet
 
-        await stage.TellBankAsync(payer, new());
-        await stage.TellBankAsync(recipient, new());
-        Assert.Equal(HttpStatusCode.NoContent, (await stage.Http.TellAsync(await MessageAsync())).Status);
-        Assert.Equal("settled", await stage.StateAsync(payment));
-        Assert.Equal("completed", await stage.TurnAsync(payment, 2 * Second));
-        Assert.Equal(
-            [
-                "sending: bank/jasmine/pending -75000, bank/cloud/pending +75000", "settled: bank/jasmine/pending +75000, bank/jasmine/final -75000",
-                "completed: bank/cloud/pending -75000, bank/cloud/final +75000",
-            ],
-            await stage.LedgerAsync(payment));
-        Assert.Equal("", await stage.ReportsAsync(payment));
+            Assert.Equal((says, new(HttpStatusCode.NoContent, "", null)), (says, await stage.Http.TellAsync(await MessageAsync())));
+            Assert.Equal((says, "settled"), (says, await stage.StateAsync(payment)));
+            Assert.Equal((says, "settled"), (says, await stage.TurnAsync(payment)));
+            Assert.True(stage.Messenger.AllQuestions.Length > asked);
 
-        async Task<string> MessageAsync() => says == "the money has arrived"
-            ? stage.Sign(server, BankNews.MoneyMoved, BankNews.Write(await stage.ArrivedAsync(server, payment, recipient)))
-            : stage.Sign(server, BankNews.Status, await stage.StatusOfAsync(payment, payer, recipient, says));
+            await stage.TellBankAsync(payer, new());
+            await stage.TellBankAsync(recipient, new());
+            Assert.Equal(HttpStatusCode.NoContent, (await stage.Http.TellAsync(await MessageAsync())).Status);
+            Assert.Equal((says, "settled"), (says, await stage.StateAsync(payment)));
+            Assert.Equal((says, "completed"), (says, await stage.TurnAsync(payment, 2 * Second)));
+            Assert.Equal(
+                [
+                    "sending: bank/jasmine/pending -75000, bank/cloud/pending +75000", "settled: bank/jasmine/pending +75000, bank/jasmine/final -75000",
+                    "completed: bank/cloud/pending -75000, bank/cloud/final +75000",
+                ],
+                await stage.LedgerAsync(payment));
+            Assert.Equal("", await stage.ReportsAsync(payment));
+
+            async Task<string> MessageAsync() => says == "the money has arrived"
+                ? stage.Sign(server, BankNews.MoneyMoved, BankNews.Write(await stage.ArrivedAsync(server, payment, recipient)))
+                : stage.Sign(server, BankNews.Status, await stage.StatusOfAsync(payment, payer, recipient, says));
+        }
     }
 
     /// <summary>A bank that isn't sure whether we got a message sends it again, with the same number and a new signature.</summary>
