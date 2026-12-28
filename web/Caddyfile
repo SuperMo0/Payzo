@@ -73,7 +73,7 @@
 	header @https Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
 	# The door for banks is below, at a port of its own. People have no business there, so it isn't at their address.
-	handle /api/v1/no-bank-messages/* {
+	handle /api/v1/bank-messages/* {
 		header Content-Type application/problem+json
 		respond `{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.5","title":"Not Found","status":404}` 404
 	}
