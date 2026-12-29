@@ -89,13 +89,14 @@ internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<Ope
 {
     /// <summary>
     /// Version 2 of an intent and a payment also says whether the recipient's name was checked. Before there was such a thing, it
-    /// always was. So only one whose name nobody has checked needs version 2. Version 3 also says that the payer has typed the number of the account, and
-    /// version 2 of a record who paid, or which account that was. Whatever has any of that comes with a later release (#38), and this one can read it.
+    /// always was. So only one whose name nobody has checked needs version 2. Version 3 also says that the payer has typed the number of the account.
+    /// Version 2 of a record says who paid, or which account the payer typed, and whether the name was checked. Whatever has any of that comes with a
+    /// later release (#38), and this one can read it.
     /// </summary>
     public static SealVersions Now { get; } = new(
         new("intent-seal", Writes: 1, [Intent1, Intent2, Intent3], Needs: open => open.Row.ToAccountLookup is not null ? 3 : open.Row.NameIsChecked ? 1 : 2),
         new("payment-seal", Writes: 1, [Payment1, Payment2, Payment3], Needs: open => open.Row.ToAccountLookup is not null ? 3 : open.Row.NameIsChecked ? 1 : 2),
-        new("record-seal", Writes: 1, [Record1, Record2], Needs: open => open is { Row: { PayerId: null, ToBank: null }, ToAccountEnding: null } ? 1 : 2));
+        new("record-seal", Writes: 1, [Record1, Record2], Needs: open => open is { Row: { PayerId: null, ToBank: null, NameIsChecked: true }, ToAccountEnding: null } ? 1 : 2));
 
     private static object?[] Intent1(OpenIntent open)
     {
@@ -134,7 +135,7 @@ internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<Ope
         ];
     }
 
-    private static object?[] Record2(OpenRecord open) => [.. Record1(open), open.Row.PayerId, open.Row.ToBank, open.ToAccountEnding];
+    private static object?[] Record2(OpenRecord open) => [.. Record1(open), open.Row.PayerId, open.Row.ToBank, open.ToAccountEnding, open.Row.NameIsChecked];
 }
 
 /// <summary>

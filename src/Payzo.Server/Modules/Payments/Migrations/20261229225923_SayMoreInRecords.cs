@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Payzo.Server.Modules.Payments.Migrations;
 
 /// <summary>
-/// Who paid, and which account somebody has typed (#38). This release writes neither. As in <see cref="_20261229225901_LetPaymentsHaveNoRecipient"/>, it
+/// Who paid, which account somebody has typed, and whether its bank told the name (#38). This release writes none of it. As in <see cref="_20261229225901_LetPaymentsHaveNoRecipient"/>, it
 /// gives up after three seconds.
 /// </summary>
 public partial class _20261229225923_SayMoreInRecords : Migration
@@ -35,12 +35,24 @@ public partial class _20261229225923_SayMoreInRecords : Migration
             table: "records",
             type: "text",
             nullable: true);
+        migrationBuilder.AddColumn<bool>(
+            name: "name_is_checked",
+            schema: "payments",
+            table: "records",
+            type: "boolean",
+            nullable: false,
+            defaultValue: true);
         migrationBuilder.Sql("set local lock_timeout to default;");
     }
 
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.DropColumn(
+            name: "name_is_checked",
+            schema: "payments",
+            table: "records");
+
         migrationBuilder.DropColumn(
             name: "payer_id",
             schema: "payments",

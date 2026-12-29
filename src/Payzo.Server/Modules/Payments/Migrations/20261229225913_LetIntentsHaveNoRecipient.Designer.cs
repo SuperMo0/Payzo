@@ -278,7 +278,7 @@ partial class _20261229225913_LetIntentsHaveNoRecipient
 
                         t.HasCheckConstraint("ck_intents_currency", "currency = 'SYP'");
 
-                        t.HasCheckConstraint("ck_intents_recipient", "recipient_id is not null or to_account_lookup is not null");
+                        t.HasCheckConstraint("ck_intents_recipient", "num_nonnulls(recipient_id, to_account_lookup) = 1");
                     });
             });
 

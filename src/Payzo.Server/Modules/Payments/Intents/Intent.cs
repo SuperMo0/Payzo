@@ -69,7 +69,7 @@ internal sealed class Intent
             {
                 table.HasCheckConstraint("ck_intents_amount", "amount > 0 and fee >= 0");
                 table.HasCheckConstraint("ck_intents_currency", "currency = 'SYP'");
-                table.HasCheckConstraint("ck_intents_recipient", "recipient_id is not null or to_account_lookup is not null");
+                table.HasCheckConstraint("ck_intents_recipient", "num_nonnulls(recipient_id, to_account_lookup) = 1");
             });
             builder.Property(intent => intent.Id).ValueGeneratedNever();
             builder.Property(intent => intent.FromAccount).HasConversion(EncryptedText.Column);

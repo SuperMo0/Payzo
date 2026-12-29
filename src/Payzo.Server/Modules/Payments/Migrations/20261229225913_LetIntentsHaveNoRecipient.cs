@@ -5,7 +5,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Payzo.Server.Modules.Payments.Migrations;
 
-/// <summary>The same for what somebody has prepared, as <see cref="_20261229225901_LetPaymentsHaveNoRecipient"/> says.</summary>
+/// <summary>
+/// The same for what somebody has prepared, as <see cref="_20261229225901_LetPaymentsHaveNoRecipient"/> says. But an intent has only one of the two: its payer
+/// can read it, so it never says that an account that they have typed belongs to a customer.
+/// </summary>
 public partial class _20261229225913_LetIntentsHaveNoRecipient : Migration
 {
     /// <inheritdoc />
@@ -30,7 +33,7 @@ public partial class _20261229225913_LetIntentsHaveNoRecipient : Migration
 
         migrationBuilder.Sql(
             """
-            alter table payments.intents add constraint ck_intents_recipient check (recipient_id is not null or to_account_lookup is not null) not valid;
+            alter table payments.intents add constraint ck_intents_recipient check (num_nonnulls(recipient_id, to_account_lookup) = 1) not valid;
             set local lock_timeout to default;
             """);
     }

@@ -101,7 +101,7 @@ internal sealed class PaymentStore(
         {
             // To an account number that somebody has typed. The next release prepares and saves such payments, and this one can't yet (#38). While both run,
             // the app prepares it once more, and sooner or later the other one answers.
-            if (row.RecipientId is not { } recipient)
+            if (row is not { ToAccountLookup: null, RecipientId: { } recipient })
             {
                 return PaymentProblems.IntentOver;
             }

@@ -16,7 +16,7 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229225931_CheckOldRecipients";
+    public override string LastMigrationId => "20261229235753_Probe";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -133,6 +133,12 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("LeftAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("left_at");
+
+                b.Property<bool>("NameIsChecked")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("name_is_checked");
 
                 b.Property<string>("Note")
                     .HasColumnType("text")
@@ -292,7 +298,7 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_intents_currency", "currency = 'SYP'");
 
-                        t.HasCheckConstraint("ck_intents_recipient", "recipient_id is not null or to_account_lookup is not null");
+                        t.HasCheckConstraint("ck_intents_recipient", "num_nonnulls(recipient_id, to_account_lookup) = 1");
                     });
             });
 
