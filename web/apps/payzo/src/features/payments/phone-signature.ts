@@ -48,7 +48,6 @@ export function usePhoneSignature(intentId: string, isOver: boolean) {
   const close = () => {
     turn.current++
     setAsking(false)
-    data?.close()
   }
   const leave = useEffectEvent(close)
   useEffect(
@@ -78,6 +77,7 @@ export function usePhoneSignature(intentId: string, isOver: boolean) {
             ? data
             : (await refetch({ throwOnError: true })).data!
         if (turn.current !== mine) return // they have left while the question was still on its way
+        await Promise.resolve()
         const passkey = await sign()
         if (turn.current !== mine) return
         await onSigned(passkey)
