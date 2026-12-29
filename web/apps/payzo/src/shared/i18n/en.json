@@ -594,7 +594,8 @@
     "unconfirmed": "Nobody has confirmed yet that it arrived.",
     "partBack": "A part of it came back",
     "hadArrived": "All of it had arrived.",
-    "back": "Came back"
+    "back": "Came back",
+    "until": "until {{date}}"
   },
   "scan": {
     "name": "Scan a code",
@@ -855,8 +856,8 @@
     "returned": "It came back to you",
     "partBack": "It came back to you, out of {{of}}",
     "lost": "It went back to the sender",
-    "partLeft": "It left your account again, out of {{of}}",
-    "allLeft": "It left your account again",
+    "partLeft": "It went back to the sender, out of {{of}}",
+    "allLeft": "It went back to the sender",
     "others_one": "and one more",
     "others_two": "and {{number}} more",
     "others_few": "and {{number}} more",
@@ -870,7 +871,7 @@
       "returned": "{{amount}} came back to you. You had sent it to {{person}}.",
       "partBack": "{{amount}} came back to you, out of {{of}} that you had sent to {{person}}.",
       "lost": "{{amount}} went back to the sender, {{person}}.",
-      "partLeft": "{{amount}} left your account again, out of {{of}} that you had got from {{person}}.",
+      "partLeft": "{{amount}} left your account again and went back to the sender, out of {{of}} that you had got from {{person}}.",
       "allLeft": "{{amount}} left your account again and went back to the sender, {{person}}."
     }
   }

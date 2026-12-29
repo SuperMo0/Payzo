@@ -197,13 +197,15 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
       {/* It stays while everything else changes, because screen readers only say what appears inside of such a place. */}
       <p role="status" className="sr-only">
         {page && data
-          ? `${page === "completed" && !hadPage ? t("outcome.arrived") : titleOf(page, current)} ${t(
-              "outcome.to",
-              {
+          ? [
+              page === "completed" && !hadPage
+                ? t("outcome.arrived")
+                : titleOf(page, current),
+              t(page === "partBack" ? "outcome.partBack.where" : "outcome.to", {
                 amount: amountText(data.amount, look),
                 person: data.recipient,
-              },
-            )}`
+              }),
+            ].join(page === "partBack" ? ". " : " ")
           : null}
       </p>
     </>

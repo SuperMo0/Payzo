@@ -17,7 +17,7 @@ A payment of which a bank has said something by itself, without a question of ou
 _Avoid_: Notified (people are notified, see ADR 0011), confirmed
 
 **News**:
-What a bank's gateway tells a partner by itself about a payment (`src/BankGateway/News`). Once Payzo has taken it, the payment is **told**.
+What a bank's gateway tells a partner by itself about a payment (`src/BankGateway/News`). Once Payzo has taken it, the payment is **told**. In the app, `News` (`news.ts`) is what an open app tells somebody about their money.
 _Avoid_: Event (Payzo's own, see ADR 0011), notification
 
 **Report**:

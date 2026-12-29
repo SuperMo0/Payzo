@@ -106,7 +106,8 @@ function listen(router: RegisteredRouter) {
     )
     if (news.length > 0) {
       for (const one of news) told.add(nameOf(one))
-      teller.tell(news, news.length >= LAST_FEW)
+      const parts = news.filter(({ isPart }) => isPart).length
+      teller.tell(news, Math.max(parts, news.length - parts) === LAST_FEW)
     }
     return all
   }

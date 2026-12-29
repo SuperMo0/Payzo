@@ -136,12 +136,15 @@ function PageOf({
           <p data-comes className="mt-1 text-md font-medium">
             {where}
           </p>
-          <p className="sr-only">
-            {t(isIncoming ? "outcome.fromPerson" : "outcome.to", {
-              amount: amountText(amount, look),
-              person,
-            })}
-          </p>
+          {/* For a part, the sentence above has it. */}
+          {["partBack", "partLeft"].includes(page) ? null : (
+            <p className="sr-only">
+              {t(isIncoming ? "outcome.fromPerson" : "outcome.to", {
+                amount: amountText(amount, look),
+                person,
+              })}
+            </p>
+          )}
         </div>
         {page === "stopped" ? (
           <div className="grow" />

@@ -466,6 +466,7 @@ A balance from before is never shown as if it were from now. The words in place 
 - **The receipt** is a sheet with a preview: the name Payzo, "أموال تجريبية", what happened, the amount, to whom with `huda@payzo`, from whom, when, and the payment number. Then "مشاركة", in orange. It has a white ground in both themes, because it leaves the app.
 - **Not on it:** the note, and any bank or account number (#42). Below the preview it says so: "لا تظهر فيه ملاحظتك ولا أي حساب في بنك."
 - A settled payment's receipt says "خرجت من بنكك", never "وصلت", and right below it that nobody has confirmed that it arrived: "لم يؤكد أحد وصولها بعد." / "Nobody has confirmed yet that it arrived." Whoever gets the picture hasn't seen the page beside it. Refused, returned, checking and stopped ones have none.
+- **If a part of it came back later** (#36), the receipt says "عاد جزء منها" / "A part of it came back" without the check mark, below it "كانت قد وصلت كلها." / "All of it had arrived.", and in a line of its own how much, and until when: it can have come back several times. If all of it came back, there is none any more.
 
 ### 12.10 Movement
 
@@ -523,6 +524,8 @@ A screen says only what the server knows. Until the ticket named here is done, b
 | `checking`, for the one who gets it | لا نعرف بعد إن كانت ستصلك<br>We don't know yet if it's coming | نسأل البنك من جديد.<br>We're asking the bank again. | **لا حاجة لأن تفعل شيئاً.** ستجد الجواب في الحركات.<br>**There's nothing you need to do.** You'll find the answer in Activity. |
 | `returned`, for the one who gets it | عادت إلى المرسل<br>It went back to the sender | المال عند رامي الخطيب من جديد.<br>Rami Al-Khatib has the money again. | **اسأل رامي الخطيب.** إن كنت ما زلت تنتظر المال، فاطلب إرساله مرة أخرى.<br>**Ask Rami Al-Khatib.** If you're still expecting the money, ask for it to be sent again. |
 
+In the lists: `Ellipsis` with "نسأل البنك" / "Asking the bank", and `Undo2` with "عادت إلى المرسل" / "It went back to the sender", both with a quiet amount and no sign. No words say that the money never arrived: it can have been in their account for a moment before it went back (ADR 0005).
+
 **What both read when money goes back after it had arrived** (#36). It isn't drawn. It is the same page, without the seat, and nothing on it is orange but the ball. The payment stays in its place in the lists.
 
 | What went back | Large | Below it | Picture | In the lists |
@@ -532,9 +535,7 @@ A screen says only what the server knows. Until the ticket named here is done, b
 | A part, for the recipient | عادت 300 ليرة من حسابك إلى المرسل<br>300 lira left your account again | كانت قد وصلتك 750 ليرة من رامي الخطيب، وهذا جزء منها.<br>You had got 750 lira from Rami Al-Khatib. This part of it went back to the sender. | On its way to the other one, with 300: only the sender's bank knows whether it is there | عادت 300 ليرة إلى المرسل<br>300 lira went back |
 | All of it, for the recipient | عادت من حسابك إلى المرسل<br>It left your account again | كانت قد وصلتك من رامي الخطيب، وعاد المبلغ كله.<br>You had got it from Rami Al-Khatib. All of it went back to the sender. | The same, with 750 | عادت إلى المرسل<br>It went back to the sender |
 
-The payer reads why, as for `returned`. The recipient reads no reason, because it could say something about the payer.
-
-In the lists: `Ellipsis` with "نسأل البنك" / "Asking the bank", and `Undo2` with "عادت إلى المرسل" / "It went back to the sender", both with a quiet amount and no sign. No words say that the money never arrived: it can have been in their account for a moment before it went back (ADR 0005).
+The payer reads why, as for `returned`. The recipient reads no reason, because it could say something about the payer. In the lists a part keeps the whole amount and its sign. If all of it went back, the amount is quiet and has none.
 
 ### 12.13 What is different in the app (#34)
 

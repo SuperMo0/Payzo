@@ -86,7 +86,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
 | Signature, algorithm, sender, receiver, type and time are checked, for staff and for banks | 9.1.1 to 9.2.4 | #32, #36, #45 | `SignedQuestionTests.cs`, `SignedMessageTests.cs`, `PublishedKeysTests.cs` and `BankDoorTests.cs`, for banks |
-| Keys come only from the address in our settings | 9.1.3 | #36, #45 | |
+| Keys come only from the address in our settings | 9.1.3 | #36, #45 | `PublishedKeysTests.cs` and `BankNewsTests.cs`, for banks |
 | Linking a bank follows FAPI 2.0 (ADR 0004) | 10.1.1 to 10.2.3, 10.5.1 to 10.5.4 | #32 | `LinkTests.cs`, `web/e2e/tests/link.spec.ts` |
 | The test bank's server: exact return addresses, codes for one minute, pushed requests, bound tokens | 10.4.1 to 10.4.16 | #32, #34 | `GatewayTests.cs`; `PaymentGatewayTests.cs`, for the token that stands for no person |
 | Staff sign in with the authorization code flow and PKCE | 10.2.1, 10.4.6 | #45 | |

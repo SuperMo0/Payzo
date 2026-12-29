@@ -257,7 +257,7 @@ internal sealed class EnglishWords(bool isTestMoney) : Words(isTestMoney)
         Receipt(facts, AwayFrom(facts.Amount), AwayTo(facts.Amount, of, facts.Person), isIncoming: true, KeepWithReceipt);
 
     private static EmailText WithReason(EmailText text, bool isAccountNotUsable) =>
-        text with { Facts = [.. text.Facts, new("Why", isAccountNotUsable ? "One of the two accounts can’t take payments now" : "The bank didn’t give a clear reason")] };
+        text with { Facts = [.. text.Facts, new("Why", isAccountNotUsable ? "One of the two accounts can’t be used for payments now" : "The bank didn’t give a clear reason")] };
 
     private const string KeepWithReceipt = "If you got a receipt for this payment, keep this email with it. The receipt alone no longer tells the whole story.";
 
@@ -280,7 +280,7 @@ internal sealed class EnglishWords(bool isTestMoney) : Words(isTestMoney)
         [
             new(isIncoming ? "From" : "To", Name(facts.Person)),
             new("When", Date(facts.At)),
-            .. facts.BackAt is { } back ? (EmailFact[])[new(isIncoming ? "It left again" : "It came back", Date(back))] : [],
+            .. facts.BackAt is { } back ? (EmailFact[])[new(isIncoming ? "It went back" : "It came back", Date(back))] : [],
             new("Payment no.", InGroups(facts.Number)),
         ],
         Link = new("Open it in Payzo", facts.Page),

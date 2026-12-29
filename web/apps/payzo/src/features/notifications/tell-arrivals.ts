@@ -235,7 +235,7 @@ export function tellIn(router: RegisteredRouter) {
   return {
     /** What was there already when the app began to ask. */
     catchUp: balances.catchUp,
-    /** `canBeMore` if all that the server has named is new. */
+    /** `canBeMore` if all payments that the server has named are new, or all parts. */
     tell(news: News[], canBeMore: boolean) {
       forgetPages(news)
       waiting = [...news, ...waiting.filter((one) => !isReplaced(one, news))]

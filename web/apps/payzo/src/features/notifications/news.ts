@@ -16,7 +16,7 @@ export type News = Omit<MoneyBackResponse, "id" | "currency"> & {
 }
 
 /** What an answer of the server has, the newest first. */
-export const newsIn = ({ arrivals, back }: ArrivalsResponse | OlderResponse) =>
+export const newsIn = ({ arrivals, back }: ArrivalsResponse) =>
   [
     ...arrivals.map((one): News => ({
       ...one,
@@ -26,16 +26,13 @@ export const newsIn = ({ arrivals, back }: ArrivalsResponse | OlderResponse) =>
       isPart: false,
       kind: kindOfArrival(one),
     })),
-    ...(back ?? []).map((one): News => ({
+    ...back.map((one): News => ({
       ...one,
       tag: `back-${one.id}`,
       isPart: true,
       kind: kindOfPart(one),
     })),
   ].sort((a, b) => changeOf(b) - changeOf(a))
-
-/** While a release goes out, a server from before it can still answer. It knows nothing of what goes back. */
-type OlderResponse = Omit<ArrivalsResponse, "back"> & { back?: undefined }
 
 /**
  * What happened to it, with the names that `kindOf` in `features/payments` has for the same. "وصلتك" is only for money that is there: the
