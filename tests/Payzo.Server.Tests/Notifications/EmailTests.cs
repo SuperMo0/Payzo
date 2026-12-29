@@ -95,7 +95,7 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
         Assert.Contains(InGroups(lost), back.Text, StringComparison.Ordinal);
         Assert.Contains("Why: The bank didn’t give a clear reason", back.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("other bank", back.Text, StringComparison.OrdinalIgnoreCase); // only their own has spoken
-        Assert.DoesNotContain("keep this email", back.Text, StringComparison.Ordinal); // it was never completed, so there is no receipt
+        Assert.DoesNotContain("keep this email", back.Text, StringComparison.Ordinal); // it never arrived, so there is no receipt
 
         var closed = await _stage.PayAsync(payer, recipient, 80_000, steps: PaymentState.Settled);
         await _stage.StepAsync(closed, PaymentState.Returned, PaymentReason.AccountNotUsable);

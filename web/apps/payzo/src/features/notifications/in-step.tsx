@@ -51,17 +51,19 @@ function listen(router: RegisteredRouter) {
   if ("serviceWorker" in navigator)
     navigator.serviceWorker.addEventListener("message", ({ data, ports }) => {
       const { type, address, notification } = data as Question
+      const page = addressOf(address, window.location.origin)
       // Somebody has tapped a notification, and this window is the one that came to the front.
       if (type === "OPEN") {
-        const href = addressOf(address, window.location.origin)
         ports[0]!.postMessage("opened") // if anything fails before this, `messages.ts` loads the page there
-        void router.navigate({ href, state: { arrives: true } })
+        void router.navigate({ href: page, state: { arrives: true } })
       }
       // One has come while this window is in front.
-      if (type === "SAY")
-        void sayInstead(notification!).then((isSaid) => {
+      if (type === "SAY") {
+        const [, , payment = ""] = page.split("/")
+        void sayInstead(payment, notification!).then((isSaid) => {
           ports[0]!.postMessage(isSaid)
         })
+      }
     })
   useLook.subscribe(({ language }, before) => {
     if (language !== before.language && isSignedInHere()) void start()

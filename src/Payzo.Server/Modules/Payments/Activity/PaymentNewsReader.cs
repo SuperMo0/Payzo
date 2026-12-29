@@ -28,9 +28,7 @@ internal sealed class PaymentNewsReader(PaymentsDbContext database, Seals seals,
         }
 
         var step = record is { State: PaymentState.Completed, AmountBack: not null } ? PaymentSteps.CompletedAndBack : record.State.ToText();
-        return new(
-            step, record.IsIncoming, open.Person, record.Amount, record.Number, record.ApprovedAt, record.BackAt,
-            IsAccountNotUsable: !record.IsIncoming && record.Reason == PaymentReason.AccountNotUsable);
+        return new(step, record.IsIncoming, open.Person, record.Amount, record.Number, record.ApprovedAt, record.BackAt);
     }
 
     public async Task<MoneyBackNews?> FindBackAsync(MoneyCameBack what, CancellationToken cancellationToken)

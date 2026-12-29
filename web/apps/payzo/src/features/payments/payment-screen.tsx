@@ -13,7 +13,7 @@ import { ArrivedPage } from "./arrived-page"
 import { usePayment } from "./asking"
 import { type Kind, kindOf } from "./kind"
 import { OutcomePage } from "./outcome-page"
-import { useTitle } from "./use-title"
+import "./outcome-words"
 import "./payment-words"
 
 /** One payment, opened from a list. It goes on asking while the payment has no ending. */
@@ -24,25 +24,20 @@ export function PaymentScreen({ id }: { id: string }) {
     from === "home" ? "/" : from === "receive" ? "/receive" : "/activity"
   const payment = usePayment(id)
   const error = useLastError(payment)
-  const titleOf = useTitle()
-  const { data } = payment
-  const kind = data && kindOf(data)
-  /** How it stood when the page came, and how much of it had come back by then. */
-  const [first, setFirst] = useState<{ kind: Kind; back: number | null }>()
-  if (kind && !first) setFirst({ kind, back: data.amountBack })
-  const hasChanged =
-    first && (first.kind !== kind || first.back !== data?.amountBack)
+  const kind = payment.data && kindOf(payment.data)
+  const [first, setFirst] = useState<Kind>()
+  if (kind && !first) setFirst(kind)
   return (
     <>
-      {data && kind ? (
+      {payment.data && kind ? (
         kind === "received" ? (
           <ArrivedPage
-            payment={data}
+            payment={payment.data}
             back={back}
-            isNow={first?.kind !== kind}
+            isNow={first !== kind}
           />
         ) : (
-          <OutcomePage payment={data} kind={kind} back={back} />
+          <OutcomePage payment={payment.data} kind={kind} back={back} />
         )
       ) : (
         <>
@@ -74,7 +69,7 @@ export function PaymentScreen({ id }: { id: string }) {
       )}
       {/* Whoever listens has heard the page when it came. This is for what changes while it is open. */}
       <p role="status" className="sr-only">
-        {kind && hasChanged ? titleOf(kind, data) : null}
+        {kind && kind !== first ? t(`outcome.${kind}.title`) : null}
       </p>
     </>
   )

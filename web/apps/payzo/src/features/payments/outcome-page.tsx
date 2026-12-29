@@ -15,10 +15,9 @@ import { Fact, Facts, PaymentNumber } from "./facts"
 import type { Kind } from "./kind"
 import { growPanel } from "./list-movement"
 import { bringsBar, roll, rollOn } from "./movement"
-import { hasComeBack, PLACES } from "./places"
+import { PLACES } from "./places"
 import { Rail } from "./rail"
 import { ShareReceipt } from "./share-receipt"
-import { useTitle } from "./use-title"
 import "./outcome-words"
 import "./payment-words"
 
@@ -31,8 +30,6 @@ export type Page = Outcome | "offline" | "noAnswer"
 /** What was approved. Without an answer, this is all that is known. */
 export type Approved = {
   amount: number
-  /** So much of it came back, or left my account again. */
-  amountBack?: number | null
   person: string
   account: { bank: string }
 }
@@ -99,7 +96,7 @@ const MOST_LETTERS = { ar: 13, en: 9 }
 
 function PageOf({
   page,
-  about,
+  about: { amount, person, account },
   words: { where, advice, more },
   facts,
   buttons,
@@ -109,14 +106,10 @@ function PageOf({
   const { t } = useTranslation()
   usePageTitle(t("payment.title"))
   const look = useLook()
-  const { amount, amountBack, person, account } = about
-  const title = useTitle()(page, about)
+  const title = t(`outcome.${page}.title`)
   const isLong = title.length > MOST_LETTERS[look.language]
   const panel = usePanelMovement(page, !!isNow)
-  const isIncoming = [
-    ...["coming", "lost", "asking"],
-    ...["partLeft", "allLeft"],
-  ].includes(page)
+  const isIncoming = ["coming", "lost", "asking"].includes(page)
   return (
     <>
       <TopRow back={isNow ? undefined : back}>
@@ -148,7 +141,7 @@ function PageOf({
         ) : (
           <Rail
             page={page}
-            amount={amountBack ?? amount}
+            amount={amount}
             bank={account.bank}
             person={person}
           />
@@ -184,7 +177,7 @@ function usePanelMovement(page: Page, isNow: boolean) {
     if (last) rollOn(panel.current!, PLACES[last], PLACES[page])
     else if (isNow) {
       window.scrollTo(0, 0) // the pad before it can be longer than the screen
-      roll(panel.current!, PLACES[page], hasComeBack(page))
+      roll(panel.current!, PLACES[page], page === "returned")
     } else growPanel(panel.current)
   }, [page, isNow])
   return panel
@@ -196,10 +189,8 @@ const useHasOtherAccounts = () => (useGetLinkedAccounts().data?.length ?? 0) > 1
 function useWordsOf(payment: PaymentDetails, kind: Outcome): Words {
   const { t } = useTranslation()
   const { isToday, time, when } = useDates(recordError)
-  const look = useLook()
   const hasOthers = useHasOtherAccounts()
   const { person, usuallyBy, isOverdue, isReported } = payment
-  const amount = amountText(payment.amount, look)
   const { bank } = payment.account
   switch (kind) {
     case "refused": {
@@ -229,25 +220,8 @@ function useWordsOf(payment: PaymentDetails, kind: Outcome): Words {
         more: t(`outcome.${kind}.more`),
       }
     }
-    case "returned":
-    case "partBack": {
-      const isNotUsable = payment.reason === "accountNotUsable"
-      return {
-        where: t(`outcome.${kind}.where`, { amount, person }),
-        advice: t(
-          `outcome.why.${isNotUsable ? "accountNotUsable" : "unclear"}.advice`,
-        ),
-        more: isNotUsable
-          ? t("outcome.why.accountNotUsable.more", { person })
-          : kind === "returned"
-            ? t("outcome.returned.more", { person })
-            : undefined, // only a part of it, and nothing that somebody could do
-      }
-    }
     case "completed":
-    case "partLeft":
-    case "allLeft":
-      return { where: t(`outcome.${kind}.where`, { amount, person }) }
+      return { where: t("outcome.completed.where", { person }) }
     default:
       return {
         where: t(`outcome.${kind}.where`, { person }),
@@ -273,9 +247,7 @@ function FactsOf({
   const isIncoming = direction === "in"
   // For whoever waits for it, the day on which it left is the more useful one.
   const saysWhenItLeft =
-    leftAt &&
-    !isIncoming &&
-    ["settled", "late", "returned", "partBack"].includes(kind)
+    leftAt && !isIncoming && ["settled", "late", "returned"].includes(kind)
   return (
     <Facts>
       <Fact
@@ -284,11 +256,7 @@ function FactsOf({
         {when(saysWhenItLeft ? leftAt : at)}
       </Fact>
       {backAt ? (
-        <Fact
-          name={t(isIncoming ? "outcome.facts.wentBack" : "outcome.facts.back")}
-        >
-          {when(backAt)}
-        </Fact>
+        <Fact name={t("outcome.facts.back")}>{when(backAt)}</Fact>
       ) : null}
       {note ? (
         <Fact
@@ -338,7 +306,6 @@ function Buttons({
     case "refused":
       return <AfterRefusal payment={payment} isNow={isNow} />
     case "completed":
-    case "partBack":
     case "settled":
       return (
         <>

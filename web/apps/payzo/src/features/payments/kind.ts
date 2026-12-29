@@ -6,23 +6,14 @@ import type { PaymentResponse } from "@/shared/api/generated/model"
  */
 export type Kind = ReturnType<typeof kindOf>
 
-type Stands = Pick<
-  PaymentResponse,
-  "state" | "isOverdue" | "amount" | "amountBack"
->
-
 export function kindOf(
-  payment: Pick<PaymentResponse, "direction" | keyof Stands>,
+  payment: Pick<PaymentResponse, "direction" | "state" | "isOverdue">,
 ) {
-  const { direction, state, amount, amountBack } = payment
+  const { direction, state } = payment
   if (direction === "out") return kindOfMine(payment)
   switch (state) {
     case "completed":
-      return !amountBack
-        ? "received"
-        : amountBack < amount
-          ? "partLeft"
-          : "allLeft"
+      return "received"
     case "settled":
       return "coming"
     case "returned":
@@ -34,15 +25,12 @@ export function kindOf(
   }
 }
 
-/**
- * The same for a payment that is surely one of my own, such as the one that I have just approved. If all of it came back after it had
- * arrived, it stands like one that came back before: the server calls the first completed, and to me it is the same.
- */
-export function kindOfMine({ state, isOverdue, amount, amountBack }: Stands) {
-  if (state === "completed" && amountBack)
-    return amountBack < amount ? "partBack" : "returned"
-  return state === "settled" && isOverdue ? "late" : state
-}
+/** The same for a payment that is surely one of my own, such as the one that I have just approved. */
+export const kindOfMine = ({
+  state,
+  isOverdue,
+}: Pick<PaymentResponse, "state" | "isOverdue">) =>
+  state === "settled" && isOverdue ? "late" : state
 
 /** Nobody knows yet how it ends. */
 export const isOpen = ({ state }: Pick<PaymentResponse, "state">) =>
@@ -50,7 +38,4 @@ export const isOpen = ({ state }: Pick<PaymentResponse, "state">) =>
 
 /** The money has surely left one account, or reached the other. Only then an amount has a sign in front of it. */
 export const hasMoved = (kind: Kind) =>
-  [
-    ...["settled", "late", "coming", "completed", "received"],
-    ...["partBack", "partLeft"],
-  ].includes(kind)
+  ["settled", "late", "coming", "completed", "received"].includes(kind)

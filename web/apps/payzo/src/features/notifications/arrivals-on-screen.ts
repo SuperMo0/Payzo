@@ -5,6 +5,7 @@ import {
   getGetLinkedAccountsQueryKey,
 } from "@/shared/api/generated/linked-accounts"
 import type {
+  ArrivalResponse,
   LatestPaymentsResponse,
   LinkedAccountResponse,
 } from "@/shared/api/generated/model"
@@ -15,7 +16,6 @@ import {
 import { queryClient } from "@/shared/api/query-client"
 import { mainAccount } from "@/shared/balance"
 import { fadeAway } from "@/shared/movement"
-import { changeOf, type News } from "./news"
 
 const [PAYMENTS] = getGetPaymentsQueryKey()
 const LIST_ON_HOME = getGetLatestPaymentsQueryKey()
@@ -40,16 +40,19 @@ function listOnHome() {
   return list?.isActive() ? list.state.data?.payments : undefined
 }
 
+/** When it last changed. The server says it of everything, so these times can be compared with each other, but not with the phone's clock. */
+const changeOf = ({ changedAt }: { changedAt: string }) => Date.parse(changedAt)
+
 /**
  * The row of this payment on Home lights up for a moment, like one that isn't finished yet. Says whether there is one: the list has the
  * last five by when they were made, and it can be from before this.
  */
-export function lightUp(news: News) {
+export function lightUp(arrival: ArrivalResponse) {
   const isInList = listOnHome()?.some(
-    (one) => one.id === news.payment && changeOf(one) >= changeOf(news),
+    (one) => one.id === arrival.id && changeOf(one) >= changeOf(arrival),
   )
   const row = document
-    .querySelector(`main a[href="/activity/${news.payment}"]`)
+    .querySelector(`main a[href="/activity/${arrival.id}"]`)
     ?.closest("li")
   if (!isInList || !row) return false
   const light = document.createElement("span")
@@ -73,7 +76,7 @@ export function followBalances() {
   let mayAskAt = 0
   let next: ReturnType<typeof setTimeout> | undefined
 
-  const askSoon = (news: News[]) => {
+  const askSoon = (news: ArrivalResponse[]) => {
     for (const id of accountsOf(news)) changed.add(id)
     if (changed.size === 0) return
     next ??= setTimeout(
@@ -91,12 +94,12 @@ export function followBalances() {
    * Money can come after Home has asked for its list and its balance, and before the app asks what has arrived. It is no news then, but
    * neither of them has it. They do if nothing has changed later than what the list has.
    */
-  const catchUp = async (news: News[]) => {
+  const catchUp = async (arrivals: ArrivalResponse[]) => {
     await untilAnswered(LIST_ON_HOME)
     const list = listOnHome()
     if (isOver || !list) return
     const last = Math.max(...list.map(changeOf))
-    const missing = news.filter((one) => changeOf(one) > last)
+    const missing = arrivals.filter((one) => changeOf(one) > last)
     if (missing.length === 0) return
     void refreshPayments()
     askSoon(missing)
@@ -113,11 +116,10 @@ export function followBalances() {
 }
 
 /**
- * In which accounts these have changed something. What comes lands in the main one. What came back is in the one that paid, and what left
- * again did so from the one that had got it: nobody says here which that was. Money that is only on its way changes nothing there, and
- * neither does money that went back before it had arrived here.
+ * In which accounts these have changed something. What comes lands in the main one. What came back is in the one that paid, and nobody
+ * says here which that was. Money that is only on its way changes nothing there, and neither does money that went back to somebody else.
  */
-function accountsOf(news: News[]) {
+function accountsOf(news: ArrivalResponse[]) {
   const accounts =
     queryClient.getQueryData<LinkedAccountResponse[]>(
       getGetLinkedAccountsQueryKey(),
@@ -126,10 +128,8 @@ function accountsOf(news: News[]) {
   return accounts
     .filter((account) =>
       news.some(
-        ({ direction, isPart, kind }) =>
-          direction === "out" ||
-          isPart ||
-          (kind === "received" && account === main),
+        ({ direction, state }) =>
+          direction === "out" || (state === "completed" && account === main),
       ),
     )
     .map(({ id }) => id)

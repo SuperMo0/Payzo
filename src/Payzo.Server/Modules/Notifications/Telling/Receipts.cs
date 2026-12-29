@@ -34,7 +34,7 @@ internal sealed class Receipts(
             (words, at, back) =>
             {
                 var facts = new ReceiptFacts(news.Amount, HiddenCharacters.RemoveFrom(news.Person), news.Number, at, back, PageOf(step.PaymentId));
-                return news.Step == PaymentSteps.Returned ? words.ReceiptForComingBack(facts, news.IsAccountNotUsable) : news.IsIncoming ? words.ReceiptForGetting(facts) : words.ReceiptForPaying(facts);
+                return news.Step == PaymentSteps.Returned ? words.ReceiptForComingBack(facts) : news.IsIncoming ? words.ReceiptForGetting(facts) : words.ReceiptForPaying(facts);
             },
             cancellationToken);
     }

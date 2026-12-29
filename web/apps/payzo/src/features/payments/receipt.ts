@@ -13,9 +13,9 @@ export type Receipt = {
   testMoney?: string
   /** What happened, in the words of the app. */
   title: string
-  /** What somebody has to know with it, such as that nobody has confirmed it. It stands right below that, as easy to read as everything else. */
+  /** What nobody knows yet. It stands right below that, as easy to read as everything else. */
   caveat?: string
-  /** The check mark is only for money that has arrived, and of which nothing went back. */
+  /** The check mark is only for money that has arrived. */
   hasArrived: boolean
   amount: { number: string; sign: string }
   /** A name and what it says. A value of several lines is one that must not be broken anywhere else. */

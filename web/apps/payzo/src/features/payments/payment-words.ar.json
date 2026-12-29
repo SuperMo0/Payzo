@@ -10,10 +10,7 @@
       "asking": "نسأل البنك",
       "refused": "لم تُرسل",
       "returned": "عادت إليك",
-      "partBack": "عادت إليك {{amount}}",
       "lost": "عادت إلى المرسل",
-      "partLeft": "عادت {{amount}} إلى المرسل",
-      "allLeft": "عادت إلى المرسل",
       "stopped": "أوقفها بنك",
       "completed": "وصلت",
       "received": "وصلتك"
