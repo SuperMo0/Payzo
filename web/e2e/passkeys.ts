@@ -34,12 +34,6 @@ export async function addFaceId(
   return {
     /** The keys that this phone has. */
     keys: () => keysOf(chrome, authenticatorId),
-    /** Whether anybody answers the phone's question. If not, it stays open. */
-    isAnswered: (enabled: boolean) =>
-      chrome.send("WebAuthn.setAutomaticPresenceSimulation", {
-        authenticatorId,
-        enabled,
-      }),
     /** Somebody else looks at the phone from now on, or its owner again. */
     seesOwner: (isUserVerified: boolean) =>
       chrome.send("WebAuthn.setUserVerified", {
@@ -67,6 +61,25 @@ export async function turnFaceIdOn(page: Page) {
   await tapPin(page)
   await expect(faceIdRow(page)).toContainText("مفعّلة")
   await expect(faceIdRow(page)).not.toContainText("غير")
+}
+
+/**
+ * The next time the phone asks, nobody looks at it yet.
+ * @returns Lets the owner look, whether the app still wants to know or not.
+ */
+export async function holdNextQuestion(page: Page) {
+  await page.evaluate(() => {
+    const { credentials } = navigator
+    const get = credentials.get.bind(credentials)
+    credentials.get = async (options) => {
+      credentials.get = get
+      await new Promise((resolve) => {
+        addEventListener("owner-looks", resolve, { once: true })
+      })
+      return get(options) // if the app has closed it meanwhile, Chrome says so here
+    }
+  })
+  return () => page.evaluate(() => dispatchEvent(new Event("owner-looks")))
 }
 
 /** The person closes the phone's question the next time it comes up. */

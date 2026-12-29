@@ -73,8 +73,7 @@ export function usePhoneSignature(intentId: string, isOver: boolean) {
         const { sign } =
           data && !isStale
             ? data
-            : (await refetch({ cancelRefetch: false, throwOnError: true }))
-                .data!
+            : (await refetch({ throwOnError: true })).data!
         if (turn.current !== mine) return // they have left while the question was still on its way
         const passkey = await sign()
         if (turn.current !== mine) return

@@ -1,6 +1,11 @@
 import { expect, mergeTests, type Page } from "@playwright/test"
 import { PIN, refuse, tapPin } from "../customer.ts"
-import { addFaceId, closeNextQuestion, turnFaceIdOn } from "../passkeys.ts"
+import {
+  addFaceId,
+  closeNextQuestion,
+  holdNextQuestion,
+  turnFaceIdOn,
+} from "../passkeys.ts"
 import {
   balanceOf,
   button,
@@ -337,12 +342,12 @@ for (const [who, go] of [
     const signed = async () => (await phone.keys())[0]!.signCount
     const before = await signed()
     await upToFaceId(page, other, "1000")
-    await phone.isAnswered(false)
+    const ownerLooks = await holdNextQuestion(page)
     await payByFace(page).tap()
     await expect(payByFace(page)).toHaveAttribute("aria-busy", "true")
 
     await go(page)
-    await phone.isAnswered(true) // somebody looks at the phone after all
+    await ownerLooks()
     await page.waitForTimeout(1_000)
 
     expect(await signed()).toBe(before)
