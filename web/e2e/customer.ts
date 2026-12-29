@@ -23,9 +23,14 @@ export const start = (page: Page) =>
 /** The PIN of every customer here. */
 export const PIN = "481516"
 
-/** A Syrian mobile number that no other test has: nine digits after 0 or +963. */
-export const newNumber = () =>
-  `9${randomInt(3, 5)}${String(randomInt(10_000_000)).padStart(7, "0")}`
+/**
+ * A Syrian mobile number that no other test has: nine digits after 0 or +963. The PIN is never a part of it, because
+ * the server refuses such a PIN as too easy to guess.
+ */
+export function newNumber(): string {
+  const number = `9${randomInt(3, 5)}${String(randomInt(10_000_000)).padStart(7, "0")}`
+  return number.includes(PIN) ? newNumber() : number
+}
 
 /** The last code that was sent to a number, or the first. For now, codes go to the developer's inbox. */
 export async function codeFor(

@@ -47,8 +47,12 @@ public sealed class Browser(HttpClient http)
     /// <summary>Drops the connection of the request that is under way.</summary>
     public CancellationToken HangUp { get; set; }
 
-    /// <summary>A phone number that nobody else has.</summary>
-    public static string NewNumber() => $"+963944{Interlocked.Increment(ref _numbers) % 1_000_000:D6}";
+    /// <summary>A phone number that nobody else has. <see cref="Pin"/> is never a part of it, because the server refuses such a PIN as too easy to guess.</summary>
+    public static string NewNumber()
+    {
+        var number = $"+963944{Interlocked.Increment(ref _numbers) % 1_000_000:D6}";
+        return number.Contains(Pin, StringComparison.Ordinal) ? NewNumber() : number;
+    }
 
     /// <summary>A thief's copy of this browser, or the same one a moment earlier.</summary>
     public Browser Copy(HttpClient? server = null) => new(server ?? http) { Cookies = new(Cookies) };
