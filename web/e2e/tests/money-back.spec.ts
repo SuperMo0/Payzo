@@ -321,7 +321,9 @@ test("if an open receipt doesn't get its answer when a part goes back, it asks a
   await button(page, "مشاركة الإيصال").tap()
   await expect(receipt(page)).toHaveAccessibleName(/\. وصلت\. 750/)
   const lost = await loseAnswers(page)
+  const isLost = page.waitForEvent("requestfailed")
   await open.goesBack(30_000)
+  await isLost // the page counts from here until it asks again
 
   lost.isOver = true
   await page.clock.fastForward(30_000)
