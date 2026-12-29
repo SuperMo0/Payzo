@@ -25,7 +25,9 @@ internal sealed record PaymentPeople(Guid Payer, Guid Recipient);
 /// <param name="Number">What people call the payment's number, as the app shows it.</param>
 /// <param name="At">When it was approved.</param>
 /// <param name="BackAt">When the money came back.</param>
-internal sealed record PaymentNews(string Step, bool IsIncoming, string Person, long Amount, string Number, DateTimeOffset At, DateTimeOffset? BackAt)
+/// <param name="IsAccountNotUsable">As in <see cref="MoneyBackNews"/>, if it came back.</param>
+internal sealed record PaymentNews(
+    string Step, bool IsIncoming, string Person, long Amount, string Number, DateTimeOffset At, DateTimeOffset? BackAt, bool IsAccountNotUsable)
 {
     /// <summary>Never a name, so it can't end up in a log by accident.</summary>
     public override string ToString() => Step;

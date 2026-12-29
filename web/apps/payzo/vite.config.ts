@@ -66,7 +66,7 @@ export default defineConfig({
             {
               name: "notifications",
               includeDependenciesRecursively: false,
-              test: /shared\/notifications\/|features\/notifications\/(in-step|seen|use-switch-here|here-words|offer-words|notifications-offer|arrivals|arrivals-on-screen|arrival-words|tell-arrivals)\.|generated\/(notifications|arrivals|model\/(notifications|email|newEmail|arrivals)Response)\./,
+              test: /shared\/notifications\/|features\/notifications\/(in-step|seen|use-switch-here|here-words|offer-words|notifications-offer|arrivals|arrivals-on-screen|arrival-words|news|tell-arrivals)\.|generated\/(notifications|arrivals|model\/(notifications|email|newEmail|arrivals)Response)\./,
               priority: 1,
             },
             // What stands in place of a screen that needs a bank account, a connection or a file that comes later.

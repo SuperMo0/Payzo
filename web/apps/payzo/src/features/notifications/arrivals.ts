@@ -4,18 +4,16 @@ import {
   getArrivals,
   getGetArrivalsQueryKey,
 } from "@/shared/api/generated/arrivals"
-import type {
-  ArrivalResponse,
-  ArrivalsResponse,
-} from "@/shared/api/generated/model"
+import type { ArrivalsResponse } from "@/shared/api/generated/model"
 import { queryClient } from "@/shared/api/query-client"
 import { ServerError, UnreachableError } from "@/shared/api/send"
 import { useLock } from "@/shared/api/session"
+import { changeOf, type News, newsIn } from "./news"
 import { isInFront, type PushedNotification, tellIn } from "./tell-arrivals"
 
 /*
- * How an open app hears that money has arrived. Every few seconds it asks the server for the last few payments that came, and what
- * wasn't there before is news. ADR 0011 says why it asks. Nothing of this stays: after a lock, or when somebody else signs in, it
+ * How an open app hears that money has arrived or gone back. Every few seconds it asks the server for the last few payments and parts, and
+ * what wasn't there before is news. ADR 0011 says why it asks. Nothing of this stays: after a lock, or when somebody else signs in, it
  * begins anew, and what is there by then is no news.
  */
 
@@ -43,13 +41,11 @@ export function listenForArrivals(router: RegisteredRouter) {
  * A notification about a payment has reached the phone. Says whether the app tells the person instead: now, or once they have typed
  * their PIN. If it can't after all, it gives the notification back.
  */
-export const sayInstead = async (
-  payment: string,
-  notification: PushedNotification,
-) => (await listening?.sayInstead(payment, notification)) ?? false
+export const sayInstead = async (notification: PushedNotification) =>
+  (await listening?.sayInstead(notification)) ?? false
 
 /** One payment can be news twice: when it is on its way, and when it is there. */
-const newsOf = ({ id, state }: ArrivalResponse) => `${id} ${state}`
+const nameOf = ({ tag, kind }: News) => `${tag} ${kind}`
 
 function listen(router: RegisteredRouter) {
   const params = { limit: LAST_FEW }
@@ -93,22 +89,26 @@ function listen(router: RegisteredRouter) {
   let since = -Infinity
   const told = new Set<string>()
 
-  const hear = ({ arrivals }: ArrivalsResponse, notified?: string) => {
+  /** @param notified The tag of a notification that has just come. What it is about is news also if it was there before. */
+  const hear = (answer: ArrivalsResponse, notified?: unknown) => {
+    const all = newsIn(answer)
     if (!before) {
-      before = new Set(arrivals.map(newsOf))
-      const oldest = arrivals[LAST_FEW - 1]
-      if (oldest) since = Date.parse(oldest.changedAt)
-      void teller.catchUp(arrivals)
+      before = new Set(all.map(nameOf))
+      const oldest = answer.arrivals[LAST_FEW - 1]
+      if (oldest) since = changeOf(oldest)
+      void teller.catchUp(all)
     }
-    const wasThere = (one: ArrivalResponse) =>
-      before!.has(newsOf(one)) || Date.parse(one.changedAt) <= since
-    const news = arrivals.filter(
+    const wasThere = (one: News) =>
+      before!.has(nameOf(one)) || changeOf(one) <= since
+    const news = all.filter(
       (one) =>
-        !told.has(newsOf(one)) && (one.id === notified || !wasThere(one)),
+        !told.has(nameOf(one)) && (one.tag === notified || !wasThere(one)),
     )
-    if (news.length === 0) return
-    for (const one of news) told.add(newsOf(one))
-    teller.tell(news, news.length === LAST_FEW)
+    if (news.length > 0) {
+      for (const one of news) told.add(nameOf(one))
+      teller.tell(news, news.length >= LAST_FEW)
+    }
+    return all
   }
 
   let isOver = false
@@ -136,13 +136,13 @@ function listen(router: RegisteredRouter) {
   ]
 
   return {
-    async sayInstead(payment: string, notification: PushedNotification) {
+    async sayInstead(notification: PushedNotification) {
       const { data, error } = await asking.refetch()
       // It can have locked meanwhile, or somebody has left it.
       if (isOver || !isInFront() || error || !data) return false
-      hear(data, payment)
-      if (!data.arrivals.some(({ id }) => id === payment)) return false
-      teller.keep(payment, notification)
+      const { tag } = notification
+      if (!hear(data, tag).some((one) => one.tag === tag)) return false
+      teller.keep(tag, notification)
       return true
     },
   }

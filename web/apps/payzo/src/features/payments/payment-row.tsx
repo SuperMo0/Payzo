@@ -1,4 +1,6 @@
 import { Amount } from "@payzo/ui/amount"
+import { amountText } from "@payzo/ui/lib/format"
+import { useLook } from "@payzo/ui/lib/look"
 import { ListRow, Tile } from "@payzo/ui/list"
 import {
   ArrowDownLeft,
@@ -25,7 +27,10 @@ const SIGNS: Record<Kind, LucideIcon> = {
   coming: Clock,
   refused: X,
   returned: Undo2,
+  partBack: Undo2,
   lost: Undo2,
+  partLeft: Undo2,
+  allLeft: Undo2,
   stopped: OctagonAlert,
   completed: ArrowUpRight,
   received: ArrowDownLeft,
@@ -50,8 +55,9 @@ export function PaymentRow({
   ...row
 }: PaymentRowProps) {
   const { t } = useTranslation()
+  const look = useLook()
   const kind = kindOf(payment)
-  const { person, note, amount } = payment
+  const { person, note, amount, amountBack } = payment
   const isDone = kind === "completed" || kind === "received"
   return (
     <ListRow
@@ -62,7 +68,11 @@ export function PaymentRow({
       detail={
         <span className="@container flex flex-wrap gap-x-2">
           {isDone && !saysAll ? null : (
-            <b className="font-bold text-ink">{t(`payment.state.${kind}`)}</b>
+            <b className="font-bold text-ink">
+              {t(`payment.state.${kind}`, {
+                amount: amountText(amountBack ?? 0, look),
+              })}
+            </b>
           )}
           {isOpen(payment) && !saysAll ? null : <span>{time}</span>}
           {isDone && note && !saysAll ? (
@@ -92,6 +102,10 @@ function PaymentAmount({ kind, amount }: { kind: Kind; amount: number }) {
       </span>
     )
   return (
-    <Amount wraps amount={amount} flow={kind === "coming" ? "in" : "out"} />
+    <Amount
+      wraps
+      amount={amount}
+      flow={kind === "coming" || kind === "partLeft" ? "in" : "out"}
+    />
   )
 }

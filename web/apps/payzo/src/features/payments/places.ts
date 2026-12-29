@@ -6,10 +6,14 @@ export const PLACES: Record<Page, Place> = {
   completed: "theirs",
   refused: "mine",
   returned: "mine",
+  partBack: "mine",
   settled: "going",
   late: "going",
   coming: "coming",
   lost: "theirs",
+  // It has left my account, and only the other bank knows whether it is there.
+  partLeft: "going",
+  allLeft: "going",
   sending: "nowhere",
   checking: "nowhere",
   asking: "nowhere",
@@ -17,3 +21,7 @@ export const PLACES: Record<Page, Place> = {
   noAnswer: "nowhere",
   stopped: "nowhere",
 }
+
+/** It went over to the other one, and came back to me. */
+export const hasComeBack = (page: Page) =>
+  page === "returned" || page === "partBack"
