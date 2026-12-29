@@ -76,10 +76,6 @@ internal static class PaymentProblems
     public static ProblemHttpResult IntentOver =>
         Problems.Problem("intent-over", "This payment was prepared more than two minutes ago. Prepare it again.", StatusCodes.Status409Conflict);
 
-    /// <summary>What a phone signs has to say what the person saw, and the bank has to be able to check it (#35).</summary>
-    public static ProblemHttpResult PinNeeded =>
-        Problems.Problem("pin-needed", "A payment is approved with the PIN for now, and not with Face ID or a fingerprint.");
-
     /// <summary>
     /// The recipient gets money in another account since this was prepared, or its bank has another name for them. The person has to
     /// see that name first.

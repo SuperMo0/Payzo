@@ -43,6 +43,9 @@ public sealed class PasskeyMaker : IDisposable
     /// <summary>Whether the phone says that other phones of its owner can have the key too. It never changes for a key.</summary>
     public bool CanBeShared { get; set; } = true;
 
+    /// <summary>What the browser adds to what the phone signs. The W3C lets it add anything.</summary>
+    public string? BrowserAdds { get; set; }
+
     /// <summary>The public half, for somebody who checks a signature without the server.</summary>
     public ECDsa PublicKey => ECDsa.Create(_key.ExportParameters(includePrivateParameters: false));
 
@@ -106,13 +109,22 @@ public sealed class PasskeyMaker : IDisposable
 
     public void Dispose() => _key.Dispose();
 
-    private byte[] ClientData(string type, JsonElement options) => JsonSerializer.SerializeToUtf8Bytes(new
+    private byte[] ClientData(string type, JsonElement options)
     {
-        type,
-        challenge = options.GetProperty("challenge").GetString(),
-        origin = Origin,
-        crossOrigin = IsInsideAnotherPage,
-    });
+        var said = new Dictionary<string, object?>
+        {
+            ["type"] = type,
+            ["challenge"] = options.GetProperty("challenge").GetString(),
+            ["origin"] = Origin,
+            ["crossOrigin"] = IsInsideAnotherPage,
+        };
+        if (BrowserAdds is not null)
+        {
+            said["added"] = BrowserAdds;
+        }
+
+        return JsonSerializer.SerializeToUtf8Bytes(said);
+    }
 
     /// <summary>"Authenticator data" (6.1): the domain, what the phone checked, and the counter.</summary>
     private byte[] PhoneData(bool hasKey)

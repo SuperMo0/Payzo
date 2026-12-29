@@ -29,6 +29,10 @@ internal static class ServerCode
     public static string[] CallersOf(Type type, string name) =>
         TypesThat((_, instruction) => instruction.Operand is MethodReference called && called.DeclaringType.FullName == type.FullName && called.Name == name);
 
+    /// <summary>Who uses anything of these libraries.</summary>
+    public static string[] UsersOf(params string[] libraries) =>
+        TypesThat((_, instruction) => instruction.Operand is MemberReference used && libraries.Contains(((used as TypeReference ?? used.DeclaringType)?.Scope as AssemblyNameReference)?.Name));
+
     /// <summary>The compiler puts an async method into a type of its own, inside of the one that has it.</summary>
     private static TypeDefinition Outermost(TypeDefinition type) => type.DeclaringType is { } outer ? Outermost(outer) : type;
 }

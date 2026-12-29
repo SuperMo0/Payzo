@@ -527,7 +527,8 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
 
     /// <summary>What the endpoint of a payment does with the PIN.</summary>
     /// <returns>"approved", or the problem.</returns>
-    private Task<string> PayAsync(string pin = Browser.Pin, int phone = 0) => ApproveAsync(ApprovalSubject.Payment(Guid.CreateVersion7()), pin, phone);
+    private Task<string> PayAsync(string pin = Browser.Pin, int phone = 0) => ApproveAsync(
+        ApprovalSubject.Payment(Guid.CreateVersion7(), new(Guid.NewGuid(), new("jasmine", "1"), new("cloud", "2"), Amount: 100, Fee: 0)), pin, phone);
 
     private async Task<string> ApproveAsync(ApprovalSubject subject, string pin, int phone = 0)
     {

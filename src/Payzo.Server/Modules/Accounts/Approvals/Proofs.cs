@@ -12,12 +12,19 @@ namespace Payzo.Server.Modules.Accounts.Approvals;
 /// here, so five wrong PINs are five, wherever they were typed.
 /// </summary>
 internal sealed class Proofs(
-    CustomerDirectory customers, PinTurns turns, PasskeyCeremonies passkeys, CurrentCustomer customer, CurrentSession session, SignInLog log) : IApprovals
+    CustomerDirectory customers, PinTurns turns, PasskeyCeremonies passkeys, PaymentSignatures signatures, CurrentCustomer customer, CurrentSession session,
+    SignInLog log) : IApprovals
 {
-    public async Task<IResult> AskPhoneAsync(ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken) =>
-        await passkeys.AskAsync(subject, context, cancellationToken) is { } options
-            ? Results.Ok(new PasskeyOptionsResponse(options))
-            : AccountProblems.NoPasskey;
+    public async Task<IResult> AskPhoneAsync(ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken)
+    {
+        if (subject.IsPayment && await customers.ArePaymentsLockedAsync(customer.Id, cancellationToken))
+        {
+            return AccountProblems.PaymentsLocked; // so that nobody looks at their phone in vain. Checking asks again
+        }
+
+        var asked = subject.IsPayment ? await signatures.AskAsync(subject, cancellationToken) : await passkeys.AskAsync(subject, context, cancellationToken);
+        return asked is { } options ? Results.Ok(new PasskeyOptionsResponse(options)) : AccountProblems.NoPasskey;
+    }
 
     public async Task<ApprovalCheck> CheckAsync(
         Proof proof, ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken)
@@ -35,21 +42,29 @@ internal sealed class Proofs(
 
         // Read before the check. If the PIN changes in between, the approval belongs to the old one, and counts for nothing.
         var securityStamp = await customers.GetSecurityStampAsync(customer.Id);
-        var refusal = proof.Pin is { } pin
-            ? await CheckPinAsync(customer.Id, await customers.GetPhoneAsync(customer.Id, cancellationToken), pin, session.Id, context, cancellationToken)
-            : await passkeys.CheckAsync(proof.Passkey!.Value, subject, context, cancellationToken) switch
-            {
-                PasskeyCheck.Right => null,
-                PasskeyCheck.ChallengeOver => AccountProblems.ChallengeOver,
-                _ => AccountProblems.WrongPasskey,
-            };
-        if (refusal is not null)
+        if (proof.Pin is { } pin)
         {
-            return new(refusal);
+            var phone = await customers.GetPhoneAsync(customer.Id, cancellationToken);
+            return await CheckPinAsync(customer.Id, phone, pin, session.Id, context, cancellationToken) is { } refusal
+                ? new(refusal) : Approve(ApprovedWith.Pin);
         }
 
-        log.Approved(customer.Id, subject);
-        return new(new Approval(subject, securityStamp, proof.Pin is not null ? ApprovedWith.Pin : ApprovedWith.Passkey));
+        // A payment needs more: the bank has to be able to check it too.
+        var (check, signed) = subject.IsPayment
+            ? await signatures.CheckAsync(proof.Passkey!.Value, subject, cancellationToken)
+            : (await passkeys.CheckAsync(proof.Passkey!.Value, subject, context, cancellationToken), null);
+        return check switch
+        {
+            PasskeyCheck.Right => Approve(ApprovedWith.Passkey, signed),
+            PasskeyCheck.ChallengeOver => new(AccountProblems.ChallengeOver),
+            _ => new(AccountProblems.WrongPasskey),
+        };
+
+        ApprovalCheck Approve(ApprovedWith with, PasskeyProof? passkey = null)
+        {
+            log.Approved(customer.Id, subject);
+            return new(new Approval(subject, securityStamp, with, passkey));
+        }
     }
 
     public async Task<IResult?> WhyNoPaymentAsync(CancellationToken cancellationToken) =>

@@ -64,6 +64,12 @@ internal sealed class PaymentStore(
     public static readonly TimeSpan GathersFor = TimeSpan.FromMinutes(1);
 
     /// <summary>
+    /// What a phone signed is emptied this long after the last order could go out. Two copies of the server never have exactly the same time, and one that still
+    /// wants to send would otherwise believe that somebody has taken it away.
+    /// </summary>
+    private static readonly TimeSpan ClocksDiffer = TimeSpan.FromMinutes(1);
+
+    /// <summary>
     /// Turns an approved intent into a payment, once. Whoever approves the same intent again gets the payment that it has
     /// become.
     /// </summary>
@@ -74,7 +80,7 @@ internal sealed class PaymentStore(
     public async Task<IResult> SaveAsync(Approval approval, OpenIntent intent, PaymentAccount? from, Turns.Turn turn, CancellationToken cancellationToken)
     {
         var row = intent.Row;
-        approval.MustBeFor(ApprovalSubject.Payment(row.Id));
+        approval.MustBeFor(intent.Subject);
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         // Approvals of one person at the same moment wait here for each other, so none of them pays the same twice, is one too many, or
         // goes over a limit together with the others.
@@ -107,7 +113,7 @@ internal sealed class PaymentStore(
             await ledger.AddAsync(database.Database, ToLedger(payment), new LedgerStep.Sending(), AuditActor.Customer(customer.Id), cancellationToken);
             await audit.AddAsync(
                 database.Database,
-                new(AuditActor.Customer(customer.Id), payment.Id, LedgerEntryId: null, new AuditDetails.PaymentApproved(row.Id, payment.ApprovedWith, row.Amount, row.Fee, row.RecipientId)),
+                new(AuditActor.Customer(customer.Id), payment.Id, LedgerEntryId: null, new AuditDetails.PaymentApproved(row.Id, payment.ApprovedWith, approval.Passkey?.Id, row.Amount, row.Fee, row.RecipientId)),
                 cancellationToken);
             await outbox.AddAsync(database.Database, new PaymentStepped(payment.Id, PaymentState.Sending.ToText()), cancellationToken);
         }
@@ -191,7 +197,7 @@ internal sealed class PaymentStore(
                 CustomerId = customer.Id,
                 RecipientId = row.RecipientId,
                 IntentId = row.Id,
-                Uetr = Guid.NewGuid(),
+                Uetr = intent.Uetr,
                 FromAccountId = row.FromAccountId,
                 FromBank = row.FromBank,
                 FromAccount = Encrypt(intent.From.Number, "from_account"),
@@ -205,6 +211,7 @@ internal sealed class PaymentStore(
                 Fee = row.Fee,
                 ApprovedWith = approval.With ?? throw new InvalidOperationException("The proof for a payment comes with the request that pays."),
                 ApprovedAt = now,
+                SignedApproval = approval.Passkey is { } passkey ? seals.Encrypt(passkey.Signed, id, customer.Id) : null,
                 State = PaymentState.Sending,
                 NextAt = now,
             };
@@ -224,12 +231,13 @@ internal sealed class PaymentStore(
     public async Task<bool> StepAsync(OpenPayment payment, NextStep step, NextTurn next, CancellationToken cancellationToken)
     {
         var (to, reason, bankCode, isWordOfBank, onlyIfUnsent, onlyIfUnheard, leftAt, backAt, lines) = step;
-        var (row, from, now) = (payment.Row, payment.Row.State, Seals.Moment(time.GetUtcNow()));
+        var (row, from, now, isEnding) = (payment.Row, payment.Row.State, Seals.Moment(time.GetUtcNow()), to.IsEnding());
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var changed = await database.Payments
             .Where(one => one.Id == row.Id && one.State == from && (!onlyIfUnsent || one.SentAt == null) && (!onlyIfUnheard || (one.HeardAt == null && one.FirstToldAt == null)))
             .ExecuteUpdateAsync(
-                one => Set(one, next).SetProperty(it => it.State, to).SetProperty(it => it.LeftAt, it => it.LeftAt ?? (to == PaymentState.Settled ? now : null)),
+                one => Set(one, next).SetProperty(it => it.State, to).SetProperty(it => it.LeftAt, it => it.LeftAt ?? (to == PaymentState.Settled ? now : null))
+                    .SetProperty(it => it.SignedApproval, it => isEnding ? null : it.SignedApproval), // nobody sends it any more
                 cancellationToken);
         if (changed == 0)
         {
@@ -294,7 +302,8 @@ internal sealed class PaymentStore(
 
     /// <summary>
     /// Takes a payment that it is time for, so that no other copy of the server takes care of it meanwhile. If this copy stops,
-    /// another one takes over after that time.
+    /// another one takes over after that time. Once no order can go out any more, this also empties what the phone signed. That way it is gone whatever becomes of
+    /// the payment, because somebody takes care of each until it ends.
     /// </summary>
     /// <param name="until">Says for how long it is taken.</param>
     /// <returns>Null if it isn't time for it any more, because somebody else was faster.</returns>
@@ -309,8 +318,10 @@ internal sealed class PaymentStore(
         }
 
         var (seen, next) = (payment.NextAt, until(payment));
+        var isTooLateToSend = now - payment.ApprovedAt >= banks.TimesOf(payment.FromBank).SendFor + ClocksDiffer;
         var taken = await database.Payments.Where(one => one.Id == id && one.NextAt == seen && one.State == payment.State)
-            .ExecuteUpdateAsync(one => Set(one, NextTurn.NotBefore(next)), cancellationToken);
+            .ExecuteUpdateAsync(
+                one => Set(one, NextTurn.NotBefore(next)).SetProperty(it => it.SignedApproval, it => isTooLateToSend ? null : it.SignedApproval), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return taken == 1 ? payment : null;
     }
@@ -546,13 +557,15 @@ internal sealed class PaymentStore(
     }
 
     /// <summary>
-    /// Written down before anybody draws a conclusion: from now on, "I don't know it" from this bank means nothing any more.
+    /// Written down before anybody draws a conclusion: from now on, "I don't know it" from this bank means nothing any more. And the order never goes out again, so
+    /// what the phone signed has done its work.
     /// </summary>
     public async Task NoteHeardAsync(Guid id, CancellationToken cancellationToken)
     {
         var now = Seals.Moment(time.GetUtcNow());
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        await database.Payments.Where(one => one.Id == id && one.HeardAt == null).ExecuteUpdateAsync(one => one.SetProperty(it => it.HeardAt, now), cancellationToken);
+        await database.Payments.Where(one => one.Id == id && one.HeardAt == null).ExecuteUpdateAsync(
+            one => one.SetProperty(it => it.HeardAt, now).SetProperty(it => it.SignedApproval, (EncryptedText?)null), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 

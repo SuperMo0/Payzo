@@ -14,7 +14,7 @@ public sealed class PaymentCodeTests
 {
     private static readonly PaymentOrder Payment = new(
         Guid.Parse("019b45a1-7c1e-7d2a-9d57-0a1b2c3d4e5f"), Guid.Parse("8a562c67-ca16-48ba-b074-65581be6f001"),
-        new("jasmine", "111111111111"), new("cloud", "222222222222"), 125_050, ApprovedWith.Pin, DateTimeOffset.UnixEpoch);
+        new("jasmine", "111111111111"), new("cloud", "222222222222"), 125_050, Fee: 0, ApprovedWith.Pin, DateTimeOffset.UnixEpoch, Signed: null);
 
     private const string Reference = "019b45a17c1e7d2a9d570a1b2c3d4e5f";
     private const string Uetr = "8a562c67-ca16-48ba-b074-65581be6f001";

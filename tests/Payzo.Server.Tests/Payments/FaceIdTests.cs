@@ -223,13 +223,14 @@ public sealed partial class FaceIdTests(PayzoServer server)
                 ("another domain", phone => phone.Domain = "evil.example"),
                 ("somebody else's", phone => phone.SaysItBelongsTo = $"{Guid.NewGuid()}"),
                 ("another kind of key than before", phone => phone.CanBeShared = false),
+                ("a book, which would go to the bank", phone => phone.BrowserAdds = new('x', 8_000)),
             ])
         {
             change(phone);
             var refused = await payer.ApproveAsync(intent, phone);
             Assert.Equal((what, HttpStatusCode.BadRequest, "wrong-passkey"), (what, refused.Status, refused.Problem));
-            (phone.ChecksThePerson, phone.Origin, phone.IsInsideAnotherPage, phone.Domain, phone.SaysItBelongsTo, phone.CanBeShared) =
-                (true, "https://payzo.example", false, "payzo.example", null, true);
+            (phone.ChecksThePerson, phone.Origin, phone.IsInsideAnotherPage, phone.Domain, phone.SaysItBelongsTo, phone.CanBeShared, phone.BrowserAdds) =
+                (true, "https://payzo.example", false, "payzo.example", null, true, null);
         }
 
         var signed = JsonSerializer.Serialize(phone.Use(await payer.AskPhoneAsync(intent)));
@@ -247,6 +248,7 @@ public sealed partial class FaceIdTests(PayzoServer server)
         }
 
         await NothingMovedAsync(payer, intent);
+        phone.BrowserAdds = "browsers add a word now and then"; // the W3C says so
         Assert.Equal(HttpStatusCode.Created, (await payer.ApproveAsync(intent, phone)).Status);
     }
 

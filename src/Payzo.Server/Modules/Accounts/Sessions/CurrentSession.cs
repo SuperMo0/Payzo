@@ -13,7 +13,10 @@ internal sealed class CurrentSession : ICurrentPhone
     public string KeyHash => Known.KeyHash;
 
     /// <summary>Whether Face ID is turned on for this phone.</summary>
-    public bool HasPasskey => _session?.PasskeyId is not null;
+    public bool HasPasskey => PasskeyId is not null;
+
+    /// <summary>Our own id of the passkey that this phone uses.</summary>
+    public Guid? PasskeyId => _session?.PasskeyId;
 
     /// <summary>Whether five wrong PINs were typed on this phone since it signed in.</summary>
     public bool HasUsedUpPins => _session?.PinsUsedUpAt is not null;

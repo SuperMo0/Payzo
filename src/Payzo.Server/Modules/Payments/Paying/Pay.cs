@@ -12,22 +12,44 @@ namespace Payzo.Server.Modules.Payments.Paying;
 /// <param name="IntentId">What the person saw. Amount and recipient aren't in here, so nobody can change them on the way.</param>
 internal sealed record PayRequest([property: JsonRequired] Guid IntentId) : Proof;
 
+/// <param name="IntentId">What the person sees.</param>
+internal sealed record PayOptionsRequest([property: JsonRequired] Guid IntentId);
+
 internal static class Pay
 {
     /// <summary>
-    /// The answer comes as soon as the payment is saved. The bank hears of it a moment later (<see cref="CarryPayments"/>), and
+    /// Paying answers as soon as the payment is saved. The bank hears of it a moment later (<see cref="CarryPayments"/>), and
     /// the app asks how it stands.
     /// </summary>
-    public static void MapPay(this IEndpointRouteBuilder api) =>
+    public static void MapPay(this IEndpointRouteBuilder api)
+    {
+        api.MapPost("/payments/options", async (
+                PayOptionsRequest request, HttpContext context, IntentStore intents, IApprovals approvals, TimeProvider time, CancellationToken cancellationToken) =>
+            {
+                if (await intents.FindAsync(request.IntentId, cancellationToken) is not { } intent)
+                {
+                    return PaymentProblems.UnknownIntent;
+                }
+
+                // It says so before anybody looks at their phone in vain.
+                return intent.PaymentId is null && time.GetUtcNow() >= intent.Intent.Row.ExpiresAt
+                    ? PaymentProblems.IntentOver
+                    : await approvals.AskPhoneAsync(intent.Intent.Subject, context, cancellationToken);
+            })
+            .Produces<PasskeyOptionsResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithName("getPaymentOptions")
+            .WithTags("Payments")
+            .WithSummary("What the browser needs to approve a prepared payment with Face ID or a fingerprint. It works once, and only for this payment.");
+
         api.MapPost("/payments", async (
                 PayRequest request, [FromHeader(Name = Turns.Header)] string? idempotencyKey, HttpContext context, Turns turns, IntentStore intents, IApprovals approvals,
                 IPaymentAccounts accounts, PaymentStore payments, PaymentSignal signal, TimeProvider time, CancellationToken cancellationToken) =>
             {
-                if (request.Pin is null)
-                {
-                    return PaymentProblems.PinNeeded;
-                }
-
                 await using var turn = await turns.TakeAsync(idempotencyKey, "pay", new { request.IntentId }, cancellationToken);
                 if (!turn.IsFirst(out var repeated))
                 {
@@ -45,7 +67,7 @@ internal static class Pay
                     return PaymentProblems.IntentOver;
                 }
 
-                var check = await approvals.CheckAsync(request, ApprovalSubject.Payment(request.IntentId), context, cancellationToken);
+                var check = await approvals.CheckAsync(request, intent.Intent.Subject, context, cancellationToken);
                 if (!check.IsApproved(out var approval, out var refusal))
                 {
                     return refusal;
@@ -66,7 +88,7 @@ internal static class Pay
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .WithName("pay")
             .WithTags("Payments")
-            .WithSummary("Approves a prepared payment with the PIN, and sends it. Approving it again gives the same payment.")
+            .WithSummary("Approves a prepared payment with the PIN, Face ID or a fingerprint, and sends it. Approving it again gives the same payment.")
             .WithDescription(
                 """
                 Nobody pays the same amount to the same person twice without having been asked.
@@ -74,4 +96,5 @@ internal static class Pay
                 If the first was approved after this one was prepared, and its money has left, this one is refused as `same-payment-since`.
                 Prepare it again then: `samePayment` in the answer says what to ask.
                 """);
+    }
 }

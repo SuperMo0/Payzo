@@ -6,9 +6,12 @@ namespace Payzo.Server.Modules.Banks.Contracts;
 /// <param name="Id">The payment's id. The bank sees it as the <c>EndToEndId</c>, without hyphens.</param>
 /// <param name="Uetr">The second reference, which goes along from bank to bank. ISO wants a UUID of version 4.</param>
 /// <param name="Amount">In hundredths of a lira.</param>
+/// <param name="Fee">What the payer pays on top, in hundredths.</param>
 /// <param name="ApprovedWith">What the person approved it with. Payzo has checked it.</param>
 /// <param name="ApprovedAt">When that was.</param>
-internal sealed record PaymentOrder(Guid Id, Guid Uetr, AccountAtBank From, AccountAtBank To, long Amount, ApprovedWith ApprovedWith, DateTimeOffset ApprovedAt);
+/// <param name="Signed">What their phone signed, if it was a passkey. Only sending the order needs it, so it is gone once the bank has the order.</param>
+internal sealed record PaymentOrder(
+    Guid Id, Guid Uetr, AccountAtBank From, AccountAtBank To, long Amount, long Fee, ApprovedWith ApprovedWith, DateTimeOffset ApprovedAt, SignedApproval? Signed);
 
 /// <param name="Bank">The bank's id in the settings.</param>
 internal sealed record AccountAtBank(string Bank, string Number)

@@ -55,6 +55,13 @@ internal sealed class Payment
 
     public required DateTimeOffset ApprovedAt { get; init; }
 
+    /// <summary>
+    /// What the phone signed, if it was approved with a passkey, for the order to the bank (<see cref="Accounts.Contracts.SignedApproval"/>). It is there only as
+    /// long as the order may have to go out: <see cref="PaymentStore"/> empties it. It isn't under the seal, which stays for good. But the text fits only this row,
+    /// and that a passkey was used is under the seal, so a payment without it isn't sent (<see cref="OpenPayment.LacksSignature"/>).
+    /// </summary>
+    public EncryptedText? SignedApproval { get; init; }
+
     /// <summary>Says that the server itself saved this, after an approval (<see cref="Seals"/>). Without it nothing is sent.</summary>
     public string Seal { get; set; } = "";
 
@@ -114,6 +121,7 @@ internal sealed class Payment
             builder.Property(payment => payment.ToAccount).HasConversion(EncryptedText.Column);
             builder.Property(payment => payment.PayerName).HasConversion(EncryptedText.Column);
             builder.Property(payment => payment.Note).HasConversion(EncryptedText.Column);
+            builder.Property(payment => payment.SignedApproval).HasConversion(EncryptedText.Column);
             builder.Property(payment => payment.NameIsChecked).HasDefaultValue(true);
             builder.Property(payment => payment.ApprovedWith).HasConversion<string>();
             builder.Property(payment => payment.State).HasConversion(state => state.ToText(), text => PaymentStates.Read(text));

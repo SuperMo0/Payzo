@@ -95,8 +95,13 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             payment = checking;
         }
 
-        var hasHeard = row.HeardAt is not null;
-        if (!hasHeard && Age() < times.SendFor)
+        var hasHeard = payment.Row.HeardAt is not null;
+        var canGoOut = !hasHeard && Age() < times.SendFor;
+        if (canGoOut && payment.LacksSignature)
+        {
+            await payments.ReportAsync(row, ReportReason.BadSeal, cancellationToken);
+        }
+        else if (canGoOut)
         {
             switch (await banks.SendAsync(payment.ToOrder(), row.FromAccountId, goesOut => payments.NoteSendingAsync(row.Id, goesOut), cancellationToken))
             {

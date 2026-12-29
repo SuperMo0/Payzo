@@ -43,14 +43,22 @@ internal static class PaymentMessages
                     Bank("CdtrAgt", payment.To),
                     Account("CdtrAcct", payment.To)))));
 
+    /// <summary>What the bank hears about the approval. For a PIN that is all, because there is no proof that it could check.</summary>
+    private static string ApprovalOf(PaymentOrder payment) =>
+        string.Create(CultureInfo.InvariantCulture, $"{(payment.ApprovedWith == ApprovedWith.Pin ? "PIN" : "Passkey")} checked at {payment.ApprovedAt.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}");
+
     /// <summary>
-    /// What the bank hears about the approval. For a PIN there is no proof that it could check. #35 adds one for Face ID and
-    /// fingerprints (ADR 0004), and until then nobody pays with them.
+    /// The proof for Face ID and fingerprints, which goes along beside the order (docs/adr/0004-bank-connection.md): what the phone signed, and the two things that the
+    /// bank needs for working out the hash and doesn't find in <c>pain.001</c>, the fee and the salt.
     /// </summary>
-    private static string ApprovalOf(PaymentOrder payment) => payment.ApprovedWith switch
+    /// <returns>Null for a PIN.</returns>
+    /// <exception cref="InvalidOperationException">There is no proof any more. The bank must never read that there was one.</exception>
+    public static PayerApproval? ProofOf(PaymentOrder payment) => payment switch
     {
-        ApprovedWith.Pin => string.Create(CultureInfo.InvariantCulture, $"PIN checked at {payment.ApprovedAt.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}"),
-        _ => throw new NotSupportedException("A bank can't be told about this kind of approval yet."),
+        { ApprovedWith: ApprovedWith.Pin } => null,
+        { Signed: { } signed } => new(
+            signed.Id, signed.PublicKey, signed.ClientDataJSON, signed.AuthenticatorData, signed.Signature, signed.Salt, PaymentTerms.TextOf(payment.Fee)),
+        _ => throw new InvalidOperationException("What the phone signed isn't there any more, so this order can't go out."),
     };
 
     /// <summary>Reads how the payer's bank says that a payment stands.</summary>

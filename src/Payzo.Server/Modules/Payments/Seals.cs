@@ -13,8 +13,12 @@ using Payzo.Server.Security;
 namespace Payzo.Server.Modules.Payments;
 
 /// <summary>An intent that is really one of ours, with what was encrypted in it. Only <see cref="Seals"/> makes one.</summary>
-internal sealed record OpenIntent(Intent Row, AccountAtBank From, AccountAtBank To, string RecipientName, string? Note)
+/// <param name="Uetr">The reference by which the banks will know the payment. It is certain before anybody approves, because a phone signs it too.</param>
+internal sealed record OpenIntent(Intent Row, Guid Uetr, AccountAtBank From, AccountAtBank To, string RecipientName, string? Note)
 {
+    /// <summary>What the person approves. An approval counts for exactly this.</summary>
+    public ApprovalSubject Subject => ApprovalSubject.Payment(Row.Id, new(Uetr, From, To, Row.Amount, Row.Fee));
+
     /// <summary>Never a name, a number or a note, so they can't end up in a log by accident.</summary>
     public override string ToString() => $"{Row.Id}";
 }
@@ -24,10 +28,17 @@ internal sealed record OpenIntent(Intent Row, AccountAtBank From, AccountAtBank 
 /// the seal or put it on. And only this makes what goes to a bank. So nothing can be sent whose seal nobody has checked, and
 /// <c>SealTests</c> looks through the whole server for another way.
 /// </summary>
-internal sealed record OpenPayment(Payment Row, AccountAtBank From, AccountAtBank To, string PayerName, string? Note)
+/// <param name="Signed">What the phone signed, as long as the order may have to go out. Null for a PIN.</param>
+internal sealed record OpenPayment(Payment Row, AccountAtBank From, AccountAtBank To, string PayerName, string? Note, SignedApproval? Signed)
 {
     /// <summary>What the banks hear about it. It is the same each time.</summary>
-    public PaymentOrder ToOrder() => new(Row.Id, Row.Uetr, From, To, Row.Amount, Row.ApprovedWith, Row.ApprovedAt);
+    public PaymentOrder ToOrder() => new(Row.Id, Row.Uetr, From, To, Row.Amount, Row.Fee, Row.ApprovedWith, Row.ApprovedAt, Signed);
+
+    /// <summary>
+    /// Whether somebody has taken away what the phone signed, before the bank had it. Payzo itself does that only once nobody sends the order any more. The
+    /// bank must never read that a passkey was checked, without the proof. So nobody sends this one.
+    /// </summary>
+    public bool LacksSignature => Row.ApprovedWith == ApprovedWith.Passkey && Signed is null && Row.HeardAt is null;
 
     /// <summary>Never a name, a number or a note, so they can't end up in a log by accident.</summary>
     public override string ToString() => $"{Row.Id}";
@@ -126,15 +137,20 @@ internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<Ope
 /// </summary>
 internal sealed class Seals(KeyedHash hash, PersonalDataEncryption encryption, SealVersions versions)
 {
+    private const string SignedApprovalColumn = "signed_approval";
+
     /// <summary>PostgreSQL keeps millionths of a second and .NET counts finer. A seal has to fit what comes back.</summary>
     public static DateTimeOffset Moment(DateTimeOffset at) => new(at.UtcTicks - (at.UtcTicks % TimeSpan.TicksPerMicrosecond), TimeSpan.Zero);
 
     public EncryptedText Encrypt(string text, string table, string column, Guid id, Guid customer) => encryption.Encrypt(text, PlaceOf(table, column, id, customer));
 
+    /// <summary>What the phone signed, for the row of the payment.</summary>
+    public EncryptedText Encrypt(SignedApproval signed, Guid id, Guid customer) => Encrypt(JsonSerializer.Serialize(signed), "payments", SignedApprovalColumn, id, customer);
+
     /// <summary>Puts the seal on an intent, for the first time.</summary>
     public OpenIntent Seal(Intent intent, string from, string to, string recipientName, string? note)
     {
-        var open = new OpenIntent(intent, new(intent.FromBank, from), new(intent.ToBank, to), recipientName, note);
+        var open = new OpenIntent(intent, UetrOf(intent.Id), new(intent.FromBank, from), new(intent.ToBank, to), recipientName, note);
         intent.Seal = versions.Intents.SealOf(open, hash);
         return open;
     }
@@ -143,8 +159,8 @@ internal sealed class Seals(KeyedHash hash, PersonalDataEncryption encryption, S
     /// <param name="intent">What they approved.</param>
     public OpenPayment Seal(Approval approval, OpenIntent intent, Payment payment, string payerName)
     {
-        approval.MustBeFor(ApprovalSubject.Payment(intent.Row.Id));
-        var open = new OpenPayment(payment, intent.From, intent.To, payerName, intent.Note);
+        approval.MustBeFor(intent.Subject);
+        var open = new OpenPayment(payment, intent.From, intent.To, payerName, intent.Note, approval.Passkey?.Signed);
         payment.Seal = versions.Payments.SealOf(open, hash);
         return open;
     }
@@ -160,7 +176,7 @@ internal sealed class Seals(KeyedHash hash, PersonalDataEncryption encryption, S
     public bool TryOpen(Intent intent, [NotNullWhen(true)] out OpenIntent? open) => TryOpen(
         "intents", intent.Id, intent.CustomerId, versions.Intents, intent.Seal,
         read => new(
-            intent, new(intent.FromBank, read(intent.FromAccount, "from_account")!), new(intent.ToBank, read(intent.ToAccount, "to_account")!),
+            intent, UetrOf(intent.Id), new(intent.FromBank, read(intent.FromAccount, "from_account")!), new(intent.ToBank, read(intent.ToAccount, "to_account")!),
             read(intent.RecipientName, "recipient_name")!, read(intent.Note, "note")),
         out open);
 
@@ -168,7 +184,8 @@ internal sealed class Seals(KeyedHash hash, PersonalDataEncryption encryption, S
         "payments", payment.Id, payment.CustomerId, versions.Payments, payment.Seal,
         read => new(
             payment, new(payment.FromBank, read(payment.FromAccount, "from_account")!), new(payment.ToBank, read(payment.ToAccount, "to_account")!),
-            read(payment.PayerName, "payer_name")!, read(payment.Note, "note")),
+            read(payment.PayerName, "payer_name")!, read(payment.Note, "note"),
+            read(payment.SignedApproval, SignedApprovalColumn) is { } signed ? JsonSerializer.Deserialize<SignedApproval>(signed) : null),
         out open);
 
     public bool TryOpen(PaymentRecord record, [NotNullWhen(true)] out OpenRecord? open) => TryOpen(
@@ -193,6 +210,18 @@ internal sealed class Seals(KeyedHash hash, PersonalDataEncryption encryption, S
 
         row = rules.IsGood(seal, row, hash) ? row : null;
         return row is not null;
+    }
+
+    /// <summary>
+    /// The second reference of the payment that an intent can become. The phone signs it, so it has to be there before the payment is, and always the same. So it
+    /// is made from the intent's id, and nothing has to remember it. An intent becomes one payment at most, and without our key nobody can work it out: that is
+    /// as good as random, which is what version 4 of a UUID wants (RFC 9562, section 5.4).
+    /// </summary>
+    private Guid UetrOf(Guid intent)
+    {
+        var bytes = Convert.FromHexString(hash.Of("uetr", $"{intent}")).AsSpan(0, 16);
+        (bytes[6], bytes[8]) = ((byte)((bytes[6] & 0x0F) | 0x40), (byte)((bytes[8] & 0x3F) | 0x80)); // where the version and the kind of UUID stand
+        return new(bytes, bigEndian: true);
     }
 
     private static string PlaceOf(string table, string column, Guid id, Guid customer) => $"payments.{table}.{column}/{customer}/{id}";
