@@ -409,7 +409,9 @@ function Approve({ intent, isAccepted, isLong, says }: ApproveProps) {
           waitingFor={isAccepted ? waitingFor : undefined}
           onAsk={askPhone}
           onPin={() => {
+            phone.close()
             setWantsPin(true)
+            beginAnew()
           }}
         />
       ) : (
@@ -464,7 +466,7 @@ function useApprove(intent: IntentResponse) {
 
   /** For what is only wrong with the PIN. */
   const aboutThePin = (error: unknown) =>
-    [wordsFor(error), hasPasskey ? "" : ""]
+    [wordsFor(error), hasPasskey ? t("proof.passkeyInstead") : ""]
       .join(" ")
       .trim()
 
