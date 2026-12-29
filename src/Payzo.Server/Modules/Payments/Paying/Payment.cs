@@ -83,7 +83,8 @@ internal sealed class Payment
 
     /// <summary>
     /// When a bank last said by itself that something happened to it, as long as nobody has asked the banks since. No two messages have the
-    /// same moment here, so whoever has asked can tell whether another one came meanwhile.
+    /// same moment here, so whoever has asked can tell whether another one came meanwhile. For a payment that has ended, it is what makes anybody ask at all. So
+    /// it also stands here without a message, and stays, as long as only one bank has shown money that went back.
     /// </summary>
     public DateTimeOffset? ToldAt { get; init; }
 

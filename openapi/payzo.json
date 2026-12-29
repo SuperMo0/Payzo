@@ -4552,6 +4552,7 @@
           "direction",
           "person",
           "amount",
+          "paymentAmount",
           "currency",
           "changedAt"
         ],
@@ -4572,6 +4573,10 @@
             "type": "string"
           },
           "amount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "paymentAmount": {
             "type": "integer",
             "format": "int64"
           },

@@ -12,6 +12,7 @@ export const MoneyBackResponse = /*#__PURE__*/ zod.object({
   "direction": /*#__PURE__*/ zod.enum(['out', 'in']),
   "person": /*#__PURE__*/ zod.string(),
   "amount": /*#__PURE__*/ zod.int(),
+  "paymentAmount": /*#__PURE__*/ zod.int(),
   "currency": /*#__PURE__*/ zod.string(),
   "changedAt": /*#__PURE__*/ zod.string()
 })

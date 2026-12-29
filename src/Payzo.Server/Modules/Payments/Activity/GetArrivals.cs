@@ -23,8 +23,10 @@ internal sealed record ArrivalResponse(Guid Id, PaymentState State, PaymentDirec
 /// <param name="Direction">In if this person had got the money, and out if it was their own.</param>
 /// <param name="Person">The full name of the other person.</param>
 /// <param name="Amount">What went back this time, in hundredths of a lira.</param>
+/// <param name="PaymentAmount">What the whole payment was about.</param>
 /// <param name="ChangedAt">When Payzo heard of it. The payment has changed at that moment too.</param>
-internal sealed record MoneyBackResponse(Guid Id, Guid Payment, PaymentDirection Direction, string Person, long Amount, string Currency, DateTimeOffset ChangedAt)
+internal sealed record MoneyBackResponse(
+    Guid Id, Guid Payment, PaymentDirection Direction, string Person, long Amount, long PaymentAmount, string Currency, DateTimeOffset ChangedAt)
 {
     /// <summary>Never a name, so it can't end up in a log by accident.</summary>
     public override string ToString() => $"{Id}";
@@ -40,8 +42,8 @@ internal static class GetArrivals
     private const int LastFew = 5;
 
     /// <summary>
-    /// The index for this has the same condition (<see cref="PaymentRecord.Configuration"/>), so it stays quick for somebody with many
-    /// payments. No filter for the customer: the database shows only their own records.
+    /// The index for this has the first condition (<see cref="PaymentRecord.Configuration"/>), so it stays quick for somebody with many payments. It doesn't have
+    /// the second, because hardly any payment has money back. No filter for the customer: the database shows only their own records.
     /// </summary>
     public static IQueryable<PaymentRecord> LastArrivals(this PaymentsDbContext database, int most) =>
         database.Records.AsNoTracking()
@@ -68,7 +70,8 @@ internal static class GetArrivals
                     [
                         .. from one in parts
                            from open in records.Open([one.Record])
-                           select new MoneyBackResponse(one.Part.Id, one.Part.PaymentId, DirectionOf(open), open.Person, one.Part.Amount, one.Part.Currency, one.Part.BookedAt),
+                           select new MoneyBackResponse(
+                               one.Part.Id, one.Part.PaymentId, DirectionOf(open), open.Person, one.Part.Amount, open.Row.Amount, one.Part.Currency, one.Part.BookedAt),
                     ]));
             })
             .ProducesProblem(StatusCodes.Status400BadRequest)

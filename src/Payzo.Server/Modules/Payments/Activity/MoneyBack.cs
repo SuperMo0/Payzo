@@ -11,7 +11,7 @@ namespace Payzo.Server.Modules.Payments.Activity;
 /// </summary>
 internal sealed class MoneyBack
 {
-    /// <summary>In the order in which Payzo booked them.</summary>
+    /// <summary>Roughly in the order in which Payzo booked them: the clocks of two servers aren't quite the same.</summary>
     public required Guid Id { get; init; }
 
     /// <summary>In whose account it moved, and so who sees this.</summary>

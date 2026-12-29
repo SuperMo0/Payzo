@@ -39,7 +39,8 @@ internal abstract class Words(bool isTestMoney)
     public abstract NotificationText CameBack(long amount, string to);
 
     /// <summary>
-    /// What the person sent had arrived, and now a part or all of it is back. It says all of it: whoever was away may never have read that it had arrived.
+    /// What the person sent had arrived, and now a part or all of it is back. It says how much it was altogether: whoever was away may never have read that it
+    /// had arrived. And it doesn't say who sent it back, because only the person's own bank has spoken, and the other person can have the same one.
     /// </summary>
     /// <param name="amount">What came back this time.</param>
     /// <param name="of">What the whole payment was about.</param>
@@ -119,9 +120,9 @@ internal sealed class ArabicWords(bool isTestMoney) : Words(isTestMoney)
 
     public override NotificationText CameBack(long amount, string to) => Say($"عادت إليك {Lira(amount)}", $"كنت قد أرسلتها إلى {Name(to)}. أعادها البنك الآخر، والمبلغ كله في حسابك من جديد.");
 
-    public override NotificationText PartCameBack(long amount, long of, string to) => Say(BackTo(amount), BackFrom(of, to));
+    public override NotificationText PartCameBack(long amount, long of, string to) => Say(BackTo(amount), BackFrom(amount, of, to));
 
-    public override NotificationText LeftAgain(long amount, long of, string from) => Say(AwayFrom(amount), AwayTo(of, from));
+    public override NotificationText LeftAgain(long amount, long of, string from) => Say(AwayFrom(amount), AwayTo(amount, of, from));
 
     public override string Payzo => "بايزو";
 
@@ -151,22 +152,26 @@ internal sealed class ArabicWords(bool isTestMoney) : Words(isTestMoney)
 
     public override EmailText ReceiptForPartBack(ReceiptFacts facts, long of, bool isAccountNotUsable)
     {
-        var text = Receipt(facts, BackTo(facts.Amount), BackFrom(of, facts.Person), isIncoming: false, KeepWithReceipt);
+        var text = Receipt(facts, BackTo(facts.Amount), BackFrom(facts.Amount, of, facts.Person), isIncoming: false, KeepWithReceipt);
         return text with { Facts = [.. text.Facts, new("السبب", isAccountNotUsable ? "أحد الحسابين لا يقبل الدفعات الآن" : "لم يذكر البنك سبباً واضحاً")] };
     }
 
     public override EmailText ReceiptForLeavingAgain(ReceiptFacts facts, long of) =>
-        Receipt(facts, AwayFrom(facts.Amount), AwayTo(of, facts.Person), isIncoming: true, KeepWithReceipt);
+        Receipt(facts, AwayFrom(facts.Amount), AwayTo(facts.Amount, of, facts.Person), isIncoming: true, KeepWithReceipt);
 
     private const string KeepWithReceipt = "إن وصلك إيصال بهذه الدفعة، فاحتفظ بهذه الرسالة معه. الإيصال وحده لم يعد يقول كل شيء.";
 
     private static string BackTo(long amount) => $"عادت إليك {Lira(amount)}";
 
-    private static string BackFrom(long of, string to) => $"من أصل {Lira(of)} كنت قد أرسلتها إلى {Name(to)}. أعادها البنك الآخر.";
+    private static string BackFrom(long amount, long of, string to) => amount == of
+        ? $"كنت قد أرسلتها إلى {Name(to)}، والمبلغ كله في حسابك من جديد."
+        : $"كنت قد أرسلت {Lira(of)} إلى {Name(to)}. هذا جزء منها، وهو في حسابك من جديد.";
 
-    private static string AwayFrom(long amount) => $"خرجت من حسابك {Lira(amount)}";
+    private static string AwayFrom(long amount) => $"عادت {Lira(amount)} من حسابك إلى المرسل";
 
-    private static string AwayTo(long of, string from) => $"من أصل {Lira(of)} وصلتك من {Name(from)}. عاد هذا المبلغ إلى المرسل.";
+    private static string AwayTo(long amount, long of, string from) => amount == of
+        ? $"كانت قد وصلتك من {Name(from)}، وعاد المبلغ كله."
+        : $"كانت قد وصلتك {Lira(of)} من {Name(from)}، وهذا جزء منها.";
 
     private EmailText Receipt(ReceiptFacts facts, string title, string where, bool isIncoming, params string[] more) => Write(title) with
     {
@@ -175,7 +180,7 @@ internal sealed class ArabicWords(bool isTestMoney) : Words(isTestMoney)
         [
             new(isIncoming ? "من" : "إلى", Name(facts.Person)),
             new("متى", Date(facts.At)),
-            .. facts.BackAt is { } back ? (EmailFact[])[new(isIncoming ? "خرجت" : "عادت", Date(back))] : [],
+            .. facts.BackAt is { } back ? (EmailFact[])[new("عادت", Date(back))] : [],
             new("رقم العملية", InGroups(facts.Number)),
         ],
         Link = new("افتحها في بايزو", facts.Page),
@@ -213,9 +218,9 @@ internal sealed class EnglishWords(bool isTestMoney) : Words(isTestMoney)
 
     public override NotificationText CameBack(long amount, string to) => Say($"{Lira(amount)} came back to you", $"It was for {Name(to)}. The other bank sent it back, and all of it is in your account again.");
 
-    public override NotificationText PartCameBack(long amount, long of, string to) => Say(BackTo(amount), BackFrom(of, to));
+    public override NotificationText PartCameBack(long amount, long of, string to) => Say(BackTo(amount), BackFrom(amount, of, to));
 
-    public override NotificationText LeftAgain(long amount, long of, string from) => Say(AwayFrom(amount), AwayTo(of, from));
+    public override NotificationText LeftAgain(long amount, long of, string from) => Say(AwayFrom(amount), AwayTo(amount, of, from));
 
     public override string Payzo => "Payzo";
 
@@ -245,22 +250,26 @@ internal sealed class EnglishWords(bool isTestMoney) : Words(isTestMoney)
 
     public override EmailText ReceiptForPartBack(ReceiptFacts facts, long of, bool isAccountNotUsable)
     {
-        var text = Receipt(facts, BackTo(facts.Amount), BackFrom(of, facts.Person), isIncoming: false, KeepWithReceipt);
+        var text = Receipt(facts, BackTo(facts.Amount), BackFrom(facts.Amount, of, facts.Person), isIncoming: false, KeepWithReceipt);
         return text with { Facts = [.. text.Facts, new("Why", isAccountNotUsable ? "One of the two accounts can’t take payments now" : "The bank didn’t give a clear reason")] };
     }
 
     public override EmailText ReceiptForLeavingAgain(ReceiptFacts facts, long of) =>
-        Receipt(facts, AwayFrom(facts.Amount), AwayTo(of, facts.Person), isIncoming: true, KeepWithReceipt);
+        Receipt(facts, AwayFrom(facts.Amount), AwayTo(facts.Amount, of, facts.Person), isIncoming: true, KeepWithReceipt);
 
     private const string KeepWithReceipt = "If you got a receipt for this payment, keep this email with it. The receipt alone no longer tells the whole story.";
 
     private static string BackTo(long amount) => $"{Lira(amount)} came back to you";
 
-    private static string BackFrom(long of, string to) => $"Out of {Lira(of)} that you had sent to {Name(to)}. The other bank sent it back.";
+    private static string BackFrom(long amount, long of, string to) => amount == of
+        ? $"You had sent it to {Name(to)}. All of it is in your account again."
+        : $"You had sent {Lira(of)} to {Name(to)}. This is a part of it, and it is in your account again.";
 
     private static string AwayFrom(long amount) => $"{Lira(amount)} left your account again";
 
-    private static string AwayTo(long of, string from) => $"Out of {Lira(of)} that you got from {Name(from)}. It went back to the sender.";
+    private static string AwayTo(long amount, long of, string from) => amount == of
+        ? $"You had got it from {Name(from)}. All of it went back to the sender."
+        : $"You had got {Lira(of)} from {Name(from)}. This part of it went back to the sender.";
 
     private EmailText Receipt(ReceiptFacts facts, string title, string where, bool isIncoming, params string[] more) => Write(title) with
     {
