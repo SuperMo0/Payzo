@@ -93,7 +93,7 @@ function listen(router: RegisteredRouter) {
   const hear = (answer: ArrivalsResponse, notified?: unknown) => {
     const all = newsIn(answer)
     if (!before) {
-      before = new Set(all.map(nameOf))
+      before = new Set(all.filter((one) => !one.isPart).map(nameOf))
       const oldest = answer.arrivals[LAST_FEW - 1]
       if (oldest) since = changeOf(oldest)
       void teller.catchUp(all)
@@ -141,7 +141,12 @@ function listen(router: RegisteredRouter) {
       // It can have locked meanwhile, or somebody has left it.
       if (isOver || !isInFront() || error || !data) return false
       const { tag } = notification
-      if (!hear(data, tag).some((one) => one.tag === tag)) return false
+      if (
+        !hear(data, tag).some((one) =>
+          String(notification.navigate).endsWith(one.payment),
+        )
+      )
+        return false
       teller.keep(tag, notification)
       return true
     },

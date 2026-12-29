@@ -30,8 +30,7 @@ export function PaymentScreen({ id }: { id: string }) {
   /** How it stood when the page came, and how much of it had come back by then. */
   const [first, setFirst] = useState<{ kind: Kind; back: number | null }>()
   if (kind && !first) setFirst({ kind, back: data.amountBack })
-  const hasChanged =
-    first && (first.kind !== kind || first.back !== data?.amountBack)
+  const hasChanged = first && first.kind !== kind
   return (
     <>
       {data && kind ? (

@@ -217,12 +217,6 @@ export function tellIn(router: RegisteredRouter) {
       for (const tag of promised.keys())
         if (!waiting.some((one) => one.tag === tag)) promised.delete(tag)
       isMore ||= canBeMore
-      // What lies over the screen now can be the receipt, which goes on saying that the money has arrived.
-      if (
-        news.some(({ isPart }) => isPart) &&
-        isBusy(router.state.location.pathname)
-      )
-        void refreshPayments()
       watcher.observe(document.body, { childList: true, subtree: true })
       goOn()
     },
