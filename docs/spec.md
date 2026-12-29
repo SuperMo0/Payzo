@@ -334,7 +334,7 @@ A good test does something a customer, shop, staff member or bank could do, and 
 
 **After each deploy** a short smoke test runs; on production it only reads.
 
-**By hand before each production release:** a short checklist on a real iPhone and a real Android phone, because Face ID and the installed iPhone app can't be fully automated.
+**By hand before each production release:** [a short checklist](checks-by-hand.md) on a real iPhone and a real Android phone, because Face ID and the installed iPhone app can't be fully automated.
 
 ## Not part of this
 
