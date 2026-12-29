@@ -5,8 +5,9 @@ import { sharePicture } from "./picture"
 /**
  * A picture that somebody can share. It is drawn as soon as its place is there, and not only on a tap: a browser lets a page share only for
  * a moment after one. Whoever taps before it is ready waits for it.
+ * @param of What it shows. If that changes, it is drawn again.
  */
-export function usePicture(draw: () => Promise<File>) {
+export function usePicture(draw: () => Promise<File>, of?: string) {
   const [isBusy, setBusy] = useState(false)
   const [hasFailed, setFailed] = useState(false)
   const file = useRef<Promise<File>>(undefined)
@@ -23,7 +24,7 @@ export function usePicture(draw: () => Promise<File>) {
     setFailed(true)
   }
   const drawFirst = useEffectEvent(() => prepare().catch(fail))
-  useEffect(() => void drawFirst(), [])
+  useEffect(() => void drawFirst(), [of])
 
   const share = async () => {
     setFailed(false)

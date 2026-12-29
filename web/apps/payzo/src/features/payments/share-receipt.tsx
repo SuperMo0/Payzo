@@ -1,5 +1,6 @@
 import { Button } from "@payzo/ui/button"
 import { Share } from "lucide-react"
+import { useLayoutEffect } from "react"
 import { useTranslation } from "react-i18next"
 import type { PaymentDetails } from "@/shared/api/generated/model"
 import { useLatePart } from "@/shared/late-part"
@@ -19,6 +20,14 @@ export function ShareReceipt({
 }) {
   const { t } = useTranslation()
   const sheet = useLatePart(() => import("./receipt-sheet"))
+  // Once all of it is back, there is no receipt any more, and its sheet goes away with this button, to which the focus would return.
+  useLayoutEffect(
+    () => () => {
+      if (document.activeElement?.closest("[role=dialog]"))
+        document.querySelector("main")?.focus({ preventScroll: true })
+    },
+    [],
+  )
   const { payer } = payment
   if (payer === null) return null
   return (

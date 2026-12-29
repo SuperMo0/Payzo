@@ -4,14 +4,16 @@ import { currencySign, formatAmount } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
 import { Sheet } from "@payzo/ui/sheet"
 import { Download, Share } from "lucide-react"
-import { useRef } from "react"
+import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { PaymentDetails } from "@/shared/api/generated/model"
 import { useMoney } from "@/shared/money"
 import { canShare, fileOf } from "@/shared/picture"
 import { recordError } from "@/shared/telemetry/record-error"
 import { usePicture } from "@/shared/use-picture"
+import { kindOfMine } from "./kind"
 import { drawReceipt, type Receipt } from "./receipt"
+import { useTitle } from "./use-title"
 import "./outcome-words"
 
 const FILE = "payzo.png"
@@ -24,6 +26,9 @@ export function ReceiptSheet({
   ...receipt
 }: ReceiptProps & { onClose: () => void }) {
   const { t } = useTranslation()
+  const titleOf = useTitle()
+  const { payment } = receipt
+  const [firstChange] = useState(payment.changedAt)
   return (
     <Sheet
       open
@@ -32,8 +37,13 @@ export function ReceiptSheet({
       }}
       title={t("receipt.title")}
     >
-      {/* Drawn again when it says something else, such as that a part came back while somebody looks at it. */}
-      <Preview key={receipt.payment.changedAt} {...receipt} />
+      <Preview {...receipt} />
+      {/* For whoever listens: a part can come back meanwhile, and nobody hears the page behind this. */}
+      <p role="status" className="sr-only">
+        {payment.changedAt === firstChange
+          ? null
+          : titleOf(kindOfMine(payment), payment)}
+      </p>
     </Sheet>
   )
 }
@@ -45,7 +55,7 @@ function Preview({ payment, payer }: ReceiptProps) {
   const { share, isBusy, hasFailed } = usePicture(async () => {
     await drawReceipt(canvas.current!, receipt)
     return fileOf(canvas.current!, FILE)
-  })
+  }, payment.changedAt)
   const isShareable = canShare()
 
   return (
