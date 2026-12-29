@@ -138,7 +138,7 @@ internal sealed class RecipientSearch(
 
         // To an account number that somebody has typed. The next release can pay one again, and this one can't yet (#38). Never the account where its owner
         // gets money otherwise: the payer would learn that the two belong together.
-        if (earlier is not { ToAccountLookup: null, RecipientId: { } id })
+        if (earlier is not { RecipientId: { } id })
         {
             return Refuse(PaymentProblems.NotOnPayzo);
         }

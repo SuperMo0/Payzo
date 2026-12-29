@@ -36,7 +36,7 @@ internal static class AccountNameMessages
     {
         var message = IsoMessages.Read(IsoMessages.NameQuestion, question);
         return message.Elements(Asked + "Vrfctn").ToList() is [var asked]
-            && asked.Element(Asked + "PtyAndAcctId")! is var about && about.Element(Asked + "Pty") is null
+            && asked.Element(Asked + "PtyAndAcctId")! is var about
             && about.Element(Asked + "Acct")?.Element(Asked + "Id") is { } account
             && (account.Element(Asked + "IBAN") ?? account.Element(Asked + "Othr")!.Element(Asked + "Id")) is { } number
             && about.Element(Asked + "Agt")?.Element(Asked + "FinInstnId")!.Element(Asked + "Othr")?.Element(Asked + "Id") is { } bank
@@ -58,7 +58,7 @@ internal static class AccountNameMessages
                 new XElement(Answered + "OrgnlId", question.Id),
                 new XElement(Answered + "Vrfctn", answer.Outcome != NameOutcome.NoSuchAccount),
                 answer.Outcome == NameOutcome.Told ? null
-                    : new XElement(Answered + "Rsn", new XElement(Answered + "Cd", answer.Outcome == NameOutcome.NotTold ? NoReasonPossible : IncorrectAccountNumber)),
+                    : new XElement(Answered + "Rsn", new XElement(Answered + "Cd", answer.Outcome == NameOutcome.NotTold ? IncorrectAccountNumber : NoReasonPossible)),
                 new XElement(Answered + "OrgnlPtyAndAcctId",
                     new XElement(Answered + "Acct", new XElement(Answered + "Id", new XElement(Answered + "Othr", new XElement(Answered + "Id", question.AccountNumber)))),
                     Bank(question.Bank)),

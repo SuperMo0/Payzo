@@ -446,7 +446,7 @@ internal sealed class PaymentStore(
     {
         var tellsUs = banks.CanSayWhatArrived(payment.ToBank);
         // A bank can also show one line twice in one answer.
-        var moves = lines.DistinctBy(MoveOf).ToDictionary(MoveOf, seen => seen.Line);
+        var moves = lines.Where(seen => seen.Side == PaymentSide.Payer || payment.RecipientId is not null).DistinctBy(MoveOf).ToDictionary(MoveOf, seen => seen.Line);
         var (added, doNotFit, tooEarly, halfSince) = await ledger.AddMovedAsync(database.Database, ToLedger(payment), [.. moves.Keys], AuditActor.Payzo, cancellationToken);
         var isForPeople = doNotFit is not [];
         foreach (var move in added)

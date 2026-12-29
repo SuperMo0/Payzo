@@ -43,7 +43,7 @@ internal sealed partial class TellAboutPayments(IPaymentNews payments, IServiceS
         {
             if (person is not { } id)
             {
-                return true;
+                return false;
             }
 
             try

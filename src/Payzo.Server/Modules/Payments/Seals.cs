@@ -93,9 +93,9 @@ internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<Ope
     /// version 2 of a record who paid, or which account that was. Whatever has any of that comes with a later release (#38), and this one can read it.
     /// </summary>
     public static SealVersions Now { get; } = new(
-        new("intent-seal", Writes: 1, [Intent1, Intent2, Intent3], Needs: open => open.Row.ToAccountLookup is not null ? 3 : open.Row.NameIsChecked ? 1 : 2),
-        new("payment-seal", Writes: 1, [Payment1, Payment2, Payment3], Needs: open => open.Row.ToAccountLookup is not null ? 3 : open.Row.NameIsChecked ? 1 : 2),
-        new("record-seal", Writes: 1, [Record1, Record2], Needs: open => open is { Row: { PayerId: null, ToBank: null }, ToAccountEnding: null } ? 1 : 2));
+        new("intent-seal", Writes: 1, [Intent1, Intent2, Intent3], Needs: open => open.Row.NameIsChecked ? 1 : 2),
+        new("payment-seal", Writes: 1, [Payment1, Payment2, Payment3], Needs: open => open.Row.NameIsChecked ? 1 : 2),
+        new("record-seal", Writes: 1, [Record1, Record2], Needs: open => open is { Row: { ToBank: null }, ToAccountEnding: null } ? 1 : 2));
 
     private static object?[] Intent1(OpenIntent open)
     {

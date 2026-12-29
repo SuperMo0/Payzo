@@ -74,12 +74,6 @@ public partial class _20261229202050_ReadTypedAccounts : Migration
             filter: "to_account_lookup is not null");
 
         migrationBuilder.AddCheckConstraint(
-            name: "ck_payments_recipient",
-            schema: "payments",
-            table: "payments",
-            sql: "recipient_id is not null or to_account_lookup is not null");
-
-        migrationBuilder.AddCheckConstraint(
             name: "ck_intents_recipient",
             schema: "payments",
             table: "intents",
