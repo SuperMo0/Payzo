@@ -58,14 +58,14 @@ public sealed class WordsTests
             [
                 "300 lira came back to you", "You had sent 750 lira to Lama. This is a part of it, and it is in your account again.",
                 "If you got a receipt for this payment, keep this email with it. The receipt alone no longer tells the whole story.",
-                "To: Lama", "When: 25 December 2026, 09:05", "It came back: 28 December 2026, 18:30", "Payment no.: 019b 2f3a", "Why: One of the two accounts can’t take payments now",
+                "To: Lama", "When: 25 December 2026, 09:05", "It came back: 28 December 2026, 18:30", "Payment no.: 019b 2f3a", "Why: One of the two accounts can’t be used for payments now",
             ],
             Read(Words.In("en", isTestMoney: false).ReceiptForPartBack(facts, 75_000, isAccountNotUsable: true)));
         Assert.Equal(
             [
                 "300 lira left your account again", "You had got 750 lira from Lama. This part of it went back to the sender.",
                 "If you got a receipt for this payment, keep this email with it. The receipt alone no longer tells the whole story.",
-                "From: Lama", "When: 25 December 2026, 09:05", "It left again: 28 December 2026, 18:30", "Payment no.: 019b 2f3a",
+                "From: Lama", "When: 25 December 2026, 09:05", "It went back: 28 December 2026, 18:30", "Payment no.: 019b 2f3a",
             ],
             Read(Words.In("en", isTestMoney: false).ReceiptForLeavingAgain(facts, 75_000)));
 
@@ -74,7 +74,7 @@ public sealed class WordsTests
 
     /// <summary>
     /// If all of it goes back at once, nobody reads "300 out of 300". And the payer never reads who sent it back: they hear this on the word of their own bank alone,
-    /// and the other person can have the same bank.
+    /// and the other person can have the same bank. The same holds for a payment that came back before it had arrived.
     /// </summary>
     [Theory]
     [InlineData("ar", "كنت قد أرسلتها إلى Lama، والمبلغ كله في حسابك من جديد.", "كانت قد وصلتك من Lama، وعاد المبلغ كله.")]
@@ -85,6 +85,7 @@ public sealed class WordsTests
         var facts = new ReceiptFacts(30_000, "Lama", "019b2f3a", new(2026, 12, 25, 9, 5, 0), new(2026, 12, 28, 18, 30, 0), new("https://payzo.example/activity/1"));
 
         Assert.Equal((payer, recipient), (Plain(words.PartCameBack(30_000, 30_000, "Lama").Body), Plain(words.LeftAgain(30_000, 30_000, "Lama").Body)));
+        Assert.Equal(payer, Plain(words.CameBack(30_000, "Lama").Body));
         Assert.Equal((payer, recipient), (Plain(words.ReceiptForPartBack(facts, 30_000, isAccountNotUsable: false).Paragraphs[0]), Plain(words.ReceiptForLeavingAgain(facts, 30_000).Paragraphs[0])));
     }
 
@@ -110,7 +111,7 @@ public sealed class WordsTests
     public void Test_money_is_called_that_in_every_email(string language, string expected)
     {
         var facts = new ReceiptFacts(150_000, "Lama", "019b2f3a000070008000000000000001", new(2026, 12, 25, 9, 5, 0), new(2026, 12, 25, 9, 7, 0), new("https://payzo.example/activity/1"));
-        foreach (var write in (Func<Words, EmailText>[])[words => words.ReceiptForGetting(facts), words => words.ReceiptForPaying(facts), words => words.ReceiptForComingBack(facts), words => words.ReceiptForPartBack(facts, 200_000, isAccountNotUsable: true),
+        foreach (var write in (Func<Words, EmailText>[])[words => words.ReceiptForGetting(facts), words => words.ReceiptForPaying(facts), words => words.ReceiptForComingBack(facts, isAccountNotUsable: false), words => words.ReceiptForPartBack(facts, 200_000, isAccountNotUsable: true),
             words => words.ReceiptForLeavingAgain(facts, 200_000), words => words.ConfirmAddress("123456")])
         {
             var (test, real) = (write(Words.In(language, isTestMoney: true)), write(Words.In(language, isTestMoney: false)));

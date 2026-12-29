@@ -93,6 +93,15 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
         Assert.Equal("Test money: \u2066700\u2069 lira came back to you", back.Subject);
         Assert.Contains(recipient.Name, back.Text, StringComparison.Ordinal);
         Assert.Contains(InGroups(lost), back.Text, StringComparison.Ordinal);
+        Assert.Contains("Why: The bank didn’t give a clear reason", back.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("other bank", back.Text, StringComparison.OrdinalIgnoreCase); // only their own has spoken
+        Assert.DoesNotContain("keep this email", back.Text, StringComparison.Ordinal); // it was never completed, so there is no receipt
+
+        var closed = await _stage.PayAsync(payer, recipient, 80_000, steps: PaymentState.Settled);
+        await _stage.StepAsync(closed, PaymentState.Returned, PaymentReason.AccountNotUsable);
+        var why = (await _stage.MailAsync(address, 4))[3];
+        await _stage.IsHandledAsync(closed, PaymentState.Returned);
+        Assert.Contains("Why: One of the two accounts can’t be used for payments now", why.Text, StringComparison.Ordinal);
         Assert.Equal(2, _stage.Mail.To(other).Length); // the code, and the receipt for what arrived
     }
 

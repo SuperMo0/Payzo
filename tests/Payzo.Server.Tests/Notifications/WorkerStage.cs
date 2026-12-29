@@ -233,12 +233,13 @@ internal sealed class WorkerStage : IAsyncDisposable
     }
 
     /// <summary>What a server does when the banks have said so.</summary>
-    public async Task StepAsync(Guid payment, PaymentState to)
+    /// <param name="reason">Why it was refused or came back, if a bank said so.</param>
+    public async Task StepAsync(Guid payment, PaymentState to, PaymentReason? reason = null)
     {
         await using var scope = Server.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(Guid.Parse(await AskAsync($"select customer_id from payments.payments where id = '{payment}'")));
         var store = scope.ServiceProvider.GetRequiredService<PaymentStore>();
         Assert.True(scope.ServiceProvider.GetRequiredService<Seals>().TryOpen(await store.FindAsync(payment, TestContext.Current.CancellationToken), out var open));
-        Assert.True(await store.StepAsync(open, new(to, LeftAt: DateTimeOffset.UtcNow), NextTurn.NotBefore(DateTimeOffset.UtcNow), TestContext.Current.CancellationToken));
+        Assert.True(await store.StepAsync(open, new(to, reason, LeftAt: DateTimeOffset.UtcNow), NextTurn.NotBefore(DateTimeOffset.UtcNow), TestContext.Current.CancellationToken));
     }
 
     /// <summary>What a server does when a bank answers that a part of a completed payment has gone back.</summary>

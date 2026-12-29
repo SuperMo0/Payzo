@@ -49,6 +49,7 @@ import {
 } from "./paying"
 import { SentPage } from "./sent-page"
 import { ToPerson } from "./to-person"
+import { useTitle } from "./use-title"
 import "./pay-words"
 
 /** What the server says about a wrong PIN besides. */
@@ -75,6 +76,7 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
   const { t } = useTranslation()
   usePageTitle(t("pay.approve.title"))
   const look = useLook()
+  const titleOf = useTitle()
   const isOffline = useOffline()
   const lock = useGetMe().data?.paymentLock
   const { draft, setDraft, approval, setApproval, again } = usePaying()
@@ -195,13 +197,15 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
       {/* It stays while everything else changes, because screen readers only say what appears inside of such a place. */}
       <p role="status" className="sr-only">
         {page && data
-          ? `${t(page === "completed" && !hadPage ? "outcome.arrived" : `outcome.${page}.title`)} ${t(
-              "outcome.to",
-              {
+          ? [
+              page === "completed" && !hadPage
+                ? t("outcome.arrived")
+                : titleOf(page, current),
+              t(page === "partBack" ? "outcome.partBack.where" : "outcome.to", {
                 amount: amountText(data.amount, look),
                 person: data.recipient,
-              },
-            )}`
+              }),
+            ].join(page === "partBack" ? ". " : " ")
           : null}
       </p>
     </>

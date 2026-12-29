@@ -8,7 +8,7 @@ Ahmad has paid Lama 750 lira, and it arrived. Three days later 300 of it goes ba
 
 Now Ahmad gets a message: "300 lira came back to you", out of the 750 that had gone to Lama. Lama gets one too: "300 lira left your account again". Whoever has a receipt in their mailbox gets a second email, because the receipt alone no longer tells the whole story. And our books say it.
 
-The payment itself is still called "sent". That isn't a mistake.
+In the books, the payment itself is still called "completed". That isn't a mistake. But the app no longer says "it's there". Its page now says "300 lira came back to you", the line in the list says so too, and so does the receipt.
 
 ## Where things are
 
@@ -19,7 +19,10 @@ The payment itself is still called "sent". That isn't a mistake.
 | `src/Payzo.Server/Modules/Payments/Paying/PaymentStore.cs` | `BookAsync` saves the entry together with what the person sees. |
 | `src/Payzo.Server/Modules/Payments/Activity/MoneyBack.cs` | One part that went back, as one person sees it. |
 | `src/Payzo.Server/Modules/Notifications/Telling` | Tells them. |
+| `web/apps/payzo/src/features/payments/kind.ts` | How a payment looks to the person who opens it. |
+| `web/apps/payzo/src/features/notifications/news.ts` | What an open app takes for news. |
 | `tests/Payzo.Server.Tests/Payments/MoneyBackTests.cs` | Every way in which it can go. A good place to start reading. |
+| `web/e2e/tests/money-back.spec.ts` | What people read in the app then. |
 
 ## Ideas worth knowing
 
@@ -47,6 +50,14 @@ So what makes a piece of news *this* one? Not the state, and not the sum, becaus
 
 **Late, and still true.** Our program that sends messages was away for a day. The money arrived, and a part of it went back. Then the program comes back and finds three pieces of news. The first one says: "You got 750 lira, the money is in your account." That was true yesterday. So it isn't sent any more, and the other two have to be complete without it: how much, out of how much, and from whom.
 
+**What is stored and what is said are two things.** "Completed" is a word for our program: the money arrived, and we no longer wait for an answer. "It's there!" is a sentence to Ahmad. Until now the two went together, so the app simply turned one into the other. Now they don't any more. The state stays as it is, because it is still true that the money arrived. The sentence changes, because Ahmad would read something false. One small function looks at both, the state and how much came back, and gives the thing a name. Everything on the screen asks only for that name.
+
+**Don't say more than you know.** Ahmad's page says that 300 lira is back in the account that paid. It doesn't say "Lama has the other 450". That sounds like simple arithmetic, but only Ahmad's bank has spoken, and it knows nothing about Lama's account. Lama's page has a small picture of where the money is. There the ball doesn't lie with Ahmad, it is still on its way there, because Lama's bank knows only that it left. Whenever you write a sentence for somebody, ask: who told us that?
+
+**Proof that gets old.** A receipt is a picture, and a picture can't change. Ahmad can have sent it to somebody on Monday, when it was right. We can't bring that one back. But we can stop making new ones that aren't right any more: from now on the picture says "A part of it came back", with how much and when. Once all of it is back, there is nothing left to prove, so there is no receipt.
+
+**The same name for the same thing.** The phone shows a message, and the open app could say the same. Only one of them should. So they need a way to say "I mean *this* one". Before, they used the payment. But now one payment can have two pieces of news, 300 on Monday and 100 on Thursday. With the payment as the name, the app would say "yes, yes, I have told that" about the second one, and nobody would ever hear of it. Each notification already has a name of its own, its tag. Now the app uses exactly that name.
+
 ## How we know it works
 
 - **The example in our rules is a test,** with the same numbers: 300.00 of 1,234.56.
@@ -54,6 +65,8 @@ So what makes a piece of news *this* one? Not the state, and not the sum, becaus
 - **Two copies of the server** hear the same thing in the same moment. The test lets both wait until both have the answer, and then lets them go.
 - **Nonsense.** A bank says that more came back than there was, or gives one line two amounts. What fits is booked, and people look at the rest.
 - **A flood.** A bank cuts 300 lira into 30,000 parts. All of them are booked, but Ahmad hears only of the first ten. Then people look at it.
+- **A phone and an app at the same time.** Two parts come back while the app is closed, while it is open, or while somebody types a PIN and then the app locks. Each part has to be said once, by the phone or by the app.
+- **Two people and two banks.** In the running stack, Ahmad pays Lama, the bank sends 300 back, and a minute later both read it on their own phones. If one half is missing, the test says which.
 - **Books that make themselves up.** A program invents payments, and lets every second move come three times. After each step it works out in the plainest way where the money must be, and compares.
 
 ## Try it yourself
@@ -63,4 +76,5 @@ The tests need Docker. Run them with `dotnet test --filter-class "*MoneyBackTest
 - In `Ledger.AddMovedAsync`, leave out the question whether the reference is there already. Which tests notice, and what does the database itself say?
 - In `PaymentStore.BookAsync`, let the recipient's record change together with the payer's. Which test notices?
 - In `GetArrivals`, leave out the condition with `AmountBack`. Read in the test what an old app would have said.
+- In `isReplaced` in `news.ts`, compare the payments instead of the tags. Which test notices, and which message would nobody have heard?
 - Why is `Kept - Waiting` the most that can come back, and not just `Kept`? Try it with 750 lira and two parts of 500.

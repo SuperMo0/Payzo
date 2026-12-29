@@ -9,7 +9,7 @@ Money that a bank has booked in one account: out of it or into it, with the bank
 _Avoid_: Booking, transaction
 
 **Part that went back**:
-Money of a payment that was completed, back in the payer's account or gone from the recipient's again. A payment can go back in several parts, and all of it can be one. The payment stays completed. In Arabic عادت for the payer, and خرجت for the recipient.
+Money of a payment that was completed, back in the payer's account or gone from the recipient's again. A payment can go back in several parts, and all of it can be one. The payment stays completed. In Arabic عادت إليك for the payer, and عادت من حسابك إلى المرسل for the recipient.
 _Avoid_: Refund (a payment of its own, from a shop), reversal, chargeback
 
 **Told**:
@@ -17,7 +17,7 @@ A payment of which a bank has said something by itself, without a question of ou
 _Avoid_: Notified (people are notified, see ADR 0011), confirmed
 
 **News**:
-What a bank's gateway tells a partner by itself about a payment (`src/BankGateway/News`). Once Payzo has taken it, the payment is **told**.
+What a bank's gateway tells a partner by itself about a payment (`src/BankGateway/News`). Once Payzo has taken it, the payment is **told**. In the app, `News` (`news.ts`) is what an open app tells somebody about their money.
 _Avoid_: Event (Payzo's own, see ADR 0011), notification
 
 **Report**:

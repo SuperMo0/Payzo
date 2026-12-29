@@ -2,7 +2,7 @@ import { Amount } from "@payzo/ui/amount"
 import { useTranslation } from "react-i18next"
 import type { Page } from "./outcome-page"
 import type { Place } from "./movement"
-import { PLACES } from "./places"
+import { hasComeBack, PLACES } from "./places"
 import "./outcome.css"
 import "./outcome-words"
 
@@ -15,6 +15,7 @@ const RINGS: Partial<Record<Place, ("mine" | "theirs")[]>> = {
 
 type RailProps = {
   page: Page
+  /** The money that the page is about: if a part of it came back, only that. */
   amount: number
   /** My own bank. Nobody sees the other one's. */
   bank: string
@@ -42,7 +43,7 @@ export function Rail({ page, amount, bank, person }: RailProps) {
             <span />
           </span>
         ) : null}
-        {page === "returned" ? (
+        {hasComeBack(page) ? (
           <svg data-back viewBox="0 0 100 34">
             <path strokeDasharray=".1 7" d="M4 28H82a11 11 0 0 0 0-22H12" />
             <path d="M19-1 11 6l8 7" />

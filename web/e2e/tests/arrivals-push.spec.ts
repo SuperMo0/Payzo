@@ -1,10 +1,17 @@
 import { expect, type Page } from "@playwright/test"
+import type { MoneyBackResponse } from "../../apps/payzo/src/shared/api/generated/model"
 import { ARRIVALS, signUp, tapPin, waitUntilLocked } from "../customer.ts"
 import {
+  type Change,
+  goesBack,
+  idOf,
+  messagesOn,
+  noteMessages,
   payment,
   withAccounts,
   withArrivals,
   withPayments,
+  written,
 } from "../payments.ts"
 import { message as notification, PhoneBrowser, test } from "../push.ts"
 import { openAndKeep, test as release } from "../release-server.ts"
@@ -330,4 +337,174 @@ test("whoever taps a notification sees the money come, also after unlocking the 
 
   await expect(title(page)).toContainText("وصلتك من")
   await expect.poll(moved).toContain("money")
+})
+
+/**
+ * The app is open on this screen, for somebody who has sent Yazan 750 lira, which arrived long ago. Each part that comes back gives the
+ * notification about it, which has a tag of its own.
+ */
+async function partsComeBack(
+  page: Page,
+  address: string,
+  baseURL: string,
+  change: Change = {},
+) {
+  await signUp(page)
+  const [one] = await withPayments(page, {
+    ...{ person: YAZAN, amount: 75_000 },
+    ...change,
+  })
+  const parts: MoneyBackResponse[] = []
+  const asked = await withArrivals(page, [one!], parts)
+  await openAndKeep(page, `${baseURL}${address}`)
+  await expect.poll(() => asked.times).toBeGreaterThan(0)
+  const pushed = (part: string, lira: string) =>
+    notification(`${baseURL}/activity/${one!.id}`, {
+      title: `أموال تجريبية: عادت إليك ${lira} ليرة`,
+      body: "كنت قد أرسلت 750 ليرة إلى يزن خوري. هذا جزء منها، وهو في حسابك من جديد.",
+      tag: `back-${part}`,
+    })
+  return {
+    one: one!,
+    asked,
+    pushed,
+    comesBack: (lira: number) =>
+      pushed(goesBack(one!, lira * 100, parts).id, String(lira)),
+  }
+}
+
+test("in front, the app says what came back of a payment, each part once, and the phone shows none", async ({
+  baseURL,
+  page,
+  phone,
+}) => {
+  const { comesBack } = await partsComeBack(page, "/me", baseURL!)
+  const shown = await phone.countShown()
+
+  const first = comesBack(300)
+  await phone.bring(first)
+  await expect(message(page)).toContainText(
+    written("عادت إليك، من أصل 750 ليرة"),
+  )
+  await expect(message(page)).toContainText("300 ل.س")
+
+  // The second one is about the same payment, and news all the same.
+  await phone.bring(comesBack(100))
+  await expect(message(page)).toContainText("100 ل.س")
+  await expect(message(page)).toContainText("وحركة أخرى")
+
+  await message(page).getByRole("button", { name: "إغلاق" }).tap()
+  await phone.bring(first) // it comes twice (ADR 0011)
+  // Longer than the phone waits for an answer of the app.
+  await page.waitForTimeout(3_500)
+  expect(await phone.countShown()).toBe(shown)
+  await expect(message(page)).toHaveCount(0)
+})
+
+test("a notification that all of it has arrived isn't shown any more once a part has gone back", async ({
+  baseURL,
+  page,
+  phone,
+}) => {
+  const { one, comesBack } = await partsComeBack(page, "/me", baseURL!, {
+    direction: "in",
+  })
+  const shown = await phone.countShown()
+  comesBack(300)
+
+  // It was on its way for long. The server had sent it before the part went back.
+  await phone.bring(
+    notification(`${baseURL}/activity/${one.id}`, {
+      title: "أموال تجريبية: وصلتك 750 ليرة",
+    }),
+  )
+
+  await expect(message(page)).toContainText("300 ل.س") // the newer news of the same payment
+  // Longer than the phone waits for an answer of the app.
+  await page.waitForTimeout(3_500)
+  expect(await phone.countShown()).toBe(shown)
+})
+
+test("a part that the app doesn't find in the server's answer is left to the phone, also if the payment is there", async ({
+  baseURL,
+  page,
+  phone,
+}) => {
+  const { pushed } = await partsComeBack(page, "/me", baseURL!, {
+    direction: "in",
+  })
+
+  await phone.deliver(pushed("01938f00-0000-7000-9000-000000000099", "300"))
+
+  expect(await phone.shown()).toMatchObject([
+    { title: "أموال تجريبية: عادت إليك 300 ليرة" },
+  ])
+  await expect(message(page)).toHaveCount(0)
+})
+
+test("if the app locks while two parts of one payment still wait, the phone shows both after all", async ({
+  baseURL,
+  page,
+  phone,
+}) => {
+  const { asked, comesBack } = await partsComeBack(page, "/me/pin", baseURL!)
+  await padIsThere(page)
+  const shown = await phone.countShown()
+  const parts: ReturnType<typeof comesBack>[] = []
+  for (const lira of [300, 100]) {
+    // One after the other: the app knows of the first one when the second comes.
+    const { times } = asked
+    parts.push(comesBack(lira))
+    await phone.bring(parts.at(-1))
+    await expect.poll(() => asked.times).toBeGreaterThan(times)
+  }
+  await page.waitForTimeout(3_500)
+  expect(await phone.countShown()).toBe(shown)
+  await expect(message(page)).toHaveCount(0)
+
+  await waitUntilLocked(page)
+
+  await phone.hasShown(shown + 2)
+  const tags = (await phone.shown()).map(({ tag }) => tag)
+  expect(tags.toSorted()).toEqual(
+    parts.map(({ notification }) => notification.tag).toSorted(),
+  )
+})
+
+test("two parts that come back while the app is closed are told by the phone, and not once more by the app when it opens", async ({
+  baseURL,
+  page,
+  phone,
+}) => {
+  const { asked, comesBack } = await partsComeBack(
+    page,
+    "/me/notifications",
+    baseURL!,
+  )
+  // While they are off on this phone, the app takes away what it still shows.
+  const here = page.getByRole("switch", { name: "إشعارات بايزو" })
+  await here.tap()
+  await expect(here).toBeChecked()
+  await phone.countShown()
+  await page.goto("about:blank")
+
+  for (const lira of [300, 100]) await phone.deliver(comesBack(lira))
+
+  const { times } = asked
+  await noteMessages(page)
+  await page.goto(`${baseURL!}/me`)
+  await expect.poll(() => asked.times).toBe(times + 1) // and this answer has both
+  expect(await phone.shown()).toHaveLength(2) // none has taken the place of the other
+  // The first thing that the app says is the next part.
+  comesBack(50)
+  await page.clock.fastForward(15_000)
+  await expect(message(page)).toContainText("50 ل.س")
+  await expect(message(page)).not.toContainText("أخرى")
+  expect((await messagesOn(page)).join()).not.toMatch(/[13]00/)
+  expect(await phone.shown()).toHaveLength(2)
+
+  // A tap leads to the page, which has the sum.
+  await phone.tapNotification()
+  await expect(page).toHaveURL(`/activity/${idOf(0)}`)
+  await expect(title(page)).toHaveText(written("عادت إليك 450 ليرة"))
 })

@@ -1,4 +1,8 @@
 import { expect, type Locator, type Page, type Route } from "@playwright/test"
+import type {
+  MoneyBackResponse,
+  PaymentDetails,
+} from "../../apps/payzo/src/shared/api/generated/model"
 import {
   expectAccessible,
   expectFits,
@@ -18,13 +22,17 @@ import {
 import {
   ago,
   type Change,
+  goesBack,
   idOf,
   intentOf,
   LONG_NAME,
+  messagesOn,
+  noteMessages,
   payment,
   withAccounts,
   withArrivals,
   withPayments,
+  written,
 } from "../payments.ts"
 
 // What an open app does when money arrives: on Home it lands in the list, and on every other screen there is a small message.
@@ -40,6 +48,7 @@ const message = (page: Page) =>
 const main = (page: Page) => page.getByRole("main")
 const rows = (page: Page) => main(page).getByRole("listitem")
 const amounts = (page: Page) => page.locator("[data-slot=amount]")
+const amountIn = (part: Locator) => part.locator("[data-slot=amount]")
 const backLink = (page: Page) => page.locator("header").getByRole("link")
 
 /**
@@ -59,10 +68,14 @@ async function prepare(page: Page, ...before: Change[]) {
   await signUp(page)
   await page.clock.install()
   const payments = await withPayments(page, ...before)
-  const asked = await withArrivals(page, payments)
+  const parts: MoneyBackResponse[] = []
+  const asked = await withArrivals(page, payments, parts)
   return {
     asked,
     payments,
+    /** Money of a payment that was completed goes back. The app doesn't know that yet either. */
+    goesBack: (one: PaymentDetails, amount: number) =>
+      goesBack(one, amount, parts),
     /** Money comes. The app doesn't know that yet. */
     arrive: (change: Change = {}) => {
       const now = new Date().toISOString()
@@ -292,6 +305,7 @@ test("in English a name stays on one line, and the page says whose money it is",
 test("what was there before is no news, also when it only comes into view later", async ({
   page,
 }) => {
+  await noteMessages(page)
   const before = (minutes: number): Change => ({
     ...{ direction: "in", person: "هدى سلوم" },
     ...{ at: ago(minutes), changedAt: ago(minutes) },
@@ -315,6 +329,7 @@ test("what was there before is no news, also when it only comes into view later"
   await ask()
   await expect(message(page)).toHaveAccessibleName(YAZAN)
   await expect(message(page)).not.toContainText("أخرى")
+  expect((await messagesOn(page)).join()).not.toContain("هدى سلوم")
 })
 
 test("money on its way, and the same money once it is there, are two pieces of news and never three", async ({
@@ -424,6 +439,214 @@ test("money that went back never reads as money that has arrived", async ({
     "إن كنت ما زلت تنتظر المال، فاطلب إرساله مرة أخرى.",
   )
   await expect(main(page)).not.toContainText("لا حاجة لأن تفعل شيئاً")
+})
+
+/** Somebody paid Yazan 750 lira, or got it from Yazan. It arrived long ago, and now so much of it goes back. */
+const PARTS = [
+  {
+    what: "a part of what somebody sent",
+    direction: "out",
+    amount: 30_000,
+    shows: "300 ل.س",
+    says: "عادت إليك، من أصل 750 ليرة",
+    heard: "عادت إليك 300 ليرة، من أصل 750 ليرة كنت قد أرسلتها إلى يزن خوري.",
+    title: "عادت إليك 300 ليرة",
+  },
+  {
+    what: "all of what somebody sent",
+    direction: "out",
+    amount: 75_000,
+    shows: "750 ل.س",
+    says: "عادت إليك",
+    heard: "عادت إليك 750 ليرة كنت قد أرسلتها إلى يزن خوري.",
+    title: "عادت إليك",
+  },
+  {
+    what: "a part of what somebody got",
+    direction: "in",
+    amount: 30_000,
+    shows: "300 ل.س",
+    says: "عادت من حسابك إلى المرسل، من أصل 750 ليرة",
+    heard:
+      "عادت 300 ليرة من حسابك إلى المرسل، من أصل 750 ليرة كانت قد وصلتك من يزن خوري.",
+    title: "عادت 300 ليرة من حسابك إلى المرسل",
+  },
+  {
+    what: "all of what somebody got",
+    direction: "in",
+    amount: 75_000,
+    shows: "750 ل.س",
+    says: "عادت من حسابك إلى المرسل",
+    heard: "عادت 750 ليرة من حسابك إلى المرسل، يزن خوري.",
+    title: "عادت من حسابك إلى المرسل",
+  },
+] as const
+
+for (const { what, direction, amount, shows, says, ...then } of PARTS)
+  test(`when ${what} goes back after it had arrived, an open app says so once`, async ({
+    page,
+  }) => {
+    const { payments, goesBack, ask } = await open(page, "/me", {
+      ...{ direction, person: YAZAN, amount: 75_000 },
+    })
+    goesBack(payments[0]!, amount)
+    await ask()
+
+    await expect(message(page)).toHaveAccessibleName(YAZAN)
+    await expect(message(page)).toContainText(written(says))
+    await expect(amountIn(message(page))).toHaveText(shows) // of this part, and without a sign
+    await expect(message(page)).not.toContainText(/وصلت|أخرى/)
+    if (amount === 75_000)
+      await expect(message(page)).not.toContainText("من أصل")
+    await expect(heard(page)).toHaveText(written(then.heard))
+
+    await message(page).tap()
+    await expect(page).toHaveURL(`/activity/${idOf(0)}`)
+    await expect(title(page)).toHaveText(written(then.title))
+    for (let times = 0; times < 2; times++) await ask()
+    await expect(message(page)).toHaveCount(0)
+  })
+
+test("in English too, the small message says what came back or went back to the sender, and out of how much", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("payzo.preferences", '{"language":"en"}')
+  })
+  const shown = page.locator("[data-slot=message]")
+  const { payments, goesBack, ask } = await open(
+    page,
+    "/me",
+    { person: YAZAN, amount: 75_000 },
+    { person: "هدى سلوم", amount: 75_000, direction: "in" },
+    { person: "سامر ديب", amount: 75_000, direction: "in" },
+  )
+  for (const [place, amount, says, sentence] of [
+    [
+      0,
+      30_000,
+      "It came back to you, out of 750 lira",
+      "300 lira came back to you, out of 750 lira that you had sent to يزن خوري.",
+    ],
+    [
+      1,
+      30_000,
+      "It went back to the sender, out of 750 lira",
+      "300 lira left your account again and went back to the sender, out of 750 lira that you had got from هدى سلوم.",
+    ],
+    [
+      2,
+      75_000,
+      "It went back to the sender",
+      "750 lira left your account again and went back to the sender, سامر ديب.",
+    ],
+  ] as const) {
+    const one = payments[place]!
+    goesBack(one, amount)
+    await ask()
+    await expect(shown).toContainText(written(says))
+    await expect(heard(page, one.person)).toHaveText(written(sentence))
+    await ask() // by then the message has gone
+  }
+})
+
+test("two parts of one payment at the same moment are two pieces of news, and a tap leads to that payment", async ({
+  page,
+}) => {
+  const change = { person: YAZAN, amount: 75_000 }
+  const { payments, goesBack, ask } = await open(page, "/me", change)
+  goesBack(payments[0]!, 30_000)
+  goesBack(payments[0]!, 10_000)
+  await ask()
+
+  await expect(amountIn(message(page))).toHaveText("100 ل.س") // the last one, and never a sum of our own
+  await expect(message(page)).toContainText("وحركة أخرى")
+  for (const part of ["عادت إليك 300 ليرة", "عادت إليك 100 ليرة"])
+    await expect(heard(page)).toContainText(written(part))
+
+  await message(page).tap()
+  await expect(page).toHaveURL(`/activity/${idOf(0)}`)
+  await expect(title(page)).toHaveText(written("عادت إليك 400 ليرة"))
+})
+
+test("payments and parts together can be more than five without anybody losing count", async ({
+  page,
+}) => {
+  const { payments, arrive, goesBack, ask } = await open(page, "/me", {
+    ...{ person: YAZAN, amount: 75_000 },
+  })
+  for (let more = 0; more < 3; more++) arrive()
+  const sent = payments.at(-1)!
+  goesBack(sent, 10_000)
+  goesBack(sent, 20_000)
+  await ask()
+
+  await expect(message(page)).toContainText("و4 حركات أخرى")
+})
+
+test("what had gone back before the app was opened is no news, and the next part is", async ({
+  page,
+}) => {
+  const change = { person: YAZAN, amount: 75_000 }
+  await noteMessages(page)
+  const { payments, goesBack, ask, asked } = await prepare(page, change)
+  goesBack(payments[0]!, 30_000)
+  goesBack(payments[0]!, 10_000)
+  await page.goto("/me")
+  await expect.poll(() => asked.times).toBe(1)
+  await ask()
+  await expect(message(page)).toHaveCount(0)
+  await expect(heard(page)).toHaveCount(0)
+
+  goesBack(payments[0]!, 5_000)
+  await ask()
+  await expect(amountIn(message(page))).toHaveText("50 ل.س")
+  await expect(message(page)).not.toContainText("أخرى")
+  // Nor was there a message in between, which would be gone by now.
+  expect((await messagesOn(page)).join()).not.toMatch(/[13]00/)
+})
+
+test("while somebody types a PIN a part waits, and nobody hears afterwards that they got what is going back already", async ({
+  page,
+}) => {
+  await page.route("**/payment-intents/*", (route) =>
+    route.fulfill({ json: intentOf() }),
+  )
+  await withAccounts(page)
+  const { arrive, goesBack, ask } = await open(page, `/pay/approve/${idOf(0)}`)
+  await expect(button(page, "5")).toBeVisible()
+  const one = arrive()
+  await ask()
+  goesBack(one, 30_000)
+  await ask()
+  await expect(message(page)).toHaveCount(0)
+
+  await backLink(page).first().tap()
+
+  await expect(message(page)).toContainText(
+    written("عادت من حسابك إلى المرسل، من أصل 750 ليرة"),
+  )
+  await expect(message(page)).not.toContainText("أخرى")
+  await expect(heard(page)).toHaveText(/^عادت/)
+})
+
+test("a part that goes back while the message about the money still stands takes its place", async ({
+  page,
+}) => {
+  const { arrive, goesBack, ask } = await open(page, "/me")
+  const one = arrive()
+  await ask()
+  await expect(message(page)).toContainText("وصلتك")
+
+  goesBack(one, 30_000)
+  await lookAgain(page)
+
+  await expect(message(page)).toContainText(
+    written("عادت من حسابك إلى المرسل، من أصل 750 ليرة"),
+  )
+  await expect(message(page)).not.toContainText(/وصلتك|أخرى/)
+  await message(page).tap()
+  await expect(page).toHaveURL(`/activity/${one.id}`)
 })
 
 /** Every kind of screen on which nobody is interrupted: how to get there from Me or Pay without loading the app again, and away. */
@@ -819,6 +1042,18 @@ for (const [why, makeSo] of Object.entries({
     await expect.poll(() => bank.asked).toBe(1)
     return { id: one.id, says: "عادت إليك" }
   },
+  "goes back in part after it had arrived long ago": async (page: Page) => {
+    const old = { person: YAZAN, at: ago(3_000), direction: "in" } as const
+    const { payments, goesBack, ask, bank } = await openHome(
+      page,
+      ...[{}, {}, {}, {}, {}, old],
+    )
+    const one = payments[5]!
+    goesBack(one, 30_000)
+    await ask()
+    await expect.poll(() => bank.asked).toBe(1)
+    return { id: one.id, says: "عادت من حسابك إلى المرسل" }
+  },
   "comes while the list doesn't": async (page: Page) => {
     const { arrive, ask } = await openHome(page, {})
     await page.route("**/api/v1/payments/latest", (route) =>
@@ -1057,6 +1292,43 @@ test("an older answer of the bank never takes the place of a newer one", async (
   expect(bank.asked).toBe(2)
 })
 
+for (const [direction, says] of [
+  ["out", "عادت إليك 300 ليرة"],
+  ["in", "عادت 300 ليرة إلى المرسل"],
+] as const)
+  test(`on Home a part that goes back lights up in its old row, and every balance is the bank's new number: ${direction}`, async ({
+    page,
+  }) => {
+    const { payments, goesBack, ask, bank } = await openHomeWith(
+      page,
+      2,
+      { person: "هدى سلوم" },
+      { direction, person: YAZAN, amount: 75_000 },
+    )
+    await noteLights(page)
+    goesBack(payments[1]!, 30_000)
+    bank.amount = 4_900_100
+    await ask()
+
+    const row = main(page).getByRole("link", { name: YAZAN })
+    await expect(row).toContainText(written(says))
+    await expect(row).toContainText("750 ل.س")
+    await expect(
+      main(page)
+        .getByRole("link", { name: /هدى سلوم|يزن خوري/ })
+        .last(),
+    ).toContainText(YAZAN) // where it was
+    await expect.poll(() => lit(page)).toHaveLength(1)
+    await expect(heard(page)).toHaveText(/^عادت/)
+    await expect(message(page)).toHaveCount(0)
+    // Nobody says from which account it left, or into which one it came.
+    await expect(amounts(page).nth(1)).toHaveText("49,001 ل.س")
+    expect(bank.askedFor.toSorted()).toEqual([idOf(0), idOf(1)])
+
+    await ask()
+    expect(await lit(page)).toHaveLength(1)
+  })
+
 test("money that comes back can belong to any account, and money that comes only to the main one", async ({
   page,
 }) => {
@@ -1211,15 +1483,19 @@ for (const look of [LOOKS[0], LOOKS[3]])
     await page.addInitScript((settings) => {
       localStorage.setItem("payzo.preferences", settings)
     }, JSON.stringify(look))
-    const { arrive, ask } = await open(page, "/activity", {})
+    const { arrive, goesBack, ask } = await open(page, "/activity", {})
     const shown = page.locator("[data-slot=message]")
-    for (const change of [
-      { state: "settled", amount: 1_234_567_890 },
-      { state: "completed" },
-      { state: "returned", direction: "out" },
-    ] satisfies Change[]) {
+    const large = 1_234_567_890
+    for (const [change, back] of [
+      [{ state: "settled", amount: large }],
+      [{ state: "completed" }],
+      [{ state: "returned", direction: "out" }],
+      [{ amount: large }, large - 1],
+      [{ amount: large, direction: "out" }, large - 1],
+    ] satisfies [Change, number?][]) {
       arrive({ person: LONG_NAME })
-      arrive({ person: LONG_NAME, ...change })
+      const one = arrive({ person: LONG_NAME, ...change })
+      if (back) goesBack(one, back)
       await ask()
       await expect(shown).toBeVisible()
       await page.keyboard.press("Shift") // the browser sees that somebody uses the keyboard,
@@ -1358,6 +1634,42 @@ test("money that is only on its way doesn't take my code away", async ({
   }
   await ask(HOME_ASKS_MS)
   await expect(title(page)).toHaveText(new RegExp(YAZAN))
+})
+
+test("money that goes back doesn't take my code away", async ({ page }) => {
+  const before = { direction: "in", person: YAZAN, amount: 75_000 } as const
+  const { goesBack, ask, payments } = await openCode(page, before)
+  goesBack(payments[0]!, 30_000)
+  await ask(HOME_ASKS_MS)
+
+  await expect(message(page)).toContainText("عادت من حسابك إلى المرسل")
+  await expect(myCode(page)).toBeVisible()
+  await expect(page).toHaveURL("/receive")
+})
+
+test("if a part goes back while the page of the money is still coming, my code stays and only the part is said", async ({
+  page,
+}) => {
+  const { arrive, goesBack, ask, asked } = await openCode(page, {})
+  const one = arrive()
+  const { promise, resolve } = Promise.withResolvers<undefined>()
+  let isWanted = false
+  await page.route(`**/api/v1/payments/${one.id}`, async (route) => {
+    isWanted = true
+    await promise
+    await route.fallback()
+  })
+  await ask(HOME_ASKS_MS)
+  await expect.poll(() => isWanted).toBe(true)
+  goesBack(one, 30_000)
+  await ask(HOME_ASKS_MS)
+  expect(asked.times).toBeGreaterThan(2)
+
+  resolve(undefined)
+
+  await expect(message(page)).toContainText("عادت من حسابك إلى المرسل")
+  await expect(myCode(page)).toBeVisible()
+  await expect(page).toHaveURL("/receive")
 })
 
 test("two payments at my code at the same moment are both said", async ({

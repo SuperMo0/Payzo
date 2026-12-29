@@ -63,13 +63,15 @@ internal abstract class Words(bool isTestMoney)
     /// <summary>What somebody paid them is in their account.</summary>
     public abstract EmailText ReceiptForGetting(ReceiptFacts facts);
 
-    /// <summary>What they paid is in their own account again.</summary>
-    public abstract EmailText ReceiptForComingBack(ReceiptFacts facts);
+    /// <summary>What they paid is in their own account again. It was never completed, so nobody has a receipt for it.</summary>
+    /// <param name="facts">With the whole payment as the amount.</param>
+    /// <param name="isAccountNotUsable">Whether the bank gave that as the reason. Otherwise it gave none that helps.</param>
+    public abstract EmailText ReceiptForComingBack(ReceiptFacts facts, bool isAccountNotUsable);
 
     /// <summary>What they paid had arrived, and a part or all of it came back later. Whoever has a receipt has to know that it isn't the whole truth any more.</summary>
     /// <param name="facts">With what came back this time as the amount.</param>
     /// <param name="of">What the whole payment was about.</param>
-    /// <param name="isAccountNotUsable">Whether the bank gave that as the reason. Otherwise it gave none that helps.</param>
+    /// <param name="isAccountNotUsable">As for one that came back whole.</param>
     public abstract EmailText ReceiptForPartBack(ReceiptFacts facts, long of, bool isAccountNotUsable);
 
     /// <summary>The same for whoever had got it. It names no reason, because that could say something about the payer.</summary>
@@ -118,7 +120,7 @@ internal sealed class ArabicWords(bool isTestMoney) : Words(isTestMoney)
 
     public override NotificationText WentBack(long amount, string from) => Say($"عادت إلى المرسل {Lira(amount)}", $"المال عند {Name(from)} من جديد.");
 
-    public override NotificationText CameBack(long amount, string to) => Say($"عادت إليك {Lira(amount)}", $"كنت قد أرسلتها إلى {Name(to)}. أعادها البنك الآخر، والمبلغ كله في حسابك من جديد.");
+    public override NotificationText CameBack(long amount, string to) => PartCameBack(amount, amount, to);
 
     public override NotificationText PartCameBack(long amount, long of, string to) => Say(BackTo(amount), BackFrom(amount, of, to));
 
@@ -147,17 +149,17 @@ internal sealed class ArabicWords(bool isTestMoney) : Words(isTestMoney)
 
     public override EmailText ReceiptForGetting(ReceiptFacts facts) => Receipt(facts, $"وصلتك {Lira(facts.Amount)}", "المال في حسابك.", isIncoming: true);
 
-    public override EmailText ReceiptForComingBack(ReceiptFacts facts) =>
-        Receipt(facts, $"عادت إليك {Lira(facts.Amount)}", "أعادها البنك الآخر، والمبلغ كله في حسابك من جديد.", isIncoming: false);
+    public override EmailText ReceiptForComingBack(ReceiptFacts facts, bool isAccountNotUsable) =>
+        WithReason(Receipt(facts, BackTo(facts.Amount), "المبلغ كله في حسابك من جديد.", isIncoming: false), isAccountNotUsable);
 
-    public override EmailText ReceiptForPartBack(ReceiptFacts facts, long of, bool isAccountNotUsable)
-    {
-        var text = Receipt(facts, BackTo(facts.Amount), BackFrom(facts.Amount, of, facts.Person), isIncoming: false, KeepWithReceipt);
-        return text with { Facts = [.. text.Facts, new("السبب", isAccountNotUsable ? "أحد الحسابين لا يقبل الدفعات الآن" : "لم يذكر البنك سبباً واضحاً")] };
-    }
+    public override EmailText ReceiptForPartBack(ReceiptFacts facts, long of, bool isAccountNotUsable) =>
+        WithReason(Receipt(facts, BackTo(facts.Amount), BackFrom(facts.Amount, of, facts.Person), isIncoming: false, KeepWithReceipt), isAccountNotUsable);
 
     public override EmailText ReceiptForLeavingAgain(ReceiptFacts facts, long of) =>
         Receipt(facts, AwayFrom(facts.Amount), AwayTo(facts.Amount, of, facts.Person), isIncoming: true, KeepWithReceipt);
+
+    private static EmailText WithReason(EmailText text, bool isAccountNotUsable) =>
+        text with { Facts = [.. text.Facts, new("السبب", isAccountNotUsable ? "أحد الحسابين لا يقبل الدفعات الآن" : "لم يذكر البنك سبباً واضحاً")] };
 
     private const string KeepWithReceipt = "إن وصلك إيصال بهذه الدفعة، فاحتفظ بهذه الرسالة معه. الإيصال وحده لم يعد يقول كل شيء.";
 
@@ -216,7 +218,7 @@ internal sealed class EnglishWords(bool isTestMoney) : Words(isTestMoney)
 
     public override NotificationText WentBack(long amount, string from) => Say($"{Lira(amount)} went back to the sender", $"{Name(from)} has the money again.");
 
-    public override NotificationText CameBack(long amount, string to) => Say($"{Lira(amount)} came back to you", $"It was for {Name(to)}. The other bank sent it back, and all of it is in your account again.");
+    public override NotificationText CameBack(long amount, string to) => PartCameBack(amount, amount, to);
 
     public override NotificationText PartCameBack(long amount, long of, string to) => Say(BackTo(amount), BackFrom(amount, of, to));
 
@@ -245,17 +247,17 @@ internal sealed class EnglishWords(bool isTestMoney) : Words(isTestMoney)
 
     public override EmailText ReceiptForGetting(ReceiptFacts facts) => Receipt(facts, $"You got {Lira(facts.Amount)}", "The money is in your account.", isIncoming: true);
 
-    public override EmailText ReceiptForComingBack(ReceiptFacts facts) =>
-        Receipt(facts, $"{Lira(facts.Amount)} came back to you", "The other bank sent it back, and all of it is in your account again.", isIncoming: false);
+    public override EmailText ReceiptForComingBack(ReceiptFacts facts, bool isAccountNotUsable) =>
+        WithReason(Receipt(facts, BackTo(facts.Amount), "All of it is in your account again.", isIncoming: false), isAccountNotUsable);
 
-    public override EmailText ReceiptForPartBack(ReceiptFacts facts, long of, bool isAccountNotUsable)
-    {
-        var text = Receipt(facts, BackTo(facts.Amount), BackFrom(facts.Amount, of, facts.Person), isIncoming: false, KeepWithReceipt);
-        return text with { Facts = [.. text.Facts, new("Why", isAccountNotUsable ? "One of the two accounts can’t take payments now" : "The bank didn’t give a clear reason")] };
-    }
+    public override EmailText ReceiptForPartBack(ReceiptFacts facts, long of, bool isAccountNotUsable) =>
+        WithReason(Receipt(facts, BackTo(facts.Amount), BackFrom(facts.Amount, of, facts.Person), isIncoming: false, KeepWithReceipt), isAccountNotUsable);
 
     public override EmailText ReceiptForLeavingAgain(ReceiptFacts facts, long of) =>
         Receipt(facts, AwayFrom(facts.Amount), AwayTo(facts.Amount, of, facts.Person), isIncoming: true, KeepWithReceipt);
+
+    private static EmailText WithReason(EmailText text, bool isAccountNotUsable) =>
+        text with { Facts = [.. text.Facts, new("Why", isAccountNotUsable ? "One of the two accounts can’t be used for payments now" : "The bank didn’t give a clear reason")] };
 
     private const string KeepWithReceipt = "If you got a receipt for this payment, keep this email with it. The receipt alone no longer tells the whole story.";
 
@@ -278,7 +280,7 @@ internal sealed class EnglishWords(bool isTestMoney) : Words(isTestMoney)
         [
             new(isIncoming ? "From" : "To", Name(facts.Person)),
             new("When", Date(facts.At)),
-            .. facts.BackAt is { } back ? (EmailFact[])[new(isIncoming ? "It left again" : "It came back", Date(back))] : [],
+            .. facts.BackAt is { } back ? (EmailFact[])[new(isIncoming ? "It went back" : "It came back", Date(back))] : [],
             new("Payment no.", InGroups(facts.Number)),
         ],
         Link = new("Open it in Payzo", facts.Page),

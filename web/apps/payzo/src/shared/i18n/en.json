@@ -418,7 +418,10 @@
       "asking": "Asking the bank",
       "refused": "Not sent",
       "returned": "It came back",
+      "partBack": "{{amount}} came back",
       "lost": "It went back to the sender",
+      "partLeft": "{{amount}} went back",
+      "allLeft": "It went back to the sender",
       "stopped": "A bank stopped it",
       "completed": "It’s there",
       "received": "You got it"
@@ -462,8 +465,19 @@
     "returned": {
       "title": "It came back",
       "where": "All of it is in your account again.",
-      "advice": "The other bank sent it back.",
       "more": "Ask {{person}} before you send it again."
+    },
+    "partBack": {
+      "title": "{{amount}} came back to you",
+      "where": "You had sent {{amount}} to {{person}}. This is a part of it, and it is in your account again."
+    },
+    "partLeft": {
+      "title": "{{amount}} left your account again",
+      "where": "You had got {{amount}} from {{person}}. This part of it went back to the sender."
+    },
+    "allLeft": {
+      "title": "It left your account again",
+      "where": "You had got it from {{person}}. All of it went back to the sender."
     },
     "settled": {
       "title": "It left your bank",
@@ -535,6 +549,9 @@
       "notSentByPayzo": {
         "advice": "Payzo didn’t send this payment. No money left your account."
       },
+      "unclear": {
+        "advice": "The bank didn’t give a clear reason."
+      },
       "other": {
         "advice": "The bank said no, and didn’t say why.",
         "more": "Try again. If it happens again, ask your bank."
@@ -557,6 +574,7 @@
       "when": "When",
       "left": "It left",
       "back": "It came back",
+      "wentBack": "It went back",
       "note": "Note",
       "sendersNote": "Sender’s note",
       "number": "Payment no."
@@ -573,7 +591,11 @@
     "test": "Test money",
     "paid": "It’s there",
     "settled": "It left the sender’s bank",
-    "unconfirmed": "Nobody has confirmed yet that it arrived."
+    "unconfirmed": "Nobody has confirmed yet that it arrived.",
+    "partBack": "A part of it came back",
+    "hadArrived": "All of it had arrived.",
+    "back": "Came back",
+    "until": "until {{date}}"
   },
   "scan": {
     "name": "Scan a code",
@@ -732,9 +754,9 @@
     "kinds": {
       "title": "What we tell you about",
       "received": "Money that comes to you",
-      "receivedText": "When it’s on its way, and when it’s in your account.",
+      "receivedText": "When it’s on its way, when it’s in your account, and if any of it goes back.",
       "returned": "Money that comes back to you",
-      "returnedText": "A payment you sent, and the other bank sent back.",
+      "returnedText": "Money you sent, when all or a part of it comes back.",
       "everywhere": "This goes for all your phones.",
       "offHere": "Notifications are off on this phone, so you won’t see any of these here."
     },
@@ -832,19 +854,25 @@
     "received": "You got it",
     "coming": "On its way to you. Your bank is adding it now.",
     "returned": "It came back to you",
+    "partBack": "It came back to you, out of {{of}}",
     "lost": "It went back to the sender",
-    "others_one": "and one more payment",
-    "others_two": "and {{number}} more payments",
-    "others_few": "and {{number}} more payments",
-    "others_many": "and {{number}} more payments",
-    "others_other": "and {{number}} more payments",
-    "manyOthers": "and more payments",
+    "partLeft": "It went back to the sender, out of {{of}}",
+    "allLeft": "It went back to the sender",
+    "others_one": "and one more",
+    "others_two": "and {{number}} more",
+    "others_few": "and {{number}} more",
+    "others_many": "and {{number}} more",
+    "others_other": "and {{number}} more",
+    "manyOthers": "and more",
     "test": "Test money",
     "heard": {
       "received": "You got {{amount}} from {{person}}.",
       "coming": "{{amount}} is on its way to you from {{person}}. Your bank is adding it now.",
       "returned": "{{amount}} came back to you. You had sent it to {{person}}.",
-      "lost": "{{amount}} went back to the sender, {{person}}."
+      "partBack": "{{amount}} came back to you, out of {{of}} that you had sent to {{person}}.",
+      "lost": "{{amount}} went back to the sender, {{person}}.",
+      "partLeft": "{{amount}} left your account again and went back to the sender, out of {{of}} that you had got from {{person}}.",
+      "allLeft": "{{amount}} left your account again and went back to the sender, {{person}}."
     }
   }
 }
