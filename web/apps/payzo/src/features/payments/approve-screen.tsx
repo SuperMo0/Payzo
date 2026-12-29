@@ -183,7 +183,7 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
         says={
           stands === "notArrived"
             ? t(
-                !hasPasskey
+                hasPasskey
                   ? "pay.approve.approveAgain"
                   : "pay.approve.notArrived",
               )
@@ -466,7 +466,7 @@ function useApprove(intent: IntentResponse) {
 
   /** For what is only wrong with the PIN. */
   const aboutThePin = (error: unknown) =>
-    [wordsFor(error), hasPasskey ? "" : ""]
+    [wordsFor(error), hasPasskey ? t("proof.passkeyInstead") : ""]
       .join(" ")
       .trim()
 
@@ -514,7 +514,7 @@ function useApprove(intent: IntentResponse) {
       // Mostly it was only an old question: another window has asked since. So nobody reads that it wasn't their face. There is a new one by now.
       case "wrong-passkey":
       case "challenge-over":
-        return note("refused", wordsFor(error))
+        return note("refused", t("pay.approve.failed"))
       case "wrong-pin":
       case "payments-locked":
       case "sign-in-again": {

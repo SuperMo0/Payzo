@@ -40,7 +40,7 @@ export function AskPhone({
       data-autofocus
       aria-label={t("pay.approve.title")}
       aria-describedby={`${summaryId} ${problemId}`}
-      className={`flex grow flex-col gap-2 outline-none ${says ? "pb-4" : ""}`}
+      className="flex grow flex-col gap-2 outline-none"
     >
       <div
         data-slot="panel"
@@ -62,7 +62,7 @@ export function AskPhone({
         <div
           className={`col-start-1 row-start-1 grid gap-2 ${isWaiting ? "invisible" : ""}`}
         >
-          <Button wide busy={isAsking && isWaiting} onClick={onAsk}>
+          <Button wide busy={isAsking} onClick={onAsk}>
             {isAsking ? null : <ScanFace aria-hidden />}
             {t("pay.approve.byPhone")}
           </Button>

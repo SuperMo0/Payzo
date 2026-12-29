@@ -125,7 +125,7 @@ export function PinPad({
       error={error}
       busy={complete}
       onKey={press}
-      extraKey={complete ? extraKey : undefined}
+      extraKey={extraKey}
       above={
         summary
           ? undefined
