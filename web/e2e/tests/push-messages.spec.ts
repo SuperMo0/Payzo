@@ -179,20 +179,15 @@ test("a window that is closed before it answers is replaced by a new one", async
   await page.goto("/manifest.webmanifest") // it can't answer
   await phone.deliver(message(baseURL! + PAYMENT))
   await expect.poll(phone.shown).toHaveLength(1)
-  const asked = page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        navigator.serviceWorker.onmessage = () => {
-          resolve()
-        }
-      }),
-  )
+  await page.evaluate(() => {
+    navigator.serviceWorker.onmessage = () => {
+      location.href = "about:blank" // gone, as soon as it is asked
+    }
+  })
 
-  const tapped = phone.tapNotification()
-  await asked
-  await page.goto("about:blank")
+  const { opened } = await phone.tapNotification()
 
-  expect((await tapped).opened).toEqual([baseURL! + PAYMENT])
+  expect(opened).toEqual([baseURL! + PAYMENT])
 })
 
 test("without an open window, a tap opens one at the payment", async ({
