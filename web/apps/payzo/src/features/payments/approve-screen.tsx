@@ -9,7 +9,7 @@ import { Loading, Skeleton } from "@payzo/ui/loading"
 import { PinPad } from "@payzo/ui/pin-pad"
 import { useQueryClient } from "@tanstack/react-query"
 import { Link, Navigate, useNavigate } from "@tanstack/react-router"
-import { SearchX } from "lucide-react"
+import { ScanFace, SearchX } from "lucide-react"
 import {
   useEffect,
   useEffectEvent,
@@ -20,7 +20,11 @@ import {
 import { useTranslation } from "react-i18next"
 import * as z from "zod/mini"
 import { getGetMeQueryOptions, useGetMe } from "@/shared/api/generated/me"
-import type { IntentResponse, SamePayment } from "@/shared/api/generated/model"
+import type {
+  IntentResponse,
+  Proof,
+  SamePayment,
+} from "@/shared/api/generated/model"
 import {
   getGetPaymentIntentQueryKey,
   useGetPaymentIntent,
@@ -28,13 +32,16 @@ import {
 import { pay } from "@/shared/api/generated/payments"
 import { problemOf, recordProblem, refusalOf } from "@/shared/api/problem-of"
 import { ServerError } from "@/shared/api/send"
+import { useLock } from "@/shared/api/session"
 import { useOffline } from "@/shared/connection/connection"
 import { useErrorWords } from "@/shared/error-words"
 import { useLatePart } from "@/shared/late-part"
 import { usePageTitle } from "@/shared/page-title"
+import { isMissingFile } from "@/shared/releases/missing-file"
 import { recordError } from "@/shared/telemetry/record-error"
 import { TopRow } from "@/shared/top-row"
 import "@/shared/i18n/customer-words"
+import { AskPhone } from "./ask-phone"
 import { usePayment } from "./asking"
 import { kindOfMine } from "./kind"
 import { PaymentsLocked } from "./may-pay"
@@ -47,6 +54,7 @@ import {
   usePaying,
   withKey,
 } from "./paying"
+import { usePhoneSignature } from "./phone-signature"
 import { SentPage } from "./sent-page"
 import { ToPerson } from "./to-person"
 import { useTitle } from "./use-title"
@@ -67,7 +75,7 @@ const LONG_MS = 10_000
 const TOO_LONG_MS = 15_000
 
 /**
- * Shows what the server has prepared, takes the PIN for exactly that, and says what became of it. The address has only the id of
+ * Shows what the server has prepared, takes Face ID or the PIN for exactly that, and says what became of it. The address has only the id of
  * the intent. So this screen says the same after a reload, or when the phone was locked in between. What it knows about an
  * approval stands outside of it (`Approval`, and `paymentId` in the server's answer about the intent): whoever goes back while
  * the request is on its way comes to another one of these screens.
@@ -79,6 +87,7 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
   const titleOf = useTitle()
   const isOffline = useOffline()
   const lock = useGetMe().data?.paymentLock
+  const hasPasskey = useLock(({ hasPasskey }) => hasPasskey)
   const { draft, setDraft, approval, setApproval, again } = usePaying()
   const isMine = approval?.intent === id
   const isLost =
@@ -173,7 +182,11 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
         isLong={waited >= LONG_MS}
         says={
           stands === "notArrived"
-            ? t("pay.approve.notArrived")
+            ? t(
+                hasPasskey
+                  ? "pay.approve.approveAgain"
+                  : "pay.approve.notArrived",
+              )
             : stands === "refused"
               ? approval!.says
               : undefined
@@ -357,33 +370,73 @@ type ApproveProps = {
   isAccepted: boolean
   /** The bank takes long. */
   isLong: boolean
-  /** Why the PIN is needed once more. */
+  /** Why they have to approve it once more. */
   says: string | undefined
 }
 
+/** Face ID or a fingerprint first, if this phone has it, and always the PIN. */
 function Approve({ intent, isAccepted, isLong, says }: ApproveProps) {
   const { t } = useTranslation()
-  const approve = useApprove(intent)
-  const { draft } = usePaying()
+  const { approve, sayWhatFailed } = useApprove(intent)
+  const { draft, approval, setApproval } = usePaying()
+  const phone = usePhoneSignature(intent.id, isAccepted)
+  const [wantsPin, setWantsPin] = useState(false)
   const back = useWayBack()
   const pad = useRef<HTMLDivElement>(null)
   useFocusOnContentAfter(pad)
   useLayoutEffect(() => rememberPin, [])
+  /** What the page says about the last try goes away with the next one, or with another way. */
+  const beginAnew = () => {
+    if (approval?.is === "refused") setApproval(undefined)
+  }
+  const askPhone = () => {
+    setWantsPin(false)
+    beginAnew()
+    phone.ask((passkey) => approve(passkey && { passkey })).catch(sayWhatFailed)
+  }
+  const waitingFor = t(
+    isLong ? "pay.approve.stillAsking" : "pay.approve.asking",
+  )
+  const summary = <Summary intent={intent} nameBefore={draft?.person.name} />
   return (
     <div ref={pad} className="flex grow flex-col">
       <TopRow back={isAccepted ? undefined : back} />
-      <PinPad
-        autoFocus
-        label={t("proof.pin")}
-        initialError={says}
-        isAccepted={isAccepted}
-        waitingFor={t(
-          isLong ? "pay.approve.stillAsking" : "pay.approve.asking",
-        )}
-        summary={<Summary intent={intent} nameBefore={draft?.person.name} />}
-        onComplete={approve}
-        onError={recordProblem}
-      />
+      {phone.isOn && !wantsPin ? (
+        <AskPhone
+          summary={summary}
+          says={says}
+          isAsking={phone.isAsking}
+          waitingFor={isAccepted ? waitingFor : undefined}
+          onAsk={askPhone}
+          onPin={() => {
+            phone.close()
+            setWantsPin(true)
+            beginAnew()
+          }}
+        />
+      ) : (
+        <PinPad
+          autoFocus
+          label={t("proof.pin")}
+          initialError={
+            says ?? (phone.wasTurnedOff ? t("refused.no-passkey") : undefined)
+          }
+          isAccepted={isAccepted}
+          waitingFor={waitingFor}
+          summary={summary}
+          extraKey={
+            phone.isOn
+              ? {
+                  icon: ScanFace,
+                  label: t("pay.approve.byPhone"),
+                  onPress: askPhone,
+                }
+              : undefined
+          }
+          onComplete={(pin) => approve({ pin })}
+          onError={recordProblem}
+        />
+      )}
     </div>
   )
 }
@@ -397,6 +450,7 @@ function useApprove(intent: IntentResponse) {
   const look = useLook()
   const wordsFor = useErrorWords()
   const queryClient = useQueryClient()
+  const hasPasskey = useLock(({ hasPasskey }) => hasPasskey)
   const { setDraft, setApproval, setAgain } = usePaying()
   const { id } = intent
   const queryKey = getGetPaymentIntentQueryKey(id)
@@ -411,15 +465,29 @@ function useApprove(intent: IntentResponse) {
     return note("over", says)
   }
 
-  /** What to say about a refusal. Says nothing if something else comes. */
-  const explain = async (error: unknown) => {
+  /** For what is only wrong with the PIN. */
+  const aboutThePin = (error: unknown) =>
+    [wordsFor(error), hasPasskey ? t("proof.passkeyInstead") : ""]
+      .join(" ")
+      .trim()
+
+  /**
+   * What to say about a refusal. Says nothing if something else comes.
+   * @param wasSent Whether the approval had left the phone. Until then, nothing can have been paid.
+   */
+  const explain = async (error: unknown, wasSent: boolean) => {
     const refusal = refusalOf(error)
     // Only a refusal that has a name says that nothing was sent. After an error of ours, whatever it is called, an answer that
     // got lost, or one that makes no sense, the payment can be there. So the page says that nobody knows, and asks.
     const isOurs = error instanceof ServerError && error.status >= 500
     if (!refusal || refusal === "request-running" || isOurs) {
+      if (wasSent) {
+        recordError(error)
+        return note("unanswered")
+      }
+      if (!isMissingFile(error)) return note("refused", wordsFor(error))
       recordError(error)
-      return note("unanswered")
+      return note("refused", t("pay.approve.failed"))
     }
     switch (refusal) {
       case "intent-over":
@@ -444,6 +512,10 @@ function useApprove(intent: IntentResponse) {
           "refused",
           `${t("pay.again.wait")}. ${t("pay.again.waitText")}`,
         )
+      // Mostly it was only an old question: another window has asked since. So nobody reads that it wasn't their face. There is a new one by now.
+      case "wrong-passkey":
+      case "challenge-over":
+        return note("refused", t("pay.approve.failed"))
       case "wrong-pin":
       case "payments-locked":
       case "sign-in-again": {
@@ -464,19 +536,23 @@ function useApprove(intent: IntentResponse) {
         const me = await queryClient
           .query({ ...getGetMeQueryOptions(), staleTime: 0 })
           .catch(() => undefined)
-        return note("refused", me?.paymentLock ? undefined : wordsFor(error))
+        return note("refused", me?.paymentLock ? undefined : aboutThePin(error))
       }
+      case "too-many-pins":
+        return note("refused", aboutThePin(error))
       default:
         return note("refused", wordsFor(error))
     }
   }
 
-  return async (pin: string) => {
+  /** @param proof Nothing if the person has closed the phone's question. */
+  const approve = async (proof?: Proof) => {
+    if (!proof) return note("refused", t("pay.approve.failed"))
     note("asking")
     try {
       // Its key is the id of the intent, which can become one payment and no more. So a retry has the same key, also after
       // a reload, and nothing about the payment has to be kept on the phone for that.
-      const payment = await pay({ intentId: id, pin }, withKey(id))
+      const payment = await pay({ intentId: id, ...proof }, withKey(id))
       // What the server was asked before that is out of date, however late its answer comes.
       await queryClient.cancelQueries({ queryKey })
       const known = queryClient.setQueryData<IntentResponse>(
@@ -487,12 +563,17 @@ function useApprove(intent: IntentResponse) {
       if (!known) note("unanswered")
       return undefined
     } catch (error) {
-      return await explain(error)
+      return await explain(error, true)
     }
+  }
+  return {
+    approve,
+    /** For what goes wrong before the phone has signed. */
+    sayWhatFailed: (error: unknown) => explain(error, false),
   }
 }
 
-/** What the PIN approves: to whom, how much, from where, and what it costs. */
+/** What somebody approves: to whom, how much, from where, and what it costs. */
 export function Summary({
   intent: { recipient, amount, from, fee, note },
   nameBefore,

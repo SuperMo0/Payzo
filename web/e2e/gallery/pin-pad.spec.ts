@@ -199,16 +199,24 @@ test("while something else answers, the pad stays full, and says what it waits f
     "إلى سارة حداد",
   )
 
+  const said: string[] = []
+  page.on("console", (message) => said.push(message.text()))
+  const corner = pad.getByRole("button", { name: "ادفع ببصمة الوجه" })
+
   await tap(page, "111111")
   await expect(pad.getByRole("alert")).toHaveText(
     "الرقم السري غير صحيح. بقيت لك 4 محاولات.",
   )
+  await corner.tap()
+  await expect.poll(() => said).toEqual(["The phone is asked"])
   await tap(page, "246801")
   await expect(pad.getByRole("status")).toHaveText("نسأل البنك…")
   await expect(page.locator(".ball.scale-100")).toHaveCount(6)
   await expect(page.locator(".ball.motion-safe\\:animate-hop")).toHaveCount(6)
   await page.waitForTimeout(1_000) // longer than the answer takes
   await page.keyboard.type("1")
+  await corner.tap({ force: true }) // no key does anything any more
+  expect(said).toEqual(["The phone is asked"])
   await expect(pad.getByRole("status")).toHaveText("نسأل البنك…")
   await expect(page.locator(".ball.scale-100")).toHaveCount(6)
 })

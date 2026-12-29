@@ -66,7 +66,9 @@ export function removeAfter(
 const placesOf = (pin: Element | null) =>
   [...(pin?.children ?? [])].map((place) => place.getBoundingClientRect())
 
-const pinOnScreen = () => document.querySelector("[data-part=pin]")
+/** The six places of the PIN, or the three dots that wait where the phone has signed instead. */
+const pinOnScreen = () =>
+  document.querySelector("[data-part=pin], [data-slot=waiting]")
 
 /** The PIN was wrong: its six balls jump out and fall. */
 export function fallOut() {
@@ -97,7 +99,7 @@ export function fallOut() {
 
 let typed: { balls: DOMRect[]; at: number } | undefined
 
-/** Call it right before the six places of the PIN go away: from here the money goes on. */
+/** Call it right before the six places of the PIN, or the three dots, go away: from here the money goes on. */
 export function rememberPin() {
   typed = { balls: placesOf(pinOnScreen()), at: performance.now() }
 }
@@ -107,7 +109,7 @@ const APART_MS = 36
 /** When the last of the six has arrived, or nearly. */
 const GATHERED_MS = 480
 
-/** The six balls jump up and become one: the money. Says when that is there. */
+/** The balls jump up and become one: the money. Says when that is there. */
 function gather(to: { x: number; y: number }) {
   const before = typed
   typed = undefined

@@ -1,0 +1,81 @@
+import { useQuery } from "@tanstack/react-query"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
+import { getPaymentOptions } from "@/shared/api/generated/payments"
+import { refusalOf } from "@/shared/api/problem-of"
+import { setHasPasskey, useLock } from "@/shared/api/session"
+
+/**
+ * Lets the phone sign a payment after Face ID or a fingerprint. An iPhone lets a page ask for that only right after a tap. So
+ * what the phone has to sign is there before it, and so is the code that asks.
+ * @param isOver Nobody has to approve it any more.
+ */
+export function usePhoneSignature(intentId: string, isOver: boolean) {
+  const hasPasskey = useLock(({ hasPasskey }) => hasPasskey)
+  /** A question that was signed is of no use any more, whatever the server says about it. */
+  const [round, setRound] = useState(0)
+  const [isAsking, setAsking] = useState(false)
+  const question = useQuery({
+    queryKey: ["payment-question", intentId, round],
+    queryFn: async () => {
+      const [phone, { options }] = await Promise.all([
+        import("@/shared/proof/passkeys"),
+        getPaymentOptions({ intentId }).catch((error: unknown) => {
+          // Somebody has turned it off since, in another window. The PIN is still there, and says so.
+          if (refusalOf(error) === "no-passkey") setHasPasskey(false)
+          throw error
+        }),
+      ])
+      return {
+        sign: () => phone.signWithPasskey(options),
+        close: phone.closeQuestion,
+      }
+    },
+    enabled: hasPasskey && !isOver,
+    staleTime: Infinity, // asking again would end this one, also in another window
+    gcTime: 0,
+    retry: false, // the next tap does it
+  })
+
+  /** Changes when nobody wants the phone's answer any more. */
+  const turn = useRef(0)
+  const close = () => {
+    turn.current++
+    setAsking(false)
+    question.data?.close()
+  }
+  const leave = useEffectEvent(close)
+  useEffect(
+    () => () => {
+      leave()
+    },
+    [],
+  )
+
+  return {
+    isOn: hasPasskey,
+    wasTurnedOff: refusalOf(question.error) === "no-passkey",
+    isAsking,
+    /** Whoever leaves, or takes the PIN, doesn't approve anything on the phone any more. */
+    close,
+    /**
+     * Asks the phone, and hands over what it has signed. If the question is there, nothing is awaited before the phone is asked.
+     * @param onSigned Gets the signature, or nothing if the person has closed the phone's question.
+     */
+    ask: async (onSigned: (passkey?: object) => Promise<unknown>) => {
+      const mine = ++turn.current
+      setAsking(true)
+      try {
+        const { sign } =
+          question.data ??
+          (await question.refetch({ cancelRefetch: false, throwOnError: true }))
+            .data!
+        const passkey = await sign()
+        if (turn.current !== mine) return
+        await onSigned(passkey)
+        if (passkey) setRound((round) => round + 1)
+      } finally {
+        if (turn.current === mine) setAsking(false)
+      }
+    },
+  }
+}
