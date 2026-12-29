@@ -187,7 +187,7 @@ const wordsLeftOut = (page: Page, checked: string[]) =>
       if (
         Math.max(width, height) > 1 &&
         /\p{Letter}/u.test(text.textContent!) &&
-        element.checkVisibility() &&
+        element.checkVisibility({ visibilityProperty: true }) &&
         !element.closest(
           "script, style, [aria-hidden=true], [aria-disabled=true], :disabled",
         ) &&
@@ -232,7 +232,11 @@ const sticksOut = (page: Page, textSize: string) =>
       const walker = document.createTreeWalker(document.body, 4) // text only
       for (let text = walker.nextNode(); text; text = walker.nextNode()) {
         const element = text.parentElement!
-        if (isLeftOut(element) || !element.checkVisibility()) continue
+        if (
+          isLeftOut(element) ||
+          !element.checkVisibility({ visibilityProperty: true })
+        )
+          continue
         const range = document.createRange()
         range.selectNodeContents(text)
         for (const line of range.getClientRects()) {

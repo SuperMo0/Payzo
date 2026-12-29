@@ -122,7 +122,7 @@ export const Offline = () => {
 
 /**
  * What the PIN approves stands on the same panel. After the right PIN, 246801, it stays there while something else answers, and
- * the six places hop.
+ * the six places hop. The key in the corner is for whoever would rather use Face ID.
  */
 export const ForAPayment = () => {
   const words = useWords({
@@ -132,6 +132,7 @@ export const ForAPayment = () => {
       label: "اكتب رقمك السري",
       wrong: "الرقم السري غير صحيح. بقيت لك 4 محاولات.",
       asking: "نسأل البنك…",
+      face: "ادفع ببصمة الوجه",
     },
     en: {
       to: "To Sara Haddad",
@@ -139,6 +140,7 @@ export const ForAPayment = () => {
       label: "Type your PIN",
       wrong: "That PIN isn’t right. You have 4 tries left.",
       asking: "Asking the bank…",
+      face: "Pay with Face ID",
     },
   })
   const [accepted, setAccepted] = useState(false)
@@ -149,6 +151,13 @@ export const ForAPayment = () => {
         label={words.label}
         isAccepted={accepted}
         waitingFor={words.asking}
+        extraKey={{
+          icon: ScanFace,
+          label: words.face,
+          onPress: () => {
+            console.info("The phone is asked")
+          },
+        }}
         summary={
           <div className="flex w-full grow flex-col items-center justify-evenly pb-4">
             <h1 className="text-2xl">{words.to}</h1>

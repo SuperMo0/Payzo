@@ -509,7 +509,6 @@ A screen says only what the server knows. Until the ticket named here is done, b
 | "You can send 50,000 SYP today", and what is left of Payzo's limit | Leave it out. Only the bank's limit counts, and it speaks through `refused` | #37 |
 | "Our team is looking into it too", after 15 minutes of `checking` | **لا تدفع مرة أخرى.** يستغرق الأمر أطول من المعتاد. ستجد الجواب في الحركات. / **Don't pay again.** It's taking longer than usual. You'll find the answer in Activity. | #48 |
 | `stopped` | Don't build it yet. Nobody can set it | #48 |
-| The key for Face ID on the PIN page of a payment | Leave the place empty | #35 |
 | "Usually by 14:00" | Only if the bank has a time in its settings. The test banks have none | – |
 
 **Two sentences change for good:**
@@ -581,3 +580,11 @@ Where this list and the drawing say something else, the app is right.
 - **After a code** the panel has the full name, as large as when a phone number was found, and "هل هذا من تقصده؟". متابعة is orange, "امسح رمزاً آخر" is quiet. Then comes the amount, as after a phone number.
 - **Another code** changes only the sentence: "هذا ليس رمز بايزو. جرّب رمزاً آخر." / "This isn't a Payzo code. Try another one." The camera goes on looking.
 - **Money arrives, on Receive:** the ball falls on the code (560), light blue spreads from there (440), and the ball goes on to its seat. The words come from 820, 80 apart, and the six small balls jump to the amount from 1,000. All of it is over after 2.1 s. If two payments come at once, the page is that of the newest, and the small message has the other. Money that is only on its way gets the small message, and the code stays.
+
+### 12.16 Paying with Face ID, in the app (#35)
+
+- **Whoever has Face ID on** gets a page before the one with the PIN (section 6). It is the same panel with the same words, and it takes the room that the keys would need. Below it are two buttons: "ادفع ببصمة الوجه أو الإصبع" / "Pay with Face ID or fingerprint", which is the one orange thing here, and "استخدم رقمك السري" / "Use your PIN", quiet. A web page can't ask for the face by itself, so there is a tap. The words name both, because the app doesn't know which one the phone has.
+- **The key on the pad of the PIN** (`ScanFace`) asks the phone at once. It is there only with Face ID on.
+- **If it doesn't work,** one sentence stands on the panel, where there is room, so that the buttons stay in their place: "لم ينجح ذلك. حاول مرة أخرى، أو استخدم رقمك السري." / "That didn't work. Try again, or use your PIN." It is the same whatever went wrong: the phone doesn't say, and the reason can also be another window. It doesn't say that nothing was paid, because the other window can have done that.
+- **While the bank is asked,** three dots jump where the buttons were, with "نسأل البنك…" / "Asking the bank…" above them. When the answer is there, the dots become the money, as the six balls of the PIN do.
+- **If the server never got the approval:** "لم تصلنا موافقتك بعد. وافق مرة أخرى. لن تُدفع مرتين." / "Your approval hasn't reached us yet. Approve again. You won't pay twice." It can still arrive late, so this stays there when the next try doesn't work.

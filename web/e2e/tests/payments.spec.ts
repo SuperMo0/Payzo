@@ -39,6 +39,7 @@ import {
   STATES,
   withPayments,
 } from "../payments.ts"
+import { closeNextQuestion } from "../passkeys.ts"
 import { sendBack } from "../test-bank.ts"
 
 // How payments look and what their pages say. paying.spec.ts has the way there.
@@ -119,6 +120,52 @@ test.describe("on a small, cheap phone", () => {
         })
     })
 
+    /** Looks at one step as everybody has to be able to use it. */
+    const lookAt = async (page: Page, step: string, isOver = false) =>
+      test.step(step, async () => {
+        if (!isOver) await expect(title(page)).toBeAttached()
+        await expectOneSignal(page)
+        await expectAccessible(page)
+        await expectFits(page)
+        if (!isOver) await expectFocusInSight(page)
+      })
+
+    test(`the page that asks the phone is accessible and fits: ${name}`, async ({
+      page,
+    }) => {
+      await signUp(page)
+      await choose(page, look)
+      await page.route("**/api/v1/session", async (route) => {
+        const response = await route.fetch()
+        const session = (await response.json()) as object
+        await route.fulfill({ json: { ...session, hasPasskey: true } })
+      })
+      await page.route("**/payments/options", (route) =>
+        route.fulfill({
+          json: { options: { challenge: "AAAA", rpId: "localhost" } },
+        }),
+      )
+      const intent = intentOf({ recipient: LONG_NAME, note: "حصتي من العشاء" })
+      await page.route("**/payment-intents/*", (route) =>
+        route.fulfill({ json: intent }),
+      )
+      await page.goto(`/pay/approve/${idOf(0)}`)
+      const askPhone = page.getByRole("main").getByRole("button").first()
+      await expect(askPhone).toHaveText(/بصمة|Face ID/)
+      await lookAt(page, "the button that asks the phone")
+
+      await closeNextQuestion(page, "get")
+      await askPhone.tap()
+      await expect(page.getByRole("alert")).toBeVisible()
+      await lookAt(page, "somebody closed the phone's question")
+
+      await withPayments(page, { state: "sending", person: LONG_NAME })
+      intent.paymentId = idOf(0)
+      await page.reload()
+      await expect(page.locator("[data-slot=waiting]")).toBeVisible()
+      await lookAt(page, "the bank is asked", true) // nothing is left to tap
+    })
+
     test(`every step of a payment is accessible and fits: ${name}`, async ({
       page,
       other,
@@ -128,14 +175,8 @@ test.describe("on a small, cheap phone", () => {
       await payQuietly(page, other.number, 100_000)
       const again = await prepare(page, other.number, 100_000)
       await choose(page, look)
-      const check = async (step: string, isOver = false) =>
-        test.step(step, async () => {
-          if (!isOver) await expect(title(page)).toBeAttached()
-          await expectOneSignal(page)
-          await expectAccessible(page)
-          await expectFits(page)
-          if (!isOver) await expectFocusInSight(page)
-        })
+      const check = (step: string, isOver?: boolean) =>
+        lookAt(page, step, isOver)
       const next = () => page.getByRole("main").getByRole("button").last().tap()
       const digits = async (keys: string) => {
         for (const key of keys)

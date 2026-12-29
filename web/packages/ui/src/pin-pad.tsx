@@ -1,4 +1,11 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react"
+import {
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react"
 import { useTranslation } from "react-i18next"
 import type { Problem } from "./error-state.tsx"
 import { Keypad } from "./keypad.tsx"
@@ -37,6 +44,8 @@ type PinPadProps = {
   isAccepted?: boolean
   /** What happens after the last digit, in place of "Checking…". It is read out when it changes. */
   waitingFor?: string
+  /** The key in the corner, for another way than the PIN, such as Face ID. Without it, that place is empty. */
+  extraKey?: ComponentProps<typeof Keypad>["extraKey"]
   /**
    * What stands above it, such as a title and the button for Face ID. Give the button `mt-auto`, so that it is
    * within reach of a thumb. The label then moves down to the places.
@@ -59,6 +68,7 @@ export function PinPad({
   summary,
   isAccepted = false,
   waitingFor,
+  extraKey,
   children,
 }: PinPadProps) {
   const { t } = useTranslation("ui")
@@ -115,6 +125,7 @@ export function PinPad({
       error={error}
       busy={complete}
       onKey={press}
+      extraKey={extraKey}
       above={
         summary
           ? undefined

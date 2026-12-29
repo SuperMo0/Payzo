@@ -7,9 +7,8 @@ import { amountText, inDigits } from "@payzo/ui/lib/format"
 import { useLook } from "@payzo/ui/lib/look"
 import { Loading, Skeleton } from "@payzo/ui/loading"
 import { PinPad } from "@payzo/ui/pin-pad"
-import { useQueryClient } from "@tanstack/react-query"
 import { Link, Navigate, useNavigate } from "@tanstack/react-router"
-import { SearchX } from "lucide-react"
+import { ScanFace, SearchX } from "lucide-react"
 import {
   useEffect,
   useEffectEvent,
@@ -18,42 +17,29 @@ import {
   useState,
 } from "react"
 import { useTranslation } from "react-i18next"
-import * as z from "zod/mini"
-import { getGetMeQueryOptions, useGetMe } from "@/shared/api/generated/me"
+import { useGetMe } from "@/shared/api/generated/me"
 import type { IntentResponse, SamePayment } from "@/shared/api/generated/model"
-import {
-  getGetPaymentIntentQueryKey,
-  useGetPaymentIntent,
-} from "@/shared/api/generated/payment-intents"
-import { pay } from "@/shared/api/generated/payments"
+import { useGetPaymentIntent } from "@/shared/api/generated/payment-intents"
 import { problemOf, recordProblem, refusalOf } from "@/shared/api/problem-of"
-import { ServerError } from "@/shared/api/send"
+import { useLock } from "@/shared/api/session"
 import { useOffline } from "@/shared/connection/connection"
-import { useErrorWords } from "@/shared/error-words"
 import { useLatePart } from "@/shared/late-part"
 import { usePageTitle } from "@/shared/page-title"
-import { recordError } from "@/shared/telemetry/record-error"
 import { TopRow } from "@/shared/top-row"
 import "@/shared/i18n/customer-words"
+import { AskPhone } from "./ask-phone"
 import { usePayment } from "./asking"
 import { kindOfMine } from "./kind"
 import { PaymentsLocked } from "./may-pay"
-import { fallOut, rememberPin } from "./movement"
+import { rememberPin } from "./movement"
 import { NoAnswerPage, OutcomePage } from "./outcome-page"
-import {
-  amountOf,
-  type Approval,
-  type BackBecause,
-  usePaying,
-  withKey,
-} from "./paying"
+import { amountOf, type BackBecause, usePaying } from "./paying"
+import { usePhoneSignature } from "./phone-signature"
 import { SentPage } from "./sent-page"
 import { ToPerson } from "./to-person"
+import { useApprove } from "./use-approve"
 import { useTitle } from "./use-title"
 import "./pay-words"
-
-/** What the server says about a wrong PIN besides. */
-const WrongPin = z.object({ triesLeft: z.int() })
 
 /** How often to ask what became of an approval that nobody has answered. */
 const ASK_AGAIN_MS = 2_000
@@ -67,7 +53,7 @@ const LONG_MS = 10_000
 const TOO_LONG_MS = 15_000
 
 /**
- * Shows what the server has prepared, takes the PIN for exactly that, and says what became of it. The address has only the id of
+ * Shows what the server has prepared, takes Face ID or the PIN for exactly that, and says what became of it. The address has only the id of
  * the intent. So this screen says the same after a reload, or when the phone was locked in between. What it knows about an
  * approval stands outside of it (`Approval`, and `paymentId` in the server's answer about the intent): whoever goes back while
  * the request is on its way comes to another one of these screens.
@@ -79,6 +65,7 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
   const titleOf = useTitle()
   const isOffline = useOffline()
   const lock = useGetMe().data?.paymentLock
+  const hasPasskey = useLock(({ hasPasskey }) => hasPasskey)
   const { draft, setDraft, approval, setApproval, again } = usePaying()
   const isMine = approval?.intent === id
   const isLost =
@@ -173,7 +160,11 @@ export function ApproveScreen({ intent: id }: { intent: string }) {
         isLong={waited >= LONG_MS}
         says={
           stands === "notArrived"
-            ? t("pay.approve.notArrived")
+            ? t(
+                hasPasskey
+                  ? "pay.approve.approveAgain"
+                  : "pay.approve.notArrived",
+              )
             : stands === "refused"
               ? approval!.says
               : undefined
@@ -357,142 +348,78 @@ type ApproveProps = {
   isAccepted: boolean
   /** The bank takes long. */
   isLong: boolean
-  /** Why the PIN is needed once more. */
+  /** Why they have to approve it once more. */
   says: string | undefined
 }
 
+/** Face ID or a fingerprint first, if this phone has it, and always the PIN. */
 function Approve({ intent, isAccepted, isLong, says }: ApproveProps) {
   const { t } = useTranslation()
-  const approve = useApprove(intent)
-  const { draft } = usePaying()
+  const { approve, sayWhatFailed } = useApprove(intent)
+  const { draft, approval, setApproval } = usePaying()
+  const phone = usePhoneSignature(intent.id, isAccepted)
+  // If Face ID is turned on in another window meanwhile, nobody loses the digits that they have typed: only the key in the corner comes.
+  const [wantsPin, setWantsPin] = useState(!phone.isOn)
   const back = useWayBack()
   const pad = useRef<HTMLDivElement>(null)
   useFocusOnContentAfter(pad)
   useLayoutEffect(() => rememberPin, [])
+  /** What the page says about the last try goes away with the next one, or with another way. */
+  const beginAnew = () => {
+    if (approval?.is === "refused") setApproval(undefined)
+  }
+  const askPhone = () => {
+    setWantsPin(false)
+    beginAnew()
+    phone.ask((passkey) => approve(passkey && { passkey })).catch(sayWhatFailed)
+  }
+  const waitingFor = t(
+    isLong ? "pay.approve.stillAsking" : "pay.approve.asking",
+  )
+  const summary = <Summary intent={intent} nameBefore={draft?.person.name} />
   return (
     <div ref={pad} className="flex grow flex-col">
       <TopRow back={isAccepted ? undefined : back} />
-      <PinPad
-        autoFocus
-        label={t("proof.pin")}
-        initialError={says}
-        isAccepted={isAccepted}
-        waitingFor={t(
-          isLong ? "pay.approve.stillAsking" : "pay.approve.asking",
-        )}
-        summary={<Summary intent={intent} nameBefore={draft?.person.name} />}
-        onComplete={approve}
-        onError={recordProblem}
-      />
+      {phone.isOn && !wantsPin ? (
+        <AskPhone
+          summary={summary}
+          says={says}
+          isAsking={phone.isAsking}
+          waitingFor={isAccepted ? waitingFor : undefined}
+          onAsk={askPhone}
+          onPin={() => {
+            phone.close()
+            setWantsPin(true)
+            beginAnew()
+          }}
+        />
+      ) : (
+        <PinPad
+          autoFocus
+          label={t("proof.pin")}
+          // Why they need the PIN now says more than that the last try failed.
+          initialError={phone.wasTurnedOff ? t("refused.no-passkey") : says}
+          isAccepted={isAccepted}
+          waitingFor={waitingFor}
+          summary={summary}
+          extraKey={
+            phone.isOn
+              ? {
+                  icon: ScanFace,
+                  label: t("pay.approve.byPhone"),
+                  onPress: askPhone,
+                }
+              : undefined
+          }
+          onComplete={(pin) => approve({ pin })}
+          onError={recordProblem}
+        />
+      )}
     </div>
   )
 }
 
-/**
- * Sends the approval, and writes down what became of it where every screen reads it. The one that has sent it may be gone by then,
- * so nothing here looks at how that one was.
- */
-function useApprove(intent: IntentResponse) {
-  const { t } = useTranslation()
-  const look = useLook()
-  const wordsFor = useErrorWords()
-  const queryClient = useQueryClient()
-  const { setDraft, setApproval, setAgain } = usePaying()
-  const { id } = intent
-  const queryKey = getGetPaymentIntentQueryKey(id)
-
-  const note = (is: Approval["is"], says?: string) => {
-    setApproval({ intent: id, is, says })
-    return says
-  }
-  /** It can't be approved any more. Whoever has typed something for it goes back to that, and reads why. */
-  const isOver = (backBecause: BackBecause, says?: string) => {
-    setDraft((draft) => draft && { ...draft, backBecause })
-    return note("over", says)
-  }
-
-  /** What to say about a refusal. Says nothing if something else comes. */
-  const explain = async (error: unknown) => {
-    const refusal = refusalOf(error)
-    // Only a refusal that has a name says that nothing was sent. After an error of ours, whatever it is called, an answer that
-    // got lost, or one that makes no sense, the payment can be there. So the page says that nobody knows, and asks.
-    const isOurs = error instanceof ServerError && error.status >= 500
-    if (!refusal || refusal === "request-running" || isOurs) {
-      recordError(error)
-      return note("unanswered")
-    }
-    switch (refusal) {
-      case "intent-over":
-        return isOver("tookTooLong")
-      case "recipient-changed":
-        return isOver("changed")
-      case "same-payment-since":
-        return isOver("paidSince")
-      // They have removed the account since this was prepared, for example on another phone.
-      case "unknown-account":
-        return isOver("accountGone", t("pay.approve.accountGone"))
-      // Payzo has stopped payments at one of the two banks since then, or the recipient has no account any more.
-      case "bank-without-payments":
-        return isOver("bankStopped", t("pay.amount.bankStopped"))
-      case "not-on-payzo":
-        return isOver("cantReceive", t("pay.amount.cantReceive"))
-      case "same-payment-underway":
-        // Another window was faster, so the question comes now. If it doesn't, these words say the same.
-        setAgain("")
-        await queryClient.refetchQueries({ queryKey })
-        return note(
-          "refused",
-          `${t("pay.again.wait")}. ${t("pay.again.waitText")}`,
-        )
-      case "wrong-pin":
-      case "payments-locked":
-      case "sign-in-again": {
-        const triesLeft =
-          error instanceof ServerError
-            ? WrongPin.safeParse(error.answer.body).data?.triesLeft
-            : undefined
-        fallOut()
-        if (triesLeft)
-          return note(
-            "refused",
-            t("pay.approve.wrong", {
-              count: triesLeft,
-              number: inDigits(String(triesLeft), look),
-            }),
-          )
-        // It was the last one. `PaymentsLocked` shows the way out, as soon as the server has said which lock it is.
-        const me = await queryClient
-          .query({ ...getGetMeQueryOptions(), staleTime: 0 })
-          .catch(() => undefined)
-        return note("refused", me?.paymentLock ? undefined : wordsFor(error))
-      }
-      default:
-        return note("refused", wordsFor(error))
-    }
-  }
-
-  return async (pin: string) => {
-    note("asking")
-    try {
-      // Its key is the id of the intent, which can become one payment and no more. So a retry has the same key, also after
-      // a reload, and nothing about the payment has to be kept on the phone for that.
-      const payment = await pay({ intentId: id, pin }, withKey(id))
-      // What the server was asked before that is out of date, however late its answer comes.
-      await queryClient.cancelQueries({ queryKey })
-      const known = queryClient.setQueryData<IntentResponse>(
-        queryKey,
-        (intent) => intent && { ...intent, paymentId: payment.id },
-      )
-      // The app has forgotten all answers meanwhile, because somebody unlocked another tab. Then the server says it once more.
-      if (!known) note("unanswered")
-      return undefined
-    } catch (error) {
-      return await explain(error)
-    }
-  }
-}
-
-/** What the PIN approves: to whom, how much, from where, and what it costs. */
+/** What somebody approves: to whom, how much, from where, and what it costs. */
 export function Summary({
   intent: { recipient, amount, from, fee, note },
   nameBefore,

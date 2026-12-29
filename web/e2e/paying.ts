@@ -148,11 +148,41 @@ export async function upToPin(
   to: Omit<Person, "page">,
   amount: string,
 ) {
+  await upToApproving(page, to, amount)
+  await pinIsWanted(page)
+}
+
+/** The button for Face ID on the page that approves a payment, and what its key on the pad of the PIN is called. */
+export const payByFace = (page: Page) =>
+  button(page, "ادفع ببصمة الوجه أو الإصبع")
+
+/** Goes to that button in some way, and waits until the page also has what the phone has to sign. */
+export async function untilPhoneCanSign(
+  page: Page,
+  go: () => Promise<unknown>,
+) {
+  const question = page.waitForResponse("**/api/v1/payments/options")
+  await go()
+  await expect(payByFace(page)).toBeVisible()
+  await (await question).finished()
+}
+
+/** From Home to the amount, and one tap further to the page that approves it. */
+export async function upToApproving(
+  page: Page,
+  to: Omit<Person, "page">,
+  amount: string,
+) {
   await choosePerson(page, to)
   await tapKeys(page, amount)
   await button(page, "متابعة").tap()
-  await pinIsWanted(page)
 }
+
+/** From Home to the button that asks the phone, for somebody who has Face ID on. */
+export const upToFaceId = (
+  page: Page,
+  ...payment: [to: Omit<Person, "page">, amount: string]
+) => untilPhoneCanSign(page, () => upToApproving(page, ...payment))
 
 /** The page that takes the PIN is there. The one before it has keys with the same digits. */
 export const pinIsWanted = (page: Page) =>

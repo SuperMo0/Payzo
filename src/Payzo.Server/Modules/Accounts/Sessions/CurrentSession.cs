@@ -21,6 +21,12 @@ internal sealed class CurrentSession : ICurrentPhone
     /// <summary>Whether five wrong PINs were typed on this phone since it signed in.</summary>
     public bool HasUsedUpPins => _session?.PinsUsedUpAt is not null;
 
+    /// <summary>
+    /// Whether nothing on this phone approves a payment before it signs in again: its PIN has no tries left, and Face ID is turned off
+    /// (docs/adr/0003-signing-in.md, rule 5).
+    /// </summary>
+    public bool HasNothingToPayWith => HasUsedUpPins && !HasPasskey;
+
     /// <summary>Whether the person has to unlock first. Also true if nobody asked yet.</summary>
     public bool IsLocked { get; private set; } = true;
 

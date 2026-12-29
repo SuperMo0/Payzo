@@ -3,6 +3,7 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
   startAuthentication,
   startRegistration,
+  WebAuthnAbortService,
 } from "@simplewebauthn/browser"
 
 /*
@@ -29,6 +30,11 @@ export async function signWithPasskey(options: unknown) {
     if (isCancelled(error)) return undefined
     throw error
   }
+}
+
+/** Takes the phone's question away, if there is one. It is then as if the person had closed it. */
+export const closeQuestion = () => {
+  WebAuthnAbortService.cancelCeremony()
 }
 
 /**

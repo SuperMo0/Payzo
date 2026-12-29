@@ -8,7 +8,12 @@ import {
   tapPin,
   waitUntilLocked,
 } from "../customer.ts"
-import { addFaceId, closeNextQuestion } from "../passkeys.ts"
+import {
+  addFaceId,
+  closeNextQuestion,
+  faceIdRow,
+  turnFaceIdOn,
+} from "../passkeys.ts"
 import { openAndKeep, test as withServer } from "../release-server.ts"
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 })
@@ -16,8 +21,6 @@ const myNumber = (page: Page) => page.getByRole("img", { name: "رقم ينته�
 const tabs = (page: Page) => page.getByRole("navigation")
 const unlock = (page: Page) => page.getByRole("button", { name: "فتح القفل" })
 const alert = (page: Page) => page.getByRole("alert")
-const faceIdRow = (page: Page) =>
-  page.getByRole("link", { name: "بصمة الوجه أو الإصبع" })
 
 const HOME = "أهلاً بك في بايزو"
 /** The lock screen, where Face ID is turned off and where it is on. */
@@ -27,19 +30,6 @@ const LOCKED = "بايزو مقفل"
 async function approveWithPin(page: Page) {
   await expect(title(page)).toHaveText("اكتب رقمك السري")
   await tapPin(page)
-}
-
-/**
- * Turns Face ID on in Me. They have to approve it, also if they have just signed up: only the page that
- * they signed up in can do without, and this one is loaded anew.
- */
-async function turnFaceIdOn(page: Page) {
-  await page.goto("/me")
-  await faceIdRow(page).tap()
-  await page.getByRole("button", { name: "تفعيل" }).tap()
-  await approveWithPin(page)
-  await expect(faceIdRow(page)).toContainText("مفعّلة")
-  await expect(faceIdRow(page)).not.toContainText("غير")
 }
 
 test("after five minutes without use the app locks, and nothing about the person is left in the page", async ({

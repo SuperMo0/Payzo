@@ -17,7 +17,7 @@ internal enum PaymentLock
     /// <summary>They have to choose a new PIN.</summary>
     NewPin,
 
-    /// <summary>This phone has used up its tries, so it has to sign in again.</summary>
+    /// <summary>This phone has used up its tries and has no Face ID, so it has to sign in again.</summary>
     SignInAgain,
 }
 
@@ -29,7 +29,7 @@ internal static class GetMe
                 TypedResults.Ok(new MeResponse(
                     (await customers.GetPhoneAsync(customer.Id, cancellationToken)).Masked,
                     (await accounts.FindReceivingAsync(customer.Id, cancellationToken))?.Name,
-                    await customers.ArePaymentsLockedAsync(customer.Id, cancellationToken) ? PaymentLock.NewPin : session.HasUsedUpPins ? PaymentLock.SignInAgain : null)))
+                    await customers.ArePaymentsLockedAsync(customer.Id, cancellationToken) ? PaymentLock.NewPin : session.HasNothingToPayWith ? PaymentLock.SignInAgain : null)))
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .WithName("getMe")
             .WithTags("Accounts")

@@ -55,7 +55,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | **Different:** a PIN has 6 digits, not 8 characters (`docs/spec.md` says why) | 6.2.1 | #29 | `PinTests.cs` |
 | Easy PINs are refused | 6.1.2, 6.2.11 | #29 | `PinTests.cs` |
 | Two proofs to get in: the phone, and the PIN or the bank | 6.3.3 | #29, #43 | `SignUpTests.cs` |
-| A passkey counts only for our own address, with a random challenge that works once, after the phone checked the person. Nobody can change it in the database | 6.7.1, 6.7.2 | #31, #35 | `PasskeyTests.cs`, `lock.spec.ts`; `FaceIdTests.cs`, for payments |
+| A passkey counts only for our own address, with a random challenge that works once, after the phone checked the person. Nobody can change it in the database | 6.7.1, 6.7.2 | #31, #35 | `PasskeyTests.cs`, `lock.spec.ts`; `FaceIdTests.cs` and `face-id.spec.ts`, for payments |
 | **Different:** changing the PIN needs the old one, or Face ID instead (ADR 0003 says why) | 6.2.2, 6.2.3 | #31 | `ApprovalTests.cs`, `journeys.spec.ts` |
 | Staff need a second factor | 6.3.3 | #45 | |
 | An alert after a new phone, a new PIN, a recovery or another address for receipts | 6.3.5, 6.3.7 | #43 | |
@@ -69,7 +69,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | **Different:** signing in again doesn't end the session before it, and unlocking keeps its key (ADR 0003 says why) | 7.2.4 | #29, #31 | `SessionTests.cs` |
 | Closing or freezing an account ends its sessions | 7.4.2 | #44, #46 | |
 | People see their phones and can sign them out | 7.4.3, 7.5.2 | #43 | |
-| A fresh approval for payments, for changing how to sign in and for where receipts go | 7.5.1, 7.5.3 | #31, #32, #33, #34, #35, #39 | `EmailTests.cs`, for an email address; `LinkTests.cs`, for linking a bank account; `RemoveAccountTests.cs` and `SeveralAccountsTests.cs`, for removing one and for where money arrives; `ApprovalTests.cs`: for the PIN and Face ID, and that no code can go on without one; `PayTests.cs` and `SealTests.cs`: a payment needs the approval of exactly what was shown; `FaceIdTests.cs`: also with Face ID, and the bank can check it |
+| A fresh approval for payments, for changing how to sign in and for where receipts go | 7.5.1, 7.5.3 | #31, #32, #33, #34, #35, #39 | `EmailTests.cs`, for an email address; `LinkTests.cs`, for linking a bank account; `RemoveAccountTests.cs` and `SeveralAccountsTests.cs`, for removing one and for where money arrives; `ApprovalTests.cs`: for the PIN and Face ID, and that no code can go on without one; `PayTests.cs` and `SealTests.cs`: a payment needs the approval of exactly what was shown; `FaceIdTests.cs` and `face-id.spec.ts`: also with Face ID, and the bank can check it |
 
 ## Who may do what (V8)
 
