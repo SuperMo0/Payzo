@@ -122,7 +122,7 @@ The recipient's bank answers in the same way what arrived. Our gateway knows a p
 
 Its hash is `27c21d929ff38bbdde2c950c8cc490dd512907ca6d360e6f5cb01ba866784d54`. `PaymentTerms` makes the text, and this example is one of its tests. It never changes, because banks work it out for themselves, also for old payments. If something has to be added, it gets another `type`.
 
-- **`salt` is a secret random number.** The payer's browser gets the challenge. Without the salt, a program could try all account numbers until one gives the same hash, because there are so few of them: it would find the recipient's account within minutes. So the salt stays on the server and goes only to the bank. [SD-JWT](https://www.rfc-editor.org/rfc/rfc9901) hides values in the same way.
+- **`salt` is a secret random number.** The payer's browser gets the challenge. Without the salt, a program could try all account numbers until one gives the same hash, because there are few enough of them. Then the payer would know the recipient's account, which is nobody's business. So the salt stays on the server and goes only to the bank. [SD-JWT](https://www.rfc-editor.org/rfc/rfc9901) hides values in the same way.
 - **`uetr` makes it one certain payment.** A bank knows each payment by it and moves no money a second time, so nobody can use one signature for two payments, and the bank needn't remember any challenge. It has to be certain before there is a payment, so the server makes it from the intent's id with a key of its own (`Seals`).
 - **The name that the person saw isn't in it.** The bank gets the recipient's account and no name from us, so it couldn't work out the hash. The name stands in the intent, under its seal.
 

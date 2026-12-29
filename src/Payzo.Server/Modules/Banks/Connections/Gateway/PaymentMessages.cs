@@ -43,9 +43,12 @@ internal static class PaymentMessages
                     Bank("CdtrAgt", payment.To),
                     Account("CdtrAcct", payment.To)))));
 
-    /// <summary>What the bank hears about the approval. For a PIN that is all, because there is no proof that it could check.</summary>
+    /// <summary>
+    /// What the bank hears about the approval. For a PIN that is all, because there is no proof that it could check. And it never reads of a passkey without
+    /// the proof.
+    /// </summary>
     private static string ApprovalOf(PaymentOrder payment) =>
-        string.Create(CultureInfo.InvariantCulture, $"{(payment.ApprovedWith == ApprovedWith.Pin ? "PIN" : "Passkey")} checked at {payment.ApprovedAt.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}");
+        string.Create(CultureInfo.InvariantCulture, $"{(ProofOf(payment) is null ? "PIN" : "Passkey")} checked at {payment.ApprovedAt.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}");
 
     /// <summary>
     /// The proof for Face ID and fingerprints, which goes along beside the order (docs/adr/0004-bank-connection.md): what the phone signed, and the two things that the
