@@ -12,7 +12,7 @@ export const PLACES: Record<Page, Place> = {
   coming: "coming",
   lost: "theirs",
   // It has left my account, and only the other bank knows whether it is there.
-  partLeft: "theirs",
+  partLeft: "going",
   allLeft: "going",
   sending: "nowhere",
   checking: "nowhere",

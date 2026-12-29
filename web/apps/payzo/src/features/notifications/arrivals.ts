@@ -93,7 +93,7 @@ function listen(router: RegisteredRouter) {
   const hear = (answer: ArrivalsResponse, notified?: unknown) => {
     const all = newsIn(answer)
     if (!before) {
-      before = new Set(all.filter((one) => !one.isPart).map(nameOf))
+      before = new Set(all.map(nameOf))
       const oldest = answer.arrivals[LAST_FEW - 1]
       if (oldest) since = changeOf(oldest)
       void teller.catchUp(all)

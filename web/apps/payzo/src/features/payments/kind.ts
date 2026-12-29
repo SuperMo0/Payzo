@@ -50,4 +50,7 @@ export const isOpen = ({ state }: Pick<PaymentResponse, "state">) =>
 
 /** The money has surely left one account, or reached the other. Only then an amount has a sign in front of it. */
 export const hasMoved = (kind: Kind) =>
-  [...["settled", "late", "coming", "completed", "received"]].includes(kind)
+  [
+    ...["settled", "late", "coming", "completed", "received"],
+    ...["partBack", "partLeft"],
+  ].includes(kind)
