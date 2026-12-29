@@ -203,7 +203,7 @@ test("the picture has only what came back, and the money that left again is on i
 test("a payment that somebody has just sent and that came back in part shows no money that has arrived", async ({
   page,
 }) => {
-  await rightAfter(page, STATES["partly back"]!)
+  await rightAfter(page, { ...STATES["partly back"]!, amount: 150_000 })
 
   await expect(title(page)).toHaveText(written("عادت إليك 300 ليرة"))
   await expect(page.locator("[data-seated]")).toHaveCount(0)
@@ -212,7 +212,7 @@ test("a payment that somebody has just sent and that came back in part shows no 
     page.getByRole("status").filter({ hasText: "عادت إليك" }),
   ).toHaveText(
     written(
-      "عادت إليك 300 ليرة. كنت قد أرسلت 750 ليرة إلى لمى حداد. هذا جزء منها، وهو في حسابك من جديد.",
+      "عادت إليك 300 ليرة. كنت قد أرسلت 1,500 ليرة إلى لمى حداد. هذا جزء منها، وهو في حسابك من جديد.",
     ),
   )
   await page.getByRole("link", { name: "تم", exact: true }).tap()

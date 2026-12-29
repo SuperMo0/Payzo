@@ -101,7 +101,7 @@ function useReceipt(
   /** It had arrived, and that alone isn't the whole truth any more. If all of it came back, there is no receipt. */
   const back = isCompleted && amountBack ? amountOf(amountBack) : undefined
   /** The last time. It can have come back in several parts, and the sum is of all of them. */
-  const last = date(backAt ?? "")
+  const last = back && date(backAt ?? "")
   return {
     language: look.language,
     testMoney: isTest ? t("receipt.test") : undefined,
