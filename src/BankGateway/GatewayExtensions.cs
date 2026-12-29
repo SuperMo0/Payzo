@@ -92,7 +92,7 @@ public static class GatewayExtensions
                     .AllowAuthorizationCodeFlow()
                     .AllowRefreshTokenFlow()
                     .AllowClientCredentialsFlow()
-                    .RegisterScopes(Scopes.OpenId, Scopes.OfflineAccess, LinkPermissions.Account, LinkPermissions.Payments, LinkPermissions.Fees, PartnerPermissions.PaymentStatus)
+                    .RegisterScopes(Scopes.OpenId, Scopes.OfflineAccess, LinkPermissions.Account, LinkPermissions.Payments, LinkPermissions.Fees, PartnerPermissions.PaymentStatus, PartnerPermissions.AccountName)
                     // What a partner asks for never passes through a browser.
                     .RequirePushedAuthorizationRequests()
                     .RequireProofKeyForCodeExchange()
@@ -263,6 +263,7 @@ public static class GatewayExtensions
         app.MapLinkedPerson();
         app.MapBalance();
         app.MapPayments();
+        app.MapAccountName();
         app.MapHealthChecks("/health");
     }
 
@@ -282,11 +283,14 @@ public static class LinkPermissions
     public const string Fees = "fees";
 }
 
-/// <summary>What a partner can do with a token of its own, which stands for no person.</summary>
+/// <summary>What a partner can do with a token of its own, which stands for no person. Each token is for only one of these.</summary>
 public static class PartnerPermissions
 {
     /// <summary>Ask how the payments stand that it has sent. Nothing else, and nobody else's.</summary>
     public const string PaymentStatus = "payment-status";
+
+    /// <summary>Ask whose account a number is. Nothing else about it.</summary>
+    public const string AccountName = "account-name";
 }
 
 /// <param name="Name">The scheme with which the bank signs people in.</param>

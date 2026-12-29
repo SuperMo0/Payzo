@@ -60,6 +60,7 @@ internal static class Partners
                 Permissions.Prefixes.Scope + LinkPermissions.Payments,
                 Permissions.Prefixes.Scope + LinkPermissions.Fees,
                 Permissions.Prefixes.Scope + PartnerPermissions.PaymentStatus,
+                Permissions.Prefixes.Scope + PartnerPermissions.AccountName,
             },
             Requirements = { Requirements.Features.ProofKeyForCodeExchange, Requirements.Features.PushedAuthorizationRequests },
         };

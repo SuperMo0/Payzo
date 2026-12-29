@@ -24,8 +24,10 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
     public async Task<Balance?> ReadBalanceAsync(string link, CancellationToken cancellationToken) =>
         await AccountBehindAsync(link, cancellationToken) is { } account ? new(await BalanceOfAsync(account.Number, cancellationToken), Lira) : null;
 
-    public Task<string?> FindNameAsync(string accountNumber, CancellationToken cancellationToken) =>
-        books.Database.SqlQuery<string?>($"select core.name_of({bank}, {accountNumber}) as \"Value\"").SingleAsync(cancellationToken);
+    public async Task<NameAnswer> FindNameAsync(string accountNumber, CancellationToken cancellationToken) =>
+        await books.Database.SqlQuery<string?>($"select core.name_of({bank}, {accountNumber}) as \"Value\"").SingleAsync(cancellationToken) is { } name
+            ? new(NameOutcome.Told, name)
+            : new(NameOutcome.NoSuchAccount);
 
     /// <remarks>
     /// The database checks the daily limits, in a trigger that the gateway's user can't change. So they hold also against a

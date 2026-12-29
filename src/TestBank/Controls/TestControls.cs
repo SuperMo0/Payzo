@@ -21,9 +21,10 @@ namespace TestBank.Controls;
 /// What goes wrong with the messages that the bank sends by itself about this account. Those about the recipient's account come from the recipient's
 /// bank, so for all messages of a payment tell both.
 /// </param>
+/// <param name="TellsName">False if the bank doesn't say whose account this is when somebody wants to pay into it.</param>
 internal sealed record Wish(
     [property: Range(0, 3_600)] int WaitsSeconds = 0, Refusal? Refuses = null, GivesBack? GivesBack = null, bool IsSilent = false, bool SaysArrived = true,
-    MessageTrouble? Messages = null);
+    MessageTrouble? Messages = null, bool TellsName = true);
 
 /// <summary>What <see cref="UnkindMessenger"/> does with a message.</summary>
 internal enum MessageTrouble
@@ -99,12 +100,12 @@ internal sealed class TestControls(CoreDbContext books, TimeProvider time)
 
         await books.Database.ExecuteSqlAsync(
             $"""
-            insert into core.behaviours (bank, account_number, waits_seconds, refuses, gives_back_after_seconds, gives_back_reason, is_silent, says_arrived, messages)
-            values ({bank}, {account}, {wish.WaitsSeconds}, {wish.Refuses?.ToString()}, {wish.GivesBack?.AfterSeconds}, {wish.GivesBack?.Reason}, {wish.IsSilent}, {wish.SaysArrived}, {wish.Messages?.ToString()})
+            insert into core.behaviours (bank, account_number, waits_seconds, refuses, gives_back_after_seconds, gives_back_reason, is_silent, says_arrived, messages, tells_name)
+            values ({bank}, {account}, {wish.WaitsSeconds}, {wish.Refuses?.ToString()}, {wish.GivesBack?.AfterSeconds}, {wish.GivesBack?.Reason}, {wish.IsSilent}, {wish.SaysArrived}, {wish.Messages?.ToString()}, {wish.TellsName})
             on conflict (bank, account_number) do update set
               waits_seconds = excluded.waits_seconds, refuses = excluded.refuses, gives_back_after_seconds = excluded.gives_back_after_seconds,
               gives_back_reason = excluded.gives_back_reason, is_silent = excluded.is_silent, says_arrived = excluded.says_arrived,
-              messages = excluded.messages
+              messages = excluded.messages, tells_name = excluded.tells_name
             """,
             cancellationToken);
         return true;
@@ -147,7 +148,7 @@ internal sealed class TestControls(CoreDbContext books, TimeProvider time)
     }
 
     private static Wish ToWish(Behaviour told) => new(
-        told.WaitsSeconds, (Refusal?)told.Refuses, told.GivesBackAfterSeconds is { } after ? new(after, told.GivesBackReason!) : null, told.IsSilent, told.SaysArrived, told.Messages);
+        told.WaitsSeconds, (Refusal?)told.Refuses, told.GivesBackAfterSeconds is { } after ? new(after, told.GivesBackReason!) : null, told.IsSilent, told.SaysArrived, told.Messages, told.TellsName);
 }
 
 internal enum ReturnOutcome

@@ -16,7 +16,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228113911_AddMessageTrouble";
+    public override string LastMigrationId => "20261229201933_AddUntoldNames";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -156,6 +156,12 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("SaysArrived")
                     .HasColumnType("boolean")
                     .HasColumnName("says_arrived");
+
+                b.Property<bool>("TellsName")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("tells_name");
 
                 b.Property<int>("WaitsSeconds")
                     .HasColumnType("integer")

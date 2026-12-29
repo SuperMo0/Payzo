@@ -78,6 +78,7 @@ internal class CoreDbContext : DbContext
         behaviour.Property(one => one.Refuses).HasConversion<string>();
         behaviour.Property(one => one.GivesBackReason).HasMaxLength(4);
         behaviour.Property(one => one.Messages).HasConversion<string>();
+        behaviour.Property(one => one.TellsName).HasDefaultValue(true);
 
         var limit = modelBuilder.Entity<DailyLimit>().ToTable("daily_limits");
         limit.HasKey(one => one.Bank);
@@ -232,6 +233,9 @@ internal sealed class Behaviour
 
     /// <summary>What goes wrong with the messages that the bank sends by itself. Null if nothing does.</summary>
     public required MessageTrouble? Messages { get; init; }
+
+    /// <summary>Whether the bank says whose account it is.</summary>
+    public required bool TellsName { get; init; }
 }
 
 /// <summary>

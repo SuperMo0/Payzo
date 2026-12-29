@@ -29,6 +29,12 @@ public static class IsoMessages
     /// <summary>The bank says by itself that money has moved in an account.</summary>
     public const string MoneyMoved = "camt.054.001.08";
 
+    /// <summary>Somebody who wants to pay asks whose account a number is.</summary>
+    public const string NameQuestion = "acmt.023.001.04";
+
+    /// <summary>The bank says whose it is, or that there is no such account.</summary>
+    public const string NameAnswer = "acmt.024.001.04";
+
     /// <summary>In ISO's list of balances: what can be spent now (interim available).</summary>
     public const string AvailableNow = "ITAV";
 

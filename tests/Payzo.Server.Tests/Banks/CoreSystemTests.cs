@@ -112,9 +112,9 @@ public sealed class CoreSystemTests(PayzoServer server)
 
         var name = await AskAsync(core => core.FindNameAsync(account.Number, Cancelled));
 
-        Assert.Equal(account.Name, name);
-        Assert.Null(await AskAsync(core => core.FindNameAsync("000", Cancelled)));
-        Assert.Null(await AskAsync(core => core.FindNameAsync(TestAccounts.TestMoney, Cancelled)));
+        Assert.Equal(new(NameOutcome.Told, account.Name), name);
+        Assert.Equal(new(NameOutcome.NoSuchAccount), await AskAsync(core => core.FindNameAsync("000", Cancelled)));
+        Assert.Equal(new(NameOutcome.NoSuchAccount), await AskAsync(core => core.FindNameAsync(TestAccounts.TestMoney, Cancelled)));
     }
 
     [Fact]

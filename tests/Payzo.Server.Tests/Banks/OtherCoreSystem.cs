@@ -9,7 +9,7 @@ internal abstract class OtherCoreSystem(ICoreSystem right) : ICoreSystem
 
     public virtual Task<Balance?> ReadBalanceAsync(string link, CancellationToken cancellationToken) => right.ReadBalanceAsync(link, cancellationToken);
 
-    public virtual Task<string?> FindNameAsync(string accountNumber, CancellationToken cancellationToken) => right.FindNameAsync(accountNumber, cancellationToken);
+    public virtual Task<NameAnswer> FindNameAsync(string accountNumber, CancellationToken cancellationToken) => right.FindNameAsync(accountNumber, cancellationToken);
 
     public virtual Task<BookingAnswer> BookAsync(BookingOrder order, CancellationToken cancellationToken) => right.BookAsync(order, cancellationToken);
 
