@@ -31,10 +31,10 @@ internal static class PeoplePaid
                 // the others: they must not learn that.
                 var last = database.Database.SqlQuery<Guid>(
                     $"""
-                    select distinct on (coalesce(recipient_id::text, to_account_lookup)) id as "Value"
+                    select distinct on (coalesce(to_account_lookup, recipient_id::text)) id as "Value"
                     from payments.payments
                     where customer_id = {customer.Id} and state in ('completed', 'settled')
-                    order by coalesce(recipient_id::text, to_account_lookup), id desc
+                    order by coalesce(to_account_lookup, recipient_id::text), id desc
                     """);
                 var found = await database.Records.AsNoTracking()
                     .Where(record => !record.IsIncoming && last.Contains(record.PaymentId))

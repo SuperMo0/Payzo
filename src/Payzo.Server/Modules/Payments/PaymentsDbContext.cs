@@ -28,7 +28,7 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
     /// </summary>
     public IQueryable<Payment> ToSameAs(Intent intent) => intent.ToAccountLookup is { } typed
         ? PaymentsOf(intent.CustomerId).Where(payment => payment.ToAccountLookup == typed)
-        : PaymentsOf(intent.CustomerId).Where(payment => payment.RecipientId == intent.RecipientId);
+        : PaymentsOf(intent.CustomerId).Where(payment => payment.ToAccountLookup == null && payment.RecipientId == intent.RecipientId);
 
     /// <summary>Those of a payer that nobody knows the end of, and whose money may not even have left. A settled one isn't one of them.</summary>
     public IQueryable<Payment> UnderwayOf(Guid payer) => PaymentsOf(payer).Where(payment => payment.State == PaymentState.Sending || payment.State == PaymentState.Checking);
