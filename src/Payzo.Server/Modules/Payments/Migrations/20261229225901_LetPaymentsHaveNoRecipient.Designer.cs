@@ -12,8 +12,8 @@ using Payzo.Server.Modules.Payments;
 namespace Payzo.Server.Modules.Payments.Migrations;
 
 [DbContext(typeof(PaymentsDbContext))]
-[Migration("20261229202050_ReadTypedAccounts")]
-partial class _20261229202050_ReadTypedAccounts
+[Migration("20261229225901_LetPaymentsHaveNoRecipient")]
+partial class _20261229225901_LetPaymentsHaveNoRecipient
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -136,10 +136,6 @@ partial class _20261229202050_ReadTypedAccounts
                     .HasColumnType("text")
                     .HasColumnName("note");
 
-                b.Property<Guid?>("PayerId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("payer_id");
-
                 b.Property<Guid>("PaymentId")
                     .HasColumnType("uuid")
                     .HasColumnName("payment_id");
@@ -162,14 +158,6 @@ partial class _20261229202050_ReadTypedAccounts
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("state");
-
-                b.Property<string>("ToAccountEnding")
-                    .HasColumnType("text")
-                    .HasColumnName("to_account_ending");
-
-                b.Property<string>("ToBank")
-                    .HasColumnType("text")
-                    .HasColumnName("to_bank");
 
                 b.HasKey("Id")
                     .HasName("pk_records");
@@ -250,7 +238,7 @@ partial class _20261229202050_ReadTypedAccounts
                     .HasColumnType("text")
                     .HasColumnName("note");
 
-                b.Property<Guid?>("RecipientId")
+                b.Property<Guid>("RecipientId")
                     .HasColumnType("uuid")
                     .HasColumnName("recipient_id");
 
@@ -269,10 +257,6 @@ partial class _20261229202050_ReadTypedAccounts
                     .HasColumnType("text")
                     .HasColumnName("to_account");
 
-                b.Property<string>("ToAccountLookup")
-                    .HasColumnType("text")
-                    .HasColumnName("to_account_lookup");
-
                 b.Property<string>("ToBank")
                     .IsRequired()
                     .HasColumnType("text")
@@ -289,8 +273,6 @@ partial class _20261229202050_ReadTypedAccounts
                         t.HasCheckConstraint("ck_intents_amount", "amount > 0 and fee >= 0");
 
                         t.HasCheckConstraint("ck_intents_currency", "currency = 'SYP'");
-
-                        t.HasCheckConstraint("ck_intents_recipient", "recipient_id is not null or to_account_lookup is not null");
                     });
             });
 
@@ -447,10 +429,6 @@ partial class _20261229202050_ReadTypedAccounts
 
                 b.HasIndex("CustomerId", "RecipientId")
                     .HasDatabaseName("ix_payments_customer_id_recipient_id");
-
-                b.HasIndex("CustomerId", "ToAccountLookup")
-                    .HasDatabaseName("ix_payments_customer_id_to_account_lookup")
-                    .HasFilter("to_account_lookup is not null");
 
                 b.ToTable("payments", "payments", t =>
                     {

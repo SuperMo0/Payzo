@@ -141,7 +141,6 @@ internal sealed class Payment
             builder.HasIndex(payment => payment.IntentId).IsUnique();
             builder.HasIndex(payment => payment.Uetr).IsUnique();
             builder.HasIndex(payment => new { payment.CustomerId, payment.RecipientId });
-            builder.HasIndex(payment => new { payment.CustomerId, payment.ToAccountLookup }).HasFilter("to_account_lookup is not null");
             builder.HasIndex(payment => new { payment.CustomerId, payment.ApprovedAt }); // for the limits of a day and a month
             builder.HasIndex(payment => payment.NextAt).HasFilter(NeedsCare);
         }
