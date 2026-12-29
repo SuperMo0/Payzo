@@ -312,25 +312,43 @@ test("when only the answer gets lost, the page finds out that it was paid", asyn
   await expectPaidOnce(page)
 })
 
-test("whoever leaves while the phone still asks pays nothing", async ({
-  page,
-  other,
-}) => {
-  const phone = await withFaceId(page)
-  const notes = noteRequests(page)
-  await upToFaceId(page, other, "1000")
-  await phone.isAnswered(false)
-  await payByFace(page).tap()
-  await expect(payByFace(page)).toHaveAttribute("aria-busy", "true")
+for (const [who, go] of [
+  [
+    "leaves",
+    async (page: Page) => {
+      await page.getByRole("link", { name: "رجوع" }).tap()
+      await expect(button(page, "متابعة")).toBeVisible()
+    },
+  ],
+  [
+    "takes the PIN",
+    async (page: Page) => {
+      await usePin(page).tap()
+      await pinIsWanted(page)
+    },
+  ],
+] as const)
+  test(`whoever ${who} while the phone still asks closes its question, and pays nothing`, async ({
+    page,
+    other,
+  }) => {
+    const phone = await withFaceId(page)
+    const notes = noteRequests(page)
+    const signed = async () => (await phone.keys())[0]!.signCount
+    const before = await signed()
+    await upToFaceId(page, other, "1000")
+    await phone.isAnswered(false)
+    await payByFace(page).tap()
+    await expect(payByFace(page)).toHaveAttribute("aria-busy", "true")
 
-  await page.getByRole("link", { name: "رجوع" }).tap()
-  await expect(button(page, "متابعة")).toBeVisible()
-  await phone.isAnswered(true) // somebody looks at the phone after all
-  await page.waitForTimeout(1_000)
+    await go(page)
+    await phone.isAnswered(true) // somebody looks at the phone after all
+    await page.waitForTimeout(1_000)
 
-  expect(notes.paid).toEqual([])
-  expect(await balanceOf(page)).toBe(ALL)
-})
+    expect(await signed()).toBe(before)
+    expect(notes.paid).toEqual([])
+    expect(await balanceOf(page)).toBe(ALL)
+  })
 
 test("whoever takes longer than two minutes is back at the amount, and doesn't look at the phone in vain", async ({
   page,
