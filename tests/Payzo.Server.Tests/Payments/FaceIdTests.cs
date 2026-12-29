@@ -181,6 +181,29 @@ public sealed partial class FaceIdTests(PayzoServer server)
     }
 
     /// <summary>
+    /// The same payment in two windows of one phone. Only the last question counts, so what the first window signs is worth nothing, and it takes the question of
+    /// the second one with it. Each of them only has to ask again.
+    /// </summary>
+    [Fact]
+    public async Task Two_windows_that_ask_for_the_same_payment_can_both_go_on_and_pay_once()
+    {
+        var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
+        using var phone = await payer.TurnOnFaceIdAsync();
+        var intent = await payer.IntentAsync(recipient, 50_000);
+        var (first, second) = (phone.Use(await payer.AskPhoneAsync(intent)), phone.Use(await payer.AskPhoneAsync(intent)));
+
+        await RefusedAsync(payer, intent, await payer.ApproveWithAsync(intent, first), "wrong-passkey");
+        await RefusedAsync(payer, intent, await payer.ApproveWithAsync(intent, second), "challenge-over");
+
+        var paid = await payer.ApproveAsync(intent, phone);
+        var again = await payer.ApproveAsync(intent, phone); // the other window, which doesn't know that yet
+        Assert.Equal((HttpStatusCode.Created, HttpStatusCode.Created), (paid.Status, again.Status));
+        Assert.Equal(paid.Body.GetProperty("id").GetGuid(), again.Body.GetProperty("id").GetGuid());
+        await payer.UntilAsync(paid.Body.GetProperty("id").GetGuid(), "completed");
+        Assert.Equal(AllMoney - 50_000, await server.MoneyAsync(payer));
+    }
+
+    /// <summary>
     /// A try that failed needs a new challenge, and the payment stays as it was prepared. Nobody types anything again, and a wrong face is no
     /// wrong PIN: it counts nowhere.
     /// </summary>
@@ -218,6 +241,7 @@ public sealed partial class FaceIdTests(PayzoServer server)
         foreach (var (what, change) in ((string, Action<PasskeyMaker>)[])
             [
                 ("nobody was checked", phone => phone.ChecksThePerson = false),
+                ("a new key, and no approval", phone => phone.SaysItDid = "webauthn.create"),
                 ("anybody on the way could be this page", phone => phone.Origin = "http://payzo.example"),
                 ("a longer name", phone => phone.Origin = "https://payzo.example.evil.example"),
                 ("a page below ours", phone => phone.Origin = "https://evil.payzo.example"),
@@ -232,15 +256,11 @@ public sealed partial class FaceIdTests(PayzoServer server)
                 ("a book, which would go to the bank", phone => phone.BrowserAdds = new('x', 8_000)),
             ])
         {
-            change(phone);
-            var refused = await payer.ApproveAsync(intent, phone);
+            var refused = await payer.ApproveAsync(intent, phone.But(change));
             if ((refused.Status, refused.Problem) != (HttpStatusCode.BadRequest, "wrong-passkey"))
             {
                 accepted.Add($"{what}: {refused.Status} {refused.Problem}");
             }
-
-            (phone.ChecksThePerson, phone.Origin, phone.IsInsideAnotherPage, phone.Domain, phone.SaysItBelongsTo, phone.CanBeShared, phone.BrowserAdds, phone.SaysItsKeyIsOfTheOldKind) =
-                (true, "https://payzo.example", false, "payzo.example", null, true, null, false);
         }
 
         Assert.True(accepted is [], string.Join(", ", accepted));
@@ -249,7 +269,7 @@ public sealed partial class FaceIdTests(PayzoServer server)
         foreach (var nonsense in (string[])
             [
                 "\"nonsense\"", "1", "[]", "{}", $$"""{ "id": "{{phone.IdText}}", "type": "public-key" }""", $$"""{ "id": "{{phone.IdText}}", "rawId": "{{phone.IdText}}", "type": "public-key", "response": {} }""",
-                BrokenPart().Replace(signed, "$1AAAA\""), BrokenPart().Replace(signed, "$1\""), BrokenPart().Replace(signed, "$1!\""), signed.Replace("webauthn", "", StringComparison.Ordinal)[..^1] + ",\"id\":null}",
+                BrokenPart().Replace(signed, "$1AAAA\""), BrokenPart().Replace(signed, "$1\""), BrokenPart().Replace(signed, "$1!\""), signed[..^1] + ",\"id\":null}",
                 signed.Replace("public-key", "password", StringComparison.Ordinal),
             ])
         {
@@ -491,7 +511,10 @@ public sealed partial class FaceIdTests(PayzoServer server)
         Assert.Equal(AllMoney - 75_000, await stage.MoneyAsync(payer));
     }
 
-    /// <summary>However a payment ends or gets stuck, what the phone signed doesn't stay longer than an order can go out.</summary>
+    /// <summary>
+    /// However a payment ends or gets stuck, what the phone signed goes a minute after the last moment in which an order can go out, and not before: another copy of
+    /// the server may have a slower clock. Only if somebody has changed the payment does it stay for a day, because nobody looks at that one sooner.
+    /// </summary>
     [Fact]
     public async Task What_the_phone_signed_is_gone_also_if_no_bank_ever_gets_it()
     {
@@ -512,19 +535,23 @@ public sealed partial class FaceIdTests(PayzoServer server)
         Assert.True(await stage.MayGoOutAsync(left.Payment));
         // Here somebody has changed the amount in the database, so nobody sends it, or asks about it.
         await stage.AskAsync($"update payments.payments set amount = 200 where id = '{forged.Payment}'");
+        await stage.TurnAsync(forged.Payment);
+        Assert.Equal("BadSeal", await stage.ReportsAsync(forged.Payment));
         // And here the bank can't be reached. As long as there is time, the order may still go out.
         stage.Messenger.Orders = stage.Messenger.Questions = Messenger.Lost;
         await stage.TurnAsync(unreached.Payment);
         Assert.Equal("checking", await stage.TurnAsync(unreached.Payment, 4 * Minute));
+        Assert.Equal("checking", await stage.TurnAsync(unreached.Payment, 1.5 * Minute)); // here nobody sends it any more
         Assert.Equal(("kept", "kept"), (await SignedOfAsync(stage, unreached.Payment), await SignedOfAsync(stage, left.Payment)));
 
-        stage.Clock.Advance(3 * Minute);
-        foreach (var (payment, state) in ((Guid, string)[])[(unreached.Payment, "checking"), (left.Payment, "checking"), (forged.Payment, "sending")])
+        stage.Clock.Advance(1.5 * Minute);
+        foreach (var payment in (Guid[])[unreached.Payment, left.Payment])
         {
-            Assert.Equal((state, "gone"), (await stage.TurnAsync(payment), await SignedOfAsync(stage, payment)));
+            Assert.Equal(("checking", "gone"), (await stage.TurnAsync(payment), await SignedOfAsync(stage, payment)));
         }
 
-        Assert.Equal("BadSeal", await stage.ReportsAsync(forged.Payment));
+        Assert.Equal("kept", await SignedOfAsync(stage, forged.Payment));
+        Assert.Equal(("sending", "gone"), (await stage.TurnAsync(forged.Payment, TimeSpan.FromDays(1)), await SignedOfAsync(stage, forged.Payment)));
 
         async Task<(Person Payer, Guid Payment)> PayAsync()
         {

@@ -54,7 +54,8 @@ internal sealed class CustomerStore(
     /// <summary>Finds a passkey by our own id of it.</summary>
     /// <returns>Null if this customer has none with this id any more, or if somebody has changed it.</returns>
     public async Task<UserPasskeyInfo?> FindPasskeyAsync(Guid id, Guid customer, CancellationToken cancellationToken) =>
-        await Context.Passkeys.AsNoTracking().SingleOrDefaultAsync(passkey => passkey.Id == id && passkey.CustomerId == customer, cancellationToken) is { } row ? Read(row) : null;
+        await Context.Passkeys.AsNoTracking().SingleOrDefaultAsync(passkey => passkey.Id == id && passkey.CustomerId == customer, cancellationToken) is { } row
+            ? Read(row) : null;
 
     public override async Task RemovePasskeyAsync(Customer user, byte[] credentialId, CancellationToken cancellationToken)
     {

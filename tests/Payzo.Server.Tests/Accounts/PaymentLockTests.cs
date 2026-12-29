@@ -530,7 +530,7 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
     /// <returns>"approved", or the problem.</returns>
     private Task<string> PayAsync(string pin = Browser.Pin, int phone = 0) => ApproveAsync(ApprovalSubject.Payment(Guid.CreateVersion7(), Terms), pin, phone);
 
-    private static readonly PaymentTerms Terms = new(Guid.NewGuid(), new("jasmine", "1"), new("cloud", "2"), Amount: 100, Fee: 0);
+    private static readonly PaymentTerms Terms = new(Guid.NewGuid(), new("jasmine", "1"), new("cloud", "2"), Amount: 100, Fee: 0, Until: DateTimeOffset.UnixEpoch);
 
     private async Task<string> ApproveAsync(ApprovalSubject subject, string pin, int phone = 0)
     {

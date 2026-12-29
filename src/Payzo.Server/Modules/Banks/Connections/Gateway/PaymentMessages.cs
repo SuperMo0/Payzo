@@ -39,7 +39,7 @@ internal static class PaymentMessages
                 Bank("DbtrAgt", payment.From),
                 new XElement(Ordered + "CdtTrfTxInf",
                     new XElement(Ordered + "PmtId", new XElement(Ordered + "EndToEndId", ReferenceOf(payment)), new XElement(Ordered + "UETR", payment.Uetr)),
-                    new XElement(Ordered + "Amt", new XElement(Ordered + "InstdAmt", new XAttribute("Ccy", Lira.Currency), Lira.FromHundredths(payment.Amount).ToString("0.00", CultureInfo.InvariantCulture))),
+                    new XElement(Ordered + "Amt", new XElement(Ordered + "InstdAmt", new XAttribute("Ccy", Lira.Currency), PaymentTerms.TextOf(payment.Amount))),
                     Bank("CdtrAgt", payment.To),
                     Account("CdtrAcct", payment.To)))));
 
@@ -51,8 +51,8 @@ internal static class PaymentMessages
         string.Create(CultureInfo.InvariantCulture, $"{(ProofOf(payment) is null ? "PIN" : "Passkey")} checked at {payment.ApprovedAt.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}");
 
     /// <summary>
-    /// The proof for Face ID and fingerprints, which goes along beside the order (docs/adr/0004-bank-connection.md): what the phone signed, and the two things that the
-    /// bank needs for working out the hash and doesn't find in <c>pain.001</c>, the fee and the salt.
+    /// The proof for Face ID and fingerprints, which goes along beside the order (docs/adr/0004-bank-connection.md): what the phone signed, and the three things that the
+    /// bank needs for working out the hash and doesn't find in <c>pain.001</c>: the fee, the salt, and until when it could be approved.
     /// </summary>
     /// <returns>Null for a PIN.</returns>
     /// <exception cref="InvalidOperationException">There is no proof any more. The bank must never read that there was one.</exception>
@@ -60,7 +60,7 @@ internal static class PaymentMessages
     {
         { ApprovedWith: ApprovedWith.Pin } => null,
         { Signed: { } signed } => new(
-            signed.Id, signed.PublicKey, signed.ClientDataJSON, signed.AuthenticatorData, signed.Signature, signed.Salt, PaymentTerms.TextOf(payment.Fee)),
+            signed.Id, signed.PublicKey, signed.ClientDataJSON, signed.AuthenticatorData, signed.Signature, signed.Salt, signed.Until, PaymentTerms.TextOf(payment.Fee)),
         _ => throw new InvalidOperationException("What the phone signed isn't there any more, so this order can't go out."),
     };
 

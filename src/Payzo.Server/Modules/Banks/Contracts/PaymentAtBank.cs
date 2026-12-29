@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Payzo.Server.Modules.Accounts.Contracts;
 
 namespace Payzo.Server.Modules.Banks.Contracts;
@@ -16,6 +17,12 @@ internal sealed record PaymentOrder(
 /// <param name="Bank">The bank's id in the settings.</param>
 internal sealed record AccountAtBank(string Bank, string Number)
 {
+    /// <summary>
+    /// Whether this can be the number of an account. ISO has room for 34 characters. They are plain ones, because a phone signs a hash of them, and every bank
+    /// has to get the same hash (<see cref="PaymentTerms"/>).
+    /// </summary>
+    public static bool IsNumber([NotNullWhen(true)] string? text) => text is { Length: > 0 and <= 34 } && text.All(letter => letter is >= ' ' and <= '~');
+
     /// <summary>Never the number, so it can't end up in a log by accident.</summary>
     public override string ToString() => $"an account at {Bank}";
 }

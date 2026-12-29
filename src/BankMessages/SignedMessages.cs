@@ -14,7 +14,7 @@ public sealed record Envelope(string Kind, string Id, string Sender, string Rece
 
 /// <summary>
 /// What shows a bank that the payer has approved an order themselves: what their phone signed after Face ID or a fingerprint. ISO has no room for it, so
-/// it travels beside the order. All but the last two have the names and the form of the W3C (Web Authentication, level 3), in base64url.
+/// it travels beside the order. All but the last three have the names and the form of the W3C (Web Authentication, level 3), in base64url.
 /// </summary>
 /// <param name="Id">What the phone calls its key.</param>
 /// <param name="PublicKey">The key that checks the signature. A bank that wants to be sure compares it with one that it has from another day.</param>
@@ -22,8 +22,9 @@ public sealed record Envelope(string Kind, string Id, string Sender, string Rece
 /// <param name="AuthenticatorData">What the phone says about itself, such as whether it has checked the person.</param>
 /// <param name="Signature">Over the two before it.</param>
 /// <param name="Salt">Belongs into the text that is hashed.</param>
+/// <param name="Until">When nobody could approve the payment any more, such as 2026-12-29T13:05:12Z. It belongs into that text too.</param>
 /// <param name="Fee">What the payer pays on top, such as 0.00. It belongs into that text too.</param>
-public sealed record PayerApproval(string Id, string PublicKey, string ClientDataJSON, string AuthenticatorData, string Signature, string Salt, string Fee)
+public sealed record PayerApproval(string Id, string PublicKey, string ClientDataJSON, string AuthenticatorData, string Signature, string Salt, string Until, string Fee)
 {
     /// <summary>Nothing of it, so that it can't end up in a log by accident.</summary>
     public override string ToString() => "****";

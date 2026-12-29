@@ -35,6 +35,9 @@ public sealed class PasskeyMaker : IDisposable
     /// <summary>Whether another page shows ours inside of it.</summary>
     public bool IsInsideAnotherPage { get; set; }
 
+    /// <summary>What the browser says it was asked to do: <c>webauthn.get</c>, unless somebody uses what was signed for something else.</summary>
+    public string? SaysItDid { get; set; }
+
     /// <summary>Whom the phone says the key belongs to. By default, whoever it was made for.</summary>
     public string? SaysItBelongsTo { get; set; }
 
@@ -93,7 +96,7 @@ public sealed class PasskeyMaker : IDisposable
     /// <summary><c>navigator.credentials.get()</c></summary>
     public object Use(JsonElement options)
     {
-        var clientData = ClientData("webauthn.get", options);
+        var clientData = ClientData(SaysItDid ?? "webauthn.get", options);
         var phoneData = PhoneData(hasKey: false);
         var signature = _key.SignData(
             [.. phoneData, .. SHA256.HashData(clientData)], HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
@@ -112,6 +115,14 @@ public sealed class PasskeyMaker : IDisposable
                 userHandle = SaysItBelongsTo is { } other ? Base64Url.EncodeToString(Encoding.UTF8.GetBytes(other)) : _owner,
             },
         };
+    }
+
+    /// <summary>The same phone with the same key, that does something in another way. This one stays as it is.</summary>
+    public PasskeyMaker But(Action<PasskeyMaker> change)
+    {
+        var other = (PasskeyMaker)MemberwiseClone();
+        change(other);
+        return other;
     }
 
     public void Dispose() => _key.Dispose();

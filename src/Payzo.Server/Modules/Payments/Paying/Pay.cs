@@ -31,7 +31,8 @@ internal static class Pay
                     return PaymentProblems.UnknownIntent;
                 }
 
-                // It says so before anybody looks at their phone in vain.
+                // It says so before anybody looks at their phone in vain. Whoever has paid already is asked, because their answer was lost, and then they get their
+                // payment: with a new key, a request is a new one, and shows nothing without an approval.
                 return intent.PaymentId is null && time.GetUtcNow() >= intent.Intent.Row.ExpiresAt
                     ? PaymentProblems.IntentOver
                     : await approvals.AskPhoneAsync(intent.Intent.Subject, context, cancellationToken);
@@ -44,7 +45,7 @@ internal static class Pay
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("getPaymentOptions")
             .WithTags("Payments")
-            .WithSummary("What the browser needs to approve a prepared payment with Face ID or a fingerprint. It works once, and only for this payment.");
+            .WithSummary("What the browser needs to approve a prepared payment with Face ID or a fingerprint. It works once, and only for this payment. Whoever asks again gets a new question, and the one before it doesn't count any more, also in another window.");
 
         api.MapPost("/payments", async (
                 PayRequest request, [FromHeader(Name = Turns.Header)] string? idempotencyKey, HttpContext context, Turns turns, IntentStore intents, IApprovals approvals,

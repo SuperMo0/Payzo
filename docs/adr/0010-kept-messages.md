@@ -6,7 +6,7 @@ If a bank says "we never got that order", or a customer says "you sent it twice"
 
 **Every signed message about a payment, in both directions:** orders, our questions, and the bank's answers to both. Also an answer that the bank has signed and that doesn't count, with a note that says why (`report`): it doesn't fit the payment (`DoesNotFit`), it makes no sense (`Unreadable`), it is too old or from the future (`WrongTime`), or it answers another question (`AnotherQuestion`). It ends nothing, but it is the bank's word. Otherwise a bank whose clock is wrong would leave no proof of anything that it said.
 
-**An order that was approved with Face ID or a fingerprint** has what the phone signed in it, with the key that checks it (ADR 0004). This is the only place where that stays: beside the payment it is gone after some minutes. So it can still be shown years later that this person approved exactly this payment, also when they have turned Face ID off or closed their account.
+**An order that was approved with Face ID or a fingerprint** has what the phone signed in it, with the key that checks it (ADR 0004). This is the only place where that stays: beside the payment it is gone after some minutes, or after a day if somebody has changed the payment in the database. So it can still be shown years later that this person approved exactly this payment, also when they have turned Face ID off or closed their account.
 
 **And every message that a bank sends by itself** (ADR 0004), with a note if it doesn't fit (`DoesNotFit`), makes no sense (`Unreadable`) or is about a payment that isn't ours (`UnknownPayment`). One with the wrong time isn't kept: it answers no question of ours, so somebody may have recorded it, and the bank hears that it has to sign it anew.
 

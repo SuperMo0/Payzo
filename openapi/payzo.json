@@ -2187,7 +2187,7 @@
         "tags": [
           "Payments"
         ],
-        "summary": "What the browser needs to approve a prepared payment with Face ID or a fingerprint. It works once, and only for this payment.",
+        "summary": "What the browser needs to approve a prepared payment with Face ID or a fingerprint. It works once, and only for this payment. Whoever asks again gets a new question, and the one before it doesn't count any more, also in another window.",
         "operationId": "getPaymentOptions",
         "requestBody": {
           "content": {

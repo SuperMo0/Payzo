@@ -294,12 +294,13 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
     public async Task What_the_phone_signed_for_one_payment_is_worth_nothing_for_another()
     {
         await _phone.TurnOnFaceIdAsync(_faceId);
-        var (id, terms) = (Guid.NewGuid(), new PaymentTerms(Guid.NewGuid(), new("jasmine", "1"), new("cloud", "2"), Amount: 75_000, Fee: 0));
+        var (id, terms) = (Guid.NewGuid(), new PaymentTerms(Guid.NewGuid(), new("jasmine", "1"), new("cloud", "2"), Amount: 75_000, Fee: 0, Until: DateTimeOffset.UnixEpoch));
         var shown = ApprovalSubject.Payment(id, terms);
         ApprovalSubject[] others =
         [
             ApprovalSubject.Payment(Guid.NewGuid(), terms), ApprovalSubject.Payment(id, terms with { Amount = 750_000 }), ApprovalSubject.Payment(id, terms with { Fee = 1 }),
             ApprovalSubject.Payment(id, terms with { To = new("cloud", "3") }), ApprovalSubject.Payment(id, terms with { From = new("cloud", "1") }), ApprovalSubject.Payment(id, terms with { Uetr = Guid.NewGuid() }),
+            ApprovalSubject.Payment(id, terms with { Until = DateTimeOffset.UnixEpoch.AddSeconds(1) }),
         ];
 
         await AsThisPhoneAsync(async (services, context) =>

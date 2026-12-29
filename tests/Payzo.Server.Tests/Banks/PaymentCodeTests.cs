@@ -212,10 +212,10 @@ public sealed class PaymentCodeTests
     [Fact]
     public void A_bank_is_told_only_what_is_true_about_the_approval()
     {
-        var withPasskey = Payment with { ApprovedWith = ApprovedWith.Passkey, Signed = new("id", "key", "asked", "phone", "signature", "salt") };
+        var withPasskey = Payment with { ApprovedWith = ApprovedWith.Passkey, Signed = new("id", "key", "asked", "phone", "signature", "salt", "until") };
 
         Assert.Contains("<Prtry>Passkey checked at 1970-01-01T00:00:00Z</Prtry>", PaymentMessages.WriteOrder("a", withPasskey, DateTimeOffset.UnixEpoch), StringComparison.Ordinal);
-        Assert.Equal(new("id", "key", "asked", "phone", "signature", "salt", "0.00"), PaymentMessages.ProofOf(withPasskey));
+        Assert.Equal(new("id", "key", "asked", "phone", "signature", "salt", "until", "0.00"), PaymentMessages.ProofOf(withPasskey));
         Assert.Null(PaymentMessages.ProofOf(Payment));
         Assert.Throws<InvalidOperationException>(() => PaymentMessages.WriteOrder("a", withPasskey with { Signed = null }, DateTimeOffset.UnixEpoch));
     }

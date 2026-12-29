@@ -12,6 +12,7 @@ using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Modules.Accounts.Sessions;
 using Payzo.Server.Modules.Accounts.SignIn;
+using Payzo.Server.Modules.Banks.Contracts;
 
 namespace Payzo.Server.Modules.Accounts.Passkeys;
 
@@ -103,10 +104,13 @@ internal sealed class PaymentSignatures(
         await transaction.CommitAsync(cancellationToken);
         return (PasskeyCheck.Right, new(id, new(
             Base64Url.EncodeToString(passkey.CredentialId), Base64Url.EncodeToString(passkey.PublicKey), Base64Url.EncodeToString(signed.Response.ClientDataJson),
-            Base64Url.EncodeToString(signed.Response.AuthenticatorData), Base64Url.EncodeToString(signed.Response.Signature), question.Salt)));
+            Base64Url.EncodeToString(signed.Response.AuthenticatorData), Base64Url.EncodeToString(signed.Response.Signature), question.Salt,
+            PaymentTerms.TextOf(subject.Terms!.Until))));
     }
 
-    /// <summary>The steps of the W3C (Web Authentication, 7.2). The library does all but the two about which it can't know anything.</summary>
+    /// <summary>
+    /// The steps of the W3C (Web Authentication, 7.2). The library does all but two about which it can't know anything, and one in which it believes the sender.
+    /// </summary>
     /// <param name="passkey">Gets the new counter.</param>
     private async Task<AuthenticatorAssertionRawResponse> VerifyAsync(JsonElement answer, byte[] challenge, UserPasskeyInfo passkey, CancellationToken cancellationToken)
     {
@@ -123,8 +127,16 @@ internal sealed class PaymentSignatures(
             throw new Fido2VerificationException("Another page asked for it.");
         }
 
+        // The library looks at the domain too. But if the sender says that the key is of the kind from before this standard, it compares with nothing, and nobody
+        // has signed that. Then the payer's bank would refuse what Payzo has accepted.
+        var phone = AuthenticatorData.Parse(signed.Response.AuthenticatorData);
+        if (!phone.RpIdHash.AsSpan().SequenceEqual(SHA256.HashData(Encoding.UTF8.GetBytes(settings.Value.Domain))))
+        {
+            throw new Fido2VerificationException("It is a key for another domain.");
+        }
+
         // That never changes for a key. The library doesn't know how it was before.
-        if (AuthenticatorData.Parse(signed.Response.AuthenticatorData).IsBackupEligible != passkey.IsBackupEligible)
+        if (phone.IsBackupEligible != passkey.IsBackupEligible)
         {
             throw new Fido2VerificationException("It is another kind of key than before.");
         }

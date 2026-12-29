@@ -92,7 +92,7 @@ export const getGetPaymentOptionsUrl = () => {
 }
 
 /**
- * @summary What the browser needs to approve a prepared payment with Face ID or a fingerprint. It works once, and only for this payment.
+ * @summary What the browser needs to approve a prepared payment with Face ID or a fingerprint. It works once, and only for this payment. Whoever asks again gets a new question, and the one before it doesn't count any more, also in another window.
  */
 export const getPaymentOptions = async (payOptionsRequest: PayOptionsRequest, options?: Parameters<typeof request>[1]): Promise<PasskeyOptionsResponse> => {
 
@@ -144,7 +144,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type GetPaymentOptionsMutationError = ErrorType<ProblemDetails>
     export type GetPaymentOptionsMutationVariables = {data: PayOptionsRequest}
 
-    /** @summary What the browser needs to approve a prepared payment with Face ID or a fingerprint. It works once, and only for this payment. */
+    /** @summary What the browser needs to approve a prepared payment with Face ID or a fingerprint. It works once, and only for this payment. Whoever asks again gets a new question, and the one before it doesn't count any more, also in another window. */
 export const useGetPaymentOptions = <TError = ErrorType<ProblemDetails>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getPaymentOptions>>, TError,GetPaymentOptionsMutationVariables, TContext>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient): UseMutationResult<

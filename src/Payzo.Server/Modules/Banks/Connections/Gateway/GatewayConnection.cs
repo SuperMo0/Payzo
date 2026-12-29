@@ -154,7 +154,7 @@ internal sealed partial class GatewayConnection(
             || person.GetClaim(BankName) != bank.Id
             || person.GetClaim(Claims.Subject) is not { Length: > 0 and <= 255 } reference
             || name is not { Length: > 0 and <= 140 }
-            || person.GetClaim("account_number") is not { Length: > 0 and <= 34 } number)
+            || person.GetClaim("account_number") is not { } number || !AccountAtBank.IsNumber(number))
         {
             throw new BankConnectionException(BankProblem.Unclear, "It said too little about the person, or named another bank than the one that was asked.");
         }

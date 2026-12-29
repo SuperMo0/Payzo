@@ -56,7 +56,7 @@ The gateway can be reached from outside, so think of the day when somebody break
 
 A partner orders a payment with the token of the person who pays. For asking afterwards it has a token of its own, which it gets with its certificate and which stands for no person, because a person can end the link at any time. That token opens nothing else, and only payments that this partner has sent.
 
-An order can also bring what the person's phone signed when they approved it, in the claim `approval` beside the message. The gateway doesn't look at that yet, and doesn't keep it.
+An order can also bring what the person's phone signed when they approved it, in the claim `approval` beside the message. The gateway doesn't look at that yet, and doesn't keep it. How you check it, with an example to try your own program on, is in `docs/adr/0004-bank-connection.md` under "The approval goes to the bank as proof".
 
 The gateway writes down each order before it calls `BookAsync`. After that the books decide: what `FindBookingAsync` finds has left, if it is exactly the payment that was ordered. The partner hears `ACCC` if you know that the money is in the other account, and `ACSC` if you know only that it left. Often another bank tells you nothing more, and that is fine.
 

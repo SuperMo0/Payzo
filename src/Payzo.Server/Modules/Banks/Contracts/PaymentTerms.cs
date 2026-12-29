@@ -11,7 +11,8 @@ namespace Payzo.Server.Modules.Banks.Contracts;
 /// </summary>
 /// <param name="Uetr">Makes it one certain payment, so nobody can use the signature for a second one like it.</param>
 /// <param name="Amount">In hundredths of a lira, like the fee.</param>
-internal sealed record PaymentTerms(Guid Uetr, AccountAtBank From, AccountAtBank To, long Amount, long Fee)
+/// <param name="Until">After this nobody can approve it any more. So a bank sees how old a signature can be, also if it never heard of the payment before.</param>
+internal sealed record PaymentTerms(Guid Uetr, AccountAtBank From, AccountAtBank To, long Amount, long Fee, DateTimeOffset Until)
 {
     /// <summary>
     /// Never change this: banks work it out for themselves, and also for payments from years ago. If something has to be added, it gets another type.
@@ -23,8 +24,12 @@ internal sealed record PaymentTerms(Guid Uetr, AccountAtBank From, AccountAtBank
     /// <summary>An amount as <c>pain.001</c> has it, such as 750.00.</summary>
     public static string TextOf(long hundredths) => Lira.FromHundredths(hundredths).ToString("0.00", CultureInfo.InvariantCulture);
 
+    /// <summary>A moment, such as 2026-12-29T13:05:12Z. What is smaller than a second is left out.</summary>
+    public static string TextOf(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+
     /// <summary>
-    /// The text that is hashed. It is JSON as in RFC 8785: the names are sorted, nothing stands between them, and every value is a text.
+    /// The text that is hashed. It is JSON as in RFC 8785: the names are sorted, nothing stands between them, and every value is a text. For letters outside of
+    /// ASCII .NET writes something else than that, so no number of an account has any (<see cref="AccountAtBank.IsNumber"/>).
     /// </summary>
     /// <param name="salt">
     /// A secret random number. The payer's phone sees the hash, and there are so few account numbers that a program could try them all until one fits.
@@ -41,6 +46,7 @@ internal sealed record PaymentTerms(Guid Uetr, AccountAtBank From, AccountAtBank
             to = new { account = To.Number, bank = To.Bank },
             type = Type,
             uetr = Uetr,
+            until = TextOf(Until),
         },
         Canonical);
 }

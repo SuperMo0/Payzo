@@ -17,7 +17,7 @@ namespace Payzo.Server.Modules.Payments;
 internal sealed record OpenIntent(Intent Row, Guid Uetr, AccountAtBank From, AccountAtBank To, string RecipientName, string? Note)
 {
     /// <summary>What the person approves. An approval counts for exactly this.</summary>
-    public ApprovalSubject Subject => ApprovalSubject.Payment(Row.Id, new(Uetr, From, To, Row.Amount, Row.Fee));
+    public ApprovalSubject Subject => ApprovalSubject.Payment(Row.Id, new(Uetr, From, To, Row.Amount, Row.Fee, Row.ExpiresAt));
 
     /// <summary>Never a name, a number or a note, so they can't end up in a log by accident.</summary>
     public override string ToString() => $"{Row.Id}";
@@ -35,10 +35,10 @@ internal sealed record OpenPayment(Payment Row, AccountAtBank From, AccountAtBan
     public PaymentOrder ToOrder() => new(Row.Id, Row.Uetr, From, To, Row.Amount, Row.Fee, Row.ApprovedWith, Row.ApprovedAt, Signed);
 
     /// <summary>
-    /// Whether somebody has taken away what the phone signed, before the bank had it. Payzo itself does that only once nobody sends the order any more. The
+    /// Whether what the phone signed is missing. Payzo itself takes it away only once nobody sends the order any more, so before that it was somebody else. The
     /// bank must never read that a passkey was checked, without the proof. So nobody sends this one.
     /// </summary>
-    public bool LacksSignature => Row.ApprovedWith == ApprovedWith.Passkey && Signed is null && Row.HeardAt is null;
+    public bool LacksSignature => Row.ApprovedWith == ApprovedWith.Passkey && Signed is null;
 
     /// <summary>Never a name, a number or a note, so they can't end up in a log by accident.</summary>
     public override string ToString() => $"{Row.Id}";
