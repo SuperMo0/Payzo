@@ -23,6 +23,7 @@ internal sealed partial class UnkindCoreSystem(
             return answer;
         }
 
+        await HangIfSilentAsync(told, cancellationToken);
         return told.TellsName ? answer : new(NameOutcome.NotTold);
     }
 

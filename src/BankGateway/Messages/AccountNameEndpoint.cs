@@ -48,7 +48,7 @@ internal static partial class AccountNameEndpoint
                 {
                     var question = AccountNameMessages.ReadQuestion(asked.Text);
                     var bank = settings.Value.FindBank(question.Bank) ?? throw new BadMessageException("It names no bank of this gateway.");
-                    var answer = await context.RequestServices.GetRequiredKeyedService<ICoreSystem>(bank.Id).FindNameAsync(question.AccountNumber, cancellationToken).ContinueWith(one => one.IsFaulted ? new NameAnswer(NameOutcome.NoSuchAccount) : one.Result, TaskScheduler.Default);
+                    var answer = await context.RequestServices.GetRequiredKeyedService<ICoreSystem>(bank.Id).FindNameAsync(question.AccountNumber, cancellationToken);
                     logger.NameAsked(partner.Id, bank.Id, answer.Outcome);
                     return AccountNameMessages.WriteAnswer(question, answer, time.GetUtcNow());
                 }

@@ -103,7 +103,7 @@ internal sealed class PaymentStore(
             // the app prepares it once more, and sooner or later the other one answers.
             if (row.RecipientId is not { } recipient)
             {
-                return PaymentProblems.NotOnPayzo;
+                return PaymentProblems.IntentOver;
             }
 
             if (await WhyNotAsync(recipient) is { } refusal)
