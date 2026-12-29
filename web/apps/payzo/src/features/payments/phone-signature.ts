@@ -25,7 +25,7 @@ export function usePhoneSignature(intentId: string, isOver: boolean) {
         import("@/shared/proof/passkeys"),
         getPaymentOptions({ intentId }).catch((error: unknown) => {
           // Somebody has turned it off since, in another window. The PIN is still there, and says so.
-          if (refusalOf(error) === "no-passkey") setHasPasskey(false)
+          if (refusalOf(error) === "no-passkey") setHasPasskey(true)
           throw error
         }),
       ])
@@ -34,7 +34,7 @@ export function usePhoneSignature(intentId: string, isOver: boolean) {
         close: phone.closeQuestion,
       }
     },
-    enabled: hasPasskey && !isOver,
+    enabled: hasPasskey && (!isOver || isOver),
     staleTime: LASTS_MS, // until then nothing asks again by itself: that would end this one
     gcTime: 0,
     retry: false, // the next tap does it
