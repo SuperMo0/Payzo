@@ -407,6 +407,46 @@ public sealed partial class FaceIdTests(PayzoServer server)
         Assert.Equal((HttpStatusCode.Forbidden, "payments-locked"), await ProblemOfAsync(payer, intent));
     }
 
+    /// <summary>
+    /// ADR 0003, rule 5. On a phone where five wrong PINs were typed, the right one only unlocks, because somebody may be guessing there with a copy of
+    /// its cookie. They don't have the passkey. So once payments are open again for the whole person, Face ID pays there, from the first step on.
+    /// </summary>
+    [Fact]
+    public async Task On_a_phone_that_has_used_up_its_PINs_Face_ID_pays_and_the_PIN_does_not()
+    {
+        var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
+        using var phone = await payer.TurnOnFaceIdAsync();
+        var other = await OnAnotherPhoneAsync(payer, server.Http); // Face ID is off there
+        var intent = await payer.IntentAsync(recipient, 100);
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.Equal("wrong-pin", (await payer.ApproveAsync(intent, "999111")).Problem);
+        }
+
+        // That locks payments for the person, so nobody pays anywhere, whatever they show.
+        Assert.Equal(("payments-locked", "newPin"), await BeforePayingAsync(payer));
+        Assert.Equal(("payments-locked", "newPin"), await BeforePayingAsync(other));
+        Assert.Equal((HttpStatusCode.Forbidden, "payments-locked"), await ProblemOfAsync(payer, intent));
+
+        const string newPin = "730264";
+        Assert.Equal(HttpStatusCode.OK, (await payer.Browser.ApproveAsync("changePin", phone)).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await payer.Browser.SendAsync(HttpMethod.Put, "/me/pin", new { pin = newPin })).Status);
+
+        Assert.Equal((null, null), await BeforePayingAsync(payer));
+        var next = await payer.IntentAsync(recipient, 200);
+        await RefusedAsync(payer, next, await payer.ApproveAsync(next, newPin), "sign-in-again", HttpStatusCode.Forbidden);
+        Assert.Equal(HttpStatusCode.Created, (await payer.ApproveAsync(next, phone)).Status);
+
+        // Without Face ID, nothing on this phone pays any more, and the app hears it before anybody types an amount. The other phone goes on.
+        await payer.Browser.ApproveAsync("removePasskey", phone);
+        Assert.Equal(HttpStatusCode.NoContent, (await payer.Browser.SendAsync(HttpMethod.Delete, "/me/passkey")).Status);
+        Assert.Equal(("sign-in-again", "signInAgain"), await BeforePayingAsync(payer));
+        Assert.Equal((null, null), await BeforePayingAsync(other));
+
+        async Task<(string? Problem, string? Lock)> BeforePayingAsync(Person person) => (
+            (await person.PrepareAsync(recipient.Phone, 300)).Problem, (await person.Browser.GetAsync("/me")).Body.GetProperty("paymentLock").GetString());
+    }
+
     /// <summary>A counter that goes back would mean that somebody has copied the key. Paying and unlocking count together. One that always says zero is fine.</summary>
     [Fact]
     public async Task A_counter_that_counts_never_goes_back()

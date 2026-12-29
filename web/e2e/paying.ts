@@ -154,6 +154,22 @@ export async function upToPin(
   await pinIsWanted(page)
 }
 
+/** The button for Face ID on the page that approves a payment, and what its key on the pad of the PIN is called. */
+export const payByFace = (page: Page) =>
+  button(page, "ادفع ببصمة الوجه أو الإصبع")
+
+/** From Home to the button that asks the phone, for somebody who has Face ID on. */
+export async function upToFaceId(
+  page: Page,
+  to: Omit<Person, "page">,
+  amount: string,
+) {
+  await choosePerson(page, to)
+  await tapKeys(page, amount)
+  await button(page, "متابعة").tap()
+  await expect(payByFace(page)).toBeVisible()
+}
+
 /** The page that takes the PIN is there. The one before it has keys with the same digits. */
 export const pinIsWanted = (page: Page) =>
   expect(page.getByRole("group", { name: "اكتب رقمك السري" })).toBeVisible()

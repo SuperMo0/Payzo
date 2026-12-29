@@ -1,10 +1,20 @@
-import type { Page } from "@playwright/test"
+import { type CDPSession, expect, type Page } from "@playwright/test"
+import { tapPin } from "./customer.ts"
+
+/** The keys that a phone has, as Chrome plays it. */
+const keysOf = async (chrome: CDPSession, authenticatorId: string) =>
+  (await chrome.send("WebAuthn.getCredentials", { authenticatorId }))
+    .credentials
 
 /**
  * Gives this page's browser Face ID, as Chrome plays it for tests: it makes real keys and signs with them,
  * and the "face" is always the right one. Everything else is what Chrome does on a phone.
+ * @param keys What the phone has already.
  */
-export async function addFaceId(page: Page) {
+export async function addFaceId(
+  page: Page,
+  keys: Awaited<ReturnType<typeof keysOf>> = [],
+) {
   const chrome = await page.context().newCDPSession(page)
   await chrome.send("WebAuthn.enable")
   const { authenticatorId } = await chrome.send(
@@ -19,11 +29,17 @@ export async function addFaceId(page: Page) {
       },
     },
   )
+  for (const credential of keys)
+    await chrome.send("WebAuthn.addCredential", { authenticatorId, credential })
   return {
     /** The keys that this phone has. */
-    keys: async () =>
-      (await chrome.send("WebAuthn.getCredentials", { authenticatorId }))
-        .credentials,
+    keys: () => keysOf(chrome, authenticatorId),
+    /** Whether anybody answers the phone's question. If not, it stays open. */
+    isAnswered: (enabled: boolean) =>
+      chrome.send("WebAuthn.setAutomaticPresenceSimulation", {
+        authenticatorId,
+        enabled,
+      }),
     /** Somebody else looks at the phone from now on, or its owner again. */
     seesOwner: (isUserVerified: boolean) =>
       chrome.send("WebAuthn.setUserVerified", {
@@ -31,6 +47,26 @@ export async function addFaceId(page: Page) {
         isUserVerified,
       }),
   }
+}
+
+/** In Me, where Face ID stands with whether it is on. */
+export const faceIdRow = (page: Page) =>
+  page.getByRole("link", { name: "بصمة الوجه أو الإصبع" })
+
+/**
+ * Turns Face ID on in Me. They have to approve it, also if they have just signed up: only the page that
+ * they signed up in can do without, and this one is loaded anew.
+ */
+export async function turnFaceIdOn(page: Page) {
+  await page.goto("/me")
+  await faceIdRow(page).tap()
+  await page.getByRole("button", { name: "تفعيل" }).tap()
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "اكتب رقمك السري",
+  )
+  await tapPin(page)
+  await expect(faceIdRow(page)).toContainText("مفعّلة")
+  await expect(faceIdRow(page)).not.toContainText("غير")
 }
 
 /** The person closes the phone's question the next time it comes up. */
