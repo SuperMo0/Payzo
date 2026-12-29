@@ -51,23 +51,26 @@ public sealed class AccountNameTests(PayzoServer server) : PaymentsByHand(server
             Assert.Equal(new Report("false", "AC01", null, "the-question", "the-message", nobodys, "jasmine"), await AskForNameAsync(client, nobodys));
         }
 
-        await TellAsync("""{"tellsName":false}""");
+        await TellAsync(controls, number, """{"tellsName":false}""");
 
-        Assert.Equal(new Report("true", "NR01", null, "the-question", "the-message", number, "jasmine"), await AskForNameAsync(client, number));
+        Assert.Equal(new Report("true", null, null, "the-question", "the-message", number, "jasmine"), await AskForNameAsync(client, number));
         // Nobody else at this bank notices that.
         Assert.NotNull((await AskForNameAsync(client, await OpenAsync())).Name);
+    }
 
-        // And silence is neither of the two.
-        await TellAsync("""{"isSilent":true}""");
+    /// <summary>Whoever hears nothing must not believe that there is no such account.</summary>
+    [Fact]
+    public async Task A_bank_that_is_silent_about_an_account_says_nothing_about_its_name_either()
+    {
+        var port = TestBankServer.FreePort();
+        await using var bank = Bank.Another(settings: [Bank.ItsName, ("TestBank:ControlsPort", $"{port}")]);
+        using var client = bank.NewClient(Ours);
+        using var controls = new HttpClient { BaseAddress = new($"http://localhost:{port}/") };
+        var (number, token) = (await OpenAsync(), await TokenForNamesAsync(client));
+        await TellAsync(controls, number, """{"isSilent":true}""");
+
         using var enough = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-        var token = await TokenForNamesAsync(client);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SendAsync(client, token, Address, Asks, QuestionAbout(number), cancellationToken: enough.Token));
-
-        async Task TellAsync(string wish)
-        {
-            using var content = new StringContent(wish, Encoding.UTF8, "application/json");
-            Assert.Equal(HttpStatusCode.NoContent, (await controls.PostAsync($"accounts/jasmine/{number}", content, Cancelled)).StatusCode);
-        }
     }
 
     /// <summary>
@@ -101,6 +104,10 @@ public sealed class AccountNameTests(PayzoServer server) : PaymentsByHand(server
     [InlineData("<Othr><Id>111</Id></Othr></Id></Acct>", "<Othr><Id></Id></Othr></Id></Acct>")] // no number
     [InlineData("<Acct><Id><Othr><Id>111</Id></Othr></Id></Acct>", "")]
     [InlineData("<PtyAndAcctId><Acct>", "<PtyAndAcctId><Pty><Nm>سارة</Nm></Pty><Acct>")] // whether somebody has an account here is nobody's business
+    [InlineData("</Id></Acct>", "</Id><Nm>سارة</Nm></Acct>")] // the same: "true" would say to ISO that this name is right
+    [InlineData("</Id></Acct>", "</Id><Ccy>SYP</Ccy></Acct>")] // nobody would look at that, so nobody may believe that it counts
+    [InlineData("<Othr><Id>111</Id></Othr></Id></Acct>", "<Othr><Id>111</Id><Issr>somebody</Issr></Othr></Id></Acct>")]
+    [InlineData("<Acct><Id><Othr><Id>111</Id></Othr></Id></Acct>", "<Acct><Id><IBAN>SY4711100000000000000111</IBAN></Id></Acct>")] // Syria has none
     [InlineData("</Acct><Agt><FinInstnId><Othr><Id>jasmine</Id></Othr></FinInstnId></Agt>", "</Acct>")] // no bank
     [InlineData("</Acct><Agt><FinInstnId><Othr><Id>jasmine</Id>", "</Acct><Agt><FinInstnId><Othr><Id>elsewhere</Id>")] // one that isn't here
     [InlineData("</Vrfctn>", "</Vrfctn><Vrfctn><Id>2</Id><PtyAndAcctId><Acct><Id><Othr><Id>222</Id></Othr></Id></Acct></PtyAndAcctId></Vrfctn>")] // two at once
@@ -134,6 +141,32 @@ public sealed class AccountNameTests(PayzoServer server) : PaymentsByHand(server
 
     /// <summary>Not even an answer, then nothing that anybody could read, and then too much for ISO.</summary>
     public static TheoryData<string?> NoNames => new([null, "", "     ", "\n", "\u200F", "4417", new string('\u0633', 141)]);
+
+    /// <summary>
+    /// Whoever builds the other side reads the examples in ADR 0004. So its question gets its answer, but for the number and the time that each answer has of its
+    /// own.
+    /// </summary>
+    [Fact]
+    public async Task The_examples_in_the_decision_record_are_right()
+    {
+        var examples = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "docs", "0004-bank-connection.md")).Split("```xml").Skip(1).Select(rest => XElement.Parse(rest.Split("```")[0])).ToList();
+        Assert.Equal([Asks, Answers], examples.Select(one => one.Name.NamespaceName.Split(':')[^1]));
+        var (question, answer) = (examples[0], examples[1]);
+        XNamespace iso = answer.Name.Namespace;
+        await using var bank = BankWithCore(clock: null, right => new HasATroubledRegister(right, () => new(NameOutcome.Told, answer.Descendants(iso + "Nm").Single().Value)));
+        using var client = bank.NewClient(Ours);
+
+        var said = await SendAsync(client, await TokenForNamesAsync(client), Address, Asks, question.ToString(SaveOptions.DisableFormatting));
+
+        Assert.Equal(HttpStatusCode.OK, said.Http);
+        var read = XElement.Parse(said.Text!);
+        foreach (var own in (string[])["MsgId", "CreDtTm"])
+        {
+            read.Descendants(iso + "Assgnmt").Single().Element(iso + own)!.Value = answer.Descendants(iso + "Assgnmt").Single().Element(iso + own)!.Value;
+        }
+
+        Assert.Equal(answer.ToString(), read.ToString());
+    }
 
     /// <summary>Old systems have columns of a fixed width, and fill them up.</summary>
     [Fact]
@@ -179,6 +212,12 @@ public sealed class AccountNameTests(PayzoServer server) : PaymentsByHand(server
             Assert.Equal("payzo", partner); // a bank can count for each partner
             return says();
         }
+    }
+
+    private static async Task TellAsync(HttpClient controls, string number, string wish)
+    {
+        using var content = new StringContent(wish, Encoding.UTF8, "application/json");
+        Assert.Equal(HttpStatusCode.NoContent, (await controls.PostAsync($"accounts/jasmine/{number}", content, Cancelled)).StatusCode);
     }
 
     /// <summary>What the bank said, as somebody reads it who knows ISO's message and nothing of our code.</summary>

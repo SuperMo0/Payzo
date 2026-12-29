@@ -196,18 +196,62 @@ public sealed class TypedAccountTests(PayzoServer server)
         Assert.Equal("BadSeal", await stage.ReportsAsync(payment));
     }
 
-    /// <summary>A mistake of ours can't leave a payment of which nobody knows whom it is for.</summary>
+    /// <summary>
+    /// The bank doesn't tell the name. Then the end of the number stands where a name would, so that an app and a server that know nothing of such payments
+    /// never show an empty place. Newer ones find beside it that nobody has checked a name.
+    /// </summary>
+    [Fact]
+    public async Task Where_the_bank_told_no_name_the_payer_reads_the_end_of_the_number()
+    {
+        await using var stage = Stage.Build(server);
+        var (payer, account) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
+        var payment = await payer.PayAsync(account, 100);
+        await stage.TypeAccountAsync(payment, isNamed: false);
+        Assert.Equal("completed", await stage.TurnAsync(payment));
+
+        var end = $"•••• {account.AccountNumber[^4..]}";
+        Assert.Equal(end, TextOf((await payer.Browser.GetAsync($"/payments/{payment}")).Body, "person"));
+        Assert.Equal(end, TextOf(Assert.Single(await PaymentsOfAsync(payer)), "person"));
+        Assert.Equal(end, TextOf(Assert.Single((await payer.Browser.GetAsync("/recipients")).Body.GetProperty("people").EnumerateArray()), "name"));
+
+        // Nobody can make it look as if a bank had said that.
+        await stage.AskAsync($"update payments.records set name_is_checked = true where payment_id = '{payment}'");
+        Assert.Equal("unknown-payment", await payer.StateAsync(payment));
+    }
+
+    /// <summary>The release after this one writes who has paid beside what the recipient sees. This one can read that, and notices if somebody changes it.</summary>
+    [Fact]
+    public async Task What_the_next_release_writes_about_who_has_paid_is_read_and_checked()
+    {
+        await using var stage = Stage.Build(server);
+        var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
+        var payment = await payer.PayAsync(recipient, 100, "العشاء");
+        Assert.Equal("completed", await stage.TurnAsync(payment));
+        await stage.SayWhoPaidAsync(payment, recipient);
+
+        var seen = Assert.Single(await PaymentsOfAsync(recipient));
+        Assert.Equal(("in", "completed", payer.Name, "العشاء"), (TextOf(seen, "direction"), TextOf(seen, "state"), TextOf(seen, "person"), TextOf(seen, "note")));
+
+        await stage.AskAsync($"update payments.records set payer_id = customer_id where payer_id is not null and payment_id = '{payment}'");
+        Assert.Equal(("unknown-payment", "completed"), (await recipient.StateAsync(payment), await payer.StateAsync(payment)));
+    }
+
+    /// <summary>
+    /// A mistake of ours can't leave a payment of which nobody knows whom it is for. And an intent never says that an account that somebody has typed belongs to a
+    /// customer, because its payer can read it.
+    /// </summary>
     [Theory]
-    [InlineData("payments")]
-    [InlineData("intents")]
-    public async Task The_database_wants_to_know_whom_each_payment_is_for(string table)
+    [InlineData("payments", "recipient_id = null")]
+    [InlineData("intents", "recipient_id = null")]
+    [InlineData("intents", "to_account_lookup = 'typed'")]
+    public async Task The_database_wants_to_know_whom_each_payment_is_for(string table, string change)
     {
         await using var stage = Stage.Build(server);
         var (payer, recipient) = (await stage.NewPersonAsync(), await stage.NewPersonAsync());
         await payer.PayAsync(recipient, 100);
         var payerId = await stage.IdOfAsync(payer);
 
-        var error = await Assert.ThrowsAsync<PostgresException>(() => stage.AskAsync($"update payments.{table} set recipient_id = null where customer_id = '{payerId}'"));
+        var error = await Assert.ThrowsAsync<PostgresException>(() => stage.AskAsync($"update payments.{table} set {change} where customer_id = '{payerId}'"));
 
         Assert.Equal((PostgresErrorCodes.CheckViolation, $"ck_{table}_recipient"), (error.SqlState, error.ConstraintName));
     }
