@@ -50,9 +50,8 @@ internal sealed class PaymentSignatures(
             return null;
         }
 
-        var random = RandomNumberGenerator.GetBytes(RandomBytes);
-        var salt = Base64Url.EncodeToString(random);
-        byte[] challenge = [.. random, .. HashOf(subject, salt)];
+        var salt = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
+        byte[] challenge = [.. RandomNumberGenerator.GetBytes(RandomBytes), .. HashOf(subject, salt)];
         await notes.KeepAsync(ChallengeFor(subject), JsonSerializer.Serialize(new Question(challenge, salt)), securityStamp);
         // This phone has the key itself. Without saying so, a browser could also offer to use another one.
         var key = new PublicKeyCredentialDescriptor(PublicKeyCredentialType.PublicKey, passkey.CredentialId, [AuthenticatorTransport.Internal]);
