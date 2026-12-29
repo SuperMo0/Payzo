@@ -86,7 +86,7 @@ function Preview({ payment, payer }: ReceiptProps) {
 
 /** Everything on it. Not the note, and nothing about a bank: it goes to people whom that is no business of. */
 function useReceipt(
-  { person, amount, amountBack, at, backAt, number, state }: PaymentDetails,
+  { person, amount, amountBack, at, number, state }: PaymentDetails,
   payer: string,
 ): Receipt {
   const { t } = useTranslation()
@@ -124,9 +124,7 @@ function useReceipt(
       { name: t("outcome.facts.when"), value: date(at) },
       {
         name: t("receipt.back"),
-        value: back
-          ? [`${back.number} ${back.sign}`, date(backAt ?? "")].filter(Boolean)
-          : [],
+        value: back ? [`${back.number} ${back.sign}`] : [],
       },
       {
         name: t("outcome.facts.number"),

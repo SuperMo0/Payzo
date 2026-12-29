@@ -20,7 +20,7 @@ export function kindOf(
     case "completed":
       return !amountBack
         ? "received"
-        : amountBack < amount
+        : amountBack <= amount
           ? "partLeft"
           : "allLeft"
     case "settled":

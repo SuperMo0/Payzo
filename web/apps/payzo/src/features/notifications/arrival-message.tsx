@@ -60,7 +60,7 @@ export function show(news: News[], isMore: boolean, router: RegisteredRouter) {
   const { kind, payment, person, amount, paymentAmount } = shown[0]!
   const others = shown.length - 1
   /** Two parts of one payment are two pieces of news, and stand on the same page. */
-  const isOnePayment = shown.every((one) => one.payment === payment)
+  const isOnePayment = others === 0
   const look = useLook.getState()
   showMoney({
     icon: signOf(kind),
