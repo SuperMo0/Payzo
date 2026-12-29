@@ -18,7 +18,7 @@ partner ──────────┘                                   asks
 |---|---|---|
 | `FindPersonAsync(link)` | Name, phone number, birthday if the bank shares it, account number | Find somebody without a link |
 | `ReadBalanceAsync(link)` | What can be spent now | Read an account without a link |
-| `FindNameAsync(account number)` | Whose account it is: the full name, or the part of it that the bank wants to show. It needs no link | Say anything else about the account |
+| `FindNameAsync(account number)` | Whose account it is: the full name, or the part of it that the bank wants to show. Or that you don't say the name, or that there is no such account. It needs no link | Say anything else about the account. Say "no such account" when your system didn't answer |
 | `BookAsync(order)` | Moves money once, to an account at this bank or another one, and stores the partner and its reference in the same step | Move it again for a reference of this partner that it knows, or after the time that the order names. Give an answer that isn't certain |
 | `FindBookingAsync(partner, reference)` | What left or arrived at this bank for this partner with this reference, whether you know that it has arrived, and what has come back of it. Remembers it for at least 90 days, also after the link has ended | Say "nothing" when your system didn't answer. Say that it has arrived when you only know that it left |
 | `ListDayAsync(day)` | Everything booked through the gateway that day, and each earlier payment of which something came back that day. The gateway asks for it every five minutes if a partner has a `MessagesAddress` (below) | Leave out what came back |
@@ -55,6 +55,10 @@ The gateway can be reached from outside, so think of the day when somebody break
 ## Paying, and asking how it stands
 
 A partner orders a payment with the token of the person who pays. For asking afterwards it has a token of its own, which it gets with its certificate and which stands for no person, because a person can end the link at any time. That token opens nothing else, and only payments that this partner has sent.
+
+**Whose account a number is,** a partner asks with `acmt.023` at `/account-name`, for somebody who wants to pay into it. You answer with `FindNameAsync`, and the gateway says it with `acmt.024`. The owner may never have heard of the partner, so you decide what a payer may see. If you don't tell the name, the payer reads that nobody has checked it. For this the partner has another token of its own, which opens nothing but this question.
+
+**Count these questions in your core system, and stop at a number that is normal for you.** Whoever breaks into a partner, or into this gateway, could otherwise go through your account numbers one after the other and collect the names. A partner should have limits of its own, but don't rely on them. The gateway has none.
 
 An order can also bring what the person's phone signed when they approved it, in the claim `approval` beside the message. The gateway doesn't look at that yet, and doesn't keep it. How you check it, with an example to try your own program on, is in `docs/adr/0004-bank-connection.md` under "The approval goes to the bank as proof".
 
@@ -119,4 +123,4 @@ Customers and partners' servers come in through different addresses. The second 
 
 ## What it writes down
 
-The gateway's database has the partners, what customers agreed to, the tokens it gave out, and the payments that partners ordered. Those stay for good, with both account numbers and the amount encrypted. It never holds a name. An answer, for example with a balance, stays for about ten minutes and encrypted, so that the same question gets the same answer when the first one got lost. What a partner asked for stays there for about a day, encrypted, and has the phone number in it. What the gateway tells partners by itself stays for two weeks, encrypted, because it has an account number and an amount in it. Its log says which partner ordered or asked about which payment, and has none of these either, as long as the category `OpenIddict` stays at `Warning`: below that, it writes down what partners ask.
+The gateway's database has the partners, what customers agreed to, the tokens it gave out, and the payments that partners ordered. Those stay for good, with both account numbers and the amount encrypted. An answer, for example with a balance or a name, stays for about ten minutes and encrypted, so that the same question gets the same answer when the first one got lost. What a partner asked for stays there for about a day, encrypted, and has the phone number in it. What the gateway tells partners by itself stays for two weeks, encrypted, because it has an account number and an amount in it. That is the only time that it holds a name. Its log says which partner ordered or asked about which payment, and that one asked for a name at a bank, and has none of these either, as long as the category `OpenIddict` stays at `Warning`: below that, it writes down what partners ask.

@@ -16,7 +16,7 @@ Payzo isn't a bank, so it uses the messages between a customer and a bank (`pain
 | Hear by itself that something happened to a payment | `camt.054`, `pain.002` |
 | Ask for a recall, and get the answer | `camt.055`, then `camt.029` |
 | Read a balance | `camt.060`, then `camt.052` |
-| Find the name for an account number | `acmt.023`, then `acmt.024` |
+| Find the name for an account number (see below) | `acmt.023`, then `acmt.024` |
 | Compare with the bank's books | `camt.053` for a finished day, `camt.052` for today |
 
 - **Asking how a payment stands.** We found no ISO message for a customer who asks that (`pacs.028` is between banks). So our question is a signed JWT with the payment's two references. The bank's signed answer has the status now and the lines it booked for this payment, or says that it doesn't know the reference. It names the question's `jti`, and counts only as the reply to that question. Both are JSON (`src/BankMessages/PaymentQuestions.cs`), and the answer has the two ISO messages in it as text.
@@ -88,12 +88,30 @@ Payzo tries again after one or two minutes, then waits a minute, two, four and s
 
 **For asking how a payment stands, Payzo has a token of its own.** The person's token would be the wrong one: they can end the link while a payment is on its way, and then nobody could ask any more whether the money has left. So the gateway gives Payzo a token that stands for no person (OAuth's client credentials, RFC 6749, section 4.4). It is kept narrow:
 
-- It has one permission, `payment-status`, and opens one address. It reads no balance and no name, and moves no money. A person's token doesn't open that address, and no person can give this permission.
+- It has one permission, `payment-status`, and opens one address. It reads no balance and no name, and moves no money. For names there is another one, and no token has both. A person's token doesn't open that address, and no person can give this permission.
 - It answers only about payments that this partner has sent, and only if both references are right. So it names no account number that the partner didn't write itself. For everything else the answer is "I don't know it", the same for a reference that never was and for one of another partner.
 - Like every token it is bound to Payzo's certificate and lasts for five minutes, and each question is signed as well.
 - The gateway's log and Payzo's say each time which of the two kinds of token was used.
 
 The recipient's bank answers in the same way what arrived. Our gateway knows a payment there only if it was sent through the same gateway, as with the two test banks. A bank with a gateway of its own never saw the order. What it needs to be sure who is asking comes with the first such bank (#59).
+
+**Whose account a number is, Payzo asks with a second token of its own.** Somebody types the number of an account at any bank, and has to see the name before they pay. No token of a person fits: the payer's own bank is often another one, and the owner may never have heard of Payzo. So the gateway has one more permission, `account-name`, for a token that stands for no person either.
+
+- It opens one address, `/account-name`, and gets a name or nothing. It never comes together with `payment-status`, no person can give it, and it is bound to Payzo's certificate and lasts for five minutes, like the others.
+- **The question** is an `acmt.023` with the number and the bank of exactly one account. With a name in it, it is refused: whether a certain person has an account there is nobody's business.
+- **The answer** is an `acmt.024` with three ways to end. Each repeats the account, the bank and both numbers of the question.
+
+| The bank | `Vrfctn` | And |
+|---|---|---|
+| says the name | `true` | `UpdtdPtyAndAcctId/Pty/Nm` |
+| has the account, and doesn't say whose it is | `true` | the reason `NR01` |
+| has no such account | `false` | the reason `AC01` |
+
+- **No answer is none of the three.** Whoever hears nothing doesn't know whether there is such an account.
+- The reasons are from ISO's `ExternalVerificationReason1Code`, in the list of the third quarter of 2026. Both messages are in the version that ISO names there as the newest.
+- The gateway has no limit for these questions, and its README asks the bank for one.
+
+**Only the bank's side is built,** with the test bank. Payzo doesn't ask yet: that comes with #38, and so do Payzo's own limits.
 
 **Approving again at the bank** (forgotten PIN, lifting a freeze) is a new request with `max_age=0`. `auth_time` can't be earlier than the moment Payzo started the request (10 seconds for clocks that differ), and `sub` has to be the same person. So an old approval proves nothing.
 
