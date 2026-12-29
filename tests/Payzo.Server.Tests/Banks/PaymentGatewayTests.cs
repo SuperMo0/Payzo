@@ -342,6 +342,8 @@ public sealed class PaymentGatewayTests(PayzoServer server) : PaymentsByHand(ser
     [InlineData("openid")]
     [InlineData("payment-status account")]
     [InlineData("payment-status payments")]
+    [InlineData("account-name account")]
+    [InlineData("account-name payment-status")] // each question has a token of its own
     [InlineData(null)]
     public async Task Without_a_person_a_partner_gets_no_other_permission(string? scope)
     {

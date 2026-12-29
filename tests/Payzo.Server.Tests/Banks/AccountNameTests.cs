@@ -1,0 +1,166 @@
+using System.Net;
+using System.Xml.Linq;
+using BankMessages;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Payzo.Server.Tests.Accounts;
+using static Payzo.Server.Tests.Banks.Partner;
+
+namespace Payzo.Server.Tests.Banks;
+
+/// <summary>
+/// Whoever pays an account number wants to see whose it is. A partner asks the bank that with <c>acmt.023</c>, and the bank answers with <c>acmt.024</c>:
+/// a name, or that it doesn't say the name, or that there is no such account.
+/// </summary>
+public sealed class AccountNameTests(PayzoServer server) : PaymentsByHand(server)
+{
+    private const string Address = "account-name";
+    internal const string Asks = "acmt.023.001.04";
+    private const string Answers = "acmt.024.001.04";
+
+    private static CancellationToken Cancelled => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData("jasmine")]
+    [InlineData("cloud")]
+    public async Task The_bank_says_whose_account_a_number_is(string bank)
+    {
+        using var client = Bank.NewClient(Ours);
+        var number = await OpenAsync(bank);
+        var name = await Server.AskAsync($"select name from core.accounts join core.people on id = person_id where number = '{number}'", "test_bank_core");
+
+        var said = await AskForNameAsync(client, number, bank);
+
+        Assert.Equal(new Report("true", null, name, "the-question", "the-message", number, bank), said);
+    }
+
+    [Fact]
+    public async Task A_number_that_nobody_has_is_another_answer_than_a_name_that_the_bank_keeps_to_itself()
+    {
+        var port = TestBankServer.FreePort();
+        await using var bank = Bank.Another(settings: [Bank.ItsName, ("TestBank:ControlsPort", $"{port}")]);
+        using var client = bank.NewClient(Ours);
+        using var controls = new HttpClient { BaseAddress = new($"http://localhost:{port}/") };
+        var (number, elsewhere) = (await OpenAsync(), await OpenAsync("cloud"));
+
+        // The last one is the bank's own account, where test money comes from. Nobody can pay into that.
+        foreach (var nobodys in (string[])["000", elsewhere, "TEST-MONEY"])
+        {
+            Assert.Equal(new Report("false", "AC01", null, "the-question", "the-message", nobodys, "jasmine"), await AskForNameAsync(client, nobodys));
+        }
+
+        using var wish = new StringContent("""{"tellsName":false}""", System.Text.Encoding.UTF8, "application/json");
+        Assert.Equal(HttpStatusCode.NoContent, (await controls.PostAsync($"accounts/jasmine/{number}", wish, Cancelled)).StatusCode);
+
+        Assert.Equal(new Report("true", "NR01", null, "the-question", "the-message", number, "jasmine"), await AskForNameAsync(client, number));
+        // Nobody else at this bank notices that.
+        Assert.NotNull((await AskForNameAsync(client, await OpenAsync())).Name);
+    }
+
+    /// <summary>
+    /// Payzo has two tokens of its own, each for one question. Whoever steals the one learns nothing with it that the other one opens, and no person can
+    /// give either of them.
+    /// </summary>
+    [Fact]
+    public async Task The_token_for_names_opens_nothing_else_and_no_other_token_opens_names()
+    {
+        using var client = Bank.NewClient(Ours);
+        var payer = await LinkAsync(client);
+        var names = await TokenForNamesAsync(client);
+
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(client, HttpMethod.Get, "userinfo", names));
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(client, HttpMethod.Post, "phone-match", names));
+        foreach (var (address, kind) in ((string, string)[])[("payments", Orders), ("payment-status", Questions), ("balance", "camt.060.001.05")])
+        {
+            Assert.Equal((address, HttpStatusCode.Forbidden), (address, (await SendAsync(client, names, address, kind, "anything")).Http));
+        }
+
+        foreach (var other in (string[])[payer.Token, (await OwnTokenAsync(client)).Token!])
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(client, other, Address, Asks, QuestionAbout(payer.Account))).Http);
+        }
+
+        using var stranger = Bank.NewClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(stranger, names, Address, Asks, QuestionAbout(payer.Account))).Http);
+    }
+
+    [Theory]
+    [InlineData("<Othr><Id>111</Id></Othr></Id></Acct>", "<Othr><Id></Id></Othr></Id></Acct>")] // no number
+    [InlineData("<Acct><Id><Othr><Id>111</Id></Othr></Id></Acct>", "")]
+    [InlineData("<Acct><Id><Othr><Id>111</Id></Othr></Id></Acct>", "<Pty><Nm>سارة</Nm></Pty>")] // whether somebody has an account here is nobody's business
+    [InlineData("</Acct><Agt><FinInstnId><Othr><Id>jasmine</Id></Othr></FinInstnId></Agt>", "</Acct>")] // no bank
+    [InlineData("</Acct><Agt><FinInstnId><Othr><Id>jasmine</Id>", "</Acct><Agt><FinInstnId><Othr><Id>elsewhere</Id>")] // one that isn't here
+    [InlineData("</Vrfctn>", "</Vrfctn><Vrfctn><Id>2</Id><PtyAndAcctId><Acct><Id><Othr><Id>222</Id></Othr></Id></Acct></PtyAndAcctId></Vrfctn>")] // two at once
+    [InlineData("IdVrfctnReq", "IdVrfctnRpt")]
+    [InlineData("<Document", "<!DOCTYPE a [<!ENTITY b SYSTEM \"file:///etc/passwd\">]><Document")]
+    public async Task A_question_that_is_not_about_one_account_here_is_refused(string part, string instead)
+    {
+        using var client = Bank.NewClient(Ours);
+        var question = QuestionAbout("111");
+        Assert.Contains(part, question, StringComparison.Ordinal);
+        var token = await TokenForNamesAsync(client);
+
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, token, Address, Asks, question)).Http);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(client, token, Address, Asks, question.Replace(part, instead, StringComparison.Ordinal))).Http);
+    }
+
+    /// <summary>The bank's customer has never agreed that anything about them stays anywhere. So the gateway keeps it as short and as well as an answer about a balance.</summary>
+    [Fact]
+    public async Task Neither_the_number_nor_the_name_stays_readable_in_the_gateway()
+    {
+        var log = new LogLines();
+        await using var bank = Bank.Another(services: services => services.AddSingleton<ILoggerProvider>(log), settings: [Bank.ItsName, ("Logging:LogLevel:Default", "Information")]);
+        using var client = bank.NewClient(Ours);
+        var (number, token) = (await OpenAsync(), await TokenForNamesAsync(client));
+        var payload = PayloadOf(QuestionAbout(number));
+        var signed = await SignAsync(Asks, payload);
+
+        var first = await SendSignedAsync(client, token, Address, signed, $"{payload["jti"]}");
+        var name = Read(first).Name;
+        Assert.NotNull(name);
+        Assert.Equal(first, await SendSignedAsync(client, token, Address, signed, $"{payload["jti"]}")); // it got lost on the way, so it is the same one again
+
+        var kept = await Server.AskAsync($"select row_to_json(one)::text from gateway.given_answers one where question_id = '{payload["jti"]}'", "test_bank_gateway");
+        Assert.Contains($"{payload["jti"]}", kept, StringComparison.Ordinal);
+        Assert.Contains(log.All, line => line.Contains("whose account a number is", StringComparison.Ordinal));
+        foreach (var secret in (string[])[number, name])
+        {
+            Assert.DoesNotContain(secret, kept, StringComparison.Ordinal);
+            Assert.DoesNotContain(log.All, line => line.Contains(secret, StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>What the bank said, as somebody reads it who knows ISO's message and nothing of our code.</summary>
+    private sealed record Report(string? IsRight, string? Reason, string? Name, string? Question, string? Message, string? Account, string? Bank);
+
+    private async Task<Report> AskForNameAsync(HttpClient client, string number, string bank = "jasmine")
+    {
+        var answer = await SendAsync(client, await TokenForNamesAsync(client), Address, Asks, QuestionAbout(number, bank));
+        Assert.Equal(HttpStatusCode.OK, answer.Http);
+        return Read(answer);
+    }
+
+    private static async Task<string> TokenForNamesAsync(HttpClient client)
+    {
+        var (error, token) = await OwnTokenAsync(client, "account-name");
+        Assert.Null(error);
+        return token!;
+    }
+
+    private static Report Read(BankAnswer answer)
+    {
+        var message = IsoMessages.Read(Answers, answer.Text!); // it fits ISO's schema
+        XNamespace iso = $"urn:iso:std:iso:20022:tech:xsd:{Answers}";
+        var report = Assert.Single(message.Elements(iso + "Rpt"));
+        return new(
+            Find(report, "Vrfctn"), Find(report, "Rsn", "Cd"), Find(report, "UpdtdPtyAndAcctId", "Pty", "Nm"), Find(report, "OrgnlId"), Find(message, "OrgnlAssgnmt", "MsgId"),
+            Find(report, "OrgnlPtyAndAcctId", "Acct", "Id", "Othr", "Id"), Find(report, "OrgnlPtyAndAcctId", "Agt", "FinInstnId", "Othr", "Id"));
+
+        string? Find(XElement start, params string[] path) => path.Aggregate((XElement?)start, (place, name) => place?.Element(iso + name))?.Value;
+    }
+
+    internal static string QuestionAbout(string number, string bank = "jasmine") =>
+        $"""
+        <Document xmlns="urn:iso:std:iso:20022:tech:xsd:{Asks}"><IdVrfctnReq><Assgnmt><MsgId>the-message</MsgId><CreDtTm>{DateTimeOffset.UtcNow:yyyy-MM-ddTHH:mm:ssZ}</CreDtTm><Assgnr><Pty/></Assgnr><Assgne><Agt><FinInstnId><Othr><Id>{bank}</Id></Othr></FinInstnId></Agt></Assgne></Assgnmt><Vrfctn><Id>the-question</Id><PtyAndAcctId><Acct><Id><Othr><Id>{number}</Id></Othr></Id></Acct><Agt><FinInstnId><Othr><Id>{bank}</Id></Othr></FinInstnId></Agt></PtyAndAcctId></Vrfctn></IdVrfctnReq></Document>
+        """;
+}

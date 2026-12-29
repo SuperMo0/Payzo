@@ -164,6 +164,34 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         Assert.Equal((2, 3), (phoneOfPayer.Got.Length, phone.Got.Length));
     }
 
+    /// <summary>
+    /// Somebody typed the number of an account (#38). If its owner isn't on Payzo, there is nobody to tell, and the payer hears what concerns them all the
+    /// same. If the owner is, they hear of their money like everybody else.
+    /// </summary>
+    [Fact]
+    public async Task Of_money_for_a_typed_account_only_its_owner_hears_if_they_are_on_Payzo()
+    {
+        var (payer, account) = (await _stage.NewPersonAsync(), await _stage.NewPersonAsync("cloud"));
+        var (phoneOfPayer, phone) = (await _stage.SwitchOnAsync(payer), await _stage.SwitchOnAsync(account));
+        var payment = await payer.PayAsync(account, 75_000);
+        var owner = Guid.Parse(await _stage.AskAsync($"select recipient_id from payments.payments where id = '{payment}'"));
+        await _stage.TypeAccountAsync(payment);
+
+        await _stage.StepAsync(payment, PaymentState.Completed);
+        await _stage.IsHandledAsync(payment);
+        await _stage.GoesBackAsync(payment, 30_000);
+        await _stage.IsBackHandledAsync(payment);
+
+        Assert.Equal($"https://payzo.example/activity/{payment}", TextIn(Assert.Single(await WorkerStage.GotAsync(phoneOfPayer)), "navigate"));
+        Assert.Empty(phone.Got);
+
+        var theirs = await payer.PayAsync(account, 50_000);
+        await _stage.TypeAccountAsync(theirs, owner);
+        await _stage.StepAsync(theirs, PaymentState.Completed);
+
+        Assert.Equal($"https://payzo.example/activity/{theirs}", TextIn(Assert.Single(await WorkerStage.GotAsync(phone)), "navigate"));
+    }
+
     /// <summary>Money that comes back belongs to "money comes back", and money that leaves again to "money arrives", as when a whole payment comes back.</summary>
     [Fact]
     public async Task What_comes_back_after_the_end_follows_the_same_choices()
