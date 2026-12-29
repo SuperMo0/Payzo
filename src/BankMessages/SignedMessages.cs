@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -10,6 +11,24 @@ namespace BankMessages;
 /// <param name="Receiver">For whom it is (<c>aud</c>).</param>
 /// <param name="AnswerTo">The <paramref name="Id"/> of the question, if this is an answer.</param>
 public sealed record Envelope(string Kind, string Id, string Sender, string Receiver, string? AnswerTo = null);
+
+/// <summary>
+/// What shows a bank that the payer has approved an order themselves: what their phone signed after Face ID or a fingerprint. ISO has no room for it, so
+/// it travels beside the order. All but the last three have the names and the form of the W3C (Web Authentication, level 3), in base64url.
+/// </summary>
+/// <param name="Id">What the phone calls its key.</param>
+/// <param name="PublicKey">The key that checks the signature. A bank that wants to be sure compares it with one that it has from another day.</param>
+/// <param name="ClientDataJSON">What the phone was asked, with the challenge in it. That ends with the hash of what was approved.</param>
+/// <param name="AuthenticatorData">What the phone says about itself, such as whether it has checked the person.</param>
+/// <param name="Signature">Over the two before it.</param>
+/// <param name="Salt">Belongs into the text that is hashed.</param>
+/// <param name="Until">When nobody could approve the payment any more, such as 2026-12-29T13:05:12Z. It belongs into that text too.</param>
+/// <param name="Fee">What the payer pays on top, such as 0.00. It belongs into that text too.</param>
+public sealed record PayerApproval(string Id, string PublicKey, string ClientDataJSON, string AuthenticatorData, string Signature, string Salt, string Until, string Fee)
+{
+    /// <summary>Nothing of it, so that it can't end up in a log by accident.</summary>
+    public override string ToString() => "****";
+}
 
 /// <param name="Text">The ISO message, not checked yet.</param>
 /// <param name="AnswerTo">The number of the question, if this is an answer.</param>
@@ -39,9 +58,12 @@ public sealed class SignedMessages(TimeProvider time)
 
     private const string TextClaim = "message";
     private const string AnswerToClaim = "in_reply_to";
+    private const string ApprovalClaim = "approval";
 
     /// <summary>What the type of every message ends with (RFC 8725, section 3.11).</summary>
     private const string Ending = "+jwt";
+
+    private static readonly JsonSerializerOptions AsTheW3CWritesIt = new(JsonSerializerDefaults.Web);
 
     private static readonly JsonWebTokenHandler Handler = new() { SetDefaultTimesOnTokenCreation = false, MapInboundClaims = false };
 
@@ -67,7 +89,8 @@ public sealed class SignedMessages(TimeProvider time)
     }
 
     /// <param name="notAfter">When the message must not count any more, if that is earlier than usual.</param>
-    public string Sign(Envelope envelope, string text, SecurityKey key, DateTimeOffset? notAfter = null)
+    /// <param name="approval">What the payer's phone signed. Only an order has it. Whoever doesn't know it can read the message all the same.</param>
+    public string Sign(Envelope envelope, string text, SecurityKey key, DateTimeOffset? notAfter = null, PayerApproval? approval = null)
     {
         var now = time.GetUtcNow().UtcDateTime;
         var usual = now + CountsFor;
@@ -75,6 +98,11 @@ public sealed class SignedMessages(TimeProvider time)
         if (envelope.AnswerTo is { } question)
         {
             claims[AnswerToClaim] = question;
+        }
+
+        if (approval is not null)
+        {
+            claims[ApprovalClaim] = JsonSerializer.SerializeToElement(approval, AsTheW3CWritesIt);
         }
 
         return Handler.CreateToken(new SecurityTokenDescriptor

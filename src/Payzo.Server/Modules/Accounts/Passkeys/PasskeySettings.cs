@@ -23,11 +23,13 @@ internal sealed partial class PasskeySettings
     /// Whether this page may ask for a passkey: only our own, over HTTPS, and not inside another page. By default, Identity
     /// compares it with the request's <c>Origin</c> header, which a false page between the person and us could set.
     /// </summary>
-    public bool IsOurs(PasskeyOriginValidationContext page) =>
-        !page.CrossOrigin
-        && (Domain == OwnComputer
-            ? Uri.TryCreate(page.Origin, UriKind.Absolute, out var address) && address.Host == OwnComputer
-            : page.Origin == $"https://{Domain}");
+    public bool IsOurs(PasskeyOriginValidationContext page) => !page.CrossOrigin && IsOurs(page.Origin);
+
+    /// <summary>The same, where somebody else looks whether it is inside another page.</summary>
+    /// <param name="page">Such as <c>https://payzo.example</c>.</param>
+    public bool IsOurs(string page) => Domain == OwnComputer
+        ? Uri.TryCreate(page, UriKind.Absolute, out var address) && address.Host == OwnComputer
+        : page == $"https://{Domain}";
 
     internal sealed class Validator(IHostEnvironment environment) : IValidateOptions<PasskeySettings>
     {
@@ -63,5 +65,6 @@ internal static class PasskeyExtensions
         });
         services.AddScoped<IPasskeyHandler<Customer>, PasskeyHandler<Customer>>();
         services.AddScoped<PasskeyCeremonies>();
+        services.AddScoped<PaymentSignatures>();
     }
 }

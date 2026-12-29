@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Payzo.Server.Modules.Banks.Contracts;
 
 namespace Payzo.Server.Modules.Accounts.Contracts;
 
@@ -42,12 +43,17 @@ public sealed record ApprovalSubject
     /// <param name="addressHash">Stands for the address, which nobody may read here: this gets into the log.</param>
     public static ApprovalSubject ReceiptsTo(string addressHash) => new($"receipts-to/{addressHash}");
 
-    /// <summary>One payment, as its intent says it: this account, this recipient and this amount.</summary>
-    /// <param name="intent">The id of the payment intent. What it says must not change afterwards (<c>money.md</c>).</param>
-    public static ApprovalSubject Payment(Guid intent) => new($"payment/{intent}") { IsPayment = true };
+    /// <summary>One payment, as its intent says it. It is another subject as soon as anything about the payment is different.</summary>
+    /// <param name="intent">The id of the payment intent.</param>
+    /// <param name="terms">What the person approves, from the intent that the server has saved and never from a request.</param>
+    internal static ApprovalSubject Payment(Guid intent, PaymentTerms terms) => new($"payment/{intent}") { Terms = terms };
 
     /// <summary>Whether money moves. Five wrong PINs lock that, wherever they were typed.</summary>
-    public bool IsPayment { get; private init; }
+    [MemberNotNullWhen(true, nameof(Terms))]
+    public bool IsPayment => Terms is not null;
+
+    /// <summary>What the phone signs, if this is a payment. It never gets into a log: that has only the id.</summary>
+    internal PaymentTerms? Terms { get; private init; }
 
     /// <summary>
     /// Whether the PIN approves this also on a phone that has used up its tries. If nobody says so, it doesn't: somebody
@@ -70,10 +76,14 @@ public sealed class Approval
     private readonly ApprovalSubject _subject;
 
     /// <summary>Only what has checked a proof makes one. <c>ApprovalTests</c> looks through the whole server for others.</summary>
-    internal Approval(ApprovalSubject subject, string securityStamp, ApprovedWith? with = null) => (_subject, SecurityStamp, With) = (subject, securityStamp, with);
+    internal Approval(ApprovalSubject subject, string securityStamp, ApprovedWith? with = null, PasskeyProof? passkey = null) =>
+        (_subject, SecurityStamp, With, Passkey) = (subject, securityStamp, with, passkey);
 
     /// <summary>What the person showed. The bank and the audit log hear it. Null if they showed it with an earlier request, which no payment does.</summary>
     public ApprovedWith? With { get; }
+
+    /// <summary>What shows it to somebody else, if a payment was approved with a passkey.</summary>
+    internal PasskeyProof? Passkey { get; }
 
     /// <summary>Identity changes this with every new PIN, so it says with which PIN the approval was given.</summary>
     internal string SecurityStamp { get; }
@@ -87,6 +97,10 @@ public sealed class Approval
         }
     }
 }
+
+/// <param name="Id">Our own id of the passkey, for the audit log. It says nothing about the phone.</param>
+/// <param name="Signed">For the bank.</param>
+internal sealed record PasskeyProof(Guid Id, SignedApproval Signed);
 
 /// <summary>What shows that it was the person.</summary>
 public enum ApprovedWith

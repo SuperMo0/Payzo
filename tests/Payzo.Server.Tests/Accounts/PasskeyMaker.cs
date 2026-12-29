@@ -35,10 +35,31 @@ public sealed class PasskeyMaker : IDisposable
     /// <summary>Whether another page shows ours inside of it.</summary>
     public bool IsInsideAnotherPage { get; set; }
 
+    /// <summary>What the browser says it was asked to do: <c>webauthn.get</c>, unless somebody uses what was signed for something else.</summary>
+    public string? SaysItDid { get; set; }
+
     /// <summary>Whom the phone says the key belongs to. By default, whoever it was made for.</summary>
     public string? SaysItBelongsTo { get; set; }
 
     public string IdText => Base64Url.EncodeToString(Id);
+
+    /// <summary>Whether the phone says that other phones of its owner can have the key too. It never changes for a key.</summary>
+    public bool CanBeShared { get; set; } = true;
+
+    /// <summary>What the browser adds to what the phone signs. The W3C lets it add anything.</summary>
+    public string? BrowserAdds { get; set; }
+
+    /// <summary>
+    /// Whether it says that its key is of the kind from before Web Authentication (<c>appid</c>), which belonged to an address and not to a domain. Nobody signs
+    /// that, so anybody can say it.
+    /// </summary>
+    public bool SaysItsKeyIsOfTheOldKind { get; set; }
+
+    /// <summary>The public half, for somebody who checks a signature without the server.</summary>
+    public ECDsa PublicKey => ECDsa.Create(_key.ExportParameters(includePrivateParameters: false));
+
+    /// <summary>The same as the W3C writes it down (COSE, RFC 9053).</summary>
+    public byte[] PublicKeyBytes => NewKey()[(16 + 2 + Id.Length)..];
 
     public byte[] PublicPoint => _key.ExportParameters(includePrivateParameters: false).Q.X!;
 
@@ -75,7 +96,7 @@ public sealed class PasskeyMaker : IDisposable
     /// <summary><c>navigator.credentials.get()</c></summary>
     public object Use(JsonElement options)
     {
-        var clientData = ClientData("webauthn.get", options);
+        var clientData = ClientData(SaysItDid ?? "webauthn.get", options);
         var phoneData = PhoneData(hasKey: false);
         var signature = _key.SignData(
             [.. phoneData, .. SHA256.HashData(clientData)], HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
@@ -84,7 +105,8 @@ public sealed class PasskeyMaker : IDisposable
             id = IdText,
             rawId = IdText,
             type = "public-key",
-            clientExtensionResults = new { },
+            clientExtensionResults = new { appid = SaysItsKeyIsOfTheOldKind },
+            extensions = new { appid = SaysItsKeyIsOfTheOldKind }, // the same, as it was called once
             response = new
             {
                 clientDataJSON = Base64Url.EncodeToString(clientData),
@@ -95,21 +117,38 @@ public sealed class PasskeyMaker : IDisposable
         };
     }
 
+    /// <summary>The same phone with the same key, that does something in another way. This one stays as it is.</summary>
+    public PasskeyMaker But(Action<PasskeyMaker> change)
+    {
+        var other = (PasskeyMaker)MemberwiseClone();
+        change(other);
+        return other;
+    }
+
     public void Dispose() => _key.Dispose();
 
-    private byte[] ClientData(string type, JsonElement options) => JsonSerializer.SerializeToUtf8Bytes(new
+    private byte[] ClientData(string type, JsonElement options)
     {
-        type,
-        challenge = options.GetProperty("challenge").GetString(),
-        origin = Origin,
-        crossOrigin = IsInsideAnotherPage,
-    });
+        var said = new Dictionary<string, object?>
+        {
+            ["type"] = type,
+            ["challenge"] = options.GetProperty("challenge").GetString(),
+            ["origin"] = Origin,
+            ["crossOrigin"] = IsInsideAnotherPage,
+        };
+        if (BrowserAdds is not null)
+        {
+            said["added"] = BrowserAdds;
+        }
+
+        return JsonSerializer.SerializeToUtf8Bytes(said);
+    }
 
     /// <summary>"Authenticator data" (6.1): the domain, what the phone checked, and the counter.</summary>
     private byte[] PhoneData(bool hasKey)
     {
         const int somebodyIsThere = 0x01, itIsTheOwner = 0x04, canBeShared = 0x08, isShared = 0x10, keyFollows = 0x40;
-        var flags = somebodyIsThere | canBeShared | isShared | (ChecksThePerson ? itIsTheOwner : 0) | (hasKey ? keyFollows : 0);
+        var flags = somebodyIsThere | (CanBeShared ? canBeShared | isShared : 0) | (ChecksThePerson ? itIsTheOwner : 0) | (hasKey ? keyFollows : 0);
         var counter = new byte[4];
         BinaryPrimitives.WriteUInt32BigEndian(counter, Counter);
         return [.. SHA256.HashData(Encoding.UTF8.GetBytes(Domain)), (byte)flags, .. counter];

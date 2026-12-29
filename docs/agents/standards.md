@@ -11,7 +11,7 @@ Write it yourself only if nothing fits, and say in the pull request what you loo
 Chosen so far:
 
 - **Customers' sign-in:** ASP.NET Core Identity, with its cookie and sessions in PostgreSQL. **Staff:** Keycloak.
-- **Face ID and fingerprint:** the passkeys of ASP.NET Core Identity on the server, and `@simplewebauthn/browser` in the app, because browsers from before 2025 can't read the server's options by themselves. Approving payments comes with `fido2-net-lib`.
+- **Face ID and fingerprint:** the passkeys of ASP.NET Core Identity on the server, and `@simplewebauthn/browser` in the app, because browsers from before 2025 can't read the server's options by themselves. What a phone signs for a payment, `fido2-net-lib` checks, because there the challenge is ours (ADR 0004).
 - **The lock and its refusal:** ASP.NET Core's authorization, with one requirement in the default policy.
 - **Encryption of personal data:** ASP.NET Core Data Protection. **Keyed hashes:** HMAC-SHA-256, with a key for each purpose from HKDF (RFC 5869).
 - **Work at fixed times:** Quartz.NET. A payment that waits for a bank keeps its state in PostgreSQL, so no workflow engine such as Temporal is needed.
@@ -56,6 +56,7 @@ This is what Payzo and our gateway speak (ADR 0004). A bank's own interface may 
 - **Linking an account:** the [FAPI 2.0 Security Profile](https://openid.net/specs/fapi-security-profile-2_0-final.html), with OpenIddict on both sides: its server in the gateway, and its client in Payzo. **Giving the permission back:** RFC 7009.
 - **Asking how a payment stands:** a token that stands for no person, from OAuth's client credentials (RFC 6749, section 4.4), bound to Payzo's certificate like the others.
 - **What a bank says by itself:** the same signed JWTs, brought with `POST`. RFC 8935 is the standard for that way of sending them, and we follow it in what is refused with 400. We answer 204 where it has 202, and in problem documents like everywhere else.
+- **What a phone signs for a payment:** a hash of JSON in its canonical form (RFC 8785), with a salt as in SD-JWT (RFC 9901). The bank gets the key as COSE (RFC 9052), as the phone has made it.
 - **References:** the payment's id as `EndToEndId`, and a `UETR`, which is a UUID of version 4 (RFC 9562).
 
 ## QR codes

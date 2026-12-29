@@ -66,10 +66,29 @@ internal static class Paying
     public static Task<Answer> ApproveAsync(this Person payer, Guid intent, string pin = Browser.Pin, Guid? key = null) =>
         payer.Browser.PostWithKeyAsync("/payments", new { intentId = intent, pin }, key);
 
-    /// <summary>Does both. Gives the id of the payment.</summary>
-    public static async Task<Guid> PayAsync(this Person payer, Person recipient, long amount, string? note = null)
+    /// <summary>Turns Face ID on for the phone of this person.</summary>
+    public static async Task<PasskeyMaker> TurnOnFaceIdAsync(this Person person, PasskeyMaker? phone = null)
     {
-        var payment = await payer.ApproveAsync(await payer.IntentAsync(recipient, amount, note));
+        Assert.Equal(HttpStatusCode.OK, (await person.Browser.ApproveAsync("addPasskey")).Status);
+        return await person.Browser.TurnOnFaceIdAsync(phone);
+    }
+
+    /// <summary>What the phone has to sign to approve a payment.</summary>
+    public static Task<JsonElement> AskPhoneAsync(this Person payer, Guid intent) => payer.Browser.AskAsync("/payments/options", new { intentId = intent });
+
+    /// <summary>Approves it with what the phone has signed.</summary>
+    public static Task<Answer> ApproveWithAsync(this Person payer, Guid intent, object signed, Guid? key = null) =>
+        payer.Browser.PostWithKeyAsync("/payments", new { intentId = intent, passkey = signed }, key);
+
+    /// <summary>Approves it with Face ID or a fingerprint.</summary>
+    public static async Task<Answer> ApproveAsync(this Person payer, Guid intent, PasskeyMaker phone, Guid? key = null) =>
+        await payer.ApproveWithAsync(intent, phone.Use(await payer.AskPhoneAsync(intent)), key);
+
+    /// <summary>Prepares a payment and approves it, with the PIN unless there is a phone. Gives the id of the payment.</summary>
+    public static async Task<Guid> PayAsync(this Person payer, Person recipient, long amount, string? note = null, PasskeyMaker? phone = null)
+    {
+        var intent = await payer.IntentAsync(recipient, amount, note);
+        var payment = phone is null ? await payer.ApproveAsync(intent) : await payer.ApproveAsync(intent, phone);
         Assert.Equal((HttpStatusCode.Created, null, "sending"), (payment.Status, payment.Problem, payment.Body.GetProperty("state").GetString()));
         return payment.Body.GetProperty("id").GetGuid();
     }

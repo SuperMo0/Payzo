@@ -44,9 +44,12 @@ internal abstract record AuditDetails([property: JsonIgnore] AuditWord What)
 
     /// <summary>A customer approved a payment, so it was saved.</summary>
     /// <param name="Intent">What they saw.</param>
+    /// <param name="Passkey">Our own id of the passkey, which names no phone and no person. Missing for a PIN.</param>
     /// <param name="Amount">In hundredths of a lira, like the fee.</param>
     /// <param name="Recipient">The other customer.</param>
-    public sealed record PaymentApproved(Guid Intent, ApprovedWith With, long Amount, long Fee, Guid Recipient) : AuditDetails(new AuditWord("payment-approved"));
+    public sealed record PaymentApproved(
+        Guid Intent, ApprovedWith With, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Passkey, long Amount, long Fee, Guid Recipient)
+        : AuditDetails(new AuditWord("payment-approved"));
 
     /// <summary>The first instruction for a payment goes to the bank.</summary>
     /// <param name="With">Whose permission goes along.</param>

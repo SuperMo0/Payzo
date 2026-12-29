@@ -32,7 +32,7 @@ Payzo isn't a bank, so it uses the messages between a customer and a bank (`pain
 ## The references, and what Payzo relies on
 
 - **`EndToEndId`** is the payment's id, without hyphens, because the field holds 35 characters.
-- **`UETR`** follows the payment from bank to bank. ISO wants a UUID of version 4, so it is a second id, saved with the payment.
+- **`UETR`** follows the payment from bank to bank. ISO wants a UUID of version 4, so it is a second id. It is certain as soon as the payment is prepared, because a phone signs it too (see below).
 
 ADR 0005 says when Payzo sends, sends again and asks. That is only safe if these rules hold, so a connection without one of them isn't used for payments. The test bank keeps all of them:
 
@@ -111,9 +111,53 @@ The recipient's bank answers in the same way what arrived. Our gateway knows a p
 
 ## The approval goes to the bank as proof
 
-- **Face ID or fingerprint:** the challenge that the phone signs is at least 16 random bytes, as [Web Authentication](https://www.w3.org/TR/webauthn-3/#sctn-cryptographic-challenges) asks for, followed by a hash of what the person saw: account, recipient, amount and fee. So the signature shows later that this person approved exactly this. Payzo sends it beside the `pain.001`, in the same JWT, with everything needed to check it.
-- **PIN:** there is no such proof. The message only says that Payzo checked the PIN, and when. Payzo saves with each payment what it was approved with, and tells the bank nothing else. Until #35, only the PIN approves a payment.
-- **A bank can check it before it pays,** if it kept the passkey's public key when the person linked the account. A key that comes with the payment proves nothing against a Payzo that was taken over (BANK-9).
+- **Face ID or fingerprint:** the phone signs a challenge that ends with a hash of the payment: account, recipient, amount and fee. So the signature shows later that this person's phone has checked them and signed exactly this. What stood on the screen at that moment, only Payzo can say (see "What the public key is good for"). Payzo sends it beside the `pain.001`, in the same JWT, with everything needed to check it.
+- **PIN:** there is no such proof. The message only says that Payzo checked the PIN, and when.
+
+**The challenge** has 64 bytes: 32 random ones, new each time ([Web Authentication](https://www.w3.org/TR/webauthn-3/#sctn-cryptographic-challenges) wants at least 16), and the SHA-256 of a text. The server makes that from the intent that it has saved, never from a request. It is JSON as in RFC 8785: the names are sorted, nothing stands between them, every value is a text, and amounts are written as in `pain.001`. An example, all on one line:
+
+```json
+{"amount":"750.00","currency":"SYP","fee":"0.00","from":{"account":"402915837261","bank":"jasmine"},"salt":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","to":{"account":"718304925560","bank":"cloud"},"type":"payment-approval-1","uetr":"0c5a4a3e-6a1f-4f0e-9b52-3d2f7c1e8a90","until":"2026-12-29T13:05:12Z"}
+```
+
+Its hash is `b8b48f80731ac8e7925293289b98c4c0871beca868df0c7583481c3523769c6a`. `PaymentTerms` makes the text, and this example is one of its tests. It never changes, because banks work it out for themselves, also for old payments. If something has to be added, it gets another `type`.
+
+- **`salt` is a secret random number.** The payer's browser gets the challenge. Without the salt, a program could try all account numbers until one gives the same hash, because there are few enough of them. Then the payer would know the recipient's account, which is nobody's business. So the salt stays on the server and goes only to the bank. [SD-JWT](https://www.rfc-editor.org/rfc/rfc9901) hides values in the same way.
+- **`uetr` makes it one certain payment.** A bank knows each payment by it and moves no money a second time, so nobody can use one signature for two payments, and the bank needn't remember any challenge. It has to be certain before there is a payment, so the server makes it from the intent's id with a key of its own (`Seals`).
+- **`until` says how old it can be:** after that moment nobody could approve the payment any more, and an order goes out for five minutes after the approval. If one comes much later, a bank has a reason to ask, also if it never heard of the payment before. Without it, a signature whose order never arrived would look new for ever.
+- **The number of an account has only plain letters** (ASCII, without line breaks), or Payzo doesn't link the account. For others, programs write JSON in different ways, and the bank would get another hash.
+- **The name that the person saw isn't in it.** The bank gets the recipient's account and no name from us, so it couldn't work out the hash. The name stands in the intent, under its seal.
+
+**What the bank gets** is one more claim in the JWT, `approval`, beside `message`. A bank that doesn't know it reads the order as before.
+
+| In `approval` | What it is |
+|---|---|
+| `id`, `publicKey` | What the phone calls its key, and the key itself (COSE, RFC 9052) |
+| `clientDataJSON`, `authenticatorData`, `signature` | What the phone signed, and how. The names are the W3C's, and the values are base64url, like the two above |
+| `salt`, `until`, `fee` | What belongs into the text and stands nowhere in `pain.001` |
+
+Each value goes into the text exactly as it stands in the message, also the salt, which nobody decodes. All base64url is without `=` at the end.
+
+| In the text | Where the bank finds it |
+|---|---|
+| `amount`, `currency` | `InstdAmt` and its `Ccy` |
+| `from` | `account` is `DbtrAcct/Id/Othr/Id`, and `bank` is `DbtrAgt/FinInstnId/Othr/Id`, the name that Payzo has for the bank |
+| `to` | The same under `CdtrAcct` and `CdtrAgt` |
+| `uetr` | `PmtId/UETR` |
+| `fee`, `salt`, `until` | In `approval` |
+| `type` | Always `payment-approval-1` |
+
+To check it, the bank puts the text together, and compares its hash with the end of the challenge in `clientDataJSON`. Then it takes the steps of Web Authentication, section 7.2, with Payzo's domain, and wants to see that the phone has checked the person. `BankCheck` in the tests does this with nothing but the message and the public key.
+
+**What the public key is good for, and what not:**
+
+- With it, a kept order can be checked years later, also when the person has long turned Face ID off (ADR 0010).
+- **A bank can check it before it pays,** if it kept the key when the person linked the account. No bank gets it then yet, and our gateway passes over the claim (#59). A key that comes with the payment proves nothing against a Payzo that was taken over (BANK-9). A key from the day of linking helps, but it doesn't stop that one either: such a Payzo could put the hash of a payment into the challenge when somebody only unlocks the app, and the phone shows nobody what they sign. Then it needs a person who uses Face ID at that moment. Only a confirmation by the bank itself is out of its reach.
+- It is the same key at each of the person's banks. So two banks that compare their messages see that it is one phone. They know the person's name anyway.
+
+**Payzo keeps it only as long as the order may have to go out,** encrypted in the row of the payment (`signed_approval`). It is emptied as soon as the bank shows that it has the order, or the payment ends. Otherwise it goes when Payzo next looks after the payment, six minutes after the approval or later: an order goes out for five, and two servers never have exactly the same time. A payment that was approved with a passkey isn't sent without it, and people have to look at it (`BadSeal`). The bank must never read that a passkey was checked, without the proof.
+
+**`fido2-net-lib` checks the signature,** and Identity everything else that somebody does with a passkey: Microsoft made Identity's passkeys only for finding out who somebody is, and it writes its own challenges. The library doesn't know our challenges, whose phone it is or how the key was before, so `PaymentSignatures` keeps each challenge for one try, takes only the passkey of this phone, keeps its counter, and compares whether the key can be shared. It also compares the domain once more: version 4.3.3 leaves that out if the sender says that the key is of the kind from before this standard (`appid`), which nobody signs.
 
 ## Signatures
 

@@ -8,7 +8,8 @@ public interface IApprovals
 {
     /// <summary>
     /// Answers what the browser needs to approve exactly this with Face ID or a fingerprint (<see cref="PasskeyOptionsResponse"/>).
-    /// It works once, for five minutes. If Face ID is turned off for this phone, the answer is a problem that says so.
+    /// It works once, for five minutes, and ends the question before it. If Face ID is turned off for this phone, or no payment can be
+    /// approved after too many wrong PINs, the answer is a problem that says so.
     /// </summary>
     Task<IResult> AskPhoneAsync(ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken);
 

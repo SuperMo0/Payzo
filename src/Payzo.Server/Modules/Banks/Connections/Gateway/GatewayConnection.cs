@@ -154,7 +154,7 @@ internal sealed partial class GatewayConnection(
             || person.GetClaim(BankName) != bank.Id
             || person.GetClaim(Claims.Subject) is not { Length: > 0 and <= 255 } reference
             || name is not { Length: > 0 and <= 140 }
-            || person.GetClaim("account_number") is not { Length: > 0 and <= 34 } number)
+            || person.GetClaim("account_number") is not { } number || !AccountAtBank.IsNumber(number))
         {
             throw new BankConnectionException(BankProblem.Unclear, "It said too little about the person, or named another bank than the one that was asked.");
         }
@@ -200,7 +200,7 @@ internal sealed partial class GatewayConnection(
             }
 
             // Kept before it goes out, so that money never moves without a trace. If this fails, nothing is sent.
-            var order = Sign(IsoMessages.PaymentOrder, id, PaymentMessages.WriteOrder(id, payment, time.GetUtcNow()), lastMoment);
+            var order = Sign(IsoMessages.PaymentOrder, id, PaymentMessages.WriteOrder(id, payment, time.GetUtcNow()), lastMoment, PaymentMessages.ProofOf(payment));
             await KeepAsync(order, payment.Id, cancellationToken);
             isOnItsWay = true;
             PaymentSent(payment.Id, payment.From.Bank);
@@ -360,10 +360,11 @@ internal sealed partial class GatewayConnection(
     private sealed record OurMessage(Envelope Envelope, string Text, string Jwt);
 
     /// <param name="notAfter">When it must not count any more, if that is earlier than usual.</param>
-    private OurMessage Sign(string kind, string id, string text, DateTimeOffset? notAfter = null)
+    /// <param name="approval">What the payer's phone signed, if this is an order.</param>
+    private OurMessage Sign(string kind, string id, string text, DateTimeOffset? notAfter = null, PayerApproval? approval = null)
     {
         var envelope = new Envelope(kind, id, Sender: gateway.ClientId, Receiver: Issuer);
-        return new(envelope, text, messages.Sign(envelope, text, keys.Messages, notAfter));
+        return new(envelope, text, messages.Sign(envelope, text, keys.Messages, notAfter, approval));
     }
 
     /// <summary>Keeps a message of ours about a payment. If this throws, it must not go out.</summary>

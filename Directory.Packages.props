@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup Label="Signing in">
     <PackageVersion Include="Altcha" Version="1.2.0" />
+    <PackageVersion Include="Fido2" Version="4.3.3" />
     <PackageVersion Include="libphonenumber-csharp" Version="9.0.45" />
     <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.1" />
@@ -43,6 +44,9 @@
   </ItemGroup>
   <ItemGroup Label="Newer than what other packages bring along, because theirs has a known weakness">
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+  </ItemGroup>
+  <ItemGroup Label="Newer than what Fido2 brings along: NSec 25.4 wants a libsodium below 1.0.21, and Sodium.Core has 1.0.22. Take this out once Fido2 brings 26.4 or later">
+    <PackageVersion Include="NSec.Cryptography" Version="26.4.0" />
   </ItemGroup>
   <ItemGroup Label="Operations">
     <PackageVersion Include="AspNetCore.HealthChecks.NpgSql" Version="9.0.0" />

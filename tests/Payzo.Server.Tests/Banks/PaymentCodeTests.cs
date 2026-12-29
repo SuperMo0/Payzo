@@ -14,7 +14,7 @@ public sealed class PaymentCodeTests
 {
     private static readonly PaymentOrder Payment = new(
         Guid.Parse("019b45a1-7c1e-7d2a-9d57-0a1b2c3d4e5f"), Guid.Parse("8a562c67-ca16-48ba-b074-65581be6f001"),
-        new("jasmine", "111111111111"), new("cloud", "222222222222"), 125_050, ApprovedWith.Pin, DateTimeOffset.UnixEpoch);
+        new("jasmine", "111111111111"), new("cloud", "222222222222"), 125_050, Fee: 0, ApprovedWith.Pin, DateTimeOffset.UnixEpoch, Signed: null);
 
     private const string Reference = "019b45a17c1e7d2a9d570a1b2c3d4e5f";
     private const string Uetr = "8a562c67-ca16-48ba-b074-65581be6f001";
@@ -208,10 +208,17 @@ public sealed class PaymentCodeTests
         Assert.DoesNotContain("<Ustrd>", order, StringComparison.Ordinal); // a note is for the two people
     }
 
-    /// <summary>The bank keeps this as proof. So it never says "PIN" about something else.</summary>
+    /// <summary>The bank keeps this as proof. So it never says "PIN" about something else, or that a passkey was checked without what the phone signed.</summary>
     [Fact]
-    public void A_bank_is_told_only_what_is_true_about_the_approval() =>
-        Assert.Throws<NotSupportedException>(() => PaymentMessages.WriteOrder("a", Payment with { ApprovedWith = ApprovedWith.Passkey }, DateTimeOffset.UnixEpoch));
+    public void A_bank_is_told_only_what_is_true_about_the_approval()
+    {
+        var withPasskey = Payment with { ApprovedWith = ApprovedWith.Passkey, Signed = new("id", "key", "asked", "phone", "signature", "salt", "until") };
+
+        Assert.Contains("<Prtry>Passkey checked at 1970-01-01T00:00:00Z</Prtry>", PaymentMessages.WriteOrder("a", withPasskey, DateTimeOffset.UnixEpoch), StringComparison.Ordinal);
+        Assert.Equal(new("id", "key", "asked", "phone", "signature", "salt", "until", "0.00"), PaymentMessages.ProofOf(withPasskey));
+        Assert.Null(PaymentMessages.ProofOf(Payment));
+        Assert.Throws<InvalidOperationException>(() => PaymentMessages.WriteOrder("a", withPasskey with { Signed = null }, DateTimeOffset.UnixEpoch));
+    }
 
     /// <summary>A computer whose own language writes 1250,50 must not write that to a bank.</summary>
     [Fact]

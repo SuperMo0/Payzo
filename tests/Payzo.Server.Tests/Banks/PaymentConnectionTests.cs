@@ -366,7 +366,8 @@ public sealed class PaymentConnectionTests(PayzoServer server)
     private sealed record Customer(Guid Id, PaymentAccount Account);
 
     private static PaymentOrder Pay(Customer from, Customer to, long amount) => new(
-        Guid.CreateVersion7(), Guid.NewGuid(), new(from.Account.Bank, from.Account.Number), new(to.Account.Bank, to.Account.Number), amount, ApprovedWith.Pin, DateTimeOffset.UtcNow);
+        Guid.CreateVersion7(), Guid.NewGuid(), new(from.Account.Bank, from.Account.Number), new(to.Account.Bank, to.Account.Number), amount, Fee: 0, ApprovedWith.Pin,
+        DateTimeOffset.UtcNow, Signed: null);
 
     private async Task<Customer> NewCustomerAsync(string bank)
     {

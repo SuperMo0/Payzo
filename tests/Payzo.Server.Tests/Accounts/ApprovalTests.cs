@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,7 @@ using Payzo.Server.Modules.Accounts.Approvals;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Accounts.Passkeys;
 using Payzo.Server.Modules.Accounts.Sessions;
+using Payzo.Server.Modules.Banks.Contracts;
 
 using Payzo.Server.Tests.Payments;
 
@@ -285,29 +287,41 @@ public sealed class ApprovalTests(PayzoServer server) : IAsyncLifetime
         Assert.Equal(["ChangePin", "AddPasskey", "RemovePasskey", "LinkAccount"], Enum.GetNames<ApprovalInAdvance>());
 
     /// <summary>
-    /// What the app showed when it asked is what the person approves. Somebody who changes the payment afterwards needs
-    /// another one, because its id is in the challenge. No endpoint pays yet, so this asks the parts that #34 will use.
+    /// What the app showed when it asked is what the person approves. If anything about the payment is different afterwards, it is another one, also with the
+    /// same id. An intent never changes, so nobody can try that from outside: <c>FaceIdTests</c> has all that somebody can.
     /// </summary>
     [Fact]
     public async Task What_the_phone_signed_for_one_payment_is_worth_nothing_for_another()
     {
         await _phone.TurnOnFaceIdAsync(_faceId);
-        var (shown, other) = (ApprovalSubject.Payment(Guid.NewGuid()), ApprovalSubject.Payment(Guid.NewGuid()));
+        var (id, terms) = (Guid.NewGuid(), new PaymentTerms(Guid.NewGuid(), new("jasmine", "1"), new("cloud", "2"), Amount: 75_000, Fee: 0, Until: DateTimeOffset.UnixEpoch));
+        var shown = ApprovalSubject.Payment(id, terms);
+        ApprovalSubject[] others =
+        [
+            ApprovalSubject.Payment(Guid.NewGuid(), terms), ApprovalSubject.Payment(id, terms with { Amount = 750_000 }), ApprovalSubject.Payment(id, terms with { Fee = 1 }),
+            ApprovalSubject.Payment(id, terms with { To = new("cloud", "3") }), ApprovalSubject.Payment(id, terms with { From = new("cloud", "1") }), ApprovalSubject.Payment(id, terms with { Uetr = Guid.NewGuid() }),
+            ApprovalSubject.Payment(id, terms with { Until = DateTimeOffset.UnixEpoch.AddSeconds(1) }),
+        ];
 
         await AsThisPhoneAsync(async (services, context) =>
         {
             var approvals = services.GetRequiredService<IApprovals>();
-            Assert.False((await approvals.CheckAsync(await SignAsync(shown), other, context, Cancelled)).IsApproved(out _, out _));
-            Assert.False((await approvals.CheckAsync(await SignAsync(ApprovalSubject.Unlock), other, context, Cancelled)).IsApproved(out _, out _));
+            foreach (var other in others)
+            {
+                Assert.False((await approvals.CheckAsync(await SignAsync(shown), other, context, Cancelled)).IsApproved(out _, out _));
+            }
+
+            Assert.False((await approvals.CheckAsync(await SignAsync(ApprovalSubject.Unlock), shown, context, Cancelled)).IsApproved(out _, out _));
 
             Assert.True((await approvals.CheckAsync(await SignAsync(shown), shown, context, Cancelled)).IsApproved(out var approval, out _));
             approval.MustBeFor(shown);
-            Assert.Throws<InvalidOperationException>(() => approval.MustBeFor(other));
+            Assert.All(others, other => Assert.Throws<InvalidOperationException>(() => approval.MustBeFor(other)));
+            Assert.Equal($"payment/{id}", $"{shown}"); // it gets into the log, and nothing else of the payment does
 
             async Task<Proof> SignAsync(ApprovalSubject subject)
             {
-                var options = await services.GetRequiredService<PasskeyCeremonies>().AskAsync(subject, context, Cancelled);
-                return new(Passkey: JsonSerializer.SerializeToElement(_faceId.Use(options!.Value)));
+                var asked = Assert.IsType<Ok<PasskeyOptionsResponse>>(await approvals.AskPhoneAsync(subject, context, Cancelled));
+                return new(Passkey: JsonSerializer.SerializeToElement(_faceId.Use(asked.Value!.Options)));
             }
         });
     }

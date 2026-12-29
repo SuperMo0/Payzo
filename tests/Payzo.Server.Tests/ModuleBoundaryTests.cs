@@ -103,6 +103,11 @@ public sealed partial class ModuleBoundaryTests(PayzoServer server)
             readers.Distinct().Order(StringComparer.Ordinal));
     }
 
+    /// <summary>Which library checks what a phone has signed, and how, is the business of one class. All others only hear whether it was right.</summary>
+    [Fact]
+    public void Only_one_place_knows_the_library_that_checks_signed_payments() =>
+        Assert.Equal(["PaymentSignatures"], ServerCode.UsersOf("Fido2", "Fido2.Models"));
+
     [Fact]
     public void A_module_has_tables_only_in_its_own_schema()
     {
