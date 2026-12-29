@@ -162,7 +162,11 @@ public sealed class AccountNameTests(PayzoServer server) : PaymentsByHand(server
 
     private sealed class HasATroubledRegister(ICoreSystem right, Func<NameAnswer> says) : OtherCoreSystem(right)
     {
-        public override Task<NameAnswer> FindNameAsync(string accountNumber, CancellationToken cancellationToken) => Task.FromResult(says());
+        public override async Task<NameAnswer> FindNameAsync(string accountNumber, CancellationToken cancellationToken)
+        {
+            await Task.Yield(); // as a real one, which says it only after a while
+            return says();
+        }
     }
 
     /// <summary>What the bank said, as somebody reads it who knows ISO's message and nothing of our code.</summary>
