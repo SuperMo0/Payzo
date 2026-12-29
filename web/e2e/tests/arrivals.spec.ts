@@ -1625,6 +1625,31 @@ test("money that goes back doesn't take my code away", async ({ page }) => {
   await expect(page).toHaveURL("/receive")
 })
 
+test("if a part goes back while the page of the money is still coming, my code stays and only the part is said", async ({
+  page,
+}) => {
+  const { arrive, goesBack, ask, asked } = await openCode(page, {})
+  const one = arrive()
+  const { promise, resolve } = Promise.withResolvers<undefined>()
+  let isWanted = false
+  await page.route(`**/api/v1/payments/${one.id}`, async (route) => {
+    isWanted = true
+    await promise
+    await route.fallback()
+  })
+  await ask(HOME_ASKS_MS)
+  await expect.poll(() => isWanted).toBe(true)
+  goesBack(one, 30_000)
+  await ask(HOME_ASKS_MS)
+  expect(asked.times).toBeGreaterThan(2)
+
+  resolve(undefined)
+
+  await expect(message(page)).toContainText("عادت من حسابك إلى المرسل")
+  await expect(myCode(page)).toBeVisible()
+  await expect(page).toHaveURL("/receive")
+})
+
 test("two payments at my code at the same moment are both said", async ({
   page,
 }) => {
