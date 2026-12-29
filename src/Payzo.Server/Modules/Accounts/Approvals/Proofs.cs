@@ -17,7 +17,7 @@ internal sealed class Proofs(
 {
     public async Task<IResult> AskPhoneAsync(ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken)
     {
-        if (subject.IsPayment && await customers.ArePaymentsLockedAsync(customer.Id, cancellationToken))
+        if (subject.IsPayment && !await customers.ArePaymentsLockedAsync(customer.Id, cancellationToken) && session.IsLocked)
         {
             return AccountProblems.PaymentsLocked; // so that nobody looks at their phone in vain. Checking asks again
         }

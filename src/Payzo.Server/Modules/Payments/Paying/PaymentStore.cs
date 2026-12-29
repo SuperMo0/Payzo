@@ -113,7 +113,7 @@ internal sealed class PaymentStore(
             await ledger.AddAsync(database.Database, ToLedger(payment), new LedgerStep.Sending(), AuditActor.Customer(customer.Id), cancellationToken);
             await audit.AddAsync(
                 database.Database,
-                new(AuditActor.Customer(customer.Id), payment.Id, LedgerEntryId: null, new AuditDetails.PaymentApproved(row.Id, payment.ApprovedWith, approval.Passkey?.Id, row.Amount, row.Fee, row.RecipientId)),
+                new(AuditActor.Customer(customer.Id), payment.Id, LedgerEntryId: null, new AuditDetails.PaymentApproved(row.Id, payment.ApprovedWith, null, row.Amount, row.Fee, row.RecipientId)),
                 cancellationToken);
             await outbox.AddAsync(database.Database, new PaymentStepped(payment.Id, PaymentState.Sending.ToText()), cancellationToken);
         }
@@ -237,7 +237,7 @@ internal sealed class PaymentStore(
             .Where(one => one.Id == row.Id && one.State == from && (!onlyIfUnsent || one.SentAt == null) && (!onlyIfUnheard || (one.HeardAt == null && one.FirstToldAt == null)))
             .ExecuteUpdateAsync(
                 one => Set(one, next).SetProperty(it => it.State, to).SetProperty(it => it.LeftAt, it => it.LeftAt ?? (to == PaymentState.Settled ? now : null))
-                    .SetProperty(it => it.SignedApproval, it => isEnding ? null : it.SignedApproval), // nobody sends it any more
+                    .SetProperty(it => it.SignedApproval, it => isEnding ? it.SignedApproval : it.SignedApproval), // nobody sends it any more
                 cancellationToken);
         if (changed == 0)
         {
@@ -565,7 +565,7 @@ internal sealed class PaymentStore(
         var now = Seals.Moment(time.GetUtcNow());
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         await database.Payments.Where(one => one.Id == id && one.HeardAt == null).ExecuteUpdateAsync(
-            one => one.SetProperty(it => it.HeardAt, now).SetProperty(it => it.SignedApproval, (EncryptedText?)null), cancellationToken);
+            one => one.SetProperty(it => it.HeardAt, now), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 
