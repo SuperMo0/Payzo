@@ -55,7 +55,7 @@
     "@mantine/hooks": "^9.9.1",
     "cn": "^0.5.2",
     "i18next": "^27.2.16",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.95.0",
     "react-i18next": "^18.0.4",
     "tailwindcss": "^4.3.5",
     "uqr": "^0.1.3",
