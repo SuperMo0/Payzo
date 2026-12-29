@@ -56,6 +56,8 @@ The gateway can be reached from outside, so think of the day when somebody break
 
 A partner orders a payment with the token of the person who pays. For asking afterwards it has a token of its own, which it gets with its certificate and which stands for no person, because a person can end the link at any time. That token opens nothing else, and only payments that this partner has sent.
 
+An order can also bring what the person's phone signed when they approved it, in the claim `approval` beside the message. The gateway doesn't look at that yet, and doesn't keep it.
+
 The gateway writes down each order before it calls `BookAsync`. After that the books decide: what `FindBookingAsync` finds has left, if it is exactly the payment that was ordered. The partner hears `ACCC` if you know that the money is in the other account, and `ACSC` if you know only that it left. Often another bank tells you nothing more, and that is fine.
 
 **When money comes back,** put it beside the payment, with a reference of its own for the line, the amount and the reason from ISO's list of return reasons. The partner gets that line with its own references on it, so it knows which payment came back. If all of it is back and it had never arrived, the gateway says `RJCT`. It remembers that, as it remembers `ACCC`: whichever of the two came first stays, also when your system has forgotten the payment.

@@ -55,7 +55,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | **Different:** a PIN has 6 digits, not 8 characters (`docs/spec.md` says why) | 6.2.1 | #29 | `PinTests.cs` |
 | Easy PINs are refused | 6.1.2, 6.2.11 | #29 | `PinTests.cs` |
 | Two proofs to get in: the phone, and the PIN or the bank | 6.3.3 | #29, #43 | `SignUpTests.cs` |
-| A passkey counts only for our own address, with a random challenge that works once, after the phone checked the person. Nobody can change it in the database | 6.7.1, 6.7.2 | #31 | `PasskeyTests.cs`, `lock.spec.ts` |
+| A passkey counts only for our own address, with a random challenge that works once, after the phone checked the person. Nobody can change it in the database | 6.7.1, 6.7.2 | #31, #35 | `PasskeyTests.cs`, `lock.spec.ts`; `FaceIdTests.cs`, for payments |
 | **Different:** changing the PIN needs the old one, or Face ID instead (ADR 0003 says why) | 6.2.2, 6.2.3 | #31 | `ApprovalTests.cs`, `journeys.spec.ts` |
 | Staff need a second factor | 6.3.3 | #45 | |
 | An alert after a new phone, a new PIN, a recovery or another address for receipts | 6.3.5, 6.3.7 | #43 | |
@@ -69,7 +69,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | **Different:** signing in again doesn't end the session before it, and unlocking keeps its key (ADR 0003 says why) | 7.2.4 | #29, #31 | `SessionTests.cs` |
 | Closing or freezing an account ends its sessions | 7.4.2 | #44, #46 | |
 | People see their phones and can sign them out | 7.4.3, 7.5.2 | #43 | |
-| A fresh approval for payments, for changing how to sign in and for where receipts go | 7.5.1, 7.5.3 | #31, #32, #33, #34, #35, #39 | `EmailTests.cs`, for an email address; `LinkTests.cs`, for linking a bank account; `RemoveAccountTests.cs` and `SeveralAccountsTests.cs`, for removing one and for where money arrives; `ApprovalTests.cs`: for the PIN and Face ID, and that no code can go on without one; `PayTests.cs` and `SealTests.cs`: a payment needs the approval of exactly what was shown |
+| A fresh approval for payments, for changing how to sign in and for where receipts go | 7.5.1, 7.5.3 | #31, #32, #33, #34, #35, #39 | `EmailTests.cs`, for an email address; `LinkTests.cs`, for linking a bank account; `RemoveAccountTests.cs` and `SeveralAccountsTests.cs`, for removing one and for where money arrives; `ApprovalTests.cs`: for the PIN and Face ID, and that no code can go on without one; `PayTests.cs` and `SealTests.cs`: a payment needs the approval of exactly what was shown; `FaceIdTests.cs`: also with Face ID, and the bank can check it |
 
 ## Who may do what (V8)
 
@@ -93,7 +93,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 | Every key has a purpose, an owner and a way to change it | 11.1.1, 11.1.2, 13.1.4 | #29, #58 | ADR 0002, ADR 0010, `KeysTests.cs`, `EncryptionTests.cs` |
 | Encryption comes from the platform, never from us | 11.2.1, 11.3.1 to 11.3.3 | #29 | `PersonalDataEncryption.cs`, `EncryptionTests.cs` |
 | PINs are hashed with Argon2id | 11.4.2 | #29 | `Pins.cs` |
-| Random values that must not be guessed have 128 bits | 11.5.1 | #29, #34, #41 | `SessionStore.cs` and `SignInAttempts.cs`, with 256; `QrCodeStore.cs`, with 128 |
+| Random values that must not be guessed have 128 bits | 11.5.1 | #29, #34, #35, #41 | `SessionStore.cs`, `SignInAttempts.cs` and `PaymentSignatures.cs`, with 256; `QrCodeStore.cs`, with 128 |
 
 ## Connections and settings (V12, V13)
 
@@ -111,7 +111,7 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| It is encrypted in the database, also emails, notes, bank messages and the addresses of phones | 14.2.4 | #29, #31, #32, #34, #36, #39 | `EncryptionTests.cs`, for names, numbers and PINs, `PasskeyTests.cs`; `LinkedAccountTests.cs`, for bank accounts; `PayTests.cs`, for payments and notes; `KeptMessageTests.cs`, for the messages of banks; `NotificationTests.cs`, for the addresses of phones; `EmailTests.cs`, for email addresses |
+| It is encrypted in the database, also emails, notes, bank messages and the addresses of phones | 14.2.4 | #29, #31, #32, #34, #35, #36, #39 | `EncryptionTests.cs`, for names, numbers and PINs, `PasskeyTests.cs`; `LinkedAccountTests.cs`, for bank accounts; `PayTests.cs`, for payments and notes; `FaceIdTests.cs`, for what a phone signed; `KeptMessageTests.cs`, for the messages of banks; `NotificationTests.cs`, for the addresses of phones; `EmailTests.cs`, for email addresses |
 | It is never in an address | 14.2.1 | every ticket | `personal-data.spec.ts`, `LinkTests.cs`, `paying.spec.ts`; `QrCodeTests.cs`: what was scanned is in no log either |
 | Account numbers, and for staff also names, are masked until there is a reason | 14.2.6 | #34, #45 | `PayTests.cs`: only the last four digits, and only of one's own |
 | Answers aren't stored, and nothing personal stays in the browser, or on the screen of a locked app | 14.3.1 to 14.3.3 | #28, #31, #32, #39, #41, #60 | `offline.spec.ts`, `session.spec.ts`, `lock.spec.ts`, `balance.spec.ts`, `paying.spec.ts`; `switching-on.spec.ts` and `receipts.spec.ts`, for the addresses of phones and email addresses; `arrivals.spec.ts`, for money that arrives; `my-code.spec.ts` and `scan.spec.ts`, for QR codes and the camera |
@@ -129,8 +129,8 @@ A ticket that builds a row adds the link to the code or test that proves it, in 
 
 | What we do | ASVS | Ticket | Proof |
 |---|---|---|---|
-| Personal data is masked, and can't get into the audit log | 16.2.5 | #25, #34, #56 | `ConsoleTests.cs`, `PersonalDataTests.cs`, `AuditLogTests.cs`, `personal-data.spec.ts`; `KeptMessageTests.cs`, for the messages of banks |
-| Signing in, refusals, approvals and staff actions are recorded | 16.3.1 to 16.3.3 | #29, #31, #34, #45 | `SignInLogTests.cs`, for signing in, unlocking and approving; `PayTests.cs`, for what the audit log keeps of a payment; `PaymentLogTests.cs`, for how many went over a limit |
+| Personal data is masked, and can't get into the audit log | 16.2.5 | #25, #34, #35, #56 | `ConsoleTests.cs`, `PersonalDataTests.cs`, `AuditLogTests.cs`, `personal-data.spec.ts`; `KeptMessageTests.cs`, for the messages of banks; `FaceIdTests.cs`, for what a phone signed |
+| Signing in, refusals, approvals and staff actions are recorded | 16.3.1 to 16.3.3 | #29, #31, #34, #35, #45 | `SignInLogTests.cs`, for signing in, unlocking and approving; `PayTests.cs` and `FaceIdTests.cs`, for what the audit log keeps of a payment; `PaymentLogTests.cs`, for how many went over a limit |
 | Nobody can change the audit log unnoticed (ADR 0006) | 16.4.2, 16.4.3 | #45 | |
 | Errors tell strangers nothing about the inside | 16.5.1, 16.5.4 | #25 | `ErrorTests.cs` |
 | When a bank, Telegram, Redis or Kafka fails, nothing is guessed or let through | 16.5.2, 16.5.3 | #30, #32, #36, #39 | `TelegramTests.cs`, for Telegram; `BalanceTests.cs` and `balance.spec.ts`, for a bank that is silent; `EndingTests.cs`, for a payment at a bank that is slow or silent; `EventTests.cs` and `NotificationTests.cs`, for Kafka and whoever carries notifications; `EmailTroubleTests.cs`, for the provider of our emails |
