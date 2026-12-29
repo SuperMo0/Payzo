@@ -70,5 +70,5 @@ export const changeOf = ({ changedAt }: { changedAt: string }) =>
 export const isReplaced = (one: News, by: News[]) =>
   by.some(
     ({ tag, payment, isPart }) =>
-      tag === one.tag || (isPart && one.isPart && payment === one.payment),
+      tag === one.tag || (isPart && !one.isPart && payment === one.payment),
   )

@@ -284,7 +284,11 @@ function FactsOf({
         {when(saysWhenItLeft ? leftAt : at)}
       </Fact>
       {backAt ? (
-        <Fact name={t("outcome.facts.back")}>{when(backAt)}</Fact>
+        <Fact
+          name={t(isIncoming ? "outcome.facts.wentBack" : "outcome.facts.back")}
+        >
+          {when(backAt)}
+        </Fact>
       ) : null}
       {note ? (
         <Fact
