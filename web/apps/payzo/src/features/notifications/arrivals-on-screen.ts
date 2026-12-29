@@ -126,10 +126,8 @@ function accountsOf(news: News[]) {
   return accounts
     .filter((account) =>
       news.some(
-        ({ direction, isPart, kind }) =>
-          direction === "out" ||
-          isPart ||
-          (kind === "received" && account === main),
+        ({ direction, kind }) =>
+          direction === "out" || (kind === "received" && account === main),
       ),
     )
     .map(({ id }) => id)

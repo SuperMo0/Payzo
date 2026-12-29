@@ -116,7 +116,7 @@ function useReceipt(
       : isCompleted
         ? undefined
         : t("receipt.unconfirmed"),
-    hasArrived: isCompleted && !back,
+    hasArrived: isCompleted,
     amount: amountOf(amount),
     lines: [
       { name: t("outcome.facts.to"), value: person },
