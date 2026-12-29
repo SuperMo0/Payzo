@@ -165,7 +165,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
         var canSay = banks.CanSayWhatArrived(row.ToBank);
         var there = canSay && place.TryMoveTo(row.ToBank) ? await AskOneAsync(order, PaymentSide.Recipient, row, cancellationToken) : null;
 
-        var isHalf = await payments.NoteLinesAsync(payment, AfterTheEnd.Of(row.State, row.Amount, here?.Lines, there?.Lines), cancellationToken);
+        var halfSince = await payments.NoteLinesAsync(payment, AfterTheEnd.Of(row.State, row.Amount, here?.Lines, there?.Lines), cancellationToken);
         if (here is not null && AfterTheEnd.Of(row, here) is { } reason)
         {
             await payments.ReportAsync(row, reason, cancellationToken);
@@ -177,12 +177,15 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
             await ReportIfLateAsync(row, row.State, cancellationToken);
         }
 
-        if (isHalf && IsTooLongAgo(row))
+        // From the moment in which it went missing. A bank that says something else every few days doesn't begin the week anew.
+        var isHalfMissingTooLong = time.GetUtcNow() - halfSince >= AskWhatItMeantFor;
+        if (isHalfMissingTooLong)
         {
             await payments.ReportAsync(row, ReportReason.CameBackAfterTheEnd, cancellationToken);
         }
 
-        await payments.SetNextAsync(row.Id, NextOf(row, row.State, began, isAnswered && !isHalf), cancellationToken);
+        var next = NextOf(row, row.State, began, isAnswered);
+        await payments.SetNextAsync(row.Id, next with { IsAnswered = next.IsAnswered && (halfSince is null || isHalfMissingTooLong) }, cancellationToken);
     }
 
     /// <returns>The bank's answer, if there is one that counts.</returns>
@@ -202,7 +205,7 @@ internal sealed class PaymentCarrier(PaymentStore payments, IBankPayments banks,
     /// <summary>When somebody has to look at a payment again, and whether what its bank said by itself is done with.</summary>
     /// <param name="state">How the payment stands now.</param>
     /// <param name="began">When this turn began.</param>
-    /// <param name="isAnswered">Whether the banks have answered what they were asked, and all that they have to.</param>
+    /// <param name="isAnswered">Whether the banks have answered what they were asked.</param>
     private NextTurn NextOf(Payment row, PaymentState state, DateTimeOffset began, bool isAnswered)
     {
         var (at, now, times) = (NextAt(row, state), time.GetUtcNow(), banks.TimesOf(row.FromBank));

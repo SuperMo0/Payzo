@@ -91,8 +91,8 @@ public sealed class VerdictTests
     [InlineData("completed", "-75000 30000 10000", "75000 -40000", "- back back - back")]
     [InlineData("completed", "-75000 80000", null, "- back")] // that this is too much, only the ledger says
     [InlineData("completed", "30000", "-30000", "back back")] // a bank can forget the first line
-    [InlineData("completed", "-75000 -75000 75000", "75000", "Contradiction Contradiction Contradiction -")] // it can be the correction of the second one
-    [InlineData("completed", "-74000 1000", "75000", "Contradiction Contradiction -")]
+    [InlineData("completed", "-75000 -75000 75000", "75000", "Contradiction Contradiction back -")] // it isn't booked, because it can be the correction (CanGoBack)
+    [InlineData("completed", "-74000 1000", "75000", "Contradiction back -")]
     [InlineData("stopped", "-75000 74000", "", "- CameBackAfterTheEnd")] // #48 books that
     [InlineData("completed", "-75000 -75000", "75000 75000", "Contradiction Contradiction Contradiction Contradiction")] // it moved twice
     [InlineData("completed", "-74000", "", "Contradiction")]
@@ -263,7 +263,7 @@ public sealed class VerdictTests
             var written = EntryLines.Of(payment, step, SoFar.Of(payment, entries)); // it refuses a step that can't come now
             Assert.Equal(0, written.Sum(line => line.Amount));
             lines.AddRange(written);
-            entries.Add(new(entries.Count + 1, step.Name, Amount));
+            entries.Add(new(entries.Count + 1, step.Name, Amount, default));
         }
     }
 

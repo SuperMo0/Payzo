@@ -29,7 +29,7 @@ internal sealed class Ledger(IAuditLog audit, TimeProvider time) : ILedger
     {
         await TakeTurnAsync(transaction, payment.Id, cancellationToken);
         var past = await ReadAsync(transaction, payment.Id, cancellationToken);
-        var (added, doNotFit, isHalf) = (new List<LedgerStep.Moved>(), new List<LedgerStep.Moved>(), false);
+        var (added, doNotFit, tooEarly) = (new List<LedgerStep.Moved>(), new List<LedgerStep.Moved>(), new List<LedgerStep.Moved>());
         foreach (var move in moves.OrderBy(move => move is LedgerStep.LeftAgain)) // it keeps the order of each bank
         {
             if (await FindAsync(transaction, payment, move, cancellationToken) is { } there)
@@ -45,12 +45,11 @@ internal sealed class Ledger(IAuditLog audit, TimeProvider time) : ILedger
             switch (EntryLines.FitOf(move, SoFar.Of(payment, past)))
             {
                 case Fit.Now:
-                    await WriteAsync(transaction, payment, move, past, who, cancellationToken);
-                    past = await ReadAsync(transaction, payment.Id, cancellationToken);
+                    past.Add(await WriteAsync(transaction, payment, move, past, who, cancellationToken));
                     added.Add(move);
                     break;
                 case Fit.NotYet:
-                    isHalf = true;
+                    tooEarly.Add(move);
                     break;
                 default:
                     doNotFit.Add(move);
@@ -58,7 +57,7 @@ internal sealed class Ledger(IAuditLog audit, TimeProvider time) : ILedger
             }
         }
 
-        return new(added, doNotFit, isHalf || SoFar.Of(payment, past).Waiting > 0);
+        return new(added, doNotFit, tooEarly, SoFar.Of(payment, past).WaitsSince(past));
     }
 
     /// <summary>
@@ -76,7 +75,7 @@ internal sealed class Ledger(IAuditLog audit, TimeProvider time) : ILedger
     }
 
     private static Task<List<PastEntry>> ReadAsync(DatabaseFacade transaction, Guid payment, CancellationToken cancellationToken) =>
-        transaction.SqlQuery<PastEntry>($"select number, step, amount from ledger.entries where payment_id = {payment} order by number").ToListAsync(cancellationToken);
+        transaction.SqlQuery<PastEntry>($"select number, step, amount, at from ledger.entries where payment_id = {payment} order by number").ToListAsync(cancellationToken);
 
     /// <returns>What is booked under this reference of the bank already, also if that is another payment.</returns>
     private static async Task<BookedMove?> FindAsync(DatabaseFacade transaction, LedgerPayment payment, LedgerStep.Moved move, CancellationToken cancellationToken)
@@ -94,18 +93,18 @@ internal sealed class Ledger(IAuditLog audit, TimeProvider time) : ILedger
         _ => (null, null),
     };
 
-    private async Task WriteAsync(
+    private async Task<PastEntry> WriteAsync(
         DatabaseFacade transaction, LedgerPayment payment, LedgerStep step, List<PastEntry> past, AuditActor who, CancellationToken cancellationToken)
     {
         var before = SoFar.Of(payment, past);
         var (id, lines, amount) = (Guid.CreateVersion7(), EntryLines.Of(payment, step, before), EntryLines.AmountOf(payment, step, before));
         var (bank, reference) = PlaceOf(payment, step);
-        await transaction.ExecuteSqlAsync(
+        var written = await transaction.SqlQuery<PastEntry>(
             $"""
             insert into ledger.entries (id, payment_id, follows, step, amount, line_count, bank, bank_reference, at)
             values ({id}, {payment.Id}, {past.LastOrDefault()?.Number}, {step.Name}, {amount}, {(short)lines.Count}, {bank}, {reference}, {time.GetUtcNow()})
-            """,
-            cancellationToken);
+            returning number, step, amount, at
+            """).ToListAsync(cancellationToken);
         await transaction.ExecuteSqlAsync(
             $"""
             insert into ledger.lines (entry_id, position, account, amount, currency)
@@ -118,6 +117,7 @@ internal sealed class Ledger(IAuditLog audit, TimeProvider time) : ILedger
             new(who, payment.Id, id, new AuditDetails.LedgerEntry(
                 new(step.Name), amount, [.. lines.Select(line => new AuditDetails.LedgerEntry.Line(new(line.Account), line.Amount))], reference is null ? null : new($"{bank}/{reference}"))),
             cancellationToken);
+        return written.Single();
     }
 
     private sealed record BookedMove(Guid PaymentId, string Step, long Amount); // EF Core fills only classes

@@ -324,13 +324,13 @@ public sealed class LedgerTests(PayzoServer server)
         Assert.Equal([back, away, more], booked.SelectMany(one => one.Added).OrderBy(move => move == more).ThenBy(move => move == away));
         Assert.All(booked, one => Assert.Empty(one.DoNotFit));
         Assert.Equal("bank/a/final=-100 bank/b/final=400 bank/b/pending=-300", await SumsAsync(payment.Id));
-        Assert.True((await AddMovedAsync(payment, [])).IsHalf); // the other half of the last part is missing, also if nobody shows anything now
+        Assert.NotNull((await AddMovedAsync(payment, [])).WaitsSince); // the other half of the last part is missing, also if nobody shows anything now
 
         // The half of the payer comes first, in whatever order they are brought.
         var (last, lastAway) = (new LedgerStep.CameBack($"{Guid.NewGuid():N}", 100, RecipientBankTellsUs: true), new LedgerStep.LeftAgain($"{Guid.NewGuid():N}", 400));
         var rest = await AddMovedAsync(payment, [lastAway, last]);
         Assert.Equal([last, lastAway], rest.Added);
-        Assert.Equal((0, false), (rest.DoNotFit.Count, rest.IsHalf));
+        Assert.Equal((0, 0, null), (rest.DoNotFit.Count, rest.TooEarly.Count, rest.WaitsSince));
         Assert.Equal("", await SumsAsync(payment.Id));
     }
 
@@ -363,7 +363,7 @@ public sealed class LedgerTests(PayzoServer server)
 
         // Both banks may have changed what they can say meanwhile. It is the same line all the same.
         var again = await AddMovedAsync(payment, [first with { RecipientBankTellsUs = false }, new LedgerStep.LeftAgain($"{Guid.NewGuid():N}", 101)]);
-        Assert.Equal((0, 0, true), (again.Added.Count, again.DoNotFit.Count, again.IsHalf)); // the second one can still come
+        Assert.Equal((0, 0, 1), (again.Added.Count, again.DoNotFit.Count, again.TooEarly.Count)); // the second one can still come
         Assert.Equal("sending completed came-back", await StepsAsync(payment.Id));
 
         static LedgerPayment NewPayment(string recipientBank) => new(Guid.CreateVersion7(), "a", recipientBank, 500);

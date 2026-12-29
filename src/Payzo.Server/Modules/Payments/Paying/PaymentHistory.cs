@@ -98,8 +98,8 @@ internal enum ReportReason
     Contradiction,
 
     /// <summary>
-    /// Money went back after the payment had ended, and the books can't say all of it: it is more than was left, or for a week only one of the two banks has
-    /// shown it. What fits is booked, and needs nobody.
+    /// Money went back after the payment had ended, and that isn't all right: it is more than was left, for a week only one of the two banks has shown it, or it
+    /// came in so many parts that the person hears of no more. What fits is booked.
     /// </summary>
     CameBackAfterTheEnd,
 

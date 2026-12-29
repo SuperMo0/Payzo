@@ -10,7 +10,8 @@ internal readonly record struct LedgerLine(string Account, long Amount);
 /// <summary>An entry of a payment, without its lines.</summary>
 /// <param name="Number">Its place among all entries.</param>
 /// <param name="Amount">Of the money that this step is about.</param>
-internal sealed record PastEntry(long Number, string Step, long Amount); // EF Core fills only classes
+/// <param name="At">When it was written.</param>
+internal sealed record PastEntry(long Number, string Step, long Amount, DateTimeOffset At); // EF Core fills only classes
 
 /// <summary>What the entries of a payment add up to so far.</summary>
 /// <param name="HasBegun">Whether the instruction is on its way, or was.</param>
@@ -35,6 +36,13 @@ internal readonly record struct SoFar(bool HasBegun, bool IsOver, bool HasLeft, 
         "left-again" => before with { Kept = before.Kept - entry.Amount, Waiting = before.Waiting - entry.Amount },
         var other => throw new UnreachableException($"The ledger has a step \"{other}\" that nobody knows."),
     });
+
+    /// <summary>When the oldest money that is <see cref="Waiting"/> was booked. What the recipient's bank has shown counts for the oldest first.</summary>
+    public DateTimeOffset? WaitsSince(IEnumerable<PastEntry> entries)
+    {
+        var waiting = Waiting;
+        return waiting == 0 ? null : entries.Reverse().First(entry => entry.Step == "came-back" && (waiting -= entry.Amount) <= 0).At;
+    }
 }
 
 /// <summary>Whether money that moved after the end can be booked.</summary>

@@ -1,4 +1,5 @@
 using Payzo.Server.Modules.Banks.Contracts;
+using Payzo.Server.Modules.Payments.Contracts;
 using Payzo.Server.Modules.Payments.Paying;
 
 namespace Payzo.Server.Modules.Payments.Carrying;
@@ -10,8 +11,9 @@ namespace Payzo.Server.Modules.Payments.Carrying;
 internal static class AfterTheEnd
 {
     /// <summary>
-    /// Judges what the banks have booked, also what they show at the moment in which the payment ends. It says only which lines are money that goes back. Whether
-    /// that is booked already, and whether there is so much left, only the ledger knows.
+    /// Judges what the banks have booked, also what they show at the moment in which the payment ends. It says only which lines look like money that goes back.
+    /// Whether one is a correction, what the bank has shown before says (<see cref="CanGoBack"/>). Whether it is booked already, and whether there is so much
+    /// left, only the ledger knows.
     /// </summary>
     /// <param name="ending">How the payment ended.</param>
     /// <param name="amount">What it was about, in hundredths of a lira.</param>
@@ -25,19 +27,28 @@ internal static class AfterTheEnd
         // The way is that of the payment: out of the payer's account, and into the recipient's.
         IEnumerable<SeenLine> Judge(PaymentSide side, IReadOnlyList<LineAtBank> lines, int way)
         {
-            var own = lines.Where(line => Math.Sign(line.Amount) == way).ToList();
-            var isOnce = own is [var only] && only.Amount == way * amount;
+            var isOnce = lines.Where(line => Math.Sign(line.Amount) == way).ToList() is [var only] && only.Amount == way * amount;
             var isAllBack = lines.Sum(line => (decimal)line.Amount) == 0;
             return lines.Select(line => (ending, Goes: Math.Sign(line.Amount) * way) switch
             {
                 (PaymentState.Refused, _) => new(side, line, ReportReason.Contradiction),
                 (PaymentState.Returned, _) => new(side, line, isAllBack ? null : ReportReason.Contradiction),
-                // If the payment itself was booked twice there, a line back can be the correction of that. (A bank can forget the first line.)
-                (PaymentState.Completed, Goes: -1) when isOnce || own is [] => new(side, line, GoesBack: true),
+                (PaymentState.Completed, Goes: -1) => new(side, line, GoesBack: true),
                 (PaymentState.Stopped, Goes: -1) => new(side, line, ReportReason.CameBackAfterTheEnd), // #48 books that
                 _ => new SeenLine(side, line, isOnce ? null : ReportReason.Contradiction),
             });
         }
+    }
+
+    /// <summary>
+    /// Whether a line can be money that goes back. If the bank has booked the payment itself twice, or with another amount, it can be the correction of that. So all
+    /// that the bank has ever shown counts here: it can forget the payment's own lines, and still show the correction.
+    /// </summary>
+    public static bool CanGoBack(PaymentSide side, long amount, IEnumerable<ToldLine> everShown)
+    {
+        var way = side == PaymentSide.Payer ? -1 : 1;
+        var own = everShown.Where(line => line.Side == side && Math.Sign(line.Amount) == way).ToList();
+        return own is [] || (own is [var only] && only.Amount == way * amount);
     }
 
     /// <summary>

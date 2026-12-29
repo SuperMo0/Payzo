@@ -187,6 +187,28 @@ public sealed class LedgerExampleTests
         return book;
     }
 
+    /// <summary>Money is back at A, in parts of 300 on day 1, 100 on day 3 and 200 on day 5. What B has shown counts for the oldest first.</summary>
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(299, 1)]
+    [InlineData(300, 3)]
+    [InlineData(400, 5)]
+    [InlineData(599, 5)]
+    [InlineData(600, null)]
+    public void The_books_say_since_when_money_waits_for_the_other_bank(long left, int? since)
+    {
+        var payment = new LedgerPayment(Guid.CreateVersion7(), "a", "b", 1_000);
+        PastEntry[] entries =
+        [
+            new(1, "sending", 1_000, On(0)), new(2, "completed", 1_000, On(0)), new(3, "came-back", 300, On(1)), new(4, "came-back", 100, On(3)),
+            new(5, "came-back", 200, On(5)), new(6, "left-again", left, On(6)),
+        ];
+
+        Assert.Equal(since is { } day ? On(day) : null, SoFar.Of(payment, entries).WaitsSince(entries));
+
+        static DateTimeOffset On(int day) => DateTimeOffset.UnixEpoch.AddDays(day);
+    }
+
     /// <summary>The entries of one payment, one after the other, as the ledger adds them.</summary>
     private sealed class Book(long amount, int? rate = null, string recipientBank = "b")
     {
@@ -201,7 +223,7 @@ public sealed class LedgerExampleTests
             var before = SoFar.Of(_payment, _entries);
             var lines = EntryLines.Of(_payment, step, before);
             Assert.Equal(0, lines.Sum(line => line.Amount));
-            _entries.Add(new(_entries.Count + 1, step.Name, EntryLines.AmountOf(_payment, step, before)));
+            _entries.Add(new(_entries.Count + 1, step.Name, EntryLines.AmountOf(_payment, step, before), default));
             return [.. lines.Select(line => $"{line.Account} {line.Amount:+0;-0}")];
         }
 

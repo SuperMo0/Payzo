@@ -53,6 +53,7 @@ So what makes a piece of news *this* one? Not the state, and not the sum, becaus
 - **The bank says it once, twice, mixed up, late or never.** The first four must give the same books. After "never" there is nothing in the books, because nobody knows it. One day a report from the bank will bring that too.
 - **Two copies of the server** hear the same thing in the same moment. The test lets both wait until both have the answer, and then lets them go.
 - **Nonsense.** A bank says that more came back than there was, or gives one line two amounts. What fits is booked, and people look at the rest.
+- **A flood.** A bank cuts 300 lira into 30,000 parts. All of them are booked, but Ahmad hears only of the first ten. Then people look at it.
 - **Books that make themselves up.** A program invents payments, and lets every second move come three times. After each step it works out in the plainest way where the money must be, and compares.
 
 ## Try it yourself

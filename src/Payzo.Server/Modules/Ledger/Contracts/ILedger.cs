@@ -30,8 +30,13 @@ internal interface ILedger
 /// <summary>What became of money that moved after a payment's end.</summary>
 /// <param name="Added">What is booked now, for the first time, in this order.</param>
 /// <param name="DoNotFit">More than is left, or a reference that stands for something else already. It isn't booked, and people have to look at it.</param>
-/// <param name="IsHalf">Whether one of the two banks shows money that the other one hasn't shown yet. The recipient's half isn't booked before the payer's.</param>
-internal sealed record MovedMoney(IReadOnlyList<LedgerStep.Moved> Added, IReadOnlyList<LedgerStep.Moved> DoNotFit, bool IsHalf);
+/// <param name="TooEarly">What the recipient's bank shows, and the payer's hasn't shown yet. It isn't booked before that.</param>
+/// <param name="WaitsSince">
+/// The other way round: when the oldest money was booked that is back at the payer's bank, and of which the recipient's hasn't shown that it left. Null if there
+/// is none.
+/// </param>
+internal sealed record MovedMoney(
+    IReadOnlyList<LedgerStep.Moved> Added, IReadOnlyList<LedgerStep.Moved> DoNotFit, IReadOnlyList<LedgerStep.Moved> TooEarly, DateTimeOffset? WaitsSince);
 
 /// <summary>What the ledger has to know about a payment.</summary>
 /// <param name="PayerBank">Where the money leaves, by the bank's id in the settings.</param>
