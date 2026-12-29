@@ -74,7 +74,7 @@ public sealed class WordsTests
 
     /// <summary>
     /// If all of it goes back at once, nobody reads "300 out of 300". And the payer never reads who sent it back: they hear this on the word of their own bank alone,
-    /// and the other person can have the same bank.
+    /// and the other person can have the same bank. The same holds for a payment that came back before it had arrived.
     /// </summary>
     [Theory]
     [InlineData("ar", "كنت قد أرسلتها إلى Lama، والمبلغ كله في حسابك من جديد.", "كانت قد وصلتك من Lama، وعاد المبلغ كله.")]
@@ -85,6 +85,7 @@ public sealed class WordsTests
         var facts = new ReceiptFacts(30_000, "Lama", "019b2f3a", new(2026, 12, 25, 9, 5, 0), new(2026, 12, 28, 18, 30, 0), new("https://payzo.example/activity/1"));
 
         Assert.Equal((payer, recipient), (Plain(words.PartCameBack(30_000, 30_000, "Lama").Body), Plain(words.LeftAgain(30_000, 30_000, "Lama").Body)));
+        Assert.Equal(payer, Plain(words.CameBack(30_000, "Lama").Body));
         Assert.Equal((payer, recipient), (Plain(words.ReceiptForPartBack(facts, 30_000, isAccountNotUsable: false).Paragraphs[0]), Plain(words.ReceiptForLeavingAgain(facts, 30_000).Paragraphs[0])));
     }
 
