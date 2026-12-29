@@ -262,9 +262,9 @@ public sealed partial class FaceIdTests(PayzoServer server)
 
         // Nobody has asked for the large one yet, and then somebody has.
         await RefusedAsync(payer, large, await payer.ApproveWithAsync(large, phone.Use(await payer.AskPhoneAsync(small))), "challenge-over");
-        var forSmall = phone.Use(await payer.AskPhoneAsync(small));
-        await payer.AskPhoneAsync(large);
+        var (forSmall, forLarge) = (phone.Use(await payer.AskPhoneAsync(small)), phone.Use(await payer.AskPhoneAsync(large)));
         await RefusedAsync(payer, large, await payer.ApproveWithAsync(large, forSmall), "wrong-passkey");
+        await RefusedAsync(payer, small, await payer.ApproveWithAsync(small, forLarge), "wrong-passkey");
 
         // Unlocking, approving something else, and choosing where money arrives.
         foreach (var (address, body) in ((string, object?)[])
@@ -479,51 +479,40 @@ public sealed partial class FaceIdTests(PayzoServer server)
     {
         await using var stage = Stage.Build(server);
         var recipient = await stage.NewPersonAsync();
-
-        // The bank can't be reached.
-        var (one, signedByOne) = await PayerAsync();
-        stage.Messenger.Orders = stage.Messenger.Questions = Messenger.Lost;
-        var unreached = await one.PayAsync(recipient, 100, phone: signedByOne);
-        await stage.TurnAsync(unreached);
-        await stage.TurnAsync(unreached, 4 * Minute);
-        Assert.Equal("kept", await SignedOfAsync(stage, unreached));
-        Assert.Equal("checking", await stage.TurnAsync(unreached, 3 * Minute));
-        Assert.Equal("gone", await SignedOfAsync(stage, unreached));
-
-        // The server stopped right before the order went out, and nobody took care of it for a while.
-        var (two, signedByTwo) = await PayerAsync();
-        var left = await two.PayAsync(recipient, 100, phone: signedByTwo);
-        Assert.True(await stage.MayGoOutAsync(left));
-        await stage.TurnAsync(left, 7 * Minute);
-        Assert.Equal("gone", await SignedOfAsync(stage, left));
-
-        // Somebody has changed it in the database, so nobody sends it, or asks about it.
-        var (three, signedByThree) = await PayerAsync();
-        var forged = await three.PayAsync(recipient, 100, phone: signedByThree);
-        await stage.AskAsync($"update payments.payments set amount = 200 where id = '{forged}'");
-        Assert.Equal("sending", await stage.TurnAsync(forged, 7 * Minute));
-        Assert.Equal(("BadSeal", "gone"), (await stage.ReportsAsync(forged), await SignedOfAsync(stage, forged)));
+        // Everybody pays at the same moment, because their phones lock after five minutes.
+        var (unreached, left, forged, refused) = (await PayAsync(), await PayAsync(), await PayAsync(), await PayAsync());
+        Assert.All(await Task.WhenAll(new[] { unreached, left, forged, refused }.Select(one => SignedOfAsync(stage, one.Payment))), signed => Assert.Equal("kept", signed));
+        // With a PIN there never is any.
+        Assert.Equal("gone", await SignedOfAsync(stage, await recipient.PayAsync(unreached.Payer, 100)));
 
         // The person has removed the account, so it is refused before anything went out.
-        stage.Messenger.Orders = stage.Messenger.Questions = Messenger.Through;
-        var (four, signedByFour) = await PayerAsync();
-        var refused = await four.PayAsync(recipient, 100, phone: signedByFour);
-        await stage.RemoveAccountAsync(four);
-        Assert.Equal("refused", await stage.TurnAsync(refused));
-        Assert.Equal("gone", await SignedOfAsync(stage, refused));
+        await stage.RemoveAccountAsync(refused.Payer);
+        Assert.Equal("refused", await stage.TurnAsync(refused.Payment));
+        Assert.Equal("gone", await SignedOfAsync(stage, refused.Payment));
 
-        // And with a PIN there never was any.
-        Assert.Equal("gone", await SignedOfAsync(stage, await recipient.PayAsync(one, 100)));
+        // Here the server stops right before the order goes out, and nobody takes care of it for a while.
+        Assert.True(await stage.MayGoOutAsync(left.Payment));
+        // Here somebody has changed the amount in the database, so nobody sends it, or asks about it.
+        await stage.AskAsync($"update payments.payments set amount = 200 where id = '{forged.Payment}'");
+        // And here the bank can't be reached. As long as there is time, the order may still go out.
+        stage.Messenger.Orders = stage.Messenger.Questions = Messenger.Lost;
+        await stage.TurnAsync(unreached.Payment);
+        Assert.Equal("checking", await stage.TurnAsync(unreached.Payment, 4 * Minute));
+        Assert.Equal(("kept", "kept"), (await SignedOfAsync(stage, unreached.Payment), await SignedOfAsync(stage, left.Payment)));
 
-        foreach (var phone in (PasskeyMaker[])[signedByOne, signedByTwo, signedByThree, signedByFour])
+        stage.Clock.Advance(3 * Minute);
+        foreach (var (payment, state) in ((Guid, string)[])[(unreached.Payment, "checking"), (left.Payment, "checking"), (forged.Payment, "sending")])
         {
-            phone.Dispose();
+            Assert.Equal((state, "gone"), (await stage.TurnAsync(payment), await SignedOfAsync(stage, payment)));
         }
 
-        async Task<(Person, PasskeyMaker)> PayerAsync()
+        Assert.Equal("BadSeal", await stage.ReportsAsync(forged.Payment));
+
+        async Task<(Person Payer, Guid Payment)> PayAsync()
         {
             var payer = await stage.NewPersonAsync();
-            return (payer, await payer.TurnOnFaceIdAsync());
+            using var phone = await payer.TurnOnFaceIdAsync();
+            return (payer, await payer.PayAsync(recipient, 100, phone: phone));
         }
     }
 
