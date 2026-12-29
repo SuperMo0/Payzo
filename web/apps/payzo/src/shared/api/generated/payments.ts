@@ -25,6 +25,7 @@ import type {
 
 import {
   LatestPaymentsResponse,
+  PasskeyOptionsResponse,
   PaymentDetails,
   PaymentResponse,
   PaymentsResponse
@@ -32,6 +33,7 @@ import {
 import type {
   GetLatestPaymentsParams,
   GetPaymentsParams,
+  PayOptionsRequest,
   PayRequest,
   PaymentProblem,
   ProblemDetails
@@ -81,7 +83,79 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getPayUrl = () => {
+export const getGetPaymentOptionsUrl = () => {
+
+
+
+
+  return `/api/v1/payments/options`
+}
+
+/**
+ * @summary What the browser needs to approve a prepared payment with Face ID or a fingerprint. It works once, and only for this payment.
+ */
+export const getPaymentOptions = async (payOptionsRequest: PayOptionsRequest, options?: Parameters<typeof request>[1]): Promise<PasskeyOptionsResponse> => {
+
+  return request<PasskeyOptionsResponse>(getGetPaymentOptionsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(payOptionsRequest),
+    schema: PasskeyOptionsResponse
+  }
+);}
+
+
+
+
+
+export const getGetPaymentOptionsMutationKey = () => ['getPaymentOptions'] as const;
+
+export const getGetPaymentOptionsMutationOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getPaymentOptions>>, TError,GetPaymentOptionsMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof getPaymentOptions>>, TError,GetPaymentOptionsMutationVariables, TContext> => {
+
+const mutationKey = getGetPaymentOptionsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getPaymentOptions>>, GetPaymentOptionsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getPaymentOptions(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetPaymentOptionsMutationResult = NonNullable<Awaited<ReturnType<typeof getPaymentOptions>>>
+    export type GetPaymentOptionsMutationBody = PayOptionsRequest
+    export type GetPaymentOptionsMutationError = ErrorType<ProblemDetails>
+    export type GetPaymentOptionsMutationVariables = {data: PayOptionsRequest}
+
+    /** @summary What the browser needs to approve a prepared payment with Face ID or a fingerprint. It works once, and only for this payment. */
+export const useGetPaymentOptions = <TError = ErrorType<ProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getPaymentOptions>>, TError,GetPaymentOptionsMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof getPaymentOptions>>,
+        TError,
+        GetPaymentOptionsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetPaymentOptionsMutationOptions(options), queryClient);
+    }
+    export const getPayUrl = () => {
 
 
 
@@ -94,7 +168,7 @@ export const getPayUrl = () => {
  * While a bank still has to answer about the first payment, this one is refused as `same-payment-underway`.
  * If the first was approved after this one was prepared, and its money has left, this one is refused as `same-payment-since`.
  * Prepare it again then: `samePayment` in the answer says what to ask.
- * @summary Approves a prepared payment with the PIN, and sends it. Approving it again gives the same payment.
+ * @summary Approves a prepared payment with the PIN, Face ID or a fingerprint, and sends it. Approving it again gives the same payment.
  */
 export const pay = async (payRequest: PayRequest, options?: Parameters<typeof request>[1]): Promise<PaymentResponse> => {
 
@@ -151,7 +225,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * While a bank still has to answer about the first payment, this one is refused as `same-payment-underway`.
  * If the first was approved after this one was prepared, and its money has left, this one is refused as `same-payment-since`.
  * Prepare it again then: `samePayment` in the answer says what to ask.
- * @summary Approves a prepared payment with the PIN, and sends it. Approving it again gives the same payment.
+ * @summary Approves a prepared payment with the PIN, Face ID or a fingerprint, and sends it. Approving it again gives the same payment.
  */
 export const usePay = <TError = ErrorType<ProblemDetails | PaymentProblem>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pay>>, TError,PayMutationVariables, TContext>, request?: SecondParameter<typeof request>}
