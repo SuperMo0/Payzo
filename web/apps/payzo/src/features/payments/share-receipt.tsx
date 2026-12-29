@@ -7,7 +7,7 @@ import "./outcome-words"
 
 /**
  * A receipt proves that somebody paid. So there is one only for money that has arrived or has left the bank, and only if the
- * server can say who paid: for a payment that somebody has changed in the database it can't.
+ * server can say who paid: for a payment that somebody has changed in the database it can't. If a part came back later, it says so.
  */
 export function ShareReceipt({
   payment,

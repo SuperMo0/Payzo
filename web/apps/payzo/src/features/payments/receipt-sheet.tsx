@@ -32,7 +32,8 @@ export function ReceiptSheet({
       }}
       title={t("receipt.title")}
     >
-      <Preview {...receipt} />
+      {/* Drawn again when it says something else, such as that a part came back while somebody looks at it. */}
+      <Preview key={receipt.payment.changedAt} {...receipt} />
     </Sheet>
   )
 }
@@ -75,29 +76,48 @@ function Preview({ payment, payer }: ReceiptProps) {
 
 /** Everything on it. Not the note, and nothing about a bank: it goes to people whom that is no business of. */
 function useReceipt(
-  { person, amount, at, number, state }: PaymentDetails,
+  { person, amount, amountBack, at, backAt, number, state }: PaymentDetails,
   payer: string,
 ): Receipt {
   const { t } = useTranslation()
   const look = useLook()
   const { date } = useDates(recordError)
   const isTest = useMoney(({ isTest }) => isTest)
-  const hasArrived = state === "completed"
+  const amountOf = (amount: number) => ({
+    number: formatAmount(amount, look).number,
+    sign: currencySign(look),
+  })
+  const isCompleted = state === "completed"
+  /** It had arrived, and that alone isn't the whole truth any more. If all of it came back, there is no receipt. */
+  const back = isCompleted && amountBack ? amountOf(amountBack) : undefined
   return {
     language: look.language,
     testMoney: isTest ? t("receipt.test") : undefined,
-    title: t(hasArrived ? "receipt.paid" : "receipt.settled"),
+    title: t(
+      back
+        ? "receipt.partBack"
+        : isCompleted
+          ? "receipt.paid"
+          : "receipt.settled",
+    ),
     // Whoever gets it hasn't seen the page beside it, which says so too.
-    caveat: hasArrived ? undefined : t("receipt.unconfirmed"),
-    hasArrived,
-    amount: {
-      number: formatAmount(amount, look).number,
-      sign: currencySign(look),
-    },
+    caveat: back
+      ? t("receipt.hadArrived")
+      : isCompleted
+        ? undefined
+        : t("receipt.unconfirmed"),
+    hasArrived: isCompleted && !back,
+    amount: amountOf(amount),
     lines: [
       { name: t("outcome.facts.to"), value: person },
       { name: t("outcome.facts.from"), value: payer },
       { name: t("outcome.facts.when"), value: date(at) },
+      {
+        name: t("receipt.back"),
+        value: back
+          ? [`${back.number} ${back.sign}`, date(backAt ?? "")].filter(Boolean)
+          : [],
+      },
       {
         name: t("outcome.facts.number"),
         value: (number.match(/.{1,16}/g) ?? []).map((half) =>
@@ -105,7 +125,7 @@ function useReceipt(
         ),
         isCode: true,
       },
-    ].filter(({ value }) => value.length > 0), // a time that makes no sense is left out
+    ].filter(({ value }) => value.length > 0), // such as a time that makes no sense, or what came back if nothing did
   }
 }
 
