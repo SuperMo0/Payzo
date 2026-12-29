@@ -40,7 +40,7 @@ But look at what it doesn't prove. The key comes from us as well. Somebody who h
 
 The cure is a random number that is mixed into the text, a **salt**. Ahmad's phone doesn't get it, so there is nothing to compare with any more. The bank gets it, because it has to check. Whenever you publish the hash of something, ask yourself: how many possibilities are there? If a computer can try them all, the hash is as good as the thing itself.
 
-**The iPhone wants a tap.** A web page may not simply open the question for your face. The iPhone allows it only right after you have touched something, or else any page could bother you with it. Our first idea was: you tap, we ask our server what has to be signed, and then we ask the phone. But the answer of the server can take a second, and by then the tap is too long ago.
+**The iPhone wants a tap.** A web page may not simply open the question for your face. The iPhone allows it only right after you have touched something, or else any page could bother you with it. Our first idea was: you tap, we ask our server what has to be signed, and then we ask the phone. But on a slow connection the answer of the server can take many seconds, and by then the tap is too long ago.
 
 So we ask the server when the page opens, while you are still reading Lama's name. When you tap, everything is there. This helps in many places: do the slow thing while the person is busy with something else. But then you need an answer to a new question: what if it gets old while they read?
 

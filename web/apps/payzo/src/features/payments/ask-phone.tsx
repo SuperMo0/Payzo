@@ -39,7 +39,8 @@ export function AskPhone({
       tabIndex={-1}
       data-autofocus
       aria-label={t("pay.approve.title")}
-      aria-describedby={`${summaryId} ${problemId}`}
+      // While somebody else answers, only that is read out, and not the whole payment again.
+      aria-describedby={isWaiting ? undefined : `${summaryId} ${problemId}`}
       className="flex grow flex-col gap-2 outline-none"
     >
       <div
@@ -49,8 +50,11 @@ export function AskPhone({
         <div id={summaryId} className="contents">
           {summary}
         </div>
-        {/* Above the buttons, where there is room, so they stay in their place. */}
-        <div id={problemId} className="mt-3 max-w-full empty:hidden">
+        {/* Two lines are kept free for it, so that neither the payment nor the buttons move. */}
+        <div
+          id={problemId}
+          className="mt-3 min-h-[2lh] max-w-full lowest:empty:hidden"
+        >
           {says ? (
             <p role="alert" className="font-bold text-danger">
               {says}

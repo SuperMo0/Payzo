@@ -2,6 +2,7 @@ import { expect, mergeTests, type Page } from "@playwright/test"
 import { PIN, refuse, tapPin } from "../customer.ts"
 import {
   addFaceId,
+  asksAtOnce,
   closeNextQuestion,
   holdNextQuestion,
   turnFaceIdOn,
@@ -119,14 +120,20 @@ test("whoever closes the phone's question tries again, and the same payment goes
       document.getAnimations().map(({ finished }) => finished),
     ),
   ) // a new screen comes up a little
-  const place = (await payByFace(page).boundingBox())!
+  const places = () =>
+    Promise.all(
+      [title(page), page.locator("[data-slot=amount]"), payByFace(page)].map(
+        (part) => part.boundingBox(),
+      ),
+    )
+  const before = await places()
 
   await closeNextQuestion(page, "get")
   await payByFace(page).tap()
   await expect(alert(page)).toHaveText(FAILED)
   await expectSamePayment(page, other)
-  // What went wrong doesn't move the button. After a tap it takes a moment to spring back.
-  await expect.poll(() => payByFace(page).boundingBox()).toEqual(place)
+  // What went wrong moves nothing that they approve, and no button. After a tap that one takes a moment to spring back.
+  await expect.poll(places).toEqual(before)
 
   // Somebody else's face pays nothing, and is no wrong PIN.
   await phone.seesOwner(false)
@@ -141,6 +148,43 @@ test("whoever closes the phone's question tries again, and the same payment goes
   await payByFace(page).tap()
   await endsWith(page, "وصلت!")
   expect(page.url()).toBe(address)
+  await expectPaidOnce(page)
+})
+
+test("an iPhone lets a page ask only right after a tap, so nothing comes between the two", async ({
+  page,
+  other,
+}) => {
+  await withFaceId(page)
+  await upToFaceId(page, other, "1000")
+
+  expect(await asksAtOnce(payByFace(page))).toBe(true)
+  await expect(alert(page)).toHaveText(FAILED)
+  await usePin(page).tap()
+  await pinIsWanted(page)
+  expect(await asksAtOnce(payByFace(page))).toBe(true) // the key in the corner
+  await expect(alert(page)).toHaveText(FAILED)
+})
+
+test("somebody else's key pays nothing, and the PIN still does", async ({
+  page,
+  other,
+}) => {
+  const phone = await withFaceId(page)
+  await upToFaceId(page, other, "1000")
+  await phone.getsForeignKeys()
+
+  const refused = page.waitForResponse(`**${PAY}`)
+  await payByFace(page).tap()
+  expect(await (await refused).json()).toMatchObject({
+    type: "/problems/wrong-passkey",
+  })
+  await expect(alert(page)).toHaveText(FAILED)
+  await expectSamePayment(page, other)
+
+  await usePin(page).tap()
+  await tapPin(page)
+  await endsWith(page, "وصلت!")
   await expectPaidOnce(page)
 })
 
@@ -363,8 +407,7 @@ for (const [who, go] of [
     await expect(payByFace(page)).toHaveAttribute("aria-busy", "true")
 
     await go(page)
-    await ownerLooks()
-    await page.waitForTimeout(1_000)
+    expect(await ownerLooks()).toBe("AbortError")
 
     expect(await signed()).toBe(before)
     expect(notes.paid).toEqual([])
