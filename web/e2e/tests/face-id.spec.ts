@@ -33,7 +33,9 @@ const PAY = "/api/v1/payments"
 const ASK = "/api/v1/payments/options"
 const alert = (page: Page) => page.getByRole("alert")
 const usePin = (page: Page) => button(page, "استخدم رقمك السري")
-const FAILED = "لم ينجح ذلك، ولم يُدفع شيء. حاول مرة أخرى، أو استخدم رقمك السري."
+/** It doesn't say that nothing was paid: another window can have done that, and nobody has looked. */
+const FAILED = "لم ينجح ذلك. حاول مرة أخرى، أو استخدم رقمك السري."
+const NOT_ARRIVED = "لم تصلنا موافقتك بعد. وافق مرة أخرى. لن تُدفع مرتين."
 /** What somebody has when they begin, and after they have paid 1,000 once. */
 const [ALL, ONE_LESS] = [25_000_000, 24_900_000]
 
@@ -290,10 +292,24 @@ test("an approval that never got through is asked for again, and Face ID gives i
   await expect(page.getByText("لا نعرف إن أُرسلت الدفعة.")).toBeVisible()
 
   server.reachable = true
-  await expect(alert(page)).toHaveText(
-    "لم تصلنا موافقتك بعد. وافق مرة أخرى. لن تُدفع مرتين.",
-    { timeout: 20_000 },
-  )
+  await expect(alert(page)).toHaveText(NOT_ARRIVED, { timeout: 20_000 })
+
+  // It can still arrive late. So the page goes on saying that, also if they close the phone's question, or if it was an old one.
+  await closeNextQuestion(page, "get")
+  await payByFace(page).tap()
+  await expect(payByFace(page)).not.toHaveAttribute("aria-busy", "true")
+  await expect(alert(page)).toHaveText(NOT_ARRIVED)
+  const intentId = page.url().split("/").at(-1)!
+  await page.request.post(ASK, { data: { intentId } })
+  const refused = page.waitForResponse(`**${PAY}`)
+  const asksAnew = page.waitForResponse(`**${ASK}`)
+  await payByFace(page).tap()
+  expect(await (await refused).json()).toMatchObject({
+    type: "/problems/wrong-passkey",
+  })
+  await asksAnew
+  await expect(alert(page)).toHaveText(NOT_ARRIVED)
+
   await payByFace(page).tap()
   await endsWith(page, "وصلت!")
   await expectPaidOnce(page)
