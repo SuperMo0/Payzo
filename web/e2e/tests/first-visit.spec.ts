@@ -14,11 +14,11 @@ const limitOf = (what: RegExp) =>
   parseFloat(limits.find(({ name }) => what.test(name))!.limit) * 1000
 
 /**
- * Not part of the first screen. The last three come once it is done: see `firstScreenIsDone`. That about notifications has nothing
- * that anybody sees there, and `main.tsx` fetches it only for somebody who is signed in.
+ * Not part of the first screen. The last four come once it is done: see `firstScreenIsDone`. That about notifications has nothing
+ * that anybody sees there, and `main.tsx` fetches it only for somebody who is signed in. That about releases keeps the app on the phone.
  */
 const AFTERWARDS =
-  /^\/(api|telemetry)\/|\/(workbox-window|telemetry|notifications)[-.]/
+  /^\/(api|telemetry)\/|\/(workbox-window|telemetry|notifications|releases)[-.]/
 
 async function measureFirstVisit(page: Page, whose: RegExp) {
   const requests: Promise<{ url: string; size: number; at: number }>[] = []
@@ -48,15 +48,16 @@ async function measureFirstVisit(page: Page, whose: RegExp) {
   expect(total("code"), all).toBeLessThan(limitOf(whose))
   expect(total("font"), all).toBeGreaterThan(10_000)
   expect(total("font"), all).toBeLessThan(limitOf(/fonts of the first screen/i))
-  /** The file about notifications, and whether it came after all code of the first screen. */
-  const notifications = everything.find(({ url }) =>
-    url.startsWith("/assets/notifications-"),
-  )
-  const cameLast =
-    notifications &&
-    files.every(
-      ({ url, at }) => kindOf(url) !== "code" || at < notifications.at,
+  /** Whether this file came after all code of the first screen. Undefined if it didn't come at all. */
+  const cameLast = (name: string) => {
+    const late = everything.find(({ url }) =>
+      url.startsWith(`/assets/${name}-`),
     )
+    return (
+      late &&
+      files.every(({ url, at }) => kindOf(url) !== "code" || at < late.at)
+    )
+  }
   return { pictures: total("picture"), all, cameLast }
 }
 
@@ -74,7 +75,8 @@ visitor(
       page,
       /code of a visitor's first screen/,
     )
-    expect(cameLast, all).toBeUndefined() // nobody is signed in who could get any
+    expect(cameLast("releases"), all).toBe(true)
+    expect(cameLast("notifications"), all).toBeUndefined() // nobody is signed in who could get any
     // One theme of the logo, and the money around it.
     expect(pictures, all).toBeGreaterThan(20_000)
     expect(pictures, all).toBeLessThan(
@@ -90,7 +92,8 @@ customer(
       page,
       /code of a customer's first screen/,
     )
-    expect(cameLast, all).toBe(true)
+    expect(cameLast("releases"), all).toBe(true)
+    expect(cameLast("notifications"), all).toBe(true)
     // One theme of the logo, and not both.
     expect(pictures, all).toBeGreaterThan(5_000)
     expect(pictures, all).toBeLessThan(

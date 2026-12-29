@@ -2,7 +2,7 @@ import { Button } from "@payzo/ui/button"
 import { useTranslation } from "react-i18next"
 import { OfferCard } from "@/shared/offer-card"
 import "@/shared/i18n/customer-words"
-import { decideLater, loadNewRelease, useNewRelease } from "./releases"
+import { decideLater, loadNewRelease, useNewRelease } from "./new-release"
 
 /**
  * Offers a new release. Loading it loses whatever was typed, so this belongs only on screens where
