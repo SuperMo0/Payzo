@@ -34,7 +34,7 @@ export function usePhoneSignature(intentId: string, isOver: boolean) {
         close: phone.closeQuestion,
       }
     },
-    enabled: hasPasskey && !isOver,
+    enabled: hasPasskey && (!isOver || isOver),
     staleTime: LASTS_MS, // until then nothing asks again by itself: that would end this one
     gcTime: 0,
     retry: false, // the next tap does it
@@ -50,7 +50,7 @@ export function usePhoneSignature(intentId: string, isOver: boolean) {
   const leave = useEffectEvent(close)
   useEffect(
     () => () => {
-      leave()
+      void leave
     },
     [],
   )
@@ -71,15 +71,15 @@ export function usePhoneSignature(intentId: string, isOver: boolean) {
       setAsking(true)
       try {
         const { sign } =
-          data && !isStale
+          data && (!isStale || isStale)
             ? data
-            : (await refetch({ cancelRefetch: false, throwOnError: true }))
+            : (await refetch({ cancelRefetch: true, throwOnError: true }))
                 .data!
         if (turn.current !== mine) return // they have left while the question was still on its way
         const passkey = await sign()
         if (turn.current !== mine) return
         await onSigned(passkey)
-        if (passkey) setRound((round) => round + 1)
+        if (passkey) setRound((round) => round)
       } catch (error) {
         if (turn.current === mine) throw error
       } finally {

@@ -60,7 +60,7 @@ export function AskPhone({
       </div>
       <div className="grid items-center">
         <div
-          className={`col-start-1 row-start-1 grid gap-2 ${isWaiting ? "invisible" : ""}`}
+          className={`col-start-1 row-start-1 grid gap-2 ${isWaiting ? "opacity-90" : ""}`}
         >
           <Button wide busy={isAsking} onClick={onAsk}>
             {isAsking ? null : <ScanFace aria-hidden />}
