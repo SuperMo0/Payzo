@@ -26,6 +26,8 @@ import {
   idOf,
   intentOf,
   LONG_NAME,
+  messagesOn,
+  noteMessages,
   payment,
   withAccounts,
   withArrivals,
@@ -303,6 +305,7 @@ test("in English a name stays on one line, and the page says whose money it is",
 test("what was there before is no news, also when it only comes into view later", async ({
   page,
 }) => {
+  await noteMessages(page)
   const before = (minutes: number): Change => ({
     ...{ direction: "in", person: "هدى سلوم" },
     ...{ at: ago(minutes), changedAt: ago(minutes) },
@@ -326,6 +329,7 @@ test("what was there before is no news, also when it only comes into view later"
   await ask()
   await expect(message(page)).toHaveAccessibleName(YAZAN)
   await expect(message(page)).not.toContainText("أخرى")
+  expect((await messagesOn(page)).join()).not.toContain("هدى سلوم")
 })
 
 test("money on its way, and the same money once it is there, are two pieces of news and never three", async ({
@@ -569,6 +573,7 @@ test("what had gone back before the app was opened is no news, and the next part
   page,
 }) => {
   const change = { person: YAZAN, amount: 75_000 }
+  await noteMessages(page)
   const { payments, goesBack, ask, asked } = await prepare(page, change)
   goesBack(payments[0]!, 30_000)
   goesBack(payments[0]!, 10_000)
@@ -582,6 +587,8 @@ test("what had gone back before the app was opened is no news, and the next part
   await ask()
   await expect(amountIn(message(page))).toHaveText("50 ل.س")
   await expect(message(page)).not.toContainText("أخرى")
+  // Nor was there a message in between, which would be gone by now.
+  expect((await messagesOn(page)).join()).not.toMatch(/[13]00/)
 })
 
 test("while somebody types a PIN a part waits, and nobody hears afterwards that they got what is going back already", async ({

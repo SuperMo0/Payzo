@@ -232,6 +232,19 @@ export async function withArrivals(
   return asked
 }
 
+/** Notes what each small message says, also of those that are gone by the time somebody looks. */
+export const noteMessages = (page: Page) =>
+  page.addInitScript(() => {
+    const said: string[] = []
+    Object.assign(window, { said })
+    new MutationObserver(() => {
+      const text = document.querySelector("[data-slot=message]")?.textContent
+      if (text && text !== said.at(-1)) said.push(text)
+    }).observe(document, { subtree: true, childList: true })
+  })
+export const messagesOn = (page: Page) =>
+  page.evaluate(() => (window as unknown as { said: string[] }).said)
+
 /** Notes every line that is drawn in a picture, and whether all of it is on it. A receipt has one stroke: its check mark. */
 export const noteDrawn = (page: Page) =>
   page.addInitScript(() => {

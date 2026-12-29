@@ -5,6 +5,8 @@ import {
   type Change,
   goesBack,
   idOf,
+  messagesOn,
+  noteMessages,
   payment,
   withAccounts,
   withArrivals,
@@ -457,19 +459,20 @@ test("two parts that come back while the app is closed are told by the phone, an
   for (const lira of [300, 100]) await phone.deliver(comesBack(lira))
 
   const { times } = asked
+  await noteMessages(page)
   await page.goto(`${baseURL!}/me`)
   await expect.poll(() => asked.times).toBe(times + 1) // and this answer has both
   expect(await phone.shown()).toHaveLength(2) // none has taken the place of the other
+  // The first thing that the app says is the next part.
+  comesBack(50)
   await page.clock.fastForward(15_000)
-  await expect.poll(() => asked.times).toBeGreaterThan(times + 1)
-  await expect(message(page)).toHaveCount(0)
-  await expect(page.getByRole("status").filter({ hasText: YAZAN })).toHaveCount(
-    0,
-  )
+  await expect(message(page)).toContainText("50 ل.س")
+  await expect(message(page)).not.toContainText("أخرى")
+  expect((await messagesOn(page)).join()).not.toMatch(/[13]00/)
   expect(await phone.shown()).toHaveLength(2)
 
   // A tap leads to the page, which has the sum.
   await phone.tapNotification()
   await expect(page).toHaveURL(`/activity/${idOf(0)}`)
-  await expect(title(page)).toHaveText(written("عادت إليك 400 ليرة"))
+  await expect(title(page)).toHaveText(written("عادت إليك 450 ليرة"))
 })

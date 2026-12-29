@@ -207,15 +207,19 @@ test("a payment that somebody has just sent and that came back in part shows no 
   await expect(page).toHaveURL("/")
 })
 
-/** Somebody has the page of a payment that has arrived open, and money goes back. The app asks every 15 seconds there. */
-async function openPage(page: Page, direction: "in" | "out") {
+/**
+ * Somebody has the page of a payment that has arrived open, and money goes back. The app asks every 15 seconds there.
+ * @param before So much had gone back already.
+ */
+async function openPage(page: Page, direction: "in" | "out", before = 0) {
   await signUp(page)
   await page.clock.install()
   const payments = await withPayments(page, { direction, amount: 75_000 })
   const parts: MoneyBackResponse[] = []
+  if (before) goesBack(payments[0]!, before, parts)
   const asked = await withArrivals(page, payments, parts)
   await page.goto(`/activity/${idOf(0)}`)
-  await expect(title(page)).toHaveText(/^وصلت/)
+  await expect(title(page)).toHaveText(before ? /^عادت/ : /^وصلت/)
   await expect.poll(() => asked.times).toBeGreaterThan(0)
   return {
     goesBack: async (amount: number) => {
@@ -259,6 +263,19 @@ for (const [who, direction, first, second, all] of [
       await expect(page.locator("[data-slot=message]")).toHaveCount(0)
     }
   })
+
+test("whoever opens the page after the first part hears of the next one too, and nothing before that", async ({
+  page,
+}) => {
+  const open = await openPage(page, "out", 30_000)
+  const heard = page.getByRole("status").filter({ hasText: "عادت" })
+  await expect(heard).toHaveCount(0) // the page itself has just said it
+
+  await open.goesBack(10_000)
+
+  await expect(title(page)).toHaveText(written("عادت إليك 400 ليرة"))
+  await expect(heard).toHaveText(written("عادت إليك 400 ليرة"))
+})
 
 test("in a list each payment stays one row in its place, which says what came back of it", async ({
   page,
