@@ -138,13 +138,13 @@ public sealed partial class FaceIdTests(PayzoServer server)
             Assert.All(seen, answer => Assert.DoesNotContain(secret, answer.Text, StringComparison.Ordinal));
         }
 
-        // Whoever knows or guesses all the rest gets another hash without the secret number, whatever they put in its place.
+        // Whoever knows or guesses all the rest gets another hash without the secret number: with none, with an empty one, and with what stands beside the hash.
         var challenge = ChallengeIn(asked.Body.GetProperty("options"));
         Assert.Equal(challenge, order.Challenge);
         Assert.Equal(SHA256.HashData(Encoding.UTF8.GetBytes(order.Text())), challenge[32..]);
-        foreach (var guess in (string[])[$"\"salt\":\"{salt}\",", $"\"salt\":\"\",", $"\"salt\":\"{Base64Url.EncodeToString(challenge.AsSpan(0, 32))}\","])
+        foreach (var guess in (string[])["", "\"salt\":\"\",", $"\"salt\":\"{Base64Url.EncodeToString(challenge.AsSpan(0, 32))}\","])
         {
-            var text = order.Text(right => right.Replace($"\"salt\":\"{salt}\",", guess.Contains(salt, StringComparison.Ordinal) ? "" : guess, StringComparison.Ordinal));
+            var text = order.Text(right => right.Replace($"\"salt\":\"{salt}\",", guess, StringComparison.Ordinal));
             Assert.NotEqual(SHA256.HashData(Encoding.UTF8.GetBytes(text)), challenge[32..]);
         }
 
