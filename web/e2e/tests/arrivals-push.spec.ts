@@ -442,7 +442,15 @@ test("two parts that come back while the app is closed are told by the phone, an
   page,
   phone,
 }) => {
-  const { asked, comesBack } = await partsComeBack(page, "/me", baseURL!)
+  const { asked, comesBack } = await partsComeBack(
+    page,
+    "/me/notifications",
+    baseURL!,
+  )
+  // While they are off on this phone, the app takes away what it still shows.
+  const here = page.getByRole("switch", { name: "إشعارات بايزو" })
+  await here.tap()
+  await expect(here).toBeChecked()
   await phone.countShown()
   await page.goto("about:blank")
 
