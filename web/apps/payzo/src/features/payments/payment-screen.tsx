@@ -16,7 +16,7 @@ import { OutcomePage } from "./outcome-page"
 import { useTitle } from "./use-title"
 import "./payment-words"
 
-/** One payment, opened from a list. It goes on asking while the payment has no ending. */
+/** One payment, opened from a list. It goes on asking while the payment can change. */
 export function PaymentScreen({ id }: { id: string }) {
   const { t } = useTranslation()
   const { from } = useLocation().state

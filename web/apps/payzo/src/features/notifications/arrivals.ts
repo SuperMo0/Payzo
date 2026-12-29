@@ -141,7 +141,11 @@ function listen(router: RegisteredRouter) {
       // It can have locked meanwhile, or somebody has left it.
       if (isOver || !isInFront() || error || !data) return false
       const { tag } = notification
-      if (!hear(data, tag).some((one) => one.tag === tag)) return false
+      const all = hear(data, tag)
+      // "You got it" can come so late that a part has gone back since. It isn't true any more, and the part is news of its own.
+      if (all.some((one) => one.isPart && tag === `payment-${one.payment}`))
+        return true
+      if (!all.some((one) => one.tag === tag)) return false
       teller.keep(tag, notification)
       return true
     },

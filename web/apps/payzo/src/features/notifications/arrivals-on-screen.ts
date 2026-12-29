@@ -7,9 +7,11 @@ import {
 import type {
   LatestPaymentsResponse,
   LinkedAccountResponse,
+  PaymentDetails,
 } from "@/shared/api/generated/model"
 import {
   getGetLatestPaymentsQueryKey,
+  getGetPaymentQueryKey,
   getGetPaymentsQueryKey,
 } from "@/shared/api/generated/payments"
 import { queryClient } from "@/shared/api/query-client"
@@ -33,6 +35,23 @@ export const refreshPayments = () =>
     predicate: ({ queryKey: [address] }) =>
       typeof address === "string" && address.startsWith(PAYMENTS),
   })
+
+/** Whether the page of this payment, which is open, has heard of it. It says it then. */
+export function isOnPage(news: News) {
+  const payment = queryClient.getQueryData<PaymentDetails>(
+    getGetPaymentQueryKey(news.payment),
+  )
+  return !!payment && changeOf(payment) >= changeOf(news)
+}
+
+/** Whoever has seen the page of one of these before must not read there again how it stood then, until the new answer comes. */
+export function forgetPages(news: News[]) {
+  for (const { payment } of news)
+    queryClient.removeQueries({
+      queryKey: getGetPaymentQueryKey(payment),
+      type: "inactive",
+    })
+}
 
 /** The five payments on Home. There are none without an account, or while the list hasn't come. */
 function listOnHome() {

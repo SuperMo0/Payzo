@@ -4,7 +4,13 @@ import { recordError } from "@/shared/telemetry/record-error"
 import { getGetPaymentQueryOptions } from "@/shared/api/generated/payments"
 import { queryClient } from "@/shared/api/query-client"
 import { sentenceAbout } from "./arrival-words"
-import { followBalances, lightUp, refreshPayments } from "./arrivals-on-screen"
+import {
+  followBalances,
+  forgetPages,
+  isOnPage,
+  lightUp,
+  refreshPayments,
+} from "./arrivals-on-screen"
 import { isReplaced, type News } from "./news"
 
 /** What the phone would show, in the form that the service worker got it. */
@@ -41,8 +47,8 @@ function leaveCode() {
 }
 
 /**
- * Tells the person what has arrived or gone back: on Home in the list, beside my own code with the page of a payment that has arrived, and
- * with a small message on every other screen, or if the list doesn't have it.
+ * Tells the person what has arrived or gone back: on Home in the list, on the page of the payment itself, beside my own code with the page
+ * of a payment that has arrived, and with a small message on every other screen, or if the list or the page doesn't have it.
  */
 export function tellIn(router: RegisteredRouter) {
   /** What nobody has said yet, the newest first. */
@@ -53,6 +59,8 @@ export function tellIn(router: RegisteredRouter) {
   const promised = new Map<unknown, PushedNotification>()
   /** Home has looked for these, and its list doesn't have them. So the small message says them there too. */
   const withoutRow = new WeakSet<News>()
+  /** The same for the page of the payment, if it got no answer. */
+  const withoutPage = new WeakSet<News>()
   let message: typeof import("./arrival-message") | undefined
   let isOver = false
   const balances = followBalances()
@@ -80,6 +88,7 @@ export function tellIn(router: RegisteredRouter) {
     else if (waiting.length > 0 && isInFront()) {
       if (pathname === "/" && waiting.some(canLand)) void landOnHome()
       else if (pathname === "/receive" && waiting.some(isHere)) void openPage()
+      else if (waiting.some(canPageSay)) void letPageSay()
       else if (message) showMessage(message, pathname)
       else fetchMessage()
     }
@@ -114,6 +123,25 @@ export function tellIn(router: RegisteredRouter) {
         if (lightUp(one)) tickOff([one])
         else withoutRow.add(one)
     }
+    goOn()
+  }
+
+  const isItsPage = ({ payment }: News) =>
+    router.state.location.pathname === `/activity/${payment}`
+  const canPageSay = (one: News) => isItsPage(one) && !withoutPage.has(one)
+  let isAsking = false
+  /** The page of the payment changes, and that says it. If its answer gets lost, it waits for the message. */
+  const letPageSay = async () => {
+    if (isAsking) return
+    isAsking = true
+    const asked = waiting.filter(canPageSay)
+    await refreshPayments()
+    isAsking = false
+    if (isOver) return
+    for (const one of waiting)
+      if (asked.includes(one) && isItsPage(one))
+        if (isOnPage(one)) tickOff([one])
+        else withoutPage.add(one)
     goOn()
   }
 
@@ -161,12 +189,8 @@ export function tellIn(router: RegisteredRouter) {
     pathname: string,
   ) => {
     if (pathname !== "/") void refreshPayments()
-    // Its own page shows it already.
-    const news = waiting.filter(
-      ({ payment }) => pathname !== `/activity/${payment}`,
-    )
-    if (news.length > 0) show(news, isMore, router)
-    say(news.filter(canLand)) // Home has said the others
+    show(waiting, isMore, router)
+    say(waiting.filter(canLand)) // Home has said the others
     tickOff(waiting)
   }
 
@@ -213,6 +237,7 @@ export function tellIn(router: RegisteredRouter) {
     catchUp: balances.catchUp,
     /** `canBeMore` if all that the server has named is new. */
     tell(news: News[], canBeMore: boolean) {
+      forgetPages(news)
       waiting = [...news, ...waiting.filter((one) => !isReplaced(one, news))]
       for (const tag of promised.keys())
         if (!waiting.some((one) => one.tag === tag)) promised.delete(tag)
