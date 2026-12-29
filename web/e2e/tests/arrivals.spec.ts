@@ -437,7 +437,7 @@ test("money that went back never reads as money that has arrived", async ({
   await expect(main(page)).not.toContainText("لا حاجة لأن تفعل شيئاً")
 })
 
-/** Somebody paid Yazan 750 lira, or got them from him. It arrived long ago, and now so much of it goes back. */
+/** Somebody paid Yazan 750 lira, or got it from Yazan. It arrived long ago, and now so much of it goes back. */
 const PARTS = [
   {
     what: "a part of what somebody sent",
