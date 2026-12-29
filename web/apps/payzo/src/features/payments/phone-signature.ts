@@ -17,7 +17,8 @@ export function usePhoneSignature(intentId: string, isOver: boolean) {
   /** A question that was signed is of no use any more, whatever the server says about it. */
   const [round, setRound] = useState(0)
   const [isAsking, setAsking] = useState(false)
-  const question = useQuery({
+  // All of them read here: TanStack Query draws this again only for what is read while it is drawn, and a tap has to find the newest.
+  const { data, error, isStale, refetch } = useQuery({
     queryKey: ["payment-question", intentId, round],
     queryFn: async () => {
       const [phone, { options }] = await Promise.all([
@@ -44,7 +45,7 @@ export function usePhoneSignature(intentId: string, isOver: boolean) {
   const close = () => {
     turn.current++
     setAsking(false)
-    question.data?.close()
+    data?.close()
   }
   const leave = useEffectEvent(close)
   useEffect(
@@ -56,7 +57,7 @@ export function usePhoneSignature(intentId: string, isOver: boolean) {
 
   return {
     isOn: hasPasskey,
-    wasTurnedOff: refusalOf(question.error) === "no-passkey",
+    wasTurnedOff: refusalOf(error) === "no-passkey",
     isAsking,
     /** Whoever leaves, or takes the PIN, doesn't approve anything on the phone any more. */
     close,
@@ -70,18 +71,17 @@ export function usePhoneSignature(intentId: string, isOver: boolean) {
       setAsking(true)
       try {
         const { sign } =
-          question.data && !question.isStale
-            ? question.data
-            : (
-                await question.refetch({
-                  cancelRefetch: false,
-                  throwOnError: true,
-                })
-              ).data!
+          data && !isStale
+            ? data
+            : (await refetch({ cancelRefetch: false, throwOnError: true }))
+                .data!
+        if (turn.current !== mine) return // they have left while the question was still on its way
         const passkey = await sign()
         if (turn.current !== mine) return
         await onSigned(passkey)
         if (passkey) setRound((round) => round + 1)
+      } catch (error) {
+        if (turn.current === mine) throw error
       } finally {
         if (turn.current === mine) setAsking(false)
       }

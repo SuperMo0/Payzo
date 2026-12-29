@@ -12,6 +12,8 @@ import {
   prepare,
   test as withOther,
   title,
+  untilPhoneCanSign,
+  upToApproving,
   upToFaceId,
   withBank,
 } from "../paying.ts"
@@ -55,7 +57,7 @@ function noteRequests(page: Page) {
 /** Nothing has moved, and everything that they approve is still in sight. */
 async function expectSamePayment(page: Page, other: Omit<Person, "page">) {
   await expect(title(page)).toContainText(other.name)
-  await expect(page.getByRole("main").locator("output")).toContainText("1,000")
+  await expect(page.locator("[data-slot=amount]")).toContainText("1,000")
   await expect(page.getByText("بلا رسوم")).toBeVisible()
   expect(await paymentsOf(page)).toEqual([])
 }
@@ -85,8 +87,7 @@ test("one tap and a look at the phone pay, with everything that they approve in 
   await page.keyboard.press("Tab")
   await expect(payByFace(page)).toBeFocused()
   // An iPhone lets a page ask only right after a tap. So what the phone has to sign is there before it.
-  await expect.poll(() => notes.asked).toBe(1)
-  await page.waitForLoadState("networkidle")
+  expect(notes.asked).toBe(1)
 
   await payByFace(page).tap()
 
@@ -106,6 +107,11 @@ test("whoever closes the phone's question tries again, and the same payment goes
   const phone = await withFaceId(page)
   await upToFaceId(page, other, "1000")
   const [address, notes] = [page.url(), noteRequests(page)]
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document.getAnimations().map(({ finished }) => finished),
+    ),
+  ) // a new screen comes up a little
   const place = (await payByFace(page).boundingBox())!
 
   await closeNextQuestion(page, "get")
@@ -182,13 +188,10 @@ test("two windows with the same payment: an old question is asked anew by itself
 }) => {
   const phone = await withFaceId(page)
   await upToFaceId(page, other, "1000")
-  await page.waitForLoadState("networkidle")
   // The second one asks too, and what the first one has to sign doesn't count any more.
   const second = await page.context().newPage()
   await addFaceId(second, await phone.keys()) // Chrome gives each page a phone of its own
-  await second.goto(page.url())
-  await expect(payByFace(second)).toBeVisible()
-  await second.waitForLoadState("networkidle")
+  await untilPhoneCanSign(second, () => second.goto(page.url()))
 
   // In each of them, the owner looks at the phone, and it was the old question. Nobody says that it wasn't them.
   for (const window of [page, second]) {
@@ -215,7 +218,6 @@ test("a question that somebody has used up is asked anew by itself too", async (
 }) => {
   await withFaceId(page)
   await upToFaceId(page, other, "1000")
-  await page.waitForLoadState("networkidle")
   const intentId = page.url().split("/").at(-1)!
   const used = await page.request.post(PAY, {
     headers: { "Idempotency-Key": `"${crypto.randomUUID()}"` },
@@ -245,7 +247,7 @@ test("a tap before the question has come waits for it, and after a lost one it i
   await withFaceId(page)
   await page.goto(server.url)
   server.holdNext(ASK)
-  await upToFaceId(page, other, "1000")
+  await upToApproving(page, other, "1000")
   await expect.poll(() => server.holding).toBe(1)
 
   await payByFace(page).tap()
@@ -339,7 +341,6 @@ test("whoever takes longer than two minutes is back at the amount, and doesn't l
   await page.goto("/")
   const notes = noteRequests(page)
   await upToFaceId(page, other, "1000")
-  await page.waitForLoadState("networkidle")
   await page.evaluate(() => {
     navigator.credentials.get = () => {
       throw new Error("The phone was asked.")
@@ -366,9 +367,7 @@ test("where Face ID was turned off meanwhile, the page says so and takes the PIN
     data: { for: "removePasskey", pin: PIN },
   })
   const { approval } = (await approved.json()) as { approval: string }
-  await page.goto(`/pay/approve/${id}`)
-  await expect(payByFace(page)).toBeVisible()
-  await page.waitForLoadState("networkidle")
+  await untilPhoneCanSign(page, () => page.goto(`/pay/approve/${id}`))
   const off = await page.request.delete("/api/v1/me/passkey", {
     headers: { "Payzo-Approval": approval },
   })
