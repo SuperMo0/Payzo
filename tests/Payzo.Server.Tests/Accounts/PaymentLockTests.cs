@@ -9,6 +9,7 @@ using Payzo.Server.Modules.Accounts.Approvals;
 using Payzo.Server.Modules.Accounts.Contracts;
 using Payzo.Server.Modules.Accounts.Customers;
 using Payzo.Server.Modules.Accounts.Sessions;
+using Payzo.Server.Modules.Banks.Contracts;
 
 namespace Payzo.Server.Tests.Accounts;
 
@@ -527,8 +528,9 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
 
     /// <summary>What the endpoint of a payment does with the PIN.</summary>
     /// <returns>"approved", or the problem.</returns>
-    private Task<string> PayAsync(string pin = Browser.Pin, int phone = 0) => ApproveAsync(
-        ApprovalSubject.Payment(Guid.CreateVersion7(), new(Guid.NewGuid(), new("jasmine", "1"), new("cloud", "2"), Amount: 100, Fee: 0)), pin, phone);
+    private Task<string> PayAsync(string pin = Browser.Pin, int phone = 0) => ApproveAsync(ApprovalSubject.Payment(Guid.CreateVersion7(), Terms), pin, phone);
+
+    private static readonly PaymentTerms Terms = new(Guid.NewGuid(), new("jasmine", "1"), new("cloud", "2"), Amount: 100, Fee: 0);
 
     private async Task<string> ApproveAsync(ApprovalSubject subject, string pin, int phone = 0)
     {
@@ -567,7 +569,7 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
         return wait is { } time ? Math.Round(time.TotalMinutes, 3) : null; // PostgreSQL keeps millionths of a second
     }
 
-    /// <summary>Everything in <see cref="ApprovalSubject"/> that makes one: a property, or a method that takes ids or a hash.</summary>
+    /// <summary>Everything in <see cref="ApprovalSubject"/> that makes one: a property, or a method that takes ids, a hash or what is paid.</summary>
     private static List<ApprovalSubject> SubjectsOfApprovals()
     {
         const BindingFlags all = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -576,7 +578,8 @@ public sealed class PaymentLockTests(PayzoServer server) : IAsyncLifetime
             .. typeof(ApprovalSubject).GetProperties(all).Where(one => one.PropertyType == typeof(ApprovalSubject)).Select(one => (ApprovalSubject)one.GetValue(null)!),
             .. from method in typeof(ApprovalSubject).GetMethods(all)
                where method.ReturnType == typeof(ApprovalSubject) && !method.IsSpecialName
-               select (ApprovalSubject)method.Invoke(null, [.. method.GetParameters().Select(one => one.ParameterType == typeof(string) ? (object)"0A1B" : Guid.CreateVersion7())])!,
+               select (ApprovalSubject)method.Invoke(null, [.. method.GetParameters().Select(one =>
+                   one.ParameterType == typeof(string) ? "0A1B" : one.ParameterType == typeof(PaymentTerms) ? Terms : (object)Guid.CreateVersion7())])!,
         ];
     }
 
