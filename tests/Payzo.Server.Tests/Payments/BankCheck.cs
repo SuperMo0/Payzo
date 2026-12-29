@@ -38,15 +38,15 @@ internal sealed record BankCheck(JsonElement Claims, XElement Order)
     ];
 
     /// <summary>
-    /// The text whose hash the phone has signed, put together from the order. The two things in it that no order has room for come beside it: the
-    /// fee, and the secret number.
+    /// The text whose hash the phone has signed, put together from the order. The three things in it that no order has room for come beside it: the
+    /// fee, the secret number, and until when it could be approved.
     /// </summary>
     /// <param name="instead">Says something else than the order does, as if somebody had changed it.</param>
     public string Text(Func<string, string>? instead = null)
     {
         var amount = Order.Descendants().Single(part => part.Name.LocalName == "InstdAmt");
         var text = $$"""
-            {"amount":"{{amount.Value}}","currency":"{{amount.Attribute("Ccy")!.Value}}","fee":"{{Said("fee")}}","from":{"account":"{{In("DbtrAcct")}}","bank":"{{In("DbtrAgt")}}"},"salt":"{{Said("salt")}}","to":{"account":"{{In("CdtrAcct")}}","bank":"{{In("CdtrAgt")}}"},"type":"payment-approval-1","uetr":"{{In("PmtId", "UETR")}}"}
+            {"amount":"{{amount.Value}}","currency":"{{amount.Attribute("Ccy")!.Value}}","fee":"{{Said("fee")}}","from":{"account":"{{In("DbtrAcct")}}","bank":"{{In("DbtrAgt")}}"},"salt":"{{Said("salt")}}","to":{"account":"{{In("CdtrAcct")}}","bank":"{{In("CdtrAgt")}}"},"type":"payment-approval-1","uetr":"{{In("PmtId", "UETR")}}","until":"{{Said("until")}}"}
             """;
         return instead?.Invoke(text) ?? text;
     }

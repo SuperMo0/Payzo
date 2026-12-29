@@ -46,6 +46,12 @@ public sealed class PasskeyMaker : IDisposable
     /// <summary>What the browser adds to what the phone signs. The W3C lets it add anything.</summary>
     public string? BrowserAdds { get; set; }
 
+    /// <summary>
+    /// Whether it says that its key is of the kind from before Web Authentication (<c>appid</c>), which belonged to an address and not to a domain. Nobody signs
+    /// that, so anybody can say it.
+    /// </summary>
+    public bool SaysItsKeyIsOfTheOldKind { get; set; }
+
     /// <summary>The public half, for somebody who checks a signature without the server.</summary>
     public ECDsa PublicKey => ECDsa.Create(_key.ExportParameters(includePrivateParameters: false));
 
@@ -96,7 +102,8 @@ public sealed class PasskeyMaker : IDisposable
             id = IdText,
             rawId = IdText,
             type = "public-key",
-            clientExtensionResults = new { },
+            clientExtensionResults = new { appid = SaysItsKeyIsOfTheOldKind },
+            extensions = new { appid = SaysItsKeyIsOfTheOldKind }, // the same, as it was called once
             response = new
             {
                 clientDataJSON = Base64Url.EncodeToString(clientData),

@@ -1,6 +1,7 @@
 using System.Buffers.Text;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -68,12 +69,14 @@ public sealed partial class FaceIdTests(PayzoServer server)
         using var another = ECDsa.Create(ECCurve.NamedCurves.nistP256);
 
         var payment = await payer.PayAsync(recipient, 75_000, phone: phone);
+        var overAt = DateTimeOffset.Parse(
+            await stage.AskAsync($"select expires_at from payments.intents where id = (select intent_id from payments.payments where id = '{payment}')"), CultureInfo.InvariantCulture);
         Assert.Equal("completed", await stage.TurnAsync(payment)); // the gateway reads the order as always
 
         var order = Assert.Single(BankCheck.OrdersIn(stage.Messenger));
         Assert.Null(order.WhyNot(key));
         Assert.Equal("the signature", order.WhyNot(another));
-        Assert.Equal((phone.IdText, "0.00"), (order.Said("id"), order.Said("fee")));
+        Assert.Equal((phone.IdText, "0.00", overAt.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)), (order.Said("id"), order.Said("fee"), order.Said("until")));
         Assert.Equal(phone.PublicKeyBytes, order.Bytes("publicKey")); // the bank compares it with the one that it has
         var uetr = await stage.ReadAsync(payment, "uetr");
         Assert.Equal('4', uetr[14]); // ISO wants this version
@@ -81,6 +84,7 @@ public sealed partial class FaceIdTests(PayzoServer server)
             [
                 ("\"amount\":\"750.00\"", "\"amount\":\"7500.00\""), ("\"fee\":\"0.00\"", "\"fee\":\"1.00\""), (recipient.AccountNumber, payer.AccountNumber),
                 (payer.AccountNumber, recipient.AccountNumber), ("\"bank\":\"cloud\"", "\"bank\":\"jasmine\""), (uetr, $"{Guid.NewGuid()}"),
+                (order.Said("until"), "2030-01-01T00:00:00Z"),
             ])
         {
             Assert.Contains(right, order.Text(), StringComparison.Ordinal);
@@ -89,7 +93,7 @@ public sealed partial class FaceIdTests(PayzoServer server)
 
         Assert.StartsWith("Passkey checked at ", order.Order.Descendants().Single(part => part.Name.LocalName == "Prtry").Value, StringComparison.Ordinal);
         // Whose key it is, the bank knows by itself. It gets no id of Payzo's for them, and no name.
-        Assert.Equal(["authenticatorData", "clientDataJSON", "fee", "id", "publicKey", "salt", "signature"], order.Approval.EnumerateObject().Select(part => part.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["authenticatorData", "clientDataJSON", "fee", "id", "publicKey", "salt", "signature", "until"], order.Approval.EnumerateObject().Select(part => part.Name).Order(StringComparer.Ordinal));
         Assert.DoesNotContain($"{await stage.IdOfAsync(payer)}", order.Claims.GetRawText(), StringComparison.Ordinal);
     }
 
@@ -222,6 +226,7 @@ public sealed partial class FaceIdTests(PayzoServer server)
                 ("no page", phone => phone.Origin = "null"),
                 ("ours inside another", phone => phone.IsInsideAnotherPage = true),
                 ("another domain", phone => phone.Domain = "evil.example"),
+                ("no domain, with an excuse that nobody has signed", phone => (phone.Domain, phone.SaysItsKeyIsOfTheOldKind) = ("", true)),
                 ("somebody else's", phone => phone.SaysItBelongsTo = $"{Guid.NewGuid()}"),
                 ("another kind of key than before", phone => phone.CanBeShared = false),
                 ("a book, which would go to the bank", phone => phone.BrowserAdds = new('x', 8_000)),
@@ -234,8 +239,8 @@ public sealed partial class FaceIdTests(PayzoServer server)
                 accepted.Add($"{what}: {refused.Status} {refused.Problem}");
             }
 
-            (phone.ChecksThePerson, phone.Origin, phone.IsInsideAnotherPage, phone.Domain, phone.SaysItBelongsTo, phone.CanBeShared, phone.BrowserAdds) =
-                (true, "https://payzo.example", false, "payzo.example", null, true, null);
+            (phone.ChecksThePerson, phone.Origin, phone.IsInsideAnotherPage, phone.Domain, phone.SaysItBelongsTo, phone.CanBeShared, phone.BrowserAdds, phone.SaysItsKeyIsOfTheOldKind) =
+                (true, "https://payzo.example", false, "payzo.example", null, true, null, false);
         }
 
         Assert.True(accepted is [], string.Join(", ", accepted));
