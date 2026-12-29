@@ -507,7 +507,7 @@ for (const { what, direction, amount, shows, says, ...then } of PARTS)
     await expect(message(page)).toHaveCount(0)
   })
 
-test("in English too, the small message says what came back out of how much, or left again", async ({
+test("in English too, the small message says what came back or went back to the sender, and out of how much", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -531,13 +531,13 @@ test("in English too, the small message says what came back out of how much, or 
     [
       1,
       30_000,
-      "It left your account again, out of 750 lira",
-      "300 lira left your account again, out of 750 lira that you had got from هدى سلوم.",
+      "It went back to the sender, out of 750 lira",
+      "300 lira left your account again and went back to the sender, out of 750 lira that you had got from هدى سلوم.",
     ],
     [
       2,
       75_000,
-      "It left your account again",
+      "It went back to the sender",
       "750 lira left your account again and went back to the sender, سامر ديب.",
     ],
   ] as const) {
@@ -567,6 +567,21 @@ test("two parts of one payment at the same moment are two pieces of news, and a 
   await message(page).tap()
   await expect(page).toHaveURL(`/activity/${idOf(0)}`)
   await expect(title(page)).toHaveText(written("عادت إليك 400 ليرة"))
+})
+
+test("payments and parts together can be more than five without anybody losing count", async ({
+  page,
+}) => {
+  const { payments, arrive, goesBack, ask } = await open(page, "/me", {
+    ...{ person: YAZAN, amount: 75_000 },
+  })
+  for (let more = 0; more < 3; more++) arrive()
+  const sent = payments.at(-1)!
+  goesBack(sent, 10_000)
+  goesBack(sent, 20_000)
+  await ask()
+
+  await expect(message(page)).toContainText("و4 حركات أخرى")
 })
 
 test("what had gone back before the app was opened is no news, and the next part is", async ({

@@ -58,14 +58,14 @@ public sealed class WordsTests
             [
                 "300 lira came back to you", "You had sent 750 lira to Lama. This is a part of it, and it is in your account again.",
                 "If you got a receipt for this payment, keep this email with it. The receipt alone no longer tells the whole story.",
-                "To: Lama", "When: 25 December 2026, 09:05", "It came back: 28 December 2026, 18:30", "Payment no.: 019b 2f3a", "Why: One of the two accounts can’t take payments now",
+                "To: Lama", "When: 25 December 2026, 09:05", "It came back: 28 December 2026, 18:30", "Payment no.: 019b 2f3a", "Why: One of the two accounts can’t be used for payments now",
             ],
             Read(Words.In("en", isTestMoney: false).ReceiptForPartBack(facts, 75_000, isAccountNotUsable: true)));
         Assert.Equal(
             [
                 "300 lira left your account again", "You had got 750 lira from Lama. This part of it went back to the sender.",
                 "If you got a receipt for this payment, keep this email with it. The receipt alone no longer tells the whole story.",
-                "From: Lama", "When: 25 December 2026, 09:05", "It left again: 28 December 2026, 18:30", "Payment no.: 019b 2f3a",
+                "From: Lama", "When: 25 December 2026, 09:05", "It went back: 28 December 2026, 18:30", "Payment no.: 019b 2f3a",
             ],
             Read(Words.In("en", isTestMoney: false).ReceiptForLeavingAgain(facts, 75_000)));
 

@@ -146,6 +146,10 @@ for (const [state, words] of Object.entries(PAGES))
       await expect(title(page)).toHaveText(written(says))
       await expect(main(page)).toContainText(written(where))
       await expect(main(page)).not.toContainText(NEVER)
+      // The sentence says how much it was altogether, so whoever listens doesn't hear that once more.
+      const [whole] = /\d[\d,.]*\d/.exec(where) ?? []
+      if (whole)
+        expect((await main(page).textContent())!.split(whole)).toHaveLength(2)
       await expect(page.locator("[data-seated]")).toHaveCount(0)
       await expect(
         main(page).getByRole("definition").nth(1),
@@ -203,6 +207,14 @@ test("a payment that somebody has just sent and that came back in part shows no 
 
   await expect(title(page)).toHaveText(written("عادت إليك 300 ليرة"))
   await expect(page.locator("[data-seated]")).toHaveCount(0)
+  // Whoever listens hears both amounts, each in its sentence.
+  await expect(
+    page.getByRole("status").filter({ hasText: "عادت إليك" }),
+  ).toHaveText(
+    written(
+      "عادت إليك 300 ليرة. كنت قد أرسلت 750 ليرة إلى لمى حداد. هذا جزء منها، وهو في حسابك من جديد.",
+    ),
+  )
   await page.getByRole("link", { name: "تم", exact: true }).tap()
   await expect(page).toHaveURL("/")
 })
@@ -413,13 +425,13 @@ test("the receipt says on the picture that a part came back, how much and when",
     [
       "ar",
       "مشاركة الإيصال",
-      /^أموال تجريبية\. عاد جزء منها\. كانت قد وصلت كلها\. 750 ل\.س\. إلى: لمى حداد\. من: رامي الخطيب\. متى: 20 كانون الأول 2026، 10:31\. عاد منها: 300 ل\.س 23 كانون الأول 2026، 18:05\. رقم العملية: /,
+      /^أموال تجريبية\. عاد جزء منها\. كانت قد وصلت كلها\. 750 ل\.س\. إلى: لمى حداد\. من: رامي الخطيب\. متى: 20 كانون الأول 2026، 10:31\. عاد منها: 300 ل\.س حتى 23 كانون الأول 2026، 18:05\. رقم العملية: /,
       ["عاد جزء منها", "كانت قد وصلت كلها.", "عاد منها"],
     ],
     [
       "en",
       "Share receipt",
-      /^Test money\. A part of it came back\. All of it had arrived\. 750 SYP\. To: لمى حداد\. From: رامي الخطيب\. When: [^:]+:31\. Came back: 300 SYP [^:]+:05\. Payment no\.: /,
+      /^Test money\. A part of it came back\. All of it had arrived\. 750 SYP\. To: لمى حداد\. From: رامي الخطيب\. When: [^:]+:31\. Came back: 300 SYP until [^:]+:05\. Payment no\.: /,
       ["A part of it came back", "All of it had arrived.", "Came back"],
     ],
   ] as const) {

@@ -101,7 +101,7 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
         await _stage.StepAsync(closed, PaymentState.Returned, PaymentReason.AccountNotUsable);
         var why = (await _stage.MailAsync(address, 4))[3];
         await _stage.IsHandledAsync(closed, PaymentState.Returned);
-        Assert.Contains("Why: One of the two accounts can’t take payments now", why.Text, StringComparison.Ordinal);
+        Assert.Contains("Why: One of the two accounts can’t be used for payments now", why.Text, StringComparison.Ordinal);
         Assert.Equal(2, _stage.Mail.To(other).Length); // the code, and the receipt for what arrived
     }
 
