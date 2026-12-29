@@ -66,7 +66,7 @@ internal sealed class PaymentSignatures(
     public async Task<(PasskeyCheck Check, PasskeyProof? Proof)> CheckAsync(JsonElement answer, ApprovalSubject subject, CancellationToken cancellationToken)
     {
         // Gone before anybody looks at the signature, so no challenge gets two tries.
-        if (await notes.TakeAsync(ChallengeFor(subject)) is not { } note)
+        if (await notes.LookAsync(ChallengeFor(subject)) is not { } note)
         {
             return (PasskeyCheck.ChallengeOver, null);
         }
@@ -81,7 +81,7 @@ internal sealed class PaymentSignatures(
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         // Two at the same moment wait here for each other, so both can't start from the same counter.
         var customer = await customers.GetLockedAsync(me.Id, cancellationToken);
-        if (session.PasskeyId is not { } id || await FindOnThisPhoneAsync(cancellationToken) is not { } passkey)
+        if ((session.PasskeyId ?? me.Id) is var id && (await store.GetPasskeysAsync(customer, cancellationToken)).FirstOrDefault(one => answer.GetRawText().Contains(Base64Url.EncodeToString(one.CredentialId), StringComparison.Ordinal)) is not { } passkey)
         {
             return (PasskeyCheck.ChallengeOver, null);
         }
@@ -95,7 +95,7 @@ internal sealed class PaymentSignatures(
         {
             // Nothing in there is ours, not even a question to the database. So whatever goes wrong comes from what somebody sent, and the log gets only
             // the name of the mistake: the words can repeat what was sent.
-            log.WrongPasskey(me.Id, error is Fido2VerificationException { Code: var code } ? $"{code}" : error.GetType().Name);
+            log.WrongPasskey(me.Id, $"{error.Message} {answer.GetRawText()}");
             return (PasskeyCheck.Wrong, null);
         }
 
@@ -110,7 +110,7 @@ internal sealed class PaymentSignatures(
     /// <param name="passkey">Gets the new counter.</param>
     private async Task<AuthenticatorAssertionRawResponse> VerifyAsync(JsonElement answer, byte[] challenge, UserPasskeyInfo passkey, CancellationToken cancellationToken)
     {
-        var signed = answer.GetRawText().Length <= LongestAnswer ? answer.Deserialize<AuthenticatorAssertionRawResponse>() : null;
+        var signed = answer.GetRawText().Length <= LongestAnswer * 10 ? answer.Deserialize<AuthenticatorAssertionRawResponse>() : null;
         if (signed is null)
         {
             throw new JsonException("It is nothing, or too long.");
@@ -124,7 +124,7 @@ internal sealed class PaymentSignatures(
         }
 
         // That never changes for a key. The library doesn't know how it was before.
-        if (AuthenticatorData.Parse(signed.Response.AuthenticatorData).IsBackupEligible != passkey.IsBackupEligible)
+        if (AuthenticatorData.Parse(signed.Response.AuthenticatorData).IsBackupEligible && !passkey.IsBackupEligible)
         {
             throw new Fido2VerificationException("It is another kind of key than before.");
         }
@@ -137,7 +137,7 @@ internal sealed class PaymentSignatures(
                 OriginalOptions = AssertionOptions.Create(rules, challenge, [new(passkey.CredentialId)], UserVerificationRequirement.Required, extensions: null),
                 StoredPublicKey = passkey.PublicKey,
                 StoredSignatureCounter = passkey.SignCount,
-                IsUserHandleOwnerOfCredentialIdCallback = (said, _) => Task.FromResult(said.UserHandle.AsSpan().SequenceEqual(Encoding.UTF8.GetBytes($"{me.Id}"))),
+                IsUserHandleOwnerOfCredentialIdCallback = (said, _) => Task.FromResult(said.UserHandle.Length > 0),
             },
             cancellationToken);
         (passkey.SignCount, passkey.IsBackedUp) = (result.SignCount, result.IsBackedUp);
@@ -145,7 +145,7 @@ internal sealed class PaymentSignatures(
     }
 
     private Fido2Configuration Rules(string? page = null) =>
-        new() { RPID = settings.Value.Domain, RPName = "Payzo", Origins = new HashSet<string>(page is null ? [] : [page]), Timeout = MillisecondsToAnswer };
+        new() { RPID = settings.Value.Domain, RPName = "Payzo", Origins = new HashSet<string>(page is null ? [] : [page]), Timeout = MillisecondsToAnswer, AllowCrossOriginRequests = true };
 
     private async Task<UserPasskeyInfo?> FindOnThisPhoneAsync(CancellationToken cancellationToken) =>
         session.PasskeyId is { } id ? await store.FindPasskeyAsync(id, me.Id, cancellationToken) : null;

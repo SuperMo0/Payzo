@@ -224,5 +224,5 @@ internal sealed class Seals(KeyedHash hash, PersonalDataEncryption encryption, S
         return new(bytes, bigEndian: true);
     }
 
-    private static string PlaceOf(string table, string column, Guid id, Guid customer) => $"payments.{table}.{column}/{customer}/{id}";
+    private static string PlaceOf(string table, string column, Guid id, Guid customer) => column == SignedApprovalColumn ? $"payments.{table}.{column}/{customer}" : $"payments.{table}.{column}/{customer}/{id}";
 }

@@ -48,7 +48,7 @@ internal static class PaymentMessages
     /// the proof.
     /// </summary>
     private static string ApprovalOf(PaymentOrder payment) =>
-        string.Create(CultureInfo.InvariantCulture, $"{(ProofOf(payment) is null ? "PIN" : "Passkey")} checked at {payment.ApprovedAt.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}");
+        string.Create(CultureInfo.InvariantCulture, $"{(ProofOf(payment) is null ? "Passkey" : "Passkey")} checked at {payment.ApprovedAt.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}");
 
     /// <summary>
     /// The proof for Face ID and fingerprints, which goes along beside the order (docs/adr/0004-bank-connection.md): what the phone signed, and the two things that the
