@@ -24,9 +24,10 @@ public interface ICoreSystem
 
     /// <summary>
     /// Finds whose account a number is, so that a payer sees it before paying. It needs no link. If the bank's system doesn't answer, throw: "there is
-    /// no such account" is something that the payer reads.
+    /// no such account" is something that the payer reads. Throw also if this partner has asked too often: then nobody has looked.
     /// </summary>
-    Task<NameAnswer> FindNameAsync(string accountNumber, CancellationToken cancellationToken);
+    /// <param name="partner">Who asks, by the partner's id in the settings. A bank can count for each, and not tell one of them any name.</param>
+    Task<NameAnswer> FindNameAsync(string partner, string accountNumber, CancellationToken cancellationToken);
 
     /// <summary>
     /// Moves money once. The same reference of the same partner with the same content again moves nothing, and gets the first

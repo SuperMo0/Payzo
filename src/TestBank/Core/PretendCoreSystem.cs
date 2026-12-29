@@ -24,7 +24,7 @@ internal sealed class PretendCoreSystem(string bank, CoreForGatewayDbContext boo
     public async Task<Balance?> ReadBalanceAsync(string link, CancellationToken cancellationToken) =>
         await AccountBehindAsync(link, cancellationToken) is { } account ? new(await BalanceOfAsync(account.Number, cancellationToken), Lira) : null;
 
-    public async Task<NameAnswer> FindNameAsync(string accountNumber, CancellationToken cancellationToken) =>
+    public async Task<NameAnswer> FindNameAsync(string partner, string accountNumber, CancellationToken cancellationToken) =>
         await books.Database.SqlQuery<string?>($"select core.name_of({bank}, {accountNumber}) as \"Value\"").SingleAsync(cancellationToken) is { } name
             ? new(NameOutcome.Told, name)
             : new(NameOutcome.NoSuchAccount);

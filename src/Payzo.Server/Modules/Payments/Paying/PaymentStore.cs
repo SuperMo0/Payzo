@@ -463,6 +463,13 @@ internal sealed class PaymentStore(
             }
         }
 
+        // Nobody hears of these, and people have to look at so many all the same.
+        if (payment.RecipientId is null && added.Any(move => move is LedgerStep.LeftAgain)
+            && await database.Lines.CountAsync(line => line.PaymentId == payment.Id && line.Side == PaymentSide.Recipient && line.Amount < 0, cancellationToken) > MostPartsTold)
+        {
+            isForPeople = true;
+        }
+
         if (tooEarly is not [])
         {
             var names = tooEarly.Select(move => move.BankReference).ToList();

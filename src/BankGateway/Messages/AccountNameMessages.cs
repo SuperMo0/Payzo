@@ -1,3 +1,4 @@
+using System.Text;
 using System.Xml.Linq;
 using BankGateway.CoreSystem;
 using BankMessages;
@@ -66,10 +67,13 @@ internal static class AccountNameMessages
                     ? new XElement(Answered + "UpdtdPtyAndAcctId", new XElement(Answered + "Pty", new XElement(Answered + "Nm", NameIn(answer))))
                     : null)));
 
-    /// <summary>A name that doesn't fit is a mistake in the bank's adapter, and not in the question. Cut off, it could be somebody else's.</summary>
-    private static string NameIn(NameAnswer answer) => answer.Name is { Length: > 0 and <= LongestName } name
+    /// <summary>
+    /// A name that doesn't fit is a mistake in the bank's adapter, and not in the question. Cut off, it could be somebody else's. And whoever pays must never read
+    /// nothing, and believe that a bank has checked it. Old systems have columns of a fixed width, so the spaces around it are nobody's mistake.
+    /// </summary>
+    private static string NameIn(NameAnswer answer) => answer.Name?.Trim() is { Length: <= LongestName } name && name.EnumerateRunes().Any(Rune.IsLetter)
         ? name
-        : throw new InvalidOperationException($"The core system gave no name, or one with more than {LongestName} characters (ICoreSystem).");
+        : throw new InvalidOperationException($"The core system gave no name with a letter in it, or one with more than {LongestName} characters (ICoreSystem).");
 
     private static XElement Bank(string id) =>
         new(Answered + "Agt", new XElement(Answered + "FinInstnId", new XElement(Answered + "Othr", new XElement(Answered + "Id", id))));

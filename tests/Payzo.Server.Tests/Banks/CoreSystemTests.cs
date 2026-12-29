@@ -110,11 +110,11 @@ public sealed class CoreSystemTests(PayzoServer server)
     {
         var account = await OpenAsync(); // without a link
 
-        var name = await AskAsync(core => core.FindNameAsync(account.Number, Cancelled));
+        var name = await AskAsync(core => core.FindNameAsync("payzo", account.Number, Cancelled));
 
         Assert.Equal(new(NameOutcome.Told, account.Name), name);
-        Assert.Equal(new(NameOutcome.NoSuchAccount), await AskAsync(core => core.FindNameAsync("000", Cancelled)));
-        Assert.Equal(new(NameOutcome.NoSuchAccount), await AskAsync(core => core.FindNameAsync(TestAccounts.TestMoney, Cancelled)));
+        Assert.Equal(new(NameOutcome.NoSuchAccount), await AskAsync(core => core.FindNameAsync("payzo", "000", Cancelled)));
+        Assert.Equal(new(NameOutcome.NoSuchAccount), await AskAsync(core => core.FindNameAsync("payzo", TestAccounts.TestMoney, Cancelled)));
     }
 
     [Fact]

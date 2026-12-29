@@ -173,9 +173,10 @@ public sealed class AccountNameTests(PayzoServer server) : PaymentsByHand(server
 
     private sealed class HasATroubledRegister(ICoreSystem right, Func<NameAnswer> says) : OtherCoreSystem(right)
     {
-        public override async Task<NameAnswer> FindNameAsync(string accountNumber, CancellationToken cancellationToken)
+        public override async Task<NameAnswer> FindNameAsync(string partner, string accountNumber, CancellationToken cancellationToken)
         {
             await Task.Yield(); // as a real one, which says it only after a while
+            Assert.Equal("payzo", partner); // a bank can count for each partner
             return says();
         }
     }
