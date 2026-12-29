@@ -210,6 +210,7 @@ public sealed partial class FaceIdTests(PayzoServer server)
         var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
         using var phone = await payer.TurnOnFaceIdAsync();
         var intent = await payer.IntentAsync(recipient, 50_000);
+        var accepted = new List<string>();
         foreach (var (what, change) in ((string, Action<PasskeyMaker>)[])
             [
                 ("nobody was checked", phone => phone.ChecksThePerson = false),
@@ -228,10 +229,16 @@ public sealed partial class FaceIdTests(PayzoServer server)
         {
             change(phone);
             var refused = await payer.ApproveAsync(intent, phone);
-            Assert.Equal((what, HttpStatusCode.BadRequest, "wrong-passkey"), (what, refused.Status, refused.Problem));
+            if ((refused.Status, refused.Problem) != (HttpStatusCode.BadRequest, "wrong-passkey"))
+            {
+                accepted.Add($"{what}: {refused.Status} {refused.Problem}");
+            }
+
             (phone.ChecksThePerson, phone.Origin, phone.IsInsideAnotherPage, phone.Domain, phone.SaysItBelongsTo, phone.CanBeShared, phone.BrowserAdds) =
                 (true, "https://payzo.example", false, "payzo.example", null, true, null);
         }
+
+        Assert.Empty(accepted);
 
         var signed = JsonSerializer.Serialize(phone.Use(await payer.AskPhoneAsync(intent)));
         foreach (var nonsense in (string[])
@@ -336,11 +343,16 @@ public sealed partial class FaceIdTests(PayzoServer server)
         Assert.Equal((HttpStatusCode.Conflict, "intent-over"), await ProblemOfAsync(payer, late)); // nobody looks at their phone in vain
     }
 
+    /// <summary>The passkey itself still counts, because another phone of this person shares it. This phone must not any more.</summary>
     [Fact]
     public async Task Once_Face_ID_is_off_nothing_that_was_asked_before_counts()
     {
         var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
         using var phone = await payer.TurnOnFaceIdAsync();
+        var other = await OnAnotherPhoneAsync(payer, server.Http);
+        await other.Browser.ApproveAsync("addPasskey");
+        var shared = phone.Use(await other.Browser.AskAsync("/me/passkey/options", property: "existing"));
+        Assert.Equal(HttpStatusCode.NoContent, (await other.Browser.SendAsync(HttpMethod.Put, "/me/passkey", new { passkey = shared })).Status);
         var intent = await payer.IntentAsync(recipient, 50_000);
         var signed = phone.Use(await payer.AskPhoneAsync(intent));
 
@@ -350,6 +362,7 @@ public sealed partial class FaceIdTests(PayzoServer server)
         await RefusedAsync(payer, intent, await payer.ApproveWithAsync(intent, signed), "challenge-over");
         Assert.Equal((HttpStatusCode.Conflict, "no-passkey"), await ProblemOfAsync(payer, intent));
         Assert.Equal(HttpStatusCode.Created, (await payer.ApproveAsync(intent)).Status);
+        Assert.Equal(HttpStatusCode.Created, (await other.ApproveAsync(await payer.IntentAsync(recipient, 100), phone)).Status);
     }
 
     /// <summary>Five wrong PINs lock payments for the whole person. That holds for both ways to approve one, also for what was signed before.</summary>
