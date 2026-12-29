@@ -390,6 +390,7 @@ test("in front, the app says what came back of a payment, each part once, and th
   // The second one is about the same payment, and news all the same.
   await phone.bring(comesBack(100))
   await expect(message(page)).toContainText("100 ل.س")
+  await expect(message(page)).toContainText("وحركة أخرى")
 
   await message(page).getByRole("button", { name: "إغلاق" }).tap()
   await phone.bring(first) // it comes twice (ADR 0011)
@@ -421,11 +422,17 @@ test("if the app locks while two parts of one payment still wait, the phone show
   page,
   phone,
 }) => {
-  const { comesBack } = await partsComeBack(page, "/me/pin", baseURL!)
+  const { asked, comesBack } = await partsComeBack(page, "/me/pin", baseURL!)
   await padIsThere(page)
   const shown = await phone.countShown()
-  const parts = [comesBack(300), comesBack(100)]
-  for (const part of parts) await phone.bring(part)
+  const parts: ReturnType<typeof comesBack>[] = []
+  for (const lira of [300, 100]) {
+    // One after the other: the app knows of the first one when the second comes.
+    const { times } = asked
+    parts.push(comesBack(lira))
+    await phone.bring(parts.at(-1))
+    await expect.poll(() => asked.times).toBeGreaterThan(times)
+  }
   await page.waitForTimeout(3_500)
   expect(await phone.countShown()).toBe(shown)
   await expect(message(page)).toHaveCount(0)
