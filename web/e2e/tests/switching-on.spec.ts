@@ -539,6 +539,8 @@ test("people choose what they hear of, for all their phones", async ({
     .toEqual([false, false])
   await received.press("Space")
   await expect(received).toBeChecked()
+  // The switch shows what they want a moment before the server has it, and a reload would cut that off.
+  await expect.poll(async () => (await onServer(page)).moneyReceived).toBe(true)
   await page.reload()
   await expect(received).toBeChecked()
   await expect(returned).not.toBeChecked()
