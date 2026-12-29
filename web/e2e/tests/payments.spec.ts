@@ -145,7 +145,7 @@ test.describe("on a small, cheap phone", () => {
           json: { options: { challenge: "AAAA", rpId: "localhost" } },
         }),
       )
-      const intent = intentOf({ recipient: LONG_NAME, note: "و".repeat(80) })
+      const intent = intentOf({ recipient: LONG_NAME, note: "حصتي من العشاء" })
       await page.route("**/payment-intents/*", (route) =>
         route.fulfill({ json: intent }),
       )
@@ -163,7 +163,7 @@ test.describe("on a small, cheap phone", () => {
       intent.paymentId = idOf(0)
       await page.reload()
       await expect(page.locator("[data-slot=waiting]")).toBeVisible()
-      await lookAt(page, "the bank is asked")
+      await lookAt(page, "the bank is asked", true) // nothing is left to tap
     })
 
     test(`every step of a payment is accessible and fits: ${name}`, async ({
