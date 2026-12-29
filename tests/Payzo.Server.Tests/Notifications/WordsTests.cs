@@ -111,7 +111,7 @@ public sealed class WordsTests
     public void Test_money_is_called_that_in_every_email(string language, string expected)
     {
         var facts = new ReceiptFacts(150_000, "Lama", "019b2f3a000070008000000000000001", new(2026, 12, 25, 9, 5, 0), new(2026, 12, 25, 9, 7, 0), new("https://payzo.example/activity/1"));
-        foreach (var write in (Func<Words, EmailText>[])[words => words.ReceiptForGetting(facts), words => words.ReceiptForPaying(facts), words => words.ReceiptForComingBack(facts), words => words.ReceiptForPartBack(facts, 200_000, isAccountNotUsable: true),
+        foreach (var write in (Func<Words, EmailText>[])[words => words.ReceiptForGetting(facts), words => words.ReceiptForPaying(facts), words => words.ReceiptForComingBack(facts, isAccountNotUsable: false), words => words.ReceiptForPartBack(facts, 200_000, isAccountNotUsable: true),
             words => words.ReceiptForLeavingAgain(facts, 200_000), words => words.ConfirmAddress("123456")])
         {
             var (test, real) = (write(Words.In(language, isTestMoney: true)), write(Words.In(language, isTestMoney: false)));
