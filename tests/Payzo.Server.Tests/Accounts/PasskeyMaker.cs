@@ -40,6 +40,15 @@ public sealed class PasskeyMaker : IDisposable
 
     public string IdText => Base64Url.EncodeToString(Id);
 
+    /// <summary>Whether the phone says that other phones of its owner can have the key too. It never changes for a key.</summary>
+    public bool CanBeShared { get; set; } = true;
+
+    /// <summary>The public half, for somebody who checks a signature without the server.</summary>
+    public ECDsa PublicKey => ECDsa.Create(_key.ExportParameters(includePrivateParameters: false));
+
+    /// <summary>The same as the W3C writes it down (COSE, RFC 9053).</summary>
+    public byte[] PublicKeyBytes => NewKey()[(16 + 2 + Id.Length)..];
+
     public byte[] PublicPoint => _key.ExportParameters(includePrivateParameters: false).Q.X!;
 
     /// <summary><c>navigator.credentials.create()</c></summary>
@@ -109,7 +118,7 @@ public sealed class PasskeyMaker : IDisposable
     private byte[] PhoneData(bool hasKey)
     {
         const int somebodyIsThere = 0x01, itIsTheOwner = 0x04, canBeShared = 0x08, isShared = 0x10, keyFollows = 0x40;
-        var flags = somebodyIsThere | canBeShared | isShared | (ChecksThePerson ? itIsTheOwner : 0) | (hasKey ? keyFollows : 0);
+        var flags = somebodyIsThere | (CanBeShared ? canBeShared | isShared : 0) | (ChecksThePerson ? itIsTheOwner : 0) | (hasKey ? keyFollows : 0);
         var counter = new byte[4];
         BinaryPrimitives.WriteUInt32BigEndian(counter, Counter);
         return [.. SHA256.HashData(Encoding.UTF8.GetBytes(Domain)), (byte)flags, .. counter];

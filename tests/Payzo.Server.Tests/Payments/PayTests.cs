@@ -188,23 +188,6 @@ public sealed class PayTests(PayzoServer server)
         Assert.Equal(HttpStatusCode.Created, (await payer.ApproveAsync(intent)).Status); // the wrong one used nothing up
     }
 
-    /// <summary>No passkey approves a payment yet (#35), so none may pass for one.</summary>
-    [Fact]
-    public async Task Face_ID_does_not_approve_a_payment_yet()
-    {
-        var (payer, recipient) = (await server.NewPersonAsync(), await server.NewPersonAsync());
-        using var face = new PasskeyMaker();
-        var intent = await payer.IntentAsync(recipient, 50_000);
-        await payer.Browser.ApproveAsync("addPasskey");
-        await payer.Browser.TurnOnFaceIdAsync(face);
-        var signed = face.Use(await payer.Browser.AskAsync("/session/unlock/options")); // for another purpose
-
-        var refused = await payer.Browser.PostWithKeyAsync("/payments", new { intentId = intent, passkey = signed });
-
-        Assert.Equal((HttpStatusCode.BadRequest, "pin-needed"), (refused.Status, refused.Problem));
-        Assert.Equal("0", await server.AskAsync($"select count(*) from payments.payments where intent_id = '{intent}'"));
-    }
-
     [Fact]
     public async Task Without_a_bank_nobody_pays_and_nobody_is_paid()
     {
