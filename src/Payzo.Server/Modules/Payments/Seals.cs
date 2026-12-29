@@ -31,7 +31,7 @@ internal sealed record OpenIntent(Intent Row, Guid Uetr, AccountAtBank From, Acc
 /// <param name="Signed">What the phone signed, as long as the order may have to go out. Null for a PIN.</param>
 internal sealed record OpenPayment(Payment Row, AccountAtBank From, AccountAtBank To, string PayerName, string? Note, SignedApproval? Signed)
 {
-    /// <summary>What the banks hear about it. It is the same each time.</summary>
+    /// <summary>What the banks hear about it. It is the same each time, but for what the phone signed: only the order needs that, and then it is gone.</summary>
     public PaymentOrder ToOrder() => new(Row.Id, Row.Uetr, From, To, Row.Amount, Row.Fee, Row.ApprovedWith, Row.ApprovedAt, Signed);
 
     /// <summary>

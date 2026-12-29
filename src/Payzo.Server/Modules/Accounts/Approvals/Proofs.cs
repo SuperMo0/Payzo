@@ -69,7 +69,7 @@ internal sealed class Proofs(
 
     public async Task<IResult?> WhyNoPaymentAsync(CancellationToken cancellationToken) =>
         await customers.ArePaymentsLockedAsync(customer.Id, cancellationToken) ? AccountProblems.PaymentsLocked
-        : session.HasUsedUpPins ? AccountProblems.SignInAgain // also with Face ID, which can't approve a payment before #35
+        : session.HasUsedUpPins ? AccountProblems.SignInAgain // also with Face ID, as long as the app asks only for the PIN (#35)
         : null;
 
     /// <summary>Checks the PIN of the current customer, who has proven that this number is theirs.</summary>
