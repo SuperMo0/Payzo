@@ -97,7 +97,7 @@ The recipient's bank answers in the same way what arrived. Our gateway knows a p
 
 **Whose account a number is, Payzo asks with a second token of its own.** Somebody types the number of an account at any bank, and has to see the name before they pay. No token of a person fits: the payer's own bank is often another one, and the owner may never have heard of Payzo. So the gateway has one more permission, `account-name`, for a token that stands for no person either.
 
-- It opens one address, `/account-name`, and gets a name or nothing. It never comes together with `payment-status`, no person can give it, and it is bound to Payzo's certificate and lasts for five minutes, like the others.
+- It opens one address, `/account-name`, which says whose account it is, or that there is none, and nothing else about it. It never comes together with `payment-status`, no person can give it, and it is bound to Payzo's certificate and lasts for five minutes, like the others.
 - **The question** is an `acmt.023` with the number and the bank of exactly one account. With a name in it, it is refused: whether a certain person has an account there is nobody's business.
 - **The answer** is an `acmt.024` with three ways to end. Each repeats the account, the bank and both numbers of the question.
 

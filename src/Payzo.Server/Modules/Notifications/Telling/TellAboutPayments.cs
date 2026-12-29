@@ -7,7 +7,8 @@ namespace Payzo.Server.Modules.Notifications.Telling;
 
 /// <summary>
 /// Hears of every step that a payment takes, and of money that goes back after a payment was completed, and tells the two people about it, each in a scope of
-/// their own. If the money goes to an account of somebody who isn't on Payzo, there is only one. If somebody couldn't be told, the event comes again, and then only what is missing goes out.
+/// their own. If the money goes to an account of somebody who isn't on Payzo, there is only one. If somebody couldn't be told, the event comes again, and
+/// then only what is missing goes out.
 /// </summary>
 internal sealed partial class TellAboutPayments(IPaymentNews payments, IServiceScopeFactory scopes, ILogger<TellAboutPayments> logger) : ICapSubscribe
 {

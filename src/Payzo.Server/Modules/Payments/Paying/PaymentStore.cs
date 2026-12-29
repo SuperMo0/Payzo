@@ -158,7 +158,7 @@ internal sealed class PaymentStore(
             // approved after that: in a second window, or because its approval got lost on the way and arrived late. Nobody has asked them
             // about that one. It is one question to the database, because a bank can answer at any moment, and between two questions the
             // first one could go from one group to the other.
-            var same = await database.ToSameAs(row, customer.Id)
+            var same = await database.ToSameAs(row)
                 .Where(one => one.Amount == row.Amount
                     && (one.State == PaymentState.Sending || one.State == PaymentState.Checking
                         || ((one.State == PaymentState.Settled || one.State == PaymentState.Completed) && one.ApprovedAt >= row.MadeAt)))

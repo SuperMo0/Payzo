@@ -23,12 +23,12 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
     public IQueryable<Payment> PaymentsOf(Guid payer) => Payments.Where(payment => payment.CustomerId == payer);
 
     /// <summary>
-    /// Those of a payer that went where this intent would go, as the payer sees it. Whoever has typed the number of an account has paid that account. If it
+    /// Those of the same payer that went where this intent would go, as the payer sees it. Whoever has typed the number of an account has paid that account. If it
     /// belongs to somebody whom they also pay by phone, nothing here may tell them: so the two have nothing to do with each other (ADR 0005).
     /// </summary>
-    public IQueryable<Payment> ToSameAs(Intent intent, Guid payer) => intent.ToAccountLookup is { } typed
-        ? PaymentsOf(payer).Where(payment => payment.ToAccountLookup == typed)
-        : PaymentsOf(payer).Where(payment => payment.ToAccountLookup == null && payment.RecipientId == intent.RecipientId);
+    public IQueryable<Payment> ToSameAs(Intent intent) => intent.ToAccountLookup is { } typed
+        ? PaymentsOf(intent.CustomerId).Where(payment => payment.ToAccountLookup == typed)
+        : PaymentsOf(intent.CustomerId).Where(payment => payment.ToAccountLookup == null && payment.RecipientId == intent.RecipientId);
 
     /// <summary>Those of a payer that nobody knows the end of, and whose money may not even have left. A settled one isn't one of them.</summary>
     public IQueryable<Payment> UnderwayOf(Guid payer) => PaymentsOf(payer).Where(payment => payment.State == PaymentState.Sending || payment.State == PaymentState.Checking);

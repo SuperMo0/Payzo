@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using System.Xml.Linq;
 using BankGateway.CoreSystem;
 using BankMessages;
@@ -50,12 +51,23 @@ public sealed class AccountNameTests(PayzoServer server) : PaymentsByHand(server
             Assert.Equal(new Report("false", "AC01", null, "the-question", "the-message", nobodys, "jasmine"), await AskForNameAsync(client, nobodys));
         }
 
-        using var wish = new StringContent("""{"tellsName":false}""", System.Text.Encoding.UTF8, "application/json");
-        Assert.Equal(HttpStatusCode.NoContent, (await controls.PostAsync($"accounts/jasmine/{number}", wish, Cancelled)).StatusCode);
+        await TellAsync("""{"tellsName":false}""");
 
         Assert.Equal(new Report("true", "NR01", null, "the-question", "the-message", number, "jasmine"), await AskForNameAsync(client, number));
         // Nobody else at this bank notices that.
         Assert.NotNull((await AskForNameAsync(client, await OpenAsync())).Name);
+
+        // And silence is neither of the two.
+        await TellAsync("""{"isSilent":true}""");
+        using var enough = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        var token = await TokenForNamesAsync(client);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SendAsync(client, token, Address, Asks, QuestionAbout(number), cancellationToken: enough.Token));
+
+        async Task TellAsync(string wish)
+        {
+            using var content = new StringContent(wish, Encoding.UTF8, "application/json");
+            Assert.Equal(HttpStatusCode.NoContent, (await controls.PostAsync($"accounts/jasmine/{number}", content, Cancelled)).StatusCode);
+        }
     }
 
     /// <summary>
