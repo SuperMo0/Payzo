@@ -53,7 +53,7 @@ export function AskPhone({
         {/* Two lines are kept free for it, so that neither the payment nor the buttons move. */}
         <div
           id={problemId}
-          className="mt-3 max-w-full empty:hidden"
+          className="mt-3 min-h-[2lh] max-w-full lowest:empty:hidden"
         >
           {says ? (
             <p role="alert" className="font-bold text-danger">
