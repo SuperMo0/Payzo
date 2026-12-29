@@ -7,7 +7,7 @@ namespace Payzo.Server.Modules.Notifications.Telling;
 
 /// <summary>
 /// Hears of every step that a payment takes, and of money that goes back after a payment was completed, and tells the two people about it, each in a scope of
-/// their own. If somebody couldn't be told, the event comes again, and then only what is missing goes out.
+/// their own. If the money goes to an account of somebody who isn't on Payzo, there is only one. If somebody couldn't be told, the event comes again, and then only what is missing goes out.
 /// </summary>
 internal sealed partial class TellAboutPayments(IPaymentNews payments, IServiceScopeFactory scopes, ILogger<TellAboutPayments> logger) : ICapSubscribe
 {
@@ -37,12 +37,17 @@ internal sealed partial class TellAboutPayments(IPaymentNews payments, IServiceS
         }
 
         // If something goes wrong with one of the two, or with one way, everybody else hears of the payment all the same.
-        async Task<bool> TryAsync<TTeller>(Guid person)
+        async Task<bool> TryAsync<TTeller>(Guid? person)
             where TTeller : ITeller
         {
+            if (person is not { } id)
+            {
+                return true;
+            }
+
             try
             {
-                await using var scope = scopes.CreateScopeFor(person);
+                await using var scope = scopes.CreateScopeFor(id);
                 return await tell(scope.ServiceProvider.GetRequiredService<TTeller>());
             }
             catch (Exception error)

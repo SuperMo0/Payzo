@@ -137,9 +137,9 @@ internal sealed partial class IntentStore(
     {
         var aMomentAgo = time.GetUtcNow() - settings.Value.AskAgainFor;
         var found = await (
-            from payment in database.PaymentsOf(customer.Id)
+            from payment in database.ToSameAs(intent, customer.Id)
             join record in database.Records on payment.Id equals record.PaymentId
-            where payment.RecipientId == intent.RecipientId && payment.Amount == intent.Amount
+            where payment.Amount == intent.Amount
                 && (payment.State == PaymentState.Sending || payment.State == PaymentState.Checking || payment.State == PaymentState.Settled
                     || (payment.State == PaymentState.Completed && (record.ChangedAt > aMomentAgo || payment.ApprovedAt >= intent.MadeAt)))
             orderby payment.State == PaymentState.Completed || payment.State == PaymentState.Settled, payment.ApprovedAt < intent.MadeAt,

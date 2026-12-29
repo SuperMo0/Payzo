@@ -29,7 +29,9 @@ internal static class PeoplePaid
                 await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
                 var last = database.PaymentsOf(customer.Id)
                     .Where(payment => payment.State == PaymentState.Completed || payment.State == PaymentState.Settled) // the money really went to them
-                    .GroupBy(payment => payment.RecipientId).Select(payments => payments.OrderByDescending(payment => payment.Id).First().Id);
+                    // An account that they have typed is an entry of its own, also if it belongs to one of the others: they must not learn that.
+                    .GroupBy(payment => new { payment.ToAccountLookup, RecipientId = payment.ToAccountLookup == null ? payment.RecipientId : null })
+                    .Select(payments => payments.OrderByDescending(payment => payment.Id).First().Id);
                 var found = await database.Records.AsNoTracking()
                     .Where(record => !record.IsIncoming && last.Contains(record.PaymentId))
                     .OrderByDescending(record => record.Id)

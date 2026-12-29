@@ -25,11 +25,18 @@ internal sealed class Intent
 
     public required EncryptedText FromAccount { get; init; }
 
-    public required Guid RecipientId { get; init; }
+    /// <summary>
+    /// The customer who gets the money. Null if the payer has typed the number of an account (<see cref="ToAccountLookup"/>): whether that belongs to a
+    /// customer, an intent never says.
+    /// </summary>
+    public required Guid? RecipientId { get; init; }
 
     public required string ToBank { get; init; }
 
     public required EncryptedText ToAccount { get; init; }
+
+    /// <summary>Only if the payer has typed the number of the account, as in <see cref="Paying.Payment.ToAccountLookup"/>. No release makes one yet (#38).</summary>
+    public string? ToAccountLookup { get; init; }
 
     /// <summary>The name that the payer saw.</summary>
     public required EncryptedText RecipientName { get; init; }
@@ -62,6 +69,7 @@ internal sealed class Intent
             {
                 table.HasCheckConstraint("ck_intents_amount", "amount > 0 and fee >= 0");
                 table.HasCheckConstraint("ck_intents_currency", "currency = 'SYP'");
+                table.HasCheckConstraint("ck_intents_recipient", "recipient_id is not null or to_account_lookup is not null");
             });
             builder.Property(intent => intent.Id).ValueGeneratedNever();
             builder.Property(intent => intent.FromAccount).HasConversion(EncryptedText.Column);

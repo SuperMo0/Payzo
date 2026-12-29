@@ -45,7 +45,8 @@ internal sealed record OpenPayment(Payment Row, AccountAtBank From, AccountAtBan
 }
 
 /// <summary>What one of the two people sees of a payment, if it is really what we wrote. Only <see cref="Seals"/> makes one.</summary>
-internal sealed record OpenRecord(PaymentRecord Row, string Person, string? Note, string AccountEnding)
+/// <param name="ToAccountEnding">Of the account that got the money, if this is its payer and they have typed the number.</param>
+internal sealed record OpenRecord(PaymentRecord Row, string Person, string? Note, string AccountEnding, string? ToAccountEnding)
 {
     /// <summary>Never a name or a note, so they can't end up in a log by accident.</summary>
     public override string ToString() => $"{Row.Id}";
@@ -88,12 +89,13 @@ internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<Ope
 {
     /// <summary>
     /// Version 2 of an intent and a payment also says whether the recipient's name was checked. Before there was such a thing, it
-    /// always was. So only one whose name nobody has checked needs version 2, and those come with a later release (#38).
+    /// always was. So only one whose name nobody has checked needs version 2. Version 3 also says that the payer has typed the number of the account, and
+    /// version 2 of a record who paid, or which account that was. Whatever has any of that comes with a later release (#38), and this one can read it.
     /// </summary>
     public static SealVersions Now { get; } = new(
-        new("intent-seal", Writes: 1, [Intent1, Intent2], Needs: open => open.Row.NameIsChecked ? 1 : 2),
-        new("payment-seal", Writes: 1, [Payment1, Payment2], Needs: open => open.Row.NameIsChecked ? 1 : 2),
-        new("record-seal", Writes: 1, [Record1]));
+        new("intent-seal", Writes: 1, [Intent1, Intent2, Intent3], Needs: open => open.Row.ToAccountLookup is not null ? 3 : open.Row.NameIsChecked ? 1 : 2),
+        new("payment-seal", Writes: 1, [Payment1, Payment2, Payment3], Needs: open => open.Row.ToAccountLookup is not null ? 3 : open.Row.NameIsChecked ? 1 : 2),
+        new("record-seal", Writes: 1, [Record1, Record2], Needs: open => open is { Row: { PayerId: null, ToBank: null }, ToAccountEnding: null } ? 1 : 2));
 
     private static object?[] Intent1(OpenIntent open)
     {
@@ -107,6 +109,8 @@ internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<Ope
 
     private static object?[] Intent2(OpenIntent open) => [.. Intent1(open), open.Row.NameIsChecked];
 
+    private static object?[] Intent3(OpenIntent open) => [.. Intent2(open), open.Row.ToAccountLookup];
+
     private static object?[] Payment1(OpenPayment open)
     {
         var row = open.Row;
@@ -119,6 +123,8 @@ internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<Ope
 
     private static object?[] Payment2(OpenPayment open) => [.. Payment1(open), open.Row.NameIsChecked];
 
+    private static object?[] Payment3(OpenPayment open) => [.. Payment2(open), open.Row.ToAccountLookup];
+
     private static object?[] Record1(OpenRecord open)
     {
         var row = open.Row;
@@ -127,6 +133,8 @@ internal sealed record SealVersions(SealRules<OpenIntent> Intents, SealRules<Ope
             row.Id, row.CustomerId, row.PaymentId, row.IsIncoming, open.Person, open.Note, row.Bank, open.AccountEnding, row.Amount, row.Currency, row.Fee, row.ApprovedAt.UtcTicks,
         ];
     }
+
+    private static object?[] Record2(OpenRecord open) => [.. Record1(open), open.Row.PayerId, open.Row.ToBank, open.ToAccountEnding];
 }
 
 /// <summary>
@@ -168,7 +176,7 @@ internal sealed class Seals(KeyedHash hash, PersonalDataEncryption encryption, S
     /// <summary>Puts the seal on what one of the two people sees, for the first time.</summary>
     public OpenRecord Seal(PaymentRecord record, string person, string? note, string accountEnding)
     {
-        var open = new OpenRecord(record, person, note, accountEnding);
+        var open = new OpenRecord(record, person, note, accountEnding, ToAccountEnding: null);
         record.Seal = versions.Records.SealOf(open, hash);
         return open;
     }
@@ -190,7 +198,8 @@ internal sealed class Seals(KeyedHash hash, PersonalDataEncryption encryption, S
 
     public bool TryOpen(PaymentRecord record, [NotNullWhen(true)] out OpenRecord? open) => TryOpen(
         "records", record.Id, record.CustomerId, versions.Records, record.Seal,
-        read => new(record, read(record.Person, "person")!, read(record.Note, "note"), read(record.AccountEnding, "account_ending")!),
+        read => new(
+            record, read(record.Person, "person")!, read(record.Note, "note"), read(record.AccountEnding, "account_ending")!, read(record.ToAccountEnding, "to_account_ending")),
         out open);
 
     /// <param name="open">Makes the open row. It gets something that decrypts a column, and gives null for one that is empty.</param>

@@ -33,6 +33,19 @@ internal sealed class PaymentRecord
 
     public required EncryptedText AccountEnding { get; init; }
 
+    /// <summary>
+    /// Who paid, for what is shown about them as it is today, such as their Payzo name. Only on what came in. No release writes it yet (#38).
+    /// </summary>
+    public Guid? PayerId { get; init; }
+
+    /// <summary>
+    /// The bank and the end of the number of the account that got the money. Only for a payer who has typed them: nobody else sees anything about the other
+    /// one's bank. No release writes them yet (#38).
+    /// </summary>
+    public string? ToBank { get; init; }
+
+    public EncryptedText? ToAccountEnding { get; init; }
+
     public required long Amount { get; init; }
 
     public required string Currency { get; init; }
@@ -78,6 +91,7 @@ internal sealed class PaymentRecord
             builder.Property(record => record.Person).HasConversion(EncryptedText.Column);
             builder.Property(record => record.Note).HasConversion(EncryptedText.Column);
             builder.Property(record => record.AccountEnding).HasConversion(EncryptedText.Column);
+            builder.Property(record => record.ToAccountEnding).HasConversion(EncryptedText.Column);
             builder.Property(record => record.State).HasConversion(state => state.ToText(), text => PaymentStates.Read(text));
             builder.Property(record => record.Reason).HasConversion<string>();
             builder.HasIndex(record => new { record.CustomerId, record.PaymentId }).IsUnique();

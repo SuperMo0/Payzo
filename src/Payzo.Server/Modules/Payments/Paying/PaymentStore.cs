@@ -99,7 +99,14 @@ internal sealed class PaymentStore(
         }
         else
         {
-            if (await WhyNotAsync() is { } refusal)
+            // To an account number that somebody has typed. The next release prepares and saves such payments, and this one can't yet (#38). While both run,
+            // the app prepares it once more, and sooner or later the other one answers.
+            if (row.RecipientId is not { } recipient)
+            {
+                return PaymentProblems.IntentOver;
+            }
+
+            if (await WhyNotAsync(recipient) is { } refusal)
             {
                 return refusal;
             }
@@ -115,7 +122,7 @@ internal sealed class PaymentStore(
                 database.Database,
                 new(
                     AuditActor.Customer(customer.Id), payment.Id, LedgerEntryId: null,
-                    new AuditDetails.PaymentApproved(row.Id, payment.ApprovedWith, approval.Passkey?.Id, row.Amount, row.Fee, row.RecipientId)),
+                    new AuditDetails.PaymentApproved(row.Id, payment.ApprovedWith, approval.Passkey?.Id, row.Amount, row.Fee, recipient)),
                 cancellationToken);
             await outbox.AddAsync(database.Database, new PaymentStepped(payment.Id, PaymentState.Sending.ToText()), cancellationToken);
         }
@@ -134,7 +141,7 @@ internal sealed class PaymentStore(
 
         return answer;
 
-        async Task<IResult?> WhyNotAsync()
+        async Task<IResult?> WhyNotAsync(Guid recipient)
         {
             if (now >= row.ExpiresAt)
             {
@@ -151,8 +158,8 @@ internal sealed class PaymentStore(
             // approved after that: in a second window, or because its approval got lost on the way and arrived late. Nobody has asked them
             // about that one. It is one question to the database, because a bank can answer at any moment, and between two questions the
             // first one could go from one group to the other.
-            var same = await database.PaymentsOf(customer.Id)
-                .Where(one => one.RecipientId == row.RecipientId && one.Amount == row.Amount
+            var same = await database.ToSameAs(row, customer.Id)
+                .Where(one => one.Amount == row.Amount
                     && (one.State == PaymentState.Sending || one.State == PaymentState.Checking
                         || ((one.State == PaymentState.Settled || one.State == PaymentState.Completed) && one.ApprovedAt >= row.MadeAt)))
                 .Select(one => one.State)
@@ -184,7 +191,7 @@ internal sealed class PaymentStore(
             // Last of all, because nobody can hold somebody else's account.
             PaymentAccount? there = null;
             await database.Database.AsCustomerAsync(
-                row.RecipientId, customer, async () => there = await accounts.FindReceivingAsync(database.Database, row.RecipientId, cancellationToken), cancellationToken);
+                recipient, customer, async () => there = await accounts.FindReceivingAsync(database.Database, recipient, cancellationToken), cancellationToken);
             return there is null ? PaymentProblems.NotOnPayzo // they have no account any more, or its bank was stopped, and neither is a change that the payer could look at
                 : (there.Bank, there.Number, there.Name, there.NameIsChecked) == (intent.To.Bank, intent.To.Number, intent.RecipientName, row.NameIsChecked) ? null
                 : PaymentProblems.RecipientChanged;
@@ -198,6 +205,7 @@ internal sealed class PaymentStore(
                 Id = id,
                 CustomerId = customer.Id,
                 RecipientId = row.RecipientId,
+                ToAccountLookup = row.ToAccountLookup,
                 IntentId = row.Id,
                 Uetr = intent.Uetr,
                 FromAccountId = row.FromAccountId,
@@ -270,18 +278,23 @@ internal sealed class PaymentStore(
 
         var amountBack = to == PaymentState.Returned ? row.Amount : (long?)null; // a part of it comes with "stopped" (#48)
         await UpdateRecordAsync();
-        await database.Database.AsCustomerAsync(
-            row.RecipientId, customer,
-            async () =>
-            {
-                // The recipient hears of it once the money has left. Before that, there is nothing that concerns them.
-                if (await UpdateRecordAsync() == 0 && to is PaymentState.Settled or PaymentState.Completed)
+        // Somebody who isn't on Payzo has the money in their bank account, and nothing here.
+        if (row.RecipientId is { } recipient)
+        {
+            await database.Database.AsCustomerAsync(
+                recipient, customer,
+                async () =>
                 {
-                    database.Add(records.ForRecipient(payment, to, leftAt).Row);
-                    await database.SaveChangesAsync(cancellationToken);
-                }
-            },
-            cancellationToken);
+                    // The recipient hears of it once the money has left. Before that, there is nothing that concerns them.
+                    if (await UpdateRecordAsync() == 0 && to is PaymentState.Settled or PaymentState.Completed)
+                    {
+                        database.Add(records.ForRecipient(payment, recipient, to, leftAt).Row);
+                        await database.SaveChangesAsync(cancellationToken);
+                    }
+                },
+                cancellationToken);
+        }
+
         var (reports, halfSince) = await AddLinesAsync(row, to, lines ?? [], cancellationToken);
         if (halfSince is not null)
         {
@@ -425,7 +438,8 @@ internal sealed class PaymentStore(
 
     /// <summary>
     /// Books money of a completed payment that went back, each half on the word of its own bank. With each half, and in the same transaction, the person in whose
-    /// account it moved sees it and hears of it. If the recipient's bank can't speak, both halves are booked at once, and both people see it.
+    /// account it moved sees it and hears of it. If the recipient's bank can't speak, both halves are booked at once, and both people see it. A recipient who
+    /// isn't on Payzo sees nothing, and their half is booked all the same.
     /// </summary>
     /// <returns>Whether people have to look at it, and since when one half is missing.</returns>
     private async Task<(bool IsForPeople, DateTimeOffset? HalfSince)> BookAsync(Payment payment, IEnumerable<SeenLine> lines, CancellationToken cancellationToken)
@@ -443,9 +457,9 @@ internal sealed class PaymentStore(
                 await AddPartAsync(payment.CustomerId, line, Verdict.ReasonOf(line.WhyBack));
             }
 
-            if (move is LedgerStep.LeftAgain or LedgerStep.CameBack { RecipientBankTellsUs: false })
+            if (move is LedgerStep.LeftAgain or LedgerStep.CameBack { RecipientBankTellsUs: false } && payment.RecipientId is { } recipient)
             {
-                await database.Database.AsCustomerAsync(payment.RecipientId, customer, () => AddPartAsync(payment.RecipientId, line, reason: null), cancellationToken);
+                await database.Database.AsCustomerAsync(recipient, customer, () => AddPartAsync(recipient, line, reason: null), cancellationToken);
             }
         }
 

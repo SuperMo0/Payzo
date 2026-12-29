@@ -3,7 +3,7 @@ namespace Payzo.Server.Modules.Payments.Contracts;
 /// <summary>For whoever tells people what became of a payment. Only the worker does that, and only it can ask whose payment it is.</summary>
 internal interface IPaymentNews
 {
-    /// <summary>The two people of a payment that an event was about. Go on in a scope for each of them.</summary>
+    /// <summary>The people of a payment that an event was about. Go on in a scope for each of them.</summary>
     /// <returns>Null if there is no such payment, as after the database was put back to an earlier time.</returns>
     Task<PaymentPeople?> FindPeopleAsync(Guid payment, CancellationToken cancellationToken);
 
@@ -16,7 +16,8 @@ internal interface IPaymentNews
     Task<MoneyBackNews?> FindBackAsync(MoneyCameBack what, CancellationToken cancellationToken);
 }
 
-internal sealed record PaymentPeople(Guid Payer, Guid Recipient);
+/// <param name="Recipient">Null if the money goes to an account that belongs to nobody on Payzo. Then only the payer hears of it.</param>
+internal sealed record PaymentPeople(Guid Payer, Guid? Recipient);
 
 /// <param name="Step">How it stands: <see cref="PaymentSteps"/>.</param>
 /// <param name="IsIncoming">Whether this person gets the money.</param>
