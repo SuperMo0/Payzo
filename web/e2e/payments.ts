@@ -10,6 +10,10 @@ import type {
 
 export type Change = Partial<PaymentDetails>
 
+/** Words with numbers in them, as the app writes them: invisible signs keep each number from left to right. */
+export const written = (words: string) =>
+  words.replace(/\d[\d,]*(\.\d+)?/g, "\u2066$&\u2069")
+
 const MINUTE = 60_000
 /** Such as `ago(20)`, for twenty minutes ago. */
 export const ago = (minutes: number) =>
@@ -173,7 +177,10 @@ export function goesBack(
   amount: number,
   parts: MoneyBackResponse[] = [],
 ) {
-  const now = new Date().toISOString()
+  // Later than whatever changed before, also if that was in this very millisecond.
+  const now = new Date(
+    Math.max(Date.now(), Date.parse(one.changedAt) + 1),
+  ).toISOString()
   one.amountBack = (one.amountBack ?? 0) + amount
   one.backAt = one.changedAt = now
   one.reason = one.direction === "out" ? "accountNotUsable" : null

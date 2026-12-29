@@ -22,6 +22,7 @@ import {
   STATES,
   withArrivals,
   withPayments,
+  written,
 } from "../payments.ts"
 import { sendBack } from "../test-bank.ts"
 
@@ -34,10 +35,6 @@ const rows = (page: Page, person: string | RegExp) =>
   main(page).getByRole("link", { name: person })
 const sheet = (page: Page) => page.getByRole("dialog")
 const receipt = (page: Page) => sheet(page).getByRole("img")
-
-/** Words with numbers in them, as the app writes them: invisible signs keep each number from left to right. */
-const written = (words: string) =>
-  words.replace(/\d[\d,]*(\.\d+)?/g, "\u2066$&\u2069")
 
 const speak = (page: Page, language: "ar" | "en") =>
   page.addInitScript((settings) => {
