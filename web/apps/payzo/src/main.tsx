@@ -22,7 +22,7 @@ import { watchUse } from "./shared/lock"
 import { contentComes, untilSettled } from "./shared/movement"
 import { NotFoundScreen } from "./shared/not-found-screen"
 import { isMissingFile } from "./shared/releases/missing-file"
-import { startServiceWorker } from "./shared/releases/releases"
+import "./shared/releases/new-release" // from the start and on every screen, because an open page keeps its files by it
 import { ScreenProblem } from "./shared/screen-problem"
 import { keepTaps } from "./shared/taps"
 import { recordError, startTelemetry } from "./shared/telemetry/record-error"
@@ -87,14 +87,19 @@ useLook.subscribe((look, before) => {
   if (look.language !== before.language) void queryClient.resetQueries()
 })
 
+let isFirstScreenDone = false
 void firstScreenIsDone().then(() => {
+  isFirstScreenDone = true
   void startTelemetry()
-  startServiceWorker()
+  followReleases()
   useLock.subscribe(goInStep) // somebody has signed in, or unlocked
   goInStep()
 })
 onlineManager.subscribe((online) => {
-  if (online) void startTelemetry() // in case it couldn't arrive
+  if (!online) return
+  // In case they couldn't arrive.
+  void startTelemetry()
+  if (isFirstScreenDone) followReleases()
 })
 
 void startWords().then(() => {
@@ -116,16 +121,28 @@ void startWords().then(() => {
   )
 })
 
-/** Notifications, and money that arrives, for whoever is signed in. Without a connection it can wait for the next time. */
+/** Notifications, and money that arrives, for whoever is signed in. */
 function goInStep() {
   if (!isSignedInHere() || useLock.getState().locked) return
   void import("./features/notifications/in-step")
     .then((step) => {
       step.goInStep(router)
     })
-    .catch((error: unknown) => {
-      if (!isMissingFile(error)) recordError(error)
+    .catch(recordUnlessMissing)
+}
+
+/** Keeps the app on the phone, and looks for newer releases of it. */
+function followReleases() {
+  void import("./shared/releases/releases")
+    .then(({ startServiceWorker }) => {
+      startServiceWorker()
     })
+    .catch(recordUnlessMissing)
+}
+
+/** Without a connection, what comes after the first screen can wait for the next time. */
+function recordUnlessMissing(error: unknown) {
+  if (!isMissingFile(error)) recordError(error)
 }
 
 /** The first screen has been drawn, with its data and its fonts, or with an error. */

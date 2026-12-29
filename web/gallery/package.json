@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@payzo/ui": "workspace:*",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.95.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"

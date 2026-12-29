@@ -21,13 +21,13 @@
     "altcha-lib": "^2.10.0",
     "barcode-detector": "^3.2.6",
     "i18next": "^27.2.16",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.95.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.4",
     "workbox-window": "^7.4.1",
     "zod": "^4.6.7",
-    "zustand": "^5.1.0",
+    "zustand": "^5.1.1",
     "zxing-wasm": "3.1.9"
   },
   "devDependencies": {
