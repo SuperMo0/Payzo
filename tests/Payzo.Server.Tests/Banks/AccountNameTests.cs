@@ -1,5 +1,6 @@
 using System.Net;
 using System.Xml.Linq;
+using BankGateway.CoreSystem;
 using BankMessages;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -104,6 +105,23 @@ public sealed class AccountNameTests(PayzoServer server) : PaymentsByHand(server
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(client, token, Address, Asks, question.Replace(part, instead, StringComparison.Ordinal))).Http);
     }
 
+    /// <summary>
+    /// The bank's own system has a problem, or a name that is none. The payer must not read "no such account" because of that, and never a part of a name: it
+    /// could be somebody else's.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(141)]
+    public async Task A_mistake_in_the_core_system_is_no_answer(int? length)
+    {
+        await using var bank = BankWithCore(
+            clock: null, right => new HasATroubledRegister(right, () => length is { } letters ? new(NameOutcome.Told, new('\u0633', letters)) : throw new InvalidOperationException("The power is out.")));
+        using var client = bank.NewClient(Ours);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, (await SendAsync(client, await TokenForNamesAsync(client), Address, Asks, QuestionAbout("111"))).Http);
+    }
+
     /// <summary>The bank's customer has never agreed that anything about them stays anywhere. So the gateway keeps it as short and as well as an answer about a balance.</summary>
     [Fact]
     public async Task Neither_the_number_nor_the_name_stays_readable_in_the_gateway()
@@ -128,6 +146,11 @@ public sealed class AccountNameTests(PayzoServer server) : PaymentsByHand(server
             Assert.DoesNotContain(secret, kept, StringComparison.Ordinal);
             Assert.DoesNotContain(log.All, line => line.Contains(secret, StringComparison.Ordinal));
         }
+    }
+
+    private sealed class HasATroubledRegister(ICoreSystem right, Func<NameAnswer> says) : OtherCoreSystem(right)
+    {
+        public override Task<NameAnswer> FindNameAsync(string accountNumber, CancellationToken cancellationToken) => Task.FromResult(says());
     }
 
     /// <summary>What the bank said, as somebody reads it who knows ISO's message and nothing of our code.</summary>
