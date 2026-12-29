@@ -197,6 +197,127 @@ public sealed class MoneyBackTests(PayzoServer server)
     }
 
     /// <summary>
+    /// The week begins when the half goes missing. A bank that says something else every few days doesn't begin it anew, or it could keep people from ever hearing
+    /// of it, and Payzo asking for ever.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_bank_that_keeps_talking_does_not_put_off_that_people_hear_of_it(bool isPayersBankAlone)
+    {
+        var banks = new BanksInBetween { Sends = _ => Task.FromResult(SendOutcome.Taken) };
+        await using var stage = Stage.Build(server, banks: banks, settings: ("Banks:Gateways:0:Times:AskAfterADayEvery", "12:00:00"));
+        var (payer, recipient, payment) = await CompletedAsync(stage, banks);
+        Answer(banks, isPayersBankAlone ? [Left, new("back", 30_000)] : [Left], isPayersBankAlone ? [Arrived] : [Arrived, new("away", -30_000)]);
+
+        await SaySomethingAsync(stage, payment, payer, recipient);
+        await stage.AskedForAsync(payment, TimeSpan.FromDays(5));
+        await SaySomethingAsync(stage, payment, payer, recipient);
+        await stage.AskedForAsync(payment, TimeSpan.FromDays(1.9));
+        Assert.Equal("", await stage.ReportsAsync(payment));
+        await stage.AskedForAsync(payment, TimeSpan.FromDays(1));
+
+        Assert.Equal(("CameBackAfterTheEnd", ""), (await stage.ReportsAsync(payment), await stage.ReadAsync(payment, "told_at")));
+
+        await SaySomethingAsync(stage, payment, payer, recipient);
+        Assert.Equal(2, await AskedAsync()); // each once, and not for another week
+        Assert.Equal("", await stage.ReadAsync(payment, "told_at"));
+
+        async Task<int> AskedAsync()
+        {
+            var (asked, answer) = (0, banks.Asks!);
+            banks.Asks = (order, side) =>
+            {
+                asked++;
+                return answer(order, side);
+            };
+            await stage.AskedForAsync(payment, TimeSpan.FromDays(2));
+            return asked;
+        }
+    }
+
+    /// <summary>
+    /// The other way round, the week isn't shorter either. The banks were silent for six days after one of them had spoken, and only then Payzo learned that money
+    /// is back. The other bank has a week for its half from that moment.
+    /// </summary>
+    [Fact]
+    public async Task A_half_that_Payzo_learns_of_late_has_a_week_too()
+    {
+        var banks = new BanksInBetween { Sends = _ => Task.FromResult(SendOutcome.Taken) };
+        await using var stage = Stage.Build(server, banks: banks, settings: ("Banks:Gateways:0:Times:AskAfterADayEvery", "12:00:00"));
+        var (payer, recipient, payment) = await CompletedAsync(stage, banks);
+        banks.Asks = (_, _) => Task.FromResult(new BankReply(Answer: null));
+        await SaySomethingAsync(stage, payment, payer, recipient);
+        await stage.AskedForAsync(payment, TimeSpan.FromDays(6));
+
+        Answer(banks, [Left, new("back", 30_000)], [Arrived]);
+        await stage.AskedForAsync(payment, TimeSpan.FromDays(6));
+        Assert.Equal((3, ""), ((await stage.LedgerAsync(payment)).Length, await stage.ReportsAsync(payment)));
+
+        Answer(banks, [Left, new("back", 30_000)], [Arrived, new("away", -30_000)]);
+        await stage.AskedForAsync(payment, TimeSpan.FromDays(1));
+        Assert.Equal((4, "", ""), ((await stage.LedgerAsync(payment)).Length, await stage.ReportsAsync(payment), await stage.ReadAsync(payment, "told_at")));
+    }
+
+    /// <summary>
+    /// A bank can cut the money into as many parts as it likes, down to a hundredth of a lira. All of them are booked and count in the sum. But a person hears
+    /// of ten, and then people look at it: nobody's phone and mailbox belong to a bank.
+    /// </summary>
+    [Fact]
+    public async Task Nobody_hears_of_more_than_ten_parts_of_one_payment()
+    {
+        var banks = new BanksInBetween { Sends = _ => Task.FromResult(SendOutcome.Taken) };
+        await using var stage = Stage.Build(server, banks: banks);
+        var (payer, recipient, payment) = await CompletedAsync(stage, banks);
+
+        await ShowAsync(10);
+        Assert.Equal(("10 10", "20", ""), (await ToldAsync(), await EventsAsync(), await stage.ReportsAsync(payment)));
+        await ShowAsync(12);
+        await ShowAsync(13);
+
+        Assert.Equal(("10 10", "20", "CameBackAfterTheEnd"), (await ToldAsync(), await EventsAsync(), await stage.ReportsAsync(payment)));
+        Assert.Equal(2 + (2 * 13), (await stage.LedgerAsync(payment)).Length);
+        Assert.Equal("bank/cloud/final 73700, bank/jasmine/final -73700", await SumsAsync(stage, payment));
+        Assert.Equal((("completed", 1_300, "other"), ("completed", 1_300, null)), (await SeesAsync(payer, payment), await SeesAsync(recipient, payment)));
+
+        async Task ShowAsync(int parts)
+        {
+            var numbers = Enumerable.Range(1, parts).ToList();
+            Answer(banks, [Left, .. numbers.Select(i => new LineAtBank($"back-{i}", 100))], [Arrived, .. numbers.Select(i => new LineAtBank($"away-{i}", -100))]);
+            await SaySomethingAsync(stage, payment, payer, recipient);
+            await stage.TurnAsync(payment, Minute);
+        }
+
+        Task<string> ToldAsync() => stage.AskAsync(
+            $"select string_agg(parts::text, ' ') from (select count(*) as parts from payments.money_back where payment_id = '{payment}' group by customer_id) told");
+
+        Task<string> EventsAsync() => stage.AskAsync($"""select count(*) from events.published where "Name" like '%payments.money-back' and "Content" like '%{payment}%'""");
+    }
+
+    /// <summary>
+    /// The payer's bank books the payment a second time by mistake, and puts that right later. Then its answer has only the correction left, which looks like money
+    /// that came back. But the payer has lost only what they wanted to pay, and the recipient has it.
+    /// </summary>
+    [Fact]
+    public async Task A_correction_is_no_money_that_came_back_also_if_the_bank_has_forgotten_the_rest()
+    {
+        var banks = new BanksInBetween { Sends = _ => Task.FromResult(SendOutcome.Taken) };
+        await using var stage = Stage.Build(server, banks: banks);
+        var (payer, recipient, payment) = await CompletedAsync(stage, banks);
+        LineAtBank again = new("again", -75_000), corrected = new("corrected", 75_000);
+
+        foreach (var shown in (LineAtBank[][])[[Left, again], [again, corrected], [corrected]])
+        {
+            Answer(banks, shown, [Arrived]);
+            await SaySomethingAsync(stage, payment, payer, recipient);
+            await stage.TurnAsync(payment, Minute);
+        }
+
+        Assert.Equal([Out, Completed], await stage.LedgerAsync(payment));
+        Assert.Equal((("completed", null, null), "Contradiction"), (await SeesAsync(payer, payment), await stage.ReportsAsync(payment)));
+    }
+
+    /// <summary>
     /// What a bank shows can be more than there is, or not what it showed before. What fits is booked, and the rest is for people, at once. Nobody reads an
     /// amount that isn't in the books.
     /// </summary>
