@@ -65,6 +65,36 @@ test("without internet, the app opens, says so, and carries on when it is back",
   await expect(notice(page)).toBeHidden()
 })
 
+test("if what keeps the app on the phone doesn't arrive, it comes with the next connection, and nobody notices", async ({
+  page,
+  context,
+  server,
+}) => {
+  const file = "**/assets/releases-*.js"
+  const problems: string[] = []
+  page.on("pageerror", ({ message }) => problems.push(message))
+  const isKept = () =>
+    page.evaluate(
+      async () => !!(await navigator.serviceWorker.getRegistration()),
+    )
+  const missed = page.waitForEvent("requestfailed", (request) =>
+    request.url().includes("/assets/releases-"),
+  )
+  await page.route(file, (route) => route.abort())
+  await page.goto(server.url)
+  await missed
+  await expect(welcome(page)).toBeVisible()
+  expect(await isKept()).toBe(false)
+
+  await page.unroute(file)
+  await context.setOffline(true)
+  await expect(notice(page)).toBeVisible()
+  await context.setOffline(false)
+
+  await expect.poll(isKept).toBe(true)
+  expect(problems).toEqual([])
+})
+
 test("without internet, Home still has the logo in 3D, and no copy for old phones is kept", async ({
   page,
   context,

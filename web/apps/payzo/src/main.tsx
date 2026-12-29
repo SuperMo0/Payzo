@@ -22,7 +22,7 @@ import { watchUse } from "./shared/lock"
 import { contentComes, untilSettled } from "./shared/movement"
 import { NotFoundScreen } from "./shared/not-found-screen"
 import { isMissingFile } from "./shared/releases/missing-file"
-import "./shared/releases/new-release"
+import "./shared/releases/new-release" // from the start and on every screen, because an open page keeps its files by it
 import { ScreenProblem } from "./shared/screen-problem"
 import { keepTaps } from "./shared/taps"
 import { recordError, startTelemetry } from "./shared/telemetry/record-error"
@@ -87,18 +87,19 @@ useLook.subscribe((look, before) => {
   if (look.language !== before.language) void queryClient.resetQueries()
 })
 
+let isFirstScreenDone = false
 void firstScreenIsDone().then(() => {
+  isFirstScreenDone = true
   void startTelemetry()
-  void import("./shared/releases/releases")
-    .then(({ startServiceWorker }) => {
-      startServiceWorker()
-    })
-    .catch(recordUnlessMissing)
+  followReleases()
   useLock.subscribe(goInStep) // somebody has signed in, or unlocked
   goInStep()
 })
 onlineManager.subscribe((online) => {
-  if (online) void startTelemetry() // in case it couldn't arrive
+  if (!online) return
+  // In case they couldn't arrive.
+  void startTelemetry()
+  if (isFirstScreenDone) followReleases()
 })
 
 void startWords().then(() => {
@@ -126,6 +127,15 @@ function goInStep() {
   void import("./features/notifications/in-step")
     .then((step) => {
       step.goInStep(router)
+    })
+    .catch(recordUnlessMissing)
+}
+
+/** Keeps the app on the phone, and looks for newer releases of it. */
+function followReleases() {
+  void import("./shared/releases/releases")
+    .then(({ startServiceWorker }) => {
+      startServiceWorker()
     })
     .catch(recordUnlessMissing)
 }

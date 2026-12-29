@@ -7,14 +7,17 @@ import { useNewRelease } from "./new-release"
 /** How often to look for a new release while the app stays open. */
 const CHECK_EVERY_MS = 15 * 60_000
 
+let isStarted = false
 let registration: ServiceWorkerRegistration | undefined
 let lastCheck = 0
 
 /**
- * Lets the service worker keep the app's files. Call it once, when the first screen is done, because
- * on a slow connection nothing may get in its way.
+ * Lets the service worker keep the app's files. Call it when the first screen is done, because on a slow connection nothing may get in
+ * its way. Calling it again does no harm.
  */
 export function startServiceWorker() {
+  if (isStarted) return
+  isStarted = true
   registerSW({
     onRegisteredSW: (_, found) => {
       if (found) follow(found)
