@@ -22,7 +22,7 @@ import { watchUse } from "./shared/lock"
 import { contentComes, untilSettled } from "./shared/movement"
 import { NotFoundScreen } from "./shared/not-found-screen"
 import { isMissingFile } from "./shared/releases/missing-file"
-import { startServiceWorker } from "./shared/releases/releases"
+import "./shared/releases/new-release"
 import { ScreenProblem } from "./shared/screen-problem"
 import { keepTaps } from "./shared/taps"
 import { recordError, startTelemetry } from "./shared/telemetry/record-error"
@@ -89,7 +89,11 @@ useLook.subscribe((look, before) => {
 
 void firstScreenIsDone().then(() => {
   void startTelemetry()
-  startServiceWorker()
+  void import("./shared/releases/releases")
+    .then(({ startServiceWorker }) => {
+      startServiceWorker()
+    })
+    .catch(recordUnlessMissing)
   useLock.subscribe(goInStep) // somebody has signed in, or unlocked
   goInStep()
 })
@@ -116,16 +120,19 @@ void startWords().then(() => {
   )
 })
 
-/** Notifications, and money that arrives, for whoever is signed in. Without a connection it can wait for the next time. */
+/** Notifications, and money that arrives, for whoever is signed in. */
 function goInStep() {
   if (!isSignedInHere() || useLock.getState().locked) return
   void import("./features/notifications/in-step")
     .then((step) => {
       step.goInStep(router)
     })
-    .catch((error: unknown) => {
-      if (!isMissingFile(error)) recordError(error)
-    })
+    .catch(recordUnlessMissing)
+}
+
+/** Without a connection, what comes after the first screen can wait for the next time. */
+function recordUnlessMissing(error: unknown) {
+  if (!isMissingFile(error)) recordError(error)
 }
 
 /** The first screen has been drawn, with its data and its fonts, or with an error. */
