@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test"
-import { ARRIVALS } from "./customer.ts"
+import { ARRIVALS, signUp } from "./customer.ts"
 import type {
   IntentResponse,
+  MoneyBackResponse,
   PaymentDetails,
 } from "../apps/payzo/src/shared/api/generated/model"
 
@@ -102,7 +103,14 @@ export const STATES: Record<string, Change> = {
   "a bank that wasn't reached": refused("bankNotReached"),
   "refused without a reason": refused("other"),
   "not sent by Payzo": refused("notSentByPayzo"),
-  returned: { state: "returned", leftAt: ago(18), backAt: ago(15) },
+  returned: {
+    ...{ state: "returned", reason: "other", amountBack: 150_000 },
+    ...{ leftAt: ago(18), backAt: ago(15) },
+  },
+  "returned because of an account": {
+    ...{ state: "returned", reason: "accountNotUsable", amountBack: 150_000 },
+    ...{ leftAt: ago(18), backAt: ago(15) },
+  },
   settled: { state: "settled", leftAt: ago(18), usuallyBy: ago(-60) },
   "settled for too long": {
     state: "settled",
@@ -117,6 +125,23 @@ export const STATES: Record<string, Change> = {
   "on its way here": { direction: "in", state: "settled" },
   "maybe on its way here": { direction: "in", state: "checking" },
   "didn't come": { direction: "in", state: "returned", backAt: ago(1) },
+  // These four had arrived, and money went back later. The server goes on calling them completed.
+  "partly back": {
+    ...{ amount: 75_000, amountBack: 30_000, reason: "accountNotUsable" },
+    ...{ leftAt: ago(4_300), backAt: ago(3), changedAt: ago(1) },
+  },
+  "all back": {
+    ...{ amount: 75_000, amountBack: 75_000, reason: "other" },
+    ...{ leftAt: ago(4_300), backAt: ago(3), changedAt: ago(1) },
+  },
+  "partly gone again": {
+    ...{ direction: "in", amount: 123_456_789, amountBack: 23_456_750 },
+    ...{ leftAt: ago(4_300), backAt: ago(3), changedAt: ago(1) },
+  },
+  "all gone again": {
+    ...{ direction: "in", amount: 75_000, amountBack: 75_000 },
+    ...{ leftAt: ago(4_300), backAt: ago(3), changedAt: ago(1) },
+  },
 }
 
 /**
@@ -140,26 +165,104 @@ export async function withPayments(page: Page, ...changes: Change[]) {
 }
 
 /**
- * The app asks every few seconds what has arrived. From now on it hears it from this list, as the server would say it. Counts how often it
- * has asked.
+ * Money of a completed payment goes back, as the server would say it: the payment stays completed and has the sum, and each part is
+ * news of its own. The last part stands first in the list.
  */
-export async function withArrivals(page: Page, payments: PaymentDetails[]) {
+export function goesBack(
+  one: PaymentDetails,
+  amount: number,
+  parts: MoneyBackResponse[] = [],
+) {
+  const now = new Date().toISOString()
+  one.amountBack = (one.amountBack ?? 0) + amount
+  one.backAt = one.changedAt = now
+  one.reason = one.direction === "out" ? "accountNotUsable" : null
+  const {
+    id: payment,
+    direction,
+    person,
+    currency,
+    amount: paymentAmount,
+  } = one
+  const part = {
+    id: `01938f00-0000-7000-9000-${String(parts.length + 1).padStart(12, "0")}`,
+    ...{ payment, direction, person, amount, paymentAmount, currency },
+    changedAt: now,
+  }
+  parts.unshift(part)
+  return part
+}
+
+/**
+ * The app asks every few seconds what has arrived. From now on it hears it from this list, as the server would say it, and from the other
+ * one what went back after its payment was completed. Counts how often it has asked.
+ */
+export async function withArrivals(
+  page: Page,
+  payments: PaymentDetails[],
+  parts: MoneyBackResponse[] = [],
+) {
   const asked = { times: 0 }
   await page.route(ARRIVALS, async (route) => {
     const { searchParams } = new URL(route.request().url())
+    const limit = Number(searchParams.get("limit"))
     const arrivals = payments
       .filter(
-        ({ direction, state }) =>
+        ({ direction, state, amountBack }) =>
           state === "returned" ||
-          (direction === "in" && ["settled", "completed"].includes(state)),
+          (amountBack === null &&
+            direction === "in" &&
+            ["settled", "completed"].includes(state)),
       )
       .sort((a, b) => b.changedAt.localeCompare(a.changedAt))
-      .slice(0, Number(searchParams.get("limit")))
+      .slice(0, limit)
       .map(({ id, state, direction, person, amount, currency, changedAt }) => ({
         ...{ id, state, direction, person, amount, currency, changedAt },
       }))
-    await route.fulfill({ json: { arrivals, back: [] } })
+    await route.fulfill({ json: { arrivals, back: parts.slice(0, limit) } })
     asked.times++
   })
   return asked
+}
+
+/** Notes every line that is drawn in a picture, and whether all of it is on it. A receipt has one stroke: its check mark. */
+export const noteDrawn = (page: Page) =>
+  page.addInitScript(() => {
+    const drawn: { text: string; fits: boolean }[] = []
+    Object.assign(window, { drawn })
+    const canvas = CanvasRenderingContext2D.prototype
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- it is called with its context below
+    const { fillText, stroke } = canvas
+    canvas.stroke = function () {
+      drawn.push({ text: "✓", fits: true })
+      ;(stroke as () => void).call(this)
+    }
+    canvas.fillText = function (text, x, y) {
+      const { width } = this.measureText(text)
+      const left = { left: x, right: x - width, center: x - width / 2 }[
+        this.textAlign as "left"
+      ]
+      const { a: scale } = this.getTransform()
+      drawn.push({
+        text,
+        fits: left >= 0 && (left + width) * scale <= this.canvas.width,
+      })
+      fillText.call(this, text, x, y)
+    }
+  })
+export const drawnOn = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as unknown as { drawn: { text: string; fits: boolean }[] }).drawn,
+  )
+
+/** Opens the page of an approval whose payment stands like this, as right after sending. */
+export async function rightAfter(page: Page, change: Change) {
+  await signUp(page)
+  const intent = intentOf({ paymentId: idOf(0) })
+  await page.route("**/payment-intents/*", (route) =>
+    route.fulfill({ json: intent }),
+  )
+  await withPayments(page, change)
+  await page.goto(`/pay/approve/${intent.id}`)
 }

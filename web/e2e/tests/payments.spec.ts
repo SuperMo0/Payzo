@@ -28,12 +28,14 @@ import {
   withBank,
 } from "../paying.ts"
 import {
-  type Change,
   dayOf,
+  drawnOn,
   idOf,
   intentOf,
   LONG_NAME,
+  noteDrawn,
   payment,
+  rightAfter,
   STATES,
   withPayments,
 } from "../payments.ts"
@@ -63,44 +65,6 @@ const withShare = (page: Page) =>
     }))
       Object.defineProperty(navigator, name, { value, configurable: true })
   })
-
-/** Notes every line that is drawn in a picture, and whether all of it is on it. */
-const noteDrawn = (page: Page) =>
-  page.addInitScript(() => {
-    const drawn: { text: string; fits: boolean }[] = []
-    Object.assign(window, { drawn })
-    const canvas = CanvasRenderingContext2D.prototype
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- it is called with its context below
-    const { fillText } = canvas
-    canvas.fillText = function (text, x, y) {
-      const { width } = this.measureText(text)
-      const left = { left: x, right: x - width, center: x - width / 2 }[
-        this.textAlign as "left"
-      ]
-      const { a: scale } = this.getTransform()
-      drawn.push({
-        text,
-        fits: left >= 0 && (left + width) * scale <= this.canvas.width,
-      })
-      fillText.call(this, text, x, y)
-    }
-  })
-const drawnOn = (page: Page) =>
-  page.evaluate(
-    () =>
-      (window as unknown as { drawn: { text: string; fits: boolean }[] }).drawn,
-  )
-
-/** Opens the page of an approval whose payment stands like this, as right after sending. */
-async function rightAfter(page: Page, change: Change) {
-  await signUp(page)
-  const intent = intentOf({ paymentId: idOf(0) })
-  await page.route("**/payment-intents/*", (route) =>
-    route.fulfill({ json: intent }),
-  )
-  await withPayments(page, change)
-  await page.goto(`/pay/approve/${intent.id}`)
-}
 
 test.describe("on a small, cheap phone", () => {
   test.use({
@@ -141,17 +105,18 @@ test.describe("on a small, cheap phone", () => {
           await expectAccessible(page)
           await expectFits(page)
         })
-      await test.step("the receipt", async () => {
-        // High enough for all of the sheet: nobody can judge the colours of words that lie below its edge.
-        await page.setViewportSize({ width: 360, height: 900 })
-        const settled = states.findIndex(([state]) => state === "settled")
-        await page.goto(`/activity/${idOf(settled)}`)
-        await page.getByRole("button").last().tap()
-        await expect(receiptOf(page)).toBeVisible()
-        await expect(sheet(page).getByRole("button").last()).toBeEnabled()
-        await expectAccessible(page)
-        await expectFits(page)
-      })
+      // High enough for all of the sheet: nobody can judge the colours of words that lie below its edge.
+      await page.setViewportSize({ width: 360, height: 900 })
+      for (const of of ["settled", "partly back"])
+        await test.step(`the receipt of one that is ${of}`, async () => {
+          const place = states.findIndex(([state]) => state === of)
+          await page.goto(`/activity/${idOf(place)}`)
+          await page.getByRole("button").last().tap()
+          await expect(receiptOf(page)).toBeVisible()
+          await expect(sheet(page).getByRole("button").last()).toBeEnabled()
+          await expectAccessible(page)
+          await expectFits(page)
+        })
     })
 
     test(`every step of a payment is accessible and fits: ${name}`, async ({
@@ -305,6 +270,10 @@ for (const [state, says, without] of [
   ["maybe on its way here", "لا نعرف بعد إن كانت ستصلك", "المال في حسابك"],
   // It can have been there for a moment before it went back. So nothing says that it never was.
   ["didn't come", "المال عند لمى حداد من جديد.", "لم تصلك"],
+  // It had arrived, and that isn't the whole truth any more. money-back.spec.ts has every word.
+  ["all back", "المبلغ كله في حسابك من جديد.", "المال عند"],
+  ["partly gone again", "وهذا جزء منها.", "المال في حسابك"],
+  ["all gone again", "وعاد المبلغ كله.", "المال في حسابك"],
 ] as const)
   test(`a payment that is ${state} never reads as one that has arrived`, async ({
     page,
