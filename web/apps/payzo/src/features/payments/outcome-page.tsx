@@ -109,7 +109,7 @@ function PageOf({
   const { t } = useTranslation()
   usePageTitle(t("payment.title"))
   const look = useLook()
-  const { amount, person, account } = about
+  const { amount, amountBack, person, account } = about
   const title = useTitle()(page, about)
   const isLong = title.length > MOST_LETTERS[look.language]
   const panel = usePanelMovement(page, !!isNow)
@@ -148,7 +148,7 @@ function PageOf({
         ) : (
           <Rail
             page={page}
-            amount={amount}
+            amount={amountBack ?? amount}
             bank={account.bank}
             person={person}
           />
@@ -244,13 +244,9 @@ function useWordsOf(payment: PaymentDetails, kind: Outcome): Words {
             : undefined, // only a part of it, and nothing that somebody could do
       }
     }
+    case "completed":
     case "partLeft":
     case "allLeft":
-      return {
-        where: t(`outcome.${kind}.where`, { amount, person }),
-        advice: t("outcome.why.unclear.advice"),
-      }
-    case "completed":
       return { where: t(`outcome.${kind}.where`, { amount, person }) }
     default:
       return {

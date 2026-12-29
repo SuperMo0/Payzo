@@ -68,4 +68,7 @@ export const changeOf = ({ changedAt }: { changedAt: string }) =>
  * once a part has gone back, "you got it" isn't the whole truth.
  */
 export const isReplaced = (one: News, by: News[]) =>
-  by.some(({ payment }) => payment === one.payment)
+  by.some(
+    ({ tag, payment, isPart }) =>
+      tag === one.tag || (isPart && !one.isPart && payment === one.payment),
+  )

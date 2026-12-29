@@ -70,7 +70,7 @@ export function PaymentRow({
           {isDone && !saysAll ? null : (
             <b className="font-bold text-ink">
               {t(`payment.state.${kind}`, {
-                amount: amountText(amountBack ? amount - amountBack : 0, look),
+                amount: amountText(amountBack ?? 0, look),
               })}
             </b>
           )}
