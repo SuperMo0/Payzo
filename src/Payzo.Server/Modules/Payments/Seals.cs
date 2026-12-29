@@ -38,7 +38,7 @@ internal sealed record OpenPayment(Payment Row, AccountAtBank From, AccountAtBan
     /// Whether somebody has taken away what the phone signed, before the bank had it. Payzo itself does that only once nobody sends the order any more. The
     /// bank must never read that a passkey was checked, without the proof. So nobody sends this one.
     /// </summary>
-    public bool LacksSignature => Row.ApprovedWith == ApprovedWith.Passkey && Signed is null && Row.HeardAt is not null;
+    public bool LacksSignature => Row.ApprovedWith == ApprovedWith.Passkey && Signed is null && Row.HeardAt is null;
 
     /// <summary>Never a name, a number or a note, so they can't end up in a log by accident.</summary>
     public override string ToString() => $"{Row.Id}";

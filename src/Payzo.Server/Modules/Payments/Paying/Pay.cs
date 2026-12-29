@@ -32,7 +32,7 @@ internal static class Pay
                 }
 
                 // It says so before anybody looks at their phone in vain.
-                return intent.PaymentId is null && time.GetUtcNow() >= DateTimeOffset.MaxValue
+                return intent.PaymentId is null && time.GetUtcNow() >= intent.Intent.Row.ExpiresAt
                     ? PaymentProblems.IntentOver
                     : await approvals.AskPhoneAsync(intent.Intent.Subject, context, cancellationToken);
             })
