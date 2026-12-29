@@ -853,19 +853,25 @@
     "received": "You got it",
     "coming": "On its way to you. Your bank is adding it now.",
     "returned": "It came back to you",
+    "partBack": "It came back to you, out of {{of}}",
     "lost": "It went back to the sender",
-    "others_one": "and one more payment",
-    "others_two": "and {{number}} more payments",
-    "others_few": "and {{number}} more payments",
-    "others_many": "and {{number}} more payments",
-    "others_other": "and {{number}} more payments",
-    "manyOthers": "and more payments",
+    "partLeft": "It left your account again, out of {{of}}",
+    "allLeft": "It left your account again",
+    "others_one": "and one more",
+    "others_two": "and {{number}} more",
+    "others_few": "and {{number}} more",
+    "others_many": "and {{number}} more",
+    "others_other": "and {{number}} more",
+    "manyOthers": "and more",
     "test": "Test money",
     "heard": {
       "received": "You got {{amount}} from {{person}}.",
       "coming": "{{amount}} is on its way to you from {{person}}. Your bank is adding it now.",
       "returned": "{{amount}} came back to you. You had sent it to {{person}}.",
-      "lost": "{{amount}} went back to the sender, {{person}}."
+      "partBack": "{{amount}} came back to you, out of {{of}} that you had sent to {{person}}.",
+      "lost": "{{amount}} went back to the sender, {{person}}.",
+      "partLeft": "{{amount}} left your account again, out of {{of}} that you had got from {{person}}.",
+      "allLeft": "{{amount}} left your account again and went back to the sender, {{person}}."
     }
   }
 }

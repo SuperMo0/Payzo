@@ -1,11 +1,11 @@
 import type { RegisteredRouter } from "@tanstack/react-router"
-import type { ArrivalResponse } from "@/shared/api/generated/model"
 import { fadeAway } from "@/shared/movement"
 import { recordError } from "@/shared/telemetry/record-error"
 import { getGetPaymentQueryOptions } from "@/shared/api/generated/payments"
 import { queryClient } from "@/shared/api/query-client"
-import { kindOfArrival, sentenceAbout } from "./arrival-words"
+import { sentenceAbout } from "./arrival-words"
 import { followBalances, lightUp, refreshPayments } from "./arrivals-on-screen"
+import { isReplaced, type News } from "./news"
 
 /** What the phone would show, in the form that the service worker got it. */
 export type PushedNotification = Record<string, unknown>
@@ -41,18 +41,18 @@ function leaveCode() {
 }
 
 /**
- * Tells the person what has arrived: on Home in the list, beside my own code with the page of the payment, and with a small message on every
- * other screen, or if the list doesn't have it.
+ * Tells the person what has arrived or gone back: on Home in the list, beside my own code with the page of a payment that has arrived, and
+ * with a small message on every other screen, or if the list doesn't have it.
  */
 export function tellIn(router: RegisteredRouter) {
-  /** What nobody has said yet, the newest first, and each payment once. */
-  let waiting: ArrivalResponse[] = []
+  /** What nobody has said yet, the newest first. */
+  let waiting: News[] = []
   /** There can be more than these. */
   let isMore = false
-  /** What the phone hasn't shown, because the app has promised to say it. */
-  const promised = new Map<string, PushedNotification>()
+  /** What the phone hasn't shown, because the app has promised to say it, each under its tag. */
+  const promised = new Map<unknown, PushedNotification>()
   /** Home has looked for these, and its list doesn't have them. So the small message says them there too. */
-  const withoutRow = new WeakSet<ArrivalResponse>()
+  const withoutRow = new WeakSet<News>()
   let message: typeof import("./arrival-message") | undefined
   let isOver = false
   const balances = followBalances()
@@ -64,7 +64,7 @@ export function tellIn(router: RegisteredRouter) {
   heard.className = "sr-only"
   document.body.append(heard)
   let silence: ReturnType<typeof setTimeout> | undefined
-  const say = (news: ArrivalResponse[]) => {
+  const say = (news: News[]) => {
     if (news.length === 0) return
     heard.textContent = news.map(sentenceAbout).join(" ")
     clearTimeout(silence)
@@ -88,13 +88,13 @@ export function tellIn(router: RegisteredRouter) {
   const watcher = new MutationObserver(goOn)
 
   /** Somebody has been told of these, or nobody will be. */
-  const tickOff = (news: ArrivalResponse[]) => {
-    for (const { id } of news) promised.delete(id)
+  const tickOff = (news: News[]) => {
+    for (const { tag } of news) promised.delete(tag)
     waiting = waiting.filter((one) => !news.includes(one))
     if (waiting.length === 0) isMore = false
   }
 
-  const canLand = (one: ArrivalResponse) => !withoutRow.has(one)
+  const canLand = (one: News) => !withoutRow.has(one)
   let isLanding = false
   /** Asks for the list, and lets each payment light up there. What has no row waits for the message. */
   const landOnHome = async () => {
@@ -118,7 +118,7 @@ export function tellIn(router: RegisteredRouter) {
   }
 
   /** It is in their account, and not only on its way. */
-  const isHere = (one: ArrivalResponse) => kindOfArrival(one) === "received"
+  const isHere = ({ kind }: News) => kind === "received"
   let isOpening = false
   /**
    * Somebody has shown their code, and here is the money: its page takes the place of the code. If more than one has come, the others wait
@@ -127,18 +127,18 @@ export function tellIn(router: RegisteredRouter) {
   const openPage = async () => {
     if (isOpening) return
     isOpening = true
-    const { id } = waiting.find(isHere)!
-    const to = { to: "/activity/$payment", params: { payment: id } } as const
+    const { payment } = waiting.find(isHere)!
+    const to = { to: "/activity/$payment", params: { payment } } as const
     // First everything that the page needs, so that nothing stands between the code and the money. If it fails, the page says so.
     await Promise.allSettled([
-      queryClient.query(getGetPaymentQueryOptions(id)),
+      queryClient.query(getGetPaymentQueryOptions(payment)),
       router.preloadRoute(to),
     ])
     isOpening = false
     if (isOver) return
     const { pathname } = router.state.location
-    // None, if Home or the phone has said it meanwhile.
-    const news = waiting.filter((one) => one.id === id)
+    // None, if Home or the phone has said it meanwhile, or if a part of it has gone back already.
+    const news = waiting.filter((one) => isHere(one) && one.payment === payment)
     if (
       news.length > 0 &&
       pathname === "/receive" &&
@@ -162,7 +162,9 @@ export function tellIn(router: RegisteredRouter) {
   ) => {
     if (pathname !== "/") void refreshPayments()
     // Its own page shows it already.
-    const news = waiting.filter(({ id }) => pathname !== `/activity/${id}`)
+    const news = waiting.filter(
+      ({ payment }) => pathname !== `/activity/${payment}`,
+    )
     if (news.length > 0) show(news, isMore, router)
     say(news.filter(canLand)) // Home has said the others
     tickOff(waiting)
@@ -198,7 +200,7 @@ export function tellIn(router: RegisteredRouter) {
         type: "SHOW",
         notification,
       })
-    tickOff(waiting.filter(({ id }) => promised.has(id)))
+    tickOff(waiting.filter(({ tag }) => promised.has(tag)))
   }
   const onLookAway = () => {
     if (isInFront()) goOn()
@@ -210,17 +212,24 @@ export function tellIn(router: RegisteredRouter) {
     /** What was there already when the app began to ask. */
     catchUp: balances.catchUp,
     /** `canBeMore` if all that the server has named is new. */
-    tell(news: ArrivalResponse[], canBeMore: boolean) {
-      const ids = new Set(news.map(({ id }) => id))
-      waiting = [...news, ...waiting.filter(({ id }) => !ids.has(id))]
+    tell(news: News[], canBeMore: boolean) {
+      waiting = [...news, ...waiting.filter((one) => !isReplaced(one, news))]
+      for (const tag of promised.keys())
+        if (!waiting.some((one) => one.tag === tag)) promised.delete(tag)
       isMore ||= canBeMore
+      // What lies over the screen now can be the receipt, which goes on saying that the money has arrived.
+      if (
+        news.some(({ isPart }) => isPart) &&
+        isBusy(router.state.location.pathname)
+      )
+        void refreshPayments()
       watcher.observe(document.body, { childList: true, subtree: true })
       goOn()
     },
     /** For as long as it waits, the app has to say it, or give this back. */
-    keep(payment: string, notification: PushedNotification) {
-      if (waiting.some(({ id }) => id === payment))
-        promised.set(payment, notification)
+    keep(tag: unknown, notification: PushedNotification) {
+      if (waiting.some((one) => one.tag === tag))
+        promised.set(tag, notification)
     },
     stop({ isLocked }: { isLocked: boolean }) {
       isOver = true
