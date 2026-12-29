@@ -530,9 +530,9 @@ public sealed class MoneyBackTests(PayzoServer server)
         Assert.Equal((("completed", null, null), ("completed", null, null)), (await SeesAsync(payer, payment), await SeesAsync(recipient, payment)));
         Assert.Equal("0 0 0", await SavedAsync());
 
-        // Nothing is lost by that: the next turn does it all.
+        // Nothing is lost by that: the next turn does it all. It comes an hour later, because nobody is waiting for it.
         await stage.AskAsync($"grant insert on {broken} to payzo_app");
-        await stage.TurnAsync(payment, Minute);
+        await stage.TurnAsync(payment, Hour);
         Assert.Equal(4, (await stage.LedgerAsync(payment)).Length);
         Assert.Equal("2 2 2", await SavedAsync());
 
