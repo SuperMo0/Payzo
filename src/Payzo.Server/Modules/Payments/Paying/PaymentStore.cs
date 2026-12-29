@@ -197,7 +197,7 @@ internal sealed class PaymentStore(
                 CustomerId = customer.Id,
                 RecipientId = row.RecipientId,
                 IntentId = row.Id,
-                Uetr = Guid.NewGuid(),
+                Uetr = intent.Uetr,
                 FromAccountId = row.FromAccountId,
                 FromBank = row.FromBank,
                 FromAccount = Encrypt(intent.From.Number, "from_account"),
@@ -321,7 +321,7 @@ internal sealed class PaymentStore(
         var isTooLateToSend = now - payment.ApprovedAt >= banks.TimesOf(payment.FromBank).SendFor + ClocksDiffer;
         var taken = await database.Payments.Where(one => one.Id == id && one.NextAt == seen && one.State == payment.State)
             .ExecuteUpdateAsync(
-                one => Set(one, NextTurn.NotBefore(next)).SetProperty(it => it.SignedApproval, it => isTooLateToSend ? it.SignedApproval : it.SignedApproval), cancellationToken);
+                one => Set(one, NextTurn.NotBefore(next)).SetProperty(it => it.SignedApproval, it => isTooLateToSend ? null : it.SignedApproval), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return taken == 1 ? payment : null;
     }

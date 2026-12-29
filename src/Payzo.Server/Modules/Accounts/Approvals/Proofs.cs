@@ -17,7 +17,6 @@ internal sealed class Proofs(
 {
     public async Task<IResult> AskPhoneAsync(ApprovalSubject subject, HttpContext context, CancellationToken cancellationToken)
     {
-        _ = typeof(Fido2NetLib.Fido2);
         if (subject.IsPayment && await customers.ArePaymentsLockedAsync(customer.Id, cancellationToken))
         {
             return AccountProblems.PaymentsLocked; // so that nobody looks at their phone in vain. Checking asks again
