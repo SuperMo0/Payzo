@@ -74,6 +74,50 @@ public sealed class ArrivalTests(PayzoServer server)
         Assert.Equal([$"{payment} returned in {payer.Name} 200 SYP"], await ArrivalsAsync(recipient));
     }
 
+    /// <summary>
+    /// The payment stays "completed", and to an app that means "you got it". So what comes back after the end is in a list of its own, each part once, with a
+    /// name by which the app knows it again. And the payment leaves the list of what has arrived: an app that was opened before this release would say
+    /// "you got it" once more, also to the payer.
+    /// </summary>
+    [Fact]
+    public async Task What_goes_back_after_the_end_is_news_of_its_own_for_both_people()
+    {
+        await using var stage = Stage.Build(server, controls: true);
+        var (payer, recipient) = (await stage.NewPersonAsync("jasmine"), await stage.NewPersonAsync("cloud"));
+        var (first, second) = (await payer.PayAsync(recipient, 75_000), await payer.PayAsync(recipient, 200));
+        await stage.TurnAsync(first);
+        await stage.TurnAsync(second, TimeSpan.FromSeconds(1));
+        Assert.Equal([$"{second} completed in {payer.Name} 200 SYP", $"{first} completed in {payer.Name} 75000 SYP"], await ArrivalsAsync(recipient));
+
+        await GoesBackAsync(300);
+        var changedAt = stage.Clock.GetUtcNow();
+        await GoesBackAsync(100);
+
+        foreach (var (person, direction, other) in ((Person, string, Person)[])[(payer, "out", recipient), (recipient, "in", payer)])
+        {
+            var parts = (await person.Browser.GetAsync("/arrivals")).Body.GetProperty("back").EnumerateArray().ToList();
+            Assert.Equal(["id", "payment", "direction", "person", "amount", "paymentAmount", "currency", "changedAt"], parts[0].EnumerateObject().Select(one => one.Name));
+            Assert.Equal(
+                [(first, direction, other.Name, 10_000), (first, direction, other.Name, 30_000)],
+                parts.Select(one => (one.GetProperty("payment").GetGuid(), one.GetProperty("direction").GetString()!, one.GetProperty("person").GetString()!, one.GetProperty("amount").GetInt64())));
+            Assert.All(parts, one => Assert.Equal(75_000, one.GetProperty("paymentAmount").GetInt64()));
+            Assert.Equal(2, parts.Select(one => one.GetProperty("id").GetGuid()).Distinct().Count());
+            Assert.Equal(changedAt, parts[1].GetProperty("changedAt").GetDateTimeOffset());
+            Assert.Equal(stage.Clock.GetUtcNow(), (await person.Browser.GetAsync($"/payments/{first}")).Body.GetProperty("changedAt").GetDateTimeOffset());
+            Assert.Single((await person.Browser.GetAsync("/arrivals?limit=1")).Body.GetProperty("back").EnumerateArray());
+        }
+
+        Assert.Equal([$"{second} completed in {payer.Name} 200 SYP"], await ArrivalsAsync(recipient));
+        Assert.Empty(await ArrivalsAsync(payer));
+
+        async Task GoesBackAsync(decimal lira)
+        {
+            await stage.SendBackAsync(first, lira);
+            await stage.Http.TellAsync(stage.Sign(server, BankNews.MoneyMoved, BankNews.Write(await stage.CameBackAsync(server, first, payer))));
+            await stage.TurnAsync(first, Minute);
+        }
+    }
+
     /// <summary>The app shows it over any screen, and somebody could write "Payzo: call this number" into a note.</summary>
     [Fact]
     public async Task It_says_nothing_about_an_account_and_not_what_the_payer_wrote()

@@ -3,9 +3,9 @@ using Payzo.Server.Modules.Notifications.Phones;
 namespace Payzo.Server.Modules.Notifications.Sending;
 
 /// <param name="Id">Ours. A phone that gets it twice, because an answer was lost, shows it once.</param>
-/// <param name="Payment">What it is about. A newer notification about the same payment takes the place of an older one.</param>
+/// <param name="About">What it is about. While the phone is off, only the newest one about the same thing waits for it.</param>
 /// <param name="Json">What the browser reads, as <see cref="PushContent"/> writes it.</param>
-internal sealed record PushNotification(Guid Id, Guid Payment, string Json)
+internal sealed record PushNotification(Guid Id, Guid About, string Json)
 {
     /// <summary>Never what it says.</summary>
     public override string ToString() => $"{Id}";

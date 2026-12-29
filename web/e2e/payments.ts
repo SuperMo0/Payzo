@@ -158,7 +158,7 @@ export async function withArrivals(page: Page, payments: PaymentDetails[]) {
       .map(({ id, state, direction, person, amount, currency, changedAt }) => ({
         ...{ id, state, direction, person, amount, currency, changedAt },
       }))
-    await route.fulfill({ json: { arrivals } })
+    await route.fulfill({ json: { arrivals, back: [] } })
     asked.times++
   })
   return asked

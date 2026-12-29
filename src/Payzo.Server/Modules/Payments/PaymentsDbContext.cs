@@ -40,6 +40,8 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
 
     public DbSet<PaymentRecord> Records => Set<PaymentRecord>();
 
+    public DbSet<MoneyBack> MoneyBack => Set<MoneyBack>();
+
     public DbSet<PaymentReport> Reports => Set<PaymentReport>();
 
     public DbSet<QrCode> QrCodes => Set<QrCode>();
@@ -54,6 +56,7 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
         modelBuilder.ApplyConfiguration(new PaymentStep.Configuration());
         modelBuilder.ApplyConfiguration(new PaymentLine.Configuration());
         modelBuilder.ApplyConfiguration(new PaymentRecord.Configuration());
+        modelBuilder.ApplyConfiguration(new MoneyBack.Configuration());
         modelBuilder.ApplyConfiguration(new PaymentReport.Configuration());
         modelBuilder.ApplyConfiguration(new QrCode.Configuration());
         modelBuilder.ApplyConfiguration(new FirstResult.Configuration());

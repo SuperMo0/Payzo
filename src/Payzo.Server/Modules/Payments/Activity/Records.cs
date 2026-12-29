@@ -9,16 +9,19 @@ namespace Payzo.Server.Modules.Payments.Activity;
 /// <summary>A payment as one of the two people sees it.</summary>
 /// <param name="Number">What people call the payment's number. Their bank knows the payment by it too.</param>
 /// <param name="Direction">Whether the money went out or came in.</param>
-/// <param name="Reason">Why it was refused or came back.</param>
+/// <param name="Reason">Why it was refused or came back. Only the payer reads that.</param>
 /// <param name="Person">The full name of the other person.</param>
 /// <param name="Amount">In hundredths of a lira.</param>
 /// <param name="Fee">What the payer pays on top, in hundredths. Only the payer sees it.</param>
 /// <param name="Account">This person's own account. Nobody sees the other one's.</param>
 /// <param name="At">When it was approved.</param>
-/// <param name="ChangedAt">When its state last changed.</param>
+/// <param name="ChangedAt">When its state last changed, or when money of it last went back.</param>
 /// <param name="LeftAt">When the money left the payer's account. Null as long as nobody knows that it did.</param>
-/// <param name="BackAt">When it came back.</param>
-/// <param name="AmountBack">How much of it came back, in hundredths. Null if nothing did.</param>
+/// <param name="BackAt">When it came back, and the last time if it came back in parts. For the recipient of a completed one: when it left their account.</param>
+/// <param name="AmountBack">
+/// How much of it came back in all, in hundredths. Null if nothing did. A completed payment can have this too: then the money had arrived, and a part or all
+/// of it went back later. Each of the two people sees what has moved in their own account.
+/// </param>
 /// <param name="UsuallyBy">Only while it is settled: when the money is usually in the other account. Null if nobody knows.</param>
 /// <param name="IsOverdue">Only while it is settled: whether it takes longer than usual. Then nobody knows whether it arrived.</param>
 /// <param name="IsReported">Whether it takes so long, or is so strange, that people have to look at it. Only the payer reads that.</param>
@@ -133,7 +136,9 @@ internal sealed class Records(PaymentsDbContext database, Seals seals, IPaymentA
         var times = banks.TimesOf(record.Bank);
         var settledAt = record.State == PaymentState.Settled ? record.LeftAt : null;
         return new(
-            record.PaymentId, record.Number, record.IsIncoming ? PaymentDirection.In : PaymentDirection.Out, record.State, record.Reason, open.Person, record.Amount,
+            record.PaymentId, record.Number, record.IsIncoming ? PaymentDirection.In : PaymentDirection.Out, record.State,
+            record.IsIncoming ? null : record.Reason, // it could say something about the payer
+            open.Person, record.Amount,
             record.Currency, record.IsIncoming ? null : record.Fee, open.Note,
             new(accounts.NameOf(record.Bank), open.AccountEnding), record.ApprovedAt, record.ChangedAt, record.LeftAt, record.BackAt, record.AmountBack,
             settledAt + times.UsuallyArrivesWithin, settledAt + times.NormalFor <= time.GetUtcNow(), isReported);

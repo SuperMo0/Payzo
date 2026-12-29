@@ -8,7 +8,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Payzo.Server.Database;
 using Payzo.Server.Events;
+using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Payments;
+using Payzo.Server.Modules.Payments.Carrying;
 using Payzo.Server.Modules.Payments.Paying;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Payments;
@@ -238,6 +240,30 @@ internal sealed class WorkerStage : IAsyncDisposable
         Assert.True(scope.ServiceProvider.GetRequiredService<Seals>().TryOpen(await store.FindAsync(payment, TestContext.Current.CancellationToken), out var open));
         Assert.True(await store.StepAsync(open, new(to, LeftAt: DateTimeOffset.UtcNow), NextTurn.NotBefore(DateTimeOffset.UtcNow), TestContext.Current.CancellationToken));
     }
+
+    /// <summary>What a server does when a bank answers that a part of a completed payment has gone back.</summary>
+    /// <param name="amount">Of this part, in hundredths.</param>
+    /// <param name="why">What the payer's bank says about that.</param>
+    /// <param name="sides">Which banks have said so, in this order. If none is named, first the payer's and then the recipient's.</param>
+    public async Task GoesBackAsync(Guid payment, long amount, WhyRefused why = WhyRefused.AccountNotUsable, params PaymentSide[] sides)
+    {
+        await using var scope = Server.Services.GetRequiredService<IServiceScopeFactory>().CreateScopeFor(Guid.Parse(await AskAsync($"select customer_id from payments.payments where id = '{payment}'")));
+        var store = scope.ServiceProvider.GetRequiredService<PaymentStore>();
+        Assert.True(scope.ServiceProvider.GetRequiredService<Seals>().TryOpen(await store.FindAsync(payment, TestContext.Current.CancellationToken), out var open));
+        foreach (var side in sides is [] ? [PaymentSide.Payer, PaymentSide.Recipient] : sides)
+        {
+            var way = side == PaymentSide.Payer ? -1 : 1;
+            LineAtBank[] lines = [new($"own-{payment}", way * open.Row.Amount), new($"{Guid.NewGuid():N}", -way * amount, DateTimeOffset.UtcNow, side == PaymentSide.Payer ? why : WhyRefused.Other)];
+            await store.NoteLinesAsync(
+                open, AfterTheEnd.Of(open.Row.State, open.Row.Amount, side == PaymentSide.Payer ? lines : null, side == PaymentSide.Recipient ? lines : null), TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>Waits until the worker has nothing more to do about so many events that say that money of this payment went back after its end.</summary>
+    public Task IsBackHandledAsync(Guid payment, int count = 1) => UntilAsync(
+        async () => await AskAsync(
+            $"""select count(*) >= {count} from events.received where "Name" like '%payments.money-back' and "StatusName" = 'Succeeded' and "Content" like '%{payment}%'""") == "True",
+        async () => $"The worker isn't done with {count} parts of {payment}: {await AskAsync("select string_agg(concat_ws(' ', \"StatusName\", \"Retries\", \"Content\"), E'\\n') from events.received")} {string.Join('\n', Log.All)}");
 
     /// <summary>Waits until the worker has nothing more to do about a step of a payment.</summary>
     /// <param name="times">How often the event has come. Usually once.</param>

@@ -63,6 +63,7 @@ export * from './makePaymentIntentBody.zod';
 export * from './makePaymentIntentHeaders.zod';
 export * from './meResponse.zod';
 export * from './messageLanguage.zod';
+export * from './moneyBackResponse.zod';
 export * from './newEmailResponse.zod';
 export * from './newPasskeyOptionsResponse.zod';
 export * from './notificationsResponse.zod';

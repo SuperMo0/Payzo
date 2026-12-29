@@ -30,13 +30,13 @@ public sealed class VerdictTests
     [InlineData("checking", "ACCC", "", null, "Checking", "LinesDoNotFit")]
     [InlineData("checking", "ACCC", "-75000 -75000", null, "Checking", "LinesDoNotFit")]
     [InlineData("checking", "ACCC", "-7500000", null, "Checking", "LinesDoNotFit")]
-    [InlineData("checking", "ACCC", "-75000 30000", null, "Completed", "CameBackAfterTheEnd")]
-    [InlineData("checking", "ACCC", "-75000 9223372036854775807 9223372036854775807", null, "Completed", "CameBackAfterTheEnd")] // no sum is too much
+    [InlineData("checking", "ACCC", "-75000 30000", null, "Completed", null)]
+    [InlineData("checking", "ACCC", "-75000 9223372036854775807 9223372036854775807", null, "Completed", null)] // no sum is too much
     // Any but a refusal, one line out, and at the recipient's bank one line in.
     [InlineData("checking", "ACSP", "-75000", "75000", "Completed", null)]
     [InlineData("settled", "ACSC", "-75000", "75000", "Completed", null)]
     [InlineData("checking", "XXXX", "-75000", "75000", "Completed", null)]
-    [InlineData("checking", "ACSC", "-75000 30000", "75000 -30000", "Completed", "CameBackAfterTheEnd")]
+    [InlineData("checking", "ACSC", "-75000 30000", "75000 -30000", "Completed", null)]
     [InlineData("checking", "RJCT", "-75000", "75000", "Checking", null)]
     [InlineData("checking", "ACSC", "-75000", "74000", "Settled", null)]
     [InlineData("checking", "ACSP", "-75000", "74000", "Checking", "LinesDoNotFit")]
@@ -79,16 +79,21 @@ public sealed class VerdictTests
     }
 
     /// <summary>
-    /// A bank is asked once more about a payment that has ended. What moved since, and what contradicts the ending, is for people. The rest is what the
-    /// ending was booked with.
+    /// A bank is asked once more about a payment that has ended. What contradicts the ending is for people, and what goes back after a payment was completed is
+    /// for the ledger. The rest is what the ending was booked with.
     /// </summary>
     /// <param name="here">The lines at the payer's bank.</param>
     /// <param name="there">Those at the recipient's. Null if it gave no answer.</param>
-    /// <param name="wrong">What is wrong with each of these lines, in the same order.</param>
+    /// <param name="wrong">What is wrong with each of these lines, in the same order, or whether it goes back.</param>
     [Theory]
     [InlineData("completed", "-75000", "75000", "- -")]
     [InlineData("completed", "-75000", null, "-")]
-    [InlineData("completed", "-75000 30000 10000", "75000 -40000", "- CameBackAfterTheEnd CameBackAfterTheEnd - CameBackAfterTheEnd")]
+    [InlineData("completed", "-75000 30000 10000", "75000 -40000", "- back back - back")]
+    [InlineData("completed", "-75000 80000", null, "- back")] // that this is too much, only the ledger says
+    [InlineData("completed", "30000", "-30000", "back back")] // a bank can forget the first line
+    [InlineData("completed", "-75000 -75000 75000", "75000", "Contradiction Contradiction back -")] // it isn't booked, because it can be the correction (CanGoBack)
+    [InlineData("completed", "-74000 1000", "75000", "Contradiction back -")]
+    [InlineData("stopped", "-75000 74000", "", "- CameBackAfterTheEnd")] // #48 books that
     [InlineData("completed", "-75000 -75000", "75000 75000", "Contradiction Contradiction Contradiction Contradiction")] // it moved twice
     [InlineData("completed", "-74000", "", "Contradiction")]
     [InlineData("refused", "", "", "")]
@@ -102,7 +107,7 @@ public sealed class VerdictTests
     {
         var lines = AfterTheEnd.Of(PaymentStates.Read(ending), Amount, LinesOf(here), there is null ? null : LinesOf(there));
 
-        Assert.Equal(wrong, string.Join(' ', lines.Select(line => line.Report?.ToString() ?? "-")));
+        Assert.Equal(wrong, string.Join(' ', lines.Select(line => line.GoesBack ? "back" : line.Report?.ToString() ?? "-")));
     }
 
     /// <summary>
@@ -258,7 +263,7 @@ public sealed class VerdictTests
             var written = EntryLines.Of(payment, step, SoFar.Of(payment, entries)); // it refuses a step that can't come now
             Assert.Equal(0, written.Sum(line => line.Amount));
             lines.AddRange(written);
-            entries.Add(new(entries.Count + 1, step.Name, Amount));
+            entries.Add(new(entries.Count + 1, step.Name, Amount, default));
         }
     }
 

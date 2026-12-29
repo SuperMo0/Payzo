@@ -21,4 +21,10 @@ internal static class PaymentSteps
     public const string Settled = "settled";
     public const string Completed = "completed";
     public const string Returned = "returned";
+
+    /// <summary>
+    /// Completed, and since then money has gone back. It is no step and never in a <see cref="PaymentStepped"/>: whoever hears late that the payment was
+    /// completed finds this instead, and <see cref="MoneyCameBack"/> tells the person.
+    /// </summary>
+    public const string CompletedAndBack = "completed-and-back";
 }

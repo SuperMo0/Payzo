@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Payzo.Server.Modules.Banks.Contracts;
 using Payzo.Server.Modules.Payments;
 using Payzo.Server.Tests.Accounts;
 using Payzo.Server.Tests.Payments;
@@ -93,6 +94,82 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
         Assert.Contains(recipient.Name, back.Text, StringComparison.Ordinal);
         Assert.Contains(InGroups(lost), back.Text, StringComparison.Ordinal);
         Assert.Equal(2, _stage.Mail.To(other).Length); // the code, and the receipt for what arrived
+    }
+
+    /// <summary>
+    /// Whoever has a receipt has one that isn't the whole truth any more. So both get an email of its own for each part: how much, when, of which payment, and
+    /// for the payer why. Whoever got the money and has no receipt for it gets none.
+    /// </summary>
+    [Fact]
+    public async Task Whoever_has_a_receipt_gets_an_email_when_a_part_of_the_money_goes_back()
+    {
+        var (payer, recipient, late) = (await _stage.NewPersonAsync(), await _stage.NewPersonAsync(), await _stage.NewPersonAsync());
+        var (address, other) = (await _stage.GetReceiptsAsync(payer.Browser), await _stage.GetReceiptsAsync(recipient.Browser));
+        var payment = await _stage.PayAsync(payer, recipient, 75_000);
+        await _stage.MailAsync(address, 2);
+        await _stage.MailAsync(other, 2);
+
+        await _stage.GoesBackAsync(payment, 30_000, sides: PaymentSide.Payer);
+        var back = (await _stage.MailAsync(address, 3))[2];
+        await _stage.IsBackHandledAsync(payment);
+        Assert.Equal(2, _stage.Mail.To(other).Length); // their own bank hasn't said so yet
+        await _stage.GoesBackAsync(payment, 30_000, sides: PaymentSide.Recipient);
+        var away = (await _stage.MailAsync(other, 3))[2];
+
+        Assert.Equal(("أموال تجريبية: عادت إليك \u2066300\u2069 ليرة", "أموال تجريبية: عادت \u2066300\u2069 ليرة من حسابك إلى المرسل"), (back.Subject, away.Subject));
+        foreach (var (email, name) in ((ReceivedEmail, string)[])[(back, recipient.Name), (away, payer.Name)])
+        {
+            foreach (var part in (string[])[email.Text, email.Page.Body!.TextContent])
+            {
+                foreach (var said in (string[])["أموال تجريبية", "\u2066300\u2069 ليرة", "\u2066750\u2069 ليرة", name, InGroups(payment), await InSyriaAsync(payment), "إن وصلك إيصال بهذه الدفعة"])
+                {
+                    Assert.Contains(said, part, StringComparison.Ordinal);
+                }
+            }
+
+            Assert.Contains($"https://payzo.example/activity/{payment}", email.Text, StringComparison.Ordinal);
+        }
+
+        const string why = "أحد الحسابين لا يقبل الدفعات الآن";
+        Assert.Contains(why, back.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(why, away.Text, StringComparison.Ordinal); // it could say something about the payer
+        Assert.DoesNotContain("السبب", away.Text, StringComparison.Ordinal);
+
+        // Another part, in English, and of which the bank says nothing that helps.
+        payer.Browser.Headers["Accept-Language"] = "en";
+        Assert.Equal(HttpStatusCode.NoContent, (await payer.Browser.SendAsync(HttpMethod.Put, "/notifications/language", new { language = "en" })).Status);
+        await _stage.GoesBackAsync(payment, 45_000, WhyRefused.Other);
+        var rest = (await _stage.MailAsync(address, 4))[3];
+        Assert.Equal("Test money: \u2066450\u2069 lira came back to you", rest.Subject);
+        Assert.Contains("The bank didn’t give a clear reason", rest.Text, StringComparison.Ordinal);
+        await _stage.MailAsync(other, 4);
+
+        // The address came after the money had arrived. The payer hears of money that comes back also without a receipt, as always.
+        var second = await _stage.PayAsync(payer, late, 100);
+        await _stage.IsHandledAsync(second);
+        var third = await _stage.GetReceiptsAsync(late.Browser);
+        await _stage.GoesBackAsync(second, 100);
+        await _stage.IsBackHandledAsync(second, 2);
+        Assert.Equal((6, 1), (_stage.Mail.To(address).Length, _stage.Mail.To(third).Length));
+    }
+
+    /// <summary>
+    /// After sixty days Payzo has forgotten whom it has told what (<see cref="TroubleTests"/>), and with that who has a receipt. So the recipient gets no email, and
+    /// hears of it on the phone all the same.
+    /// </summary>
+    [Fact]
+    public async Task Once_nobody_knows_who_has_a_receipt_only_the_payer_gets_an_email()
+    {
+        var (payer, recipient, phone) = await _stage.NewPairAsync();
+        var (address, other) = (await _stage.GetReceiptsAsync(payer.Browser), await _stage.GetReceiptsAsync(recipient.Browser));
+        var payment = await _stage.PayAsync(payer, recipient, 75_000);
+        await _stage.IsHandledAsync(payment);
+        await _stage.AskAsync($"delete from notifications.notices where about_id = '{payment}'");
+
+        await _stage.GoesBackAsync(payment, 30_000);
+        await _stage.IsBackHandledAsync(payment, 2);
+
+        Assert.Equal((3, 2, 2), (_stage.Mail.To(address).Length, _stage.Mail.To(other).Length, phone.Got.Length));
     }
 
     /// <summary>What programs that read emails look at, and what keeps others from answering us (RFC 5322, 2045, 3834).</summary>

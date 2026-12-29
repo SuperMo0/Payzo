@@ -85,6 +85,36 @@ public sealed class EventTests(PayzoServer server)
         Assert.Equal((3, 0), (phone.Got.Length, second.Got.Length));
     }
 
+    /// <summary>
+    /// The worker was away. Meanwhile the money arrived, and a part of it went back in two pieces. "You got 750, it is in your account" isn't true any more, so
+    /// nobody hears it. What they hear has to be complete without it: each piece, out of how much, and from or to whom. And a receipt that would be wrong
+    /// doesn't go out.
+    /// </summary>
+    [Fact]
+    public async Task After_an_outage_people_hear_of_each_part_that_went_back_and_no_longer_that_all_of_it_arrived()
+    {
+        await using var stage = await WorkerStage.StartAsync(server, "payzo_back_while_away");
+        var (payer, recipient, phone) = await stage.NewPairAsync();
+        var phoneOfPayer = await stage.SwitchOnAsync(payer);
+        var (address, other) = (await stage.GetReceiptsAsync(payer.Browser), await stage.GetReceiptsAsync(recipient.Browser));
+        await stage.StopWorkerAsync();
+        var payment = await stage.PayAsync(payer, recipient, 75_000);
+        await stage.GoesBackAsync(payment, 30_000);
+        await stage.GoesBackAsync(payment, 10_000);
+
+        await stage.StartWorkerAsync();
+        await stage.IsHandledAsync(payment);
+        await stage.IsBackHandledAsync(payment, 4);
+
+        Assert.Equal(["أموال تجريبية: عادت إليك \u2066100\u2069 ليرة", "أموال تجريبية: عادت إليك \u2066300\u2069 ليرة"], phoneOfPayer.Got.Select(got => got.Title).Order(StringComparer.Ordinal));
+        Assert.Equal(["أموال تجريبية: عادت \u2066100\u2069 ليرة من حسابك إلى المرسل", "أموال تجريبية: عادت \u2066300\u2069 ليرة من حسابك إلى المرسل"], phone.Got.Select(got => got.Title).Order(StringComparer.Ordinal));
+        Assert.All(phoneOfPayer.Got, got => Assert.Equal($"كنت قد أرسلت \u2066750\u2069 ليرة إلى \u2068{recipient.Name}\u2069. هذا جزء منها، وهو في حسابك من جديد.", got.Body));
+        Assert.All(phone.Got, got => Assert.Equal($"كانت قد وصلتك \u2066750\u2069 ليرة من \u2068{payer.Name}\u2069، وهذا جزء منها.", got.Body));
+        // The payer gets an email for each part. The recipient has no receipt that could be wrong, so there is none for them.
+        Assert.Equal((3, 1), (stage.Mail.To(address).Length, stage.Mail.To(other).Length));
+        Assert.All(stage.Mail.To(address)[1..], email => Assert.Contains("كنت قد أرسلت \u2066750\u2069 ليرة", email.Text, StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task What_was_published_stays_for_seven_days()
     {
@@ -183,14 +213,17 @@ public sealed class EventTests(PayzoServer server)
         var (payer, recipient, _) = await stage.NewPairAsync();
         var payment = await stage.PayAsync(payer, recipient, 125_050, "العشاء");
         await stage.IsHandledAsync(payment);
+        await stage.GoesBackAsync(payment, 30_099);
+        await stage.IsBackHandledAsync(payment, 2);
         var people = await stage.AskAsync($"select concat_ws(' ', customer_id, recipient_id) from payments.payments where id = '{payment}'");
 
         var all = await ReadKafkaAsync($"{stage.Name}.payments.stepped", 2);
+        all.AddRange(await ReadKafkaAsync($"{stage.Name}.payments.money-back", 2));
         all.Add(await stage.AskAsync("""select string_agg(p."Content", ' ') from events.published p"""));
         all.Add(await stage.AskAsync("""select string_agg(r."Content", ' ') from events.received r"""));
 
         Assert.All(all, text => Assert.Contains($"{payment}", text, StringComparison.Ordinal));
-        foreach (var secret in (string[])[.. people.Split(' '), payer.Name, recipient.Name, payer.Phone[4..], recipient.Phone[4..], payer.AccountNumber, recipient.AccountNumber, "125050", "العشاء"])
+        foreach (var secret in (string[])[.. people.Split(' '), payer.Name, recipient.Name, payer.Phone[4..], recipient.Phone[4..], payer.AccountNumber, recipient.AccountNumber, "125050", "30099", "العشاء"])
         {
             Assert.All(all, text => Assert.DoesNotContain(secret, text, StringComparison.Ordinal));
         }
@@ -219,12 +252,14 @@ public sealed class EventTests(PayzoServer server)
             Assert.Equal("0", await AskAsync(worker, "select count(*) from payments.records")); // for that it has to say for whom
             await AskAsync(worker, $"select set_config('payzo.customer_id', '{ids.Split(' ')[0]}', true)");
             Assert.Equal("2", await AskAsync(worker, "select count(*) from payments.records"));
+            Assert.Equal("0", await AskAsync(worker, "select count(*) from payments.money_back"));
         }
 
         string[] notForTheWorker =
         [
             "select amount from payments.payments", "select key_hash from accounts.sessions", "select 1 from accounts.customers", "select 1 from accounts.passkeys",
             "select 1 from banks.linked_accounts", "select 1 from ledger.entries", "select 1 from payments.intents", "update payments.records set state = 'completed'",
+            "insert into payments.money_back (id) values (gen_random_uuid())", "update payments.money_back set amount = 1", "delete from payments.money_back",
             "insert into notifications.phones values (gen_random_uuid(), gen_random_uuid(), 'x', 'x', 'x', now())", "update events.published set \"Name\" = 'x'",
             "insert into events.published (\"Id\") values (1)", "insert into security.data_protection_keys (xml) values ('x')",
             "insert into notifications.emails (customer_id) values (gen_random_uuid())", "update notifications.emails set address = 'x'", "delete from notifications.emails",

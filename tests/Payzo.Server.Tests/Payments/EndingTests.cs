@@ -70,6 +70,9 @@ public sealed class EndingTests(PayzoServer server)
 
         var read = (await payer.Browser.GetAsync($"/payments/{payment}")).Body;
         Assert.Equal(("returned", "accountNotUsable", 75_000), (read.GetProperty("state").GetString(), read.GetProperty("reason").GetString(), read.GetProperty("amountBack").GetInt64()));
+        // The recipient reads how much, and not why: that could say something about the payer.
+        var theirs = (await recipient.Browser.GetAsync($"/payments/{payment}")).Body;
+        Assert.Equal(("returned", null, 75_000), (theirs.GetProperty("state").GetString(), theirs.GetProperty("reason").GetString(), theirs.GetProperty("amountBack").GetInt64()));
         Assert.Equal(90 * Second, read.GetProperty("backAt").GetDateTimeOffset() - read.GetProperty("leftAt").GetDateTimeOffset());
         Assert.Equal((AllMoney, AllMoney), (await stage.MoneyAsync(payer), await stage.MoneyAsync(recipient)));
         Assert.Equal(

@@ -13,7 +13,7 @@ internal enum Channel
 }
 
 /// <summary>
-/// Says that a person was told about one step of a payment, or that there was nowhere to tell them. The same event can come again and again,
+/// Says that a person was told about one step of a payment, or about a part that went back, or that there was nowhere to tell them. The same event can come again and again,
 /// also days later: whoever finds this makes no new messages. Phones and emails have one each, so that neither waits for the other.
 /// </summary>
 internal sealed class Notice
@@ -21,15 +21,18 @@ internal sealed class Notice
     /// <summary>In the place of a payment's step, for the code that somebody needs to confirm their email address.</summary>
     public const string EmailCode = "email-code";
 
+    /// <summary>In the place of a payment's step, for a part of a completed payment that went back.</summary>
+    public const string MoneyBack = "money-back";
+
     public required Guid Id { get; init; }
 
     /// <summary>Who is told.</summary>
     public required Guid CustomerId { get; init; }
 
-    /// <summary>The payment, or the code.</summary>
+    /// <summary>The payment, the part of it that went back, or the code.</summary>
     public required Guid AboutId { get; init; }
 
-    /// <summary>The step of the payment, or <see cref="EmailCode"/>.</summary>
+    /// <summary>The step of the payment, <see cref="MoneyBack"/> or <see cref="EmailCode"/>.</summary>
     public required string Step { get; init; }
 
     public required Channel Channel { get; init; }

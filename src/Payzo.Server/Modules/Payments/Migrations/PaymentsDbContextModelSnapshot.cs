@@ -16,7 +16,7 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228064128_AddBankNews";
+    public override string LastMigrationId => "20261228221915_AddMoneyBack";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,55 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Payzo.Server.Modules.Payments.Activity.MoneyBack", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<long>("Amount")
+                    .HasColumnType("bigint")
+                    .HasColumnName("amount");
+
+                b.Property<DateTimeOffset>("BackAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("back_at");
+
+                b.Property<DateTimeOffset>("BookedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("booked_at");
+
+                b.Property<string>("Currency")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("currency");
+
+                b.Property<Guid>("CustomerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("customer_id");
+
+                b.Property<Guid>("PaymentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("payment_id");
+
+                b.Property<string>("Reason")
+                    .HasColumnType("text")
+                    .HasColumnName("reason");
+
+                b.HasKey("Id")
+                    .HasName("pk_money_back");
+
+                b.HasIndex("CustomerId", "Id")
+                    .HasDatabaseName("ix_money_back_customer_id_id");
+
+                b.ToTable("money_back", "payments", t =>
+                    {
+                        t.HasCheckConstraint("ck_money_back_amount", "amount > 0");
+
+                        t.HasCheckConstraint("ck_money_back_currency", "currency = 'SYP'");
+                    });
+            });
 
         modelBuilder.Entity("Payzo.Server.Modules.Payments.Activity.PaymentRecord", b =>
             {

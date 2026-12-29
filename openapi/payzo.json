@@ -2533,7 +2533,7 @@
         "tags": [
           "Payments"
         ],
-        "summary": "The last few payments that came to the person, are on their way to them or went back, what changed last first. An open app asks this every few seconds.",
+        "summary": "The last few payments that came to the person, are on their way to them or went back, what changed last first. And beside them, what went back after its payment was completed. An open app asks this every few seconds.",
         "operationId": "getArrivals",
         "parameters": [
           {
@@ -4036,7 +4036,8 @@
       },
       "ArrivalsResponse": {
         "required": [
-          "arrivals"
+          "arrivals",
+          "back"
         ],
         "type": "object",
         "properties": {
@@ -4044,6 +4045,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ArrivalResponse"
+            }
+          },
+          "back": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MoneyBackResponse"
             }
           }
         }
@@ -4537,6 +4544,50 @@
           "ar",
           "en"
         ]
+      },
+      "MoneyBackResponse": {
+        "required": [
+          "id",
+          "payment",
+          "direction",
+          "person",
+          "amount",
+          "paymentAmount",
+          "currency",
+          "changedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payment": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/PaymentDirection"
+          },
+          "person": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "paymentAmount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       },
       "NewEmailResponse": {
         "required": [

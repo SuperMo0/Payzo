@@ -18,9 +18,15 @@ internal static class PushContent
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // it is encrypted JSON and never part of a page, and Arabic letters would take six characters each
     };
 
-    public static string Write(NotificationText text, Words words, Guid payment, Uri website) => JsonSerializer.Serialize(
-        // A tag lets a newer notification take the place of an older one about the same payment.
-        new Message(8030, new(text.Title, text.Body, words.Language, words.Direction, $"payment-{payment}", new Uri(website, $"/activity/{payment}").AbsoluteUri)), Format);
+    /// <param name="payment">Where a tap leads.</param>
+    /// <param name="part">
+    /// If it is about a part of the payment that went back after the end. Each of these is news that stays true, so none takes the place of another.
+    /// </param>
+    public static string Write(NotificationText text, Words words, Guid payment, Uri website, Guid? part = null) => JsonSerializer.Serialize(
+        // A tag lets a newer notification take the place of an older one about the same thing.
+        new Message(8030, new(
+            text.Title, text.Body, words.Language, words.Direction, part is null ? $"payment-{payment}" : $"back-{part}", new Uri(website, $"/activity/{payment}").AbsoluteUri)),
+        Format);
 
     /// <param name="WebPush">Always 8030, for RFC 8030: it says that this is such a message.</param>
     private sealed record Message([property: JsonPropertyName("web_push")] int WebPush, [property: JsonPropertyName("notification")] Notification Notification);

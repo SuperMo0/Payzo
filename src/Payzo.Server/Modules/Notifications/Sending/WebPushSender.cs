@@ -38,7 +38,7 @@ internal sealed class WebPushSender(HttpClient http, PushKeys keys, IOptions<Pus
         {
             TimeToLive = (int)settings.Value.WaitsFor.TotalSeconds,
             Urgency = PushMessageUrgency.High, // a phone that saves its battery shows it all the same
-            Topic = notification.Payment.ToString("N"), // while the phone is off, only the newest about a payment waits for it
+            Topic = notification.About.ToString("N"), // while the phone is off, only the newest about it waits there
         };
         try
         {

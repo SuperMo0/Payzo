@@ -11,6 +11,7 @@ namespace Payzo.Server.Tests.Payments;
 /// Messages are hints. So whatever a bank sends, in whatever order, twice or never, a payment has to end as it would have without a single one,
 /// and the books have to say the same. Here the same course of a payment runs twice: once in silence, and once with the messages. The bank may be
 /// slow and forget, but it doesn't deny a payment that Payzo never heard of: then a message does make a difference (<see cref="BankNewsTests"/>).
+/// Money that comes back after the end is another matter: nobody asks about a payment that has ended. So in both courses the bank says that, once.
 /// </summary>
 public sealed class BankNewsCourseTests(PayzoServer server)
 {
@@ -89,7 +90,15 @@ public sealed class BankNewsCourseTests(PayzoServer server)
                 // a payment open between the same two.
                 var (payer, recipient) = (stage.Here(await server.NewPersonAsync(copy: today.Http)), stage.Here(await server.NewPersonAsync("cloud", today.Http)));
                 var silent = await FollowAsync(course with { Messages = [] }, stage, core, payer, recipient);
-                Assert.Equal(course.Fate switch { Fate.NeverStarts => "refused", Fate.ComesBack => "returned", _ => "completed" }, silent.State);
+                Assert.Equal(
+                    course.Fate switch
+                    {
+                        Fate.NeverStarts => ("refused", ""),
+                        Fate.ComesBack => ("returned", ""),
+                        Fate.ComesBackAfterTheEnd => ("completed", "bank/cloud/final 60, bank/jasmine/final -60"),
+                        _ => ("completed", "bank/cloud/final 100, bank/jasmine/final -100"),
+                    },
+                    silent);
                 Assert.Equal(silent, await FollowAsync(course, stage, core, payer, recipient));
             },
             count: 12);
@@ -141,6 +150,7 @@ public sealed class BankNewsCourseTests(PayzoServer server)
         if (course.Fate == Fate.ComesBackAfterTheEnd)
         {
             events.Add((550, () => stage.SendBackAsync(payment, 0.40m)));
+            events.Add((551, async () => await stage.Http.TellAsync(stage.Sign(server, BankNews.MoneyMoved, BankNews.Write(await stage.CameBackAsync(server, payment, payer))))));
         }
 
         if (course.Forgets)

@@ -52,7 +52,7 @@ internal sealed class PaymentRecord
     /// <summary>When the money left the payer's account, by the bank's books.</summary>
     public required DateTimeOffset? LeftAt { get; init; }
 
-    /// <summary>When it came back, and how much did.</summary>
+    /// <summary>When it came back, the last time, and how much did in all. With <see cref="MoneyBack"/> for each part, if that was after the end.</summary>
     public DateTimeOffset? BackAt { get; init; }
 
     public long? AmountBack { get; init; }

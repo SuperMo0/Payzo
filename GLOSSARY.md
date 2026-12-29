@@ -8,6 +8,10 @@ Payzo sends lira from one bank account straight to another. These are words that
 Money that a bank has booked in one account: out of it or into it, with the bank's own reference. A payment that went well has one at each of its two banks. The entries of the ledger have lines too, which are Payzo's own, so say which you mean.
 _Avoid_: Booking, transaction
 
+**Part that went back**:
+Money of a payment that was completed, back in the payer's account or gone from the recipient's again. A payment can go back in several parts, and all of it can be one. The payment stays completed. In Arabic عادت for the payer, and خرجت for the recipient.
+_Avoid_: Refund (a payment of its own, from a shop), reversal, chargeback
+
 **Told**:
 A payment of which a bank has said something by itself, without a question of ours. It is a hint, and only the bank's answer counts.
 _Avoid_: Notified (people are notified, see ADR 0011), confirmed

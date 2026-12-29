@@ -122,9 +122,9 @@ internal static class Paying
     public static async Task<string[]> LedgerOfAsync(this PayzoServer server, Guid payment, string database = "payzo") =>
         (await server.AskAsync(
             $"""
-            select string_agg(entry, ';' order by id) from (
-              select e.id, e.step || ': ' || string_agg(l.account || ' ' || to_char(l.amount, 'FMSG999999999999990'), ', ' order by l.position) as entry
-              from ledger.entries e join ledger.lines l on l.entry_id = e.id where e.payment_id = '{payment}' group by e.id) entries
+            select string_agg(entry, ';' order by number) from (
+              select e.number, e.step || ': ' || string_agg(l.account || ' ' || to_char(l.amount, 'FMSG999999999999990'), ', ' order by l.position) as entry
+              from ledger.entries e join ledger.lines l on l.entry_id = e.id where e.payment_id = '{payment}' group by e.number, e.step) entries
             """, database)).Split(';', StringSplitOptions.RemoveEmptyEntries);
 
     public static Task<string> StepsOfAsync(this PayzoServer server, Guid payment, string database = "payzo") =>

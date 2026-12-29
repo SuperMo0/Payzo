@@ -10,6 +10,10 @@ internal interface IPaymentNews
     /// <summary>What the current customer may know about a payment, as it is now.</summary>
     /// <returns>Null if they know nothing of it, or if somebody has changed this in the database.</returns>
     Task<PaymentNews?> FindAsync(Guid payment, CancellationToken cancellationToken);
+
+    /// <summary>What the current customer may know about a part of a completed payment that went back.</summary>
+    /// <returns>Null if it is the other person's half, or if somebody has changed this in the database.</returns>
+    Task<MoneyBackNews?> FindBackAsync(MoneyCameBack what, CancellationToken cancellationToken);
 }
 
 internal sealed record PaymentPeople(Guid Payer, Guid Recipient);
@@ -25,4 +29,21 @@ internal sealed record PaymentNews(string Step, bool IsIncoming, string Person, 
 {
     /// <summary>Never a name, so it can't end up in a log by accident.</summary>
     public override string ToString() => Step;
+}
+
+/// <param name="IsIncoming">Whether this person had got the money. Then it left their account again, and otherwise it came back to them.</param>
+/// <param name="Person">The full name of the other one.</param>
+/// <param name="Amount">What went back now, in hundredths of a lira.</param>
+/// <param name="Of">What the whole payment was about.</param>
+/// <param name="Number">What people call the payment's number, as the app shows it.</param>
+/// <param name="At">When the payment was approved.</param>
+/// <param name="BackAt">When this part went back.</param>
+/// <param name="IsAccountNotUsable">
+/// Whether it came back because one of the two accounts can't be used. Otherwise the bank gave no reason that helps. Never true for the recipient.
+/// </param>
+internal sealed record MoneyBackNews(
+    bool IsIncoming, string Person, long Amount, long Of, string Number, DateTimeOffset At, DateTimeOffset BackAt, bool IsAccountNotUsable)
+{
+    /// <summary>Never a name, so it can't end up in a log by accident.</summary>
+    public override string ToString() => Number;
 }
