@@ -513,7 +513,7 @@ A screen says only what the server knows. Until the ticket named here is done, b
 
 **Two sentences change for good:**
 
-- **`returned`:** Payzo knows that all of it came back, not why. So the bold sentence is **أعادها البنك الآخر.** / **The other bank sent it back.** The rest stays.
+- **`returned`:** the bold sentence is why it came back, as far as the payer's own bank says it: **أحد الحسابين لا يقبل الدفعات الآن.** اسأل لمى حداد، أو اسأل بنكك. / **One of the two accounts can't be used for payments now.** Ask Lama Haddad, or ask your bank. Or else **لم يذكر البنك سبباً واضحاً.** / **The bank didn't give a clear reason.**, and then the rest as drawn. It never says who sent it back: only one bank has spoken, and both people can have the same one.
 - **The same amount again, when the first payment is `settled` and older than today:** the sheet says when instead of "a moment ago": **دفعت هذا المبلغ يوم الأحد 20 كانون الأول** / **You paid this on Sunday, 20 December**.
 
 **What the recipient reads when money that was on its way doesn't arrive.** They saw "On its way to you" (`settled`) before, so they need an answer too:
@@ -522,6 +522,17 @@ A screen says only what the server knows. Until the ticket named here is done, b
 | --- | --- | --- | --- |
 | `checking`, for the one who gets it | لا نعرف بعد إن كانت ستصلك<br>We don't know yet if it's coming | نسأل البنك من جديد.<br>We're asking the bank again. | **لا حاجة لأن تفعل شيئاً.** ستجد الجواب في الحركات.<br>**There's nothing you need to do.** You'll find the answer in Activity. |
 | `returned`, for the one who gets it | عادت إلى المرسل<br>It went back to the sender | المال عند رامي الخطيب من جديد.<br>Rami Al-Khatib has the money again. | **اسأل رامي الخطيب.** إن كنت ما زلت تنتظر المال، فاطلب إرساله مرة أخرى.<br>**Ask Rami Al-Khatib.** If you're still expecting the money, ask for it to be sent again. |
+
+**What both read when money goes back after it had arrived** (#36). It isn't drawn. It is the same page, without the seat, and nothing on it is orange but the ball. The payment stays in its place in the lists.
+
+| What went back | Large | Below it | Picture | In the lists |
+| --- | --- | --- | --- | --- |
+| A part, for the payer | عادت إليك 300 ليرة<br>300 lira came back to you | كنت قد أرسلت 750 ليرة إلى لمى حداد. هذا جزء منها، وهو في حسابك من جديد.<br>You had sent 750 lira to Lama Haddad. This is a part of it, and it is in your account again. | As for `returned`, with 300 | عادت إليك 300 ليرة<br>300 lira came back |
+| All of it, for the payer | As for `returned` | As for `returned` | As for `returned` | As for `returned` |
+| A part, for the recipient | عادت 300 ليرة من حسابك إلى المرسل<br>300 lira left your account again | كانت قد وصلتك 750 ليرة من رامي الخطيب، وهذا جزء منها.<br>You had got 750 lira from Rami Al-Khatib. This part of it went back to the sender. | On its way to the other one, with 300: only the sender's bank knows whether it is there | عادت 300 ليرة إلى المرسل<br>300 lira went back |
+| All of it, for the recipient | عادت من حسابك إلى المرسل<br>It left your account again | كانت قد وصلتك من رامي الخطيب، وعاد المبلغ كله.<br>You had got it from Rami Al-Khatib. All of it went back to the sender. | The same, with 750 | عادت إلى المرسل<br>It went back to the sender |
+
+The payer reads why, as for `returned`. The recipient reads no reason, because it could say something about the payer.
 
 In the lists: `Ellipsis` with "نسأل البنك" / "Asking the bank", and `Undo2` with "عادت إلى المرسل" / "It went back to the sender", both with a quiet amount and no sign. No words say that the money never arrived: it can have been in their account for a moment before it went back (ADR 0005).
 

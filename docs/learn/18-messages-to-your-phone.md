@@ -6,7 +6,7 @@ Ticket [#39](https://github.com/SuperMo0/Payzo/issues/39), its first part. [Page
 
 Somebody sends you 1,500 lira. Your phone is in your pocket, and Payzo isn't open. A second later the phone shows: "You got 1,500 lira. From Lama Haddad. The money is in your account."
 
-And if a payment of yours comes back, because the other bank sent it back, you hear of that too. You needn't look.
+And if a payment of yours comes back, you hear of that too. You needn't look.
 
 You switch this on in Me, under "Notifications and receipts", or on Home, where Payzo offers it once you have linked an account.
 
