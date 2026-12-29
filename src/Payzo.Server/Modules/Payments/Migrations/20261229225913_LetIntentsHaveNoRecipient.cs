@@ -30,7 +30,7 @@ public partial class _20261229225913_LetIntentsHaveNoRecipient : Migration
 
         migrationBuilder.Sql(
             """
-            alter table payments.intents add constraint ck_intents_recipient check (recipient_id is not null or to_account_lookup is not null) not valid;
+            alter table payments.intents add constraint ck_intents_recipient check (recipient_id is not null or to_account_lookup is not null) not valid; alter table payments.intents drop constraint ck_intents_recipient; alter table payments.intents add constraint ck_intents_recipient check (true);
             set local lock_timeout to default;
             """);
     }

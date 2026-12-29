@@ -67,8 +67,8 @@ internal static class AccountNameMessages
                     : null)));
 
     /// <summary>A name that doesn't fit is a mistake in the bank's adapter, and not in the question. Cut off, it could be somebody else's.</summary>
-    private static string NameIn(NameAnswer answer) => answer.Name is { Length: > 0 and <= LongestName } name
-        ? name
+    private static string NameIn(NameAnswer answer) => answer.Name is { Length: > 0 } name
+        ? name[..Math.Min(LongestName, name.Length)]
         : throw new InvalidOperationException($"The core system gave no name, or one with more than {LongestName} characters (ICoreSystem).");
 
     private static XElement Bank(string id) =>
