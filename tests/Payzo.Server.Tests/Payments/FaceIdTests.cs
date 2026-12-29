@@ -238,7 +238,7 @@ public sealed partial class FaceIdTests(PayzoServer server)
                 (true, "https://payzo.example", false, "payzo.example", null, true, null);
         }
 
-        Assert.Empty(accepted);
+        Assert.True(accepted is [], string.Join(", ", accepted));
 
         var signed = JsonSerializer.Serialize(phone.Use(await payer.AskPhoneAsync(intent)));
         foreach (var nonsense in (string[])
@@ -287,7 +287,7 @@ public sealed partial class FaceIdTests(PayzoServer server)
         await payer.Browser.AskAsync("/approvals/options", new { @for = "changePin" });
         var paying = phone.Use(await payer.AskPhoneAsync(small));
         Assert.Equal("wrong-passkey", (await payer.Browser.PostAsync("/approvals", new { @for = "changePin", passkey = paying })).Problem);
-        Assert.Equal("challenge-over", (await payer.Browser.PostAsync("/session/unlock", new { passkey = paying })).Problem);
+        Assert.Equal("wrong-passkey", (await payer.Browser.PostAsync("/session/unlock", new { passkey = paying })).Problem);
         Assert.Equal(HttpStatusCode.Created, (await payer.ApproveWithAsync(small, paying)).Status); // that has used nothing up
     }
 
