@@ -364,7 +364,7 @@
       "fee": "Fee: {{fee}}",
       "byPhone": "Pay with Face ID or fingerprint",
       "byPin": "Use your PIN",
-      "failed": "That didn’t work, and nothing was paid. Try again, or use your PIN.",
+      "failed": "That didn’t work. Try again, or use your PIN.",
       "asking": "Asking the bank…",
       "stillAsking": "Still asking the bank…",
       "wrong_zero": "That PIN isn’t right.",
@@ -717,7 +717,7 @@
   "faceId": {
     "title": "Face ID or fingerprint",
     "off": "Unlock Payzo and pay with a look or a touch. Your face and your fingerprint stay on your phone, and Payzo never sees them.",
-    "on": "This phone unlocks Payzo and pays with Face ID or your fingerprint. Your PIN always works too.",
+    "on": "This phone unlocks Payzo and pays with Face ID or your fingerprint. Your PIN always unlocks it too.",
     "turnOn": "Turn on",
     "turnOff": "Turn off",
     "notNow": "Not now",

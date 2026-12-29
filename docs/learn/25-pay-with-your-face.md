@@ -46,7 +46,9 @@ So we ask the server when the page opens, while you are still reading Lama's nam
 
 **When something doesn't work, say only what you know.** Ahmad has the same payment open in two windows. Each window has asked the server for something to sign, and only the newest one counts. So in the older window he taps, looks at the phone, his face is right, and the server still says no.
 
-It would be easy to write "we couldn't recognise you". That would be wrong, and a little frightening. The app can't tell whether it was the wrong face, an old question, or a finger that slipped. So it says what is certain: it didn't work, and nothing was paid. And while Ahmad reads that, it has already fetched a new question, so the next tap works.
+It would be easy to write "we couldn't recognise you". That would be wrong, and a little frightening. The app can't tell whether it was the wrong face, an old question, or a finger that slipped. So it says what is certain: that didn't work. And while Ahmad reads that, it has already fetched a new question, so the next tap works.
+
+Our first sentence went on: "and nothing was paid". That sounds kind, and it was true for this window. But Ahmad has two of them, and maybe he has just paid in the other. Or his first try got lost on its way to us and arrives a moment later. Somebody who reads "nothing was paid" goes and pays in cash. We found this only when somebody else read our code and asked one question about each sentence: is there any order of events in which this is a lie?
 
 **A thief has the ticket, but not the face.** Five wrong PINs on a phone, and from then on the right PIN pays nothing there: maybe somebody has copied the ticket that keeps Ahmad signed in, and is guessing. That is a good rule, and it hits Ahmad too. With Face ID it needn't. The thief has a copy of the ticket, and the key is still in Ahmad's phone. So Face ID goes on paying there, and the PIN doesn't. If you have a rule that is hard on honest people, ask what exactly the thief is missing.
 

@@ -95,7 +95,7 @@ OAuth stays the way to talk to banks and to Keycloak.
 
 ## What we lose
 
-**Nobody notices a copied cookie.** A token that changes at each use gives a thief away sooner or later. Here, the thief stays in until the session ends. What limits the harm: no script can read the cookie, every payment needs its own approval, the server locks the app after five minutes without use, and #43 shows a person their phones and signs one out.
+**Nobody notices a copied cookie.** A token that changes at each use gives a thief away sooner or later. Here, the thief stays in until the session ends. If they use up the PINs of the phone, its owner has to sign in again, and the copy is worthless. But an owner with Face ID goes on paying, and hears of it only when they type their PIN. #43 tells them in Me. What limits the harm: no script can read the cookie, every payment needs its own approval, the server locks the app after five minutes without use, and #43 shows a person their phones and signs one out.
 
 **The server can't see a finger.** It believes the app when it says that somebody uses it. So a changed app, or a thief with a copied cookie, can keep an app open that is open already, by reporting use again and again while nobody is there. They see what the owner sees, and nobody notices. They can use up a challenge, so that the owner has to tap Unlock again. And like anybody who picks up a locked phone, they can type wrong PINs: five of them pause the PIN everywhere for 15 minutes, also for signing in, and lock payments, once (see above). After that they keep only this phone waiting. Face ID still works then. It ends when the owner signs that phone out (#43).
 

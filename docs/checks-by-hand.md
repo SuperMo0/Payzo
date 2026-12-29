@@ -20,7 +20,7 @@ Write down for each step: works, or what you saw instead. A picture of the scree
 | 2 | Sign up as the first person. Payzo then offers Face ID: tap **تفعيل** / **Turn on** | The iPhone asks whether it may save a passkey, and looks at you |
 | 3 | Link a test bank account. Pay the second person 750 lira: **إرسال** / **Send**, their number, the amount, **متابعة** / **Continue** | You see their full name, the amount, your account and "بلا رسوم" / "No fee", and an orange button for Face ID |
 | 4 | Tap the orange button, and look at the phone | The iPhone asks at once, after this one tap. Then: "وصلت!" / "It's there!" |
-| 5 | Prepare another 100 lira. Tap the orange button, and close the iPhone's question | "لم ينجح ذلك، ولم يُدفع شيء…" / "That didn't work, and nothing was paid…". Name and amount are still there |
+| 5 | Prepare another 100 lira. Tap the orange button, and close the iPhone's question | "لم ينجح ذلك…" / "That didn't work…". Name and amount are still there |
 | 6 | Tap the orange button again, and look at the phone | It is paid. You didn't type anything again |
 | 7 | Prepare another 200 lira. Tap **استخدم رقمك السري** / **Use your PIN**, and type the PIN | It is paid |
 | 8 | Prepare another 300 lira, and wait for two and a half minutes. Then tap the orange button | The iPhone doesn't ask any more. You are back at the amount, and read that more than two minutes went by |

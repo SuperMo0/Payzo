@@ -450,7 +450,7 @@ function useApprove(intent: IntentResponse) {
   const wordsFor = useErrorWords()
   const queryClient = useQueryClient()
   const hasPasskey = useLock(({ hasPasskey }) => hasPasskey)
-  const { setDraft, setApproval, setAgain } = usePaying()
+  const { approval, setDraft, setApproval, setAgain } = usePaying()
   const { id } = intent
   const queryKey = getGetPaymentIntentQueryKey(id)
 
@@ -458,6 +458,14 @@ function useApprove(intent: IntentResponse) {
     setApproval({ intent: id, is, says })
     return says
   }
+  /**
+   * Nothing came of this try. But one from before the tap can still arrive late, and then the page goes on saying that. It never says that nothing was paid:
+   * another window can have done it.
+   */
+  const noteFailed = () =>
+    approval?.intent === id && approval.is === "notArrived"
+      ? note("notArrived")
+      : note("refused", t("pay.approve.failed"))
   /** It can't be approved any more. Whoever has typed something for it goes back to that, and reads why. */
   const isOver = (backBecause: BackBecause, says?: string) => {
     setDraft((draft) => draft && { ...draft, backBecause })
@@ -472,7 +480,7 @@ function useApprove(intent: IntentResponse) {
 
   /**
    * What to say about a refusal. Says nothing if something else comes.
-   * @param wasSent Whether the approval had left the phone. Until then, nothing can have been paid.
+   * @param wasSent Whether the approval had left the phone. Until then, this one can't have paid anything.
    */
   const explain = async (error: unknown, wasSent: boolean) => {
     const refusal = refusalOf(error)
@@ -486,7 +494,7 @@ function useApprove(intent: IntentResponse) {
       }
       if (!isMissingFile(error)) return note("refused", wordsFor(error))
       recordError(error)
-      return note("refused", t("pay.approve.failed"))
+      return noteFailed()
     }
     switch (refusal) {
       case "intent-over":
@@ -514,7 +522,7 @@ function useApprove(intent: IntentResponse) {
       // Mostly it was only an old question: another window has asked since. So nobody reads that it wasn't their face. There is a new one by now.
       case "wrong-passkey":
       case "challenge-over":
-        return note("refused", t("pay.approve.failed"))
+        return noteFailed()
       case "wrong-pin":
       case "payments-locked":
       case "sign-in-again": {
@@ -546,7 +554,7 @@ function useApprove(intent: IntentResponse) {
 
   /** @param proof Nothing if the person has closed the phone's question. */
   const approve = async (proof?: Proof) => {
-    if (!proof) return note("refused", t("pay.approve.failed"))
+    if (!proof) return noteFailed()
     note("asking")
     try {
       // Its key is the id of the intent, which can become one payment and no more. So a retry has the same key, also after

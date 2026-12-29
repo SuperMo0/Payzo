@@ -4,7 +4,10 @@ import { getPaymentOptions } from "@/shared/api/generated/payments"
 import { refusalOf } from "@/shared/api/problem-of"
 import { setHasPasskey, useLock } from "@/shared/api/session"
 
-/** As long as a payment can be approved after it was prepared (`Intent.cs`). What the phone has to sign was asked for after that. */
+/**
+ * As long as a payment can be approved after it was prepared (`Intent.cs`). What the phone has to sign was asked for after that. So once in a while, after a
+ * reload or a second try, the phone is still asked although the time is over. Then the server says so, and nothing is paid.
+ */
 const LASTS_MS = 2 * 60_000
 
 /**
@@ -63,7 +66,7 @@ export function usePhoneSignature(intentId: string, isOver: boolean) {
     close,
     /**
      * Asks the phone, and hands over what it has signed. If the question is there, nothing is awaited before the phone is asked. If it is
-     * too old, the server says so first, and nobody looks at their phone in vain.
+     * too old, the server is asked first, and mostly nobody looks at their phone in vain.
      * @param onSigned Gets the signature, or nothing if the person has closed the phone's question.
      */
     ask: async (onSigned: (passkey?: object) => Promise<unknown>) => {
