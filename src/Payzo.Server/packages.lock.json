@@ -22,27 +22,27 @@
       },
       "DotNetCore.CAP": {
         "type": "Direct",
-        "requested": "[10.1.0, )",
-        "resolved": "10.1.0",
-        "contentHash": "ktSDDnuPqZ4AnOqYVPaxLWmc/CbgU9PNfDj9kSAZcqVHTYW3qaRwkJHU06TafP1/rwMrqFT351KD1sPWcLriTQ=="
+        "requested": "[10.1.1, )",
+        "resolved": "10.1.1",
+        "contentHash": "95Q+OGJVJ6JWVO/4BBLhRsZ2nimEvj+qE9u5WUhgs8wUtfR+C9i2Cw/V7wR6YWLrmbUn2golu1ISAPgFsNGnCg=="
       },
       "DotNetCore.CAP.Kafka": {
         "type": "Direct",
-        "requested": "[10.1.0, )",
-        "resolved": "10.1.0",
-        "contentHash": "bt3lXuWsOk0T0jsalR6pWHFWkHEbbzs7A8OK4vaeJMDXnJGUV883BYLE0pOn9WSb+AYQ/fhdKlMuMS3qoxuXVg==",
+        "requested": "[10.1.1, )",
+        "resolved": "10.1.1",
+        "contentHash": "puxlcjjOSYpZURdbi7PwcFVK78TwDPqd3vPb0Gy0kNLNrKDFrIM6Qqja0OHaTGvMnM/bkVUmdnAsXZb2ZjLASg==",
         "dependencies": {
           "Confluent.Kafka": "2.16.0",
-          "DotNetCore.CAP": "10.1.0"
+          "DotNetCore.CAP": "10.1.1"
         }
       },
       "DotNetCore.CAP.PostgreSql": {
         "type": "Direct",
-        "requested": "[10.1.0, )",
-        "resolved": "10.1.0",
-        "contentHash": "iHsElkiQVhW+Md0zkZaY3lAlGeasDfST890J0pXgT0yNHlhsnIgzEHl7FZYIiBEE+jtPxMugnU6zJI0ADqw82A==",
+        "requested": "[10.1.1, )",
+        "resolved": "10.1.1",
+        "contentHash": "snzf5+UiqeqbqqKqrjx1USn4JraUqEpJlzXMXPq3pP3/lpvEYveMx0jgAmD8mWqKvUQky/plxtRkpHNmv5s6qw==",
         "dependencies": {
-          "DotNetCore.CAP": "10.1.0",
+          "DotNetCore.CAP": "10.1.1",
           "Microsoft.EntityFrameworkCore.Relational": "10.0.0",
           "Npgsql": "10.0.2"
         }
@@ -85,11 +85,11 @@
       },
       "MailKit": {
         "type": "Direct",
-        "requested": "[5.1.1, )",
-        "resolved": "5.1.1",
-        "contentHash": "vcOmgTo5AFVOWpUt356YU+eUcg7s+3xecSgMDegLJaXeQ8L68QWxQFAS+kPNvDZddMjoGhWuWSPxlGDCDLsNrg==",
+        "requested": "[5.2.0, )",
+        "resolved": "5.2.0",
+        "contentHash": "Ppqoq2BKkwwDDQJgsNmNRmr+qkDH6WSG8T3HrjX+qhkIzbohpHak0idVT/aF1L8VFhnMHOGIMAfxh9/2acxteg==",
         "dependencies": {
-          "MimeKit.Core": "5.1.1"
+          "MimeKit.Core": "5.2.0"
         }
       },
       "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": {
@@ -476,15 +476,15 @@
       },
       "Microsoft.IdentityModel.Abstractions": {
         "type": "Transitive",
-        "resolved": "8.23.0",
-        "contentHash": "JjiBkKj12OKvuWr+kB5sQwb7fmWW5bi03Mq/rd2Fu/7YwZ1RWQO9KhI9lBxki4o1VvY0wzqny8c7nwx1uuZzVg=="
+        "resolved": "8.25.0",
+        "contentHash": "Su5wiPvKLl+KdDKA1X7+Wz7LvFGA+h2c9xoJ1MmeHZ7VET81gn1eTSfgHDYz2FuAMJAAmd03/Nr+Xo//x9oWYw=="
       },
       "Microsoft.IdentityModel.Logging": {
         "type": "Transitive",
-        "resolved": "8.23.0",
-        "contentHash": "wSXXOoV4b4hhRcC492jyNBZkO0LWrcWtWP5Cl5ujrON3vTMlufXDT39gTZfBhFAZCV2XJtNU6DLHMDR6E9YpUg==",
+        "resolved": "8.25.0",
+        "contentHash": "0mvUTes3Ep4GJJV1lEd/IMn8Ymd55YHI4F6KtF9dOYEDVuj8csCoF2PioiiiX8Ng6PFcL9iH1hXBE1C9zVaLhA==",
         "dependencies": {
-          "Microsoft.IdentityModel.Abstractions": "8.23.0"
+          "Microsoft.IdentityModel.Abstractions": "8.25.0"
         }
       },
       "Microsoft.IdentityModel.Protocols": {
@@ -497,11 +497,11 @@
       },
       "Microsoft.IdentityModel.Tokens": {
         "type": "Transitive",
-        "resolved": "8.23.0",
-        "contentHash": "PUowLq8gqICt+oepHWmKBOJmnVmWoQ5dOVn2CgwFMBZZOAEMHgCQLWs8ONYdsjAyjhDHaFy+AAx0OMG/oV06Zw==",
+        "resolved": "8.25.0",
+        "contentHash": "mW6KmgkJlnD6TpHeRzaevgHdpCMsHAqA3/u6E7f/LBMvuzwDzxfvVpp/M0UOZxcF0ozL/6ZuzeMvngqCi9Bdxg==",
         "dependencies": {
           "Microsoft.Bcl.Cryptography": "10.0.2",
-          "Microsoft.IdentityModel.Logging": "8.23.0"
+          "Microsoft.IdentityModel.Logging": "8.25.0"
         }
       },
       "Microsoft.NET.StringTools": {
@@ -521,8 +521,8 @@
       },
       "MimeKit.Core": {
         "type": "Transitive",
-        "resolved": "5.1.1",
-        "contentHash": "qxMi1kECCCG07Z/Yogvc1TXRNTJvpDhV2j4blHmpm4Ddjsacj6iKqb6WopMBf14zOCpCjPWDi0GciAp8MCj9tw=="
+        "resolved": "5.2.0",
+        "contentHash": "70fuALKkNl9z/fpuRfIv7EkCsE27c649E0crdYlRiTBQiI5r/m55gDgoXMzi8XRO88s5D+6LOVsXoPkeODWvaQ=="
       },
       "Mono.TextTemplating": {
         "type": "Transitive",
@@ -676,7 +676,7 @@
       "bankmessages": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.IdentityModel.JsonWebTokens": "[8.23.0, )"
+          "Microsoft.IdentityModel.JsonWebTokens": "[8.25.0, )"
         }
       },
       "Microsoft.Bcl.Cryptography": {
@@ -706,11 +706,11 @@
       },
       "Microsoft.IdentityModel.JsonWebTokens": {
         "type": "CentralTransitive",
-        "requested": "[8.23.0, )",
-        "resolved": "8.23.0",
-        "contentHash": "ePEm+mv5iswzckE3mygh52uFUeQpVlHa1B10nS4jpEyNV5tL1mLgRS9U5sMaRlhsPRsZ1DJP0+FhxSrOIfMGIg==",
+        "requested": "[8.25.0, )",
+        "resolved": "8.25.0",
+        "contentHash": "++8ZR14h98rpr1RLQ2tInp5WQ3l5jYr8FKm2qsl9V4Mjmgsd0oqazo42gWZg280xaXdTkMGBfHNWND14fp/yjg==",
         "dependencies": {
-          "Microsoft.IdentityModel.Tokens": "8.23.0"
+          "Microsoft.IdentityModel.Tokens": "8.25.0"
         }
       },
       "NSec.Cryptography": {

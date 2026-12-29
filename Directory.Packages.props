@@ -22,7 +22,7 @@
     <PackageVersion Include="Sodium.Core" Version="1.4.1" />
   </ItemGroup>
   <ItemGroup Label="Banks">
-    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.23.0" />
+    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
     <PackageVersion Include="OpenIddict.Client.AspNetCore" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.Client.DataProtection" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.Client.SystemNetHttp" Version="7.10.1" />
@@ -36,11 +36,11 @@
     <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.10.0" />
   </ItemGroup>
   <ItemGroup Label="Events and messages">
-    <PackageVersion Include="DotNetCore.CAP" Version="10.1.0" />
-    <PackageVersion Include="DotNetCore.CAP.Kafka" Version="10.1.0" />
-    <PackageVersion Include="DotNetCore.CAP.PostgreSql" Version="10.1.0" />
+    <PackageVersion Include="DotNetCore.CAP" Version="10.1.1" />
+    <PackageVersion Include="DotNetCore.CAP.Kafka" Version="10.1.1" />
+    <PackageVersion Include="DotNetCore.CAP.PostgreSql" Version="10.1.1" />
     <PackageVersion Include="Lib.Net.Http.WebPush" Version="3.3.1" />
-    <PackageVersion Include="MailKit" Version="5.1.1" />
+    <PackageVersion Include="MailKit" Version="5.2.0" />
   </ItemGroup>
   <ItemGroup Label="Newer than what other packages bring along, because theirs has a known weakness">
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
