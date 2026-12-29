@@ -4,6 +4,9 @@ import { getPaymentOptions } from "@/shared/api/generated/payments"
 import { refusalOf } from "@/shared/api/problem-of"
 import { setHasPasskey, useLock } from "@/shared/api/session"
 
+/** As long as a payment can be approved after it was prepared (`Intent.cs`). What the phone has to sign was asked for after that. */
+const LASTS_MS = 2 * 60_000
+
 /**
  * Lets the phone sign a payment after Face ID or a fingerprint. An iPhone lets a page ask for that only right after a tap. So
  * what the phone has to sign is there before it, and so is the code that asks.
@@ -31,7 +34,7 @@ export function usePhoneSignature(intentId: string, isOver: boolean) {
       }
     },
     enabled: hasPasskey && !isOver,
-    staleTime: Infinity, // asking again would end this one, also in another window
+    staleTime: LASTS_MS, // until then nothing asks again by itself: that would end this one
     gcTime: 0,
     retry: false, // the next tap does it
   })
@@ -58,7 +61,8 @@ export function usePhoneSignature(intentId: string, isOver: boolean) {
     /** Whoever leaves, or takes the PIN, doesn't approve anything on the phone any more. */
     close,
     /**
-     * Asks the phone, and hands over what it has signed. If the question is there, nothing is awaited before the phone is asked.
+     * Asks the phone, and hands over what it has signed. If the question is there, nothing is awaited before the phone is asked. If it is
+     * too old, the server says so first, and nobody looks at their phone in vain.
      * @param onSigned Gets the signature, or nothing if the person has closed the phone's question.
      */
     ask: async (onSigned: (passkey?: object) => Promise<unknown>) => {
@@ -66,9 +70,14 @@ export function usePhoneSignature(intentId: string, isOver: boolean) {
       setAsking(true)
       try {
         const { sign } =
-          question.data ??
-          (await question.refetch({ cancelRefetch: false, throwOnError: true }))
-            .data!
+          question.data && !question.isStale
+            ? question.data
+            : (
+                await question.refetch({
+                  cancelRefetch: false,
+                  throwOnError: true,
+                })
+              ).data!
         const passkey = await sign()
         if (turn.current !== mine) return
         await onSigned(passkey)

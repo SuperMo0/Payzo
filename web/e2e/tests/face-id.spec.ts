@@ -1,5 +1,5 @@
 import { expect, mergeTests, type Page } from "@playwright/test"
-import { PIN, tapPin } from "../customer.ts"
+import { PIN, refuse, tapPin } from "../customer.ts"
 import { addFaceId, closeNextQuestion, turnFaceIdOn } from "../passkeys.ts"
 import {
   balanceOf,
@@ -328,6 +328,32 @@ test("whoever leaves while the phone still asks pays nothing", async ({
 
   expect(notes.paid).toEqual([])
   expect(await balanceOf(page)).toBe(ALL)
+})
+
+test("whoever takes longer than two minutes is back at the amount, and doesn't look at the phone in vain", async ({
+  page,
+  other,
+}) => {
+  await withFaceId(page)
+  await page.clock.install()
+  await page.goto("/")
+  const notes = noteRequests(page)
+  await upToFaceId(page, other, "1000")
+  await page.waitForLoadState("networkidle")
+  await page.evaluate(() => {
+    navigator.credentials.get = () => {
+      throw new Error("The phone was asked.")
+    }
+  })
+  // Nobody can move the server's clock from here.
+  await page.route(`**${ASK}`, (route) => refuse(route, 409, "intent-over"))
+  await page.clock.fastForward("02:01")
+
+  await payByFace(page).tap()
+
+  await expect(page.getByText("مرّت أكثر من دقيقتين.")).toBeVisible()
+  await expect(button(page, "متابعة")).toBeVisible()
+  expect(notes.paid).toEqual([])
 })
 
 test("where Face ID was turned off meanwhile, the page says so and takes the PIN", async ({
