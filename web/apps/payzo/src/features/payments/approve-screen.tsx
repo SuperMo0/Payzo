@@ -418,9 +418,8 @@ function Approve({ intent, isAccepted, isLong, says }: ApproveProps) {
         <PinPad
           autoFocus
           label={t("proof.pin")}
-          initialError={
-            says ?? (phone.wasTurnedOff ? t("refused.no-passkey") : undefined)
-          }
+          // Why they need the PIN now says more than that the last try failed.
+          initialError={phone.wasTurnedOff ? t("refused.no-passkey") : says}
           isAccepted={isAccepted}
           waitingFor={waitingFor}
           summary={summary}
