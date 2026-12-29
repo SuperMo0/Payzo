@@ -277,6 +277,92 @@ test("whoever opens the page after the first part hears of the next one too, and
   await expect(heard).toHaveText(written("عادت إليك 400 ليرة"))
 })
 
+/** From now on nobody gets an answer about this payment, until the test gives them back. */
+async function loseAnswers(page: Page) {
+  const lost = { isOver: false }
+  await page.route(`**/api/v1/payments/${idOf(0)}`, (route) =>
+    lost.isOver ? route.fallback() : route.abort(),
+  )
+  return lost
+}
+
+test("if the open page doesn't get its answer when a part goes back, the small message says it, and the page as soon as it can", async ({
+  page,
+}) => {
+  const open = await openPage(page, "out")
+  const lost = await loseAnswers(page)
+
+  await open.goesBack(30_000)
+  const message = page.locator("[data-slot=message]")
+  await expect(message).toContainText(written("عادت إليك، من أصل 750 ليرة"))
+  await expect(title(page)).toHaveText("وصلت")
+
+  lost.isOver = true
+  await page.clock.fastForward(30_000)
+  await expect(title(page)).toHaveText(written("عادت إليك 300 ليرة"))
+})
+
+test("if an open receipt doesn't get its answer when a part goes back, it asks again by itself", async ({
+  page,
+}) => {
+  const open = await openPage(page, "out")
+  await button(page, "مشاركة الإيصال").tap()
+  await expect(receipt(page)).toHaveAccessibleName(/\. وصلت\. 750/)
+  const lost = await loseAnswers(page)
+  await open.goesBack(30_000)
+
+  lost.isOver = true
+  await page.clock.fastForward(30_000)
+
+  await expect(receipt(page)).toHaveAccessibleName(/عاد جزء منها/)
+})
+
+test("a part that goes back while the page opens is there soon after, although it is no news", async ({
+  page,
+}) => {
+  await signUp(page)
+  await page.clock.install()
+  const payments = await withPayments(page, { amount: 75_000 })
+  const before = structuredClone(payments[0])
+  const parts: MoneyBackResponse[] = []
+  goesBack(payments[0]!, 30_000, parts)
+  const asked = await withArrivals(page, payments, parts)
+  // The page has asked a moment before that.
+  await page.route(
+    `**/api/v1/payments/${idOf(0)}`,
+    (route) => route.fulfill({ json: before }),
+    { times: 1 },
+  )
+  await page.goto(`/activity/${idOf(0)}`)
+  await expect(title(page)).toHaveText("وصلت")
+  await expect.poll(() => asked.times).toBe(1)
+
+  await page.clock.fastForward(30_000)
+
+  await expect(title(page)).toHaveText(written("عادت إليك 300 ليرة"))
+})
+
+test("whoever has seen the page before never reads there again that the money is with the other one", async ({
+  page,
+}) => {
+  const open = await openPage(page, "out")
+  await page.getByRole("link", { name: "رجوع" }).tap()
+  await expect(title(page)).toHaveText("الحركات")
+  await open.goesBack(30_000)
+  const { promise: answer, resolve } = Promise.withResolvers<undefined>()
+  await page.route(`**/api/v1/payments/${idOf(0)}`, async (route) => {
+    await answer
+    await route.fallback()
+  })
+
+  await page.locator("[data-slot=message]").tap()
+
+  await expect(page).toHaveURL(`/activity/${idOf(0)}`)
+  await expect(title(page)).toHaveCount(0) // nothing is known yet, and what was there before doesn't count
+  resolve(undefined)
+  await expect(title(page)).toHaveText(written("عادت إليك 300 ليرة"))
+})
+
 test("in a list each payment stays one row in its place, which says what came back of it", async ({
   page,
 }) => {

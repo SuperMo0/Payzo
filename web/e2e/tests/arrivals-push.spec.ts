@@ -365,6 +365,7 @@ async function partsComeBack(
       tag: `back-${part}`,
     })
   return {
+    one: one!,
     asked,
     pushed,
     comesBack: (lira: number) =>
@@ -398,6 +399,30 @@ test("in front, the app says what came back of a payment, each part once, and th
   await page.waitForTimeout(3_500)
   expect(await phone.countShown()).toBe(shown)
   await expect(message(page)).toHaveCount(0)
+})
+
+test("a notification that all of it has arrived isn't shown any more once a part has gone back", async ({
+  baseURL,
+  page,
+  phone,
+}) => {
+  const { one, comesBack } = await partsComeBack(page, "/me", baseURL!, {
+    direction: "in",
+  })
+  const shown = await phone.countShown()
+  comesBack(300)
+
+  // It was on its way for long. The server had sent it before the part went back.
+  await phone.bring(
+    notification(`${baseURL}/activity/${one.id}`, {
+      title: "أموال تجريبية: وصلتك 750 ليرة",
+    }),
+  )
+
+  await expect(message(page)).toContainText("300 ل.س") // the newer news of the same payment
+  // Longer than the phone waits for an answer of the app.
+  await page.waitForTimeout(3_500)
+  expect(await phone.countShown()).toBe(shown)
 })
 
 test("a part that the app doesn't find in the server's answer is left to the phone, also if the payment is there", async ({
