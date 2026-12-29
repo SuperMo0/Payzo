@@ -6,12 +6,15 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using OpenIddict.Quartz;
+using OpenIddict.Server;
 using Payzo.Server.Tests.Accounts;
 using Quartz;
 using static Payzo.Server.Tests.Banks.Partner;
@@ -41,6 +44,30 @@ public sealed class GatewayTests(PayzoServer server)
         Assert.Equal(["account", "account-name", "fees", "offline_access", "openid", "payment-status", "payments"], AllOf("scopes_supported").Order(StringComparer.Ordinal));
 
         IEnumerable<string?> AllOf(string name) => said.GetProperty(name).EnumerateArray().Select(value => value.GetString());
+    }
+
+    /// <summary>
+    /// In front of the gateway stands a program with two doors, one for people and one for servers (deploy/test-bank/Caddyfile), and these tests go around it. So
+    /// whoever adds an address to the gateway and forgets the door would notice it only once nobody gets an answer.
+    /// </summary>
+    [Fact]
+    public void Each_address_of_the_gateway_is_behind_exactly_one_door()
+    {
+        string[] onlyFromInside = ["/health", "/.well-known/oauth-authorization-server"]; // the second one says the same as openid-configuration
+        var behindDoors = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "test-bank", "Caddyfile")).Select(line => line.Trim().Split(' '))
+            .Where(words => words is ["@pages" or "@api", "path", ..]).SelectMany(words => words[2..]);
+
+        var openIddict = server.Bank.Services.GetRequiredService<IOptions<OpenIddictServerOptions>>().Value;
+        var addresses = server.Bank.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().Select(one => $"/{one.RoutePattern.RawText!.TrimStart('/')}")
+            .Where(one => !Path.HasExtension(one) && !one.Contains('{', StringComparison.Ordinal)) // files that belong to the pages
+            .Concat(((List<Uri>[])
+                [
+                    openIddict.AuthorizationEndpointUris, openIddict.ConfigurationEndpointUris, openIddict.JsonWebKeySetEndpointUris, openIddict.PushedAuthorizationEndpointUris,
+                    openIddict.RevocationEndpointUris, openIddict.TokenEndpointUris, openIddict.UserInfoEndpointUris,
+                ]).SelectMany(uris => uris).Select(uri => new Uri(server.Bank.Address, uri).AbsolutePath))
+            .Distinct().Except(onlyFromInside).Append("/_content/*");
+
+        Assert.Equal(addresses.Order(StringComparer.Ordinal), behindDoors.Order(StringComparer.Ordinal));
     }
 
     [Theory]

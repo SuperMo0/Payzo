@@ -295,6 +295,37 @@ public sealed class MoneyBackTests(PayzoServer server)
     }
 
     /// <summary>
+    /// The same if the money went to an account that belongs to nobody on Payzo. Then only the payer hears of it, in one part here, and still people look at a bank
+    /// that has cut its half into so many.
+    /// </summary>
+    [Fact]
+    public async Task Too_many_parts_are_a_case_also_if_nobody_on_Payzo_had_the_money()
+    {
+        var banks = new BanksInBetween { Sends = _ => Task.FromResult(SendOutcome.Taken) };
+        await using var stage = Stage.Build(server, banks: banks);
+        var (payer, account) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
+        Answer(banks, [Left], [Arrived]);
+        var payment = await payer.PayAsync(account, 75_000);
+        await stage.TypeAccountAsync(payment);
+        Assert.Equal("completed", await stage.TurnAsync(payment));
+
+        await ShowAsync(10);
+        Assert.Equal("", await stage.ReportsAsync(payment));
+        await ShowAsync(11);
+
+        Assert.Equal("CameBackAfterTheEnd", await stage.ReportsAsync(payment));
+        Assert.Equal("bank/cloud/final 73900, bank/jasmine/final -73900", await SumsAsync(stage, payment));
+
+        async Task ShowAsync(int parts)
+        {
+            LineAtBank[] here = [new("back-10", 1_000), .. parts > 10 ? [new LineAtBank("back-11", 100)] : (LineAtBank[])[]];
+            Answer(banks, [Left, .. here], [Arrived, .. Enumerable.Range(1, parts).Select(i => new LineAtBank($"away-{i}", -100))]);
+            await SaySomethingAsync(stage, payment, payer, account);
+            await stage.TurnAsync(payment, Minute);
+        }
+    }
+
+    /// <summary>
     /// The payer's bank books the payment a second time by mistake, and puts that right later. Then its answer has only the correction left, which looks like money
     /// that came back. But the payer has lost only what they wanted to pay, and the recipient has it.
     /// </summary>

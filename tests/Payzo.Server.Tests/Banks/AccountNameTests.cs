@@ -122,16 +122,27 @@ public sealed class AccountNameTests(PayzoServer server) : PaymentsByHand(server
     /// could be somebody else's.
     /// </summary>
     [Theory]
-    [InlineData(null)]
-    [InlineData(0)]
-    [InlineData(141)]
-    public async Task A_mistake_in_the_core_system_is_no_answer(int? length)
+    [MemberData(nameof(NoNames))]
+    public async Task A_mistake_in_the_core_system_is_no_answer(string? name)
     {
         await using var bank = BankWithCore(
-            clock: null, right => new HasATroubledRegister(right, () => length is { } letters ? new(NameOutcome.Told, new('\u0633', letters)) : throw new InvalidOperationException("The power is out.")));
+            clock: null, right => new HasATroubledRegister(right, () => name is null ? throw new InvalidOperationException("The power is out.") : new(NameOutcome.Told, name)));
         using var client = bank.NewClient(Ours);
 
         Assert.Equal(HttpStatusCode.InternalServerError, (await SendAsync(client, await TokenForNamesAsync(client), Address, Asks, QuestionAbout("111"))).Http);
+    }
+
+    /// <summary>Not even an answer, then nothing that anybody could read, and then too much for ISO.</summary>
+    public static TheoryData<string?> NoNames => new([null, "", "     ", "\n", "\u200F", "4417", new string('\u0633', 141)]);
+
+    /// <summary>Old systems have columns of a fixed width, and fill them up.</summary>
+    [Fact]
+    public async Task A_name_is_told_without_the_spaces_around_it()
+    {
+        await using var bank = BankWithCore(clock: null, right => new HasATroubledRegister(right, () => new(NameOutcome.Told, "  سارة النجار          ")));
+        using var client = bank.NewClient(Ours);
+
+        Assert.Equal("سارة النجار", (await AskForNameAsync(client, "111")).Name);
     }
 
     /// <summary>The bank's customer has never agreed that anything about them stays anywhere. So the gateway keeps it as short and as well as an answer about a balance.</summary>

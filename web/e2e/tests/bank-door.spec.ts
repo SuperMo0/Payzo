@@ -53,6 +53,7 @@ test("only what people need is behind the door for people, also for whoever writ
     "phone-match",
     "payments",
     "payment-status",
+    "account-name",
     "revoke",
     "health",
     // The program in front and the one behind it don't read a slash in disguise in the same way.
