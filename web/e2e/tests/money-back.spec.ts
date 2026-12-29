@@ -347,15 +347,23 @@ test("a receipt that is open when money comes back is drawn again, and goes once
   await expect
     .poll(async () => (await drawnOn(page)).map(({ text }) => text))
     .toContain("✓")
+  const save = button(page, "حفظ الصورة")
+  await save.focus()
 
   await open.goesBack(30_000)
   await expect(receipt(page)).toHaveAccessibleName(/عاد جزء منها/)
   await expect
     .poll(async () => (await drawnOn(page)).map(({ text }) => text))
     .toContain("عاد جزء منها")
+  // The page behind it can't be heard now, so the sheet says it. And whoever uses the keyboard stays where they were.
+  await expect(sheet(page).getByRole("status")).toHaveText(
+    written("عادت إليك 300 ليرة"),
+  )
+  await expect(save).toBeFocused()
 
   await open.goesBack(45_000)
   await expect(sheet(page)).toHaveCount(0)
+  await expect(main(page)).toBeFocused()
   await expect(title(page)).toHaveText("عادت إليك")
   await expect(button(page, "مشاركة الإيصال")).toHaveCount(0)
 })
