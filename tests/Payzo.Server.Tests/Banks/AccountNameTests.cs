@@ -100,7 +100,7 @@ public sealed class AccountNameTests(PayzoServer server) : PaymentsByHand(server
     [Theory]
     [InlineData("<Othr><Id>111</Id></Othr></Id></Acct>", "<Othr><Id></Id></Othr></Id></Acct>")] // no number
     [InlineData("<Acct><Id><Othr><Id>111</Id></Othr></Id></Acct>", "")]
-    [InlineData("<Acct><Id><Othr><Id>111</Id></Othr></Id></Acct>", "<Pty><Nm>سارة</Nm></Pty>")] // whether somebody has an account here is nobody's business
+    [InlineData("<PtyAndAcctId><Acct>", "<PtyAndAcctId><Pty><Nm>سارة</Nm></Pty><Acct>")] // whether somebody has an account here is nobody's business
     [InlineData("</Acct><Agt><FinInstnId><Othr><Id>jasmine</Id></Othr></FinInstnId></Agt>", "</Acct>")] // no bank
     [InlineData("</Acct><Agt><FinInstnId><Othr><Id>jasmine</Id>", "</Acct><Agt><FinInstnId><Othr><Id>elsewhere</Id>")] // one that isn't here
     [InlineData("</Vrfctn>", "</Vrfctn><Vrfctn><Id>2</Id><PtyAndAcctId><Acct><Id><Othr><Id>222</Id></Othr></Id></Acct></PtyAndAcctId></Vrfctn>")] // two at once

@@ -104,31 +104,33 @@ public sealed class TypedAccountTests(PayzoServer server)
     }
 
     /// <summary>
-    /// Somebody pays Lama by her phone number, and later an account whose number they typed. It is hers too, and nobody may tell them. So the two have
-    /// nothing to do with each other: not among the people paid before, and not when the same amount is paid twice.
+    /// Somebody pays Lama by her phone number, and also an account whose number they typed. It is hers too, and nobody may tell them. So the two stand apart
+    /// among the people whom they have paid.
     /// </summary>
     [Fact]
-    public async Task Nothing_tells_the_payer_that_the_account_belongs_to_somebody_they_know()
+    public async Task Among_the_people_paid_before_an_account_is_never_put_together_with_its_owner()
     {
         await using var stage = Stage.Build(server);
         var (payer, owner) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
-        var byPhone = await payer.PayAsync(owner, 100);
-        Assert.Equal("completed", await stage.TurnAsync(byPhone));
-        List<Guid> typed = [];
-        var lookup = TypedAccounts.NewLookup();
-        foreach (var amount in (int[])[200, 300])
-        {
-            typed.Add(await payer.PayAsync(owner, amount));
-            await stage.TypeAccountAsync(typed[^1], await stage.IdOfAsync(owner), lookup);
-            Assert.Equal("completed", await stage.TurnAsync(typed[^1]));
-        }
+        var (byPhone, typed, _) = await PayBothWaysAsync(stage, payer, owner);
 
         // The account once, with its last payment, and the person once.
         Assert.Equal(
             [typed[1], byPhone],
             (await payer.Browser.GetAsync("/recipients")).Body.GetProperty("people").EnumerateArray().Select(one => one.GetProperty("lastPayment").GetGuid()));
+    }
 
-        // The same amount to the person asks about the person's payment only, and to the account about the account's.
+    /// <summary>
+    /// The same when somebody pays the same amount twice. Whoever pays the person hears of what they paid the person, and whoever pays the account of what
+    /// they paid the account. A warning about the other one would say whose account it is.
+    /// </summary>
+    [Fact]
+    public async Task The_same_amount_to_an_account_and_to_its_owner_gives_no_warning()
+    {
+        await using var stage = Stage.Build(server);
+        var (payer, owner) = (await stage.NewPersonAsync(), await stage.NewPersonAsync("cloud"));
+        var (byPhone, typed, lookup) = await PayBothWaysAsync(stage, payer, owner);
+
         Assert.Equal(byPhone, await SameAsync(await payer.IntentAsync(owner, 100)));
         Assert.Null(await SameAsync(await payer.IntentAsync(owner, 300)));
         Assert.Equal(typed[1], await SameAsync(await ToAccountAsync(300, lookup)));
@@ -208,6 +210,24 @@ public sealed class TypedAccountTests(PayzoServer server)
         var error = await Assert.ThrowsAsync<PostgresException>(() => stage.AskAsync($"update payments.{table} set recipient_id = null where customer_id = '{payerId}'"));
 
         Assert.Equal((PostgresErrorCodes.CheckViolation, $"ck_{table}_recipient"), (error.SqlState, error.ConstraintName));
+    }
+
+    /// <summary>Pays 1 lira to somebody by their phone number, and then 2 and 3 to the number of an account that is theirs.</summary>
+    private static async Task<(Guid ByPhone, Guid[] Typed, string Lookup)> PayBothWaysAsync(Stage stage, Person payer, Person owner)
+    {
+        var (lookup, payments) = (TypedAccounts.NewLookup(), new List<Guid>());
+        foreach (var amount in (int[])[100, 200, 300])
+        {
+            payments.Add(await payer.PayAsync(owner, amount));
+            if (amount != 100)
+            {
+                await stage.TypeAccountAsync(payments[^1], await stage.IdOfAsync(owner), lookup);
+            }
+
+            Assert.Equal("completed", await stage.TurnAsync(payments[^1]));
+        }
+
+        return (payments[0], [.. payments[1..]], lookup);
     }
 
     private static async Task<JsonElement[]> PaymentsOfAsync(Person person)
