@@ -505,6 +505,47 @@ public sealed class MoneyBackTests(PayzoServer server)
     }
 
     /// <summary>
+    /// The entry in the books, what the person sees and the event are saved together, or not at all. An entry alone would count as done for good, and nobody would
+    /// ever hear of the money.
+    /// </summary>
+    [Theory]
+    [InlineData("ledger.lines")]
+    [InlineData("admin.audit_records")]
+    [InlineData("payments.money_back")]
+    [InlineData("events.published")] // saved last
+    public async Task A_half_is_saved_whole_or_not_at_all(string broken)
+    {
+        var name = $"payzo_back_broken_{broken.Replace('.', '_')}";
+        var banks = new BanksInBetween { Sends = _ => Task.FromResult(SendOutcome.Taken) };
+        await using var stage = Stage.Build(server, banks: banks, database: await server.NewDatabaseAsync(name));
+        var (payer, recipient, payment) = await CompletedAsync(stage, banks);
+        Answer(banks, [Left, new("back", 30_000)], [Arrived, new("away", -30_000)]);
+        await SaySomethingAsync(stage, payment, payer, recipient);
+        await stage.AskAsync($"revoke insert on {broken} from payzo_app");
+
+        var error = await Record.ExceptionAsync(() => stage.TurnAsync(payment, Minute));
+
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (error as PostgresException ?? error?.InnerException as PostgresException)?.SqlState);
+        Assert.Equal([Out, Completed], await stage.LedgerAsync(payment));
+        Assert.Equal((("completed", null, null), ("completed", null, null)), (await SeesAsync(payer, payment), await SeesAsync(recipient, payment)));
+        Assert.Equal("0 0 0", await SavedAsync());
+
+        // Nothing is lost by that: the next turn does it all.
+        await stage.AskAsync($"grant insert on {broken} to payzo_app");
+        await stage.TurnAsync(payment, Minute);
+        Assert.Equal(4, (await stage.LedgerAsync(payment)).Length);
+        Assert.Equal("2 2 2", await SavedAsync());
+
+        // The lines of the banks, what people see and the events.
+        Task<string> SavedAsync() => stage.AskAsync(
+            $"""
+            select concat_ws(' ', (select count(*) from payments.lines where payment_id = '{payment}' and reference ~ '^(back|away)'),
+              (select count(*) from payments.money_back where payment_id = '{payment}'),
+              (select count(*) from events.published where "Name" like '%payments.money-back' and "Content" like '%{payment}%'))
+            """);
+    }
+
+    /// <summary>
     /// Money came back while the release before this one ran. That one noted the line and told people, and booked nothing. Its update wakes such a payment, and
     /// Payzo asks the banks once more. It does that as the owner of the tables, whom the database shows no rows of customers.
     /// </summary>

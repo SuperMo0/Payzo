@@ -107,12 +107,12 @@ public sealed class EventTests(PayzoServer server)
         await stage.IsBackHandledAsync(payment, 4);
 
         Assert.Equal(["أموال تجريبية: عادت إليك \u2066100\u2069 ليرة", "أموال تجريبية: عادت إليك \u2066300\u2069 ليرة"], phoneOfPayer.Got.Select(got => got.Title).Order(StringComparer.Ordinal));
-        Assert.Equal(["أموال تجريبية: خرجت من حسابك \u2066100\u2069 ليرة", "أموال تجريبية: خرجت من حسابك \u2066300\u2069 ليرة"], phone.Got.Select(got => got.Title).Order(StringComparer.Ordinal));
-        Assert.All(phoneOfPayer.Got, got => Assert.Equal($"من أصل \u2066750\u2069 ليرة كنت قد أرسلتها إلى \u2068{recipient.Name}\u2069. أعادها البنك الآخر.", got.Body));
-        Assert.All(phone.Got, got => Assert.Equal($"من أصل \u2066750\u2069 ليرة وصلتك من \u2068{payer.Name}\u2069. عاد هذا المبلغ إلى المرسل.", got.Body));
+        Assert.Equal(["أموال تجريبية: عادت \u2066100\u2069 ليرة من حسابك إلى المرسل", "أموال تجريبية: عادت \u2066300\u2069 ليرة من حسابك إلى المرسل"], phone.Got.Select(got => got.Title).Order(StringComparer.Ordinal));
+        Assert.All(phoneOfPayer.Got, got => Assert.Equal($"كنت قد أرسلت \u2066750\u2069 ليرة إلى \u2068{recipient.Name}\u2069. هذا جزء منها، وهو في حسابك من جديد.", got.Body));
+        Assert.All(phone.Got, got => Assert.Equal($"كانت قد وصلتك \u2066750\u2069 ليرة من \u2068{payer.Name}\u2069، وهذا جزء منها.", got.Body));
         // The payer gets an email for each part. The recipient has no receipt that could be wrong, so there is none for them.
         Assert.Equal((3, 1), (stage.Mail.To(address).Length, stage.Mail.To(other).Length));
-        Assert.All(stage.Mail.To(address)[1..], email => Assert.Contains("من أصل \u2066750\u2069 ليرة", email.Text, StringComparison.Ordinal));
+        Assert.All(stage.Mail.To(address)[1..], email => Assert.Contains("كنت قد أرسلت \u2066750\u2069 ليرة", email.Text, StringComparison.Ordinal));
     }
 
     [Fact]

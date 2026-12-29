@@ -143,10 +143,10 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         await _stage.GoesBackAsync(payment, 10_050);
         var (second, secondThere) = ((await WorkerStage.GotAsync(phoneOfPayer, 2))[1], (await WorkerStage.GotAsync(phone, 3))[2]);
 
-        Assert.Equal(("أموال تجريبية: عادت إليك \u2066300\u2069 ليرة", $"من أصل \u2066750\u2069 ليرة كنت قد أرسلتها إلى \u2068{recipient.Name}\u2069. أعادها البنك الآخر."), (first.Title, first.Body));
-        Assert.Equal(("أموال تجريبية: خرجت من حسابك \u2066300\u2069 ليرة", $"من أصل \u2066750\u2069 ليرة وصلتك من \u2068{payer.Name}\u2069. عاد هذا المبلغ إلى المرسل."), (firstThere.Title, firstThere.Body));
+        Assert.Equal(("أموال تجريبية: عادت إليك \u2066300\u2069 ليرة", $"كنت قد أرسلت \u2066750\u2069 ليرة إلى \u2068{recipient.Name}\u2069. هذا جزء منها، وهو في حسابك من جديد."), (first.Title, first.Body));
+        Assert.Equal(("أموال تجريبية: عادت \u2066300\u2069 ليرة من حسابك إلى المرسل", $"كانت قد وصلتك \u2066750\u2069 ليرة من \u2068{payer.Name}\u2069، وهذا جزء منها."), (firstThere.Title, firstThere.Body));
         Assert.Equal(("أموال تجريبية: عادت إليك \u2066100.50\u2069 ليرة", first.Body), (second.Title, second.Body));
-        Assert.Equal(("أموال تجريبية: خرجت من حسابك \u2066100.50\u2069 ليرة", firstThere.Body), (secondThere.Title, secondThere.Body));
+        Assert.Equal(("أموال تجريبية: عادت \u2066100.50\u2069 ليرة من حسابك إلى المرسل", firstThere.Body), (secondThere.Title, secondThere.Body));
 
         // None takes the place of another, neither on the phone nor while it is off, and each leads to the payment.
         Pushed[] all = [phone.Got[0], first, firstThere, second, secondThere];
@@ -177,7 +177,7 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         await _stage.GoesBackAsync(payment, 1_000);
         await _stage.IsBackHandledAsync(payment, 2);
         var back = Assert.Single(phoneOfPayer.Got);
-        Assert.Equal(("Test money: \u206610\u2069 lira came back to you", $"Out of \u206610\u2069 lira that you had sent to \u2068{recipient.Name}\u2069. The other bank sent it back."), (back.Title, back.Body));
+        Assert.Equal(("Test money: \u206610\u2069 lira came back to you", $"You had sent it to \u2068{recipient.Name}\u2069. All of it is in your account again."), (back.Title, back.Body));
         Assert.Empty(phone.Got);
 
         await ChooseAsync(payer, received: true, returned: false);
@@ -189,7 +189,7 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         await _stage.IsBackHandledAsync(other, 2);
         Assert.Single(phoneOfPayer.Got);
         Assert.Equal(
-            ("Test money: \u20665\u2069 lira left your account again", $"Out of \u206620\u2069 lira that you got from \u2068{payer.Name}\u2069. It went back to the sender."),
+            ("Test money: \u20665\u2069 lira left your account again", $"You had got \u206620\u2069 lira from \u2068{payer.Name}\u2069. This part of it went back to the sender."),
             (phone.Got[1].Title, phone.Got[1].Body));
     }
 

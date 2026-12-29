@@ -96,10 +96,11 @@ public sealed class ArrivalTests(PayzoServer server)
         foreach (var (person, direction, other) in ((Person, string, Person)[])[(payer, "out", recipient), (recipient, "in", payer)])
         {
             var parts = (await person.Browser.GetAsync("/arrivals")).Body.GetProperty("back").EnumerateArray().ToList();
-            Assert.Equal(["id", "payment", "direction", "person", "amount", "currency", "changedAt"], parts[0].EnumerateObject().Select(one => one.Name));
+            Assert.Equal(["id", "payment", "direction", "person", "amount", "paymentAmount", "currency", "changedAt"], parts[0].EnumerateObject().Select(one => one.Name));
             Assert.Equal(
                 [(first, direction, other.Name, 10_000), (first, direction, other.Name, 30_000)],
                 parts.Select(one => (one.GetProperty("payment").GetGuid(), one.GetProperty("direction").GetString()!, one.GetProperty("person").GetString()!, one.GetProperty("amount").GetInt64())));
+            Assert.All(parts, one => Assert.Equal(75_000, one.GetProperty("paymentAmount").GetInt64()));
             Assert.Equal(2, parts.Select(one => one.GetProperty("id").GetGuid()).Distinct().Count());
             Assert.Equal(changedAt, parts[1].GetProperty("changedAt").GetDateTimeOffset());
             Assert.Equal(stage.Clock.GetUtcNow(), (await person.Browser.GetAsync($"/payments/{first}")).Body.GetProperty("changedAt").GetDateTimeOffset());

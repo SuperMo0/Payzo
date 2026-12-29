@@ -116,12 +116,12 @@ public sealed class EmailTests(PayzoServer server, EmailStage shared) : IClassFi
         await _stage.GoesBackAsync(payment, 30_000, sides: PaymentSide.Recipient);
         var away = (await _stage.MailAsync(other, 3))[2];
 
-        Assert.Equal(("أموال تجريبية: عادت إليك \u2066300\u2069 ليرة", "أموال تجريبية: خرجت من حسابك \u2066300\u2069 ليرة"), (back.Subject, away.Subject));
+        Assert.Equal(("أموال تجريبية: عادت إليك \u2066300\u2069 ليرة", "أموال تجريبية: عادت \u2066300\u2069 ليرة من حسابك إلى المرسل"), (back.Subject, away.Subject));
         foreach (var (email, name) in ((ReceivedEmail, string)[])[(back, recipient.Name), (away, payer.Name)])
         {
             foreach (var part in (string[])[email.Text, email.Page.Body!.TextContent])
             {
-                foreach (var said in (string[])["أموال تجريبية", "\u2066300\u2069 ليرة", "من أصل \u2066750\u2069 ليرة", name, InGroups(payment), await InSyriaAsync(payment), "إن وصلك إيصال بهذه الدفعة"])
+                foreach (var said in (string[])["أموال تجريبية", "\u2066300\u2069 ليرة", "\u2066750\u2069 ليرة", name, InGroups(payment), await InSyriaAsync(payment), "إن وصلك إيصال بهذه الدفعة"])
                 {
                     Assert.Contains(said, part, StringComparison.Ordinal);
                 }

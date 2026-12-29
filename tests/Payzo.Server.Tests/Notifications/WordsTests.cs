@@ -43,33 +43,49 @@ public sealed class WordsTests
 
         Assert.Equal(
             [
-                "عادت إليك 300 ليرة", "من أصل 750 ليرة كنت قد أرسلتها إلى Lama. أعادها البنك الآخر.", "إن وصلك إيصال بهذه الدفعة، فاحتفظ بهذه الرسالة معه. الإيصال وحده لم يعد يقول كل شيء.",
+                "عادت إليك 300 ليرة", "كنت قد أرسلت 750 ليرة إلى Lama. هذا جزء منها، وهو في حسابك من جديد.", "إن وصلك إيصال بهذه الدفعة، فاحتفظ بهذه الرسالة معه. الإيصال وحده لم يعد يقول كل شيء.",
                 "إلى: Lama", "متى: 25 كانون الأول 2026، 09:05", "عادت: 28 كانون الأول 2026، 18:30", "رقم العملية: 019b 2f3a", "السبب: أحد الحسابين لا يقبل الدفعات الآن",
             ],
             Read(Words.In("ar", isTestMoney: false).ReceiptForPartBack(facts, 75_000, isAccountNotUsable: true)));
         Assert.Equal("السبب: لم يذكر البنك سبباً واضحاً", Read(Words.In("ar", isTestMoney: false).ReceiptForPartBack(facts, 75_000, isAccountNotUsable: false))[^1]);
         Assert.Equal(
             [
-                "خرجت من حسابك 300 ليرة", "من أصل 750 ليرة وصلتك من Lama. عاد هذا المبلغ إلى المرسل.", "إن وصلك إيصال بهذه الدفعة، فاحتفظ بهذه الرسالة معه. الإيصال وحده لم يعد يقول كل شيء.",
-                "من: Lama", "متى: 25 كانون الأول 2026، 09:05", "خرجت: 28 كانون الأول 2026، 18:30", "رقم العملية: 019b 2f3a",
+                "عادت 300 ليرة من حسابك إلى المرسل", "كانت قد وصلتك 750 ليرة من Lama، وهذا جزء منها.", "إن وصلك إيصال بهذه الدفعة، فاحتفظ بهذه الرسالة معه. الإيصال وحده لم يعد يقول كل شيء.",
+                "من: Lama", "متى: 25 كانون الأول 2026، 09:05", "عادت: 28 كانون الأول 2026، 18:30", "رقم العملية: 019b 2f3a",
             ],
             Read(Words.In("ar", isTestMoney: false).ReceiptForLeavingAgain(facts, 75_000)));
         Assert.Equal(
             [
-                "300 lira came back to you", "Out of 750 lira that you had sent to Lama. The other bank sent it back.",
+                "300 lira came back to you", "You had sent 750 lira to Lama. This is a part of it, and it is in your account again.",
                 "If you got a receipt for this payment, keep this email with it. The receipt alone no longer tells the whole story.",
                 "To: Lama", "When: 25 December 2026, 09:05", "It came back: 28 December 2026, 18:30", "Payment no.: 019b 2f3a", "Why: One of the two accounts can’t take payments now",
             ],
             Read(Words.In("en", isTestMoney: false).ReceiptForPartBack(facts, 75_000, isAccountNotUsable: true)));
         Assert.Equal(
             [
-                "300 lira left your account again", "Out of 750 lira that you got from Lama. It went back to the sender.",
+                "300 lira left your account again", "You had got 750 lira from Lama. This part of it went back to the sender.",
                 "If you got a receipt for this payment, keep this email with it. The receipt alone no longer tells the whole story.",
                 "From: Lama", "When: 25 December 2026, 09:05", "It left again: 28 December 2026, 18:30", "Payment no.: 019b 2f3a",
             ],
             Read(Words.In("en", isTestMoney: false).ReceiptForLeavingAgain(facts, 75_000)));
 
         static string[] Read(EmailText text) => [.. ((string[])[text.Title, .. text.Paragraphs, .. text.Facts.Select(fact => $"{fact.Name}: {fact.Value}")]).Select(Plain)];
+    }
+
+    /// <summary>
+    /// If all of it goes back at once, nobody reads "300 out of 300". And the payer never reads who sent it back: they hear this on the word of their own bank alone,
+    /// and the other person can have the same bank.
+    /// </summary>
+    [Theory]
+    [InlineData("ar", "كنت قد أرسلتها إلى Lama، والمبلغ كله في حسابك من جديد.", "كانت قد وصلتك من Lama، وعاد المبلغ كله.")]
+    [InlineData("en", "You had sent it to Lama. All of it is in your account again.", "You had got it from Lama. All of it went back to the sender.")]
+    public void What_goes_back_whole_is_called_that(string language, string payer, string recipient)
+    {
+        var words = Words.In(language, isTestMoney: false);
+        var facts = new ReceiptFacts(30_000, "Lama", "019b2f3a", new(2026, 12, 25, 9, 5, 0), new(2026, 12, 28, 18, 30, 0), new("https://payzo.example/activity/1"));
+
+        Assert.Equal((payer, recipient), (Plain(words.PartCameBack(30_000, 30_000, "Lama").Body), Plain(words.LeftAgain(30_000, 30_000, "Lama").Body)));
+        Assert.Equal((payer, recipient), (Plain(words.ReceiptForPartBack(facts, 30_000, isAccountNotUsable: false).Paragraphs[0]), Plain(words.ReceiptForLeavingAgain(facts, 30_000).Paragraphs[0])));
     }
 
     /// <summary>With real money nothing says "test money", and with test money everything does, before anything else.</summary>
