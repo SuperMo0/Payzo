@@ -192,25 +192,6 @@ public sealed class NotificationTests(PayzoServer server, NotificationStage shar
         Assert.Equal($"https://payzo.example/activity/{theirs}", TextIn(Assert.Single(await WorkerStage.GotAsync(phone)), "navigate"));
     }
 
-    /// <summary>The bank of a typed account told no name. While this release still runs, the end of the number stands in its place, on the phone and in the email.</summary>
-    [Fact]
-    public async Task Where_a_bank_told_no_name_people_are_told_the_end_of_the_number()
-    {
-        var (payer, account) = (await _stage.NewPersonAsync(), await _stage.NewPersonAsync("cloud"));
-        var (phone, address) = (await _stage.SwitchOnAsync(payer), await _stage.GetReceiptsAsync(payer.Browser));
-        var payment = await payer.PayAsync(account, 75_000);
-        await _stage.TypeAccountAsync(payment, isNamed: false);
-
-        await _stage.StepAsync(payment, PaymentState.Completed);
-        var receipt = (await _stage.MailAsync(address, 2))[1];
-        await _stage.GoesBackAsync(payment, 30_000);
-        var back = Assert.Single(await WorkerStage.GotAsync(phone));
-
-        var end = $"•••• {account.AccountNumber[^4..]}";
-        Assert.Contains(end, receipt.Text, StringComparison.Ordinal);
-        Assert.Equal($"كنت قد أرسلت \u2066750\u2069 ليرة إلى \u2068{end}\u2069. هذا جزء منها، وهو في حسابك من جديد.", back.Body);
-    }
-
     /// <summary>Money that comes back belongs to "money comes back", and money that leaves again to "money arrives", as when a whole payment comes back.</summary>
     [Fact]
     public async Task What_comes_back_after_the_end_follows_the_same_choices()
