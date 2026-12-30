@@ -27,9 +27,15 @@ internal static class PeoplePaid
         api.MapGet("/recipients", async (PaymentsDbContext database, CurrentCustomer customer, Records records, CancellationToken cancellationToken) =>
             {
                 await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-                var last = database.PaymentsOf(customer.Id)
-                    .Where(payment => payment.State == PaymentState.Completed || payment.State == PaymentState.Settled) // the money really went to them
-                    .GroupBy(payment => payment.RecipientId).Select(payments => payments.OrderByDescending(payment => payment.Id).First().Id);
+                // The last payment to each, if the money really went there. An account that they have typed is an entry of its own, also if it belongs to one of
+                // the others: they must not learn that.
+                var last = database.Database.SqlQuery<Guid>(
+                    $"""
+                    select distinct on (coalesce(to_account_lookup, recipient_id::text)) id as "Value"
+                    from payments.payments
+                    where customer_id = {customer.Id} and state in ('completed', 'settled')
+                    order by coalesce(to_account_lookup, recipient_id::text), id desc
+                    """);
                 var found = await database.Records.AsNoTracking()
                     .Where(record => !record.IsIncoming && last.Contains(record.PaymentId))
                     .OrderByDescending(record => record.Id)

@@ -16,7 +16,7 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229093435_AddSignedApproval";
+    public override string LastMigrationId => "20261229235753_Probe";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -134,9 +134,19 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("left_at");
 
+                b.Property<bool>("NameIsChecked")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("name_is_checked");
+
                 b.Property<string>("Note")
                     .HasColumnType("text")
                     .HasColumnName("note");
+
+                b.Property<Guid?>("PayerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("payer_id");
 
                 b.Property<Guid>("PaymentId")
                     .HasColumnType("uuid")
@@ -160,6 +170,14 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("state");
+
+                b.Property<string>("ToAccountEnding")
+                    .HasColumnType("text")
+                    .HasColumnName("to_account_ending");
+
+                b.Property<string>("ToBank")
+                    .HasColumnType("text")
+                    .HasColumnName("to_bank");
 
                 b.HasKey("Id")
                     .HasName("pk_records");
@@ -240,7 +258,7 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("note");
 
-                b.Property<Guid>("RecipientId")
+                b.Property<Guid?>("RecipientId")
                     .HasColumnType("uuid")
                     .HasColumnName("recipient_id");
 
@@ -259,6 +277,10 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("to_account");
 
+                b.Property<string>("ToAccountLookup")
+                    .HasColumnType("text")
+                    .HasColumnName("to_account_lookup");
+
                 b.Property<string>("ToBank")
                     .IsRequired()
                     .HasColumnType("text")
@@ -275,6 +297,8 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_intents_amount", "amount > 0 and fee >= 0");
 
                         t.HasCheckConstraint("ck_intents_currency", "currency = 'SYP'");
+
+                        t.HasCheckConstraint("ck_intents_recipient", "num_nonnulls(recipient_id, to_account_lookup) = 1");
                     });
             });
 
@@ -367,7 +391,7 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("quiet_until");
 
-                b.Property<Guid>("RecipientId")
+                b.Property<Guid?>("RecipientId")
                     .HasColumnType("uuid")
                     .HasColumnName("recipient_id");
 
@@ -393,6 +417,10 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("to_account");
+
+                b.Property<string>("ToAccountLookup")
+                    .HasColumnType("text")
+                    .HasColumnName("to_account_lookup");
 
                 b.Property<string>("ToBank")
                     .IsRequired()
@@ -433,6 +461,8 @@ partial class PaymentsDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_payments_amount", "amount > 0 and fee >= 0");
 
                         t.HasCheckConstraint("ck_payments_currency", "currency = 'SYP'");
+
+                        t.HasCheckConstraint("ck_payments_recipient", "recipient_id is not null or to_account_lookup is not null");
 
                         t.HasCheckConstraint("ck_payments_state", "state in ('sending', 'checking', 'settled', 'completed', 'refused', 'returned', 'stopped')");
                     });

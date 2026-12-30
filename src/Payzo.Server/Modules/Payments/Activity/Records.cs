@@ -63,8 +63,8 @@ internal sealed class Records(PaymentsDbContext database, Seals seals, IPaymentA
     public OpenRecord ForPayer(OpenPayment payment, string recipientName) =>
         New(payment, payment.Row.CustomerId, isIncoming: false, recipientName, payment.From, payment.Row.Fee, payment.Row.State, leftAt: null);
 
-    public OpenRecord ForRecipient(OpenPayment payment, PaymentState state, DateTimeOffset? leftAt) =>
-        New(payment, payment.Row.RecipientId, isIncoming: true, payment.PayerName, payment.To, fee: 0, state, leftAt);
+    public OpenRecord ForRecipient(OpenPayment payment, Guid recipient, PaymentState state, DateTimeOffset? leftAt) =>
+        New(payment, recipient, isIncoming: true, payment.PayerName, payment.To, fee: 0, state, leftAt);
 
     /// <summary>
     /// For records that were read in the current transaction. One that somebody has made or changed in the database is left out: it

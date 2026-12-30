@@ -16,7 +16,7 @@ Payzo isn't a bank, so it uses the messages between a customer and a bank (`pain
 | Hear by itself that something happened to a payment | `camt.054`, `pain.002` |
 | Ask for a recall, and get the answer | `camt.055`, then `camt.029` |
 | Read a balance | `camt.060`, then `camt.052` |
-| Find the name for an account number | `acmt.023`, then `acmt.024` |
+| Find the name for an account number (see below) | `acmt.023`, then `acmt.024` |
 | Compare with the bank's books | `camt.053` for a finished day, `camt.052` for today |
 
 - **Asking how a payment stands.** We found no ISO message for a customer who asks that (`pacs.028` is between banks). So our question is a signed JWT with the payment's two references. The bank's signed answer has the status now and the lines it booked for this payment, or says that it doesn't know the reference. It names the question's `jti`, and counts only as the reply to that question. Both are JSON (`src/BankMessages/PaymentQuestions.cs`), and the answer has the two ISO messages in it as text.
@@ -88,12 +88,79 @@ Payzo tries again after one or two minutes, then waits a minute, two, four and s
 
 **For asking how a payment stands, Payzo has a token of its own.** The person's token would be the wrong one: they can end the link while a payment is on its way, and then nobody could ask any more whether the money has left. So the gateway gives Payzo a token that stands for no person (OAuth's client credentials, RFC 6749, section 4.4). It is kept narrow:
 
-- It has one permission, `payment-status`, and opens one address. It reads no balance and no name, and moves no money. A person's token doesn't open that address, and no person can give this permission.
+- It has one permission, `payment-status`, and opens one address. It reads no balance and no name, and moves no money. For names there is another one, and no token has both. A person's token doesn't open that address, and no person can give this permission.
 - It answers only about payments that this partner has sent, and only if both references are right. So it names no account number that the partner didn't write itself. For everything else the answer is "I don't know it", the same for a reference that never was and for one of another partner.
 - Like every token it is bound to Payzo's certificate and lasts for five minutes, and each question is signed as well.
 - The gateway's log and Payzo's say each time which of the two kinds of token was used.
 
 The recipient's bank answers in the same way what arrived. Our gateway knows a payment there only if it was sent through the same gateway, as with the two test banks. A bank with a gateway of its own never saw the order. What it needs to be sure who is asking comes with the first such bank (#59).
+
+**Whose account a number is, Payzo asks with a second token of its own.** Somebody types the number of an account at any bank, and has to see the name before they pay. No token of a person fits: the payer's own bank is often another one, and the owner may never have heard of Payzo. So the gateway has one more permission, `account-name`, for a token that stands for no person either.
+
+- It opens one address, `/account-name`, which says whose account it is, or that there is none, and nothing else about it. It never comes together with `payment-status`, no person can give it, and it is bound to Payzo's certificate and lasts for five minutes, like the others.
+- **The question** is an `acmt.023` about exactly one account, with its number and its bank and nothing else. Whatever says more is refused, also a name: "true" in the answer means to ISO that all of the question is right, and whether a certain person has an account there is nobody's business. An IBAN is refused too, because no account in Syria has one.
+- **The answer** is an `acmt.024` with three ways to end:
+
+| The bank | `Vrfctn` | And |
+|---|---|---|
+| says the name | `true` | `UpdtdPtyAndAcctId/Pty/Nm` |
+| has the account, and doesn't tell the name | `true` | nothing: no name, and no reason, because ISO has reasons only for what is wrong |
+| has no such account | `false` | `Rsn/Cd` is `AC01` |
+
+An example. Somebody types the number 402915837261 at the bank `jasmine`:
+
+```xml
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:acmt.023.001.04">
+  <IdVrfctnReq>
+    <Assgnmt>
+      <MsgId>7d1f0a5c2b9e4c6fa1d3e5b7c9f02468</MsgId>
+      <CreDtTm>2026-12-29T13:03:12Z</CreDtTm>
+      <Assgnr><Pty /></Assgnr>
+      <Assgne><Agt><FinInstnId><Othr><Id>jasmine</Id></Othr></FinInstnId></Agt></Assgne>
+    </Assgnmt>
+    <Vrfctn>
+      <Id>1</Id>
+      <PtyAndAcctId>
+        <Acct><Id><Othr><Id>402915837261</Id></Othr></Id></Acct>
+        <Agt><FinInstnId><Othr><Id>jasmine</Id></Othr></FinInstnId></Agt>
+      </PtyAndAcctId>
+    </Vrfctn>
+  </IdVrfctnReq>
+</Document>
+```
+
+And the bank tells the name:
+
+```xml
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:acmt.024.001.04">
+  <IdVrfctnRpt>
+    <Assgnmt>
+      <MsgId>c05b8e1f3a7d4926b8e0f1a2d3c4b5a6</MsgId>
+      <CreDtTm>2026-12-29T13:03:13Z</CreDtTm>
+      <Assgnr><Agt><FinInstnId><Othr><Id>jasmine</Id></Othr></FinInstnId></Agt></Assgnr>
+      <Assgne><Pty /></Assgne>
+    </Assgnmt>
+    <OrgnlAssgnmt><MsgId>7d1f0a5c2b9e4c6fa1d3e5b7c9f02468</MsgId></OrgnlAssgnmt>
+    <Rpt>
+      <OrgnlId>1</OrgnlId>
+      <Vrfctn>true</Vrfctn>
+      <OrgnlPtyAndAcctId>
+        <Acct><Id><Othr><Id>402915837261</Id></Othr></Id></Acct>
+        <Agt><FinInstnId><Othr><Id>jasmine</Id></Othr></FinInstnId></Agt>
+      </OrgnlPtyAndAcctId>
+      <UpdtdPtyAndAcctId><Pty><Nm>لمى حداد</Nm></Pty></UpdtdPtyAndAcctId>
+    </Rpt>
+  </IdVrfctnRpt>
+</Document>
+```
+
+- **In the question,** the account stands in `Vrfctn/PtyAndAcctId/Acct/Id/Othr/Id`, and its bank in `Vrfctn/PtyAndAcctId/Agt/FinInstnId/Othr/Id`, as in our settings. The envelope says who asks, so `Assgnr` is empty.
+- **The answer repeats what it is about:** the message in `OrgnlAssgnmt/MsgId`, the question in `Rpt/OrgnlId`, and the account and the bank in `OrgnlPtyAndAcctId`. A test sends the question above to our gateway and compares its answer with this one.
+- **No answer is none of the three.** Whoever hears nothing doesn't know whether there is such an account. 400 means that the question doesn't count: it isn't signed as it should be, is too old, or asks for something else than here. 503 means that the gateway can't read the partner's keys now, so asking again makes sense. After 500, the bank's own system has a problem, or doesn't want to answer more questions today.
+- `AC01` is from ISO's `ExternalVerificationReason1Code`, in the list of the third quarter of 2026. Both messages are in the version that ISO names there as the newest.
+- The gateway has no limit for these questions. It tells the bank's own system which partner asks, and its README asks the bank for a limit.
+
+**Only the bank's side is built,** with the test bank. Payzo doesn't ask yet: that comes with #38, and so do Payzo's own limits.
 
 **Approving again at the bank** (forgotten PIN, lifting a freeze) is a new request with `max_age=0`. `auth_time` can't be earlier than the moment Payzo started the request (10 seconds for clocks that differ), and `sub` has to be the same person. So an old approval proves nothing.
 

@@ -18,7 +18,11 @@ internal sealed class Payment
     /// <summary>The payer.</summary>
     public required Guid CustomerId { get; init; }
 
-    public required Guid RecipientId { get; init; }
+    /// <summary>
+    /// The customer who gets the money, and hears of it. Null if the payer has typed the number of an account that belongs to nobody on Payzo. If it does
+    /// belong to somebody, the payer must never learn that (<see cref="ToAccountLookup"/>).
+    /// </summary>
+    public required Guid? RecipientId { get; init; }
 
     /// <summary>Each intent becomes one payment at most, and the table's index makes sure of it.</summary>
     public required Guid IntentId { get; init; }
@@ -35,6 +39,13 @@ internal sealed class Payment
     public required string ToBank { get; init; }
 
     public required EncryptedText ToAccount { get; init; }
+
+    /// <summary>
+    /// Only if the payer has typed the number of the account: a keyed hash of the payer, the bank and the number. For the payer, that account is whom they
+    /// have paid, and not <see cref="RecipientId"/>. So whatever compares two payments of theirs looks here first
+    /// (<see cref="PaymentsDbContext.ToSameAs"/>). No release makes one yet (#38).
+    /// </summary>
+    public string? ToAccountLookup { get; init; }
 
     /// <summary>Whether a bank has said whose account that is. What goes to others has a limit of its own (<see cref="Limits.SendingLimits"/>).</summary>
     public required bool NameIsChecked { get; init; }
@@ -114,6 +125,7 @@ internal sealed class Payment
             {
                 table.HasCheckConstraint("ck_payments_amount", "amount > 0 and fee >= 0");
                 table.HasCheckConstraint("ck_payments_currency", "currency = 'SYP'");
+                table.HasCheckConstraint("ck_payments_recipient", "recipient_id is not null or to_account_lookup is not null");
                 table.HasCheckConstraint("ck_payments_state", PaymentStates.OneOfThem);
             });
             builder.Property(payment => payment.Id).ValueGeneratedNever();

@@ -5,8 +5,9 @@ using Payzo.Server.Security;
 namespace Payzo.Server.Modules.Payments.Activity;
 
 /// <summary>
-/// What one of the two people sees of a payment. Each side has its own row, which only that person can see, and it has nothing
-/// about the other one's bank. It keeps its own copy of everything, so it stays readable after an account was removed.
+/// What one of the two people sees of a payment. Each side has its own row, which only that person can see. It has nothing about the other one's bank, except
+/// for a payer who has typed the bank and the number (<see cref="ToBank"/>): they know them already. It keeps its own copy of everything, so it stays readable
+/// after an account was removed.
 /// </summary>
 internal sealed class PaymentRecord
 {
@@ -23,7 +24,10 @@ internal sealed class PaymentRecord
 
     public required bool IsIncoming { get; init; }
 
-    /// <summary>The other person, by the name that their bank gave.</summary>
+    /// <summary>
+    /// The other person, by the name that their bank gave. It is never empty: if the bank told none, the end of the number stands here, such as "•••• 4417"
+    /// (<see cref="NameIsChecked"/>). So an app, a server and a worker that know nothing of such payments still have something to say.
+    /// </summary>
     public required EncryptedText Person { get; init; }
 
     public required EncryptedText? Note { get; init; }
@@ -32,6 +36,24 @@ internal sealed class PaymentRecord
     public required string Bank { get; init; }
 
     public required EncryptedText AccountEnding { get; init; }
+
+    /// <summary>
+    /// Who paid, for what is shown about them as it is today, such as their Payzo name. Only on what came in. No release writes it yet (#38).
+    /// </summary>
+    public Guid? PayerId { get; init; }
+
+    /// <summary>
+    /// The bank and the end of the number of the account that got the money. Only for a payer who has typed them: nobody else sees anything about the other
+    /// one's bank. No release writes them yet (#38).
+    /// </summary>
+    public string? ToBank { get; init; }
+
+    public EncryptedText? ToAccountEnding { get; init; }
+
+    /// <summary>
+    /// Whether a bank has said that <see cref="Person"/> is the name. If not, whoever shows it says so. No release writes "false" yet (#38).
+    /// </summary>
+    public bool NameIsChecked { get; init; } = true;
 
     public required long Amount { get; init; }
 
@@ -78,6 +100,8 @@ internal sealed class PaymentRecord
             builder.Property(record => record.Person).HasConversion(EncryptedText.Column);
             builder.Property(record => record.Note).HasConversion(EncryptedText.Column);
             builder.Property(record => record.AccountEnding).HasConversion(EncryptedText.Column);
+            builder.Property(record => record.ToAccountEnding).HasConversion(EncryptedText.Column);
+            builder.Property(record => record.NameIsChecked).HasDefaultValue(true);
             builder.Property(record => record.State).HasConversion(state => state.ToText(), text => PaymentStates.Read(text));
             builder.Property(record => record.Reason).HasConversion<string>();
             builder.HasIndex(record => new { record.CustomerId, record.PaymentId }).IsUnique();

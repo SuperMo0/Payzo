@@ -25,7 +25,7 @@ internal sealed class CheckPushedRequest(IOptions<GatewaySettings> settings) : I
         {
             context.Reject(Errors.InvalidRequest, $"The parameter \"{LinkRequests.BankParameter}\" names no bank of this gateway.");
         }
-        else if (context.Request.HasScope(PartnerPermissions.PaymentStatus))
+        else if (context.Request.HasScope(PartnerPermissions.PaymentStatus) || context.Request.HasScope(PartnerPermissions.AccountName))
         {
             context.Reject(Errors.InvalidScope, "A partner asks for this permission with a token of its own.");
         }

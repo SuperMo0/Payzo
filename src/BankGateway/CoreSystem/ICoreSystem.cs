@@ -22,9 +22,12 @@ public interface ICoreSystem
     /// <returns>Null if there is no such link (any more).</returns>
     Task<Balance?> ReadBalanceAsync(string link, CancellationToken cancellationToken);
 
-    /// <summary>Finds whose account a number is, so that a payer sees it before paying. It needs no link.</summary>
-    /// <returns>The full name, or the part of it that the bank wants to show. Null if there is no such account.</returns>
-    Task<string?> FindNameAsync(string accountNumber, CancellationToken cancellationToken);
+    /// <summary>
+    /// Finds whose account a number is, so that a payer sees it before paying. It needs no link. If the bank's system doesn't answer, throw: "there is
+    /// no such account" is something that the payer reads. Throw also if this partner has asked too often: then nobody has looked.
+    /// </summary>
+    /// <param name="partner">Who asks, by the partner's id in the settings. A bank can count for each, and not tell one of them any name.</param>
+    Task<NameAnswer> FindNameAsync(string partner, string accountNumber, CancellationToken cancellationToken);
 
     /// <summary>
     /// Moves money once. The same reference of the same partner with the same content again moves nothing, and gets the first
@@ -64,6 +67,21 @@ public sealed record Person(string Id, string Name, string PhoneNumber, DateOnly
 
 /// <param name="Currency">Its ISO 4217 code, such as SYP.</param>
 public sealed record Balance(decimal Amount, string Currency);
+
+/// <param name="Name">The full name, or the part of it that the bank wants to show. Up to 140 characters. Only with <see cref="NameOutcome.Told"/>.</param>
+public sealed record NameAnswer(NameOutcome Outcome, string? Name = null);
+
+public enum NameOutcome
+{
+    /// <summary>The payer sees the name.</summary>
+    Told,
+
+    /// <summary>There is such an account, and the bank doesn't say whose it is. The payer reads that nobody has checked the name, and can send less.</summary>
+    NotTold,
+
+    /// <summary>There is no such account, or none that anybody can pay into.</summary>
+    NoSuchAccount,
+}
 
 /// <param name="Partner">Who ordered it, by the partner's id in the settings. Two partners can use the same reference for two payments.</param>
 /// <param name="Reference">Says which of the partner's payments this is, up to 35 characters.</param>

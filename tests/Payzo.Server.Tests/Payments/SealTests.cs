@@ -34,6 +34,7 @@ public sealed class SealTests(PayzoServer server)
     [InlineData("seal = '9' || substr(seal, 2)")] // there is no such version
     [InlineData("note = null")]
     [InlineData("name_is_checked = false")]
+    [InlineData("to_account_lookup = 'somebody typed it'")]
     public async Task A_payment_that_somebody_changed_in_the_database_is_not_sent(string change)
     {
         await using var stage = Stage.Build(server);
@@ -197,6 +198,10 @@ public sealed class SealTests(PayzoServer server)
     [InlineData("bank = 'cloud'")]
     [InlineData("approved_at = approved_at - interval '1 day'")]
     [InlineData("payment_id = gen_random_uuid()")]
+    [InlineData("payer_id = customer_id")]
+    [InlineData("to_bank = 'cloud'")]
+    [InlineData("to_account_ending = account_ending")]
+    [InlineData("name_is_checked = false")]
     [InlineData("seal = (select seal from payments.records where payment_id = '{other}' limit 1)")]
     public async Task What_somebody_changed_in_a_record_nobody_reads(string change)
     {
@@ -263,6 +268,7 @@ public sealed class SealTests(PayzoServer server)
     [InlineData("expires_at = expires_at + interval '1 day'")]
     [InlineData("note = null")]
     [InlineData("name_is_checked = false")]
+    [InlineData("recipient_id = null, to_account_lookup = 'somebody typed it'")]
     [InlineData("seal = (select seal from payments.intents where id = '{other}')")]
     public async Task An_intent_that_somebody_changed_in_the_database_cannot_be_approved(string change)
     {

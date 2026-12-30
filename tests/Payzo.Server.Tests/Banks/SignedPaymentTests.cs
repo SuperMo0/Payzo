@@ -6,7 +6,7 @@ using static Payzo.Server.Tests.Banks.Partner;
 namespace Payzo.Server.Tests.Banks;
 
 /// <summary>
-/// The two doors for payments open only for a message that Payzo has signed, that is for this bank, and that counts now. The
+/// The two doors for payments, and the one for names, open only for a message that Payzo has signed, that is for this bank, and that counts now. The
 /// same goes for the balance (<see cref="SignedQuestionTests"/>). Certificate and token are right in all of these.
 /// </summary>
 public sealed class SignedPaymentTests(PayzoServer server) : PaymentsByHand(server)
@@ -16,7 +16,7 @@ public sealed class SignedPaymentTests(PayzoServer server) : PaymentsByHand(serv
         get
         {
             var data = new TheoryData<string, string, object?>();
-            foreach (var address in (string[])["payments", "payment-status"])
+            foreach (var address in (string[])["payments", "payment-status", "account-name"])
             {
                 foreach (var wrong in SignedQuestionTests.WrongEnvelopes)
                 {
@@ -46,6 +46,7 @@ public sealed class SignedPaymentTests(PayzoServer server) : PaymentsByHand(serv
     [Theory]
     [InlineData("payments")]
     [InlineData("payment-status")]
+    [InlineData("account-name")]
     public async Task A_payment_message_that_Payzo_did_not_sign_is_refused(string address)
     {
         using var client = Server.Bank.NewClient(Ours);
@@ -99,9 +100,12 @@ public sealed class SignedPaymentTests(PayzoServer server) : PaymentsByHand(serv
     {
         var payer = await LinkAsync(client);
         var payment = new Payment(payer.Account, await OpenAsync(), "100.00");
-        return address == "payments"
-            ? (payer.Token, Orders, payment, payment.Text)
-            : ((await OwnTokenAsync(client)).Token!, Questions, payment, payment.Question("jasmine"));
+        return address switch
+        {
+            "payments" => (payer.Token, Orders, payment, payment.Text),
+            "payment-status" => ((await OwnTokenAsync(client)).Token!, Questions, payment, payment.Question("jasmine")),
+            _ => ((await OwnTokenAsync(client, address)).Token!, AccountNameTests.Asks, payment, AccountNameTests.QuestionAbout(payment.To)),
+        };
     }
 
     private async Task NothingHappenedAsync(HttpClient client, string address, Payment payment)

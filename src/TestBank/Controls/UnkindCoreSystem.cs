@@ -15,7 +15,16 @@ internal sealed partial class UnkindCoreSystem(
 
     public Task<Balance?> ReadBalanceAsync(string link, CancellationToken cancellationToken) => right.ReadBalanceAsync(link, cancellationToken);
 
-    public Task<string?> FindNameAsync(string accountNumber, CancellationToken cancellationToken) => right.FindNameAsync(accountNumber, cancellationToken);
+    public async Task<NameAnswer> FindNameAsync(string partner, string accountNumber, CancellationToken cancellationToken)
+    {
+        var answer = await right.FindNameAsync(partner, accountNumber, cancellationToken);
+        if (await FindAsync(accountNumber, cancellationToken) is not { } told)
+        {
+            return answer;
+        }
+
+        return told.TellsName ? answer : new(NameOutcome.NotTold);
+    }
 
     public Task EndLinkAsync(string link, CancellationToken cancellationToken) => right.EndLinkAsync(link, cancellationToken);
 
