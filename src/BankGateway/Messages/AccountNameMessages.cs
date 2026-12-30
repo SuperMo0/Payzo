@@ -21,9 +21,6 @@ internal static class AccountNameMessages
     /// <summary>In ISO's list of reasons: the number is wrong, or nobody has it.</summary>
     private const string IncorrectAccountNumber = "AC01";
 
-    /// <summary>The same: the bank can't say more, and doesn't say why.</summary>
-    private const string NoReasonPossible = "NR01";
-
     /// <summary>What ISO has room for.</summary>
     private const int LongestName = 140;
 
@@ -31,19 +28,24 @@ internal static class AccountNameMessages
     private static readonly XNamespace Answered = IsoMessages.NamespaceOf(IsoMessages.NameAnswer);
 
     /// <exception cref="BadMessageException">
-    /// It isn't about the number of one account at one bank. A name in it is refused too: whether a certain person has an account here is nobody's business.
+    /// It isn't about one account at one bank, or says more than the number and the bank. The gateway looks at nothing else. "True" in its answer would mean
+    /// that all of it is right, also a name, and whether a certain person has an account here is nobody's business. An IBAN is refused too, because no
+    /// account in Syria has one.
     /// </exception>
     public static NameQuestion ReadQuestion(string question)
     {
         var message = IsoMessages.Read(IsoMessages.NameQuestion, question);
         return message.Elements(Asked + "Vrfctn").ToList() is [var asked]
-            && asked.Element(Asked + "PtyAndAcctId")! is var about && about.Element(Asked + "Pty") is null
-            && about.Element(Asked + "Acct")?.Element(Asked + "Id") is { } account
-            && (account.Element(Asked + "IBAN") ?? account.Element(Asked + "Othr")!.Element(Asked + "Id")) is { } number
-            && about.Element(Asked + "Agt")?.Element(Asked + "FinInstnId")!.Element(Asked + "Othr")?.Element(Asked + "Id") is { } bank
-                ? new(message.Element(Asked + "Assgnmt")!.Element(Asked + "MsgId")!.Value, asked.Element(Asked + "Id")!.Value, bank.Value, number.Value)
-                : throw new BadMessageException("It has to ask about one account, with its number and its bank, and without a name.");
+            && asked.Element(Asked + "PtyAndAcctId")!.Elements().ToList() is [var account, var agent]
+            && Only(account, "Acct", "Id", "Othr", "Id") is { } number
+            && Only(agent, "Agt", "FinInstnId", "Othr", "Id") is { } bank
+                ? new(message.Element(Asked + "Assgnmt")!.Element(Asked + "MsgId")!.Value, asked.Element(Asked + "Id")!.Value, bank, number)
+                : throw new BadMessageException("It has to ask about one account, with its number (Acct/Id/Othr/Id), its bank (Agt/FinInstnId/Othr/Id) and nothing else.");
     }
+
+    /// <returns>What stands at the end of this way. Null if there is another way, or something beside it.</returns>
+    private static string? Only(XElement start, params string[] path) =>
+        start.DescendantsAndSelf().ToList() is var parts && parts.Select(part => part.Name).SequenceEqual(path.Select(name => Asked + name)) ? parts[^1].Value : null;
 
     /// <exception cref="InvalidOperationException">The core system gave a name that is none.</exception>
     public static string WriteAnswer(NameQuestion question, NameAnswer answer, DateTimeOffset now) => IsoMessages.Write(
@@ -57,9 +59,9 @@ internal static class AccountNameMessages
             new XElement(Answered + "OrgnlAssgnmt", new XElement(Answered + "MsgId", question.MessageId)),
             new XElement(Answered + "Rpt",
                 new XElement(Answered + "OrgnlId", question.Id),
+                // ISO: whether what the question says is right. A reason is only for what is wrong. So "true" without a name means that the bank doesn't tell it.
                 new XElement(Answered + "Vrfctn", answer.Outcome != NameOutcome.NoSuchAccount),
-                answer.Outcome == NameOutcome.Told ? null
-                    : new XElement(Answered + "Rsn", new XElement(Answered + "Cd", answer.Outcome == NameOutcome.NotTold ? NoReasonPossible : IncorrectAccountNumber)),
+                answer.Outcome == NameOutcome.NoSuchAccount ? new XElement(Answered + "Rsn", new XElement(Answered + "Cd", IncorrectAccountNumber)) : null,
                 new XElement(Answered + "OrgnlPtyAndAcctId",
                     new XElement(Answered + "Acct", new XElement(Answered + "Id", new XElement(Answered + "Othr", new XElement(Answered + "Id", question.AccountNumber)))),
                     Bank(question.Bank)),

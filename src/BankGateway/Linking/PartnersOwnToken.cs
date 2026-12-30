@@ -7,10 +7,9 @@ using static OpenIddict.Server.OpenIddictServerEvents;
 namespace BankGateway.Linking;
 
 /// <summary>
-/// Gives a partner a token that stands for itself and for no person. It opens one of two things: asking how the partner's own
-/// payments stand, or asking whose account a number is. A payment has to stay answerable after the person has ended the link, and then no token of
-/// theirs is left. And whose account it is, somebody asks who may have none here. The token is bound to the partner's certificate, like all others
-/// (RFC 8705), and lasts as long as they do.
+/// Gives a partner a token that stands for itself and for no person. Each opens one of two addresses. With the one, the partner asks how its own payments
+/// stand, also after the payer has ended the link. With the other, it asks whose account a number is, also for a payer who has no account here. In both
+/// cases, no person's token would do. Like all others, it is bound to the partner's certificate (RFC 8705), and lasts as long as they do.
 /// </summary>
 internal sealed class PartnersOwnToken : IOpenIddictServerHandler<HandleTokenRequestContext>
 {

@@ -43,14 +43,6 @@ internal static partial class PaymentEndpoints
                 {
                     return Results.Forbid(authenticationSchemes: [OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme]);
                 }
-                catch (BadMessageException error)
-                {
-                    return Results.Problem(error.Message, statusCode: StatusCodes.Status400BadRequest);
-                }
-                catch (UnreadableKeysException error)
-                {
-                    return Results.Problem(error.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
-                }
 
                 async Task<string> TakeAsync(OpenedMessage order)
                 {
@@ -68,6 +60,7 @@ internal static partial class PaymentEndpoints
                 }
             })
             .Accepts<string>(Jwt)
+            .ExplainsBadMessages()
             .RequireAuthorization(LinkedPersonEndpoints.Allows(LinkPermissions.Payments, OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme));
 
         app.MapPost("/payment-status", async (
@@ -75,21 +68,10 @@ internal static partial class PaymentEndpoints
                 ILogger<PaymentOrders> logger, CancellationToken cancellationToken) =>
             {
                 var partner = settings.Value.FindPartner(context.User.GetClaim(Claims.ClientId));
-                try
-                {
-                    return Results.Text(
-                        await messages.AnswerAsync(
-                            partner, PartnerPermissions.PaymentStatus, await ReadBodyAsync(context, cancellationToken), PaymentQuestion.Kind, PaymentAnswer.Kind, AnswerAsync, cancellationToken),
-                        Jwt);
-                }
-                catch (BadMessageException error)
-                {
-                    return Results.Problem(error.Message, statusCode: StatusCodes.Status400BadRequest);
-                }
-                catch (UnreadableKeysException error)
-                {
-                    return Results.Problem(error.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
-                }
+                return Results.Text(
+                    await messages.AnswerAsync(
+                        partner, PartnerPermissions.PaymentStatus, await ReadBodyAsync(context, cancellationToken), PaymentQuestion.Kind, PaymentAnswer.Kind, AnswerAsync, cancellationToken),
+                    Jwt);
 
                 async Task<string> AnswerAsync(OpenedMessage asked)
                 {
@@ -107,6 +89,7 @@ internal static partial class PaymentEndpoints
                 }
             })
             .Accepts<string>(Jwt)
+            .ExplainsBadMessages()
             .RequireAuthorization(LinkedPersonEndpoints.Allows(PartnerPermissions.PaymentStatus, OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme));
     }
 

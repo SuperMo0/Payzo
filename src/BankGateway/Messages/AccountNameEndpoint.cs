@@ -30,19 +30,8 @@ internal static partial class AccountNameEndpoint
                 using var reader = new StreamReader(context.Request.Body);
                 var signed = await reader.ReadToEndAsync(cancellationToken);
                 var partner = settings.Value.FindPartner(context.User.GetClaim(Claims.ClientId));
-                try
-                {
-                    return Results.Text(
-                        await messages.AnswerAsync(partner, PartnerPermissions.AccountName, signed, IsoMessages.NameQuestion, IsoMessages.NameAnswer, AnswerAsync, cancellationToken), Jwt);
-                }
-                catch (BadMessageException error)
-                {
-                    return Results.Problem(error.Message, statusCode: StatusCodes.Status400BadRequest);
-                }
-                catch (UnreadableKeysException error)
-                {
-                    return Results.Problem(error.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
-                }
+                return Results.Text(
+                    await messages.AnswerAsync(partner, PartnerPermissions.AccountName, signed, IsoMessages.NameQuestion, IsoMessages.NameAnswer, AnswerAsync, cancellationToken), Jwt);
 
                 async Task<string> AnswerAsync(OpenedMessage asked)
                 {
@@ -54,6 +43,7 @@ internal static partial class AccountNameEndpoint
                 }
             })
             .Accepts<string>(Jwt)
+            .ExplainsBadMessages()
             .RequireAuthorization(LinkedPersonEndpoints.Allows(PartnerPermissions.AccountName, OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme));
 
     [LoggerMessage(LogLevel.Information, "Partner {Partner} asked whose account a number is at {Bank}, with its own token: {Outcome}")]

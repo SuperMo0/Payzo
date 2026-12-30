@@ -156,7 +156,7 @@ public sealed class AccountNameTests(PayzoServer server) : PaymentsByHand(server
         await using var bank = BankWithCore(clock: null, right => new HasATroubledRegister(right, () => new(NameOutcome.Told, answer.Descendants(iso + "Nm").Single().Value)));
         using var client = bank.NewClient(Ours);
 
-        var said = await SendAsync(client, await TokenForNamesAsync(client), Address, Asks, question.ToString(SaveOptions.DisableFormatting));
+        var said = await SendAsync(client, await TokenForNamesAsync(client), Address, Asks, question.ToString()); // with its line breaks, as people see it
 
         Assert.Equal(HttpStatusCode.OK, said.Http);
         var read = XElement.Parse(said.Text!);

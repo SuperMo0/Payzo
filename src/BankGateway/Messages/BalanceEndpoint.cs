@@ -31,20 +31,9 @@ internal static class BalanceEndpoint
                     return Results.Forbid(authenticationSchemes: [OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme]);
                 }
 
-                try
-                {
-                    var partner = settings.Value.FindPartner(context.User.GetClaim(Claims.ClientId));
-                    var answer = await messages.AnswerAsync(partner, at.Link, question, IsoMessages.BalanceQuestion, IsoMessages.BalanceAnswer, AnswerAsync, cancellationToken);
-                    return Results.Text(answer, Jwt);
-                }
-                catch (BadMessageException error)
-                {
-                    return Results.Problem(error.Message, statusCode: StatusCodes.Status400BadRequest);
-                }
-                catch (UnreadableKeysException error)
-                {
-                    return Results.Problem(error.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
-                }
+                var partner = settings.Value.FindPartner(context.User.GetClaim(Claims.ClientId));
+                var answer = await messages.AnswerAsync(partner, at.Link, question, IsoMessages.BalanceQuestion, IsoMessages.BalanceAnswer, AnswerAsync, cancellationToken);
+                return Results.Text(answer, Jwt);
 
                 async Task<string> AnswerAsync(OpenedMessage asked)
                 {
@@ -55,5 +44,6 @@ internal static class BalanceEndpoint
                 }
             })
             .Accepts<string>(Jwt)
+            .ExplainsBadMessages()
             .RequireAuthorization(LinkedPersonEndpoints.Allows(LinkPermissions.Account, OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme));
 }
