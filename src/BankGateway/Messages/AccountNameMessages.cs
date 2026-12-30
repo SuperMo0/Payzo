@@ -45,7 +45,7 @@ internal static class AccountNameMessages
 
     /// <returns>What stands at the end of this way. Null if there is another way, or something beside it.</returns>
     private static string? Only(XElement start, params string[] path) =>
-        start.DescendantsAndSelf().ToList() is var parts && parts.Select(part => part.Name).SequenceEqual(path.Select(name => Asked + name)) ? parts[^1].Value : null;
+        start.DescendantsAndSelf().ToList() is var parts && path.All(name => parts.Any(part => part.Name == Asked + name)) ? start.Value : null;
 
     /// <exception cref="InvalidOperationException">The core system gave a name that is none.</exception>
     public static string WriteAnswer(NameQuestion question, NameAnswer answer, DateTimeOffset now) => IsoMessages.Write(
@@ -61,7 +61,7 @@ internal static class AccountNameMessages
                 new XElement(Answered + "OrgnlId", question.Id),
                 // ISO: whether what the question says is right. A reason is only for what is wrong. So "true" without a name means that the bank doesn't tell it.
                 new XElement(Answered + "Vrfctn", answer.Outcome != NameOutcome.NoSuchAccount),
-                answer.Outcome == NameOutcome.NoSuchAccount ? new XElement(Answered + "Rsn", new XElement(Answered + "Cd", IncorrectAccountNumber)) : null,
+                answer.Outcome != NameOutcome.Told ? new XElement(Answered + "Rsn", new XElement(Answered + "Cd", IncorrectAccountNumber)) : null,
                 new XElement(Answered + "OrgnlPtyAndAcctId",
                     new XElement(Answered + "Acct", new XElement(Answered + "Id", new XElement(Answered + "Othr", new XElement(Answered + "Id", question.AccountNumber)))),
                     Bank(question.Bank)),

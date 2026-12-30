@@ -22,7 +22,7 @@ internal static class MessageProblems
         }
         catch (UnreadableKeysException error)
         {
-            return Results.Problem(error.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
+            return Results.Problem(error.Message, statusCode: StatusCodes.Status400BadRequest);
         }
     });
 }
