@@ -98,18 +98,67 @@ The recipient's bank answers in the same way what arrived. Our gateway knows a p
 **Whose account a number is, Payzo asks with a second token of its own.** Somebody types the number of an account at any bank, and has to see the name before they pay. No token of a person fits: the payer's own bank is often another one, and the owner may never have heard of Payzo. So the gateway has one more permission, `account-name`, for a token that stands for no person either.
 
 - It opens one address, `/account-name`, which says whose account it is, or that there is none, and nothing else about it. It never comes together with `payment-status`, no person can give it, and it is bound to Payzo's certificate and lasts for five minutes, like the others.
-- **The question** is an `acmt.023` with the number and the bank of exactly one account. With a name in it, it is refused: whether a certain person has an account there is nobody's business.
-- **The answer** is an `acmt.024` with three ways to end. Each repeats the account, the bank and both numbers of the question.
+- **The question** is an `acmt.023` about exactly one account, with its number and its bank and nothing else. Whatever says more is refused, also a name: "true" in the answer means to ISO that all of the question is right, and whether a certain person has an account there is nobody's business. An IBAN is refused too, because no account in Syria has one.
+- **The answer** is an `acmt.024` with three ways to end:
 
 | The bank | `Vrfctn` | And |
 |---|---|---|
 | says the name | `true` | `UpdtdPtyAndAcctId/Pty/Nm` |
-| has the account, and doesn't say whose it is | `true` | the reason `NR01` |
-| has no such account | `false` | the reason `AC01` |
+| has the account, and doesn't tell the name | `true` | nothing: no name, and no reason, because ISO has reasons only for what is wrong |
+| has no such account | `false` | `Rsn/Cd` is `AC01` |
 
-- **No answer is none of the three.** Whoever hears nothing doesn't know whether there is such an account.
-- The reasons are from ISO's `ExternalVerificationReason1Code`, in the list of the third quarter of 2026. Both messages are in the version that ISO names there as the newest.
-- The gateway has no limit for these questions, and its README asks the bank for one.
+An example. Somebody types the number 402915837261 at the bank `jasmine`:
+
+```xml
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:acmt.023.001.04">
+  <IdVrfctnReq>
+    <Assgnmt>
+      <MsgId>7d1f0a5c2b9e4c6fa1d3e5b7c9f02468</MsgId>
+      <CreDtTm>2026-12-29T13:03:12Z</CreDtTm>
+      <Assgnr><Pty /></Assgnr>
+      <Assgne><Agt><FinInstnId><Othr><Id>jasmine</Id></Othr></FinInstnId></Agt></Assgne>
+    </Assgnmt>
+    <Vrfctn>
+      <Id>1</Id>
+      <PtyAndAcctId>
+        <Acct><Id><Othr><Id>402915837261</Id></Othr></Id></Acct>
+        <Agt><FinInstnId><Othr><Id>jasmine</Id></Othr></FinInstnId></Agt>
+      </PtyAndAcctId>
+    </Vrfctn>
+  </IdVrfctnReq>
+</Document>
+```
+
+And the bank tells the name:
+
+```xml
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:acmt.024.001.04">
+  <IdVrfctnRpt>
+    <Assgnmt>
+      <MsgId>c05b8e1f3a7d4926b8e0f1a2d3c4b5a6</MsgId>
+      <CreDtTm>2026-12-29T13:03:13Z</CreDtTm>
+      <Assgnr><Agt><FinInstnId><Othr><Id>jasmine</Id></Othr></FinInstnId></Agt></Assgnr>
+      <Assgne><Pty /></Assgne>
+    </Assgnmt>
+    <OrgnlAssgnmt><MsgId>7d1f0a5c2b9e4c6fa1d3e5b7c9f02468</MsgId></OrgnlAssgnmt>
+    <Rpt>
+      <OrgnlId>1</OrgnlId>
+      <Vrfctn>true</Vrfctn>
+      <OrgnlPtyAndAcctId>
+        <Acct><Id><Othr><Id>402915837261</Id></Othr></Id></Acct>
+        <Agt><FinInstnId><Othr><Id>jasmine</Id></Othr></FinInstnId></Agt>
+      </OrgnlPtyAndAcctId>
+      <UpdtdPtyAndAcctId><Pty><Nm>لمى حداد</Nm></Pty></UpdtdPtyAndAcctId>
+    </Rpt>
+  </IdVrfctnRpt>
+</Document>
+```
+
+- **In the question,** the account stands in `Vrfctn/PtyAndAcctId/Acct/Id/Othr/Id`, and its bank in `Vrfctn/PtyAndAcctId/Agt/FinInstnId/Othr/Id`, as in our settings. The envelope says who asks, so `Assgnr` is empty.
+- **The answer repeats what it is about:** the message in `OrgnlAssgnmt/MsgId`, the question in `Rpt/OrgnlId`, and the account and the bank in `OrgnlPtyAndAcctId`. A test sends the question above to our gateway and compares its answer with this one.
+- **No answer is none of the three.** Whoever hears nothing doesn't know whether there is such an account. 400 means that the question doesn't count: it isn't signed as it should be, is too old, or asks for something else than here. 503 means that the gateway can't read the partner's keys now, so asking again makes sense. After 500, the bank's own system has a problem, or doesn't want to answer more questions today.
+- `AC01` is from ISO's `ExternalVerificationReason1Code`, in the list of the third quarter of 2026. Both messages are in the version that ISO names there as the newest.
+- The gateway has no limit for these questions. It tells the bank's own system which partner asks, and its README asks the bank for a limit.
 
 **Only the bank's side is built,** with the test bank. Payzo doesn't ask yet: that comes with #38, and so do Payzo's own limits.
 
